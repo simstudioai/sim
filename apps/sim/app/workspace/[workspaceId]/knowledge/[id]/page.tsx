@@ -15,7 +15,7 @@ interface PageProps {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { kbName } = await searchParams
-  return { title: kbName || 'Knowledge Base' }
+  return { title: kbName || 'Knowledge base' }
 }
 
 export default async function KnowledgeBasePage({ params, searchParams }: PageProps) {
@@ -24,7 +24,7 @@ export default async function KnowledgeBasePage({ params, searchParams }: PagePr
   return (
     <Suspense fallback={<KnowledgeBaseLoading />}>
       <PermissionAccessBoundary configKey='hideKnowledgeBaseTab'>
-        <KnowledgeBase id={id} knowledgeBaseName={kbName || 'Knowledge Base'} />
+        <KnowledgeBase id={id} knowledgeBaseName={kbName} />
       </PermissionAccessBoundary>
     </Suspense>
   )

@@ -44,7 +44,7 @@ function renderFilter(
 }
 
 function valueInput(): HTMLInputElement | null {
-  return container.querySelector<HTMLInputElement>('input[placeholder="Enter a value"]')
+  return container.querySelector<HTMLInputElement>('input[placeholder="Value"]')
 }
 
 function typeInto(input: HTMLInputElement | null, value: string) {
@@ -72,7 +72,7 @@ describe('TableFilter', () => {
       operatorTrigger?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
     })
     const equalsOption = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="menuitem"]')
+      document.querySelectorAll<HTMLElement>('[role^="menuitem"]')
     ).find((item) => item.textContent?.trim() === 'equals')
     act(() => equalsOption?.click())
 
@@ -102,9 +102,7 @@ describe('TableFilter', () => {
       ],
     })
 
-    const inputs = container.querySelectorAll<HTMLInputElement>(
-      'input[placeholder="Enter a value"]'
-    )
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[placeholder="Value"]')
     act(() => typeInto(inputs[1], ''))
     act(() => inputs[1]?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
 

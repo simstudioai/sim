@@ -5,7 +5,7 @@ import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-c
 import LoginForm from '@/app/(auth)/login/login-form'
 
 export const metadata: Metadata = {
-  title: 'Log In',
+  title: 'Sign in',
   referrer: 'no-referrer',
 }
 

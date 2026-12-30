@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getChildFolders, getFolderById } from '@/lib/folders/tree'
 import type { FailedItem } from '@/lib/workflows/operations/import-export'
 import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
@@ -89,7 +89,7 @@ export function useDuplicateFolder({ workspaceId, folderIds, onSuccess }: UseDup
           duplicatedIds.push(result.id)
         } catch (error) {
           logger.error('Failed to duplicate folder', { folderId, error })
-          failed.push({ name: folder.name, reason: getErrorMessage(error, 'Try again.') })
+          failed.push({ name: folder.name, reason: getUserFacingErrorMessage(error, 'Try again') })
         }
       }
 

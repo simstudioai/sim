@@ -1,36 +1,15 @@
 'use client'
 
-import { ArrowLeft } from '@sim/emcn/icons'
-import { useParams, useRouter } from 'next/navigation'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { useParams } from 'next/navigation'
+import { SettingsDetailLoading } from '@/components/settings/settings-detail-loading'
 
-interface CreditUsageLoadingProps {
-  backHref: string
-}
-
-/**
- * Shared credit-usage loading chrome with an explicit navigation destination.
- */
-export function CreditUsageLoading({ backHref }: CreditUsageLoadingProps) {
-  const router = useRouter()
-
-  return (
-    <SettingsPanel
-      back={{
-        text: 'Subscription',
-        icon: ArrowLeft,
-        onSelect: () => router.push(backHref),
-      }}
-      title='Credit usage'
-      description='Each event that used credits.'
-    />
-  )
-}
-
-/**
- * Workspace route-level loading fallback used by Next.js and `page.tsx`.
- */
+/** Workspace route-level loading fallback used by Next.js and `page.tsx`. */
 export default function WorkspaceCreditUsageLoading() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
-  return <CreditUsageLoading backHref={`/workspace/${workspaceId}/settings/billing`} />
+  return (
+    <SettingsDetailLoading
+      backHref={`/workspace/${workspaceId}/settings/billing`}
+      title='Credit usage'
+    />
+  )
 }

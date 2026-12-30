@@ -11,16 +11,16 @@ The **Loop** container runs its blocks one iteration after another. Use [Paralle
 
 <WorkflowPreview workflow={LOOP_WORKFLOW} height={340} />
 
-Name the container **Process Reviews**, select **For Each**, and set **Collection Items** to your reviews array. Inside, the Agent reads `<loop.currentItem>`. After it finishes, the summary reads `<processreviews.results>`.
+Name the container **Process Reviews**, select **For each**, and set **Collection items** to your reviews array. Inside, the Agent reads `<loop.currentItem>`. After it finishes, the summary reads `<processreviews.results>`.
 
 ## Loop types and settings
 
 | Type | Setting | Behavior |
 | --- | --- | --- |
-| **For Loop** | **Loop Iterations** | Run a fixed count. |
-| **For Each** | **Collection Items** | Run once per item in an array or object. |
-| **While Loop** | **While Condition** | Check before each iteration; the body can run zero times. |
-| **Do While Loop** | **While Condition** | Run once, then check whether to repeat. Without a condition, saved fixed-count configuration is used. |
+| **For loop** | **Loop iterations** | Run a fixed count. |
+| **For each** | **Collection items** | Run once per item in an array or object. |
+| **While loop** | **While condition** | Check before each iteration; the body can run zero times. |
+| **Do while loop** | **While condition** | Run once, then check whether to repeat. Without a condition, saved fixed-count configuration is used. |
 
 While conditions are boolean expressions. Calculate updates with Function and assign them with Variables when maintaining a counter:
 
@@ -37,8 +37,8 @@ Inside a loop, generic references select the current loop context:
 | Reference | Value |
 | --- | --- |
 | `<loop.index>` | Iteration index, starting at 0 |
-| `<loop.currentItem>` | Current item, for For Each |
-| `<loop.items>` | Full collection, for For Each |
+| `<loop.currentItem>` | Current item, for For each |
+| `<loop.items>` | Full collection, for For each |
 
 Arrays yield their values as `currentItem`. Objects yield `[key, value]` pairs: `{ "a": 10 }` produces `currentItem` equal to `["a", 10]`. Read the key with `<loop.currentItem[0]>` and the value with `<loop.currentItem[1]>`.
 
@@ -57,7 +57,7 @@ Use `<processreviews.results[0][0].content>` for the first iteration's first blo
 
 ## Behavior and limits
 
-For uses the configured count; For Each uses the collection length. `1,000` is an execution default for some saved count configurations, not a hard ceiling. Overall workflow execution limits still apply.
+For loop uses the configured count; For each uses the collection length. `1,000` is an execution default for some saved count configurations, not a hard ceiling. Overall workflow execution limits still apply.
 
 An empty array skips the body and returns empty results. Missing, null, or empty-string collection configuration is an error rather than an empty iteration set.
 

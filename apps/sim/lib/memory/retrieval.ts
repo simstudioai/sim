@@ -380,7 +380,7 @@ export async function retrieveMemory(input: RetrieveMemoryInput): Promise<Memory
   for (const item of page.items) {
     scannedItems++
     if (cursor.sequence && scannedItems === 1 && item.sequence !== cursor.sequence)
-      throw new OrchestrationError('not_found', 'Memory cursor item is no longer available')
+      throw new OrchestrationError('not_found', 'Memory cursor item not found')
     const messages =
       item.kind === 'message'
         ? messagesOnly([item.data])

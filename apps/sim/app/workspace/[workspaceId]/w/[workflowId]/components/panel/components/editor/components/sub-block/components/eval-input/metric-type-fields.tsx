@@ -1,10 +1,12 @@
-import { Button, Combobox, type ComboboxOption, Input, Label } from '@sim/emcn'
+import { Combobox, type ComboboxOption, Input, Label } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import {
   DEFAULT_MIN_PROBABILITY,
   LABEL_LIMITS,
   SCORE_LEVEL_LIMITS,
 } from '@/lib/workflows/evaluator-metrics'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 
 /** A metric as the editor stores it. A metric without `type` is a legacy number range. */
 export interface EvalMetric {
@@ -74,6 +76,7 @@ interface TextListFieldProps {
   max: number
   placeholder: (index: number) => string
   numbered?: boolean
+  isPreview: boolean
   disabled: boolean
   onEdit: (index: number, text: string) => void
   onRemove: (index: number) => void
@@ -89,14 +92,16 @@ function TextListField({
   max,
   placeholder,
   numbered = false,
+  isPreview,
   disabled,
   onEdit,
   onRemove,
   onAdd,
 }: TextListFieldProps) {
+  const rowEditing = useCardRowEditing(isPreview, disabled)
   return (
     <div className='flex flex-col gap-1.5'>
-      <Label>{title}</Label>
+      <Label className='text-control'>{title}</Label>
       {items.map((item, index) => (
         <div key={index} className='flex items-center gap-2'>
           {numbered && (
@@ -112,40 +117,50 @@ function TextListField({
             disabled={disabled}
             className='min-w-0 flex-1'
           />
-          <Button
-            variant='ghost'
-            onClick={() => onRemove(index)}
-            disabled={disabled}
-            className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-          >
-            <Trash className='size-[14px]' />
-            <span className='sr-only'>
-              Remove {itemName} {index + 1}
-            </span>
-          </Button>
+          {!rowEditing.hidden && (
+            <CardRowActions
+              blockedReason={rowEditing.blockedReason}
+              actions={[
+                {
+                  label: `Delete ${itemName} ${index + 1}`,
+                  icon: Trash,
+                  onClick: () => onRemove(index),
+                  destructive: true,
+                },
+              ]}
+            />
+          )}
         </div>
       ))}
-      <Button
-        variant='ghost'
-        onClick={onAdd}
-        disabled={disabled || items.length >= max}
-        className='h-auto self-start p-0'
-      >
-        <Plus className='size-[14px]' />
-        <span className='sr-only'>Add {itemName}</span>
-      </Button>
+      {!rowEditing.hidden && (
+        <div className='self-start'>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              {
+                label: `Add ${itemName}`,
+                icon: Plus,
+                onClick: onAdd,
+                disabled: items.length >= max,
+                disabledReason: `Up to ${max} ${itemName}s`,
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   )
 }
 
 interface MetricTypeFieldsProps {
   metric: EvalMetric
+  isPreview: boolean
   disabled: boolean
   onChange: (metric: EvalMetric) => void
 }
 
 /** The type picker and the fields of a typed metric; the editor renders a range metric's own fields. */
-export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeFieldsProps) {
+export function MetricTypeFields({ metric, isPreview, disabled, onChange }: MetricTypeFieldsProps) {
   const kind: MetricKind = metric.type ?? 'range'
   const levels = metric.levels ?? []
   const labels = metric.labels ?? []
@@ -161,7 +176,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
   return (
     <>
       <div className='flex flex-col gap-1.5'>
-        <Label id={`${metric.id}-type`}>Type</Label>
+        <Label className='text-control' id={`${metric.id}-type`}>
+          Type
+        </Label>
         <Combobox
           aria-labelledby={`${metric.id}-type`}
           options={KIND_OPTIONS}
@@ -183,6 +200,7 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             max={SCORE_LEVEL_LIMITS.max}
             placeholder={(index) => `What level ${index + 1} means`}
             numbered
+            isPreview={isPreview}
             disabled={disabled}
             onEdit={(index, text) => update({ levels: replaceAt(levels, index, text) })}
             onRemove={(index) => {
@@ -202,7 +220,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             onAdd={() => update({ levels: [...levels, ''] })}
           />
           <div className='flex flex-col gap-1.5'>
-            <Label id={`${metric.id}-min-score`}>Passing level</Label>
+            <Label className='text-control' id={`${metric.id}-min-score`}>
+              Passing level
+            </Label>
             <Combobox
               aria-labelledby={`${metric.id}-min-score`}
               options={[
@@ -222,7 +242,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
 
       {kind === 'passfail' && (
         <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${metric.id}-min-probability`}>Passing probability</Label>
+          <Label className='text-control' htmlFor={`${metric.id}-min-probability`}>
+            Passing probability
+          </Label>
           <Input
             id={`${metric.id}-min-probability`}
             type='number'
@@ -250,6 +272,7 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             items={labels}
             max={LABEL_LIMITS.max}
             placeholder={(index) => `Label ${index + 1}`}
+            isPreview={isPreview}
             disabled={disabled}
             onEdit={(index, text) =>
               update({
@@ -269,7 +292,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             onAdd={() => update({ labels: [...labels, ''] })}
           />
           <div className='flex flex-col gap-1.5'>
-            <Label id={`${metric.id}-pass-labels`}>Passing labels</Label>
+            <Label className='text-control' id={`${metric.id}-pass-labels`}>
+              Passing labels
+            </Label>
             <Combobox
               aria-labelledby={`${metric.id}-pass-labels`}
               options={labels

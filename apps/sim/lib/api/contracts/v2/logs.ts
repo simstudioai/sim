@@ -509,9 +509,9 @@ const v2LogStatusFilterSchema = z
  *
  * Bounded for the reason every v2 `search` term is — it compiles to an unindexed
  * `ILIKE` — and spelled `workflowName` rather than `search` because that is what
- * it matches. The first-party `search` param matches an execution-id substring,
- * which is not a search anyone would ask for over opaque identifiers and which
- * `runId` already answers exactly, so it is deliberately not published here.
+ * it matches. The first-party `search` param also matches an execution-id
+ * substring, which `runId` already answers exactly, so it is deliberately not
+ * published here.
  */
 const v2WorkflowNameFilterSchema = z
   .string()

@@ -426,13 +426,6 @@ export const PERMISSION_GROUP_FIELDS = {
     category: 'Credentials & Access',
     hint: "Prevent members from using personal API keys in this group's workspaces.",
   }),
-  disableLogExport: booleanRestriction('capability', {
-    scope: 'workspace',
-    id: 'disable-log-export',
-    label: 'Log Export',
-    category: 'Logs',
-    hint: 'Prevent members from exporting logs.',
-  }),
   hideCostInfo: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-cost-info',
@@ -700,6 +693,17 @@ export const permissionGroupConfigSchema = z.object(permissionGroupWriteShape)
 
 /** The wire shape: every key present, denylists defaulted. */
 export const permissionGroupReadShape = collectFieldProperty('readSchema')
+
+/**
+ * Keys of removed restrictions, still presented as `false` on reads for one release because
+ * clients built against the earlier schema require them. `disableLogExport` governed logs export.
+ */
+export const removedPermissionGroupReadShape = {
+  disableLogExport: z.literal(false).default(false).meta({
+    deprecated: true,
+    description: 'Deprecated: logs export was removed, so this is always false.',
+  }),
+}
 
 /** The keys of features still behind a feature flag, which the public API does not name. */
 type UnreleasedConfigKey = {

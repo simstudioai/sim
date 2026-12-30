@@ -1,3 +1,4 @@
+export { parseAsBoundedSearch } from '@/lib/url-state/bounded-search'
 export { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
 export {
   createSortParams,

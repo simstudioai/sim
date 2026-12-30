@@ -147,10 +147,7 @@ export async function loadOwnManagedMcpRuntime(
     (row) => row.id === credentialId
   )
   if (!row)
-    throw new NativeSearchError(
-      'reconnect',
-      `Your ${label} OAuth connection is no longer available.`
-    )
+    throw new NativeSearchError('reconnect', `This ${label} OAuth connection is unavailable.`)
   const runtime = await loadScopedManagedMcpRuntimeCredential(
     credentialId,
     resourceScopeFromOwner(row),

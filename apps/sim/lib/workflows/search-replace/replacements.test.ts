@@ -1250,7 +1250,7 @@ describe('buildWorkflowSearchReplacePlan', () => {
 
     expect(plan.updates).toEqual([])
     expect(plan.conflicts).toEqual([
-      { matchId: matches[0].id, reason: 'Choose a valid knowledge base replacement.' },
+      { matchId: matches[0].id, reason: 'Select a valid knowledge base replacement' },
     ])
   })
 

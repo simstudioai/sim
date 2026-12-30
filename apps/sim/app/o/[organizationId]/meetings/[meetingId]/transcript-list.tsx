@@ -1,8 +1,14 @@
 'use client'
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import {
+  Button,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  Spinner,
+  useScrollEdges,
+} from '@sim/emcn'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { TranscriptLine } from '@/lib/api/contracts/meetings'
@@ -65,8 +71,8 @@ function TranscriptRowContent({
       )}
     >
       <Button
-        variant='ghost-secondary'
-        className='w-14 shrink-0 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
+        variant='ghost'
+        className='h-5 w-14 shrink-0 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >
@@ -79,7 +85,7 @@ function TranscriptRowContent({
               (search ? <SearchHighlight text={speaker} searchQuery={search} /> : speaker)}
           </div>
         )}
-        <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
+        <p className='text-sm leading-5 break-words text-[var(--text-primary)]'>
           {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
         </p>
       </div>
@@ -224,7 +230,7 @@ export function TranscriptList({
           </div>
           {children}
           <div ref={loadMoreRef} className='flex min-h-px items-center justify-center'>
-            {isLoadingMore && <Loader className='my-3 size-[16px]' animate />}
+            {isLoadingMore && <Spinner className='my-3' />}
           </div>
         </div>
       </div>

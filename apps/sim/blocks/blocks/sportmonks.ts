@@ -2,18 +2,6 @@ import { SportmonksIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import { withSavedCredential } from '@/blocks/utils'
 
-const DATE_WAND_CONFIG = {
-  enabled: true,
-  prompt: `Generate a calendar date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "today" -> today's date in YYYY-MM-DD
-- "this weekend" -> the date of the upcoming Sunday in YYYY-MM-DD
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-  placeholder: 'Describe the date (e.g., "today", "this weekend")...',
-  generationType: 'timestamp' as const,
-}
-
 const INCLUDE_OPS = [
   'football_get_team',
   'football_get_totw',
@@ -2149,7 +2137,6 @@ export const SportmonksBlock: BlockConfig = {
       title: 'Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: DATE_WAND_CONFIG,
       condition: { field: 'operation', value: DATE_OPS },
       required: { field: 'operation', value: DATE_OPS },
     },
@@ -2166,7 +2153,6 @@ export const SportmonksBlock: BlockConfig = {
       title: 'End Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: DATE_WAND_CONFIG,
       condition: { field: 'operation', value: END_DATE_OPS },
       required: { field: 'operation', value: END_DATE_OPS },
     },
@@ -2296,7 +2282,6 @@ export const SportmonksBlock: BlockConfig = {
       title: 'Start Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: DATE_WAND_CONFIG,
       condition: { field: 'operation', value: START_DATE_OPS },
       required: { field: 'operation', value: START_DATE_OPS },
     },

@@ -1,19 +1,13 @@
 'use client'
 
-import {
-  Badge,
-  Chip,
-  ChipChevronDown,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuItemLabel,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
-import { Check } from '@sim/emcn/icons'
+import { Badge, ChipDropdown } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import {
+  STATUS_TONE_COLOR,
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
 
 type Run = WorkflowTestDetail['history'][number]
@@ -36,40 +30,29 @@ export function TestRunPicker({ workspaceId, name, detail }: TestRunPickerProps)
   if (!shown) return null
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Chip leftAdornment={<RunDot run={shown} />} rightAdornment={<ChipChevronDown />}>
+    <ChipDropdown
+      align='start'
+      value={shown.id}
+      displayLabel={
+        <span className='inline-flex min-w-0 items-center gap-2'>
+          <RunDot run={shown} />
           {runLabel(shown, shown.id === latestId)}
-        </Chip>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='min-w-[260px]'>
-        {runs.map((run) => (
-          <DropdownMenuItem
-            key={run.id}
-            onSelect={() => selectRun(key, run.id === latestId ? null : run.id)}
-          >
-            <RunDot run={run} />
-            <DropdownMenuItemLabel label={runLabel(run, run.id === latestId)} />
-            <span className='ml-auto flex shrink-0 items-center gap-1.5'>
-              <span className='text-caption text-[var(--text-muted)]'>{runResult(run)}</span>
-              {run.version === 'draft' && (
-                <Badge variant='gray-secondary' size='sm'>
-                  Draft
-                </Badge>
-              )}
-              {!run.current && (
-                <Badge variant='amber' size='sm'>
-                  Out of date
-                </Badge>
-              )}
-            </span>
-            {run.id === shownId && (
-              <Check className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-            )}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </span>
+      }
+      onChange={(runId) => selectRun(key, runId === latestId ? null : runId)}
+      options={runs.map((run) => ({
+        value: run.id,
+        iconElement: <RunDot run={run} />,
+        label: (
+          <span className='flex min-w-0 items-center gap-1.5'>
+            <span className='min-w-0 flex-1'>{runLabel(run, run.id === latestId)}</span>
+            <span className='text-caption text-[var(--text-muted)]'>{runResult(run)}</span>
+            {run.version === 'draft' && <Badge>Draft</Badge>}
+            {!run.current && <StatusText tone='settled'>Out of date</StatusText>}
+          </span>
+        ),
+      }))}
+    />
   )
 }
 
@@ -82,14 +65,14 @@ function runResult(run: Run): string {
   if (run.status === 'passed' || run.status === 'failed') {
     return `${run.passed}/${run.passed + run.failed}`
   }
-  return run.status === 'error' ? 'Didn’t finish' : 'Running'
+  return run.status === 'error' ? "Didn't finish" : 'Running'
 }
 
-const RUN_DOT: Record<Run['status'], string> = {
-  passed: 'bg-[var(--badge-success-text)]',
-  running: 'bg-[var(--badge-amber-text)]',
-  failed: 'bg-[var(--badge-error-text)]',
-  error: 'bg-[var(--badge-error-text)]',
+const RUN_TONE: Record<Run['status'], StatusTone> = {
+  passed: 'settled',
+  running: 'active',
+  failed: 'failed',
+  error: 'failed',
 }
 
 interface RunDotProps {
@@ -98,6 +81,10 @@ interface RunDotProps {
 
 function RunDot({ run }: RunDotProps) {
   return (
-    <span aria-hidden className={cn('size-[6px] shrink-0 rounded-full', RUN_DOT[run.status])} />
+    <span
+      aria-hidden
+      className='size-2 shrink-0 rounded-full'
+      style={{ backgroundColor: STATUS_TONE_COLOR[RUN_TONE[run.status]] }}
+    />
   )
 }

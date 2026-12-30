@@ -36,6 +36,14 @@ const TIME_RANGE_TO_TOKEN: Record<TimeRange, string> = {
   'Custom range': 'custom',
 }
 
+/** Every time range, in the order the picker lists them. */
+export const TIME_RANGES = Object.keys(TIME_RANGE_TO_TOKEN) as TimeRange[]
+
+/** Narrows a picker value to a {@link TimeRange}. */
+export function isTimeRange(value: string): value is TimeRange {
+  return Object.hasOwn(TIME_RANGE_TO_TOKEN, value)
+}
+
 const TOKEN_TO_TIME_RANGE: Record<string, TimeRange> = Object.fromEntries(
   Object.entries(TIME_RANGE_TO_TOKEN).map(([label, token]) => [token, label as TimeRange])
 ) as Record<string, TimeRange>

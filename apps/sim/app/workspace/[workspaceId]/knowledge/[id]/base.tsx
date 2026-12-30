@@ -2,13 +2,8 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Badge,
-  cellIconNodeClass,
   Chip,
   ChipConfirmModal,
-  type ChipConfirmTextSegment,
-  chipContentGap,
-  chipContentLabelClass,
   ChipDatePicker,
   ChipDropdown,
   type ChipDropdownOption,
@@ -19,29 +14,35 @@ import {
   cn,
   FloatingTooltip,
   isTextClipped,
+  Spinner,
+  toast,
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
 import {
   CircleAlert,
-  Database,
-  DatabaseX,
+  Clock,
   Download,
+  HelpCircle,
   Loader,
-  Pencil,
+  OperatorGlyph,
   Plus,
-  TagIcon,
-  Trash,
+  SkipForward,
+  Upload,
   X,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import { generateId } from '@sim/utils/id'
-import { format } from 'date-fns'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
 import { ALL_TAG_SLOTS, type AllTagSlot, getFieldTypeForSlot } from '@/lib/knowledge/constants'
 import {
@@ -53,52 +54,72 @@ import { type FilterFieldType, getOperatorsForFieldType } from '@/lib/knowledge/
 import type { DocumentData } from '@/lib/knowledge/types'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
   FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
-import { DocumentsEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import type {
-  BreadcrumbItem,
-  ResourceAction,
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { FILTER_SECTION_LABEL_CLASS } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { isResourceListEmpty } from '@/app/workspace/[workspaceId]/components/resource/is-resource-list-empty'
+import {
+  FILTER_SECTION_LABEL_CLASS,
+  ResourceFilterSection,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import {
+  type StatusIcon,
+  StatusText,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
   ResourceCell,
   ResourceRow,
   SelectableConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { ResourceNotFound } from '@/app/workspace/[workspaceId]/components/resource/resource-not-found'
-import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
+import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import {
+  copyRecordId,
+  deleteAction,
+  editAction,
+  renameAction,
+  tagsAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
 import {
-  ActionBar,
   AddConnectorModal,
   AddDocumentsModal,
   BaseTagsModal,
   ConnectorsSection,
   DocumentContextMenu,
-  RenameDocumentModal,
+  KnowledgeSelectionActions,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components'
-import { DOCUMENT_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
+import {
+  DOCUMENT_COLUMNS,
+  DOCUMENTS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
 import {
   addConnectorParam,
   documentFiltersParsers,
   documentFiltersUrlKeys,
   kbDocumentSortParams,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/search-params'
+import {
+  DeleteKnowledgeBaseModal,
+  EditKnowledgeBaseModal,
+  EnabledStatusText,
+} from '@/app/workspace/[workspaceId]/knowledge/components'
 import { canDeleteKnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/permissions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import {
@@ -127,11 +148,12 @@ import {
 } from '@/hooks/queries/kb/knowledge'
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
+import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('KnowledgeBase')
@@ -157,60 +179,34 @@ interface KnowledgeBaseProps {
   id: string
   knowledgeBaseName?: string
   workspaceId?: string
+  /**
+   * Rendered as a chat resource tab: no page header and no page actions, as the table does. The
+   * tab row carries the knowledge base's commands.
+   */
+  embedded?: boolean
 }
 
-const AnimatedLoader = ({ className }: { className?: string }) => (
-  <Loader className={className} animate />
-)
-
-const getStatusBadge = (doc: DocumentData) => {
-  switch (getDocumentIndexingStatus(doc)) {
-    case 'pending':
-      return (
-        <Badge variant='gray' size='sm'>
-          Pending
-        </Badge>
-      )
-    case 'processing':
-      return (
-        <Badge variant='purple' size='sm' icon={AnimatedLoader}>
-          Processing
-        </Badge>
-      )
-    case 'skipped':
-      return (
-        <Badge variant='gray' size='sm'>
-          Skipped
-        </Badge>
-      )
-    case 'failed':
-      return doc.processingError ? (
-        <Badge variant='red' size='sm' icon={CircleAlert}>
-          Failed
-        </Badge>
-      ) : (
-        <Badge variant='red' size='sm'>
-          Failed
-        </Badge>
-      )
-    case 'completed':
-      return doc.enabled ? (
-        <Badge variant='green' size='sm'>
-          Enabled
-        </Badge>
-      ) : (
-        <Badge variant='gray' size='sm'>
-          Disabled
-        </Badge>
-      )
-    default:
-      return (
-        <Badge variant='gray' size='sm'>
-          Unknown
-        </Badge>
-      )
-  }
+/** A document's indexing state as {@link StatusText}: processing moves, a failure needs a look. */
+function DocumentStatusText({ doc }: { doc: DocumentData }) {
+  const status = getDocumentIndexingStatus(doc)
+  if (status === 'completed') return <EnabledStatusText enabled={doc.enabled} />
+  const { label, icon } = DOCUMENT_STATUSES[status] ?? UNKNOWN_DOCUMENT_STATUS
+  const tone = status === 'processing' ? 'active' : status === 'failed' ? 'failed' : 'settled'
+  return (
+    <StatusText tone={tone} icon={icon}>
+      {label}
+    </StatusText>
+  )
 }
+
+const DOCUMENT_STATUSES: Partial<Record<string, { label: string; icon: StatusIcon }>> = {
+  pending: { label: 'Pending', icon: Clock },
+  processing: { label: 'Processing', icon: Loader },
+  skipped: { label: 'Skipped', icon: SkipForward },
+  failed: { label: 'Failed', icon: CircleAlert },
+}
+
+const UNKNOWN_DOCUMENT_STATUS = { label: 'Unknown', icon: HelpCircle }
 
 interface TagValue {
   slot: AllTagSlot
@@ -231,7 +227,7 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
     <>
       <span
         role='presentation'
-        className='block max-w-full truncate text-caption text-[var(--text-secondary)]'
+        className='block max-w-full truncate text-caption text-[var(--text-muted)]'
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         {...handlers}
@@ -241,8 +237,8 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
       <FloatingTooltip state={state} className='max-w-[240px]'>
         <div className='flex flex-col gap-0.5'>
           {tags.map((tag) => (
-            <div key={tag.slot} className='truncate text-xs'>
-              <span className='text-[var(--text-muted)]'>{tag.displayName}:</span> {tag.value}
+            <div key={tag.slot} className='truncate text-caption'>
+              <span className='opacity-70'>{tag.displayName}:</span> {tag.value}
             </div>
           ))}
         </div>
@@ -267,15 +263,12 @@ function getDocumentTags(doc: DocumentData, definitions: TagDefinition[]): TagVa
 
     let value: string
     if (fieldType === 'date') {
-      try {
-        value = format(new Date(raw as string), 'MMM d, yyyy')
-      } catch {
-        value = String(raw)
-      }
+      const date = new Date(raw as string)
+      value = Number.isNaN(date.getTime()) ? String(raw) : formatDate(date)
     } else if (fieldType === 'boolean') {
       value = raw ? 'Yes' : 'No'
     } else if (fieldType === 'number' && typeof raw === 'number') {
-      value = raw.toLocaleString()
+      value = formatCount(raw)
     } else {
       value = String(raw)
     }
@@ -292,6 +285,7 @@ export function KnowledgeBase({
   id,
   knowledgeBaseName: passedKnowledgeBaseName,
   workspaceId: propWorkspaceId,
+  embedded,
 }: KnowledgeBaseProps) {
   const params = useParams()
   const workspaceId = propWorkspaceId || (params.workspaceId as string)
@@ -311,14 +305,14 @@ export function KnowledgeBase({
   const { isCapabilityAllowed } = usePermissionConfig()
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
-    enabled: userPermissions.canEdit,
+    enabled: userPermissions.hasEditRole,
   })
   const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
   const canExport = isCapabilityAllowed('knowledge.export')
 
   const { mutate: updateDocumentMutation, mutateAsync: updateDocumentAsync } = useUpdateDocument()
-  const { mutate: deleteDocumentMutation } = useDeleteDocument()
-  const { mutate: deleteKnowledgeBaseMutation, isPending: isDeleting } = useDeleteKnowledgeBase()
+  const { mutateAsync: deleteDocument } = useDeleteDocument()
+  const { mutateAsync: deleteKnowledgeBase, isPending: isDeleting } = useDeleteKnowledgeBase()
   const { mutateAsync: updateKnowledgeBaseMutation } = useUpdateKnowledgeBase()
 
   const kbRename = useInlineRename({
@@ -368,7 +362,8 @@ export function KnowledgeBase({
   const [documentToDelete, setDocumentToDelete] = useState<string | null>(null)
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
   const [showConnectorsModal, setShowConnectorsModal] = useState(false)
-  const [{ q: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
+  useLegacySearchParam({ enabled: !embedded })
+  const [{ search: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
     useQueryStates(documentFiltersParsers, documentFiltersUrlKeys)
 
   /** Page 1 is the group's default, so it strips from the URL rather than lingering as `?page=1`. */
@@ -383,9 +378,9 @@ export function KnowledgeBase({
    * doesn't refetch on every keystroke. Changing the search resets pagination.
    */
   const handleSearchChange = useDebouncedSearchSetter((value, options) => {
-    void setDocumentFilters({ q: value, page: 1 }, options)
+    void setDocumentFilters({ search: value, page: 1 }, options)
   })
-  const debouncedSearchQuery = useDebounce(searchQuery, SEARCH_DEBOUNCE_MS)
+  const debouncedSearchQuery = useSearchFilterValue(searchQuery, SEARCH_DEBOUNCE_MS)
   /** Raw URL value drives the input; matching/highlighting always sees it trimmed. */
   const highlightQuery = searchQuery.trim()
 
@@ -433,8 +428,7 @@ export function KnowledgeBase({
   )
 
   const [contextMenuDocumentId, setContextMenuDocumentId] = useState<string | null>(null)
-  const [showRenameModal, setShowRenameModal] = useState(false)
-  const [documentToRename, setDocumentToRename] = useState<DocumentData | null>(null)
+  const [showDescriptionModal, setShowDescriptionModal] = useState(false)
   const [showDocumentTagsModal, setShowDocumentTagsModal] = useState(false)
   const [documentForTagsId, setDocumentForTagsId] = useState<string | null>(null)
   const showAddConnectorModal = addConnectorType != null
@@ -459,17 +453,25 @@ export function KnowledgeBase({
   const {
     knowledgeBase,
     error: knowledgeBaseError,
+    isNotFound: isKnowledgeBaseNotFound,
+    isFetching: isFetchingKnowledgeBase,
     refresh: refreshKnowledgeBase,
   } = useKnowledgeBase(id)
-  const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, userPermissions)
+  const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, {
+    canEdit: userPermissions.hasEditRole,
+    canAdmin: userPermissions.hasAdminRole,
+  })
 
-  const {
-    data: connectors = EMPTY_CONNECTORS,
-    isLoading: isLoadingConnectors,
-    isFetching: isFetchingConnectors,
-  } = useConnectorList(id)
-  const { data: restorableConnectors = EMPTY_CONNECTORS, isFetching: isFetchingRestorable } =
-    useRestorableConnectorList(id)
+  const connectorsQuery = useConnectorList(id)
+  const restorableConnectorsQuery = useRestorableConnectorList(id)
+  const { isLoading: isLoadingConnectors, isFetching: isFetchingConnectors } = connectorsQuery
+  const { isFetching: isFetchingRestorable } = restorableConnectorsQuery
+  const connectorsBlocked =
+    isBlockingQueryError(connectorsQuery) || isBlockingQueryError(restorableConnectorsQuery)
+  const connectorsError = connectorsQuery.error ?? restorableConnectorsQuery.error
+  const connectors = (connectorsBlocked ? undefined : connectorsQuery.data) ?? EMPTY_CONNECTORS
+  const restorableConnectors =
+    (connectorsBlocked ? undefined : restorableConnectorsQuery.data) ?? EMPTY_CONNECTORS
   /** A connector moving between the lists can leave both empty until the slower one refetches. */
   const isSettlingConnectors =
     connectors.length === 0 &&
@@ -483,6 +485,7 @@ export function KnowledgeBase({
     documents,
     pagination,
     isLoading: isLoadingDocuments,
+    isFetching: isFetchingDocuments,
     isPlaceholderData: isPlaceholderDocuments,
     error: documentsError,
     updateDocument,
@@ -502,6 +505,18 @@ export function KnowledgeBase({
     },
     enabledFilter: enabledFilter,
     tagFilters: activeTagFilters.length > 0 ? activeTagFilters : undefined,
+  })
+
+  const documentRename = useInlineRename({
+    onSave: async (documentId, filename) => {
+      try {
+        await updateDocumentAsync({ knowledgeBaseId: id, documentId, updates: { filename } })
+      } catch (renameError) {
+        toastError("Couldn't rename document", renameError)
+        throw renameError
+      }
+      updateDocument(documentId, { filename })
+    },
   })
 
   const { tagDefinitions } = useKnowledgeBaseTagDefinitions(id)
@@ -527,24 +542,18 @@ export function KnowledgeBase({
     prevHadSyncingRef.current = hasSyncingConnectors
   }, [hasSyncingConnectors, refreshKnowledgeBase, refreshDocuments])
 
-  const knowledgeBaseName = knowledgeBase?.name || passedKnowledgeBaseName || 'Knowledge Base'
-  /**
-   * Breadcrumb leaf label. Falls back to the canonical '…' placeholder while
-   * the name loads (mirroring loading.tsx) instead of duplicating the root
-   * "Knowledge bases" crumb.
-   */
-  const knowledgeBaseCrumbLabel = knowledgeBase?.name || passedKnowledgeBaseName || '…'
-  const error = knowledgeBaseError || documentsError
-
+  const knowledgeBaseName = knowledgeBase?.name || passedKnowledgeBaseName || 'Knowledge base'
   /**
    * The base's own folder trail, so the header reads `Knowledge Base / Research / Papers`
    * exactly as the list does one level up.
    */
-  const { ancestors: folderChain } = useFolderAncestors({
+  const { ancestors: folderChain, foldersSettled } = useFolderAncestors({
     resourceType: 'knowledge_base',
     workspaceId,
     folderId: knowledgeBase?.folderId,
   })
+  /** The trail lands in one piece: the leaf waits for the base and for its folder chain. */
+  const trailReady = knowledgeBase != null && (knowledgeBase.folderId == null || foldersSettled)
 
   const handleNavigateToFolder = useCallback(
     (folderId: string | null) => {
@@ -594,25 +603,17 @@ export function KnowledgeBase({
       },
       {
         onSuccess: () => {
-          logger.info(`Document retry initiated successfully for: ${docId}`)
+          logger.info('Document retry started', { documentId: docId })
         },
         onError: (err) => {
           logger.error('Error retrying document:', err)
           updateDocument(docId, {
             processingStatus: 'failed',
-            processingError: getErrorMessage(err, 'Failed to retry document processing'),
+            processingError: getUserFacingErrorMessage(err, "Couldn't retry processing. Try again"),
           })
         },
       }
     )
-  }
-
-  /**
-   * Opens the rename document modal
-   */
-  const handleRenameDocument = (doc: DocumentData) => {
-    setDocumentToRename(doc)
-    setShowRenameModal(true)
   }
 
   /**
@@ -621,27 +622,6 @@ export function KnowledgeBase({
   const handleViewDocumentTags = (doc: DocumentData) => {
     setDocumentForTagsId(doc.id)
     setShowDocumentTagsModal(true)
-  }
-
-  /**
-   * Saves the renamed document
-   */
-  const handleSaveRename = async (documentId: string, newName: string) => {
-    const currentDoc = documents.find((doc) => doc.id === documentId)
-    const previousName = currentDoc?.filename
-
-    updateDocument(documentId, { filename: newName })
-
-    try {
-      await updateDocumentAsync({ knowledgeBaseId: id, documentId, updates: { filename: newName } })
-      logger.info(`Document renamed: ${documentId}`)
-    } catch (err) {
-      if (previousName !== undefined) {
-        updateDocument(documentId, { filename: previousName })
-      }
-      logger.error('Error renaming document:', err)
-      throw err
-    }
   }
 
   /**
@@ -655,25 +635,14 @@ export function KnowledgeBase({
   /**
    * Confirms and executes the deletion of a single document
    */
-  const confirmDeleteDocument = () => {
+  const confirmDeleteDocument = async () => {
     if (!documentToDelete) return
-
-    deleteDocumentMutation(
-      { knowledgeBaseId: id, documentId: documentToDelete },
-      {
-        onSuccess: () => {
-          setSelectedDocuments((prev) => {
-            const newSet = new Set(prev)
-            newSet.delete(documentToDelete)
-            return newSet
-          })
-        },
-        onSettled: () => {
-          setShowDeleteDocumentModal(false)
-          setDocumentToDelete(null)
-        },
-      }
-    )
+    await deleteDocument({ knowledgeBaseId: id, documentId: documentToDelete })
+    setSelectedDocuments((prev) => {
+      const newSet = new Set(prev)
+      newSet.delete(documentToDelete)
+      return newSet
+    })
   }
 
   /**
@@ -707,6 +676,7 @@ export function KnowledgeBase({
    * Handles clicking on a document row to navigate to detail view
    */
   const handleDocumentClick = (docId: string) => {
+    if (documentRename.editingId === docId) return
     const document = documents.find((doc) => doc.id === docId)
     if (document?.processingStatus !== 'completed') return
     const urlParams = new URLSearchParams({
@@ -716,21 +686,16 @@ export function KnowledgeBase({
     router.push(`/workspace/${workspaceId}/knowledge/${id}/${docId}?${urlParams.toString()}`)
   }
 
-  /**
-   * Handles deleting the entire knowledge base
-   */
-  const handleDeleteKnowledgeBase = () => {
+  /** Returns the delete's promise, so the dialog shows a failure inline; then opens the base's folder. */
+  const handleDeleteKnowledgeBase = async () => {
     if (!knowledgeBase || !canDeleteBase) return
-
-    deleteKnowledgeBaseMutation(
-      { knowledgeBaseId: id },
-      {
-        onSuccess: () => {
-          router.push(`/workspace/${workspaceId}/knowledge`)
-        },
-      }
+    await deleteKnowledgeBase({ knowledgeBaseId: id })
+    router.push(
+      folderedResourceListHref('knowledge_base', workspaceId, knowledgeBase.folderId ?? null)
     )
   }
+
+  const documentPendingDelete = documents.find((doc) => doc.id === documentToDelete)
 
   const handleAddDocuments = () => {
     setShowAddDocumentsModal(true)
@@ -741,7 +706,19 @@ export function KnowledgeBase({
     { id: 'knowledge-base-new-connector', handler: () => setShowAddConnectorModal(true) },
     { id: 'knowledge-base-rename', handler: () => kbRename.startRename(id, knowledgeBaseName) },
     { id: 'knowledge-base-tags', handler: () => setShowTagsModal(true) },
-    { id: 'knowledge-base-delete', handler: () => setShowDeleteDialog(true) },
+    {
+      id: 'knowledge-base-delete',
+      handler: () => {
+        if (!knowledgeBase) return
+        if (!canDeleteBase) {
+          toast.error("Couldn't delete knowledge base", {
+            description: 'Only an admin can delete this knowledge base',
+          })
+          return
+        }
+        setShowDeleteDialog(true)
+      },
+    },
   ])
 
   /**
@@ -757,7 +734,10 @@ export function KnowledgeBase({
         },
         {
           onSuccess: (result) => {
-            logger.info(`Successfully enabled ${result.successCount} documents`)
+            logger.info('Bulk document operation finished', {
+              operation: 'enable',
+              successCount: result.successCount,
+            })
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
@@ -783,7 +763,10 @@ export function KnowledgeBase({
           result.updatedDocuments?.forEach((updatedDoc) => {
             updateDocument(updatedDoc.id, { enabled: updatedDoc.enabled })
           })
-          logger.info(`Successfully enabled ${result.successCount} documents`)
+          logger.info('Bulk document operation finished', {
+            operation: 'enable',
+            successCount: result.successCount,
+          })
           setSelectedDocuments(new Set())
         },
       }
@@ -803,7 +786,10 @@ export function KnowledgeBase({
         },
         {
           onSuccess: (result) => {
-            logger.info(`Successfully disabled ${result.successCount} documents`)
+            logger.info('Bulk document operation finished', {
+              operation: 'disable',
+              successCount: result.successCount,
+            })
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
@@ -829,7 +815,10 @@ export function KnowledgeBase({
           result.updatedDocuments?.forEach((updatedDoc) => {
             updateDocument(updatedDoc.id, { enabled: updatedDoc.enabled })
           })
-          logger.info(`Successfully disabled ${result.successCount} documents`)
+          logger.info('Bulk document operation finished', {
+            operation: 'disable',
+            successCount: result.successCount,
+          })
           setSelectedDocuments(new Set())
         },
       }
@@ -851,7 +840,10 @@ export function KnowledgeBase({
         },
         {
           onSuccess: (result) => {
-            logger.info(`Successfully deleted ${result.successCount} documents`)
+            logger.info('Bulk document operation finished', {
+              operation: 'delete',
+              successCount: result.successCount,
+            })
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
@@ -878,7 +870,10 @@ export function KnowledgeBase({
       },
       {
         onSuccess: (result) => {
-          logger.info(`Successfully deleted ${result.successCount} documents`)
+          logger.info('Bulk document operation finished', {
+            operation: 'delete',
+            successCount: result.successCount,
+          })
           setSelectedDocuments(new Set())
         },
         onSettled: () => {
@@ -919,7 +914,9 @@ export function KnowledgeBase({
     [documents, selectedDocuments, baseHandleContextMenu]
   )
 
+  /** Uploading is the only empty-space action, so a viewer who can't upload gets no menu. */
   const handleEmptyContextMenu = (e: React.MouseEvent) => {
+    if (!userPermissions.hasEditRole || !canUploadDocuments) return
     setContextMenuDocumentId(null)
     baseHandleContextMenu(e)
   }
@@ -933,13 +930,11 @@ export function KnowledgeBase({
     () =>
       folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon,
         breadcrumbs: folderChain,
         onNavigate: handleNavigateToFolder,
         trailing: [
           {
-            label: knowledgeBaseCrumbLabel,
-            icon: Database,
+            label: trailReady ? knowledgeBaseName : PENDING_CRUMB_LABEL,
             editing: kbRename.editingId
               ? {
                   isEditing: true,
@@ -950,81 +945,90 @@ export function KnowledgeBase({
                   disabled: kbRename.isSaving,
                 }
               : undefined,
-            dropdownItems: [
-              ...(userPermissions.canEdit
-                ? [
-                    {
-                      label: 'Rename',
-                      icon: Pencil,
-                      onClick: () => kbRename.startRename(id, knowledgeBaseName),
-                    },
-                    {
-                      label: 'Tags',
-                      icon: TagIcon,
-                      onClick: () => setShowTagsModal(true),
-                    },
-                  ]
-                : []),
-              ...(canDeleteBase
-                ? [{ label: 'Delete', icon: Trash, onClick: () => setShowDeleteDialog(true) }]
-                : []),
-            ],
           },
         ],
       }),
     [
       folderChain,
       handleNavigateToFolder,
-      knowledgeBaseCrumbLabel,
+      trailReady,
       knowledgeBaseName,
-      id,
       kbRename.editingId,
       kbRename.editValue,
       kbRename.isSaving,
       kbRename.setEditValue,
       kbRename.submitRename,
       kbRename.cancelRename,
-      kbRename.startRename,
-      userPermissions.canEdit,
-      canDeleteBase,
     ]
   )
 
-  const headerActions: ResourceAction[] = useMemo(
+  const trailActions: SettingsAction[] = useMemo(
     () => [
-      ...(canExport
-        ? [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]
+      ...(userPermissions.hasEditRole
+        ? [
+            renameAction(() => kbRename.startRename(id, knowledgeBaseName)),
+            editAction(() => setShowDescriptionModal(true), undefined, 'Edit description'),
+            tagsAction(() => setShowTagsModal(true)),
+          ]
         : []),
-      ...(canAddConnector && userPermissions.canEdit
+      ...(canDeleteBase ? [deleteAction(() => setShowDeleteDialog(true))] : []),
+    ],
+    [userPermissions.hasEditRole, kbRename.startRename, id, knowledgeBaseName, canDeleteBase]
+  )
+
+  const pageActions: SettingsAction[] = useMemo(() => {
+    if (!userPermissions.hasEditRole) return []
+    const loadingState = {
+      disabled: !knowledgeBase,
+      disabledReason: knowledgeBase ? undefined : "The knowledge base hasn't loaded",
+    }
+    return [
+      ...(canAddConnector
         ? [
             {
-              text: 'New connector',
+              label: 'Add source',
               icon: Plus,
               onSelect: () => setShowAddConnectorModal(true),
+              ...loadingState,
             },
           ]
         : []),
       ...(canUploadDocuments
         ? [
             {
-              text: 'New documents',
-              icon: Plus,
+              label: 'Upload documents',
+              icon: Upload,
               onSelect: handleAddDocuments,
-              disabled: userPermissions.canEdit !== true,
-              variant: 'primary' as const,
+              ...loadingState,
             },
           ]
         : []),
-    ],
-    [
-      id,
-      canExport,
-      canUploadDocuments,
-      canAddConnector,
-      userPermissions.canEdit,
-      setShowAddConnectorModal,
-      handleAddDocuments,
     ]
+  }, [
+    canUploadDocuments,
+    canAddConnector,
+    userPermissions.hasEditRole,
+    knowledgeBase,
+    setShowAddConnectorModal,
+    handleAddDocuments,
+  ])
+
+  /** Readers can export too, so the chip follows the capability, not the role. */
+  const exportChip = useMemo(
+    () =>
+      canExport ? (
+        <SettingsActionChip
+          action={{
+            label: 'Export',
+            icon: Download,
+            onSelect: () => downloadKnowledgeBaseExport(id),
+            disabled: !knowledgeBase,
+            disabledReason: knowledgeBase ? undefined : "The knowledge base hasn't loaded",
+          }}
+          mobileIconOnly
+        />
+      ) : undefined,
+    [canExport, id, knowledgeBase]
   )
 
   const sortConfig: SortConfig = useMemo(
@@ -1054,20 +1058,9 @@ export function KnowledgeBase({
   const filterContent = useMemo(
     () => (
       <AutoWidthPanel>
-        <div className='flex flex-col gap-2'>
-          <div className='flex items-center justify-between'>
-            <span className={FILTER_SECTION_LABEL_CLASS}>Status</span>
-            {enabledFilter !== 'all' && (
-              <Chip
-                onClick={() => {
-                  setEnabledFilter('all')
-                }}
-              >
-                Clear
-              </Chip>
-            )}
-          </div>
+        <ResourceFilterSection label='Status'>
           <ChipDropdown
+            aria-label='Status'
             options={STATUS_FILTER_OPTIONS}
             value={enabledFilter}
             onChange={(value) => {
@@ -1077,7 +1070,7 @@ export function KnowledgeBase({
             align='start'
             fullWidth
           />
-        </div>
+        </ResourceFilterSection>
         <TagFilterSection
           tagDefinitions={tagDefinitions}
           entries={tagFilterEntries}
@@ -1086,6 +1079,18 @@ export function KnowledgeBase({
             setCurrentPage(1)
           }}
         />
+        {(enabledFilter !== 'all' || tagFilterEntries.length > 0) && (
+          <Chip
+            fullWidth
+            className='justify-center'
+            onClick={() => {
+              setTagFilterEntries([])
+              setEnabledFilter('all')
+            }}
+          >
+            Clear filters
+          </Chip>
+        )}
       </AutoWidthPanel>
     ),
     [enabledFilter, tagDefinitions, tagFilterEntries]
@@ -1104,16 +1109,16 @@ export function KnowledgeBase({
               onClick={() => setShowConnectorsModal(true)}
               className='max-w-[180px]'
               leftAdornment={
-                <span className='relative flex size-[14px] shrink-0 items-center justify-center'>
+                <span className='relative flex size-3.5 shrink-0 items-center justify-center'>
                   {syncInFlight ? (
-                    <Loader className='size-[14px]' animate />
+                    <Spinner />
                   ) : (
-                    ConnectorIcon && <BrandIcon icon={ConnectorIcon} className='size-[14px]' />
+                    ConnectorIcon && <BrandIcon icon={ConnectorIcon} className='size-3.5' />
                   )}
                   {connector.status !== 'active' && !syncInFlight && (
                     <span
                       className={cn(
-                        'absolute -top-0.5 -right-0.5 size-1.5 rounded-xs border border-[var(--surface-2)]',
+                        'absolute -top-0.5 -right-0.5 size-1.5 rounded-full border border-[var(--surface-2)]',
                         connector.status === 'error'
                           ? 'bg-[var(--text-error)]'
                           : connector.status === 'disabled'
@@ -1130,7 +1135,7 @@ export function KnowledgeBase({
           )
         })}
         {restorableConnectors.length > 0 && (
-          <Chip onClick={() => setShowConnectorsModal(true)}>Disconnected</Chip>
+          <Chip onClick={() => setShowConnectorsModal(true)}>Removed</Chip>
         )}
       </>
     ) : null
@@ -1164,7 +1169,7 @@ export function KnowledgeBase({
   )
 
   /**
-   * The zero-data graphic is for a base that holds no documents — not a search or a
+   * The empty line is for a base that holds no documents — not a search or a
    * filter that matched nothing, and not a page past the last one. Counts on the
    * server's `total` rather than the visible rows, because this list is paginated:
    * an empty page 2 is a paging position, not an empty base.
@@ -1173,7 +1178,7 @@ export function KnowledgeBase({
    * arrived, must not be serving the previous query key's rows, and must not have
    * failed. This list has no folders, so the folder arguments are omitted.
    */
-  const showEmptyState = isResourceListEmpty({
+  const listState = resourceListState({
     rowCount: pagination.total,
     isLoading: isLoadingDocuments,
     isPlaceholderData: isPlaceholderDocuments,
@@ -1187,7 +1192,7 @@ export function KnowledgeBase({
     onSelectRow: handleSelectDocument,
     onSelectAll: handleSelectAll,
     isAllSelected,
-    disabled: !userPermissions.canEdit || isPlaceholderDocuments,
+    disabled: isPlaceholderDocuments,
   }
 
   const documentRows: ResourceRow[] = useMemo(
@@ -1206,15 +1211,15 @@ export function KnowledgeBase({
                 content: (
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
-                      <div className='cursor-help'>{getStatusBadge(doc)}</div>
+                      <div className='cursor-help'>
+                        <DocumentStatusText doc={doc} />
+                      </div>
                     </Tooltip.Trigger>
-                    <Tooltip.Content side='top' className='max-w-xs'>
-                      {doc.processingError}
-                    </Tooltip.Content>
+                    <Tooltip.Content className='max-w-xs'>{doc.processingError}</Tooltip.Content>
                   </Tooltip.Root>
                 ),
               }
-            : { content: getStatusBadge(doc) }
+            : { content: <DocumentStatusText doc={doc} /> }
 
         const tagsCell: ResourceCell =
           tags.length === 0 ? { label: null } : { content: <DocumentTagsCell tags={tags} /> }
@@ -1223,46 +1228,18 @@ export function KnowledgeBase({
           id: doc.id,
           cells: {
             name: {
-              content: (
-                <span className={cn('flex min-w-0 items-center', chipContentGap)}>
-                  <span className={cellIconNodeClass}>
-                    <DocIcon className='size-[14px]' />
-                  </span>
-                  <FloatingOverflowText
-                    label={doc.filename}
-                    className={cn('block', chipContentLabelClass)}
-                  >
-                    <SearchHighlight text={doc.filename} searchQuery={highlightQuery} />
-                  </FloatingOverflowText>
-                </span>
-              ),
+              icon: <DocIcon className='size-3.5' />,
+              label: doc.filename,
+              highlight: highlightQuery,
             },
-            size: { label: formatFileSize(doc.fileSize, { includeBytes: true }) },
+            size: { label: formatFileSize(doc.fileSize) },
             tokens: {
-              label:
-                doc.processingStatus === 'completed'
-                  ? doc.tokenCount > 1000
-                    ? `${(doc.tokenCount / 1000).toFixed(1)}k`
-                    : doc.tokenCount.toLocaleString()
-                  : null,
+              label: doc.processingStatus === 'completed' ? formatCount(doc.tokenCount) : null,
             },
             chunks: {
-              label: doc.processingStatus === 'completed' ? doc.chunkCount.toLocaleString() : null,
+              label: doc.processingStatus === 'completed' ? formatCount(doc.chunkCount) : null,
             },
-            uploaded: {
-              content: (
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <span className='text-sm text-[var(--text-secondary)]'>
-                      {format(new Date(doc.uploadedAt), 'MMM d')}
-                    </span>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>
-                    {format(new Date(doc.uploadedAt), 'MMM d, yyyy h:mm a')}
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              ),
-            },
+            uploaded: timeCell(doc.uploadedAt),
             status: statusCell,
             tags: tagsCell,
           },
@@ -1271,63 +1248,67 @@ export function KnowledgeBase({
     [documents, tagDefinitions, highlightQuery]
   )
 
-  if (error && !knowledgeBase) {
-    return (
-      <ResourceNotFound
-        icon={DatabaseX}
-        title='Knowledge base not found'
-        description='This knowledge base may have been deleted or moved'
-      />
+  /** Rename is layered over the built rows so a keystroke in the field doesn't rebuild every row. */
+  const rows: ResourceRow[] = useMemo(() => {
+    if (!documentRename.editingId) return documentRows
+    return documentRows.map((row) =>
+      row.id === documentRename.editingId
+        ? {
+            ...row,
+            cells: {
+              ...row.cells,
+              name: {
+                ...row.cells.name,
+                editing: {
+                  value: documentRename.editValue,
+                  onChange: documentRename.setEditValue,
+                  onSubmit: documentRename.submitRename,
+                  onCancel: documentRename.cancelRename,
+                  disabled: documentRename.isSaving,
+                },
+              },
+            },
+          }
+        : row
+    )
+  }, [
+    documentRows,
+    documentRename.editingId,
+    documentRename.editValue,
+    documentRename.isSaving,
+    documentRename.setEditValue,
+    documentRename.submitRename,
+    documentRename.cancelRename,
+  ])
+
+  if (isKnowledgeBaseNotFound) {
+    return embedded ? (
+      <EmptyState inset='page' title='Knowledge base not found' />
+    ) : (
+      <ErrorShell title='Knowledge base not found' />
     )
   }
 
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        <Resource.Header
-          icon={FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon}
-          title={FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel}
-          breadcrumbs={breadcrumbs}
-          actions={headerActions}
-        />
+        {!embedded && <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />}
         <Resource.Options
+          inert={!knowledgeBase}
           search={{
             value: searchQuery,
             onChange: handleSearchChange,
-            placeholder: 'Search documents...',
+            placeholder: DOCUMENTS_SEARCH_PLACEHOLDER,
           }}
           sort={sortConfig}
           filter={filterContent ? { content: filterContent } : undefined}
           filterTags={filterTags}
           aside={connectorBadges}
-        />
-        <Resource.Table
-          columns={DOCUMENT_COLUMNS}
-          rows={documentRows}
-          emptyState={
-            showEmptyState ? (
-              <DocumentsEmptyState
-                onAddDocuments={canUploadDocuments ? handleAddDocuments : undefined}
-                addDisabled={userPermissions.canEdit !== true}
-              />
-            ) : undefined
-          }
-          selectable={selectableConfig}
-          onRowClick={handleDocumentClick}
-          onRowContextMenu={handleDocumentContextMenu}
-          pagination={{
-            currentPage,
-            totalPages,
-            onPageChange: (page) => setCurrentPage(page),
-          }}
-          overlay={
-            <ActionBar
-              className={
-                totalPages > 1 ? 'bottom-[max(72px,env(safe-area-inset-bottom))]' : undefined
-              }
+          selection={
+            <KnowledgeSelectionActions
               selectedCount={selectedDocumentsList.length}
-              onEnable={disabledCount > 0 ? handleBulkEnable : undefined}
-              onDisable={enabledCount > 0 ? handleBulkDisable : undefined}
+              onEnable={handleBulkEnable}
+              onDisable={handleBulkDisable}
               onDelete={handleBulkDelete}
               enabledCount={enabledCount}
               disabledCount={disabledCount}
@@ -1342,33 +1323,69 @@ export function KnowledgeBase({
               }}
             />
           }
+          trailing={embedded ? undefined : exportChip}
+          actions={embedded ? undefined : pageActions}
+        />
+        {knowledgeBaseError && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(knowledgeBaseError, "Couldn't load knowledge base")}
+            isRetrying={isFetchingKnowledgeBase}
+            onRetry={() => void refreshKnowledgeBase()}
+          />
+        )}
+        {connectorsError && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(connectorsError, "Couldn't load connected sources")}
+            isRetrying={isFetchingConnectors || isFetchingRestorable}
+            onRetry={() => {
+              void connectorsQuery.refetch()
+              void restorableConnectorsQuery.refetch()
+            }}
+          />
+        )}
+        {documentsError && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(documentsError, "Couldn't load documents")}
+            isRetrying={isFetchingDocuments}
+            onRetry={() => void refreshDocuments()}
+          />
+        )}
+        <Resource.Table
+          columns={DOCUMENT_COLUMNS}
+          rows={rows}
+          emptyState={
+            listState === 'empty' ? (
+              'No documents yet'
+            ) : listState === 'no-results' ? (
+              <ResourceNoResults
+                noun='documents'
+                search={debouncedSearchQuery}
+                filterCount={filterTags.length}
+                onClear={() => {
+                  setTagFilterEntries([])
+                  void setDocumentFilters({ search: '', enabled: 'all', page: 1 })
+                }}
+              />
+            ) : undefined
+          }
+          selectable={userPermissions.hasEditRole ? selectableConfig : undefined}
+          onRowClick={handleDocumentClick}
+          onRowContextMenu={handleDocumentContextMenu}
+          pagination={{
+            currentPage,
+            totalPages,
+            onPageChange: (page) => setCurrentPage(page),
+          }}
         />
       </Resource>
 
       <BaseTagsModal open={showTagsModal} onOpenChange={setShowTagsModal} knowledgeBaseId={id} />
 
-      <ChipConfirmModal
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
-        srTitle='Delete knowledge base'
-        title='Delete knowledge base'
-        defaultAction='dismiss'
-        text={[
-          'Delete ',
-          { text: knowledgeBaseName, bold: true },
-          '? ',
-          {
-            text: 'All of its documents will be removed.',
-            error: true,
-          },
-          ' You can restore it from Recently deleted in Settings.',
-        ]}
-        confirm={{
-          label: 'Delete knowledge base',
-          onClick: handleDeleteKnowledgeBase,
-          pending: isDeleting,
-          pendingLabel: 'Deleting...',
-        }}
+      <DeleteKnowledgeBaseModal
+        isOpen={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        onConfirm={handleDeleteKnowledgeBase}
+        knowledgeBaseName={knowledgeBaseName}
       />
 
       <ChipConfirmModal
@@ -1377,51 +1394,37 @@ export function KnowledgeBase({
           setShowDeleteDocumentModal(open)
           if (!open) setDocumentToDelete(null)
         }}
-        srTitle='Delete document'
-        title='Delete document'
-        text={(() => {
-          const docToDelete = documents.find((doc) => doc.id === documentToDelete)
-          const base: ChipConfirmTextSegment[] = [
-            'Delete ',
-            { text: docToDelete?.filename ?? 'this document', bold: true },
-            '? ',
-          ]
-          return docToDelete?.connectorId
-            ? [
-                ...base,
-                {
-                  text: 'It will be excluded from future syncs. To only hide it from search, disable it instead.',
-                  error: true,
-                },
-              ]
-            : [...base, { text: 'This cannot be undone.', error: true }]
-        })()}
+        title={`Delete ${documentPendingDelete?.filename ?? 'document'}`}
+        text={
+          documentPendingDelete?.connectorId
+            ? 'It is excluded from search and future syncs. To only hide it from search, disable it instead'
+            : 'This cannot be undone'
+        }
         confirm={{
-          label: 'Delete document',
+          label: 'Delete',
           onClick: confirmDeleteDocument,
+          pendingLabel: 'Deleting…',
         }}
       />
 
       <ChipConfirmModal
         open={showBulkDeleteModal}
         onOpenChange={setShowBulkDeleteModal}
-        srTitle='Delete documents'
-        title='Delete documents'
-        text={[
-          `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}? `,
-          {
-            text:
-              isSelectAllMode || selectedDocumentsList.some((doc) => doc.connectorId)
-                ? 'Synced documents will be excluded from future syncs. Other documents cannot be recovered.'
-                : 'This cannot be undone.',
-            error: true,
-          },
-        ]}
+        title={deleteTitle(
+          selectedDocumentCount,
+          selectedDocumentsList[0]?.filename ?? 'document',
+          'documents'
+        )}
+        text={
+          isSelectAllMode || selectedDocumentsList.some((doc) => doc.connectorId)
+            ? 'Synced documents are excluded from future syncs. Other documents cannot be recovered'
+            : 'This cannot be undone'
+        }
         confirm={{
-          label: `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}`,
+          label: 'Delete',
           onClick: confirmBulkDelete,
           pending: isBulkOperating,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
@@ -1431,7 +1434,7 @@ export function KnowledgeBase({
         knowledgeBaseId={id}
       />
 
-      {showAddConnectorModal && canAddConnector && userPermissions.canEdit && knowledgeBase && (
+      {showAddConnectorModal && canAddConnector && userPermissions.hasEditRole && knowledgeBase && (
         <AddConnectorModal
           open
           onOpenChange={setShowAddConnectorModal}
@@ -1442,13 +1445,18 @@ export function KnowledgeBase({
         />
       )}
 
-      {documentToRename && (
-        <RenameDocumentModal
-          open={showRenameModal}
-          onOpenChange={setShowRenameModal}
-          documentId={documentToRename.id}
-          initialName={documentToRename.filename}
-          onSave={handleSaveRename}
+      {knowledgeBase && (
+        <EditKnowledgeBaseModal
+          open={showDescriptionModal}
+          onOpenChange={setShowDescriptionModal}
+          knowledgeBaseId={id}
+          initialDescription={knowledgeBase.description ?? ''}
+          chunkingConfig={knowledgeBase.chunkingConfig}
+          onSave={(knowledgeBaseId, description) =>
+            updateKnowledgeBaseMutation({ knowledgeBaseId, updates: { description } }).then(
+              () => undefined
+            )
+          }
         />
       )}
 
@@ -1479,7 +1487,8 @@ export function KnowledgeBase({
             restorableConnectors={restorableConnectors}
             isSearchIndex={knowledgeBase?.isSearchIndex}
             isLoading={isLoadingConnectors || isSettlingConnectors}
-            canEdit={userPermissions.canEdit}
+            loadFailed={Boolean(connectorsError)}
+            canEdit={userPermissions.hasEditRole}
             className='mt-0'
           />
         </ChipModalBody>
@@ -1509,14 +1518,23 @@ export function KnowledgeBase({
               }
             : undefined
         }
+        onCopyId={
+          contextMenuDocument && selectedDocumentCount === 1
+            ? () => copyRecordId(contextMenuDocument.id)
+            : undefined
+        }
         onOpenSource={
           contextMenuDocument?.sourceUrl && selectedDocumentCount === 1
             ? () => window.open(contextMenuDocument.sourceUrl!, '_blank', 'noopener,noreferrer')
             : undefined
         }
-        onRename={contextMenuDocument ? () => handleRenameDocument(contextMenuDocument) : undefined}
+        onRename={
+          contextMenuDocument && userPermissions.hasEditRole
+            ? () => documentRename.startRename(contextMenuDocument.id, contextMenuDocument.filename)
+            : undefined
+        }
         onToggleEnabled={
-          contextMenuDocument
+          contextMenuDocument && userPermissions.hasEditRole
             ? selectedDocumentCount > 1
               ? () => {
                   if (disabledCount > 0) {
@@ -1529,7 +1547,7 @@ export function KnowledgeBase({
             : undefined
         }
         onViewTags={
-          contextMenuDocument && selectedDocumentCount === 1 && userPermissions.canEdit
+          contextMenuDocument && selectedDocumentCount === 1 && userPermissions.hasEditRole
             ? () => handleViewDocumentTags(contextMenuDocument)
             : undefined
         }
@@ -1537,26 +1555,22 @@ export function KnowledgeBase({
           contextMenuDocument &&
           contextMenuStatus === 'failed' &&
           selectedDocumentCount === 1 &&
-          userPermissions.canEdit
+          userPermissions.hasEditRole
             ? () => handleRetryDocument(contextMenuDocument.id)
             : undefined
         }
         onDelete={
-          contextMenuDocument
+          contextMenuDocument && userPermissions.hasEditRole
             ? selectedDocumentCount > 1
               ? handleBulkDelete
               : () => handleDeleteDocument(contextMenuDocument.id)
             : undefined
         }
-        onAddDocument={canUploadDocuments ? handleAddDocuments : undefined}
-        disableRename={!userPermissions.canEdit}
-        disableToggleEnabled={
-          !userPermissions.canEdit ||
-          contextMenuStatus === 'processing' ||
-          contextMenuStatus === 'pending'
+        onAddDocument={
+          canUploadDocuments && userPermissions.hasEditRole ? handleAddDocuments : undefined
         }
-        disableDelete={!userPermissions.canEdit || contextMenuStatus === 'processing'}
-        disableAddDocument={!userPermissions.canEdit}
+        isProcessing={contextMenuStatus === 'processing'}
+        isPending={contextMenuStatus === 'pending'}
       />
     </>
   )
@@ -1571,7 +1585,7 @@ export function KnowledgeBase({
  * animating.
  */
 function AutoWidthPanel({ children }: { children: ReactNode }) {
-  return <div className='flex w-max max-w-[420px] min-w-[280px] flex-col p-3'>{children}</div>
+  return <div className='flex w-max max-w-[420px] min-w-[280px] flex-col gap-3 p-3'>{children}</div>
 }
 
 interface TagFilterEntry {
@@ -1650,7 +1664,7 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
       <ChipDatePicker
         value={entry.value || undefined}
         onChange={(value) => onChange({ value })}
-        placeholder='Select date'
+        placeholder='Value'
         fullWidth
       />
     )
@@ -1678,13 +1692,7 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
     <ChipInput
       value={entry.value}
       onChange={(event) => onChange({ value: event.target.value })}
-      placeholder={
-        entry.fieldType === 'boolean'
-          ? 'true or false'
-          : entry.fieldType === 'number'
-            ? 'Enter number'
-            : 'Enter value'
-      }
+      placeholder={entry.fieldType === 'boolean' ? 'true or false' : 'Value'}
     />
   )
 }
@@ -1693,8 +1701,6 @@ function TagFilterValueControl({ entry, onChange }: TagFilterValueControlProps) 
  * Tag filter section rendered inside the combined filter popover.
  */
 function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectionProps) {
-  const activeCount = entries.filter((f) => f.tagSlot && f.value.trim()).length
-
   const tagOptions: ChipDropdownOption[] = tagDefinitions.map((t) => ({
     value: t.displayName,
     label: t.displayName,
@@ -1753,21 +1759,19 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
   if (tagDefinitions.length === 0) return null
 
   return (
-    <div className='mt-3 border-t border-[var(--border-1)] pt-3'>
-      <div className='flex items-center justify-between'>
-        <span className={FILTER_SECTION_LABEL_CLASS}>Filter by tags</span>
-        {activeCount > 0 && <Chip onClick={() => onChange([])}>Clear all</Chip>}
-      </div>
+    <div className='flex flex-col gap-1.5'>
+      <span className={FILTER_SECTION_LABEL_CLASS}>Filter by tags</span>
 
       <div
         ref={scrollRef}
-        className='mt-2 flex max-h-[300px] flex-col gap-2 overflow-x-hidden overflow-y-auto'
+        className='flex max-h-75 flex-col gap-2 overflow-x-hidden overflow-y-auto'
       >
         {filtersToShow.map((entry, index) => {
           const operators = getOperatorsForFieldType(entry.fieldType)
           const operatorOptions: ChipDropdownOption[] = operators.map((op) => ({
             value: op.value,
             label: op.label,
+            iconElement: <OperatorGlyph operator={op.value} />,
           }))
 
           return (
@@ -1777,7 +1781,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
                   <span className='shrink-0 text-caption leading-none text-[var(--text-muted)]'>
                     and
                   </span>
-                  <div className='h-px flex-1 bg-[var(--border-1)]' />
+                  <div className='h-px flex-1 bg-[var(--border)]' />
                 </div>
               )}
               <div className='flex items-start gap-2'>
@@ -1786,7 +1790,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
                     options={tagOptions}
                     value={entry.tagName}
                     onChange={(value) => handleTagChange(entry.id, value)}
-                    placeholder='Select tag'
+                    placeholder='Tag'
                     align='start'
                     matchTriggerWidth={false}
                     contentClassName='max-h-[240px] overflow-y-auto'
@@ -1806,6 +1810,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
                 <Chip
                   onClick={() => removeFilter(entry.id)}
                   aria-label='Remove tag filter'
+                  iconOnly
                   leftIcon={X}
                 />
               </div>

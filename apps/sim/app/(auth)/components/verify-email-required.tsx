@@ -24,14 +24,14 @@ export function VerifyEmailRequired({ email, route, returnTo }: VerifyEmailRequi
             />
           }
         >
-          <AuthLinkButton href={buildVerifyEmailPath(returnTo)} variant='primary' fullWidth>
+          <AuthLinkButton href={buildVerifyEmailPath(returnTo)} variant='primary'>
             Verify email
           </AuthLinkButton>
         </AuthStatusContent>
       ) : (
         <AuthStatusContent
           title='Verify your email'
-          description={`Sign in again with ${route.providers} to verify ${email}. If you can’t, ask whoever shared this link for help.`}
+          description={`Sign in again with ${route.providers} to verify ${email}. If you can't, ask whoever shared this link for help.`}
         >
           <SwitchAccount returnTo={returnTo} label='Sign in again' />
         </AuthStatusContent>

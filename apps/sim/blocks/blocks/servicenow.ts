@@ -730,30 +730,6 @@ export const ServiceNowBlock = {
       placeholder: '{\n  "short_description": "Issue description",\n  "priority": "1"\n}',
       condition: { field: 'operation', value: 'servicenow_create_record' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert ServiceNow developer. Generate ServiceNow record field objects as JSON based on the user's request.
-
-### CONTEXT
-ServiceNow records use specific field names depending on the table. Common tables and their key fields include:
-- incident: short_description, description, priority (1-5), urgency (1-3), impact (1-3), caller_id, assignment_group, assigned_to, category, subcategory, state
-- task: short_description, description, priority, assignment_group, assigned_to, state
-- sys_user: user_name, first_name, last_name, email, active, department, title
-- change_request: short_description, description, type, risk, impact, priority, assignment_group
-
-### RULES
-- Output ONLY valid JSON object starting with { and ending with }
-- Use correct ServiceNow field names for the target table
-- Values should be strings unless the field specifically requires another type
-- For reference fields (like caller_id, assigned_to), use sys_id values or display values
-- Do not include sys_id in create operations (it's auto-generated)
-
-### EXAMPLE
-User: "Create a high priority incident for network outage"
-Output: {"short_description": "Network outage", "description": "Network connectivity issue affecting users", "priority": "1", "urgency": "1", "impact": "1", "category": "Network"}`,
-        generationType: 'json-object',
-      },
     },
     // Read-specific: Query options
     {
@@ -903,29 +879,6 @@ Output: {"short_description": "Network outage", "description": "Network connecti
       placeholder: '{\n  "state": "2",\n  "assigned_to": "user.sys_id"\n}',
       condition: { field: 'operation', value: 'servicenow_update_record' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert ServiceNow developer. Generate ServiceNow record update field objects as JSON based on the user's request.
-
-### CONTEXT
-ServiceNow records use specific field names depending on the table. Common update scenarios include:
-- incident: state (1=New, 2=In Progress, 3=On Hold, 6=Resolved, 7=Closed), assigned_to, work_notes, close_notes, close_code
-- task: state, assigned_to, work_notes, percent_complete
-- change_request: state, risk, approval, work_notes
-
-### RULES
-- Output ONLY valid JSON object starting with { and ending with }
-- Include only the fields that need to be updated
-- Use correct ServiceNow field names for the target table
-- For state transitions, use the correct numeric state values
-- work_notes and comments fields append to existing values
-
-### EXAMPLE
-User: "Assign the incident to John and set to in progress"
-Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and starting investigation"}`,
-        generationType: 'json-object',
-      },
     },
     // Delete-specific: sysId
     {
@@ -1526,12 +1479,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       },
       description: 'UTC, formatted as YYYY-MM-DD HH:mm:ss',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a ServiceNow date-time string formatted as "YYYY-MM-DD HH:mm:ss" in UTC. Return ONLY the string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -1544,12 +1491,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       },
       description: 'UTC, formatted as YYYY-MM-DD HH:mm:ss',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a ServiceNow date-time string formatted as "YYYY-MM-DD HH:mm:ss" in UTC. Return ONLY the string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'justification',
@@ -1697,12 +1638,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
         ],
       },
       description: 'Every variable the catalog item marks mandatory must be supplied.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of ServiceNow catalog item variable name-value pairs based on the request. Output ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'requestSysId',
@@ -1921,12 +1856,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       description:
         'Raw ServiceNow column names for anything not covered above. Merged last, so it overrides the fields set here.',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of raw ServiceNow column names and values for the target table. Output ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'inputDisplayValue',

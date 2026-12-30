@@ -212,7 +212,7 @@ export function handleWillPreventUnload(
     buttons: ['Stay', 'Leave'],
     defaultId: 0,
     cancelId: 0,
-    message: 'Leave Sim?',
+    message: 'Leave Sim',
     detail: 'Changes you made may not be saved.',
   })
   if (choice === 1) {
@@ -450,7 +450,7 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
       buttons: ['Wait', 'Reload'],
       defaultId: 0,
       cancelId: 0,
-      message: 'Sim isn’t responding',
+      message: "Sim isn't responding",
       detail: 'You can wait for it to recover or reload the page.',
     })
       .then(({ response }) => {

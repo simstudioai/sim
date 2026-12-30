@@ -89,7 +89,7 @@ describe('createQuitGuard', () => {
     expect(guard.isInterruptionConfirmed()).toBe(false)
   })
 
-  it('asks once, however many quits arrive while it asks, and quits on Quit Anyway', async () => {
+  it('asks once, however many quits arrive while it asks, and quits on Quit anyway', async () => {
     let answer: (quit: boolean) => void = () => {}
     const { deps, guard } = guardWith(
       async () => ['A download is still in progress.'],
@@ -165,7 +165,7 @@ describe('createQuitGuard', () => {
     await vi.waitFor(() => expect(deps.confirm).toHaveBeenCalledTimes(2))
   })
 
-  it('forgets an earlier Quit Anyway once a new check starts', async () => {
+  it('forgets an earlier Quit anyway once a new check starts', async () => {
     let answer: (quit: boolean) => void = () => {}
     const { deps, guard } = guardWith(
       async () => ['A download is still in progress.'],

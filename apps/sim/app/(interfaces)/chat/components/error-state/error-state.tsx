@@ -1,28 +1,19 @@
-'use client'
-
-import { Button, StatusPageContent } from '@sim/emcn'
-import { useRouter } from 'next/navigation'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { AuthShell } from '@/app/(auth)/components'
 
 interface ChatErrorStateProps {
   error: string
 }
 
 export function ChatErrorState({ error }: ChatErrorStateProps) {
-  const router = useRouter()
-
   return (
-    <div className='flex flex-1 items-center justify-center px-4 py-16 text-center'>
-      <StatusPageContent title='Chat unavailable' description={error}>
-        <Button
-          type='button'
-          variant='primary'
-          className='h-[32px] w-full gap-2 px-2.5 text-sm'
-          onClick={() => router.push(APP_ENTRY_PATH)}
-        >
+    <AuthShell>
+      <AuthStatusContent title='Chat unavailable' description={error}>
+        <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
           Open Sim
-        </Button>
-      </StatusPageContent>
-    </div>
+        </AuthLinkButton>
+      </AuthStatusContent>
+    </AuthShell>
   )
 }

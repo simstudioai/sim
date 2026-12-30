@@ -54,7 +54,9 @@ describe('managed MCP grant persistence', () => {
     'refuses a grant after its captured enrollment authority changes during provider exchange',
     async (row) => {
       queueTableRows(schemaMock.credentialGroupEnrollment, row ? [row] : [])
-      await expect(persistManagedMcpCredential(input)).rejects.toThrow('no longer available')
+      await expect(persistManagedMcpCredential(input)).rejects.toThrow(
+        'Managed MCP connection not found'
+      )
       expect(dbChainMockFns.insert).not.toHaveBeenCalled()
       expect(dbChainMockFns.update).not.toHaveBeenCalled()
     }

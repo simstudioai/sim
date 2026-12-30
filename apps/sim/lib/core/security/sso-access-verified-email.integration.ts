@@ -89,16 +89,21 @@ function request(path: string, body?: object) {
   })
 }
 
-async function answer(response: Response) {
+/** Where a surface's refusal names the gate's code: a chat in `error`, a public file in `code`. */
+type RefusalField = 'error' | 'code'
+
+/** A refusal's status and the gate's code, read from the field its surface carries it in. */
+async function answer(response: Response, field: RefusalField) {
   const body = await response.json().catch(() => null)
-  return { status: response.status, error: body?.error }
+  return { status: response.status, refusal: body?.[field] }
 }
 
 const sharePath = `/api/files/public/${token}`
-const surfaces: Array<[string, () => Response | Promise<Response>]> = [
+const surfaces: Array<[string, () => Response | Promise<Response>, RefusalField]> = [
   [
     'opening the chat',
     () => openChat(request(`/api/chat/${identifier}`), createRouteContext({ identifier })),
+    'error',
   ],
   [
     'sending the chat a message',
@@ -107,11 +112,13 @@ const surfaces: Array<[string, () => Response | Promise<Response>]> = [
         request(`/api/chat/${identifier}`, { input: 'hello' }),
         createRouteContext({ identifier })
       ),
+    'error',
   ],
-  ['opening the file', () => openFile(request(sharePath), createRouteContext({ token }))],
+  ['opening the file', () => openFile(request(sharePath), createRouteContext({ token })), 'code'],
   [
     'downloading the file',
     () => downloadFile(request(`${sharePath}/content`), createRouteContext({ token })),
+    'code',
   ],
   [
     'opening an image embedded in the file',
@@ -120,6 +127,7 @@ const surfaces: Array<[string, () => Response | Promise<Response>]> = [
         request(`${sharePath}/inline?fileId=${generateId()}`),
         createRouteContext({ token })
       ),
+    'code',
   ],
 ]
 
@@ -249,10 +257,10 @@ afterAll(async () => {
 })
 
 describe('SSO access for a signed-in visitor on the allow-list', () => {
-  it.each(surfaces)('refuses %s while their email is unverified', async (_, open) => {
-    expect(await answer(await open())).toEqual({
+  it.each(surfaces)('refuses %s while their email is unverified', async (_, open, field) => {
+    expect(await answer(await open(), field)).toEqual({
       status: 401,
-      error: 'auth_required_verified_email',
+      refusal: 'auth_required_verified_email',
     })
   })
 

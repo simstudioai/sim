@@ -1,3 +1,3 @@
-export { GeneratedPasswordInput } from './generated-password-input'
+export { AutofillDecoy } from './autofill-decoy'
+export { LoadingStatus } from './loading-status'
 export { ShimmerText } from './shimmer-text'
-export { ThinkingLoader } from './thinking-loader'

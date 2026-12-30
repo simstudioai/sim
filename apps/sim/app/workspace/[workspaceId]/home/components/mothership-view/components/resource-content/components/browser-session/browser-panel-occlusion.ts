@@ -380,15 +380,21 @@ export function snapshotMatchesHost(
  *
  * Transient overlays use a replacement below the shared dropdown layer,
  * where opening them is pixel-neutral. Full-screen modals use the same exact
- * replacement below `--z-modal`, allowing the real modal scrim to tint and
- * backdrop-blur it exactly like the rest of Sim. Both share a lease and reuse
+ * replacement below `--z-modal`, allowing the real modal scrim to tint it
+ * exactly like the rest of Sim. Both share a lease and reuse
  * a frame while its tab and geometry remain valid.
+ *
+ * `nativePageShown` is false while Sim draws the page area itself (a page
+ * issue or the blank new tab): there is no native page for a popover to be
+ * hidden behind, so popovers open at once with no capture and no native-menu
+ * fallback.
  */
 export function useBrowserPanelOcclusion(
   scopeId: string,
   activeTabId: string | null,
   panelVisible = true,
-  getHostRect?: () => DOMRect | null
+  getHostRect?: () => DOMRect | null,
+  nativePageShown = true
 ): BrowserPanelOcclusion {
   const [snapshotRender, setSnapshotRender] = useState<SnapshotRender | null>(null)
   const [activeOverlay, setActiveOverlay] = useState<BrowserPanelOverlay | null>(null)
@@ -398,6 +404,7 @@ export function useBrowserPanelOcclusion(
   const pendingOverlayRef = useRef<BrowserPanelOverlay | null>(null)
   const activeTabIdRef = useRef(activeTabId)
   const panelVisibleRef = useRef(panelVisible)
+  const nativePageShownRef = useRef(nativePageShown)
   const screenOcclusionPresentRef = useRef(false)
   const overlappingOverlayPresentRef = useRef(false)
   const nativeHiddenRef = useRef(false)
@@ -412,6 +419,7 @@ export function useBrowserPanelOcclusion(
   const frameObjectUrlsRef = useRef<string[]>([])
   activeTabIdRef.current = activeTabId
   panelVisibleRef.current = panelVisible
+  nativePageShownRef.current = nativePageShown
   getHostRectRef.current = getHostRect
 
   /** PNG bytes become an object URL, owned here until no render can show it. */
@@ -497,6 +505,7 @@ export function useBrowserPanelOcclusion(
   const desiredLayer = useCallback((): BrowserPanelSnapshotLayer | null => {
     if (!panelVisibleRef.current) return null
     if (screenOcclusionPresentRef.current) return 'modal'
+    if (!nativePageShownRef.current) return null
     if (
       pendingOverlayRef.current ||
       activeOverlayRef.current ||
@@ -745,6 +754,14 @@ export function useBrowserPanelOcclusion(
         return activeOverlayRef.current === overlay
       }
 
+      if (!nativePageShownRef.current) {
+        if (activeOverlayRef.current) clearBrowserOverlay()
+        activeOverlayRef.current = overlay
+        activeOverlayOwnershipLostRef.current = onOwnershipLost ?? null
+        setActiveOverlay(overlay)
+        return true
+      }
+
       // A different renderer popover can replace the current one without
       // revealing the native page between them. Keeping a pending popover owns
       // the existing captured frame while the old controlled menu closes.
@@ -753,7 +770,11 @@ export function useBrowserPanelOcclusion(
       const ready = await scheduleReconcile()
       if (!mountedRef.current || pendingOverlayRef.current !== overlay) return false
 
-      if (ready && nativeHiddenRef.current && desiredLayer() === 'popover') {
+      // The tab can switch to a page Sim draws while the frame is captured. Nothing native is
+      // left to cover then, so the in-app popover opens as it would have from the start.
+      const rendererPageNow =
+        panelVisibleRef.current && !screenOcclusionPresentRef.current && !nativePageShownRef.current
+      if (rendererPageNow || (ready && nativeHiddenRef.current && desiredLayer() === 'popover')) {
         pendingOverlayRef.current = null
         activeOverlayRef.current = overlay
         activeOverlayOwnershipLostRef.current = onOwnershipLost ?? null
@@ -889,6 +910,17 @@ export function useBrowserPanelOcclusion(
       )
     }
   }, [cancelPendingPaint, releaseFrameUrls, scopeId])
+
+  // A popover opened over Sim's own page has no frame to stand on once a native
+  // page returns, so it closes like it does on a tab switch. Sim taking over the
+  // page area only drops the frame; the popover stays open over Sim's page.
+  const reconciledNativePageShownRef = useRef(nativePageShown)
+  useEffect(() => {
+    if (reconciledNativePageShownRef.current === nativePageShown) return
+    reconciledNativePageShownRef.current = nativePageShown
+    if (nativePageShown) clearBrowserOverlay()
+    void scheduleReconcile()
+  }, [clearBrowserOverlay, nativePageShown, scheduleReconcile])
 
   useEffect(() => {
     const frame = snapshotRenderRef.current?.frame

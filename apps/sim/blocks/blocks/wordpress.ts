@@ -362,12 +362,6 @@ export const WordPressBlock: BlockConfig = {
           'wordpress_update_page',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time without a timezone offset (e.g., 2026-12-01T09:00:00), interpreted in the site timezone. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
 
     {

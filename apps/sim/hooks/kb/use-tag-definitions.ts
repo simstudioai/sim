@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { AllTagSlot } from '@/lib/knowledge/constants'
 import {
   EMPTY_TAG_DEFINITIONS,
@@ -64,7 +64,9 @@ export function useTagDefinitions(
   return {
     tagDefinitions,
     isLoading: query.isLoading,
-    error: query.error ? getErrorMessage(query.error) : null,
+    error: query.error
+      ? getUserFacingErrorMessage(query.error, "Couldn't load tag definitions")
+      : null,
     fetchTagDefinitions,
     saveTagDefinitions,
   }

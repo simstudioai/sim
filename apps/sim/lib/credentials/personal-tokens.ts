@@ -176,7 +176,7 @@ export async function requirePersonalTokenEnrollment(
   if (!binding)
     throw new OrchestrationError(
       'forbidden',
-      'Your personal account is no longer available in Connected accounts'
+      'This personal account is unavailable in Connected accounts'
     )
   if (binding.organizationId) {
     await requireOrganizationAccountsSetup(

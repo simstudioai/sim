@@ -440,12 +440,6 @@ export const IruBlock: BlockConfig = {
       placeholder: '{"severity":{"in":["High"]}}',
       condition: { field: 'operation', value: NUMBERED_PAGE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Iru filter: a JSON object mapping a column to an operator and value. Vulnerability lists filter on cve_id, software, severity, first_detection_date, and status; lists of affected devices filter on name and detection_datetime. Text columns take "in", "not_in", "like", or "not_like" with an array of strings; date columns take "lt", "gt", "lte", or "gte" with an ISO 8601 date. Example: {"severity":{"in":["High"]}}. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'vulnerabilitySort',
@@ -462,12 +456,6 @@ export const IruBlock: BlockConfig = {
       placeholder: '2024-11-26 or 2024-11-26T00:00:00Z',
       condition: { field: 'operation', value: 'iru_list_audit_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for the start of the requested time range. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -476,12 +464,6 @@ export const IruBlock: BlockConfig = {
       placeholder: '2024-12-06 or 2024-12-06T00:00:00Z',
       condition: { field: 'operation', value: 'iru_list_audit_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for the end of the requested time range. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sortBy',

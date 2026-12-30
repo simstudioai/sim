@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { toast } from '@sim/emcn'
 import { useShallow } from 'zustand/react/shallow'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { useTablesList, useWorkspaceExportJobs } from '@/hooks/queries/tables'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
 
@@ -64,8 +65,9 @@ export function useWorkspaceImports(
         // Success toast only for imports — deletes reflect instantly in the grid and backfills
         // live-fill cells; announcing them would be noise.
         if (table.jobType === 'import') {
-          const rows = (table.jobRowsProcessed ?? 0).toLocaleString()
-          toast.success(`Imported ${rows} rows into "${table.name}"`)
+          toast.success(
+            `${countLabel(table.jobRowsProcessed ?? 0, 'row')} imported into "${table.name}"`
+          )
           store.notify(table.id)
           setTimeout(() => useImportTrayStore.getState().dismiss(table.id), READY_AUTO_CLEAR_MS)
         }
@@ -74,11 +76,11 @@ export function useWorkspaceImports(
         // and a failed backfill leaves cells unfilled; the user should know why.
         const fallback =
           table.jobType === 'delete'
-            ? `Failed to delete rows from "${table.name}"`
+            ? `Couldn't delete rows from "${table.name}"`
             : table.jobType === 'backfill'
-              ? `Failed to fill a column in "${table.name}"`
-              : `Failed to import into "${table.name}"`
-        toast.error(table.jobError || fallback)
+              ? `Couldn't fill a column in "${table.name}"`
+              : `Couldn't import into "${table.name}"`
+        toast.error(fallback, { description: table.jobError || undefined })
         if (table.jobType === 'import') store.notify(table.id)
       }
       if (now !== 'running' && store.isCanceled(table.id)) store.consumeCanceled(table.id)

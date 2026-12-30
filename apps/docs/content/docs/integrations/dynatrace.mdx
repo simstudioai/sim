@@ -66,8 +66,6 @@ metricSelector:         builtin:host.cpu.usage:splitBy("dt.entity.host"):avg:nam
 securityProblemSelector: status("OPEN"),riskLevel("CRITICAL")
 ```
 
-For selector fields with a wand, describe the filter in plain language to generate a selector, then review its syntax before running the operation.
-
 **Settings objects**
 
 Most Dynatrace configuration is a *settings object*: a JSON `value` whose shape is defined by a *schema* such as `builtin:alerting.maintenance-window`. The schema determines the JSON shape. Read its definition or an existing object of the same schema before constructing `value`. [Get Settings Object](https://docs.dynatrace.com/docs/dynatrace-api/environment-api/settings/key-concepts) also returns an `updateToken` — pass it back on update or delete and the call fails rather than overwriting a change someone else made in the meantime.

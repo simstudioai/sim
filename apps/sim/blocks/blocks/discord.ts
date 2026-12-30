@@ -556,12 +556,6 @@ export const DiscordBlock: BlockConfig = {
       placeholder: 'Comma-separated message IDs to delete (2-100)',
       required: true,
       condition: { field: 'operation', value: 'discord_bulk_delete_messages' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Discord message IDs (2-100 numeric snowflake IDs) based on the context: {context}. Return ONLY the comma-separated list - no explanations, no extra text.',
-        placeholder: 'Describe which messages to delete',
-      },
     },
     // Content - for send/edit message
     {

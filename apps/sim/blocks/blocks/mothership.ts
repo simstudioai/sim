@@ -116,7 +116,6 @@ export const MothershipBlock: BlockConfig = {
       hideFromCopilot: true,
       multiSelect: true,
       searchable: true,
-      preserveLabelCase: true,
       condition: { field: 'secretScope', value: 'selected' },
     },
   ],

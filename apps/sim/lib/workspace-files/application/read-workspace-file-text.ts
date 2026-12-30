@@ -89,9 +89,8 @@ export function textExtractionUnsupportedError(name: string): OrchestrationError
 }
 
 /**
- * Refuses a text read whose stored bytes exceed the limit. Sizes render with `includeBytes`
- * because a caller-supplied `maxBytes` is routinely under 1 KB, and the default formatting collapses
- * every sub-1 KB value to "0 Bytes" — naming neither the real size nor the limit to raise.
+ * Refuses a text read whose stored bytes exceed the limit, naming both the real size and the
+ * limit to raise.
  */
 export function textExtractionTooLargeError(
   name: string,
@@ -100,7 +99,7 @@ export function textExtractionTooLargeError(
 ): OrchestrationError {
   return new OrchestrationError(
     'payload_too_large',
-    `"${name}" is ${formatFileSize(size, { includeBytes: true })}, above the ${formatFileSize(maxBytes, { includeBytes: true })} text-extraction limit; download the raw bytes instead of extracting text`
+    `"${name}" is ${formatFileSize(size)}, above the ${formatFileSize(maxBytes)} text-extraction limit; download the raw bytes instead of extracting text`
   )
 }
 

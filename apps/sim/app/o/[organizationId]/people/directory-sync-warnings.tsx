@@ -4,14 +4,17 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   cn,
+  EmptyLine,
 } from '@sim/emcn'
-import { SquareArrowUpRight } from '@sim/emcn/icons'
-import { SIM_DOCS_URL } from '@sim/utils/site'
+import { ArrowUpRight } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { readableData } from '@/lib/api/client/errors'
 import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -22,10 +25,7 @@ import {
 } from '@/lib/people/sync/issue-text'
 import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const listFormat = new Intl.ListFormat(undefined, { type: 'conjunction' })
-/** How the sync treats each kind of warning and how to fix it at the source. */
-const WARNINGS_DOCS_URL = `${SIM_DOCS_URL}/search/people#review-sync-warnings`
 const ROW_CLASS = 'flex flex-col gap-0.5 px-3 py-2'
 
 /** The warnings the dialog leaves to the export: emails settled by username, and changed accounts. */
@@ -34,7 +34,7 @@ function exportOnlyText({ resolved, changed }: PeopleSyncStatus['issueCounts']) 
     resolved > 0 && `${countLabel(resolved, 'shared email')} resolved automatically`,
     changed > 0 && `${countLabel(changed, 'account')} published with a field or manager left out`,
   ].filter((part): part is string => Boolean(part))
-  return parts.length ? `The CSV export also lists ${listFormat.format(parts)}.` : null
+  return parts.length ? `The CSV export also lists ${listFormat.format(parts)}` : null
 }
 
 interface WarningSectionProps {
@@ -51,9 +51,9 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
   const sourceName = DIRECTORY_SOURCE_TEXT[sync.source]
   const more = total - issues.length
   return (
-    <ChipModalField type='custom' title={`${title} (${total.toLocaleString()})`}>
+    <ChipModalField type='custom' title={title}>
       {() => (
-        <ul className='flex flex-col divide-y divide-[var(--border)] rounded-sm border border-[var(--border)]'>
+        <ul className='flex flex-col divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]'>
           {issues.map((issue) => {
             const href = adminConsoleUrl(
               sync.source,
@@ -64,7 +64,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
             return (
               <li key={issue.externalId} className={ROW_CLASS}>
                 <div className='flex items-center gap-2'>
-                  <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
+                  <span className='min-w-0 text-sm break-words text-[var(--text-primary)]'>
                     {issue.name}
                   </span>
                   {href && (
@@ -72,7 +72,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
                       href={href}
                       target='_blank'
                       rel='noopener noreferrer'
-                      leftIcon={SquareArrowUpRight}
+                      leftIcon={ArrowUpRight}
                       aria-label={`Open ${issue.name} in ${sourceName}`}
                       className='ml-auto shrink-0'
                     />
@@ -81,7 +81,7 @@ function WarningSection({ title, total, issues, sync, note }: WarningSectionProp
                 {detail && (
                   <span className='text-caption break-all text-[var(--text-muted)]'>{detail}</span>
                 )}
-                <span className='text-caption text-[var(--text-body)]'>
+                <span className='text-caption text-[var(--text-primary)]'>
                   {emailProblem(issue, sourceName)}
                   {note?.(issue)}
                 </span>
@@ -117,6 +117,7 @@ export function DirectorySyncWarnings({
   onClose,
 }: DirectorySyncWarningsProps) {
   const query = usePeopleSyncIssues(organizationId)
+  const issues = readableData(query)
   const exportIssues = useExportPeopleSyncIssues(organizationId)
   const counts = sync.issueCounts
   const total = counts.resolved + counts.kept + counts.skipped + counts.changed
@@ -127,24 +128,26 @@ export function DirectorySyncWarnings({
     <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle={title}>
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
+        {query.error && (
+          <div className='px-2'>
+            <QueryLoadError query={query} fallback="Couldn't load sync warnings" />
+          </div>
+        )}
         {query.isPending ? (
-          <ChipModalDescription>Loading sync warnings...</ChipModalDescription>
-        ) : query.isError ? (
-          <ChipModalError>{query.error.message}</ChipModalError>
-        ) : total === 0 ? (
-          <ChipModalDescription>The last sync had no warnings.</ChipModalDescription>
+          <LoadingStatus>Loading sync warnings…</LoadingStatus>
+        ) : !issues ? null : total === 0 ? (
+          <EmptyLine>No warnings in the last sync</EmptyLine>
         ) : (
           <>
             {counts.kept > 0 && (
               <WarningSection
                 title={ISSUE_CATEGORY_LABELS.kept}
                 total={counts.kept}
-                issues={query.data.kept}
+                issues={issues.kept}
                 sync={sync}
                 note={(issue) => (
                   <>
-                    . Since{' '}
-                    <time dateTime={issue.since}>{dateFormat.format(new Date(issue.since))}</time>
+                    . Since <time dateTime={issue.since}>{formatDate(new Date(issue.since))}</time>
                   </>
                 )}
               />
@@ -153,7 +156,7 @@ export function DirectorySyncWarnings({
               <WarningSection
                 title={ISSUE_CATEGORY_LABELS.skipped}
                 total={counts.skipped}
-                issues={query.data.skipped}
+                issues={issues.skipped}
                 sync={sync}
               />
             )}
@@ -162,19 +165,10 @@ export function DirectorySyncWarnings({
         )}
       </ChipModalBody>
       <ChipModalFooter
-        secondaryActions={[
-          {
-            custom: (
-              <ChipLink href={WARNINGS_DOCS_URL} target='_blank' rel='noopener noreferrer'>
-                How warnings work
-              </ChipLink>
-            ),
-          },
-        ]}
         onCancel={onBack}
         cancelLabel='Back'
         primaryAction={{
-          label: exportIssues.isPending ? 'Exporting...' : 'Export CSV',
+          label: exportIssues.isPending ? 'Exporting…' : 'Export CSV',
           onClick: () => exportIssues.mutate(),
           disabled: exportIssues.isPending || total === 0,
         }}

@@ -49,7 +49,6 @@ export const jiraConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'jql',
-      setupGroup: 'options',
       title: 'JQL Filter',
       type: 'short-input',
       required: false,
@@ -57,7 +56,6 @@ export const jiraConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'maxIssues',
-      setupGroup: 'options',
       title: 'Max Issues',
       type: 'short-input',
       required: false,

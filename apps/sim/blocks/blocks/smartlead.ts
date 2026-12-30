@@ -331,12 +331,6 @@ export const SmartleadBlock: BlockConfig = {
         '[{"email":"lead@example.com","first_name":"Ada","company_name":"Acme","custom_fields":{"job_title":"CEO"}}]',
       required: { field: 'operation', value: 'add_leads_to_campaign' },
       condition: { field: 'operation', value: 'add_leads_to_campaign' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Smartlead leads. Each object requires "email" and may include first_name, last_name, phone_number, company_name, website, location, linkedin_profile, company_url, and a custom_fields object. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sequences',
@@ -346,12 +340,6 @@ export const SmartleadBlock: BlockConfig = {
         '[{"seq_number":1,"delay_in_days":1,"subject":"Quick question about {{company_name}}","email_body":"<p>Hi {{first_name}},</p>"}]',
       required: { field: 'operation', value: 'save_campaign_sequences' },
       condition: { field: 'operation', value: 'save_campaign_sequences' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Smartlead email sequence steps. Each object has seq_number (1-based), delay_in_days, subject, and email_body (HTML). Use {{first_name}} and {{company_name}} for personalization. An empty subject makes the step reply in the previous thread. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'categoryId',
@@ -400,12 +388,6 @@ export const SmartleadBlock: BlockConfig = {
       placeholder: '2026-08-01',
       required: { field: 'operation', value: [...DATE_RANGE_OPERATIONS] },
       condition: { field: 'operation', value: [...DATE_RANGE_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format for the start of the requested reporting range. Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -414,12 +396,6 @@ export const SmartleadBlock: BlockConfig = {
       placeholder: '2026-08-31',
       required: { field: 'operation', value: [...DATE_RANGE_OPERATIONS] },
       condition: { field: 'operation', value: [...DATE_RANGE_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format for the end of the requested reporting range. Smartlead rejects ranges longer than about one month. Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'webhookName',
@@ -476,12 +452,6 @@ export const SmartleadBlock: BlockConfig = {
       placeholder: '2026-08-01T00:00:00Z',
       required: { field: 'operation', value: 'get_campaign_webhook_summary' },
       condition: { field: 'operation', value: 'get_campaign_webhook_summary' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for the start of the reporting window. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'toTime',
@@ -490,12 +460,6 @@ export const SmartleadBlock: BlockConfig = {
       placeholder: '2026-08-31T23:59:59Z',
       required: { field: 'operation', value: 'get_campaign_webhook_summary' },
       condition: { field: 'operation', value: 'get_campaign_webhook_summary' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for the end of the reporting window. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'emailAccountIds',
@@ -626,12 +590,6 @@ export const SmartleadBlock: BlockConfig = {
       placeholder: '{"job_title":"CEO"}',
       condition: { field: 'operation', value: 'update_lead' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a flat JSON object of Smartlead lead custom fields as name/value pairs. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'trackSettings',
@@ -813,12 +771,6 @@ export const SmartleadBlock: BlockConfig = {
       placeholder: 'Leave empty to start immediately',
       condition: { field: 'operation', value: 'update_campaign_schedule' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for when campaign sending should begin. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'companyUrl',

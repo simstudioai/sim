@@ -1,0 +1,348 @@
+/**
+ * Class strings and inline styles against the design tokens (`.claude/rules/sim-styling.md`).
+ * Unless a rule says otherwise, it reads the app's UI modules (`UI_MODULE` in `core.ts`: `app/`
+ * outside `app/api/`, `components/`, `ee/` outside a feature's server folders), the browser
+ * extension (`apps/extension/src`) and the desktop app's own windows (`apps/desktop/src/renderer`),
+ * which import the app's stylesheet and draw on the same tokens, outside tests.
+ *
+ * - `text-size-literal` (`.claude/rules/sim-styling.md` "Tailwind" 3): an `apps/sim` string or
+ *   template literal sets type size with `text-[Npx]` where the documented text scale has a token
+ *   for that size (`text-[13px]` → `text-control`). The literal also drops the token's line-height.
+ *   Sizes the scale does not cover (display headings such as `text-[32px]`) are a design-system
+ *   gap, not a rename, so they are not counted. Comments are not code and are not counted.
+ * - `static-inline-style` (`sim-styling.md` "Tailwind" 1): a JSX `style={{ … }}` whose every
+ *   property is a literal that is not a CSS variable, so the whole object could be classes. A
+ *   style with any dynamic value, spread, computed key or custom property is left alone, and so is
+ *   a file that renders without the Tailwind stylesheet (react-email templates, `next/og` images).
+ * - `raw-colour` (`sim-styling.md` "Never", "Color Tokens"): a class token whose arbitrary value
+ *   holds a raw colour (`bg-[#fff]`, `shadow-[0_1px_rgba(…)]`, `[color:#000]`) or that names
+ *   Tailwind's stock palette (`text-gray-500`, `ring-blue-500/50`). Colours are tokens; a
+ *   genuinely dynamic one (a brand fill) is an inline `style`, which this rule does not read.
+ * - `size-shorthand` (`sim-styling.md` "Type, spacing, radii, shadows"): one class string sets
+ *   `h-X` and `w-X` to the same value under the same variants; that is `size-X`. `screen` and the
+ *   viewport units differ per axis and are not counted. Read in every `apps/*` and `packages/*`
+ *   module, tests included.
+ * - `overlay-z-index`: a class string with `fixed` stacks with a raw `z-N`; a fixed layer competes
+ *   with menus, dialogs and toasts, so it takes a `--z-*` layer token. In-flow `z-10` stacking
+ *   inside a component is left alone.
+ * - `hover-reveal` (`sim-styling.md` "States"): `hover-hover:group-hover…:` asks for the
+ *   element itself to be hovered too, so a control hidden until its row is hovered never shows.
+ *   The reveal is plain `group-hover/x:`.
+ * - `hover-scale` (`sim-styling.md` "Tailwind" 4): a hover variant (`hover:`, `hover-hover:`,
+ *   `group-hover…:`) that scales, translates or blurs. Hover feedback is a tint, not motion; `active:scale-`
+ *   press feedback is not counted.
+ * - `arbitrary-radius-shadow` (`sim-styling.md` "Never"): a `rounded-[…]`
+ *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
+ *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`). It owns the retired
+ *   `shadow-[inset_0_-1px_0…]` line here; `check:source-text` reports that form everywhere else.
+ * - `arbitrary-spacing` (`sim-styling.md` "Never"; ratcheted): a spacing or size utility with an
+ *   arbitrary pixel value (`gap-[8px]`, `w-[354px]`, `-mt-[2px]`, `max-h-[320px]`). Tailwind v4's
+ *   spacing scale has a step for every multiple of 0.25 (4px per unit), so each whole-pixel value
+ *   is a scale class (`w-[354px]` → `w-88.5`, `1px` → `px`). Read in UI modules, the shells and
+ *   emcn's own source.
+ */
+import {
+  type Check,
+  classTokens,
+  jsxAttributeName,
+  lineOf,
+  type Node,
+  propertyKeyName,
+  type RuleSet,
+  stringChunks,
+  stringValue,
+  unwrap,
+  utilityOf,
+  variantPrefixOf,
+  type Violation as SourceViolation,
+  walk,
+} from './core'
+
+const FIXES = {
+  'text-size-literal':
+    'Replace the literal with the token named on each line; type size is always a named token (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'static-inline-style':
+    'Every value in this style object is static: replace it with Tailwind classes (on an SVG element, its presentation attribute, e.g. `stopColor=`). Inline `style` is only for a genuinely dynamic value or a CSS variable (.claude/rules/sim-styling.md "Tailwind" 1).',
+  'raw-colour':
+    'Use a colour token (`text-[var(--text-muted)]`, `bg-[var(--surface-tint)]`, `border-[var(--border)]`, …) from apps/sim/app/_styles/globals.css; a genuinely dynamic colour (a brand fill) goes in `style` (.claude/rules/sim-styling.md "Color Tokens").',
+  'size-shorthand':
+    'Equal height and width is one `size-*` class: `h-4 w-4` → `size-4`, `h-full w-full` → `size-full` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'overlay-z-index':
+    'A fixed layer stacks against menus, dialogs and toasts, so it takes a layer token: `z-[var(--z-dropdown)]`, `z-[var(--z-modal)]`, `z-[var(--z-popover)]`, `z-[var(--z-toast)]`, … (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'hover-reveal':
+    'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
+  'hover-scale':
+    'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale, translate or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'arbitrary-spacing':
+    'Use the spacing scale: a step is 4px, so `N` px is `N / 4` (`gap-[8px]` → `gap-2`, `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`). An arbitrary value is for a token or a calc (`w-[var(--sidebar-width)]`), never a pixel literal (.claude/rules/sim-styling.md "Never").',
+  'arbitrary-radius-shadow':
+    'Use a radius or shadow token (`rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-card`, `rounded-2xl`; `shadow-subtle`, `shadow-medium`, `shadow-overlay`, `shadow-kbd`, …), or `rounded-[inherit]` / one `var(--…)` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+}
+
+type StylingRule = keyof typeof FIXES
+type Violation = SourceViolation<StylingRule>
+
+/** A type-size arbitrary value, alone or behind variants (`md:`, `!`). Colors and vars don't match. */
+const TEXT_SIZE_LITERAL = /(?:^|[\s'"`:!{(])text-\[(\d+(?:\.\d+)?)px\]/g
+
+/**
+ * The documented scale (`sim-styling.md` "Type, spacing, radii, shadows"), from the `@theme` block
+ * in globals.css.
+ */
+const TEXT_SIZE_TOKENS: Record<string, string> = {
+  '10': 'text-micro',
+  '11': 'text-xs',
+  '12': 'text-caption',
+  '13': 'text-control',
+  '14': 'text-sm',
+  '16': 'text-md',
+  '18': 'text-lg',
+  '24': 'text-2xl',
+}
+
+/** Imports that mean the file renders without the app stylesheet, so inline style is the only option. */
+const NO_TAILWIND_RENDERERS = /^(?:@react-email\/|next\/og$)/
+
+function findTextSizeLiterals(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const match of text.matchAll(TEXT_SIZE_LITERAL)) {
+      const size = String(Number(match[1]))
+      const token = TEXT_SIZE_TOKENS[size]
+      if (!token) continue
+      const linesBefore = text.slice(0, match.index).split('\n').length - 1
+      violations.push({
+        rule: 'text-size-literal',
+        file,
+        line: line + linesBefore,
+        detail: `text-[${match[1]}px] → ${token}`,
+      })
+    }
+  }
+  return violations
+}
+
+/** A value that is the same on every render and is not a CSS variable reference. */
+function isStaticNonVariableValue(node: Node): boolean {
+  if (node.type === 'NumericLiteral' || node.type === 'BooleanLiteral') return true
+  if (
+    node.type === 'UnaryExpression' &&
+    node.operator === '-' &&
+    (node.argument as Node).type === 'NumericLiteral'
+  ) {
+    return true
+  }
+  const text = stringValue(node)
+  return text !== undefined && !text.includes('var(')
+}
+
+function isFullyStaticStyle(object: Node): boolean {
+  const properties = object.properties as Node[]
+  if (properties.length === 0) return false
+  return properties.every((property) => {
+    if (property.type !== 'ObjectProperty') return false
+    const name = propertyKeyName(property)
+    if (name === undefined || name.startsWith('--')) return false
+    const value = unwrap(property.value as Node)
+    return value !== undefined && isStaticNonVariableValue(value)
+  })
+}
+
+function findStaticInlineStyles(file: string, program: Node): Violation[] {
+  const rendersWithoutTailwind = (program.body as Node[]).some(
+    (statement) =>
+      statement.type === 'ImportDeclaration' &&
+      NO_TAILWIND_RENDERERS.test(stringValue(statement.source) ?? '')
+  )
+  if (rendersWithoutTailwind) return []
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXAttribute') return
+    const name = node.name as Node
+    if (name.type !== 'JSXIdentifier' || name.name !== 'style') return
+    const value = node.value as Node | null
+    if (value?.type !== 'JSXExpressionContainer') return
+    const expression = unwrap(value.expression as Node)
+    if (expression?.type === 'ObjectExpression' && isFullyStaticStyle(expression)) {
+      violations.push({ rule: 'static-inline-style', file, line: lineOf(node), detail: 'style' })
+    }
+  })
+  return violations
+}
+
+/** A raw colour inside an arbitrary value: `bg-[#fff]`, `shadow-[0_1px_rgba(0,0,0,.1)]`, `[color:#fff]`. */
+const ARBITRARY_COLOUR =
+  /^(?:[a-z-]+-)?\[[^\]]*(?:#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])|\b(?:rgba?|hsla?|oklch|oklab)\()/
+
+/** A colour utility on Tailwind's stock palette: `text-gray-500`, `ring-blue-500/50`. */
+const PALETTE_COLOUR =
+  /^(?:bg|text|border(?:-[trblxyse])?|fill|stroke|ring|ring-offset|outline|divide|decoration|placeholder|caret|accent|from|via|to|shadow)-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}(?:\/\S+)?$/
+
+/**
+ * Values whose `h-*` and `w-*` are the same length, so `size-*` says it once. `screen` and the
+ * viewport units differ per axis (`h-screen` is 100vh, `w-screen` 100vw) and are left alone.
+ */
+const SIZE_VALUE = /^(?:\d+(?:\.\d+)?|\d+\/\d+|full|auto|px|fit|min|max|\[[^\]]+\])$/
+
+const RAW_Z_INDEX = /^-?z-(?:\d+|\[\d+\])$/
+
+function findRawColours(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      const utility = utilityOf(token)
+      if (ARBITRARY_COLOUR.test(utility) || PALETTE_COLOUR.test(utility)) {
+        violations.push({ rule: 'raw-colour', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  return violations
+}
+
+function findSizePairs(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    const heights = new Map<string, { token: string; line: number; size: string }>()
+    const widths = new Map<string, string>()
+    for (const entry of classTokens(text, line)) {
+      const match = /^([hw])-(.+)$/.exec(utilityOf(entry.token))
+      if (!match || !SIZE_VALUE.test(match[2])) continue
+      const prefix = variantPrefixOf(entry.token)
+      const important = /^!|!$/.test(entry.token.slice(prefix.length)) ? '!' : ''
+      const size = `${prefix}size-${match[2]}${important}`
+      if (match[1] === 'h') heights.set(size, { ...entry, size })
+      else widths.set(size, entry.token)
+    }
+    for (const [size, height] of heights) {
+      const width = widths.get(size)
+      if (width === undefined) continue
+      violations.push({
+        rule: 'size-shorthand',
+        file,
+        line: height.line,
+        detail: `${height.token} ${width} → ${height.size}`,
+      })
+    }
+  }
+  return violations
+}
+
+/**
+ * A raw `z-N` in a class list that also says `fixed`: one string, or every string of one
+ * `className` attribute, so `cn('fixed inset-0', 'z-50')` counts as one list.
+ */
+function findOverlayZIndexes(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const seen = new Set<string>()
+  const check = (chunks: Array<{ text: string; line: number }>) => {
+    const tokens = chunks.flatMap(({ text, line }) => classTokens(text, line))
+    if (!tokens.some(({ token }) => utilityOf(token) === 'fixed')) return
+    for (const { token, line } of tokens) {
+      const key = `${line}:${token}`
+      if (!RAW_Z_INDEX.test(utilityOf(token)) || seen.has(key)) continue
+      seen.add(key)
+      violations.push({ rule: 'overlay-z-index', file, line, detail: token })
+    }
+  }
+  walk(program, (node) => {
+    if (node.type === 'JSXAttribute' && jsxAttributeName(node) === 'className') {
+      check(stringChunks(node))
+    }
+  })
+  for (const chunk of stringChunks(program)) check([chunk])
+  return violations.sort((a, b) => a.line - b.line)
+}
+
+const HOVER_VARIANT = /(?:^|:)(?:hover|hover-hover|group-hover(?:\/[\w-]+)?):/
+
+const HOVER_MOTION = /^-?(?:scale(?:-[xy])?|translate-[xy]|blur)-/
+
+const ARBITRARY_RADIUS_SHADOW =
+  /^(?:rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee))?|shadow)-\[(.+)\]$/
+
+/** Spacing and size utilities: padding, margin, gap, space, inset and the box dimensions. */
+const ARBITRARY_SPACING =
+  /^-?(?:[pm][trblxyse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|start|end|size|(?:min-|max-)?[wh]|basis|scroll-[pm][trblxyse]?)-\[(\d+)px\]$/
+
+/** The scale class for an arbitrary pixel value: `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`. */
+function spacingStep(utility: string, pixels: string): string {
+  const step = Number(pixels) / 4
+  return utility.replace(/\[[^\]]+\]$/, step === 0.25 ? 'px' : String(step))
+}
+
+/** Spacing and size utilities set to a whole-pixel literal, each with its scale class. */
+function findArbitrarySpacing(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      const utility = utilityOf(token)
+      const pixels = ARBITRARY_SPACING.exec(utility)?.[1]
+      if (!pixels) continue
+      violations.push({
+        rule: 'arbitrary-spacing',
+        file,
+        line: tokenLine,
+        detail: `${token} → ${variantPrefixOf(token)}${spacingStep(utility, pixels)}${token.endsWith('!') ? '!' : ''}`,
+      })
+    }
+  }
+  return violations
+}
+
+/** Class-string tokens of a UI module: `hover-reveal`, `hover-scale`, `arbitrary-radius-shadow`. */
+function findClassTokenRules(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      if (token.includes('hover-hover:group-hover')) {
+        violations.push({ rule: 'hover-reveal', file, line: tokenLine, detail: token })
+      }
+      const utility = utilityOf(token)
+      if (HOVER_VARIANT.test(variantPrefixOf(token)) && HOVER_MOTION.test(utility)) {
+        violations.push({ rule: 'hover-scale', file, line: tokenLine, detail: token })
+      }
+      const value = ARBITRARY_RADIUS_SHADOW.exec(utility)?.[1]
+      if (value && value !== 'inherit' && !/^var\(--[\w-]+\)$/.test(value)) {
+        violations.push({ rule: 'arbitrary-radius-shadow', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  return violations
+}
+
+const CHECKS: Array<Check<StylingRule>> = [
+  {
+    wants: (f) => (f.inSim || f.shell) && !f.test && /text-\[\d/.test(f.source),
+    find: (f, program) => findTextSizeLiterals(f.path, program),
+  },
+  {
+    wants: (f) => (f.inSim || f.shell) && !f.test && f.tsx && /\bstyle\s*=\s*\{/.test(f.source),
+    find: (f, program) => findStaticInlineStyles(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.styled &&
+      /\[[^\]]*(?:#|rgb|hsl|okl)|-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/.test(
+        f.source
+      ),
+    find: (f, program) => findRawColours(f.path, program),
+  },
+  {
+    wants: (f) => /\bh-/.test(f.source) && /\bw-/.test(f.source),
+    find: (f, program) => findSizePairs(f.path, program),
+  },
+  {
+    wants: (f) => f.styled && /\bfixed\b/.test(f.source) && /\bz-/.test(f.source),
+    find: (f, program) => findOverlayZIndexes(f.path, program),
+  },
+  {
+    wants: (f) => f.styled && /hover[:/]|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(f.source),
+    find: (f, program) => findClassTokenRules(f.path, program),
+  },
+  {
+    wants: (f) => (f.styled || f.chrome) && /-\[\d+px\]/.test(f.source),
+    find: (f, program) => findArbitrarySpacing(f.path, program),
+  },
+]
+
+export const STYLING: RuleSet<StylingRule> = { fixes: FIXES, checks: CHECKS }

@@ -1,5 +1,21 @@
 import { createLoader, createSerializer, parseAsString } from 'nuqs/server'
-import { organizationPageParsers } from '@/app/o/[organizationId]/components/organization-page/search-params'
+import { ALL_CATEGORY } from '@/app/workspace/[workspaceId]/integrations/search-params'
+
+/**
+ * `search` is the connections search, written raw (consumers trim on read) and debounced on the way
+ * to the URL; `category` is the category filter, an `IntegrationType` or `All`. Links carry
+ * both, so the detail's back link returns to the filtered list.
+ */
+export const connectionsSearchParsers = {
+  search: parseAsString.withDefault(''),
+  category: parseAsString.withDefault(ALL_CATEGORY),
+} as const
+
+/** Search and filter are view changes, not navigation: replace, and clear at the default. */
+export const connectionsSearchUrlKeys = {
+  history: 'replace',
+  clearOnDefault: true,
+} as const
 
 export const integrationViewParsers = {
   integration: parseAsString,
@@ -8,7 +24,7 @@ export const integrationViewParsers = {
 } as const
 
 export const serializeIntegrationView = createSerializer({
-  ...organizationPageParsers,
+  ...connectionsSearchParsers,
   ...integrationViewParsers,
 })
 

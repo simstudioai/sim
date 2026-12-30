@@ -1,15 +1,19 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Chip, OverflowText, SimWordmark } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
-import Link from 'next/link'
-import { SITE_URL } from '@/lib/core/utils/urls'
+import { PublicPageHeader, PublicPageLogo, PublicPageTitle } from '@/components/public-page'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 import { buildProvenance } from '@/app/f/[token]/utils'
-import { FileViewer } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
+import {
+  FileControlsProvider,
+  FileControlsSlot,
+  FileViewer,
+  useHasFileControls,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import { createPublicFileContentSource } from '@/hooks/use-file-content-source'
 
 interface PublicFileViewProps {
@@ -22,6 +26,40 @@ interface PublicFileViewProps {
   version: number
   workspaceName: string | null
   ownerName: string | null
+}
+
+interface PublicFileHeaderProps {
+  name: string
+  provenance: string
+  contentUrl: string
+}
+
+/** The page's one bar: whose file this is, the file's own page and zoom controls, and Download. */
+function PublicFileHeader({ name, provenance, contentUrl }: PublicFileHeaderProps) {
+  const hasControls = useHasFileControls()
+  return (
+    <PublicPageHeader
+      controls={hasControls ? <FileControlsSlot /> : null}
+      actions={
+        <Chip
+          leftIcon={Download}
+          onClick={() => {
+            const anchor = document.createElement('a')
+            anchor.href = contentUrl
+            anchor.download = name
+            document.body.appendChild(anchor)
+            anchor.click()
+            anchor.remove()
+          }}
+        >
+          Download
+        </Chip>
+      }
+    >
+      <PublicPageLogo />
+      <PublicPageTitle title={name} caption={provenance} />
+    </PublicPageHeader>
+  )
 }
 
 export function PublicFileView({
@@ -67,54 +105,23 @@ export function PublicFileView({
   )
 
   return (
-    <div className='light desktop-title-bar-page flex h-screen flex-col overflow-hidden bg-[var(--bg)]'>
-      <DesktopTitleBarLane />
-      <header className='z-10 flex shrink-0 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-3'>
-        <div className='flex min-w-0 items-center gap-3'>
-          <Link
-            href={SITE_URL}
-            target='_blank'
-            rel='noopener noreferrer'
-            aria-label='Sim home'
-            className='flex shrink-0 items-center'
-          >
-            <SimWordmark />
-          </Link>
-          <div className='h-5 w-px shrink-0 bg-[var(--border)]' />
-          <div className='flex min-w-0 flex-col'>
-            <OverflowText label={name} className='text-sm text-[var(--text-body)]' />
-            {provenance ? (
-              <span className='truncate text-caption text-[var(--text-muted)]'>{provenance}</span>
-            ) : null}
-          </div>
-        </div>
-        <Chip
-          variant='primary'
-          leftIcon={Download}
-          onClick={() => {
-            const anchor = document.createElement('a')
-            anchor.href = contentUrl
-            anchor.download = name
-            document.body.appendChild(anchor)
-            anchor.click()
-            anchor.remove()
-          }}
-        >
-          Download
-        </Chip>
-      </header>
+    <FileControlsProvider>
+      <div className='light desktop-title-bar-page flex h-screen flex-col overflow-hidden bg-[var(--bg)]'>
+        <DesktopTitleBarLane />
+        <PublicFileHeader name={name} provenance={provenance} contentUrl={contentUrl} />
 
-      <main className='flex min-h-0 flex-1 flex-col'>
-        <FileViewer
-          file={file}
-          workspaceId={token}
-          contentSource={source}
-          canEdit={false}
-          readOnly
-          autoFocus
-          enableFind
-        />
-      </main>
-    </div>
+        <main className='flex min-h-0 flex-1 flex-col'>
+          <FileViewer
+            file={file}
+            workspaceId={token}
+            contentSource={source}
+            canEdit={false}
+            readOnly
+            autoFocus
+            enableFind
+          />
+        </main>
+      </div>
+    </FileControlsProvider>
   )
 }

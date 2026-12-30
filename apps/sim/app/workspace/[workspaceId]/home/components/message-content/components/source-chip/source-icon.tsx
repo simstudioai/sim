@@ -3,10 +3,10 @@
 import { cn } from '@sim/emcn'
 import { FileText } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
+import { externalLinkHostname } from '@/components/chat/source-link'
 import { Favicon } from '@/components/favicon'
 import { GoogleDocsIcon, GoogleSheetsIcon, GoogleSlidesIcon } from '@/components/icons'
 import { blockTypeToIconMap } from '@/lib/integrations/icon-mapping'
-import { externalLinkHostname } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import { BrandIcon, type StyleableIcon } from '@/blocks/brand-icon'
 
@@ -58,7 +58,7 @@ export function SourceIcon({ source, size = 'default' }: SourceIconProps) {
       : BRAND_TYPE_BY_HOSTNAME.get(hostname?.replace(/^www\./, '') ?? '')
   const HostIcon = hostBrandType ? BRAND_ICON_BY_BASE_TYPE.get(hostBrandType) : undefined
   const Icon = DocumentIcon ?? ConnectorIcon ?? HostIcon
-  const className = cn('shrink-0', size === 'inline' ? 'size-[12px]' : 'size-[14px]')
+  const className = cn('shrink-0', size === 'inline' ? 'size-3' : 'size-3.5')
   if (Icon) return <BrandIcon icon={Icon} className={className} />
   return (
     <Favicon

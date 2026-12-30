@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { formatChartDate, formatChartTimestamp } from '@sim/emcn'
+import { formatChartDate, formatChartTimestamp } from './format'
 
 interface ChartDataTableProps {
   label: string

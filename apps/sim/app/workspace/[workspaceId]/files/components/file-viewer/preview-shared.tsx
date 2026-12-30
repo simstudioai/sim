@@ -1,8 +1,7 @@
 'use client'
 
 import { Component, type ErrorInfo, memo, type ReactNode } from 'react'
-import { cn } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { cn, Spinner } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -30,22 +29,20 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
   const ext = getFileExtension(name)
 
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
-      <p className='text-[14px] text-[var(--text-primary)]'>
+    <div className='flex min-h-0 flex-1 flex-col gap-0.5 px-4 py-2 text-sm'>
+      <p className='text-[var(--text-primary)]'>
         Preview not available{reason ? '' : ext ? ` for .${ext} files` : ' for this file'}
       </p>
-      <p className='text-small text-[var(--text-muted)]'>
-        {reason ?? 'Download this file to view it'}
-      </p>
+      <p className='text-[var(--text-muted)]'>{reason ?? 'Download this file to view it'}</p>
     </div>
   )
 })
 
 export function PreviewError({ label, error }: { label: string; error: string }) {
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
-      <p className='text-[14px] text-[var(--text-primary)]'>Failed to preview {label}</p>
-      <p className='text-small text-[var(--text-muted)]'>{error}</p>
+    <div className='flex min-h-0 flex-1 flex-col gap-0.5 px-4 py-2 text-sm'>
+      <p className='text-[var(--text-primary)]'>Couldn't preview {label}</p>
+      <p className='text-[var(--text-muted)]'>{error}</p>
     </div>
   )
 }
@@ -59,7 +56,7 @@ export function PreviewNotice({ children }: PreviewNoticeProps) {
   return (
     <p
       role='status'
-      className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-small break-words text-[var(--text-body)]'
+      className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-sm break-words text-[var(--text-primary)]'
     >
       {children}
     </p>
@@ -72,11 +69,7 @@ interface PreviewEmptyProps {
 
 /** Shown in place of a preview with nothing to show, such as a sheet with no values. */
 export function PreviewEmpty({ message = 'No data to display' }: PreviewEmptyProps) {
-  return (
-    <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-      <p className='text-small text-[var(--text-muted)]'>{message}</p>
-    </div>
-  )
+  return <p className='min-h-0 flex-1 px-4 py-2 text-sm text-[var(--text-muted)]'>{message}</p>
 }
 
 /** Shown in place of a preview whose file holds no bytes. */
@@ -136,10 +129,10 @@ export class PreviewErrorBoundary extends Component<
   }
 }
 
-const DAMAGED_FILE = "This file is damaged or can't be displayed."
+const DAMAGED_FILE = "This file is damaged or can't be displayed"
 
 /** A file whose bytes could not be fetched, for a reason the reader cannot act on. */
-export const FILE_LOAD_FAILED = "Couldn't load this file."
+export const FILE_LOAD_FAILED = "Couldn't load file"
 
 /**
  * A viewer's own code, or the PDF worker, that failed to download, as after a deploy or on a
@@ -156,21 +149,21 @@ function isCodeLoadFailure(error: unknown): boolean {
 }
 
 /**
- * The reason shown under "Failed to preview …" when a viewer could not read or draw a file. Only
+ * The reason shown under "Couldn't preview …" when a viewer could not read or draw a file. Only
  * a message written for the reader passes through; anything else is a library's internal text,
  * which the caller logs, so every viewer words the same failure the same way.
  */
 export function previewFailureReason(error: unknown): string {
   if (error instanceof FileDisplayError) return error.message
-  if (error instanceof ZipBombError) return 'This file is too large to preview.'
-  if (isCodeLoadFailure(error)) return "Couldn't load the viewer. Reload the page."
+  if (error instanceof ZipBombError) return 'This file is too large to preview'
+  if (isCodeLoadFailure(error)) return "Couldn't load the viewer. Reload the page"
   return DAMAGED_FILE
 }
 
 /** The reason shown for a preview whose bytes could not be fetched. */
 export function fetchFailureReason(error: Error): string {
   if (error instanceof FileDisplayError || error instanceof FileTextSizeError) return error.message
-  if (isApiClientError(error) && error.status === 404) return 'This file is no longer available.'
+  if (isApiClientError(error) && error.status === 404) return 'File not found'
   return FILE_LOAD_FAILED
 }
 
@@ -191,9 +184,7 @@ export const TRANSPARENCY_GRID =
   'bg-[image:repeating-conic-gradient(var(--surface-7)_0_25%,var(--surface-2)_0_50%)] bg-[length:16px_16px]'
 
 /** Canonical content-area loading spinner, matching the rest of the app. */
-const PREVIEW_LOADING_SPINNER = (
-  <Loader className='size-[20px] text-[var(--text-secondary)]' animate />
-)
+const PREVIEW_LOADING_SPINNER = <Spinner />
 
 /**
  * Canonical loading overlay for previews that render into a `--surface-1`

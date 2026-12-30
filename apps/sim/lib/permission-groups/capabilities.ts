@@ -45,7 +45,6 @@ export const CAPABILITY_IDS = [
   'skills.use',
   'logs.trace_spans',
   'personal_api_key.use',
-  'logs.export',
   'logs.cost',
   'knowledge.create',
   'knowledge.upload',
@@ -324,13 +323,6 @@ export const CAPABILITY_RULES = {
     detailCode: 'PERSONAL_API_KEYS_DISABLED',
     describe: 'Using a personal API key',
     deniedBy: (config) => config.disablePersonalApiKeys,
-  },
-  'logs.export': {
-    kind: 'static',
-    configKeys: ['disableLogExport'],
-    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
-    describe: 'Exporting execution logs',
-    deniedBy: (config) => config.disableLogExport,
   },
   'logs.cost': {
     kind: 'static',

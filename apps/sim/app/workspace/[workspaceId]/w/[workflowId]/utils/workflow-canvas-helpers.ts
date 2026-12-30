@@ -176,15 +176,15 @@ export function validateTriggerPaste(
         const actionText = action === 'paste' ? 'paste' : 'duplicate'
         const message =
           issue.issue === 'legacy'
-            ? `Cannot ${actionText} trigger blocks when a legacy Start block exists.`
-            : `A workflow can only have one ${issue.triggerName} trigger block. ${action === 'paste' ? 'Please remove the existing one before pasting.' : 'Cannot duplicate.'}`
+            ? `Cannot ${actionText} trigger blocks when a legacy Start block exists`
+            : `A workflow can only have one ${issue.triggerName} trigger block. ${action === 'paste' ? 'Remove the existing one before pasting.' : 'Cannot duplicate.'}`
         return { isValid: false, message }
       }
     }
 
     const singleInstanceIssue = TriggerUtils.getSingleInstanceBlockIssue(existingBlocks, block.type)
     if (singleInstanceIssue) {
-      const message = `A workflow can only have one ${singleInstanceIssue.blockName} block. ${action === 'paste' ? 'Please remove the existing one before pasting.' : 'Cannot duplicate.'}`
+      const message = `A workflow can only have one ${singleInstanceIssue.blockName} block. ${action === 'paste' ? 'Remove the existing one before pasting.' : 'Cannot duplicate.'}`
       return { isValid: false, message }
     }
   }

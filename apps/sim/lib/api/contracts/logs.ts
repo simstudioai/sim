@@ -65,41 +65,6 @@ const logDetailReadQuerySchema = logDetailQuerySchema.extend({
   spans: z.literal('outline').optional(),
 })
 
-/**
- * Largest number of time buckets the dashboard stats read will build.
- *
- * The bound is load-bearing, not cosmetic. `segmentCount` reaches
- * `buildDashboardStats` as the length of two densely materialized arrays — one
- * per workflow, one for the workspace aggregate — so an unbounded value
- * allocates without limit: `1e9` is a genuine 500. The lower bound is the
- * quieter half — `0` does not throw, it makes `segmentMs` `Infinity` and every
- * segment array empty, which serializes as `null` and hands the dashboard a
- * shaped response with nothing in it. Both were reachable from the query
- * string.
- */
-export const MAX_STATS_SEGMENT_COUNT = 500
-
-/**
- * Largest number of per-workflow series the dashboard stats read will return.
- *
- * `workflows` carries one entry per workflow that ran in the window, each with
- * `segmentCount` segments, so the response grows with the workspace rather than
- * with anything the caller asked for. Entries past the cap are dropped from
- * `workflows` only — the workspace aggregates are computed from every row first,
- * so the totals stay exact — and the truncation is reported rather than silent.
- */
-export const MAX_STATS_WORKFLOWS = 200
-
-export const statsQueryParamsSchema = logFilterQuerySchema.extend({
-  segmentCount: z.coerce
-    .number()
-    .int('segmentCount must be a whole number')
-    .min(1, 'segmentCount must be at least 1')
-    .max(MAX_STATS_SEGMENT_COUNT, `segmentCount cannot exceed ${MAX_STATS_SEGMENT_COUNT}`)
-    .optional()
-    .default(72),
-})
-
 const workflowSummarySchema = z
   .object({
     id: z.string(),
@@ -376,37 +341,6 @@ const listLogsResponseSchema = z.object({
 
 export type ListLogsResponse = z.output<typeof listLogsResponseSchema>
 
-const segmentStatsSchema = z.object({
-  timestamp: z.string(),
-  totalExecutions: z.number(),
-  successfulExecutions: z.number(),
-  avgDurationMs: z.number(),
-})
-
-const workflowStatsSchema = z.object({
-  workflowId: z.string(),
-  workflowName: z.string(),
-  segments: z.array(segmentStatsSchema),
-  overallSuccessRate: z.number(),
-  totalExecutions: z.number(),
-  totalSuccessful: z.number(),
-})
-
-const dashboardStatsResponseSchema = z.object({
-  workflows: z.array(workflowStatsSchema),
-  aggregateSegments: z.array(segmentStatsSchema),
-  totalRuns: z.number(),
-  totalErrors: z.number(),
-  /** Runs holding a handled block error; present only when the read counted them. */
-  handledErrorRuns: z.number().optional(),
-  avgLatency: z.number(),
-  timeBounds: z.object({
-    start: z.string(),
-    end: z.string(),
-  }),
-  segmentMs: z.number(),
-})
-
 const executionSnapshotDataSchema = z.object({
   executionId: z.string(),
   workflowId: z.string().nullable(),
@@ -422,9 +356,6 @@ const executionSnapshotDataSchema = z.object({
   }),
 })
 
-export type SegmentStats = z.output<typeof segmentStatsSchema>
-export type WorkflowStats = z.output<typeof workflowStatsSchema>
-export type DashboardStatsResponse = z.output<typeof dashboardStatsResponseSchema>
 export type ExecutionSnapshotData = z.output<typeof executionSnapshotDataSchema>
 
 export const listLogsContract = defineRouteContract({
@@ -461,24 +392,6 @@ export const getLogByExecutionIdContract = defineRouteContract({
       data: workflowLogDetailSchema,
     }),
   },
-})
-
-export const getDashboardStatsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/logs/stats',
-  query: statsQueryParamsSchema,
-  response: {
-    mode: 'json',
-    schema: dashboardStatsResponseSchema,
-  },
-})
-
-/** The workspace's runs as a streamed CSV download, under the logs list's filters. */
-export const exportLogsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/logs/export',
-  query: logFilterQuerySchema,
-  response: { mode: 'binary' },
 })
 
 export const getExecutionSnapshotContract = defineRouteContract({

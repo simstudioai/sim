@@ -477,7 +477,9 @@ test('source authorization returns to its desktop screen and refreshes live', as
       await expect.poll(async () => (await opened()).length).toBe(5)
       await external.goto((await opened())[4])
       await external.getByRole('link', { name: 'Authorize GitHub' }).click()
-      await expect(page.getByLabel('GitHub error')).toContainText('not available')
+      await expect(page.getByLabel('GitHub error')).toContainText(
+        "Couldn't connect GitHub for this source"
+      )
       await expect(page.getByLabel('GitHub credential')).toHaveText('')
       nativeCredentialVisible = true
       let releaseGithubInventory = () => {}

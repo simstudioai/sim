@@ -340,7 +340,7 @@ export default function SignupForm({
               setFormError(message)
             } else {
               if (code?.includes('FAILED_TO_CREATE')) errorCode = 'account_creation_failed'
-              setFormError('Failed to create account. Try again.')
+              setFormError("Couldn't create account. Try again.")
             }
 
             captureEvent(posthog, 'signup_failed', { error_code: errorCode })
@@ -401,7 +401,7 @@ export default function SignupForm({
       })
       setFormError(
         isNetworkError
-          ? 'Could not connect. Check your connection and try again.'
+          ? "Couldn't connect. Check your connection and try again."
           : 'Something went wrong. Try again.'
       )
       setIsLoading(false)
@@ -430,7 +430,7 @@ export default function SignupForm({
 
       {!emailSignupEnabled && !hasSocial && !ssoEnabled && (
         <AuthFormMessage type='error'>
-          No sign-in methods are enabled. Contact your admin for access.
+          No sign-in methods are enabled. Ask your admin for access.
         </AuthFormMessage>
       )}
 
@@ -445,7 +445,6 @@ export default function SignupForm({
               <AuthInput
                 id='name'
                 name='name'
-                placeholder='Enter your name'
                 type='text'
                 autoCapitalize='words'
                 autoComplete='name'
@@ -470,12 +469,11 @@ export default function SignupForm({
               htmlFor='password'
               label='Password'
               errors={passwordFieldErrors}
-              hint='8+ characters, upper/lowercase, number and symbol.'
+              hint='8+ characters, upper/lowercase, number and symbol'
             >
               <PasswordInput
                 id='password'
                 name='password'
-                placeholder='Enter your password'
                 autoCapitalize='none'
                 autoComplete='new-password'
                 aria-describedby='password-hint'
@@ -504,7 +502,7 @@ export default function SignupForm({
 
           <AuthSubmitButton
             loading={isLoading}
-            loadingLabel='Creating account...'
+            loadingLabel='Creating account…'
             disabled={!canSubmit}
           >
             Create account

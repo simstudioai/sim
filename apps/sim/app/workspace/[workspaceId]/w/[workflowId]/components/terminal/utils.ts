@@ -151,8 +151,6 @@ export interface ExecutionGroup {
   endTimeMs: number
   duration: number
   status: 'success' | 'error'
-  /** Flat list of entries (legacy, kept for filters) */
-  entries: ConsoleEntry[]
   /** Tree structure of entry nodes for nested display */
   entryTree: EntryNode[]
 }
@@ -603,7 +601,6 @@ export function groupEntriesByExecution(entries: ConsoleEntry[]): ExecutionGroup
           endTimeMs: entryEndMs,
           duration: 0,
           status: 'success',
-          entries: [],
         },
         entries: [],
       }
@@ -632,7 +629,6 @@ export function groupEntriesByExecution(entries: ConsoleEntry[]): ExecutionGroup
   const result: ExecutionGroup[] = []
   for (const group of groups.values()) {
     group.meta.duration = group.meta.endTimeMs - group.meta.startTimeMs
-    group.meta.entries = group.entries
     result.push({
       ...group.meta,
       entryTree: buildEntryTree(group.entries),
@@ -739,6 +735,6 @@ export function flattenVisibleExecutionRows(
 export const TERMINAL_CONFIG = {
   NEAR_MIN_THRESHOLD: 40,
   BLOCK_COLUMN_WIDTH_PX: TERMINAL_BLOCK_COLUMN_WIDTH,
-  HEADER_TEXT_CLASS: 'text-[var(--text-icon)] text-small',
+  HEADER_TEXT_CLASS: 'text-[var(--text-icon)] text-control',
   LOG_ROW_HEIGHT_PX: 32,
 } as const

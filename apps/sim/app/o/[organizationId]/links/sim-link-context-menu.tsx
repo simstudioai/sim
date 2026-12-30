@@ -1,19 +1,16 @@
 'use client'
 
+import { PositionedMenu } from '@sim/emcn'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
-import { ArrowUpRight, Duplicate, Pencil, Trash } from '@sim/emcn/icons'
+  copyLinkAction,
+  deleteAction,
+  editAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface SimLinkContextMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
   onClose: () => void
-  onOpen: () => void
   onCopyLink: () => void
   /** Present only when the viewer may edit the link. */
   onEdit?: () => void
@@ -26,51 +23,20 @@ export function SimLinkContextMenu({
   isOpen,
   position,
   onClose,
-  onOpen,
   onCopyLink,
   onEdit,
   onDelete,
 }: SimLinkContextMenuProps) {
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          className='pointer-events-none fixed size-px'
-          style={{ left: `${position.x}px`, top: `${position.y}px` }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <DropdownMenuItem onSelect={onOpen}>
-          <ArrowUpRight />
-          Open
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onCopyLink}>
-          <Duplicate />
-          Copy link
-        </DropdownMenuItem>
-        {onEdit && (
-          <DropdownMenuItem onSelect={onEdit}>
-            <Pencil />
-            Edit
-          </DropdownMenuItem>
-        )}
-        {onDelete && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onDelete}>
-              <Trash />
-              Delete
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      actions={() => [
+        copyLinkAction(onCopyLink),
+        onEdit && editAction(onEdit),
+        onDelete && deleteAction(onDelete),
+      ]}
+    />
   )
 }

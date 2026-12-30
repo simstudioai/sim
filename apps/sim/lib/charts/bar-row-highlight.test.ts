@@ -17,7 +17,7 @@ it('highlights the hovered row around its label and bar without touching neighbo
   const option = applyChartTooltipDefaults(buildChartRenderOption({ option: spec }))
   const height = horizontalBarChartHeight(spec, categories.length) ?? 0
   const element = document.createElement('div')
-  element.style.setProperty('--text-body', '#111111')
+  element.style.setProperty('--text-primary', '#111111')
   document.body.append(element)
   const chart = init(element, undefined, { renderer: 'svg', width: 720, height })
   try {

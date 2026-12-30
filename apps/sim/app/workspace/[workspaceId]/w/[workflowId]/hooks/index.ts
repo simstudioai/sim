@@ -1,5 +1,12 @@
-export { useFloatBoundarySync, useFloatDrag, useFloatLayout, useFloatResize } from './float'
-export { useAutoLayout } from './use-auto-layout'
+export {
+  FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_SHEET_CLASS,
+  useFloatBoundarySync,
+  useFloatDrag,
+  useFloatLayout,
+  useFloatResize,
+} from './float'
+export { getAutoLayoutBlockedReason, useAutoLayout } from './use-auto-layout'
 export { useBlockVisual } from './use-block-visual'
 export { useCanvasContextMenu } from './use-canvas-context-menu'
 export { useCurrentWorkflow } from './use-current-workflow'

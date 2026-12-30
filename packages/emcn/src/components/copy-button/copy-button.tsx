@@ -1,0 +1,65 @@
+'use client'
+
+import type { MouseEvent } from 'react'
+import { type ClipboardContent, useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
+import { Check, Duplicate } from '../../icons'
+import { Button } from '../button/button'
+
+interface CopyButtonProps {
+  /** What a click copies, or a function read at click time; nothing is copied when it returns null. */
+  value: ClipboardContent | (() => ClipboardContent | null)
+  /** Names what is copied, in the tooltip and accessible label. @default 'Copy' */
+  label?: string
+  /**
+   * `default` draws the bordered button, which lifts it off content it overlays (a code or JSON
+   * viewer). @default 'quiet'
+   */
+  variant?: 'quiet' | 'default'
+  /**
+   * `md` is the 28px button beside a chat message's other actions (Good, Bad, Fork).
+   * @default 'sm'
+   */
+  size?: 'sm' | 'md'
+  disabled?: boolean
+  /** Layout only. */
+  className?: string
+}
+
+/**
+ * The one icon copy button: the round 24px (28px `md`) icon button showing the copy mark, then a
+ * check once the value is on the clipboard, with a `label` / `Copied` tooltip. A field's trailing copy
+ * (`ChipCopyInput`, `SecretReveal`, a password field) is this button. A button that says what it
+ * copies in words (`Copy link`) is a labelled `Chip` with the same marks.
+ *
+ * @example <CopyButton value={apiKey} label='Copy API key' />
+ */
+export function CopyButton({
+  value,
+  label = 'Copy',
+  variant = 'quiet',
+  size = 'sm',
+  disabled,
+  className,
+}: CopyButtonProps) {
+  const { copied, copy } = useCopyToClipboard()
+  const text = copied ? 'Copied' : label
+  const iconClass = size === 'md' ? 'size-4' : 'size-3.5'
+
+  return (
+    <Button
+      type='button'
+      variant={variant}
+      size={size === 'md' ? 'icon' : 'icon-sm'}
+      aria-label={text}
+      disabled={disabled}
+      className={className}
+      onClick={(event: MouseEvent) => {
+        event.stopPropagation()
+        const content = typeof value === 'function' ? value() : value
+        if (content) void copy(content)
+      }}
+    >
+      {copied ? <Check className={iconClass} /> : <Duplicate className={iconClass} />}
+    </Button>
+  )
+}

@@ -9,6 +9,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import { useUpdateChangelogRelease } from '@/hooks/queries/changelog'
 
@@ -48,7 +49,6 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
         <ChipModalField
           type='input'
           title='Title'
-          placeholder='Enter a title'
           value={title}
           onChange={setTitle}
           maxLength={200}
@@ -69,7 +69,6 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
         <ChipModalField
           type='textarea'
           title='Why this version'
-          placeholder='Enter a reason'
           value={bumpReason}
           onChange={setBumpReason}
           rows={3}
@@ -77,13 +76,15 @@ export function ReleaseDetailsModal({ workspaceId, release, onClose }: ReleaseDe
           required
           disabled={update.isPending}
         />
-        <ChipModalError>{update.error?.message}</ChipModalError>
+        <ChipModalError>
+          {update.error && getUserFacingErrorMessage(update.error, "Couldn't save release")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={update.isPending}
         primaryAction={{
-          label: update.isPending ? 'Saving...' : 'Save',
+          label: update.isPending ? 'Saving…' : 'Save',
           onClick: save,
           disabled: update.isPending || unchanged || empty,
         }}

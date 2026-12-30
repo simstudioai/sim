@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { useCopyToClipboard } from '@sim/emcn'
-import { Check, ChevronDown, Duplicate, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowUpRight, Check, ChevronDown, Duplicate } from '@sim/emcn/icons'
 import { cn } from '@/components/docs/classnames'
 import { docsControlClass, docsMenuClass, docsMenuItemClass } from '@/components/docs/primitives'
 import { getMarkdownPath } from '@/lib/urls'
@@ -57,7 +57,7 @@ export function PageActions({ url }: PageActionsProps) {
           <Dropdown.Content
             align='end'
             sideOffset={6}
-            className={cn('docs-root z-[100] min-w-52', docsMenuClass)}
+            className={cn('docs-root z-100 min-w-52', docsMenuClass)}
           >
             <Dropdown.Item
               disabled={status === 'loading'}
@@ -78,7 +78,7 @@ export function PageActions({ url }: PageActionsProps) {
             </Dropdown.Item>
             <Dropdown.Item asChild>
               <a href={markdownUrl} target='_blank' rel='noreferrer' className={docsMenuItemClass}>
-                <SquareArrowUpRight className='size-4' />
+                <ArrowUpRight className='size-4' />
                 View Markdown
               </a>
             </Dropdown.Item>

@@ -282,12 +282,6 @@ export const TailscaleBlock: BlockConfig = {
       placeholder: 'tag:server,tag:production or [] to clear',
       condition: { field: 'operation', value: ['set_device_tags', 'create_auth_key'] },
       required: { field: 'operation', value: 'set_device_tags' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Tailscale ACL tags. Each tag must start with "tag:" (e.g., tag:server,tag:production). Return ONLY the comma-separated tags.',
-        placeholder: 'Describe the tags you need',
-      },
     },
     {
       id: 'routes',
@@ -296,12 +290,6 @@ export const TailscaleBlock: BlockConfig = {
       placeholder: '10.0.0.0/24,192.168.1.0/24 or [] to clear',
       condition: { field: 'operation', value: 'set_device_routes' },
       required: { field: 'operation', value: 'set_device_routes' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of subnet routes in CIDR notation (e.g., 10.0.0.0/24,192.168.1.0/24). Return ONLY the comma-separated routes.',
-        placeholder: 'Describe the routes you need',
-      },
     },
     {
       id: 'dnsServers',
@@ -310,12 +298,6 @@ export const TailscaleBlock: BlockConfig = {
       placeholder: '8.8.8.8,8.8.4.4 or [] to clear',
       condition: { field: 'operation', value: 'set_dns_nameservers' },
       required: { field: 'operation', value: 'set_dns_nameservers' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of DNS nameserver IP addresses (e.g., 8.8.8.8,8.8.4.4). Return ONLY the comma-separated IP addresses.',
-        placeholder: 'Describe the IP addresses you need',
-      },
     },
     {
       id: 'magicDNS',
@@ -332,12 +314,6 @@ export const TailscaleBlock: BlockConfig = {
       placeholder: 'corp.example.com,internal.example.com or [] to clear',
       condition: { field: 'operation', value: 'set_dns_searchpaths' },
       required: { field: 'operation', value: 'set_dns_searchpaths' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of DNS search path domains (e.g., corp.example.com,internal.example.com). Return ONLY the comma-separated domains.',
-        placeholder: 'Describe the domains you need',
-      },
     },
     {
       id: 'keyId',
@@ -515,12 +491,6 @@ export const TailscaleBlock: BlockConfig = {
         value: 'list_devices',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the devices to include',
-        prompt:
-          'Generate URL query filters for top-level Tailscale device properties, for example isEphemeral=true&tags=tag:server. Repeat a parameter to require multiple tag values. Return ONLY the URL query string.',
-      },
     },
     {
       id: 'all',
@@ -643,13 +613,6 @@ export const TailscaleBlock: BlockConfig = {
         value: 'set_device_attribute',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        placeholder: 'When should the attribute expire?',
-        prompt:
-          'Generate the expiry time for a Tailscale posture attribute. Return ONLY the RFC 3339 timestamp.',
-      },
     },
     {
       id: 'comment',
@@ -672,13 +635,6 @@ export const TailscaleBlock: BlockConfig = {
         value: ['set_split_dns', 'update_split_dns'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        placeholder: 'Describe the domains and DNS resolvers',
-        prompt:
-          'Generate a Tailscale split DNS map of domain names to arrays of nameserver IP addresses. Use null to delete a domain in an update. Return ONLY the JSON object.',
-      },
     },
     {
       id: 'dnsConfiguration',

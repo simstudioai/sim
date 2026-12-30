@@ -6,10 +6,8 @@ import { type MothershipEnvironment, mothershipEnvironmentSchema } from '@/lib/a
 import { env } from '@/lib/core/config/env'
 import { SIM_AGENT_API_URL } from '@/lib/mothership/constants'
 
-export interface GetMothershipBaseURLOptions {
+interface GetMothershipBaseURLOptions {
   userId?: string | null
-  environment?: MothershipEnvironment
-  fallbackUrl?: string | null
 }
 
 type ConcreteMothershipEnvironment = Exclude<MothershipEnvironment, 'default'>
@@ -36,11 +34,6 @@ function getConfiguredEnvironmentUrl(environment: MothershipEnvironment): string
   return normalizeUrl(ENVIRONMENT_URLS[environment])
 }
 
-function getDefaultMothershipBaseURL(fallbackUrl?: string | null): string {
-  const fallback = typeof fallbackUrl === 'string' ? fallbackUrl : undefined
-  return normalizeUrl(fallback) ?? SIM_AGENT_API_URL
-}
-
 /**
  * Superuser-gate cache: almost every user is NOT an admin with superuser mode on, yet the
  * check joined user+settings on every chat turn. Caching only the negative gate keeps the
@@ -61,7 +54,7 @@ export function clearSuperUserGate(): void {
 export async function getMothershipBaseURL(
   options: GetMothershipBaseURLOptions = {}
 ): Promise<string> {
-  const defaultUrl = getDefaultMothershipBaseURL(options.fallbackUrl)
+  const defaultUrl = SIM_AGENT_API_URL
 
   const { userId } = options
   if (!userId) return defaultUrl
@@ -83,8 +76,7 @@ export async function getMothershipBaseURL(
   superUserGate.set(userId, effectiveSuperUser)
   if (!effectiveSuperUser) return defaultUrl
 
-  const selectedEnvironment = options.environment ?? row.mothershipEnvironment
-  const parsedEnvironment = mothershipEnvironmentSchema.safeParse(selectedEnvironment)
+  const parsedEnvironment = mothershipEnvironmentSchema.safeParse(row.mothershipEnvironment)
   const environment = parsedEnvironment.success ? parsedEnvironment.data : 'default'
 
   return getConfiguredEnvironmentUrl(environment) ?? defaultUrl

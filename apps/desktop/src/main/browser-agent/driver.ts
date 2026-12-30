@@ -27,6 +27,7 @@ import {
   type BrowserPageIssue,
   type BrowserPageState,
   type BrowserPanelAction,
+  type BrowserRecentSitesState,
   type BrowserTabsState,
   type BrowserToolName,
   normalizeBrowserWaitForTimeoutMs,
@@ -39,7 +40,11 @@ import { isRecordLike, omit, toArray, toRecord } from '@sim/utils/object'
 import type { BrowserWindow, MenuItemConstructorOptions, WebContents, WebFrameMain } from 'electron'
 import { Menu } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
-import { steppedZoomFactor, zoomPercentOf } from '@/main/browser-agent/context-menu'
+import {
+  BASE_ZOOM_FACTOR,
+  steppedZoomFactor,
+  zoomPercentOf,
+} from '@/main/browser-agent/context-menu'
 import { AgentCursor } from '@/main/browser-agent/cursor'
 import { ToolError } from '@/main/browser-agent/errors'
 import {
@@ -951,21 +956,23 @@ export function showToolbarMenu(
 ): boolean {
   if (ownerWindow.isDestroyed()) return false
   const resolved = session.resolveBrowserScopeId(scopeId)
-  const contents = session.withBrowserScope(resolved, () => session.activeTab()?.view.webContents)
+  const tab = session.withBrowserScope(resolved, () => session.activeTab())
+  const contents = tab?.view.webContents
   const pageAvailable = Boolean(contents && !contents.isDestroyed())
-  const defaultZoomFactor = session.getBrowserDefaultZoomFactor()
   const zoomFactor = pageAvailable
-    ? (contents?.getZoomFactor() ?? defaultZoomFactor)
-    : defaultZoomFactor
+    ? (contents?.getZoomFactor() ?? BASE_ZOOM_FACTOR)
+    : BASE_ZOOM_FACTOR
   const zoomIn = steppedZoomFactor(zoomFactor, 1)
   const zoomOut = steppedZoomFactor(zoomFactor, -1)
+  const muted = pageAvailable && Boolean(contents?.isAudioMuted())
+  const audible = pageAvailable && Boolean(contents?.isCurrentlyAudible())
   const sendCommand = (command: BrowserToolbarCommand) => {
     if (ownerWindow.isDestroyed()) return
     ownerWindow.webContents.send('browser-agent:toolbar-command', command, resolved)
   }
   const template: MenuItemConstructorOptions[] = [
     {
-      label: 'Find in Page',
+      label: 'Find in page',
       accelerator: 'CommandOrControl+F',
       enabled: pageAvailable,
       click: () => {
@@ -974,34 +981,45 @@ export function showToolbarMenu(
         }
       },
     },
+    {
+      label: 'Ask about this page',
+      accelerator: 'CommandOrControl+E',
+      enabled: pageAvailable,
+      click: () => {
+        if (contents && !contents.isDestroyed()) void session.addPageToChat(contents)
+      },
+    },
+    ...(tab && (audible || muted)
+      ? [
+          {
+            label: muted ? 'Unmute tab' : 'Mute tab',
+            click: () =>
+              session.withBrowserScope(resolved, () => session.setTabAudioMuted(tab.id, !muted)),
+          },
+        ]
+      : []),
     { type: 'separator' },
     {
-      label: `Zoom (${zoomPercentOf(zoomFactor)}%)`,
-      enabled: pageAvailable,
-      submenu: [
-        {
-          label: 'Zoom In',
-          accelerator: 'CommandOrControl+Plus',
-          enabled: zoomIn !== zoomFactor,
-          click: () => contents?.setZoomFactor(zoomIn),
-        },
-        {
-          label: 'Zoom Out',
-          accelerator: 'CommandOrControl+-',
-          enabled: zoomOut !== zoomFactor,
-          click: () => contents?.setZoomFactor(zoomOut),
-        },
-        {
-          label: 'Actual Size',
-          accelerator: 'CommandOrControl+0',
-          enabled: zoomFactor !== defaultZoomFactor,
-          click: () => contents?.setZoomFactor(defaultZoomFactor),
-        },
-      ],
+      label: 'Zoom in',
+      accelerator: 'CommandOrControl+Plus',
+      enabled: pageAvailable && zoomIn !== zoomFactor,
+      click: () => contents?.setZoomFactor(zoomIn),
+    },
+    {
+      label: 'Zoom out',
+      accelerator: 'CommandOrControl+-',
+      enabled: pageAvailable && zoomOut !== zoomFactor,
+      click: () => contents?.setZoomFactor(zoomOut),
+    },
+    {
+      label: 'Actual size',
+      accelerator: 'CommandOrControl+0',
+      enabled: pageAvailable && zoomFactor !== BASE_ZOOM_FACTOR,
+      click: () => contents?.setZoomFactor(BASE_ZOOM_FACTOR),
     },
     { type: 'separator' },
     {
-      label: 'Fill Saved Password',
+      label: 'Fill saved password',
       enabled: pageAvailable,
       click: () => {
         void fillCoordinator()?.showChooser(ownerWindow, anchor, resolved)
@@ -1009,10 +1027,10 @@ export function showToolbarMenu(
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
     ...(desktopFeatures(process.platform).browserImport
-      ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
+      ? [{ label: 'Import passwords', click: () => sendCommand('import') }]
       : []),
     { type: 'separator' },
-    { label: 'Browser Settings', click: () => sendCommand('browser-settings') },
+    { label: 'Browser settings', click: () => sendCommand('browser-settings') },
   ]
   Menu.buildFromTemplate(template).popup({
     window: ownerWindow,
@@ -1127,6 +1145,11 @@ export function suspendBrowserScope(scopeId: string): boolean {
   if (state) retireDriverScopeState(state)
   driverScopeStates.delete(resolved)
   return true
+}
+
+/** Websites the built-in browser visited recently, for Home's recently visited row. */
+export function getRecentSites(): BrowserRecentSitesState {
+  return knownSessions ? knownSessions.recentSites() : { sites: [] }
 }
 
 export async function getKnownSessions(): Promise<BrowserKnownSessionsState> {
@@ -5495,9 +5518,7 @@ async function executeToolInner(
       const contents = session.requireAutomationTab().view.webContents
       const current = contents.getZoomFactor()
       const next =
-        action === 'reset'
-          ? session.getBrowserDefaultZoomFactor()
-          : steppedZoomFactor(current, action === 'in' ? 1 : -1)
+        action === 'reset' ? BASE_ZOOM_FACTOR : steppedZoomFactor(current, action === 'in' ? 1 : -1)
       invalidateSnapshot()
       contents.setZoomFactor(next)
       await sleep(100)
@@ -6089,7 +6110,7 @@ export async function handlePanelAction(
         contents.setZoomFactor(steppedZoomFactor(contents.getZoomFactor(), -1))
         return
       case 'zoom-reset':
-        contents.setZoomFactor(session.getBrowserDefaultZoomFactor())
+        contents.setZoomFactor(BASE_ZOOM_FACTOR)
         return
       default:
         return

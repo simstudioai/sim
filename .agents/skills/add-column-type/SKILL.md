@@ -8,23 +8,23 @@ argument-hint: <type-name>
 
 A column type is **one file** in `apps/sim/lib/table/column-types/` plus a registry entry. Everything that varies per type — label, icon, storage cast, coercion, validation, conversion compatibility, formatting, editor, filter operators — lives on that one object, so no consumer needs editing.
 
-A `case 'yourtype':` outside `column-types/` fails **silently** when missed (a wrong `jsonbCast` breaks every filter on the column). The registry exists to make that impossible, so the rule is absolute with one documented exception (`import.ts`'s `coerceValue`, see "Traps" below): **if you find yourself adding a `case 'yourtype':` anywhere else outside `column-types/`, the registry is missing a field. Add the field instead.**
+The root `CLAUDE.md` → Integrations bans a per-type `case` outside `column-types/` except `import.ts`'s `coerceValue` (see "Watch out"), because a missed one fails **silently** (a wrong `jsonbCast` breaks every filter on the column). If you find yourself adding one, the registry is missing a field: add the field instead.
 
-## Hard Rule: the compiler tells you what to do
+## Let the compiler list the edits
 
-Do **not** hunt for places to edit. Append your type's id to the `COLUMN_TYPES` array in `column-types/types.ts` first (`ColumnType` derives from it) and let `tsc` produce the list:
+Don't hunt for places to edit. Append your type's id to `CELL_TYPES` in `packages/table-cells/src/rules.ts` first (`COLUMN_TYPES` in `column-types/types.ts` is that array, and `ColumnType` derives from it) and let `tsc` produce the list:
 
 ```bash
 cd apps/sim && bun run type-check
 ```
 
-You will get two errors, naming `column-types/registry.ts` and `column-types/registry.server.ts`. Register in both.
+You will get three errors, naming `CELL_RULES` (`packages/table-cells/src/rules.ts`, the type's shared value rules), `column-types/registry.ts` and `column-types/registry.server.ts`. Fill in all three.
 
 If your type owns metadata, adding its key to `TYPE_SPECIFIC_COLUMN_KEYS` produces two more legitimate errors — `FOREIGN_METADATA_VERB` in `validation.ts` (a `Record` over those keys) and the key's absence from `ColumnDefinition`. Those are the gate working, not sites to "fix".
 
-Any error beyond those four is a site reading a hardcoded type list that should read the registry — fix that site, don't work around it.
+Any error beyond those five is a site reading a hardcoded type list that should read the registry — fix that site, don't work around it.
 
-## Directory Structure
+## Directory structure
 
 ```
 apps/sim/lib/table/column-types/
@@ -86,7 +86,7 @@ export function Type{Pascal}(props: SVGProps<SVGSVGElement>) {
 
 ## Step 3: Write the type file
 
-`apps/sim/lib/table/column-types/{name}.ts`. Copy the closest existing type and change what differs. Required fields are compiler-enforced; optional hooks (`isCompatibleWith`, `salvage`, `valueForEquality`, `filterOperatorsFor`, …) default sensibly — read the TSDoc in `types.ts` before overriding.
+`apps/sim/lib/table/column-types/{name}.ts`. Copy the closest existing type and change what differs; spread `...CELL_RULES.<id>` for the shared value rules, as `currency.ts` does. Required fields are compiler-enforced; optional hooks (`isCompatibleWith`, `salvage`, `valueForEquality`, `filterOperatorsFor`, …) default sensibly — read the TSDoc in `types.ts` before overriding.
 
 The three that are easy to get wrong:
 
@@ -98,7 +98,7 @@ The three that are easy to get wrong:
 
 Add the entry to `COLUMN_TYPE_REGISTRY` in `registry.ts` **and** `COLUMN_TYPE_SERVER_REGISTRY` in `registry.server.ts`.
 
-`COLUMN_TYPES` is declared in `types.ts` (not derived from the registry — the registry is annotated `Record<ColumnType, …>` against it, which is the gate). `columnTypeSchema` in `lib/api/contracts/tables.ts` is `z.enum(COLUMN_TYPES)`, so it picks your type up with no edit. **Type-specific metadata does not** — see the next step.
+`COLUMN_TYPES` is `CELL_TYPES` from `@sim/table-cells/rules` (not derived from the registry — the registry is annotated `Record<ColumnType, …>` against it, which is the gate). `columnTypeSchema` in `lib/api/contracts/tables.ts` is `z.enum(COLUMN_TYPES)`, so it picks your type up with no edit. **Type-specific metadata does not** — see the next step.
 
 ## Step 5: Migrations (only if the stored bytes change)
 
@@ -108,7 +108,7 @@ This is load-bearing, not cosmetic: filters and sorts apply `jsonbCast` to whate
 
 Prefer set-based SQL. When the transform genuinely needs JS (`currency`'s separator disambiguation), compute the values during the compatibility scan and pass them through `resolved`, then apply them in one batched statement.
 
-## Naming Convention
+## Naming
 
 - Type id: lowercase, singular — `currency`, not `Currency` or `currencies`
 - File: `column-types/{id}.ts`, export `const {id}ColumnType`
@@ -136,6 +136,7 @@ Registering the *type* is compiler-enforced. Registering its *metadata* is not, 
 | A metadata-only update in `lib/table/columns/service.ts` (`updateColumnCurrency` is the model) + a branch in `performUpdateTableColumn` in `lib/table/orchestration/columns.ts` | changing it on an existing column is a silent 200 no-op |
 | `column-config-sidebar.tsx` | no UI to set it |
 | `table-grid.tsx` delete-column undo + `use-table-undo.ts` restore | undo silently resets it to the default |
+| `packages/workspace-code/src/kinds/table.ts` `TABLE_COLUMN_METADATA_KEYS` plus its reader and printer | the workspace source neither reads nor prints it |
 
 `normalizeColumn`, `buildConvertedColumn`, and the undo snapshot read `TYPE_SPECIFIC_COLUMN_KEYS` generically, so those three are already zero-edit.
 
@@ -143,25 +144,11 @@ Copy `currency`'s service function and orchestration branch.
 
 ## Workspace source and the workflow SDK
 
-The workspace source table codec reads the registry, but the SDK restates each type: add the
-`column.<type>()` helper to `packages/workflow-sdk/src/workspace/table.d.ts` (the drift test in
-`apps/sim/lib/workspace-source/application/kinds/table/codec.test.ts` fails until you do), map the
-type's row value in `valueType()` (`packages/workflow-sdk/src/codegen/workspace.ts`, which defaults to
-`string`), and regenerate the embedded text (`bun packages/workflow-sdk/scripts/generate-embedded-text.ts`).
-See `.claude/rules/sim-workflow-code.md`.
+The workflow SDK restates each column type: follow `.claude/rules/sim-workflow-code.md` → "A table column type".
 
-## Checklist Before Finishing
+## Finish
 
-- [ ] Id appended to `COLUMN_TYPES` in `column-types/types.ts`
-- [ ] `column-types/{id}.ts` created, every required field filled in
-- [ ] Registered in **both** `registry.ts` and `registry.server.ts`
-- [ ] Icon added, centered on the family's optical center, exported alphabetically
-- [ ] `migrateCellsTo` / `migrateCellsFrom` added if the stored bytes change
-- [ ] New metadata keys added to `TYPE_SPECIFIC_COLUMN_KEYS` + `FOREIGN_METADATA_VERB`
-- [ ] Unit tests for `coerce` / `isCompatibleWith` round-trips only if they pass the `test-audit` authoring gate, verified to fail without the code
-- [ ] Docs row added to `apps/docs/content/docs/tables/index.mdx`
-
-## Final Validation (Required)
+Add the type's row to `apps/docs/content/docs/tables/index.mdx`. Write unit tests for `coerce` / `isCompatibleWith` round-trips only if they pass the `test-audit` authoring gate, and watch each fail without the code. Then:
 
 1. **`cd apps/sim && bun run type-check`** — must be clean. If any file *outside* `column-types/` errors, that file has a hardcoded type list; fix it to read the registry.
 2. **Grep for leaks** — `grep -rnE "(===|!==) '{id}'|case '{id}':" apps/sim --include='*.ts' --include='*.tsx' | grep -v column-types/`. (All three forms: a plain `!==` and a `case` are how half of `currency`'s real branches are written.) Hits are expected; judge each. A hit is fine when it mounts a specific React component or encodes a genuinely one-off behavior (`json`'s mono textarea, `date`'s timezone-aware parsing). A hit is a **leak** when it restates something the registry could answer — an icon, a label, a colour, an operator set, a cast, a coercion. Leaks get a registry field, not a new branch.

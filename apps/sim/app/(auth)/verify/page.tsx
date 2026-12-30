@@ -5,7 +5,7 @@ import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/ver
 import { VerifyContent } from '@/app/(auth)/verify/verify-content'
 
 export const metadata: Metadata = {
-  title: 'Verify Email',
+  title: 'Verify email',
 }
 
 export const dynamic = 'force-dynamic'

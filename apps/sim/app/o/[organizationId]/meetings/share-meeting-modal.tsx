@@ -16,6 +16,8 @@ import {
   ShareDialogPeople,
   ShareDialogPerson,
 } from '@/components/share-dialog'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
@@ -55,9 +57,9 @@ function SharedPersonRow({
     resend.mutate(person.userId, {
       onSuccess: ({ sent }) => {
         if (sent) onEmailSent()
-        else toast.error("The email didn't send")
+        else toast.error("Couldn't send email")
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toastError("Couldn't send email", error),
     })
 
   return (
@@ -70,10 +72,12 @@ function SharedPersonRow({
           disabled={unshare.isPending}
           aria-label={`Remove ${person.name}`}
           onClick={() =>
-            unshare.mutate(person.userId, { onError: (error) => toast.error(error.message) })
+            unshare.mutate(person.userId, {
+              onError: (error) => toastError("Couldn't remove person", error),
+            })
           }
         >
-          {unshare.isPending ? 'Removing...' : 'Remove'}
+          {unshare.isPending ? 'Removing…' : 'Remove'}
         </Chip>
       }
     >
@@ -84,7 +88,7 @@ function SharedPersonRow({
           </p>
           <div className='flex gap-1'>
             <Chip disabled={resend.isPending} onClick={resendEmail}>
-              {resend.isPending ? 'Sending...' : 'Resend email'}
+              {resend.isPending ? 'Sending…' : 'Resend email'}
             </Chip>
             <Chip onClick={() => void copyMeetingLink(organizationId, meetingId)}>Copy link</Chip>
           </div>
@@ -176,7 +180,13 @@ export function ShareMeetingModal({
       kind='meeting'
       name={meeting.title}
       pending={share.isPending}
-      error={share.error?.message ?? shares.error?.message}
+      error={
+        share.error
+          ? getUserFacingErrorMessage(share.error, "Couldn't share meeting")
+          : shares.error
+            ? getUserFacingErrorMessage(shares.error, "Couldn't load who has access")
+            : undefined
+      }
       secondaryActions={[
         {
           label: 'Copy link',
@@ -185,7 +195,7 @@ export function ShareMeetingModal({
         },
       ]}
       primaryAction={{
-        label: share.isPending ? 'Sharing...' : 'Share',
+        label: share.isPending ? 'Sharing…' : 'Share',
         disabled: selected.length === 0 || tooMany || share.isPending,
         onClick: add,
       }}
@@ -194,7 +204,7 @@ export function ShareMeetingModal({
         type='custom'
         submitOnEnter={false}
         error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time.`}
-        hint='The summary may include points from your private notes.'
+        hint='The summary may include points from your private notes'
       >
         {() => (
           <ChipCombobox
@@ -216,17 +226,20 @@ export function ShareMeetingModal({
             }}
             overlayContent={selectedNames || undefined}
             overlayLabel={selectedNames || undefined}
-            placeholder='Add people in your organization'
-            searchPlaceholder='Search people...'
+            searchPlaceholder='Search people…'
             searchMode='server'
             searchMaxLength={200}
             onSearchChange={setSearch}
-            emptyMessage={term ? 'No people found' : 'No one to add'}
+            emptyMessage={term ? 'No matching people' : 'No one to add'}
             hasMore={roster.hasNextPage && !waiting}
             isLoadingMore={roster.isFetchingNextPage}
             onLoadMore={() => void roster.fetchNextPage()}
             isLoading={waiting || roster.isPending || shares.isLoading}
-            error={roster.error?.message}
+            error={
+              roster.error
+                ? getUserFacingErrorMessage(roster.error, "Couldn't load people")
+                : undefined
+            }
             disabled={share.isPending}
             className='w-full'
           />

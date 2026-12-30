@@ -1,8 +1,10 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { ActivityRow } from '@sim/emcn'
+import { Plus, RefreshCw } from '@sim/emcn/icons'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ViewerConnectorMembership } from '@/lib/api/contracts/knowledge/connectors'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useStartConnectorMemberEnrollment } from '@/hooks/queries/kb/connectors'
 
 type UnconnectedMembership = Exclude<ViewerConnectorMembership, 'connected'>
@@ -12,11 +14,13 @@ const MEMBERSHIP_STATES: Record<UnconnectedMembership, { title: string; action?:
   not_enrolled: { title: 'Your account is not connected', action: 'Connect your account' },
   invited: { title: 'Your account is not connected', action: 'Connect your account' },
   needs_reauth: { title: 'Your account needs to be reconnected', action: 'Reconnect' },
-  revoked: { title: 'An admin removed your access to Connected accounts' },
+  revoked: { title: 'An admin removed your access to Connections' },
   unverified_email: { title: 'Verify your email address before connecting an account' },
 }
 
 interface ConnectorMemberEnrollmentProps {
+  /** The connection's name, for the action's accessible name. */
+  subject: string
   knowledgeBaseId: string
   connectorId: string
   isSearchIndex: boolean
@@ -24,6 +28,7 @@ interface ConnectorMemberEnrollmentProps {
 }
 
 export function ConnectorMemberEnrollment({
+  subject,
   knowledgeBaseId,
   connectorId,
   isSearchIndex,
@@ -33,27 +38,30 @@ export function ConnectorMemberEnrollment({
   const { title, action } = MEMBERSHIP_STATES[membership]
 
   return (
-    <>
-      <SettingsResourceRow
-        title={title}
-        trailing={
-          action ? (
-            <Chip
-              disabled={enrollment.isPending}
-              onClick={() =>
-                enrollment.mutate({ knowledgeBaseId, connectorId, directOAuth: isSearchIndex })
-              }
-            >
-              {action}
-            </Chip>
-          ) : undefined
-        }
-      />
-      {enrollment.error && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {enrollment.error.message}
-        </p>
-      )}
-    </>
+    <ActivityRow
+      readOnly
+      flush
+      title={title}
+      actions={
+        action ? (
+          <SettingsRowActions
+            subject={subject}
+            actions={[
+              {
+                label: action,
+                icon: action === 'Reconnect' ? RefreshCw : Plus,
+                primary: true,
+                disabled: enrollment.isPending,
+                onSelect: () =>
+                  enrollment.mutate(
+                    { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
+                    { onError: (error) => toastError("Couldn't connect your account", error) }
+                  ),
+              },
+            ]}
+          />
+        ) : undefined
+      }
+    />
   )
 }

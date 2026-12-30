@@ -1,7 +1,7 @@
-import { cn, Combobox, Label, Tooltip } from '@sim/emcn'
-import { ArrowLeftRight } from '@sim/emcn/icons'
+import { Combobox, Label } from '@sim/emcn'
 import type { CanonicalMode } from '@sim/workflow-code/catalog/canonical-index'
 import type { StoredTool } from '@/lib/workflows/tool-input/types'
+import { ModeToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/mode-toggle'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
 import type { SubBlockConfig } from '@/blocks/types'
 
@@ -15,6 +15,8 @@ interface ToolUsageControlProps {
   mode: CanonicalMode
   supportsForce: boolean
   disabled: boolean
+  /** Why `disabled` is set, shown on the mode toggle. */
+  disabledReason?: string
   onFixedChange: (value: UsageControlValue) => void
   onExpressionChange: (value: string) => void
   onModeToggle: () => void
@@ -28,7 +30,7 @@ const MODE_OPTIONS = [
 
 const EXPRESSION_CONFIG = {
   id: 'usageControlExpression',
-  title: 'Permission Mode',
+  title: 'Permission mode',
   type: 'short-input',
 } as const satisfies SubBlockConfig
 
@@ -52,6 +54,7 @@ export function ToolUsageControl({
   mode,
   supportsForce,
   disabled,
+  disabledReason,
   onFixedChange,
   onExpressionChange,
   onModeToggle,
@@ -59,33 +62,17 @@ export function ToolUsageControl({
   const toggleLabel = mode === 'advanced' ? 'Switch to selector' : 'Switch to variable'
 
   return (
-    <div className='subblock-content flex w-full min-w-0 flex-col gap-2.5'>
+    <div className='subblock-content flex w-full min-w-0 flex-col gap-2'>
       <div className='flex items-center justify-between gap-1.5 pl-0.5'>
-        <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Permission Mode</Label>
+        <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Permission mode</Label>
         <div className='flex min-w-0 flex-1 items-center justify-end gap-1.5'>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50'
-                onClick={onModeToggle}
-                disabled={disabled}
-                aria-label={toggleLabel}
-              >
-                <ArrowLeftRight
-                  className={cn(
-                    'size-[12px]!',
-                    mode === 'advanced'
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)]'
-                  )}
-                />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>{toggleLabel}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <ModeToggle
+            active={mode === 'advanced'}
+            label={toggleLabel}
+            onToggle={onModeToggle}
+            disabled={disabled}
+            disabledReason={disabledReason}
+          />
         </div>
       </div>
       {mode === 'advanced' ? (
@@ -108,7 +95,7 @@ export function ToolUsageControl({
               label: option.label,
               disabled: unsupported,
               suffixElement: (
-                <span className='text-[var(--text-tertiary)]'>
+                <span className='text-[var(--text-muted)]'>
                   {unsupported ? '(not supported by model)' : option.hint}
                 </span>
               ),
@@ -120,7 +107,7 @@ export function ToolUsageControl({
           }}
           editable={false}
           disabled={disabled}
-          aria-label='Permission Mode'
+          aria-label='Permission mode'
         />
       )}
     </div>

@@ -8,7 +8,7 @@ import {
   organization,
   user,
 } from '@sim/db/schema'
-import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, isNotNull, isNull, or } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -18,6 +18,7 @@ import {
   preciseTimestampKey,
   preciseTimestampText,
   resumeKeyset,
+  searchFilter,
   textKey,
 } from '@/lib/api/list-query'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -99,27 +100,37 @@ async function viewCondition(actor: MeetingActor, view: MeetingView) {
   }
 }
 
-/** One page of a person's meetings, newest first unless asked otherwise. */
+/**
+ * One page of a person's meetings, newest first unless asked otherwise; with a `search`, only those
+ * whose title or summary holds it.
+ */
 export async function listMeetings(
   actor: MeetingActor,
   {
     view,
+    search,
     sortOrder = 'desc',
     limit = MEETING_LIST_PAGE_SIZE,
     cursorKeys,
   }: {
     view: MeetingView
+    search?: string
     sortOrder?: ListSortOrder
     limit?: number
     cursorKeys?: CursorKey[]
   }
 ) {
+  const matches = search
+    ? or(searchFilter(meeting.title, search), searchFilter(meetingSummary.gist, search))
+    : undefined
   const rows = await db
     .select(listColumns)
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(and(await viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, sortOrder)))
+    .where(
+      and(await viewCondition(actor, view), matches, resumeKeyset(listKeys, cursorKeys, sortOrder))
+    )
     .orderBy(...keysetOrderBy(listKeys, sortOrder))
     .limit(limit + 1)
   return keysetPage(listKeys, rows, limit)

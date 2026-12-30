@@ -1165,7 +1165,7 @@ describe('website connector over real HTTP', () => {
       expect(
         listed.documents.find((document) => document.externalId === `${site}/gone`)
       ).toMatchObject({
-        skippedReason: 'The page no longer exists on the site',
+        skippedReason: 'Page not found on the site',
         skippedExistingDisposition: 'replace',
       })
     }

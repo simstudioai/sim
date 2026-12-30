@@ -9,10 +9,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuStatus,
   DropdownMenuTrigger,
+  MENU_STYLES,
   scrollFadeAttributes,
   scrollFadeClass,
-  Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
 import { ArrowUpRight, BubbleChatDelay, ChevronDown, Plus } from '@sim/emcn/icons'
@@ -23,7 +24,7 @@ import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 interface ExtensionHeaderProps {
   workspaceId?: string
   scopeName: string
-  history: Pick<ReturnType<typeof useMothershipChats>, 'data' | 'isPending' | 'error'>
+  history: Pick<ReturnType<typeof useMothershipChats>, 'data' | 'isPending' | 'error' | 'refetch'>
   chatId?: string
   onSelectChat: (chatId: string | null) => void
   appHref: string
@@ -39,13 +40,13 @@ export function ExtensionHeader({
 }: ExtensionHeaderProps) {
   const router = useRouter()
   const { data: workspaces } = useWorkspacesQuery()
-  const { data: chats, isPending, error } = history
+  const { data: chats, isPending, error, refetch } = history
   const [scopeElement, setScopeElement] = useState<HTMLDivElement | null>(null)
   const scopeEdges = useScrollEdges(scopeElement)
   const [historyElement, setHistoryElement] = useState<HTMLDivElement | null>(null)
   const historyEdges = useScrollEdges(historyElement)
   return (
-    <header className='flex shrink-0 items-center gap-1 border-b border-[var(--border)] px-3 py-2'>
+    <header className='flex h-12 shrink-0 items-center gap-1 border-b border-[var(--border)] px-3'>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Chip rightIcon={ChevronDown} className='mr-auto min-w-0'>
@@ -82,64 +83,54 @@ export function ExtensionHeader({
         </DropdownMenuContent>
       </DropdownMenu>
       <DropdownMenu>
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Chip shape='round' leftIcon={BubbleChatDelay} aria-label='Chat history' />
-            </DropdownMenuTrigger>
-          </Tooltip.Trigger>
-          <Tooltip.Content>Chat history</Tooltip.Content>
-        </Tooltip.Root>
+        <DropdownMenuTrigger asChild>
+          <Chip shape='round' iconOnly leftIcon={BubbleChatDelay} aria-label='Chat history' />
+        </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={setHistoryElement}
           align='end'
+          width='menu'
           {...scrollFadeAttributes(historyEdges)}
-          className={cn('max-h-[320px] w-[240px] overflow-y-auto', scrollFadeClass)}
+          className={cn('max-h-80 overflow-y-auto', scrollFadeClass)}
         >
-          {isPending || error || !chats?.length ? (
-            <DropdownMenuItem disabled>
-              {isPending ? 'Loading chats...' : error ? 'Failed to load chats' : 'No chats yet'}
-            </DropdownMenuItem>
-          ) : (
-            chats.slice(0, 50).map((chat) => (
-              <DropdownMenuItem
-                key={chat.id}
-                active={chat.id === chatId}
-                onSelect={() => onSelectChat(chat.id)}
-              >
-                {chat.name}
-              </DropdownMenuItem>
-            ))
-          )}
+          <DropdownMenuStatus
+            loading={isPending}
+            error={error ? "Couldn't load chats" : null}
+            onRetry={() => void refetch()}
+          >
+            {chats?.length ? (
+              chats.slice(0, 50).map((chat) => (
+                <DropdownMenuItem
+                  key={chat.id}
+                  active={chat.id === chatId}
+                  onSelect={() => onSelectChat(chat.id)}
+                >
+                  {chat.name}
+                </DropdownMenuItem>
+              ))
+            ) : (
+              <div className={MENU_STYLES.empty}>No chats yet</div>
+            )}
+          </DropdownMenuStatus>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <span className='inline-flex'>
-            <Chip
-              shape='round'
-              leftIcon={Plus}
-              aria-label='New chat'
-              disabled={!chatId}
-              onClick={() => onSelectChat(null)}
-            />
-          </span>
-        </Tooltip.Trigger>
-        <Tooltip.Content>New chat</Tooltip.Content>
-      </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <ChipLink
-            shape='round'
-            href={appHref}
-            target='_blank'
-            rel='noopener noreferrer'
-            leftIcon={ArrowUpRight}
-            aria-label='Open in Sim'
-          />
-        </Tooltip.Trigger>
-        <Tooltip.Content>Open in Sim</Tooltip.Content>
-      </Tooltip.Root>
+      <Chip
+        shape='round'
+        iconOnly
+        leftIcon={Plus}
+        aria-label='New chat'
+        disabled={!chatId}
+        onClick={() => onSelectChat(null)}
+      />
+      <ChipLink
+        shape='round'
+        iconOnly
+        href={appHref}
+        target='_blank'
+        rel='noopener noreferrer'
+        leftIcon={ArrowUpRight}
+        aria-label='Open in Sim'
+      />
     </header>
   )
 }

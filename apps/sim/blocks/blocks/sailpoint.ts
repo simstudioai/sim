@@ -377,12 +377,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: '["identities", "roles"]',
       condition: { field: 'operation', value: SEARCH_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array containing only SailPoint search indices: accessprofiles, accountactivities, entitlements, events, identities, roles, or *. Omit the field to search all indices. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe which SailPoint indices to search...',
-      },
     },
     {
       id: 'queryType',
@@ -415,14 +409,6 @@ export const SailPointBlock: BlockConfig = {
         and: { field: 'queryType', value: 'SAILPOINT' },
       },
       required: { field: 'queryType', value: 'SAILPOINT' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a SailPoint search query object with query and optional fields, timeZone, and innerHit. The query value uses SailPoint Elasticsearch query-string syntax. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder:
-          'Describe what to search for, e.g. "active identities in the Finance department"...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'queryDsl',
@@ -436,13 +422,6 @@ export const SailPointBlock: BlockConfig = {
         and: { field: 'queryType', value: 'DSL' },
       },
       required: { field: 'queryType', value: 'DSL' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Elasticsearch Query DSL object supported by SailPoint Search. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the Elasticsearch DSL query...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'textQuery',
@@ -457,13 +436,6 @@ export const SailPointBlock: BlockConfig = {
         and: { field: 'queryType', value: 'TEXT' },
       },
       required: { field: 'queryType', value: 'TEXT' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a SailPoint textQuery object with required string arrays terms and fields and optional booleans matchAny and contains. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the terms and fields for the text query...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'typeAheadQuery',
@@ -478,13 +450,6 @@ export const SailPointBlock: BlockConfig = {
         and: { field: 'queryType', value: 'TYPEAHEAD' },
       },
       required: { field: 'queryType', value: 'TYPEAHEAD' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a SailPoint typeAheadQuery object with required query and field and optional nestedType, maxExpansions, size, sort, and sortByValue. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the prefix and field to search...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'queryVersion',
@@ -515,13 +480,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: '{ "includes": ["id", "name"], "excludes": ["stacktrace"] }',
       condition: { field: 'operation', value: SEARCH_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a SailPoint queryResultFilter object with optional includes and excludes string arrays. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe which fields to include or exclude...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'searchFilters',
@@ -531,13 +489,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: '{ "attributes.department": { "type": "TERMS", "terms": ["Finance"] } }',
       condition: { field: 'operation', value: SEARCH_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the SailPoint Search filters object keyed by searchable field, with each value using a documented filter structure. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the structured filters...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sort',
@@ -547,12 +498,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: '["displayName", "+id"]',
       condition: { field: 'operation', value: SEARCH_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of SailPoint Search sort fields. Prefix a field with + for ascending or - for descending. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the desired sort order...',
-      },
     },
     {
       id: 'searchAfter',
@@ -562,12 +507,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: '["John Doe", "2c9180...id"]',
       condition: { field: 'operation', value: SEARCH_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the JSON string array of last sort values used as a SailPoint Search searchAfter cursor. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Provide the last values from the previous sorted result...',
-      },
     },
     {
       id: 'aggregationType',
@@ -606,13 +545,6 @@ export const SailPointBlock: BlockConfig = {
         and: { field: 'aggregationType', value: 'DSL' },
       },
       mode: 'basic',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Elasticsearch aggregations DSL object supported by SailPoint Search. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the aggregation, e.g. "count identities grouped by department"...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'aggregations',
@@ -631,13 +563,6 @@ export const SailPointBlock: BlockConfig = {
         and: { field: 'aggregationType', value: 'SAILPOINT' },
       },
       mode: 'basic',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a SailPoint search aggregation specification object, including any supported subAggregation. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the SailPoint aggregation grouping or calculation...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'filters',
@@ -646,13 +571,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: 'name sw "A" and cloudStatus eq "ACTIVE"',
       condition: { field: 'operation', value: FILTER_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a SailPoint collection filter expression (e.g. name sw "A", cloudStatus eq "ACTIVE", and/or). Use only fields and operators supported by the selected operation. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder:
-          'Describe the records to filter, e.g. "identities whose email ends with @acme.com"...',
-      },
     },
     {
       id: 'sorters',
@@ -1017,12 +935,6 @@ export const SailPointBlock: BlockConfig = {
         field: 'operation',
         value: 'sailpoint_decide_certification_review_items',
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of 1 to 250 SailPoint certification review decisions. Each decision requires id, decision (APPROVE or REVOKE), and bulk; optional fields are proposedEndDate, recommendation, and comments. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the review-item decisions to record...',
-      },
     },
     {
       id: 'requestPayloadShape',
@@ -1051,12 +963,6 @@ export const SailPointBlock: BlockConfig = {
         value: ACCESS_REQUEST_BODY_OPERATIONS,
         and: { field: 'requestPayloadShape', value: 'flat' },
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of SailPoint human identity IDs. REVOKE_ACCESS permits exactly one human identity. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe or provide the human identity IDs...',
-      },
     },
     {
       id: 'requestedItems',
@@ -1073,12 +979,6 @@ export const SailPointBlock: BlockConfig = {
         field: 'operation',
         value: ACCESS_REQUEST_BODY_OPERATIONS,
         and: { field: 'requestPayloadShape', value: 'flat' },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of SailPoint human access-request items. Each item requires type (ACCESS_PROFILE, ROLE, or ENTITLEMENT) and id; optional fields are comment, startDate, removeDate, assignmentId, nativeIdentity, formInstanceId, and clientMetadata. REVOKE_ACCESS requires a comment, forbids startDate, and permits only one item when revoking an entitlement; role and access-profile revocations are not subject to that entitlement-only limit. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the access to request or revoke...',
       },
     },
     {
@@ -1097,12 +997,6 @@ export const SailPointBlock: BlockConfig = {
         field: 'operation',
         value: ACCESS_REQUEST_BODY_OPERATIONS,
         and: { field: 'requestPayloadShape', value: 'structured' },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the requestedForWithRequestedItems JSON array for SailPoint. Each entry requires identityId and requestedItems and may set identityType HUMAN or MACHINE. Machine requests must use MACHINE for every entry and support ENTITLEMENT items only. For Request Access, machine grants or modifications require the exact accountSelection returned by Get Account Selections; omit accountSelection when running Get Account Selections itself. Machine revokes omit accountSelection and normally include nativeIdentity; nativeIdentity may be omitted only when SailPoint can auto-resolve the machine's sole account on the entitlement source. Human revoke requests must use the flat payload instead. Items may include comment, startDate, removeDate, accountSelection, nativeIdentity, formInstanceId, and clientMetadata where supported. Return ONLY the JSON array - no explanations, no extra text.",
-        placeholder: 'Describe recipients, items, and account selections...',
       },
     },
     {
@@ -1125,13 +1019,6 @@ export const SailPointBlock: BlockConfig = {
       placeholder: '{ "requestedByEmail": "manager@acme.com" }',
       condition: { field: 'operation', value: ACCESS_REQUEST_BODY_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object whose values are strings for correlating a SailPoint access request with external context. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the correlation metadata to attach...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'accountActivityId',

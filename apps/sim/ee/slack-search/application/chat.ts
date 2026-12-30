@@ -104,7 +104,7 @@ export async function resolveSlackSearchChatRecord(
       existing.type !== 'mothership' ||
       existing.deletedAt
     )
-      throw new OrchestrationError('not_found', 'The private conversation is no longer available')
+      throw new OrchestrationError('not_found', 'Conversation not found')
     return existing
   }
   const [chat] = await tx

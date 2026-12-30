@@ -395,7 +395,7 @@ async function flushSubblockUpdate(
       pending.opToSocket.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
-          error: 'Block no longer exists',
+          error: 'Block not found',
           retryable: true,
         })
       })

@@ -24,7 +24,7 @@ describe('workflow selection labels', () => {
 
   it('labels missing workflows as deleted only after the lookup is ready', () => {
     expect(resolveWorkflowSelectionLabel(workflowSelector, 'wf-gone', lookup)).toBe(
-      'Deleted Workflow'
+      'Deleted workflow'
     )
     expect(
       resolveWorkflowSelectionLabel(workflowSelector, 'wf-gone', { ...lookup, ready: false })

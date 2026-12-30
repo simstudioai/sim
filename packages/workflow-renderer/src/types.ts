@@ -14,7 +14,7 @@
 export type EdgeDiffStatus = 'new' | 'deleted' | 'ghost' | 'unchanged' | null
 
 /** Execution outcome of an edge for run-path visualization. */
-export type EdgeRunStatus = 'success' | 'error' | 'not-executed' | undefined
+export type EdgeRunStatus = 'success' | 'error' | undefined
 
 /** Diff state of a block when comparing two workflow versions. */
 export type DiffStatus = 'new' | 'edited' | undefined

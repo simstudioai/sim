@@ -1,15 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import {
-  AuthLabel as Label,
-  AuthReadonlyInput,
-  AuthSelect as ChipSelect,
-  type AuthSelectOption as ChipSelectOption,
-} from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { AuthLabel, AuthReadonlyInput, AuthSelect, type AuthSelectOption } from '@sim/auth-ui'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { AuthFormMessage, AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
 import { resolveCliAuthRequest } from '@/app/cli/auth/cli-auth-request'
 import { cliAuthParsers } from '@/app/cli/auth/search-params'
@@ -40,8 +35,8 @@ export function CliAuthView() {
 
   const workspaces = useWorkspacesWithMetadata(isPlatform)
 
-  const options = useMemo<ChipSelectOption[]>(() => {
-    const rows: ChipSelectOption[] = (workspaces.data?.workspaces ?? []).map((workspace) => ({
+  const options = useMemo<AuthSelectOption[]>(() => {
+    const rows: AuthSelectOption[] = (workspaces.data?.workspaces ?? []).map((workspace) => ({
       label: workspace.name,
       value: workspace.id,
     }))
@@ -50,15 +45,16 @@ export function CliAuthView() {
 
   if (!resolution.valid) {
     return (
-      <div className='au:space-y-[var(--auth-group-gap)]'>
-        <AuthHeader
-          title='Invalid request'
-          description='This page can only be opened by the Sim CLI.'
-        />
-        <AuthFormMessage type='error' align='center'>
-          {resolution.reason}
-        </AuthFormMessage>
-      </div>
+      <AuthHeader
+        title='Invalid request'
+        description={
+          <>
+            {resolution.reason} Run{' '}
+            <code className='au:whitespace-nowrap au:font-mono'>sim login</code> in your terminal to
+            start again.
+          </>
+        }
+      />
     )
   }
 
@@ -115,13 +111,13 @@ export function CliAuthView() {
         <AuthReadonlyInput value={request.pairing} />
         {isPlatform && (
           <div className='au:flex au:flex-col au:gap-2'>
-            <Label
+            <AuthLabel
               htmlFor='terminal-workspace'
               className='au:text-[var(--auth-secondary)] au:text-control'
             >
               Default workspace
-            </Label>
-            <ChipSelect
+            </AuthLabel>
+            <AuthSelect
               id='terminal-workspace'
               aria-label='Default workspace'
               options={options}
@@ -140,9 +136,9 @@ export function CliAuthView() {
                     ? 'Workspaces unavailable'
                     : undefined
               }
-              placeholder='Select a workspace'
+              placeholder='Select workspace'
               searchable={options.length > 8}
-              searchPlaceholder='Search workspaces'
+              searchPlaceholder='Search workspaces…'
               fullWidth
               dropdownWidth='trigger'
             />
@@ -150,7 +146,7 @@ export function CliAuthView() {
               {loadingWorkspaces
                 ? 'Loading your workspace options…'
                 : workspaces.isError
-                  ? `Could not load your workspaces. Connecting still works and issues ${keyDescription}; reload to pick a default workspace.`
+                  ? `Couldn't load your workspaces. Connecting still works and issues ${keyDescription}; reload to pick a default workspace.`
                   : chosen
                     ? `Issues ${keyDescription} and makes ${chosen.name} the CLI default.`
                     : // No workspace picked, so none is sent and none becomes the
@@ -187,8 +183,8 @@ export function CliAuthView() {
           Connect
         </AuthSubmitButton>
         {approve.isError && (
-          <AuthFormMessage type='error' align='center'>
-            {getErrorMessage(approve.error, 'Failed to connect. Please try again.')}
+          <AuthFormMessage type='error'>
+            {getUserFacingErrorMessage(approve.error, "Couldn't connect. Try again.")}
           </AuthFormMessage>
         )}
       </div>

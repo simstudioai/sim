@@ -11,7 +11,10 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface LocalDraft {
   content: string
+  /** The saved text the draft was typed over. */
   savedContent: string
+  /** The last text sent to the server and not known to have landed, which the file may already hold. */
+  submittedContent?: string
 }
 
 const LOCAL_DRAFT_DELAY_MS = 400
@@ -105,13 +108,16 @@ export function useAutosave({
   const onDiscardCorrectionFailedRef = useRef(onDiscardCorrectionFailed)
 
   const localDraftTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const lastPersistedContentRef = useRef<string | null>(null)
+  const lastPersistedDraftRef = useRef<LocalDraft | null>(null)
+  const submittedContentRef = useRef<string | null>(null)
 
   const discardedRef = useRef(false)
   const discardTargetRef = useRef<string | null>(null)
   const failedCorrectionTargetRef = useRef<string | null>(null)
   /** Disabling autosave during a stream must not count as switching documents. */
   const documentKeyRef = useRef(draftKey)
+  /** Counts the pauses lifted, so a save refused before one is not reported after it. */
+  const resumesRef = useRef(0)
 
   /** Timers, recovery, and explicit saves must never observe a suspended or abandoned render. */
   useLayoutEffect(() => {
@@ -122,6 +128,11 @@ export function useAutosave({
       discardedRef.current = false
       failedCorrectionTargetRef.current = null
     }
+    if (documentKeyRef.current !== draftKey) {
+      submittedContentRef.current = null
+      lastPersistedDraftRef.current = null
+    }
+    if (pauseSavingRef.current && !pauseSaving) resumesRef.current += 1
     documentKeyRef.current = draftKey
     onSaveRef.current = onSave
     enabledRef.current = enabled
@@ -136,20 +147,33 @@ export function useAutosave({
 
   const isDirty = content !== savedContent
 
+  /** A pause that lifts leaves nothing to retry: the save it refused is taken up again. */
+  const [wasPaused, setWasPaused] = useState(pauseSaving)
+  if (wasPaused !== pauseSaving) {
+    setWasPaused(pauseSaving)
+    if (!pauseSaving && saveStatus === 'error') setSaveStatus('idle')
+  }
+
   const persistLocalDraft = useCallback(() => {
     const key = draftKeyRef.current
     if (discardedRef.current || !key || contentRef.current === savedContentRef.current) return
-    if (contentRef.current === lastPersistedContentRef.current) return
-    const content = contentRef.current
-    const savedContentSnapshot = savedContentRef.current
-    void enqueueDraftOp(key, () =>
-      userDataStorage.set(localDraftDbKey(key), {
-        content,
-        savedContent: savedContentSnapshot,
-      } satisfies LocalDraft)
+    const submitted = submittedContentRef.current
+    const draft: LocalDraft = {
+      content: contentRef.current,
+      savedContent: savedContentRef.current,
+      ...(submitted !== null &&
+        submitted !== savedContentRef.current && { submittedContent: submitted }),
+    }
+    const persisted = lastPersistedDraftRef.current
+    if (
+      persisted?.content === draft.content &&
+      persisted.savedContent === draft.savedContent &&
+      persisted.submittedContent === draft.submittedContent
     )
+      return
+    void enqueueDraftOp(key, () => userDataStorage.set(localDraftDbKey(key), draft))
       .then(() => {
-        lastPersistedContentRef.current = content
+        lastPersistedDraftRef.current = draft
       })
       .catch((error) => {
         logger.warn('IndexedDB draft write failed', { key, error })
@@ -158,7 +182,7 @@ export function useAutosave({
 
   const clearLocalDraft = useCallback(() => {
     const key = draftKeyRef.current
-    lastPersistedContentRef.current = null
+    lastPersistedDraftRef.current = null
     if (!key) return
     void enqueueDraftOp(key, () => userDataStorage.del(localDraftDbKey(key))).catch((error) => {
       logger.warn('IndexedDB draft delete failed', { key, error })
@@ -177,6 +201,8 @@ export function useAutosave({
   const save = useCallback(async () => {
     if (savingRef.current || !hasSavableEdits()) return
     savingRef.current = true
+    submittedContentRef.current = contentRef.current
+    const resumes = resumesRef.current
     const generation = saveGenerationRef.current
     savingStartRef.current = Date.now()
     if (!unmountedRef.current) setSaveStatus('saving')
@@ -197,6 +223,12 @@ export function useAutosave({
           const elapsed = Date.now() - savingStartRef.current
           const remaining = Math.max(0, MIN_SAVING_DISPLAY_MS - elapsed)
           displayTimerRef.current = setTimeout(() => {
+            const hasUnsavedContent = contentRef.current !== savedContentRef.current
+            // A failure stands only while its text is still unsaved and no pause has lifted since:
+            // a save refused over a version check is moot once the newer version settles it.
+            if (nextStatus === 'error' && (!hasUnsavedContent || resumes !== resumesRef.current)) {
+              nextStatus = 'idle'
+            }
             // While discarded, status is owned by discard()'s corrective save instead — this
             // save's outcome no longer reflects what the user is looking at, and letting the
             // idle-timer fire anyway would prematurely clear a status the correction just set.
@@ -207,9 +239,7 @@ export function useAutosave({
             }
             if (inFlightRef.current) return
             savingRef.current = false
-            if (nextStatus !== 'error' && contentRef.current !== savedContentRef.current) {
-              save()
-            }
+            if (nextStatus !== 'error' && hasUnsavedContent) save()
           }, remaining)
         }
       }
@@ -269,7 +299,7 @@ export function useAutosave({
     clearTimeout(localDraftTimerRef.current)
     localDraftTimerRef.current = setTimeout(persistLocalDraft, LOCAL_DRAFT_DELAY_MS)
     return () => clearTimeout(localDraftTimerRef.current)
-  }, [content, effectiveDraftKey, isDirty, persistLocalDraft])
+  }, [content, savedContent, effectiveDraftKey, isDirty, persistLocalDraft])
 
   useEffect(() => {
     if (!effectiveDraftKey) return
@@ -296,7 +326,13 @@ export function useAutosave({
         if (cancelled) return
         recoveredForKeyRef.current = effectiveDraftKey
         if (!draft) return
-        if (draft.savedContent !== savedContentRef.current) {
+        const saved = savedContentRef.current
+        // The draft's own save landed after the page closed: nothing is left to recover.
+        if (draft.content === saved) {
+          if (contentRef.current === saved) clearLocalDraft()
+          return
+        }
+        if (draft.savedContent !== saved && draft.submittedContent !== saved) {
           if (onRestoreConflictingDraftRef.current) {
             if (contentRef.current === savedContentRef.current)
               onRestoreConflictingDraftRef.current(draft.content)
@@ -305,7 +341,6 @@ export function useAutosave({
           clearLocalDraft()
           return
         }
-        if (draft.content === draft.savedContent) return
         if (contentRef.current !== savedContentRef.current) return
         onRestoreDraftRef.current?.(draft.content)
       })

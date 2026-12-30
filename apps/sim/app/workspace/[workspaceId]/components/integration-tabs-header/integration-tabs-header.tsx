@@ -1,31 +1,46 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { ChipLink, cn } from '@sim/emcn'
-import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
+import { ChipLink } from '@sim/emcn'
+import { ResourceHeader } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 
-interface IntegrationTabsHeaderProps {
+interface IntegrationTabsProps {
   active: 'integrations' | 'skills'
   workspaceId: string
-  /** Trailing actions for the owning page (e.g. skills' "Add skill"). */
-  rightSlot?: ReactNode
 }
 
-/** Shared navigation for workspace integrations and skills. */
-export function IntegrationTabsHeader({
-  active,
-  workspaceId,
-  rightSlot,
-}: IntegrationTabsHeaderProps) {
+/** The Integrations and Skills views as link tabs, since each is its own route. */
+export function IntegrationTabs({ active, workspaceId }: IntegrationTabsProps) {
   return (
-    <div className={cn(PAGE_HEADER_BAR, 'gap-1')}>
-      <ChipLink href={`/workspace/${workspaceId}/integrations`} active={active === 'integrations'}>
+    <nav aria-label='Integrations view' className='flex min-w-0 items-center gap-0.5'>
+      <ChipLink
+        href={`/workspace/${workspaceId}/integrations`}
+        active={active === 'integrations'}
+        mobileCompact
+        aria-current={active === 'integrations' ? 'page' : undefined}
+      >
         Integrations
       </ChipLink>
-      <ChipLink href={`/workspace/${workspaceId}/skills`} active={active === 'skills'}>
+      <ChipLink
+        href={`/workspace/${workspaceId}/skills`}
+        active={active === 'skills'}
+        mobileCompact
+        aria-current={active === 'skills' ? 'page' : undefined}
+      >
         Skills
       </ChipLink>
-      {rightSlot && <div className={cn('ml-auto', HEADER_ACTION_CLUSTER)}>{rightSlot}</div>}
-    </div>
+    </nav>
+  )
+}
+
+/**
+ * The header shared by workspace Integrations and Skills: titled Integrations whichever view is
+ * open (as the sidebar names it), with the two views as {@link IntegrationTabs}.
+ */
+export function IntegrationTabsHeader({ active, workspaceId }: IntegrationTabsProps) {
+  return (
+    <ResourceHeader
+      title='Integrations'
+      tabs={<IntegrationTabs active={active} workspaceId={workspaceId} />}
+    />
   )
 }

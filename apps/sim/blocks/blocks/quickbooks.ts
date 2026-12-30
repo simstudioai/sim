@@ -349,19 +349,6 @@ function parseJsonObjectInput(
   return parsed as Record<string, unknown>
 }
 
-/**
- * Wand config for a QuickBooks `YYYY-MM-DD` date field. `subject` names the
- * specific date so the generated value lands in the right field.
- */
-function dateWandConfig(subject: string) {
-  return {
-    enabled: true,
-    prompt: `Generate the ${subject} in YYYY-MM-DD format from the user description. Return ONLY the date - no explanations, no extra text.`,
-    generationType: 'timestamp' as const,
-    placeholder: 'Describe the date (e.g., "the last day of last month")...',
-  }
-}
-
 function reportControlCondition(control: QuickBooksReportControl) {
   return {
     field: 'operation',
@@ -1218,7 +1205,6 @@ export const QuickBooksBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
-      wandConfig: dateWandConfig('transaction list start date'),
       condition: {
         field: 'operation',
         value: [SALES_READ_OPERATION, PURCHASING_READ_OPERATION, ACCOUNTING_READ_OPERATION],
@@ -1231,7 +1217,6 @@ export const QuickBooksBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
-      wandConfig: dateWandConfig('transaction list end date'),
       condition: {
         field: 'operation',
         value: [SALES_READ_OPERATION, PURCHASING_READ_OPERATION, ACCOUNTING_READ_OPERATION],
@@ -1375,7 +1360,6 @@ export const QuickBooksBlock: BlockConfig = {
       description:
         'Intuit recommends report periods of six months or less for performance, but longer periods remain supported.',
       mode: 'advanced',
-      wandConfig: dateWandConfig('report start date'),
       condition: reportControlCondition('startDate'),
     },
     {
@@ -1385,7 +1369,6 @@ export const QuickBooksBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       description: 'End date for range reports or as-of date for balance and aging reports.',
       mode: 'advanced',
-      wandConfig: dateWandConfig('report end or as-of date'),
       condition: reportControlCondition('endDate'),
     },
     {
@@ -1823,13 +1806,6 @@ export const QuickBooksBlock: BlockConfig = {
         value: [...CUSTOMER_OPERATIONS, ...VENDOR_OPERATIONS],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the customer or vendor billing address',
-        prompt:
-          'Generate a QuickBooks address JSON object using only line1, line2, city, countrySubDivisionCode, postalCode, and country. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'shippingAddress',
@@ -1840,13 +1816,6 @@ export const QuickBooksBlock: BlockConfig = {
         '{"line1":"123 Main St","city":"San Francisco","countrySubDivisionCode":"CA","postalCode":"94105"}',
       condition: { field: 'operation', value: [...CUSTOMER_OPERATIONS] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the customer shipping address',
-        prompt:
-          'Generate a QuickBooks address JSON object using only line1, line2, city, countrySubDivisionCode, postalCode, and country. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'primaryAddress',
@@ -1857,13 +1826,6 @@ export const QuickBooksBlock: BlockConfig = {
         '{"line1":"123 Main St","city":"San Francisco","countrySubDivisionCode":"CA","postalCode":"94105"}',
       condition: { field: 'operation', value: [...EMPLOYEE_OPERATIONS] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the employee address',
-        prompt:
-          'Generate a QuickBooks address JSON object using only line1, line2, city, countrySubDivisionCode, postalCode, and country. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'printOnCheckName',
@@ -2019,12 +1981,6 @@ export const QuickBooksBlock: BlockConfig = {
         field: 'operation',
         value: [...SALES_DOCUMENT_CREATE_OPERATIONS],
       },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the products, services, amounts, and quantities',
-        prompt:
-          'Generate a JSON array of QuickBooks sales lines. Use item lines with lineType, positive amount, itemId, and optional description, positive quantity, positive unitPrice, and serviceDate. When quantity and unitPrice are both present, amount must equal quantity multiplied by unitPrice. Use description lines with lineType and description. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'purchasingLines',
@@ -2050,12 +2006,6 @@ export const QuickBooksBlock: BlockConfig = {
           'quickbooks_create_purchase',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the expense accounts or items and amounts',
-        prompt:
-          'Generate a JSON array of QuickBooks purchasing lines. Use account lines with lineType account, positive amount, accountId, and optional description; or item lines with lineType item, positive amount, itemId, and optional description, positive quantity, and positive unitPrice. When quantity and unitPrice are both present, amount must equal their product. For Create Bill only, a line may include both purchaseOrderId and purchaseOrderLineId to request an explicit Purchase Order line link; always supply both or neither. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'journalLines',
@@ -2072,12 +2022,6 @@ export const QuickBooksBlock: BlockConfig = {
         field: 'operation',
         value: 'quickbooks_create_journal_entry',
       },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the debit and credit entries',
-        prompt:
-          'Generate a balanced JSON array of QuickBooks journal lines. Each line needs postingType debit or credit, a positive amount, and accountId. Optional fields are description and an entityType/entityId pair. Debits and credits must total the same amount. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'depositLines',
@@ -2087,12 +2031,6 @@ export const QuickBooksBlock: BlockConfig = {
       placeholder: '[{"amount":100,"accountId":"7","description":"Deposit source"}]',
       condition: { field: 'operation', value: 'quickbooks_create_deposit' },
       required: { field: 'operation', value: 'quickbooks_create_deposit' },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the deposit sources and amounts',
-        prompt:
-          'Generate a JSON array of QuickBooks deposit lines. Each line needs a positive amount and accountId, with optional description. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'totalAmount',
@@ -2182,12 +2120,6 @@ export const QuickBooksBlock: BlockConfig = {
         field: 'operation',
         value: 'quickbooks_create_bill_payment',
       },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe how the payment should be allocated across bills',
-        prompt:
-          'Generate a JSON array of QuickBooks Bill allocations using only billId and a positive amount. Allocation amounts must total the payment amount. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'transactionDate',
@@ -2204,7 +2136,6 @@ export const QuickBooksBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: dateWandConfig('transaction date'),
     },
     {
       id: 'dueDate',
@@ -2223,7 +2154,6 @@ export const QuickBooksBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: dateWandConfig('due date'),
     },
     {
       id: 'expirationDate',
@@ -2235,7 +2165,6 @@ export const QuickBooksBlock: BlockConfig = {
         value: ['quickbooks_create_estimate', 'quickbooks_update_estimate'],
       },
       mode: 'advanced',
-      wandConfig: dateWandConfig('estimate expiration date'),
     },
     {
       id: 'documentNumber',
@@ -2374,12 +2303,6 @@ export const QuickBooksBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{"invoiceId":"42","amount":75}]',
       condition: { field: 'operation', value: [...PAYMENT_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe how the payment should be allocated across invoices',
-        prompt:
-          'Generate a JSON array of QuickBooks invoice allocations using only invoiceId and a positive amount. On an update these are merged into the allocations the payment already has, so list only the invoices whose applied amount should change; any invoice already applied and not listed keeps its current amount. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'unapplyOmittedInvoices',

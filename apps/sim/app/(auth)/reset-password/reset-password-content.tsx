@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -17,21 +18,13 @@ export default function ResetPasswordPage() {
   const token = searchParams.get('token')
 
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [statusMessage, setStatusMessage] = useState<{
-    type: 'success' | 'error' | null
-    text: string
-  }>({
-    type: null,
-    text: '',
-  })
-
-  const tokenError = !token ? 'This reset link is invalid. Request a new one.' : null
+  const [error, setError] = useState<string | null>(null)
 
   const handleResetPassword = async (password: string) => {
     if (!token) return
     try {
       setIsSubmitting(true)
-      setStatusMessage({ type: null, text: '' })
+      setError(null)
 
       await requestJson(resetPasswordContract, {
         body: {
@@ -40,23 +33,26 @@ export default function ResetPasswordPage() {
         },
       })
 
-      setStatusMessage({
-        type: 'success',
-        text: 'Password reset. Redirecting to sign in...',
-      })
-
-      setTimeout(() => {
-        router.push('/login?resetSuccess=true')
-      }, 1500)
+      // Sign-in shows the success line; the button stays busy until it loads.
+      router.push('/login?resetSuccess=true')
     } catch (error) {
       logger.error('Error resetting password:', { error })
-      setStatusMessage({
-        type: 'error',
-        text: getErrorMessage(error, 'Failed to reset password'),
-      })
-    } finally {
+      setError(getErrorMessage(error, "Couldn't reset password."))
       setIsSubmitting(false)
     }
+  }
+
+  if (!token) {
+    return (
+      <AuthStatusContent
+        title='Reset link invalid'
+        description='This reset link is incomplete. Request a new one from sign in.'
+      >
+        <AuthLinkButton href='/login' variant='primary'>
+          Back to sign in
+        </AuthLinkButton>
+      </AuthStatusContent>
+    )
   }
 
   return (
@@ -64,11 +60,9 @@ export default function ResetPasswordPage() {
       <AuthHeader title='Reset your password' />
 
       <SetNewPasswordForm
-        token={token}
         onSubmit={handleResetPassword}
         isSubmitting={isSubmitting}
-        statusType={tokenError ? 'error' : statusMessage.type}
-        statusMessage={tokenError ?? statusMessage.text}
+        error={error}
       />
 
       <AuthNavPrompt href='/login' linkLabel='Back to sign in' />

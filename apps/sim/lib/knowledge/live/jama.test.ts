@@ -22,6 +22,6 @@ describe('Jama live item boundary', () => {
     }
     await expect(
       readJama(api, { id: '101', container: '7' }, 'https://example.jamacloud.com')
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('This Jama item is unavailable')
   })
 })

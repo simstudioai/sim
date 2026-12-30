@@ -3,6 +3,9 @@ import { ROUTE_FAMILIES } from '@/lib/telemetry/route-families.generated'
 /** Reported for a path no page matches (a 404, or a URL a proxy rewrites). */
 const UNMATCHED_ROUTE_FAMILY = 'unmatched'
 
+/** A catch-all page that only renders not-found inside its layout: a path it serves is still a 404. */
+const NOT_FOUND_CATCH_ALL = '/[...unmatched]'
+
 type RouteFamily = (typeof ROUTE_FAMILIES)[number] | typeof UNMATCHED_ROUTE_FAMILY
 
 /** Every value a telemetry event may carry as its `route`. */
@@ -48,5 +51,8 @@ export function getRouteFamily(pathname: string): RouteFamily {
     .sort((a, b) => (outranks(a.ranks, b.ranks) ? -1 : outranks(b.ranks, a.ranks) ? 1 : 0))
     .map(({ family, segments }) => ({ family, segments }))
   const path = pathname.split('/').filter(Boolean)
-  return patterns.find(({ segments }) => matches(segments, path))?.family ?? UNMATCHED_ROUTE_FAMILY
+  const family = patterns.find(({ segments }) => matches(segments, path))?.family
+  return family === undefined || family.endsWith(NOT_FOUND_CATCH_ALL)
+    ? UNMATCHED_ROUTE_FAMILY
+    : family
 }

@@ -39,7 +39,7 @@ import {
   readLiveDocument,
   searchLiveKnowledge,
 } from '@/lib/knowledge/live/application'
-import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
+import { getPeopleGraph, listPeople } from '@/lib/people/application/use-cases'
 import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { extractErrorMessage } from '@/tools/error-extractors'
@@ -665,8 +665,8 @@ describe('executor organization delegation', () => {
 
   it('is refused by an operation that does not admit workflows', async () => {
     await expect(
-      listDepartments.execute({ principal: executorPrincipal(), input: { organizationId } })
-    ).rejects.toThrow('cannot perform operation organization.people.departments.list')
+      getPeopleGraph.execute({ principal: executorPrincipal(), input: { organizationId } })
+    ).rejects.toThrow('cannot perform operation organization.people.graph.read')
     await expect(
       listPeople.execute({ principal: executorPrincipal(), input: { organizationId } })
     ).resolves.toMatchObject({ data: expect.any(Array) })

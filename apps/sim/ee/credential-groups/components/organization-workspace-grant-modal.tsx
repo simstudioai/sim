@@ -13,6 +13,7 @@ import {
   ChipModalHeader,
   type ComboboxOption,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { isOrganizationCredentialType } from '@/lib/credential-groups/credential-types'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH } from '@/lib/credential-groups/limits'
@@ -96,10 +97,10 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
           title='Integrations'
           required
           submitOnEnter={false}
-          hint={access.mode === 'all' ? 'Includes integrations added in the future.' : undefined}
+          hint={access.mode === 'all' ? 'Includes integrations added in the future' : undefined}
         >
           {(aria) => (
-            <ChipDropdown
+            <ChipDropdown<string>
               multiple
               options={[
                 { value: ALL_INTEGRATIONS, label: 'All integrations' },
@@ -120,7 +121,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
               aria-label='Integrations'
               showAllOption={false}
               searchable
-              searchPlaceholder='Search integrations'
+              searchPlaceholder='Search integrations…'
               disabled={disabled}
               fullWidth
               matchTriggerWidth
@@ -202,12 +203,14 @@ function WorkspaceSearchSelect({
       searchMaxLength={ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH}
       onSearchChange={setSearch}
       onOpenChange={setOpen}
-      searchPlaceholder='Search workspaces'
+      searchPlaceholder='Search workspaces…'
       isLoading={waiting || query.isPending}
-      error={query.error?.message}
+      error={
+        query.error ? getUserFacingErrorMessage(query.error, "Couldn't load workspaces") : undefined
+      }
       emptyMessage={
         term
-          ? 'No workspaces found'
+          ? 'No matching workspaces'
           : hasGrants
             ? 'Every workspace already has access'
             : 'This organization has no workspaces'

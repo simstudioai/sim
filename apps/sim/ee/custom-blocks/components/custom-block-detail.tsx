@@ -9,20 +9,22 @@ import {
   ChipInput,
   ChipModalField,
   ChipTextarea,
-  cn,
   type ComboboxOptionGroup,
-  Expandable,
-  ExpandableContent,
-  Label,
+  EmptyLine,
+  OverflowText,
   Switch,
   toast,
   UploadPreviewButton,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronDown, X } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { X } from '@sim/emcn/icons'
 import { compareStrings } from '@sim/utils/string'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   type FlattenOutputsBlockInput,
   type FlattenOutputsEdgeInput,
@@ -31,14 +33,13 @@ import {
 import type { CustomBlockInputPlaceholder } from '@/lib/workflows/custom-blocks/settings-input'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { DropZone } from '@/app/workspace/[workspaceId]/components/drop-zone'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useProfilePictureUpload } from '@/app/workspace/[workspaceId]/settings/hooks/use-profile-picture-upload'
 import {
   type CustomBlockInput,
   type CustomBlockOutput,
   isReservedOutputName,
 } from '@/blocks/custom/build-config'
-import { SettingRow } from '@/ee/components/setting-row'
 import {
   useCustomBlocks,
   useCustomBlockUsageCounts,
@@ -75,6 +76,8 @@ interface CustomBlockDetailProps {
   blockId: string | null
   workspaceId: string
   onBack: () => void
+  /** Opens the block just created in place of the create view. */
+  onCreated: (blockId: string) => void
 }
 
 interface CustomBlockFormValues {
@@ -91,7 +94,12 @@ interface CustomBlockDraft {
   values: CustomBlockFormValues
 }
 
-export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockDetailProps) {
+export function CustomBlockDetail({
+  blockId,
+  workspaceId,
+  onBack,
+  onCreated,
+}: CustomBlockDetailProps) {
   const isCreate = blockId === null
 
   const { data: blocks = [] } = useCustomBlocks(workspaceId)
@@ -105,9 +113,10 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
   const { data: workspaces = [] } = useWorkspacesQuery()
 
   // A block is manageable only by an admin of its SOURCE workspace — the same authz
-  // the publish/update/delete routes enforce. Everyone else gets a read-only view
-  // (no Save/Discard, no Delete, disabled fields). Create is always manageable: the
-  // list gates the entry on workspace-admin and the picker only offers admin workspaces.
+  // the publish/update/delete routes enforce. Everyone else gets a read-only view (no
+  // Save/Discard, no Delete; source, name and description as values). Create is always
+  // manageable: the list gates the entry on workspace-admin and the picker only offers admin
+  // workspaces.
   const canManageBlock =
     isCreate || workspaces.some((w) => w.id === existing?.workspaceId && w.permissions === 'admin')
   // Custom blocks are org-scoped and the settings list only shows the current org's
@@ -148,7 +157,6 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
   const [draft, setDraft] = useState<CustomBlockDraft | null>(null)
   const values = draft?.values ?? savedValues
   const { name, description, inputs, outputs, traceChildRuns } = values
-  const [error, setError] = useState<string | null>(null)
   const [showDelete, setShowDelete] = useState(false)
 
   // Type-to-confirm buffer for the delete modal — reset whenever the modal opens.
@@ -167,7 +175,8 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
   const iconUpload = useProfilePictureUpload({
     currentImage: values.iconUrl,
     onUpload: (iconUrl) => updateForm((current) => ({ ...current, iconUrl })),
-    onError: (e) => setError(e),
+    onError: (message) =>
+      toast.error("Couldn't upload icon", message ? { description: message } : undefined),
     context: 'workspace-logos',
     workspaceId,
   })
@@ -213,15 +222,6 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
         }
       })
     : inputs
-
-  const [expandedInputs, setExpandedInputs] = useState<ReadonlySet<string>>(() => new Set())
-  const toggleInput = (id: string) =>
-    setExpandedInputs((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
 
   const { outputGroups, labelByKey } = useMemo(() => {
     const state = deployed.data as
@@ -277,14 +277,26 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
     navigationBlocked: saving,
     onDiscard: handleDiscard,
   })
-  // Outputs are required — there is no "expose the whole result" option.
+  const exposedOutputs = visibleOutputs.map((o) => ({ ...o, name: o.name.trim() }))
+  const reservedOutput = exposedOutputs.find((o) => isReservedOutputName(o.name))
+  /** Outputs are required: there is no "expose the whole result" option. */
+  const outputsInvalidReason =
+    exposedOutputs.length === 0
+      ? 'Pick at least one output to expose'
+      : exposedOutputs.some((o) => !o.name)
+        ? 'Every exposed output needs a name'
+        : new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length
+          ? 'Output names must be unique'
+          : reservedOutput
+            ? `"${reservedOutput.name}" is a reserved output name (success, error, cost)`
+            : null
   const saveDisabled =
     !name.trim() ||
     !workflowId ||
     notDeployed ||
     iconUpload.isUploading ||
     deployed.isLoading ||
-    (deployedLoaded && visibleOutputs.length === 0)
+    outputsInvalidReason !== null
 
   function updateForm(change: (current: CustomBlockFormValues) => CustomBlockFormValues) {
     if (publish.isPending || update.isPending || remove.isPending) return
@@ -345,29 +357,10 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
     }
     setDraft(null)
     iconUpload.reset()
-    setError(null)
   }
 
   async function handleSave() {
-    setError(null)
-    const exposedOutputs = visibleOutputs.map((o) => ({ ...o, name: o.name.trim() }))
-    if (exposedOutputs.length === 0) {
-      setError('Pick at least one output to expose')
-      return
-    }
-    if (exposedOutputs.some((o) => !o.name)) {
-      setError('Every exposed output needs a name')
-      return
-    }
-    if (new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length) {
-      setError('Output names must be unique')
-      return
-    }
-    const reserved = exposedOutputs.find((o) => isReservedOutputName(o.name))
-    if (reserved) {
-      setError(`"${reserved.name}" is a reserved output name (success, error, cost)`)
-      return
-    }
+    if (outputsInvalidReason) return
     const inputPlaceholders = normalizeInputOverrides(visibleInputs)
 
     try {
@@ -383,9 +376,12 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           traceChildRuns,
           ...(iconChanged ? { iconUrl: iconUrl || null } : {}),
         })
-        toast.success('Block updated')
+        // Saving an edit keeps you on the block, like the other settings detail views; the
+        // mutation settles after the list refetch, so the saved values are already current.
+        setDraft(null)
+        toast.success('Block saved')
       } else {
-        await publish.mutateAsync({
+        const { customBlock } = await publish.mutateAsync({
           workspaceId: selectedWorkspaceId,
           workflowId,
           name: name.trim(),
@@ -396,28 +392,24 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           ...(iconUrl ? { iconUrl } : {}),
         })
         toast.success('Block created')
+        onCreated(customBlock.id)
       }
-      onBack()
     } catch (e) {
-      setError(getErrorMessage(e, 'Failed to save block'))
+      toastError(isCreate ? "Couldn't create block" : "Couldn't save block", e)
     }
   }
 
   async function handleDelete() {
     if (!existing) return
-    try {
-      await remove.mutateAsync(existing.id)
-      toast.success('Block deleted')
-      onBack()
-    } catch (e) {
-      setError(getErrorMessage(e, 'Failed to delete block'))
-    }
+    await remove.mutateAsync(existing.id)
+    toast.success('Block deleted')
+    onBack()
   }
 
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Custom blocks', icon: ArrowLeft, onSelect: () => guard.guardBack(onBack) }}
+        back={{ onSelect: () => guard.guardBack(onBack) }}
         title={existing?.name || 'New block'}
         actions={[
           ...(canManageBlock
@@ -427,40 +419,33 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                 onSave: handleSave,
                 onDiscard: handleDiscard,
                 saveDisabled,
+                saveDisabledReason: deployedLoaded
+                  ? (outputsInvalidReason ?? undefined)
+                  : undefined,
+                creating: isCreate,
               })
             : []),
           ...(existing && canManageBlock
             ? [
-                {
-                  id: 'delete',
-                  text: remove.isPending ? 'Deleting...' : 'Delete',
-                  onSelect: () => {
-                    setShowDelete(true)
-                    // The warning must reflect the org's CURRENT usage, not a
-                    // ≤30s-stale cache entry.
-                    usageCountsQuery.refetch()
-                  },
-                  disabled: remove.isPending,
-                },
+                deleteAction(() => {
+                  setShowDelete(true)
+                  // The warning must reflect the org's CURRENT usage, not a
+                  // ≤30s-stale cache entry.
+                  usageCountsQuery.refetch()
+                }),
               ]
             : []),
         ]}
       >
-        <div className='flex flex-col gap-5 py-1'>
-          {error && (
-            <div className='rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
-              {error}
-            </div>
-          )}
-
+        <SettingsSection label='Source'>
           {isCreate && (
             <>
-              <SettingRow label='Workspace'>
+              <SettingsField label='Workspace'>
                 <ChipCombobox
                   className='w-full'
                   dropdownWidth='trigger'
                   searchable
-                  placeholder='Select a workspace'
+                  placeholder='Select workspace'
                   options={orgWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkspaceId}
                   onChange={(v: string) => {
@@ -468,45 +453,44 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                     setSelectedWorkflowId('')
                   }}
                 />
-              </SettingRow>
-              <SettingRow label='Workflow' description='Only deployed workflows can be published.'>
+              </SettingsField>
+              <SettingsField
+                label='Workflow'
+                error={
+                  notDeployed &&
+                  "This workflow isn't deployed. Deploy it first, then publish it as a block"
+                }
+              >
                 <ChipCombobox
                   className='w-full'
                   dropdownWidth='trigger'
                   searchable
-                  placeholder='Select a workflow'
-                  emptyMessage='No workflows in this workspace.'
+                  placeholder='Select workflow'
+                  emptyMessage='No workflows in this workspace'
                   options={workflows.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkflowId}
                   onChange={(v: string) => setSelectedWorkflowId(v)}
                 />
-                {notDeployed && (
-                  <p className='mt-1.5 text-caption text-[var(--text-error)]'>
-                    This workflow isn’t deployed. Deploy it first, then publish it as a block.
-                  </p>
-                )}
-              </SettingRow>
+              </SettingsField>
             </>
           )}
 
           {!isCreate && existing && (
             <>
-              <SettingRow label='Workspace'>
-                <ChipInput value={existing.workspaceName ?? '—'} onChange={() => {}} disabled />
-              </SettingRow>
-              <SettingRow label='Workflow' description='The source workflow can’t be changed.'>
-                <ChipInput value={existing.workflowName} onChange={() => {}} disabled />
-                {notDeployed && (
-                  <p className='mt-1.5 text-caption text-[var(--text-error)]'>
-                    This workflow isn’t deployed. Redeploy it so the block can run.
-                  </p>
-                )}
-              </SettingRow>
+              <SettingsField label='Workspace'>{existing.workspaceName ?? '—'}</SettingsField>
+              <SettingsField
+                label='Workflow'
+                error={notDeployed && 'Redeploy this workflow so the block can run'}
+              >
+                {existing.workflowName}
+              </SettingsField>
             </>
           )}
+        </SettingsSection>
 
-          <SettingRow label='Icon' labelTooltip='Square image (PNG, JPEG, or SVG). Optional.'>
-            <div className='flex items-center gap-4'>
+        <SettingsSection label='Block'>
+          <SettingsField label='Icon (optional)' hint='Square PNG, JPEG, SVG, or WebP image'>
+            <div className='flex items-center gap-2'>
               <DropZone
                 onDrop={(event) => {
                   event.preventDefault()
@@ -526,31 +510,18 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                   ) : null}
                 </UploadPreviewButton>
               </DropZone>
-              <div className='flex gap-2'>
+              {iconUrl && canManageBlock && (
                 <Button
                   type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={iconUpload.handleThumbnailClick}
-                  disabled={iconUpload.isUploading || !canManageBlock}
-                  className='text-small'
+                  variant='quiet'
+                  size='icon-sm'
+                  onClick={iconUpload.handleRemove}
+                  aria-label='Remove icon'
+                  disabled={iconUpload.isUploading}
                 >
-                  {iconUrl ? 'Change' : 'Upload'}
+                  <X className='size-3.5' />
                 </Button>
-                {iconUrl && (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='sm'
-                    onClick={iconUpload.handleRemove}
-                    aria-label='Remove icon'
-                    disabled={iconUpload.isUploading || !canManageBlock}
-                    className='text-small text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  >
-                    <X className='size-[14px]' />
-                  </Button>
-                )}
-              </div>
+              )}
               <input
                 ref={iconUpload.fileInputRef}
                 type='file'
@@ -563,133 +534,93 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                 }}
               />
             </div>
-          </SettingRow>
+          </SettingsField>
 
-          <SettingRow label='Name'>
-            <ChipInput
-              value={name}
-              onChange={(e) => updateForm((current) => ({ ...current, name: e.target.value }))}
-              placeholder='Invoice Parser'
-              maxLength={60}
-              disabled={saving || !canManageBlock}
-            />
-          </SettingRow>
+          {canManageBlock ? (
+            <>
+              <SettingsField label='Name' htmlFor='custom-block-name'>
+                <ChipInput
+                  id='custom-block-name'
+                  value={name}
+                  onChange={(e) => updateForm((current) => ({ ...current, name: e.target.value }))}
+                  maxLength={60}
+                  disabled={saving}
+                />
+              </SettingsField>
+              <SettingsField label='Description' htmlFor='custom-block-description'>
+                <ChipTextarea
+                  id='custom-block-description'
+                  value={description}
+                  onChange={(e) =>
+                    updateForm((current) => ({ ...current, description: e.target.value }))
+                  }
+                  rows={2}
+                  maxLength={280}
+                  disabled={saving}
+                />
+              </SettingsField>
+            </>
+          ) : (
+            <>
+              <SettingsField label='Name'>{name}</SettingsField>
+              {description && <SettingsField label='Description'>{description}</SettingsField>}
+            </>
+          )}
 
-          <SettingRow label='Description'>
-            <ChipTextarea
-              value={description}
-              onChange={(e) =>
-                updateForm((current) => ({ ...current, description: e.target.value }))
-              }
-              placeholder='What this block does'
-              rows={2}
-              maxLength={280}
-              disabled={saving || !canManageBlock}
-            />
-          </SettingRow>
-
-          <SettingRow label='Inputs'>
-            {deployed.isLoading ? (
-              <p className='text-small text-[var(--text-muted)]'>Loading workflow...</p>
-            ) : visibleInputs.length === 0 ? (
-              <p className='text-small text-[var(--text-muted)]'>
-                This workflow’s Start block has no inputs.
-              </p>
+          <SettingsField label='Inputs'>
+            {deployed.isLoading ? null : visibleInputs.length === 0 ? (
+              <EmptyLine>This workflow's Start block has no inputs</EmptyLine>
             ) : (
-              <div className='flex flex-col gap-2'>
-                {visibleInputs.map((i) => {
-                  const expanded = expandedInputs.has(i.id)
-                  return (
-                    <div
-                      key={i.id}
-                      className='overflow-hidden rounded-sm border border-[var(--border-1)]'
-                    >
-                      <div
-                        role='button'
-                        tabIndex={0}
-                        className='flex cursor-pointer items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'
-                        onClick={() => toggleInput(i.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            toggleInput(i.id)
-                          }
-                        }}
-                      >
-                        <div className='flex min-w-0 flex-1 items-center gap-2'>
-                          <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-                            {i.name}
-                          </span>
-                          <Badge variant='type' size='sm'>
-                            {i.type}
-                          </Badge>
-                        </div>
-                        <ChevronDown
-                          className={cn(
-                            'size-[14px] shrink-0 text-[var(--text-muted)] transition-transform',
-                            expanded && 'rotate-180'
-                          )}
-                        />
-                      </div>
-                      <Expandable expanded={expanded}>
-                        <ExpandableContent>
-                          <div className='flex flex-col gap-2 border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
-                            {i.description && (
-                              <div className='flex flex-col gap-1.5'>
-                                <Label>Description</Label>
-                                <p className='text-caption text-[var(--text-muted)]'>
-                                  {i.description}
-                                </p>
-                              </div>
-                            )}
-                            <div className='flex items-center justify-between'>
-                              <Label htmlFor={`input-required-${i.id}`}>Required</Label>
-                              <Switch
-                                id={`input-required-${i.id}`}
-                                checked={i.required ?? false}
-                                onCheckedChange={(checked) =>
-                                  setInputOverride(i.id, { required: checked })
-                                }
-                                disabled={saving || !canManageBlock}
-                              />
-                            </div>
-                            <div className='flex flex-col gap-1.5'>
-                              <Label>Placeholder</Label>
-                              <ChipInput
-                                value={i.placeholder ?? ''}
-                                onChange={(e) =>
-                                  setInputOverride(i.id, { placeholder: e.target.value })
-                                }
-                                placeholder='Shown in the empty field'
-                                maxLength={200}
-                                disabled={saving || !canManageBlock}
-                              />
-                            </div>
-                          </div>
-                        </ExpandableContent>
-                      </Expandable>
+              <div className='flex flex-col gap-6'>
+                {visibleInputs.map((i) => (
+                  <div key={i.id} className='flex flex-col gap-3'>
+                    <div className='flex min-w-0 items-center gap-2'>
+                      <OverflowText
+                        label={i.name}
+                        className='block text-sm text-[var(--text-primary)]'
+                      />
+                      <Badge>{i.type}</Badge>
                     </div>
-                  )
-                })}
+                    {i.description && (
+                      <p className='text-caption text-pretty text-[var(--text-muted)]'>
+                        {i.description}
+                      </p>
+                    )}
+                    <SettingsRow label='Required' htmlFor={`input-required-${i.id}`}>
+                      <Switch
+                        id={`input-required-${i.id}`}
+                        checked={i.required ?? false}
+                        onCheckedChange={(checked) => setInputOverride(i.id, { required: checked })}
+                        disabled={saving || !canManageBlock}
+                      />
+                    </SettingsRow>
+                    <SettingsField label='Placeholder' htmlFor={`input-placeholder-${i.id}`}>
+                      <ChipInput
+                        id={`input-placeholder-${i.id}`}
+                        value={i.placeholder ?? ''}
+                        onChange={(e) => setInputOverride(i.id, { placeholder: e.target.value })}
+                        maxLength={200}
+                        disabled={saving || !canManageBlock}
+                      />
+                    </SettingsField>
+                  </div>
+                ))}
               </div>
             )}
-          </SettingRow>
+          </SettingsField>
 
-          <SettingRow
-            label='Outputs'
-            description='Pick which workflow outputs consumers see and name each one. At least one is required.'
-          >
+          <SettingsField label='Outputs' hint='Pick at least one'>
             <ChipCombobox
               multiSelect
               searchable
-              searchPlaceholder='Search outputs...'
+              searchPlaceholder='Search outputs…'
               className='w-full'
               dropdownWidth='trigger'
               maxHeight={280}
               disabled={
                 saving || deployed.isLoading || outputGroups.length === 0 || !canManageBlock
               }
-              emptyMessage={deployed.isLoading ? 'Loading workflow...' : 'No outputs found.'}
+              emptyMessage='No outputs'
               options={[]}
               groups={outputGroups}
               multiSelectValues={selectedOutputKeys}
@@ -703,22 +634,21 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
               }
             />
             {visibleOutputs.length > 0 && (
-              <div className='mt-2 flex flex-col gap-2'>
+              <div className='flex flex-col gap-2'>
                 {visibleOutputs.map((o) => {
                   const key = encodeOutput(o.blockId, o.path)
                   return (
                     <div key={key} className='flex items-center gap-2'>
-                      <span
-                        className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'
-                        title={labelByKey.get(key) ?? o.path}
-                      >
-                        {labelByKey.get(key) ?? o.path}
-                      </span>
+                      <OverflowText
+                        label={labelByKey.get(key) ?? o.path}
+                        className='flex-1 text-caption text-[var(--text-muted)]'
+                      />
                       <ChipInput
                         value={o.name}
                         onChange={(e) => setOutputName(key, e.target.value)}
                         placeholder='name'
-                        className='w-[140px]'
+                        aria-label='Output name'
+                        className='w-35'
                         maxLength={60}
                         disabled={saving || !canManageBlock}
                       />
@@ -727,12 +657,12 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                 })}
               </div>
             )}
-          </SettingRow>
+          </SettingsField>
 
-          <SettingRow
+          <SettingsRow
             label='Trace runs in consumer logs'
             htmlFor='custom-block-trace-child-runs'
-            description='Anyone who can read those logs sees this block’s steps, inputs, outputs, and prompts, even without access to this workspace.'
+            description="Anyone who can read those logs sees this block's steps, inputs, outputs, and prompts, even without access to this workspace"
           >
             <Switch
               id='custom-block-trace-child-runs'
@@ -742,39 +672,31 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
               }
               disabled={saving || !canManageBlock}
             />
-          </SettingRow>
-        </div>
+          </SettingsRow>
+        </SettingsSection>
       </SettingsPanel>
 
       <ChipConfirmModal
         open={showDelete}
         onOpenChange={() => setShowDelete(false)}
-        srTitle='Delete custom block'
-        title='Delete custom block'
+        title={`Delete ${existing?.name ?? 'custom block'}`}
         defaultAction='none'
-        text={[
-          'Delete ',
-          { text: existing?.name ?? 'this block', bold: true },
-          '? This cannot be undone.',
-        ]}
+        text='This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
-          pending: remove.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           disabled: confirmationText !== (existing?.name ?? ''),
         }}
       >
         {usageCountsQuery.data &&
           (usageCount > 0 ? (
             <p className='px-2 text-sm break-words text-[var(--text-error)]'>
-              {usageCount} {usageCount === 1 ? 'workflow is' : 'workflows are'} still using this
-              block and will fail at run time.
+              {usageCount} {usageCount === 1 ? 'workflow still uses' : 'workflows still use'} this
+              block and {usageCount === 1 ? 'fails' : 'fail'} at run time
             </p>
           ) : (
-            <p className='px-2 text-sm break-words text-[var(--text-muted)]'>
-              No workflows use this block.
-            </p>
+            <EmptyLine inset='row'>No workflows use this block</EmptyLine>
           ))}
         <ChipModalField
           type='input'

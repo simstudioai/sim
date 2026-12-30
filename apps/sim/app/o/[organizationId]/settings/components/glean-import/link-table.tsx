@@ -1,17 +1,10 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import {
-  Checkbox,
-  Chip,
-  ChipInput,
-  cn,
-  OverflowText,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  useScrollEdges,
-} from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
+import { ActivityRow, CheckboxRow, OverflowText, SearchField } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 
 /** A company can have thousands, and a window that draws them all is slow to type in. */
 const SHOWN_AT_ONCE = 200
@@ -31,19 +24,28 @@ interface LinkRow {
 
 interface LinkTableProps {
   rows: LinkRow[]
-  endLabel: string
   /** Without it the links are only listed. */
   onTick?: (ids: string[], ticked: boolean) => void
+  /** What each row's right side says, named on the line that ticks them all. */
+  endLabel?: string
   /** The ticks have been sent, so changing one would change nothing. */
   isReadOnly?: boolean
 }
 
+/** Where a link leads and what else is said of it, under its name. */
+function LinkDetail({ url, note }: Pick<LinkRow, 'url' | 'note'>) {
+  return (
+    <span className='flex min-w-0 flex-col'>
+      {url && <OverflowText label={url.replace(/^https?:\/\//, '')} />}
+      {note && <span className='text-pretty'>{note}</span>}
+    </span>
+  )
+}
+
 /** Links to search and, where they can be, tick. What a search hides keeps its tick. */
-export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTableProps) {
+export function LinkTable({ rows, onTick, endLabel, isReadOnly = false }: LinkTableProps) {
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState(SHOWN_AT_ONCE)
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
-  const { bottom } = useScrollEdges(scrollElement)
   const query = search.trim().toLowerCase()
   const found = rows.filter(({ name, url, ownerName }) =>
     [name, url ?? '', ownerName].some((text) => text.toLowerCase().includes(query))
@@ -52,114 +54,90 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
   const tickable = found.filter(({ isTicked }) => isTicked !== null)
   const ticked = tickable.filter(({ isTicked }) => isTicked).length
   const isAll = tickable.length > 0 && ticked === tickable.length
-  const count = tickable.length.toLocaleString()
-  const heading =
-    !onTick || tickable.length === 0
-      ? 'Link'
-      : query
-        ? `Only the ${count} shown`
-        : tickable.length === 1
-          ? '1 link'
-          : `All ${count} links`
+  const count = formatCount(tickable.length)
 
   return (
     <>
-      <ChipInput
-        icon={Search}
+      <SearchField
         value={search}
-        onChange={(event) => {
-          setSearch(event.target.value)
+        onChange={(value) => {
+          setSearch(value)
           setShown(SHOWN_AT_ONCE)
         }}
-        placeholder='Search by name, destination or owner'
-        aria-label='Search links'
+        placeholder='Search links…'
       />
-      <div className='overflow-hidden rounded-lg border border-[var(--border)]'>
-        {/* The heading stays at the top, and rows pass under it, so only the bottom fades. */}
-        <div
-          ref={setScrollElement}
-          {...scrollFadeAttributes({ top: false, bottom })}
-          className={cn('h-[320px] overflow-y-auto', scrollFadeClass)}
+      {onTick && tickable.length > 0 && (
+        <CheckboxRow
+          id='glean-links-all'
+          size='sm'
+          aria-label={query ? 'Add the links shown' : 'Add all links'}
+          checked={isAll || (ticked > 0 && 'indeterminate')}
+          disabled={isReadOnly}
+          onCheckedChange={() =>
+            onTick(
+              tickable.map(({ id }) => id),
+              !isAll
+            )
+          }
+          trailing={
+            endLabel && (
+              <span className='shrink-0 text-caption text-[var(--text-muted)]'>{endLabel}</span>
+            )
+          }
         >
-          <table className='w-full table-fixed text-sm'>
-            <thead>
-              <tr className='sticky top-0 z-[1] bg-[var(--surface-2)] text-left text-caption text-[var(--text-muted)] after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-[var(--border)]'>
-                <th scope='col' className='px-3 py-2 font-normal'>
-                  <span className='flex items-center gap-2.5'>
-                    {onTick && (
-                      <Checkbox
-                        size='sm'
-                        aria-label={query ? 'Add the links shown' : 'Add all links'}
-                        checked={isAll || (ticked > 0 && 'indeterminate')}
-                        disabled={isReadOnly || tickable.length === 0}
-                        onCheckedChange={() =>
-                          onTick(
-                            tickable.map(({ id }) => id),
-                            !isAll
-                          )
-                        }
-                      />
-                    )}
-                    {heading}
+          <span className='flex-1 text-caption text-[var(--text-muted)]'>
+            {query
+              ? `Only the ${count} shown`
+              : tickable.length === 1
+                ? '1 link'
+                : `All ${count} links`}
+          </span>
+        </CheckboxRow>
+      )}
+      <SettingsList empty='No matching links'>
+        {found.slice(0, shown).map(({ id, name, url, note, end, isTicked }) =>
+          onTick && isTicked !== null ? (
+            <li key={id}>
+              <CheckboxRow
+                id={`glean-link-${id}`}
+                size='sm'
+                aria-label={`Add ${name}`}
+                checked={isTicked}
+                disabled={isReadOnly}
+                onCheckedChange={(checked) => onTick([id], checked === true)}
+                trailing={
+                  <span className='max-w-45 shrink-0 self-start py-1.25 text-caption text-[var(--text-muted)]'>
+                    {end}
                   </span>
-                </th>
-                <th scope='col' className='w-[112px] px-3 py-2 font-normal sm:w-[150px]'>
-                  {endLabel}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {found.length === 0 && (
-                <tr>
-                  <td colSpan={2} className='px-3 py-6 text-center text-[var(--text-muted)]'>
-                    No links match.
-                  </td>
-                </tr>
-              )}
-              {found.slice(0, shown).map(({ id, name, url, note, end, isTicked }) => (
-                <tr key={id} className='border-b border-[var(--border)] last:border-b-0'>
-                  <td className='px-3 py-2'>
-                    <span className='flex items-start gap-2.5'>
-                      {onTick && (
-                        <Checkbox
-                          size='sm'
-                          className={cn('mt-[3px]', isTicked === null && 'invisible')}
-                          aria-label={`Add ${name}`}
-                          checked={isTicked === true}
-                          disabled={isReadOnly || isTicked === null}
-                          onCheckedChange={(checked) => onTick([id], checked === true)}
-                        />
-                      )}
-                      <span className='flex min-w-0 flex-1 flex-col'>
-                        <OverflowText label={name} className='text-[var(--text-body)]' />
-                        {url && (
-                          <OverflowText
-                            label={url.replace(/^https?:\/\//, '')}
-                            className='text-caption text-[var(--text-muted)]'
-                          />
-                        )}
-                        {note && (
-                          <span className='text-caption text-pretty text-[var(--text-muted)]'>
-                            {note}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </td>
-                  <td className='px-3 py-2 align-top text-[var(--text-body)]'>{end}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {found.length > shown && (
-            <div className='flex justify-center py-2'>
-              <Chip onClick={() => setShown(shown + SHOWN_AT_ONCE)}>
-                Show {Math.min(SHOWN_AT_ONCE, found.length - shown).toLocaleString()} more
-              </Chip>
-            </div>
-          )}
-        </div>
-      </div>
+                }
+              >
+                <span className='flex min-w-0 flex-1 flex-col'>
+                  <OverflowText label={name} className='text-sm text-[var(--text-primary)]' />
+                  <span className='text-caption text-[var(--text-muted)]'>
+                    <LinkDetail url={url} note={note} />
+                  </span>
+                </span>
+              </CheckboxRow>
+            </li>
+          ) : (
+            <ActivityRow
+              key={id}
+              readOnly
+              title={name}
+              detail={url || note ? <LinkDetail url={url} note={note} /> : undefined}
+              textMetadata={end}
+            />
+          )
+        )}
+      </SettingsList>
+      <SettingsListPagination
+        hasNextPage={found.length > shown}
+        isFetchingNextPage={false}
+        isFetchNextPageError={false}
+        error={null}
+        fetchNextPage={async () => setShown(shown + SHOWN_AT_ONCE)}
+        fallback="Couldn't show more links"
+      />
     </>
   )
 }

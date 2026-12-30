@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, PASTE_LIMITS, PASTE_RENDER_THRESHOLDS } from '@sim/utils/paste'
 import { escapeRegExp } from '@sim/utils/string'
 import { isChatContext } from '@/lib/mothership/chat/context'
@@ -198,7 +199,7 @@ export type PromptEditorInstance = ReturnType<typeof usePromptEditor>
  * ```tsx
  * const editor = usePromptEditor({ workspaceId })
  * const create = () => save(editor.getPlainValue(), editor.contexts)
- * return <PromptEditor editor={editor} placeholder='Describe the task...' onSubmit={create} />
+ * return <PromptEditor editor={editor} placeholder='Describe the task…' onSubmit={create} />
  * ```
  */
 export function usePromptEditor({
@@ -1325,7 +1326,7 @@ export function usePromptEditor({
       if (!admission.accepted) {
         e.preventDefault()
         toast.warning('Paste is too large for a message', {
-          description: `Messages support up to ${PASTE_LIMITS.CHAT_CHARACTERS.toLocaleString()} characters. Attach a file to send more.`,
+          description: `Keep this under ${formatCount(PASTE_LIMITS.CHAT_CHARACTERS)} characters, or attach a file`,
         })
         return
       }

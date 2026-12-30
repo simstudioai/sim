@@ -32,6 +32,7 @@ export interface HydrationState {
   workspaceId: string | null
   workflowId: string | null
   requestId: string | null
+  /** Why the workflow didn't load, written for people (`getUserFacingErrorMessage`). */
   error: string | null
 }
 

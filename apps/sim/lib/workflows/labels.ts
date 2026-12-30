@@ -8,7 +8,7 @@
  * pulling React, `@sim/emcn`, and the block registry into every consumer of that
  * module for the sake of one string.
  */
-export const DELETED_WORKFLOW_LABEL = 'Deleted Workflow'
+export const DELETED_WORKFLOW_LABEL = 'Deleted workflow'
 
 /**
  * A block named in prose: `"Name"`, or `"id"` when it has no name. With

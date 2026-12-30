@@ -50,7 +50,7 @@ afterAll(resetEnvMock)
 
 function renderFirstFrame(search: string): string {
   mockUseSearchParams.mockReturnValue(new URLSearchParams(search))
-  return renderToString(<SSOForm registrationDisabled={false} emailPasswordEnabled />)
+  return renderToString(<SSOForm emailPasswordEnabled />)
 }
 
 /**
@@ -106,7 +106,7 @@ describe('SSOForm desktop sign-in', () => {
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
-    act(() => root.render(<SSOForm registrationDisabled={false} emailPasswordEnabled />))
+    act(() => root.render(<SSOForm emailPasswordEnabled />))
     act(() => container.querySelector('form')?.requestSubmit())
     await act(() => vi.waitFor(() => expect(location.href).not.toBe('https://sim.test/sso')))
     act(() => root.unmount())

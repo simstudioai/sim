@@ -871,7 +871,7 @@ async function createProjectSession(
       if (!(await verify(reference)))
         throw new NativeRefusal(
           'document_not_permitted',
-          'This document is no longer available to your account.'
+          'This document is unavailable to your account.'
         )
       const document = await readGitLab(
         client,
@@ -884,7 +884,7 @@ async function createProjectSession(
       if (!(await verify(document, document.accessMetadata)))
         throw new NativeRefusal(
           'document_not_permitted',
-          'This document is no longer available to your account.'
+          'This document is unavailable to your account.'
         )
       return document
     },

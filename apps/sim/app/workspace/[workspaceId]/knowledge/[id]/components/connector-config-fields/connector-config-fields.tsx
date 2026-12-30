@@ -1,7 +1,15 @@
 'use client'
 
-import { Button, ChipCombobox, ChipInput, ChipModalField, ChipTextarea, Tooltip } from '@sim/emcn'
-import { ArrowLeftRight, CircleInfo } from '@sim/emcn/icons'
+import {
+  Button,
+  ChipDropdown,
+  ChipInput,
+  ChipModalField,
+  ChipTextarea,
+  Info,
+  Tooltip,
+} from '@sim/emcn'
+import { ArrowLeftRight } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import type {
@@ -97,6 +105,7 @@ export function ConnectorConfigFields({
                * inert without affecting the buttons' own handlers.
                */
               <span
+                role='presentation'
                 className='flex w-full items-center justify-between'
                 onClick={(event) => event.preventDefault()}
               >
@@ -107,21 +116,7 @@ export function ConnectorConfigFields({
                       <span className='ml-0.5'>*</span>
                     )}
                   </span>
-                  {description && (
-                    <Tooltip.Root>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon'
-                          aria-label={`About ${title}`}
-                        >
-                          <CircleInfo className='size-[14px]' />
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content side='top'>{description}</Tooltip.Content>
-                    </Tooltip.Root>
-                  )}
+                  {description && <Info label={`About ${title}`}>{description}</Info>}
                 </span>
                 {hasCanonicalPair && canonicalId && (
                   <Tooltip.Root>
@@ -129,15 +124,15 @@ export function ConnectorConfigFields({
                       <Button
                         type='button'
                         variant='quiet'
-                        size='icon'
+                        size='icon-sm'
                         disabled={disabled}
                         aria-label={`Switch ${title} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
                         onClick={() => onToggleCanonicalMode(canonicalId)}
                       >
-                        <ArrowLeftRight className='size-[14px]' />
+                        <ArrowLeftRight className='size-3.5' />
                       </Button>
                     </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
+                    <Tooltip.Content>
                       {field.mode === 'basic' ? 'Switch to manual input' : 'Switch to selector'}
                     </Tooltip.Content>
                   </Tooltip.Root>
@@ -166,7 +161,7 @@ export function ConnectorConfigFields({
                 disabled={disabled}
               />
             ) : field.type === 'dropdown' && field.options ? (
-              <ChipCombobox
+              <ChipDropdown
                 disabled={disabled}
                 options={field.options.map((opt) => ({
                   label: opt.label,
@@ -179,6 +174,8 @@ export function ConnectorConfigFields({
                 }
                 onChange={(value) => onFieldChange(field.id, value)}
                 placeholder={field.placeholder || `Select ${title.toLowerCase()}`}
+                align='start'
+                fullWidth
               />
             ) : field.id === multiLineFieldId ? (
               <ChipTextarea

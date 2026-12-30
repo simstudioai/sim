@@ -2,10 +2,12 @@ import type { SVGProps } from 'react'
 import {
   AudioIcon,
   ChartFileIcon,
+  Code,
   CsvIcon,
   DefaultFileIcon,
   DocxIcon,
   HtmlIcon,
+  ImageUp,
   JsonIcon,
   MarkdownIcon,
   PdfIcon,
@@ -19,6 +21,8 @@ import {
   SUPPORTED_ARCHIVE_EXTENSIONS,
   SUPPORTED_ARCHIVE_MIME_TYPES,
   SUPPORTED_AUDIO_EXTENSIONS,
+  SUPPORTED_CODE_EXTENSIONS,
+  SUPPORTED_IMAGE_EXTENSIONS,
   SUPPORTED_VIDEO_EXTENSIONS,
 } from '@/lib/uploads/utils/validation'
 
@@ -43,6 +47,14 @@ export function getDocumentIcon(
       SUPPORTED_VIDEO_EXTENSIONS.includes(extension as (typeof SUPPORTED_VIDEO_EXTENSIONS)[number]))
   ) {
     return VideoIcon
+  }
+
+  if (
+    mimeType.startsWith('image/') ||
+    (extension &&
+      SUPPORTED_IMAGE_EXTENSIONS.includes(extension as (typeof SUPPORTED_IMAGE_EXTENSIONS)[number]))
+  ) {
+    return ImageUp
   }
 
   if (mimeType === 'application/pdf' || extension === 'pdf') {
@@ -114,6 +126,13 @@ export function getDocumentIcon(
 
   if (mimeType === 'text/markdown' || extension === 'md' || extension === 'mdx') {
     return MarkdownIcon
+  }
+
+  if (
+    extension &&
+    SUPPORTED_CODE_EXTENSIONS.includes(extension as (typeof SUPPORTED_CODE_EXTENSIONS)[number])
+  ) {
+    return Code
   }
 
   return DefaultFileIcon

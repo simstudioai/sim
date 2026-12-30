@@ -270,7 +270,7 @@ function SidePanel({ origin }: SidePanelProps) {
           }
         } else await capture(intent.kind, intent)
       } catch {
-        if (!disposed) setStatus('Could not attach the page. Try again.')
+        if (!disposed) setStatus("Couldn't attach the page. Try again.")
       } finally {
         processingManual = false
         consumingIntent = false
@@ -339,6 +339,8 @@ function SidePanel({ origin }: SidePanelProps) {
         applyTheme()
       } else if (parsed.data.type === 'signed-in') {
         void chrome.runtime.sendMessage(VISIT_SHORT_HOSTS_MESSAGE).catch(() => undefined)
+      } else if (!('sessionId' in parsed.data)) {
+        return
       } else if (parsed.data.type === 'ready') {
         void connect(parsed.data.sessionId)
       } else if (parsed.data.sessionId !== sessionRef.current) {
@@ -360,7 +362,10 @@ function SidePanel({ origin }: SidePanelProps) {
         else if (parsed.data.action === 'microphone-settings')
           void chrome.tabs.create({ url: 'chrome://settings/content/microphone' })
         else void capture(parsed.data.action === 'capture-page' ? 'page' : 'selection')
-      } else if (pendingRef.current?.id === parsed.data.snapshotId) {
+      } else if (
+        parsed.data.type === 'context-received' &&
+        pendingRef.current?.id === parsed.data.snapshotId
+      ) {
         pendingRef.current = null
         setStatus('')
         deliverFocus()
@@ -405,9 +410,7 @@ function SidePanel({ origin }: SidePanelProps) {
   return (
     <main className='flex h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]'>
       <div
-        className={
-          status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-secondary)]' : 'sr-only'
-        }
+        className={status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-muted)]' : 'sr-only'}
         role='status'
       >
         {status instanceof SiteAccessRequiredError ? (

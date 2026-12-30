@@ -229,13 +229,6 @@ export const PersonaBlock: BlockConfig = {
         field: 'operation',
         value: ['create_inquiry', 'update_inquiry', 'create_account', 'update_account'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Persona field name to field value pairs (e.g. {"name-first": "Jane", "name-last": "Doe", "email-address": "jane@example.com"}). Field names are defined by the inquiry template or account type. Return ONLY the JSON object.',
-        generationType: 'json-object',
-        placeholder: 'Describe the fields to pre-fill...',
-      },
     },
     {
       id: 'note',
@@ -279,12 +272,6 @@ export const PersonaBlock: BlockConfig = {
         field: 'operation',
         value: ['create_account', 'update_account', 'update_inquiry'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of tag name strings (e.g. ["vip", "beta-user"]). The output must be a JSON array, not an object. Return ONLY the JSON array.',
-        placeholder: 'Describe the tags to apply...',
-      },
     },
     {
       id: 'importFile',
@@ -322,12 +309,6 @@ export const PersonaBlock: BlockConfig = {
       placeholder: '2024-01-01T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_inquiries' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the start of the date range...',
-      },
     },
     {
       id: 'createdAtEnd',
@@ -336,12 +317,6 @@ export const PersonaBlock: BlockConfig = {
       placeholder: '2024-12-31T23:59:59Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_inquiries' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the end of the date range...',
-      },
     },
     {
       id: 'pageSize',

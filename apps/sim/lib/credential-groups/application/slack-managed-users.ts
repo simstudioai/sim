@@ -69,8 +69,7 @@ async function resolveCredentialGroup(groupId: string, assertedScope: ResourceSc
 }
 
 export interface StartSlackCredentialGroupConfigurationInput {
-  assertedWorkspaceId?: string
-  organizationId?: string
+  organizationId: string
   credentialGroupId: string
   slackBotCredentialId?: string
   appId?: string
@@ -90,10 +89,7 @@ export const startSlackCredentialGroupConfiguration: OperationUseCase<
     assertOperationPrincipal(principal, credentialGroupOperations.startSlackConfiguration)
     const scope = await resolveCredentialGroup(
       input.credentialGroupId,
-      resourceScopeFromOwner({
-        workspaceId: input.assertedWorkspaceId,
-        organizationId: input.organizationId,
-      })
+      resourceScopeFromOwner({ organizationId: input.organizationId })
     )
     await authorizeSlackConfiguration(
       principal,

@@ -100,27 +100,6 @@ export const ConvexBlock: BlockConfig = {
       type: 'code',
       placeholder: '{\n  "key": "value"\n}',
       condition: { field: 'operation', value: ['query', 'mutation', 'action', 'run_function'] },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate a JSON object of named arguments for a Convex function based on the user's request.
-
-### CONTEXT
-{context}
-
-### RULES
-- Convex functions take a single object of named arguments
-- Keys must match the argument names declared by the function
-- Values must be JSON-serializable (strings, numbers, booleans, arrays, objects, null)
-
-### EXAMPLES
-"send a message saying hello from sim" -> {"body": "hello from sim", "author": "sim"}
-"list the 10 most recent items" -> {"limit": 10}
-
-Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the arguments to pass...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'tableName',

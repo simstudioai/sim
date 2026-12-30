@@ -35,8 +35,9 @@ export const GET = defineInternalJsonRoute({
   },
   mapInput: () => ({}),
   useCase: listPersonalApiKeys,
-  present: ({ keys, availableScopes }) => ({
+  present: ({ keys, availableScopes, generalApiUsable }) => ({
     availableScopes,
+    generalApiUsable,
     keys: keys.map((key) => ({
       ...key,
       createdAt: key.createdAt.toISOString(),

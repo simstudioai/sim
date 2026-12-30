@@ -3,12 +3,12 @@
 import type { ElementType, ReactNode } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
 import {
-  Connections,
   Dashboard,
   Database,
-  File as FileIcon,
+  Files,
   Folder as FolderIcon,
   Globe,
+  Integration,
   Library,
   Search,
   ShieldCheck,
@@ -17,8 +17,10 @@ import {
   TerminalWindow,
   Workflow,
 } from '@sim/emcn/icons'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
+import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { BrowserTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/browser-tab-icon'
 import { TerminalTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/terminal-tab-icon'
 import type {
@@ -35,6 +37,8 @@ interface DropdownItemRenderProps {
 export interface ResourceTypeConfig {
   type: MothershipResourceType
   label: string
+  /** What one record is called in "No access to this {noun}", for a type a workspace holds. */
+  noun?: string
   icon: ElementType
   /** `desktopScopeId` names the desktop browser scope a browser tab belongs to. */
   renderTabIcon: (
@@ -55,7 +59,7 @@ export interface ResourceTypeConfig {
 function WorkflowDropdownItem({ item }: DropdownItemRenderProps) {
   return (
     <>
-      <Workflow className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={item.name} />
     </>
   )
@@ -69,7 +73,7 @@ function FileDropdownItem({ item }: DropdownItemRenderProps) {
   const DocIcon = getDocumentIcon('', item.name)
   return (
     <>
-      <DocIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <DocIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={item.name} />
     </>
   )
@@ -78,7 +82,7 @@ function FileDropdownItem({ item }: DropdownItemRenderProps) {
 function IconDropdownItem({ item, icon: Icon }: DropdownItemRenderProps & { icon: ElementType }) {
   return (
     <>
-      <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={item.name} />
     </>
   )
@@ -86,7 +90,7 @@ function IconDropdownItem({ item, icon: Icon }: DropdownItemRenderProps & { icon
 
 /**
  * Renders an integration mention candidate using the block's own brand icon at
- * the standard 14px dropdown size. Single-fill icons drawn with
+ * the standard 16px dropdown size. Single-fill icons drawn with
  * `fill='currentColor'` (e.g. HubSpot) are tinted with the block's brand
  * {@link BlockConfig.iconColor}; multi-color brand icons keep their own SVG fills.
  */
@@ -95,7 +99,7 @@ function IntegrationDropdownItem({ item }: DropdownItemRenderProps) {
   if (!Icon) return <OverflowText label={item.name} />
   return (
     <>
-      <BrandIcon icon={Icon} className='size-[14px] shrink-0' />
+      <BrandIcon icon={Icon} className='size-4 shrink-0' />
       <OverflowText label={item.name} />
     </>
   )
@@ -110,25 +114,25 @@ function IntegrationDropdownItem({ item }: DropdownItemRenderProps) {
  * would mark nothing, so a plain success gets none.
  */
 function LogDropdownItem({ item }: DropdownItemRenderProps) {
-  const workflowName = (item.workflowName as string) ?? item.name
-  const time = (item.time as string) ?? ''
-  const status = getDisplayStatus(item.status as string | null | undefined)
-  const statusColor = status === 'info' ? null : STATUS_CONFIG[status].color
+  const workflowName = toStringOrNull(item.workflowName) ?? item.name
+  const time = toStringOrNull(item.time) ?? ''
+  const status = getDisplayStatus(toStringOrNull(item.status))
+  const statusColor = status === 'info' ? null : STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]
   return (
     <>
-      <Library className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Library className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={workflowName} />
       {statusColor && (
         <div
           aria-hidden
-          className='ml-auto size-[5px] shrink-0 rounded-xs'
+          className='ml-auto size-2 shrink-0 rounded-full'
           style={{ backgroundColor: statusColor }}
         />
       )}
       {time && (
         <span
           className={cn(
-            'shrink-0 text-caption text-[var(--text-tertiary)]',
+            'shrink-0 text-caption text-[var(--text-muted)]',
             !statusColor && 'ml-auto'
           )}
         >
@@ -170,6 +174,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   workflow: {
     type: 'workflow',
     label: 'Workflows',
+    noun: 'workflow',
     icon: Workflow,
     renderTabIcon: (_resource, className) => (
       <Workflow className={cn(className, 'text-[var(--text-icon)]')} />
@@ -179,6 +184,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   table: {
     type: 'table',
     label: 'Tables',
+    noun: 'table',
     icon: TableIcon,
     renderTabIcon: (_resource, className) => (
       <TableIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -188,6 +194,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   dashboard: {
     type: 'dashboard',
     label: 'Dashboards',
+    noun: 'dashboard',
     icon: Dashboard,
     renderTabIcon: (_resource, className) => (
       <Dashboard className={cn(className, 'text-[var(--text-icon)]')} />
@@ -197,6 +204,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   test: {
     type: 'test',
     label: 'Tests',
+    noun: 'test',
     icon: ShieldCheck,
     renderTabIcon: (_resource, className) => (
       <ShieldCheck className={cn(className, 'text-[var(--text-icon)]')} />
@@ -206,7 +214,8 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   file: {
     type: 'file',
     label: 'Files',
-    icon: FileIcon,
+    noun: 'file',
+    icon: Files,
     renderTabIcon: (resource, className) => {
       const DocIcon = getDocumentIcon('', resource.title)
       return <DocIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -215,7 +224,8 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   },
   knowledgebase: {
     type: 'knowledgebase',
-    label: 'Knowledge Bases',
+    label: 'Knowledge bases',
+    noun: 'knowledge base',
     icon: Database,
     renderTabIcon: (_resource, className) => (
       <Database className={cn(className, 'text-[var(--text-icon)]')} />
@@ -225,6 +235,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   folder: {
     type: 'folder',
     label: 'Folders',
+    noun: 'folder',
     icon: FolderIcon,
     renderTabIcon: (_resource, className) => (
       <FolderIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -233,7 +244,8 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   },
   filefolder: {
     type: 'filefolder',
-    label: 'File Folders',
+    label: 'File folders',
+    noun: 'folder',
     icon: FolderIcon,
     renderTabIcon: (_resource, className) => (
       <FolderIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -252,6 +264,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   log: {
     type: 'log',
     label: 'Logs',
+    noun: 'log',
     icon: Library,
     renderTabIcon: (_resource, className) => (
       <Library className={cn(className, 'text-[var(--text-icon)]')} />
@@ -261,9 +274,10 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   integration: {
     type: 'integration',
     label: 'Integrations',
-    icon: Connections,
+    noun: 'integration',
+    icon: Integration,
     renderTabIcon: (_resource, className) => (
-      <Connections className={cn(className, 'text-[var(--text-icon)]')} />
+      <Integration className={cn(className, 'text-[var(--text-icon)]')} />
     ),
     renderDropdownItem: (props) => <IntegrationDropdownItem {...props} />,
   },

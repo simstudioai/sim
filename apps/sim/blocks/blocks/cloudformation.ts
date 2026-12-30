@@ -239,14 +239,6 @@ export const CloudFormationBlock: BlockConfig = {
         field: 'operation',
         value: ['create_stack', 'update_stack', 'create_change_set'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a CloudFormation stack parameters JSON array based on the user's description.
-Each item must be an object with "parameterKey" and "parameterValue" string fields.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the parameters to pass to the template...',
-      },
     },
     {
       id: 'capabilities',
@@ -266,14 +258,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '[\n  {"key": "env", "value": "prod"}\n]',
       condition: { field: 'operation', value: ['create_stack', 'update_stack'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a CloudFormation stack tags JSON array based on the user's description.
-Each item must be an object with "key" and "value" string fields.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the tags to apply...',
-      },
     },
     {
       id: 'changeSetTags',
@@ -282,14 +266,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '[\n  {"key": "env", "value": "prod"}\n]',
       condition: { field: 'operation', value: 'create_change_set' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a CloudFormation stack tags JSON array based on the user's description.
-Each item must be an object with "key" and "value" string fields.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the tags to apply...',
-      },
     },
     {
       id: 'roleArn',

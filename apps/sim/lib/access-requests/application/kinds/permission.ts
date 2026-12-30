@@ -175,10 +175,7 @@ export const permissionKind: AccessRequestKindResolver = {
       preview,
       async apply({ executor, row, decision, source, now }) {
         if (!policy.group || !policy.delta)
-          throw new OrchestrationError(
-            'conflict',
-            'The governing permission group is no longer available'
-          )
+          throw new OrchestrationError('conflict', 'This permission group is unavailable')
         /** Every request of the entry: what `applied` says it got, and none for a stale one. */
         const entry = (applied: (request: StoredAccessRequest) => AccessRequestDecision) => [
           ...requests.map((request) => ({ requestId: request.id, decision: applied(request) })),

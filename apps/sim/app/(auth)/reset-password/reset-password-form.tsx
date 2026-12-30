@@ -10,20 +10,17 @@ import {
 } from '@/app/(auth)/components'
 
 interface SetNewPasswordFormProps {
-  token: string | null
   onSubmit: (password: string) => Promise<void>
   isSubmitting: boolean
-  statusType: 'success' | 'error' | null
-  statusMessage: string
+  /** The server's refusal, such as an expired link. */
+  error: string | null
   className?: string
 }
 
 export function SetNewPasswordForm({
-  token,
   onSubmit,
   isSubmitting,
-  statusType,
-  statusMessage,
+  error,
   className,
 }: SetNewPasswordFormProps) {
   const [password, setPassword] = useState('')
@@ -32,7 +29,7 @@ export function SetNewPasswordForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (isSubmitting || !token) return
+    if (isSubmitting) return
 
     const errors: string[] = []
 
@@ -87,7 +84,7 @@ export function SetNewPasswordForm({
           htmlFor='password'
           label='New password'
           errors={passwordErrors}
-          hint='8+ characters, upper/lowercase, number and symbol.'
+          hint='8+ characters, upper/lowercase, number and symbol'
         >
           <PasswordInput
             id='password'
@@ -96,11 +93,10 @@ export function SetNewPasswordForm({
             autoCapitalize='none'
             autoComplete='new-password'
             autoCorrect='off'
-            disabled={isSubmitting || !token}
+            disabled={isSubmitting}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            placeholder='Enter new password'
             error={passwordErrors.length > 0}
           />
         </AuthField>
@@ -111,26 +107,25 @@ export function SetNewPasswordForm({
             autoCapitalize='none'
             autoComplete='new-password'
             autoCorrect='off'
-            disabled={isSubmitting || !token}
+            disabled={isSubmitting}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
-            placeholder='Confirm new password'
             error={confirmationErrors.length > 0}
           />
         </AuthField>
 
-        {statusType && statusMessage && (
-          <AuthFormMessage type={statusType === 'success' ? 'success' : 'error'}>
-            <p>{statusMessage}</p>
+        {error && (
+          <AuthFormMessage type='error'>
+            <p>{error}</p>
           </AuthFormMessage>
         )}
       </div>
 
       <AuthSubmitButton
         loading={isSubmitting}
-        loadingLabel='Resetting...'
-        disabled={!token || password.length === 0 || confirmPassword.length === 0}
+        loadingLabel='Resetting…'
+        disabled={password.length === 0 || confirmPassword.length === 0}
       >
         Reset password
       </AuthSubmitButton>

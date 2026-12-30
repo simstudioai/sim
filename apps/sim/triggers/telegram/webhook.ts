@@ -36,7 +36,7 @@ export const telegramWebhookTrigger: TriggerConfig = {
       hideFromPreview: true,
       type: 'text',
       defaultValue: [
-        'Message "/newbot" to <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" class="text-muted-foreground underline transition-colors hover:text-muted-foreground/80">@BotFather</a> in Telegram to create a bot and copy its token.',
+        'Message "/newbot" to <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" class="text-[var(--text-muted)] underline transition-colors hover:text-[var(--text-primary)]">@BotFather</a> in Telegram to create a bot and copy its token.',
         'Enter your Bot Token above.',
         'Any message sent to your bot will trigger the workflow once deployed.',
       ]

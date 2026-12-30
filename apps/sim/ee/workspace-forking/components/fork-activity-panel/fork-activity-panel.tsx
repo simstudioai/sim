@@ -1,27 +1,26 @@
 'use client'
 
-import { useCallback, useMemo } from 'react'
-import { Badge, Button, Tooltip } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
+import { useMemo } from 'react'
+import { Badge, EmptyLine, Tooltip } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { BackgroundWorkItem, BackgroundWorkMetadata } from '@/lib/api/contracts/workspace-fork'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useWorkspaceBackgroundWork } from '@/ee/workspace-forking/hooks/background-work'
-
-const logger = createLogger('ForkActivityPanel')
 
 /**
  * Errors can carry a full driver message; the badge tooltip is a glance-level
  * summary, so cap it. The untruncated text stays in the expanded detail box.
  */
 const TOOLTIP_MAX_LENGTH = 240
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 /** Join "N verb" segments (verbs like "updated" aren't pluralized), dropping zero counts. */
 function countList(pairs: Array<[number | undefined, string]>): string {
@@ -43,7 +42,7 @@ function contentFillCounts(m: NonNullable<BackgroundWorkMetadata>): string[] {
     [m.files, 'file'],
     [m.skills, 'skill'],
   ]
-  return kinds.filter(([n]) => (n ?? 0) > 0).map(([n, noun]) => plural(n as number, noun))
+  return kinds.filter(([n]) => (n ?? 0) > 0).map(([n, noun]) => countLabel(n as number, noun))
 }
 
 /**
@@ -121,7 +120,7 @@ function jobTitle(job: BackgroundWorkItem, view: ActivityView): string {
       if (!recordedHere) return `Sync undone in "${partnerName(job, view)}"`
       return m?.otherWorkspaceName
         ? `Undid sync from "${m.otherWorkspaceName}"`
-        : (job.message ?? 'Rollback')
+        : (job.message ?? 'Undo last sync')
     default:
       return job.message ?? 'Activity'
   }
@@ -135,7 +134,7 @@ function jobEventLabel(job: BackgroundWorkItem): string {
     case 'fork_sync':
       return job.metadata?.direction === 'pull' ? 'Pull' : 'Push'
     case 'fork_rollback':
-      return 'Rollback'
+      return 'Undo'
     default:
       return 'Activity'
   }
@@ -143,22 +142,22 @@ function jobEventLabel(job: BackgroundWorkItem): string {
 
 /**
  * Badge variant: bad outcomes keep the status colors (red/amber), while successful
- * rows are colored by operation so Fork / Push / Pull / Rollback are distinguishable
- * at a glance.
+ * rows are colored by direction: what came into this workspace (Fork, Pull) is blue,
+ * a Push green, an Undo purple.
  */
 function jobBadgeVariant(job: BackgroundWorkItem) {
   if (job.status === 'failed') return 'red' as const
   if (job.status === 'completed_with_warnings') return 'amber' as const
-  if (job.status !== 'completed') return 'gray-secondary' as const
+  if (job.status !== 'completed') return 'gray' as const
   switch (job.kind) {
     case 'fork_content_copy':
       return 'blue' as const
     case 'fork_sync':
-      return job.metadata?.direction === 'pull' ? ('cyan' as const) : ('green' as const)
+      return job.metadata?.direction === 'pull' ? ('blue' as const) : ('green' as const)
     case 'fork_rollback':
       return 'purple' as const
     default:
-      return 'gray-secondary' as const
+      return 'gray' as const
   }
 }
 
@@ -195,7 +194,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
   }
   const addContentFillWarnings = () => {
     if (m.failed && m.failed > 0) {
-      notes.push({ value: `${plural(m.failed, 'resource')} failed to copy`, warning: true })
+      notes.push({ value: `${countLabel(m.failed, 'resource')} failed to copy`, warning: true })
     }
     if (m.clearingFailed) {
       notes.push({ value: 'Some references were not cleared', warning: true })
@@ -233,7 +232,10 @@ function jobReport(job: BackgroundWorkItem): JobReport {
       }
     }
     if (m.deployFailed && m.deployFailed > 0) {
-      notes.push({ value: `${plural(m.deployFailed, 'workflow')} failed to deploy`, warning: true })
+      notes.push({
+        value: `${countLabel(m.deployFailed, 'workflow')} failed to deploy`,
+        warning: true,
+      })
     }
     for (const warning of m.deployWarnings ?? []) notes.push({ value: warning, warning: true })
     addContentFillWarnings()
@@ -264,7 +266,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
   // (fork rows carry names), so fall back to the counts when no named group rendered.
   if (groups.length === 0) {
     const counts = [
-      ...(m.workflowsCopied ? [plural(m.workflowsCopied, 'workflow')] : []),
+      ...(m.workflowsCopied ? [countLabel(m.workflowsCopied, 'workflow')] : []),
       ...contentFillCounts(m),
     ].join(' · ')
     if (counts) notes.push({ value: counts })
@@ -279,7 +281,7 @@ function jobDetails(job: BackgroundWorkItem, report: JobReport) {
     <>
       {report.groups.map((group) => (
         <div key={group.label} className='flex gap-2'>
-          <span className='w-[100px] shrink-0 text-[var(--text-muted)]'>{group.label}</span>
+          <span className='w-25 shrink-0 text-[var(--text-muted)]'>{group.label}</span>
           <span className='min-w-0 flex-1 text-[var(--text-primary)]'>
             {group.names.join(', ')}
           </span>
@@ -288,7 +290,7 @@ function jobDetails(job: BackgroundWorkItem, report: JobReport) {
       {report.notes.map((note, index) => (
         <span
           key={`${index}:${note.value}`}
-          className={note.warning ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'}
+          className={note.warning ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'}
         >
           {note.value}
         </span>
@@ -304,7 +306,7 @@ function toActivityEntry(job: BackgroundWorkItem, view: ActivityView): ActivityL
   const hasDetails = report.groups.length > 0 || report.notes.length > 0 || Boolean(job.error)
   const tooltip = jobStatusTooltip(job)
   const badge = (
-    <Badge variant={jobBadgeVariant(job)} size='sm' className='shrink-0'>
+    <Badge variant={jobBadgeVariant(job)} className='shrink-0'>
       {jobEventLabel(job)}
     </Badge>
   )
@@ -341,8 +343,11 @@ interface ForkActivityPanelProps {
  * badge, description, actor) expands to a per-kind breakdown of what changed.
  */
 export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityPanelProps) {
-  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useWorkspaceBackgroundWork(workspaceId)
+  const backgroundWork = useWorkspaceBackgroundWork(workspaceId)
+  const { error, isPending, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } =
+    backgroundWork
+  const loadBlocked = isBlockingQueryError(backgroundWork)
+  const data = readableData(backgroundWork)
   const view: ActivityView = { workspaceId, workspaceNames }
 
   const jobs = useMemo(() => {
@@ -350,37 +355,29 @@ export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityP
     return data.pages.flatMap((page) => page.items)
   }, [data])
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage().catch((error: unknown) => {
-        logger.error('Failed to load more fork activity', { error })
-      })
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  if (isPending) return null
 
   return (
-    <ActivityLog
-      entries={jobs.map((job) => toActivityEntry(job, view))}
-      eventColumn='compact'
-      // A failed or still-loading feed must never claim "nothing here yet".
-      emptyState={
-        isError ? (
-          <SettingsEmptyState variant='inline'>
-            Failed to load activity. Try again.
-          </SettingsEmptyState>
-        ) : isPending ? undefined : (
-          <SettingsEmptyState variant='inline'>No activity yet</SettingsEmptyState>
-        )
-      }
-      footer={
-        hasNextPage ? (
-          <div className='flex justify-center py-4'>
-            <Button variant='ghost' onClick={handleLoadMore} disabled={isFetchingNextPage}>
-              {isFetchingNextPage ? 'Loading...' : 'Load more'}
-            </Button>
-          </div>
-        ) : undefined
-      }
-    />
+    <div className='flex flex-col gap-2'>
+      {error && !isFetchNextPageError && (
+        <QueryLoadError query={backgroundWork} fallback="Couldn't load activity" />
+      )}
+      {loadBlocked ? null : (
+        <SettingsSection>
+          <ActivityLog
+            entries={jobs.map((job) => toActivityEntry(job, view))}
+            emptyState={<EmptyLine>No activity yet</EmptyLine>}
+          />
+        </SettingsSection>
+      )}
+      <SettingsListPagination
+        hasNextPage={!loadBlocked && hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        isFetchNextPageError={isFetchNextPageError}
+        error={error}
+        fetchNextPage={fetchNextPage}
+        fallback="Couldn't load more activity"
+      />
+    </div>
   )
 }

@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Chip } from '@sim/emcn'
+import { ActivityRow } from '@sim/emcn'
+import { RefreshCw, Settings } from '@sim/emcn/icons'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import {
@@ -11,7 +13,6 @@ import {
 import { getCanonicalScopesForProvider, getProviderIdFromServiceId } from '@/lib/oauth'
 import { getMissingRequiredScopes } from '@/lib/oauth/utils'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { getConnectorRequiredScopes, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
@@ -24,7 +25,6 @@ interface ConnectorRecoveryProps {
   knowledgeBaseId: string
   isSearchIndex?: boolean
   canEdit: boolean
-  disabled?: boolean
   onEdit?: () => void
 }
 
@@ -34,7 +34,6 @@ export function ConnectorRecovery({
   knowledgeBaseId,
   isSearchIndex = false,
   canEdit,
-  disabled = false,
   onEdit,
 }: ConnectorRecoveryProps) {
   const { isCapabilityAllowed } = usePermissionConfig()
@@ -75,9 +74,12 @@ export function ConnectorRecovery({
     }
   }, [showOAuthModal, requiresAccountSettings])
 
+  const name = connectorDef?.name || connector.connectorType
+  /** The connector's account hasn't loaded, so there is nothing to reauthorize yet. */
+  const accountLoading = Boolean(connector.credentialId && !selectedCredential)
+
   function openReconnect() {
-    if (!canEdit || disabled || requiresAccountSettings) return
-    if (connector.credentialId && !selectedCredential) return
+    if (!canEdit || requiresAccountSettings || accountLoading) return
     setShowOAuthModal(true)
   }
 
@@ -103,16 +105,20 @@ export function ConnectorRecovery({
   return (
     <>
       {connector.accessMode === 'members' && connector.memberSyncStatus === 'disabled' && (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title='Member sync is disabled'
-          description={
+          detail={
             connector.lastMemberSyncError ??
-            'Members cannot search this source until its access settings are fixed.'
+            'Members cannot search this source until its access settings are fixed'
           }
         />
       )}
       {connector.status === 'disabled' || reconnectRequired ? (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title={
             !canEdit
               ? pausedTitle
@@ -122,29 +128,47 @@ export function ConnectorRecovery({
                   ? 'Reconnect to resume syncing'
                   : pausedTitle
           }
-          trailing={
+          actions={
             canEdit && requiresAccountSettings && onEdit ? (
-              <Chip disabled={disabled} onClick={onEdit}>
-                Settings
-              </Chip>
+              <SettingsRowActions
+                subject={name}
+                actions={[{ label: 'Settings', icon: Settings, primary: true, onSelect: onEdit }]}
+              />
             ) : canEdit && canReconnect && !requiresAccountSettings && serviceId && providerId ? (
-              <Chip
-                disabled={disabled || Boolean(connector.credentialId && !selectedCredential)}
-                onClick={openReconnect}
-              >
-                Reconnect
-              </Chip>
+              <SettingsRowActions
+                subject={name}
+                actions={[
+                  {
+                    label: 'Reconnect',
+                    icon: RefreshCw,
+                    primary: true,
+                    disabled: accountLoading,
+                    disabledReason: accountLoading ? 'Loading the account' : undefined,
+                    onSelect: openReconnect,
+                  },
+                ]}
+              />
             ) : undefined
           }
         />
       ) : missingScopes.length > 0 ? (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title='Additional permissions required'
-          trailing={
+          actions={
             canEdit ? (
-              <Chip disabled={disabled} onClick={openReconnect}>
-                Update access
-              </Chip>
+              <SettingsRowActions
+                subject={name}
+                actions={[
+                  {
+                    label: 'Update access',
+                    icon: RefreshCw,
+                    primary: true,
+                    onSelect: openReconnect,
+                  },
+                ]}
+              />
             ) : undefined
           }
         />
@@ -181,7 +205,6 @@ export function ConnectorRecovery({
             mode='reauthorize'
             open
             onOpenChange={onOAuthOpenChange}
-            toolName={connectorDef?.name ?? connector.connectorType}
             requiredScopes={getCanonicalScopesForProvider(providerId)}
             newScopes={missingScopes}
             serviceId={serviceId}

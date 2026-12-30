@@ -1,24 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { StartGitHubSearchSetupBody } from '@/lib/api/contracts/knowledge/github-setup'
 import {
   credentialGroupOAuthCompletionChannel,
   isCredentialGroupOAuthFailure,
 } from '@/lib/credential-groups/oauth-completion'
 import { isDesktopApp } from '@/lib/desktop'
-import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { resolveGitHubSetupUrl } from '@/lib/knowledge/github-setup-navigation'
 import {
   isGitHubSetupTerminalError,
   useCancelGitHubSearchSetup,
+  useConnectDesktopGitHubSetup,
   useGitHubSearchSetup,
   useStartGitHubSearchSetup,
 } from '@/hooks/queries/github-search-setup'
-import { fetchOAuthCredentials, oauthCredentialKeys } from '@/hooks/queries/oauth/credentials'
+import { oauthCredentialKeys } from '@/hooks/queries/oauth/credentials'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 
 interface GitHubInstallationSetupProps {
@@ -34,35 +34,7 @@ export function useGitHubInstallationSetup({
   const active = useRef<{ setupId: string; tab: Window } | null>(null)
   const nativeAbort = useRef<AbortController | null>(null)
   const client = useQueryClient()
-  const nativeConnection = useMutation({
-    mutationFn: async ({
-      body,
-      signal,
-    }: {
-      body: StartGitHubSearchSetupBody
-      signal: AbortSignal
-    }) => {
-      const result = await connectDesktopSource({ kind: 'github-setup', body }, signal)
-      const credentials = await fetchOAuthCredentials(
-        { providerId: 'github-repositories', organizationId: body.organizationId },
-        signal
-      )
-      signal.throwIfAborted()
-      if (
-        !result.credentialId ||
-        !credentials.some((credential) => credential.id === result.credentialId)
-      )
-        throw new Error('GitHub is not available for this source. Try connecting again.')
-      await Promise.all([
-        client.invalidateQueries({ queryKey: oauthCredentialKeys.lists() }),
-        client.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(body.organizationId),
-        }),
-      ])
-      signal.throwIfAborted()
-      return result.credentialId
-    },
-  })
+  const nativeConnection = useConnectDesktopGitHubSetup()
   const { mutateAsync: startNative, isPending: nativePending } = nativeConnection
   const checking = useRef<string | null>(null)
   const callback = useRef(onConnected)
@@ -110,7 +82,7 @@ export function useGitHubInstallationSetup({
       if (isCredentialGroupOAuthFailure(data) || data === 'connected') void refetch()
     }
     const timer = window.setTimeout(
-      () => fail('GitHub connection timed out. Try again.'),
+      () => fail('GitHub connection timed out. Try again'),
       10 * 60_000
     )
     return () => {
@@ -149,8 +121,11 @@ export function useGitHubInstallationSetup({
       active.current = null
       setSetupId(undefined)
       setError(
-        query.error?.message ??
-          (result?.status === 'failed' ? result.error : 'GitHub connection timed out. Try again.')
+        query.error
+          ? getUserFacingErrorMessage(query.error, "Couldn't connect GitHub")
+          : result?.status === 'failed'
+            ? result.error
+            : 'GitHub connection timed out. Try again'
       )
       void cancelSetup({ organizationId, setupId }).catch(() => undefined)
     }
@@ -164,7 +139,7 @@ export function useGitHubInstallationSetup({
       if (manual && attempt.tab.closed) {
         const tab = window.open('about:blank', '_blank', 'width=600,height=700')
         if (!tab) {
-          setError('Allow pop-ups for this site to continue GitHub setup, then try again.')
+          setError('Allow pop-ups for this site to continue GitHub setup, then try again')
           return
         }
         tab.opener = null
@@ -184,12 +159,12 @@ export function useGitHubInstallationSetup({
           }
         } else if (manual) {
           if (reopened) attempt.tab.location.href = url
-          setError('Finish setup on GitHub, then check the connection again.')
+          setError('Finish setup on GitHub, then check the connection again')
         }
         await refetch()
       } catch (failure) {
         if (active.current === attempt && manual)
-          setError(getErrorMessage(failure, 'Failed to check GitHub. Try again.'))
+          setError(getUserFacingErrorMessage(failure, "Couldn't check GitHub"))
       } finally {
         if (checking.current === attempt.setupId) checking.current = null
       }
@@ -220,7 +195,7 @@ export function useGitHubInstallationSetup({
           callback.current(credentialId)
         } catch (failure) {
           if (!controller.signal.aborted)
-            setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+            setError(getUserFacingErrorMessage(failure, "Couldn't connect GitHub"))
         } finally {
           if (nativeAbort.current === controller) nativeAbort.current = null
         }
@@ -232,7 +207,7 @@ export function useGitHubInstallationSetup({
       }
       const tab = window.open('about:blank', '_blank', 'width=600,height=700')
       if (!tab) {
-        setError('Allow pop-ups for this site to connect GitHub, then try again.')
+        setError('Allow pop-ups for this site to connect GitHub, then try again')
         return
       }
       tab.opener = null
@@ -250,7 +225,7 @@ export function useGitHubInstallationSetup({
         tab.close()
         active.current = null
         setSetupId(undefined)
-        setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+        setError(getUserFacingErrorMessage(failure, "Couldn't connect GitHub"))
         void cancelSetup({ organizationId, setupId: id }).catch(() => undefined)
       }
     },

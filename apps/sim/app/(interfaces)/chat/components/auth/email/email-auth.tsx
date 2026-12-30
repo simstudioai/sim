@@ -71,7 +71,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
       setShowOtpVerification(true)
     } catch (error) {
       logger.error('Error sending OTP:', error)
-      setEmailErrors([toError(error).message || 'Failed to send verification code'])
+      setEmailErrors([toError(error).message || "Couldn't send verification code"])
     }
   }
 
@@ -103,7 +103,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
       setOtpValue('')
     } catch (error) {
       logger.error('Error resending OTP:', error)
-      setAuthError(toError(error).message || 'Failed to resend verification code')
+      setAuthError(toError(error).message || "Couldn't resend verification code")
       setCountdown(0)
     }
   }
@@ -115,8 +115,8 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
           title={showOtpVerification ? 'Verify your email' : 'Email verification'}
           description={
             showOtpVerification
-              ? `We sent a verification code to ${email}`
-              : 'Enter your email to get a verification code'
+              ? `We sent a verification code to ${email}.`
+              : 'Enter your email to get a verification code.'
           }
         />
         {!showOtpVerification ? (
@@ -139,7 +139,11 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
                 disabled={requestOtp.isPending}
               />
             </AuthField>
-            <AuthSubmitButton loading={requestOtp.isPending} loadingLabel='Sending code...'>
+            <AuthSubmitButton
+              disabled={!email.trim()}
+              loading={requestOtp.isPending}
+              loadingLabel='Sending code…'
+            >
               Continue
             </AuthSubmitButton>
           </form>

@@ -61,33 +61,6 @@ const VIEW_FOR_OPTIONS = [
   { label: 'Top 100 results', id: 'top_100' },
 ]
 
-const DATE_TIME_WAND_CONFIG = {
-  enabled: true,
-  prompt: `Generate a timestamp in YYYY-MM-DDThh:mm:ss format based on the user's description.
-Examples:
-- "today" -> Current date at 00:00:00 in YYYY-MM-DDThh:mm:ss format
-- "yesterday" -> Yesterday's date at 00:00:00 in YYYY-MM-DDThh:mm:ss format
-- "last week" -> Date 7 days ago at 00:00:00 in YYYY-MM-DDThh:mm:ss format
-
-Return ONLY the timestamp string in YYYY-MM-DDThh:mm:ss format - no explanations, no quotes, no extra text.`,
-  placeholder: 'Describe the timestamp (e.g., "today", "yesterday")...',
-  generationType: 'timestamp' as const,
-}
-
-const DATE_WAND_CONFIG = {
-  enabled: true,
-  prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "today" -> Current date in YYYY-MM-DD format
-- "yesterday" -> Yesterday's date in YYYY-MM-DD format
-- "last week" -> Date 7 days ago in YYYY-MM-DD format
-- "beginning of this month" -> First day of current month in YYYY-MM-DD format
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-  placeholder: 'Describe the date (e.g., "yesterday", "last week", "start of month")...',
-  generationType: 'timestamp' as const,
-}
-
 export const AhrefsBlock: BlockConfig = {
   type: 'ahrefs',
   hideFromToolbar: true,
@@ -281,7 +254,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_domain_rating' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'target',
@@ -316,7 +288,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_metrics' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'target',
@@ -379,7 +350,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_backlinks_stats' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'target',
@@ -484,7 +454,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_organic_keywords' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'target',
@@ -527,7 +496,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_organic_competitors' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'target',
@@ -570,7 +538,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_top_pages' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'keyword',
@@ -630,7 +597,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_paid_pages' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'target',
@@ -727,7 +693,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_domain_rating_history' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'dateTo',
@@ -736,7 +701,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_domain_rating_history' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'historyGrouping',
@@ -762,7 +726,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_metrics_history' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'dateTo',
@@ -771,7 +734,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_metrics_history' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'country',
@@ -824,7 +786,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_refdomains_history' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'dateTo',
@@ -833,7 +794,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_refdomains_history' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'mode',
@@ -868,7 +828,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_keywords_history' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'dateTo',
@@ -877,7 +836,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD (defaults to today)',
       condition: { field: 'operation', value: 'ahrefs_keywords_history' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'country',
@@ -973,7 +931,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DDThh:mm:ss (defaults to most recent crawl)',
       condition: { field: 'operation', value: 'ahrefs_site_audit_page_explorer' },
       mode: 'advanced',
-      wandConfig: DATE_TIME_WAND_CONFIG,
     },
     {
       id: 'limit',
@@ -1006,7 +963,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_rank_tracker_overview' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'device',
@@ -1024,7 +980,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_rank_tracker_overview' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'volumeMode',
@@ -1092,7 +1047,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DDThh:mm:ss (defaults to latest)',
       condition: { field: 'operation', value: 'ahrefs_rank_tracker_serp_overview' },
       mode: 'advanced',
-      wandConfig: DATE_TIME_WAND_CONFIG,
     },
     {
       id: 'locationId',
@@ -1125,7 +1079,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_rank_tracker_competitors_overview' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'device',
@@ -1143,7 +1096,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_rank_tracker_competitors_overview' },
       mode: 'advanced',
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'volumeMode',
@@ -1177,7 +1129,6 @@ export const AhrefsBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'ahrefs_rank_tracker_competitors_stats' },
       required: true,
-      wandConfig: DATE_WAND_CONFIG,
     },
     {
       id: 'device',

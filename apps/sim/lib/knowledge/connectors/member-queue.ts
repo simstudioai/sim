@@ -183,7 +183,7 @@ async function describeUnacceptedMemberSync(
     .from(knowledgeConnector)
     .where(eq(knowledgeConnector.id, connectorId))
     .limit(1)
-  if (!row) return 'Connector no longer exists'
+  if (!row) return 'Connector not found'
   if (row.archivedAt || row.deletedAt) return 'Connector has been archived or deleted'
   if (row.accessMode !== 'members') return 'Connector no longer syncs per member'
   if (!MEMBER_LOCKABLE_CONNECTOR_STATUSES.some((status) => status === row.status)) {
@@ -291,7 +291,7 @@ export async function dispatchMemberSync(
 
   if (!row) {
     logger.warn('Skipping member sync dispatch: connector not found', { connectorId, requestId })
-    return { queued: false, reason: 'Connector no longer exists' }
+    return { queued: false, reason: 'Connector not found' }
   }
   if (!requiresConnectorIndexing(row.isSearchIndex))
     return { queued: false, reason: 'This source is searched live and does not require indexing.' }

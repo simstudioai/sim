@@ -8,7 +8,7 @@ import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import OrganizationSourceLoading from '@/app/o/[organizationId]/settings/integrations/sources/[connectorId]/loading'
 import { OrganizationSourceDetail } from '@/app/o/[organizationId]/settings/integrations/sources/[connectorId]/source-detail'
 
-export const metadata: Metadata = { title: 'Search source' }
+export const metadata: Metadata = { title: 'Connection' }
 
 interface OrganizationSourcePageProps {
   params: Promise<{ organizationId: string; connectorId: string }>

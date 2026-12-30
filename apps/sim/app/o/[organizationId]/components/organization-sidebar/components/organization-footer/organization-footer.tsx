@@ -8,7 +8,7 @@ import { SidebarFooter } from '@/app/workspace/[workspaceId]/w/components/sideba
 
 interface OrganizationFooterProps extends Omit<
   ComponentProps<typeof SidebarFooter>,
-  'accountSettingsHref' | 'onOpenAccountSettings' | 'navigationLinks'
+  'accountSettingsHref' | 'onOpenAccountSettings'
 > {}
 
 export function OrganizationFooter(props: OrganizationFooterProps) {
@@ -21,7 +21,6 @@ export function OrganizationFooter(props: OrganizationFooterProps) {
       {...props}
       accountSettingsHref={accountSettingsHref}
       onOpenAccountSettings={() => router.push(accountSettingsHref)}
-      navigationLinks={[]}
     />
   )
 }

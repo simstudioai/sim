@@ -226,7 +226,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
       }
       if (!checking) {
         checking = true
-        // A new quit asks afresh; an earlier Quit Anyway answered a quit that did not happen.
+        // A new quit asks afresh; an earlier Quit anyway answered a quit that did not happen.
         interruptionConfirmed = false
         void check()
       }

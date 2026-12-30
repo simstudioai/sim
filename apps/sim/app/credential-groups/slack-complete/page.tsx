@@ -1,4 +1,4 @@
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthLinkButton } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { SlackCompletion } from '@/app/credential-groups/slack-complete/slack-completion'
@@ -40,7 +40,7 @@ export default async function SlackCompletePage({ searchParams }: SlackCompleteP
         credentialGroupId={scalar('credentialGroupId')}
         slackBotCredentialId={scalar('slackBotCredentialId')}
       />
-      <ChipLink
+      <AuthLinkButton
         href={
           signInRequired
             ? '/login'
@@ -49,8 +49,8 @@ export default async function SlackCompletePage({ searchParams }: SlackCompleteP
               : APP_ENTRY_PATH
         }
       >
-        {signInRequired ? 'Sign in to Sim' : 'Return to Sim'}
-      </ChipLink>
+        {signInRequired ? 'Sign in to Sim' : 'Back to Sim'}
+      </AuthLinkButton>
     </DesktopHandoffShell>
   )
 }

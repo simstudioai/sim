@@ -1,120 +1,87 @@
 'use client'
 
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Button,
-  OverflowText,
-  PlayOutline,
-  Skeleton,
-  TabStripAction,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
-import {
-  Download,
-  FileX,
-  Folder as FolderIcon,
-  Library,
-  Loader,
-  Send,
-  Square,
-  SquareArrowUpRight,
-  Workflow as WorkflowIcon,
-  WorkflowX,
-} from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction } from '@sim/emcn'
+import { ArrowUpRight, Workflow as WorkflowIcon } from '@sim/emcn/icons'
+import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { isApiClientError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
-import { useSession } from '@/lib/auth/client'
-import { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'
+import type { GetWorkflowResponseData } from '@/lib/api/contracts/workflows'
 import { prefersInPlaceNavigation } from '@/lib/desktop'
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
-import { stopRunToolForExecution } from '@/lib/mothership/tools/client/run-tool-execution'
-import { type FileDownloadSource, triggerFileDownload } from '@/lib/uploads/client/download'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   FileViewer,
+  fileViewModeOptions,
   type PreviewMode,
+  previewModeOptions,
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import {
-  ShareModal,
-  useCanOpenFileShare,
-} from '@/app/workspace/[workspaceId]/files/components/share-modal'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
 import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
+import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { hasRenderableFilePreviewContent } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import type { MothershipResource } from '@/app/workspace/[workspaceId]/home/types'
 import { KnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/[id]/base'
 import { LogDetailsContent } from '@/app/workspace/[workspaceId]/logs/components'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import {
-  useUserPermissionsContext,
-  useWorkspacePermissionsContext,
-} from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { Table } from '@/app/workspace/[workspaceId]/tables/[tableId]/table'
-import {
-  TestsFeatureGate,
-  TestView,
-  useTestRunAction,
-} from '@/app/workspace/[workspaceId]/tests/components'
-import { useUsageLimits } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/hooks'
-import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
+import { TestsFeatureGate, TestView } from '@/app/workspace/[workspaceId]/tests/components'
 import { useFolders } from '@/hooks/queries/folders'
-import { useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
+import { logKeys, useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
 import { useProjectFile } from '@/hooks/queries/projects'
-import { exportTable } from '@/hooks/queries/tables'
-import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
-import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
-import { mapWorkflow } from '@/hooks/queries/utils/workflow-list-query'
-import { useWorkflowTest } from '@/hooks/queries/workflow-tests'
-import { useWorkflows, WORKFLOW_STATE_STALE_TIME } from '@/hooks/queries/workflows'
-import { useWorkspaceFileAtPath, useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
+import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
+import { tableKeys } from '@/hooks/queries/utils/table-keys'
+import { useWorkflowTest, workflowTestKeys } from '@/hooks/queries/workflow-tests'
+import { useWorkflowDetailIntoList, useWorkflows, workflowKeys } from '@/hooks/queries/workflows'
+import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
 } from '@/hooks/use-file-content-source'
-import { usePermissionConfig } from '@/hooks/use-permission-config'
-import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
-import { useExecutionStore } from '@/stores/execution/store'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
-import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
-import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]/workflow'))
 
-const WORKFLOW_LOADING = (
-  <div role='status' className='flex h-full items-center justify-center'>
-    <Loader animate className='size-[18px] text-[var(--text-icon)]' />
-    <span className='sr-only'>Loading workflow</span>
-  </div>
-)
+interface ResourceLoadingProps {
+  label: string
+}
 
-const LOADING_SKELETON = (
-  <div className='flex h-full flex-col gap-2 p-6'>
-    <Skeleton className='h-[16px] w-[60%]' />
-    <Skeleton className='h-[16px] w-[80%]' />
-    <Skeleton className='h-[16px] w-[40%]' />
-  </div>
-)
-
-const FILE_NOT_FOUND = (
-  <div className='flex h-full flex-col items-center justify-center gap-3'>
-    <FileX className='size-[32px] text-[var(--text-icon)]' />
-    <div className='flex flex-col items-center gap-1'>
-      <h2 className='text-[20px] text-[var(--text-primary)]'>File not found</h2>
-      <p className='text-small text-[var(--text-body)]'>This file may have been deleted or moved</p>
+/** A resource that is still loading: the view's loading line, centred in the panel. */
+function ResourceLoading({ label }: ResourceLoadingProps) {
+  return (
+    <div className='flex h-full'>
+      <LoadingStatus>{label}</LoadingStatus>
     </div>
-  </div>
-)
+  )
+}
+
+const WORKFLOW_LOADING = <ResourceLoading label='Loading workflow…' />
+
+const FILE_NOT_FOUND = <EmptyState title='File not found' inset='page' />
 
 /**
  * Opens an internal app link the way the host expects: a new browser tab on the
@@ -140,28 +107,21 @@ interface ResourceContentProps {
   desktopScopeId: string
   onTableViewContextChange?: (tableId: string, context: MothershipTableViewContext) => void
   resource: MothershipResource
-  downloadSourceRef?: React.MutableRefObject<FileDownloadSource | null>
-  previewMode?: PreviewMode
   previewSession?: FilePreviewSession | null
   isAgentResponding?: boolean
   previewContextKey?: string
-  onNotFound?: (resourceId: string) => void
   /**
-   * Whether this resource is the one on screen. Only the persistent panels
-   * (browser, terminal) read it — to stand down document-wide observers while
-   * hidden — so it defaults to visible for every other resource, which is only
-   * ever rendered when active.
+   * Whether this resource is on screen. The persistent panels (browser,
+   * terminal) stand down document-wide observers while hidden, and a file gives
+   * up Cmd/Ctrl+F while the panel is collapsed. Defaults to visible.
    */
   visible?: boolean
   /** Registers the active browser's targeted renderer-overlay handshake. */
   onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
+  /** Called once a log's read confirms it no longer exists, so the chat drops its tab. */
+  onNotFound?: (resource: MothershipResource) => void
 }
 
-/**
- * Renders the content for the currently active mothership resource.
- * Handles table, file, and workflow resource types with appropriate
- * embedded rendering for each.
- */
 const STREAMING_EPOCH = new Date(0)
 
 /**
@@ -208,19 +168,18 @@ function useAgentFileEditLock(isStreamingToFile: boolean, isAgentResponding: boo
   return locked
 }
 
+/** The active resource's page in the panel, each kind embedded as its own page shows it. */
 export const ResourceContent = memo(function ResourceContent({
   workspaceId,
   desktopScopeId,
   resource,
-  downloadSourceRef,
   onTableViewContextChange,
-  previewMode,
   previewSession,
   isAgentResponding,
   previewContextKey,
-  onNotFound,
   visible = true,
   onBrowserOverlayControllerChange,
+  onNotFound,
 }: ResourceContentProps) {
   const observedTableViewRef = useRef<{ tableId: string; viewId?: string } | null>(null)
 
@@ -304,7 +263,7 @@ export const ResourceContent = memo(function ResourceContent({
           file={syntheticFile}
           workspaceId={workspaceId}
           canEdit={false}
-          previewMode={previewMode ?? 'preview'}
+          previewMode='preview'
           streamingContent={textStreamingContent}
           isAgentEditing={isAgentEditing}
           streamIsIncremental={streamIsIncremental}
@@ -329,18 +288,15 @@ export const ResourceContent = memo(function ResourceContent({
       )
 
     case 'dashboard':
-      return <DashboardResource key={resource.id} workspaceId={workspaceId} />
+      return (
+        <DashboardFeatureGate>
+          <DashboardResource key={resource.id} workspaceId={workspaceId} />
+        </DashboardFeatureGate>
+      )
     case 'test':
       return (
         <TestsFeatureGate>
-          <div className='flex h-full flex-col overflow-hidden'>
-            <TestView
-              key={resource.id}
-              workspaceId={workspaceId}
-              name={resource.id}
-              previewMode={previewMode ?? 'preview'}
-            />
-          </div>
+          <EmbeddedTest key={resource.id} workspaceId={workspaceId} name={resource.id} />
         </TestsFeatureGate>
       )
     case 'file':
@@ -350,8 +306,6 @@ export const ResourceContent = memo(function ResourceContent({
           workspaceId={workspaceId}
           fileId={resource.id}
           filePath={resource.path}
-          downloadSourceRef={downloadSourceRef}
-          previewMode={previewMode}
           streamingContent={
             previewSession?.fileId === resource.id ? textStreamingContent : undefined
           }
@@ -360,6 +314,7 @@ export const ResourceContent = memo(function ResourceContent({
           streamOperation={previewSession?.operation}
           disableStreamingAutoScroll={disableStreamingAutoScroll}
           previewContextKey={previewContextKey}
+          enableFind={visible}
         />
       )
 
@@ -375,6 +330,7 @@ export const ResourceContent = memo(function ResourceContent({
           id={resource.id}
           knowledgeBaseName={resource.title}
           workspaceId={workspaceId}
+          embedded
         />
       )
 
@@ -388,7 +344,7 @@ export const ResourceContent = memo(function ResourceContent({
           workspaceId={workspaceId}
           logId={resource.id}
           executionId={resource.executionId}
-          onNotFound={onNotFound ? () => onNotFound(resource.id) : undefined}
+          onNotFound={onNotFound ? () => onNotFound(resource) : undefined}
         />
       )
 
@@ -418,425 +374,147 @@ export const ResourceContent = memo(function ResourceContent({
   }
 })
 
-interface ResourceActionsProps {
-  workspaceId: string
-  resource: MothershipResource
-  downloadSourceRef?: React.MutableRefObject<FileDownloadSource | null>
+interface ResourcePageTarget {
+  /** The file's id once its record shows it has a Files page; a chat upload has none. */
+  fileId?: string
+  executionId?: string
+  dashboardsEnabled: boolean
+  testsEnabled: boolean
 }
 
-export function ResourceActions({
-  workspaceId,
-  resource,
-  downloadSourceRef,
-}: ResourceActionsProps) {
+/** The record's own page under its workspace, or null when it has none to open. */
+function resourcePagePath(resource: MothershipResource, target: ResourcePageTarget) {
   switch (resource.type) {
     case 'workflow':
-      return <EmbeddedWorkflowActions workspaceId={workspaceId} workflowId={resource.id} />
-    case 'file':
-      return (
-        <EmbeddedFileActions
-          key={`${workspaceId}:${resource.id}`}
-          workspaceId={workspaceId}
-          fileId={resource.id}
-          filePath={resource.path}
-          downloadSourceRef={downloadSourceRef}
-        />
-      )
-    case 'knowledgebase':
-      return (
-        <EmbeddedKnowledgeBaseActions workspaceId={workspaceId} knowledgeBaseId={resource.id} />
-      )
-    case 'dashboard':
-      return <EmbeddedDashboardActions workspaceId={workspaceId} />
-    case 'test':
-      return <EmbeddedTestActions workspaceId={workspaceId} name={resource.id} />
+      return `w/${resource.id}`
     case 'table':
-      return <EmbeddedTableActions workspaceId={workspaceId} tableId={resource.id} />
+      return `tables/${resource.id}`
+    case 'knowledgebase':
+      return `knowledge/${resource.id}`
+    case 'file':
+      return target.fileId ? `files/${encodeURIComponent(target.fileId)}` : null
     case 'log':
-      return (
-        <EmbeddedLogActions
-          workspaceId={workspaceId}
-          logId={resource.id}
-          executionId={resource.executionId}
-        />
-      )
-    case 'folder':
-    case 'generic':
-    case 'browser':
-    case 'terminal':
-      return null
+      return target.executionId ? `logs?executionId=${target.executionId}` : 'logs'
+    case 'dashboard':
+      return target.dashboardsEnabled ? 'dashboards' : null
+    case 'test':
+      return target.testsEnabled ? `tests/${resource.id}` : null
     default:
       return null
   }
 }
 
-interface EmbeddedWorkflowActionsProps {
+interface ResourceOpenActionProps {
   workspaceId: string
-  workflowId: string
+  resource: MothershipResource
+  /** The record's name as its tab shows it now, so a rename reaches the accessible name. */
+  title: string
+  /** Organization chat: offer Open only once the viewer can reach the record's workspace. */
+  organizationId?: string
 }
 
-function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowActionsProps) {
-  const openInternalLink = useOpenInternalLink()
-  const { navigateToSettings } = useSettingsNavigation()
-  const { data: session } = useSession()
-  const hostContext = useWorkspaceHostContext()
-  const { userPermissions: effectivePermissions } = useWorkspacePermissionsContext()
-  const setActiveWorkflow = useWorkflowRegistry((state) => state.setActiveWorkflow)
-  const { handleRunWorkflow, handleCancelExecution } = useWorkflowExecution()
-  const isExecuting = useExecutionStore(
-    (state) => state.workflowExecutions.get(workflowId)?.isExecuting ?? false
-  )
-  const {
-    usageExceeded,
-    message: usageLimitMessage,
-    scope: usageLimitScope,
-    isLoading: isUsageGateLoading,
-  } = useUsageLimits({ workspaceId })
-
-  useEffect(() => {
-    void setActiveWorkflow(workflowId)
-  }, [workflowId, setActiveWorkflow])
-
-  const isRunButtonDisabled = !isExecuting && (isUsageGateLoading || !effectivePermissions.canRead)
-
-  const handleRun = async () => {
-    setActiveWorkflow(workflowId)
-
-    if (isExecuting) {
-      const executionId = useExecutionStore.getState().getCurrentExecutionId(workflowId)
-      if (!stopRunToolForExecution(workflowId, executionId)) await handleCancelExecution()
-      return
-    }
-
-    if (isUsageGateLoading) return
-
-    if (usageExceeded) {
-      const action = getWorkspaceUsageLimitAction(hostContext, session?.user?.id, {
-        message: usageLimitMessage,
-        scope: usageLimitScope,
-      })
-      if (action.type === 'manage-billing') {
-        navigateToSettings({ section: 'billing' })
-      } else {
-        toast.error(action.message)
-      }
-      return
-    }
-
-    await handleRunWorkflow()
+/** The read the panel's view of the record makes, or null for a kind with none to check. */
+function resourceContentQueryKey(
+  workspaceId: string,
+  resource: MothershipResource
+): QueryKey | null {
+  switch (resource.type) {
+    case 'workflow':
+      return workflowKeys.state(resource.id)
+    case 'table':
+      return tableKeys.detail(resource.id)
+    case 'knowledgebase':
+      return knowledgeKeys.detail(resource.id)
+    case 'log':
+      return resource.executionId
+        ? logKeys.byExecution(workspaceId, resource.executionId)
+        : logKeys.detail(workspaceId, resource.id)
+    case 'test':
+      return workflowTestKeys.detail(workspaceId, resource.id)
+    default:
+      return null
   }
-
-  const handleOpenWorkflow = () => {
-    openInternalLink(`/workspace/${workspaceId}/w/${workflowId}`)
-  }
-
-  return (
-    <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction variant='subtle' onClick={handleOpenWorkflow} aria-label='Open workflow'>
-            <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Open workflow</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => void handleRun()}
-            disabled={isRunButtonDisabled}
-            aria-label={isExecuting ? 'Stop workflow' : 'Run workflow'}
-          >
-            {isExecuting ? (
-              <Square className={RESOURCE_TAB_ICON_CLASS} />
-            ) : (
-              <PlayOutline className={RESOURCE_TAB_ICON_CLASS} />
-            )}
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>{isExecuting ? 'Stop' : 'Run workflow'}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-    </>
-  )
 }
-
-interface EmbeddedDashboardActionsProps {
-  workspaceId: string
-}
-
-function EmbeddedDashboardActions({ workspaceId }: EmbeddedDashboardActionsProps) {
-  const router = useRouter()
-  const dashboardsEnabled = useFeatureFlag('dashboards')
-  if (!dashboardsEnabled) return null
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction
-          variant='subtle'
-          onClick={() => router.push(`/workspace/${workspaceId}/dashboards`)}
-          aria-label='Open dashboard'
-        >
-          <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='bottom'>
-        <p>Open dashboard</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
-
-interface EmbeddedTestActionsProps {
-  workspaceId: string
-  name: string
-}
-
-/** Runs the test the tab shows, and opens its page. */
-function EmbeddedTestActions({ workspaceId, name }: EmbeddedTestActionsProps) {
-  const openInternalLink = useOpenInternalLink()
-  const testsEnabled = useFeatureFlag('workflow-tests')
-  const detail = useWorkflowTest(workspaceId, name)
-  const run = useTestRunAction({
-    workspaceId,
-    name,
-    running: detail.data?.latestRun?.status === 'running',
-  })
-  if (!testsEnabled) return null
-  return (
-    <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={run.onSelect}
-            disabled={run.disabled}
-            aria-label={run.text}
-          >
-            <PlayOutline className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>{run.text}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => openInternalLink(`/workspace/${workspaceId}/tests/${name}`)}
-            aria-label='Open test'
-          >
-            <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Open test</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-    </>
-  )
-}
-
-interface EmbeddedKnowledgeBaseActionsProps {
-  workspaceId: string
-  knowledgeBaseId: string
-}
-
-function EmbeddedKnowledgeBaseActions({
-  workspaceId,
-  knowledgeBaseId,
-}: EmbeddedKnowledgeBaseActionsProps) {
-  const router = useRouter()
-
-  const handleOpenKnowledgeBase = () => {
-    router.push(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`)
-  }
-
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction
-          variant='subtle'
-          onClick={handleOpenKnowledgeBase}
-          aria-label='Open knowledge base'
-        >
-          <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='bottom'>
-        <p>Open knowledge base</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
-
-const tableLogger = createLogger('EmbeddedTableActions')
-
-interface EmbeddedTableActionsProps {
-  workspaceId: string
-  tableId: string
-}
-
-function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProps) {
-  const router = useRouter()
-  const { isCapabilityAllowed } = usePermissionConfig()
-
-  const handleOpenTable = () => {
-    router.push(`/workspace/${workspaceId}/tables/${tableId}`)
-  }
-
-  const handleExport = async () => {
-    try {
-      await exportTable(workspaceId, tableId)
-    } catch (err) {
-      tableLogger.error('Failed to export table:', err)
-    }
-  }
-
-  return (
-    <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction variant='subtle' onClick={handleOpenTable} aria-label='Open table'>
-            <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Open table</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      {isCapabilityAllowed('tables.export') && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <TabStripAction
-              variant='subtle'
-              onClick={() => void handleExport()}
-              aria-label='Export table as CSV'
-            >
-              <Download className={RESOURCE_TAB_ICON_CLASS} />
-            </TabStripAction>
-          </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            <p>Export CSV</p>
-          </Tooltip.Content>
-        </Tooltip.Root>
-      )}
-    </>
-  )
-}
-
-const fileLogger = createLogger('EmbeddedFileActions')
 
 /**
- * The file an embedded resource tab shows: its record by id — including an addressed chat upload —
- * or, when that id no longer names a live file, the file now at the tab's canonical path.
+ * Whether the record is not here to open: the panel's own read came back not found, or a workflow
+ * is archived or lives in another workspace. It reads that query's cached state without joining
+ * it, so Open disappears with the "<Kind> not found" line, adds no read, and leaves the view's
+ * query options alone.
  */
-function useEmbeddedWorkspaceFile(workspaceId: string, fileId: string, filePath?: string) {
-  const record = useWorkspaceFileRecord(workspaceId, fileId)
-  const atPath = useWorkspaceFileAtPath(workspaceId, filePath, { enabled: record.data === null })
-  return {
-    file: record.data ?? atPath.file,
-    isResolving: record.isFetching || atPath.isFetching,
-  }
+function useResourceNotHere(workspaceId: string, resource: MothershipResource) {
+  const queryClient = useQueryClient()
+  const queryKey = resourceContentQueryKey(workspaceId, resource)
+  const subscribe = useCallback(
+    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
+    [queryClient]
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      const state = queryKey ? queryClient.getQueryState(queryKey) : undefined
+      if (!state) return false
+      if (
+        isNotFoundRead({
+          isError: state.status === 'error',
+          isSuccess: state.status === 'success',
+          error: state.error,
+          data: state.data,
+        })
+      )
+        return true
+      if (resource.type !== 'workflow') return false
+      const workflow = queryClient.getQueryData<GetWorkflowResponseData>(
+        workflowKeys.state(resource.id)
+      )
+      return Boolean(
+        workflow &&
+        (workflow.archivedAt || (workflow.workspaceId && workflow.workspaceId !== workspaceId))
+      )
+    },
+    () => false
+  )
 }
 
-interface EmbeddedFileActionsProps {
-  workspaceId: string
-  fileId: string
-  filePath?: string
-  downloadSourceRef?: React.MutableRefObject<FileDownloadSource | null>
-}
-
-function EmbeddedFileActions({
+/** The tab's one command: its record's own page, beside the chat. */
+export function ResourceOpenAction({
   workspaceId,
-  fileId,
-  filePath,
-  downloadSourceRef,
-}: EmbeddedFileActionsProps) {
-  const router = useRouter()
-  const { canEdit } = useUserPermissionsContext()
-  const [isShareOpen, setIsShareOpen] = useState(false)
-  const { file } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
-  const canShare = useCanOpenFileShare(workspaceId, file?.id)
-  const isUpload = file?.vfsNamespace === 'uploads'
-
-  const handleDownload = async () => {
-    if (!file) return
-    try {
-      await triggerFileDownload(file, downloadSourceRef?.current)
-    } catch (err) {
-      fileLogger.error('Failed to download file:', err)
-    }
-  }
-
-  const handleOpenInFiles = () => {
-    router.push(`/workspace/${workspaceId}/files/${encodeURIComponent(file?.id ?? fileId)}`)
-  }
-
+  resource,
+  title,
+  organizationId,
+}: ResourceOpenActionProps) {
+  const openInternalLink = useOpenInternalLink()
+  const host = useWorkspaceHostContextQuery(organizationId ? workspaceId : '')
+  // In an organization chat, only a workspace the viewer can reach is read: the others refuse.
+  const reachable =
+    !organizationId ||
+    (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
+  const dashboardsEnabled = useFeatureFlag('dashboards')
+  const testsEnabled = useFeatureFlag('workflow-tests')
+  const { file } = useEmbeddedWorkspaceFile(
+    workspaceId,
+    reachable && resource.type === 'file' ? resource.id : '',
+    resource.type === 'file' ? resource.path : undefined
+  )
+  const { data: log } = useLogDetail(
+    reachable && resource.type === 'log' && !resource.executionId ? resource.id : undefined,
+    workspaceId
+  )
+  const path = resourcePagePath(resource, {
+    fileId: file && file.vfsNamespace !== 'uploads' ? file.id : undefined,
+    executionId: resource.executionId ?? log?.executionId ?? undefined,
+    dashboardsEnabled,
+    testsEnabled,
+  })
+  const notHere = useResourceNotHere(workspaceId, resource)
+  if (!path || notHere || !reachable) return null
   return (
-    <>
-      {file && !isUpload && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <TabStripAction variant='subtle' onClick={handleOpenInFiles} aria-label='Open in files'>
-              <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-            </TabStripAction>
-          </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            <p>Open in files</p>
-          </Tooltip.Content>
-        </Tooltip.Root>
-      )}
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => void handleDownload()}
-            disabled={!file}
-            aria-label='Download file'
-          >
-            <Download className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Download</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      {file && !isUpload && canEdit && canShare && (
-        <>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <TabStripAction
-                variant='subtle'
-                onClick={() => setIsShareOpen(true)}
-                aria-label='Share file'
-              >
-                <Send className={RESOURCE_TAB_ICON_CLASS} />
-              </TabStripAction>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='bottom'>
-              <p>Share</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
-          {isShareOpen && (
-            <ShareModal
-              key={file.id}
-              open
-              onOpenChange={setIsShareOpen}
-              workspaceId={workspaceId}
-              fileId={file.id}
-              fileName={file.name}
-              initialShare={file.share ?? null}
-            />
-          )}
-        </>
-      )}
-    </>
+    <TabStripAction
+      onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
+      aria-label={`Open ${title}`}
+    >
+      <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+    </TabStripAction>
   )
 }
 
@@ -860,61 +538,48 @@ function EmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
   )
 }
 
-/**
- * Subscribe to canonical detail only while inventory is missing. A disabled observer on the
- * canvas hydration query can cancel the registry's imperative fetch when StrictMode detaches it.
- */
+/** Shown only while the workspace's workflow list is missing this workflow. */
 function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
-  const queryClient = useQueryClient()
   const openInternalLink = useOpenInternalLink()
-  const { data: canonical, isPending: isCanonicalPending } = useQuery({
-    queryKey: workflowKeys.state(workflowId),
-    queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
-    staleTime: WORKFLOW_STATE_STALE_TIME,
-  })
-  useEffect(() => {
-    if (!canonical || canonical.workspaceId !== workspaceId || canonical.archivedAt) return
-    /** Only the authorized detail can seed missing sidebar metadata, including its real folder. */
-    const metadata = mapWorkflow({
-      ...canonical,
-      createdAt: canonical.createdAt.toISOString(),
-      updatedAt: canonical.updatedAt.toISOString(),
-      archivedAt: null,
-    })
-    queryClient.setQueryData<WorkflowMetadata[]>(workflowKeys.list(workspaceId), (current = []) =>
-      current.some((workflow) => workflow.id === workflowId) ? current : [...current, metadata]
-    )
-  }, [canonical, queryClient, workflowId, workspaceId])
+  const canonicalQuery = useWorkflowDetailIntoList(workspaceId, workflowId)
+  const canonical = readableData(canonicalQuery)
 
-  if (isCanonicalPending) return WORKFLOW_LOADING
+  if (canonicalQuery.isPending) return WORKFLOW_LOADING
 
-  if (canonical?.workspaceId && canonical.workspaceId !== workspaceId) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <WorkflowIcon className='size-[32px] text-[var(--text-icon)]' />
-        <p className='text-[var(--text-primary)]'>{canonical.name}</p>
-        <Button
-          variant='secondary'
-          onClick={() => openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)}
-        >
-          Open in its workspace
-        </Button>
-      </div>
-    )
-  }
+  const loadError =
+    canonicalQuery.isError && !isNotFoundRead(canonicalQuery) ? (
+      <QueryLoadError query={canonicalQuery} fallback="Couldn't load workflow" />
+    ) : null
 
-  if (canonical?.workspaceId === workspaceId && !canonical.archivedAt) return WORKFLOW_LOADING
+  if (!canonical) return loadError ?? <EmptyState title='Workflow not found' inset='page' />
+
+  const isElsewhere = Boolean(canonical.workspaceId) && canonical.workspaceId !== workspaceId
+  const isOpening = canonical.workspaceId === workspaceId && !canonical.archivedAt
 
   return (
-    <div className='flex h-full flex-col items-center justify-center gap-3'>
-      <WorkflowX className='size-[32px] text-[var(--text-icon)]' />
-      <div className='flex flex-col items-center gap-1'>
-        <h2 className='text-[20px] text-[var(--text-primary)]'>Workflow not found</h2>
-        <p className='text-small text-[var(--text-body)]'>
-          This workflow may have been deleted or moved
-        </p>
-      </div>
-    </div>
+    <>
+      {loadError}
+      {isElsewhere ? (
+        <EmptyState
+          title={canonical.name}
+          inset='page'
+          action={
+            <Chip
+              variant='primary'
+              onClick={() =>
+                openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)
+              }
+            >
+              Open in its workspace
+            </Chip>
+          }
+        />
+      ) : isOpening ? (
+        WORKFLOW_LOADING
+      ) : (
+        <EmptyState title='Workflow not found' inset='page' />
+      )}
+    </>
   )
 }
 
@@ -922,31 +587,34 @@ interface EmbeddedFileProps {
   workspaceId: string
   fileId: string
   filePath?: string
-  downloadSourceRef?: React.MutableRefObject<FileDownloadSource | null>
-  previewMode?: PreviewMode
   streamingContent?: string
   isAgentEditing?: boolean
   streamIsIncremental?: boolean
   streamOperation?: string
   disableStreamingAutoScroll?: boolean
   previewContextKey?: string
+  enableFind: boolean
 }
 
 function EmbeddedFile({
   workspaceId,
   fileId,
   filePath,
-  downloadSourceRef,
-  previewMode,
   streamingContent,
   isAgentEditing,
   streamIsIncremental,
   streamOperation,
   disableStreamingAutoScroll = false,
   previewContextKey,
+  enableFind,
 }: EmbeddedFileProps) {
-  const { canEdit } = useUserPermissionsContext()
-  const { file, isResolving } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
+  const { hasEditRole } = useUserPermissionsContext()
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
+  const { file, isResolving, error, retry } = useEmbeddedWorkspaceFile(
+    workspaceId,
+    fileId,
+    filePath
+  )
   const isUpload = file?.vfsNamespace === 'uploads'
   const contentSource = useMemo(
     () =>
@@ -956,21 +624,43 @@ function EmbeddedFile({
     [isUpload, workspaceId, file?.storageContext]
   )
 
-  if (!file && isResolving) return LOADING_SKELETON
+  if (!file && isResolving) return <ResourceLoading label='Loading file…' />
 
-  if (!file) return FILE_NOT_FOUND
+  const loadError = error ? (
+    <QueryLoadError
+      query={{ error, isFetching: isResolving, refetch: retry }}
+      fallback="Couldn't load file"
+    />
+  ) : null
+
+  if (!file) return loadError ?? FILE_NOT_FOUND
+
+  // A chat upload renders read-only and has no source or split view to switch to.
+  const viewOptions = isUpload ? null : fileViewModeOptions(file, { canEdit: hasEditRole })
 
   return (
-    <div className='flex h-full flex-col overflow-hidden'>
+    <Resource>
+      {viewOptions && (
+        <Resource.Options
+          aside={
+            <ChipSwitch
+              aria-label='View mode'
+              options={viewOptions}
+              value={previewMode}
+              onChange={setPreviewMode}
+            />
+          }
+        />
+      )}
+      {loadError}
       <FileViewer
         key={file.id}
         file={file}
-        downloadSourceRef={downloadSourceRef}
         workspaceId={workspaceId}
-        canEdit={canEdit && !isUpload}
+        canEdit={hasEditRole && !isUpload}
         readOnly={isUpload}
         contentSource={contentSource}
-        previewMode={previewMode}
+        previewMode={viewOptions ? previewMode : undefined}
         streamingContent={streamingContent}
         isAgentEditing={isAgentEditing}
         streamIsIncremental={streamIsIncremental}
@@ -978,23 +668,54 @@ function EmbeddedFile({
         disableStreamingAutoScroll={disableStreamingAutoScroll}
         previewContextKey={previewContextKey}
         collaborative={!isUpload}
-        enableFind
+        enableFind={enableFind}
       />
-    </div>
+    </Resource>
+  )
+}
+
+interface EmbeddedTestProps {
+  workspaceId: string
+  name: string
+}
+
+/** A test under the same view switch its page has: source, results, or both. */
+function EmbeddedTest({ workspaceId, name }: EmbeddedTestProps) {
+  const { hasEditRole } = useUserPermissionsContext()
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
+  const query = useWorkflowTest(workspaceId, name)
+  return (
+    <Resource>
+      <Resource.Options
+        inert={!query.data}
+        aside={
+          <ChipSwitch
+            aria-label='View mode'
+            options={previewModeOptions({ canEdit: hasEditRole, split: true })}
+            value={previewMode}
+            onChange={setPreviewMode}
+          />
+        }
+      />
+      <TestView workspaceId={workspaceId} name={name} previewMode={previewMode} />
+    </Resource>
   )
 }
 
 interface EmbeddedProjectFileProps {
   projectId: string
   fileId: string
+  /** Whether the file claims Cmd/Ctrl+F: off while the panel holding it is collapsed. */
+  enableFind: boolean
 }
 
 /**
  * Read-only view of a Project-owned file. Bytes come through the Project file routes, so the viewer
  * never addresses a workspace with a Project id; editing stays on the Project surface.
  */
-export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFileProps) {
-  const { data: projectFile, isLoading } = useProjectFile(projectId, fileId)
+export function EmbeddedProjectFile({ projectId, fileId, enableFind }: EmbeddedProjectFileProps) {
+  const projectFileQuery = useProjectFile(projectId, fileId)
+  const projectFile = readableData(projectFileQuery)
   const contentSource = useMemo(
     () => createProjectFileContentSource(projectId, fileId),
     [projectId, fileId]
@@ -1004,11 +725,18 @@ export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFilePr
     [projectFile, projectId]
   )
 
-  if (isLoading) return LOADING_SKELETON
-  if (!file) return FILE_NOT_FOUND
+  if (projectFileQuery.isLoading) return <ResourceLoading label='Loading file…' />
+
+  const loadError =
+    projectFileQuery.isError && !isNotFoundRead(projectFileQuery) ? (
+      <QueryLoadError query={projectFileQuery} fallback="Couldn't load file" />
+    ) : null
+
+  if (!file) return loadError ?? FILE_NOT_FOUND
 
   return (
     <div className='flex h-full flex-col overflow-hidden'>
+      {loadError}
       <FileViewer
         key={file.id}
         file={file}
@@ -1016,7 +744,7 @@ export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFilePr
         contentSource={contentSource}
         canEdit={false}
         readOnly
-        enableFind
+        enableFind={enableFind}
       />
     </div>
   )
@@ -1029,48 +757,41 @@ interface EmbeddedFolderProps {
 
 function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   const openInternalLink = useOpenInternalLink()
-  const { data: folderList, isPending: isFoldersPending } = useFolders(workspaceId)
-  const { data: workflowList = [] } = useWorkflows(workspaceId)
+  const folders = useFolders(workspaceId)
+  const workflows = useWorkflows(workspaceId)
+  const folderList = readableData(folders)
+  const workflowList = readableData(workflows) ?? []
 
-  const folder = (folderList ?? []).find((f) => f.id === folderId)
+  const folder = folderList?.find((f) => f.id === folderId)
   const folderWorkflows = workflowList.filter((w) => w.folderId === folderId)
 
-  if (isFoldersPending) return LOADING_SKELETON
+  if (folders.isPending || workflows.isPending) return <ResourceLoading label='Loading folder…' />
+
+  const loadErrors = (
+    <>
+      {folders.error && <QueryLoadError query={folders} fallback="Couldn't load folders" />}
+      {workflows.error && <QueryLoadError query={workflows} fallback="Couldn't load workflows" />}
+    </>
+  )
 
   if (!folder) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <FolderIcon className='size-[32px] text-[var(--text-icon)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-primary)]'>Folder not found</h2>
-          <p className='text-small text-[var(--text-body)]'>
-            This folder may have been deleted or moved
-          </p>
-        </div>
-      </div>
-    )
+    return folderList ? <EmptyState title='Folder not found' inset='page' /> : loadErrors
   }
 
   return (
-    <div className='flex h-full flex-col overflow-y-auto p-6'>
-      <h2 className='mb-4 text-[16px] text-[var(--text-primary)]'>{folder.name}</h2>
-      {folderWorkflows.length === 0 ? (
-        <p className='text-small text-[var(--text-muted)]'>No workflows in this folder</p>
-      ) : (
-        <div className='flex flex-col gap-1'>
-          {folderWorkflows.map((w) => (
-            <button
-              key={w.id}
-              type='button'
-              onClick={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
-              className='flex items-center gap-2 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-[var(--surface-4)]'
-            >
-              <WorkflowIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <OverflowText label={w.name} className='text-small text-[var(--text-primary)]' />
-            </button>
-          ))}
-        </div>
-      )}
+    <div className='flex h-full flex-col overflow-y-auto px-4 py-2.5 md:px-page-inline'>
+      {loadErrors}
+      <Section label={folder.name} size='sm' empty='No workflows in this folder'>
+        {folderWorkflows.map((w) => (
+          <ActivityRow
+            density='regular'
+            key={w.id}
+            leading={<WorkflowIcon />}
+            title={w.name}
+            onOpen={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
+          />
+        ))}
+      </Section>
     </div>
   )
 }
@@ -1090,65 +811,28 @@ function useEmbeddedLog(workspaceId: string, logId: string, executionId?: string
 }
 
 function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLogProps) {
-  const { data: log, isLoading, error } = useEmbeddedLog(workspaceId, logId, executionId)
-
-  const onNotFoundRef = useRef(onNotFound)
-  onNotFoundRef.current = onNotFound
+  const logQuery = useEmbeddedLog(workspaceId, logId, executionId)
+  const log = readableData(logQuery)
+  const deleted = isApiClientError(logQuery.error) && logQuery.error.status === 404
+  const reportNotFound = useEffectEvent(() => onNotFound?.())
 
   useEffect(() => {
-    if (isApiClientError(error) && error.status === 404) {
-      onNotFoundRef.current?.()
-    }
-  }, [error])
+    if (deleted) reportNotFound()
+  }, [deleted])
 
-  if (isLoading) return LOADING_SKELETON
+  if (logQuery.isLoading) return <ResourceLoading label='Loading log…' />
 
-  if (!log) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <Library className='size-[32px] text-[var(--text-icon)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-primary)]'>Log not found</h2>
-          <p className='text-small text-[var(--text-body)]'>
-            This log may have been deleted or is no longer available
-          </p>
-        </div>
-      </div>
-    )
-  }
+  const loadError =
+    logQuery.error && !isNotFoundRead(logQuery) ? (
+      <QueryLoadError query={logQuery} fallback="Couldn't load log" />
+    ) : null
+
+  if (!log) return loadError ?? <EmptyState title='Log not found' inset='page' />
 
   return (
-    <div className='flex h-full flex-col overflow-hidden px-3.5 pt-3'>
+    <div className='flex h-full flex-col overflow-hidden px-4 py-2.5 md:px-page-inline'>
+      {loadError}
       <LogDetailsContent log={log} />
     </div>
-  )
-}
-
-interface EmbeddedLogActionsProps {
-  workspaceId: string
-  logId: string
-  executionId?: string
-}
-
-function EmbeddedLogActions({ workspaceId, logId, executionId }: EmbeddedLogActionsProps) {
-  const router = useRouter()
-  const { data: log } = useEmbeddedLog(workspaceId, logId, executionId)
-
-  const handleOpenInLogs = () => {
-    const param = log?.executionId ? `?executionId=${log.executionId}` : ''
-    router.push(`/workspace/${workspaceId}/logs${param}`)
-  }
-
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction variant='subtle' onClick={handleOpenInLogs} aria-label='Open in logs'>
-          <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='bottom'>
-        <p>Open in logs</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
   )
 }

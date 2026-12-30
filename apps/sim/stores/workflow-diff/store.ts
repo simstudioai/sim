@@ -224,7 +224,7 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
             get().setWorkflowReconciliationInProgress(baselineWorkflowId, false)
             get().setWorkflowReconciliationError(
               baselineWorkflowId,
-              'Failed to reject the changes. Refresh and try again.'
+              "Couldn't reject the changes. Refresh the page"
             )
             if (
               (get().pendingExternalUpdates[baselineWorkflowId] ?? 0) >

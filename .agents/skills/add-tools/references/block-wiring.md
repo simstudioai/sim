@@ -1,6 +1,6 @@
 # Wiring Tools into the Block
 
-After registering in `tools/registry.ts`, also update the block definition at `apps/sim/blocks/blocks/{service}.ts`: a tool is usable from the UI only once the block wires it.
+Update the block definition at `apps/sim/blocks/blocks/{service}.ts` for every new tool.
 
 ## 1. Add to `tools.access`
 
@@ -24,7 +24,7 @@ If the block uses an operation dropdown, add an option for each new tool:
   type: 'dropdown',
   options: [
     // existing options...
-    { label: 'New Action', id: 'new_action' },   // tools.config.tool maps this id to 'service_new_action'
+    { label: 'New Action', id: 'service_new_action' },   // the option id is the tool id
   ],
 }
 ```
@@ -34,45 +34,35 @@ If the block uses an operation dropdown, add an option for each new tool:
 For each new tool, add subBlocks covering all its required user-facing params (and optional ones where useful). Skip `visibility: 'hidden'` params such as `accessToken`: the block's credential subBlock supplies them. Apply `condition` to show them only for the right operation, and mark required params with `required`:
 
 ```typescript
-// Required param for new_action
+// Required param for service_new_action
 {
   id: 'someParam',
   title: 'Some Param',
   type: 'short-input',
   placeholder: 'e.g., value',
-  condition: { field: 'operation', value: 'new_action' },
-  required: { field: 'operation', value: 'new_action' },
+  condition: { field: 'operation', value: 'service_new_action' },
+  required: { field: 'operation', value: 'service_new_action' },
 },
 // Optional param — put in advanced mode
 {
   id: 'optionalParam',
   title: 'Optional Param',
   type: 'short-input',
-  condition: { field: 'operation', value: 'new_action' },
+  condition: { field: 'operation', value: 'service_new_action' },
   mode: 'advanced',
 },
 ```
 
 ## 4. Update `tools.config.tool`
 
-Ensure the tool selector returns the correct tool ID for every new operation. The simplest pattern:
+Ensure the tool selector returns the correct tool ID for every new operation. With tool ids as the
+option ids (step 2), the selector needs no edit:
 
 ```typescript
-tool: (params) => `service_${params.operation}`,
-// Works when each dropdown ID is its tool ID without the `service_` prefix.
+tool: (params) => params.operation,
 ```
 
-If a dropdown ID doesn't follow that pattern, map it to the full tool ID explicitly:
-
-```typescript
-tool: (params) => {
-  const map: Record<string, string> = {
-    new_action: 'service_new_action',
-    // ...
-  }
-  return map[params.operation] ?? `service_${params.operation}`
-},
-```
+An existing block whose option ids are not tool ids keeps its mapped selector: add the new id there.
 
 ## 5. Update `tools.config.params`
 
@@ -86,9 +76,7 @@ params: (params) => {
 },
 ```
 
-Name each subBlock (or its `canonicalParamId`) exactly after the tool param it fills. A required
-`user-only` param that is only renamed in `tools.config.params` fails
-`bun run apps/sim/scripts/check-block-registry.ts origin/staging`; remap only optional or `user-or-llm` params.
+Name each subBlock after the tool param it fills: `add-block` → "4. Tools".
 
 ## 6. Add new outputs
 
@@ -112,15 +100,3 @@ inputs: {
   optionalParam: { type: 'string', description: 'Optional param description' },
 }
 ```
-
-## Block wiring checklist
-
-- [ ] New tool IDs added to `tools.access`
-- [ ] Operation dropdown has an option for each new tool
-- [ ] SubBlocks cover all required user-facing (non-hidden) params for each new tool
-- [ ] SubBlocks have correct `condition` (only show for the right operation)
-- [ ] Optional/rarely-used params set to `mode: 'advanced'`
-- [ ] `tools.config.tool` returns correct ID for every new operation
-- [ ] `tools.config.params` handles any ID remapping or type coercions
-- [ ] New outputs added to block `outputs`
-- [ ] New params added to block `inputs`

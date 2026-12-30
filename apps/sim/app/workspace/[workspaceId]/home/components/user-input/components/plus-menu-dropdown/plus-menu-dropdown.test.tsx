@@ -96,7 +96,7 @@ async function confirmMention(searchLoading: boolean) {
 /** Types into the `+` menu's own search box and presses Enter there. */
 async function confirmMenuSearch(searchLoading: boolean) {
   const { onResourceSelect } = await renderMenu(searchLoading)
-  const input = document.querySelector<HTMLInputElement>('input[placeholder="Search resources"]')
+  const input = document.querySelector<HTMLInputElement>('input[placeholder="Search resources…"]')
   if (!input) throw new Error('search input not rendered')
   await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { isEqual } from 'es-toolkit'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { UpdateConnectorBody } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { isContentEngineAccessMode } from '@/lib/knowledge/connectors/access-modes'
@@ -279,7 +280,7 @@ export function useConnectorSettingsForm({
   const searchSetupError = !searchSourceSupported
     ? 'This source is not supported in Search. Use a separate knowledge base.'
     : !searchAccessAllowed
-      ? 'Choose Member accounts or Admin or service account for Search.'
+      ? 'Select Member accounts or Admin or service account for Search'
       : null
   /** Keep existing permission-scoped settings visible after their feature is disabled. */
   const showAccessField =
@@ -315,7 +316,7 @@ export function useConnectorSettingsForm({
         })
       : undefined
   const accessSetupHint = missingAdminField
-    ? `Set ${missingAdminField.title} and save before changing the connection method.`
+    ? `Set ${missingAdminField.title} and save before changing the connection method`
     : undefined
   const accessComplete =
     searchSourceSupported &&
@@ -425,7 +426,7 @@ export function useConnectorSettingsForm({
         },
         {
           onSuccess: onSaved,
-          onError: (err) => setError(err.message),
+          onError: (err) => setError(getUserFacingErrorMessage(err, "Couldn't save connector")),
         }
       )
       return
@@ -460,7 +461,7 @@ export function useConnectorSettingsForm({
         onError: (err) => {
           if (err.name === 'AbortError') return
           logger.error('Failed to update connector', { error: err.message })
-          setError(err.message)
+          setError(getUserFacingErrorMessage(err, "Couldn't save connector"))
         },
       }
     )
@@ -521,7 +522,7 @@ export function useConnectorSettingsForm({
         onSuccess: onSaved,
         onError: (err) => {
           logger.error('Failed to switch connector access', { error: err.message })
-          setError(err.message)
+          setError(getUserFacingErrorMessage(err, "Couldn't switch connector access"))
         },
       }
     )
@@ -544,7 +545,7 @@ export function useConnectorSettingsForm({
 
   const saveBlockedReason =
     syncing && (hasChanges || accountChanged)
-      ? 'Wait for the current sync to finish before saving.'
+      ? 'Wait for the current sync to finish before saving'
       : undefined
 
   const fieldsProps: ConnectorSettingsFieldsProps = {

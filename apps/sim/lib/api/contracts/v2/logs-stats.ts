@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { MAX_STATS_SEGMENT_COUNT, MAX_STATS_WORKFLOWS } from '@/lib/api/contracts/logs'
 import { booleanQueryFlagSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
@@ -13,9 +12,31 @@ import {
 } from '@/lib/api/contracts/v2/shared'
 
 /**
- * The default number of buckets, matching the first-party dashboard so the two
- * surfaces summarize a workspace the same way by default.
+ * Largest number of time buckets the log stats read will build.
+ *
+ * The bound is load-bearing, not cosmetic. `segmentCount` reaches
+ * `buildLogStats` as the length of two densely materialized arrays — one
+ * per workflow, one for the workspace aggregate — so an unbounded value
+ * allocates without limit: `1e9` is a genuine 500. The lower bound is the
+ * quieter half — `0` does not throw, it makes `segmentMs` `Infinity` and every
+ * segment array empty, which serializes as `null` and hands the caller a
+ * shaped response with nothing in it. Both were reachable from the query
+ * string.
  */
+const MAX_STATS_SEGMENT_COUNT = 500
+
+/**
+ * Largest number of per-workflow series the log stats read will return.
+ *
+ * `workflows` carries one entry per workflow that ran in the window, each with
+ * `segmentCount` segments, so the response grows with the workspace rather than
+ * with anything the caller asked for. Entries past the cap are dropped from
+ * `workflows` only — the workspace aggregates are computed from every row first,
+ * so the totals stay exact — and the truncation is reported rather than silent.
+ */
+export const MAX_STATS_WORKFLOWS = 200
+
+/** The default number of buckets. */
 const DEFAULT_SEGMENT_COUNT = 72
 
 /**
@@ -158,7 +179,6 @@ import {
   V2_LOG_TRIGGERS_MAX,
   V2_LOG_WORKFLOW_IDS_MAX,
 } from '@/lib/api/contracts/v2/logs'
-
 export const v2LogStatsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose execution statistics to summarize.'),

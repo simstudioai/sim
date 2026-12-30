@@ -47,6 +47,9 @@ vi.mock('@sim/emcn', () => ({
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
   Duplicate: () => null,
   getCodeEditorProps: () => ({}),
+}))
+
+vi.mock('@sim/emcn/prism', () => ({
   highlight: (code: string) => code,
   languages: { javascript: {}, python: {}, bash: {} },
 }))
@@ -110,30 +113,9 @@ vi.mock(
 )
 
 vi.mock(
-  '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar',
-  () => ({
-    WandPromptBar: () => null,
-  })
-)
-
-vi.mock(
   '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes',
   () => ({ useAccessibleReferencePrefixes: () => undefined })
 )
-
-vi.mock('@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand', () => ({
-  useWand: () => ({
-    isLoading: false,
-    isStreaming: false,
-    isPromptVisible: false,
-    promptInputValue: '',
-    generateStream: () => {},
-    cancelGeneration: () => {},
-    showPromptInline: () => {},
-    hidePromptInline: () => {},
-    updatePromptValue: () => {},
-  }),
-}))
 
 vi.mock('@/hooks/kb/use-tag-selection', () => ({ useTagSelection: () => () => {} }))
 
@@ -145,7 +127,6 @@ vi.mock('@/hooks/use-available-env-vars', () => ({
 vi.mock('@/hooks/use-code-undo-redo', () => ({
   useCodeUndoRedo: () => ({
     recordChange: () => {},
-    recordReplace: () => {},
     flushPending: () => {},
     startSession: () => {},
     undo: () => {},
@@ -180,12 +161,7 @@ function mount(password: boolean) {
   act(() => {
     root.render(
       <WorkflowScopeProvider workspaceId='workspace-1' workflowId='workflow-1'>
-        <Code
-          blockId='block-1'
-          subBlockId='privateKey'
-          password={password}
-          wandConfig={{ enabled: false, prompt: '' }}
-        />
+        <Code blockId='block-1' subBlockId='privateKey' password={password} />
       </WorkflowScopeProvider>
     )
   })

@@ -8,7 +8,6 @@ type WorkspaceRow = typeof workspace.$inferSelect
 export interface WorkspaceUpdatePatch {
   name?: string
   logoUrl?: string | null
-  allowPersonalApiKeys?: boolean
 }
 
 export interface WorkspaceIdentity {
@@ -42,8 +41,8 @@ export async function applyWorkspaceUpdate(
   workspaceId: string,
   patch: WorkspaceUpdatePatch
 ): Promise<WorkspaceUpdateResult> {
-  const { name, logoUrl, allowPersonalApiKeys } = patch
-  if (name === undefined && logoUrl === undefined && allowPersonalApiKeys === undefined) {
+  const { name, logoUrl } = patch
+  if (name === undefined && logoUrl === undefined) {
     throw new OrchestrationError('validation', 'No updates provided')
   }
 
@@ -57,7 +56,6 @@ export async function applyWorkspaceUpdate(
   const updateData: Partial<WorkspaceRow> = { updatedAt: new Date() }
   if (name !== undefined) updateData.name = name
   if (logoUrl !== undefined) updateData.logoUrl = logoUrl
-  if (allowPersonalApiKeys !== undefined) updateData.allowPersonalApiKeys = allowPersonalApiKeys
 
   // Writes only while still active: an archival that commits after the read above
   // leaves no row to update and answers the same not-found.

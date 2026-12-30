@@ -8,7 +8,7 @@ import {
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 /**
- * The shared `?search=` binding for settings list search boxes (teammates,
+ * The shared `?search=` binding for settings list search boxes (admin, teammates,
  * api-keys, byok, copilot, custom-tools, mcp, secrets, workflow-mcp-servers,
  * and the ee sections: audit-logs, access-control, custom-blocks, data-drains,
  * forks).

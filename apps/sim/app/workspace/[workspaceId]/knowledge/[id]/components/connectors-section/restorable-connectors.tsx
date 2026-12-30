@@ -1,11 +1,13 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
-import { format } from 'date-fns'
+import { ActivityRow } from '@sim/emcn'
+import { Undo } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useRestoreConnector } from '@/hooks/queries/kb/connectors'
 
@@ -24,7 +26,7 @@ export function RestorableConnectors({
   if (connectors.length === 0) return null
   return (
     <div className='mt-4 first:mt-0'>
-      <p className='px-2 pb-2 text-small text-[var(--text-muted)]'>Disconnected</p>
+      <p className='px-2 pb-2 text-sm text-[var(--text-muted)]'>Removed</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
           <RestorableConnectorRow
@@ -56,33 +58,41 @@ function RestorableConnectorRow({
     ? describeSearchSource(connectorDef, connector.sourceConfig)
     : ''
   const Icon = connectorDef?.icon
+  const name = connectorDef?.name || connector.connectorType
 
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
-      <SettingsResourceRow
-        icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
-        iconVariant='custom'
-        title={connectorDef?.name || connector.connectorType}
-        description={sourceDescription || undefined}
-        trailing={
+      <ActivityRow
+        readOnly
+        flush
+        leading={Icon && <BrandIcon icon={Icon} />}
+        title={name}
+        detail={sourceDescription || undefined}
+        actions={
           canEdit && (
-            <Chip
-              disabled={restore.isPending}
-              onClick={() => restore.mutate({ knowledgeBaseId, connectorId: connector.id })}
-            >
-              {restore.isPending ? 'Restoring...' : 'Restore'}
-            </Chip>
+            <SettingsRowActions
+              subject={name}
+              actions={[
+                {
+                  id: 'restore',
+                  label: restore.isPending ? 'Restoring…' : 'Restore',
+                  icon: Undo,
+                  primary: true,
+                  disabled: restore.isPending,
+                  onSelect: () =>
+                    restore.mutate(
+                      { knowledgeBaseId, connectorId: connector.id },
+                      { onError: (error) => toastError("Couldn't restore the connection", error) }
+                    ),
+                },
+              ]}
+            />
           )
         }
       />
       {connector.restorableUntil && (
         <p className='text-caption text-[var(--text-muted)]'>
-          {`Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`}
-        </p>
-      )}
-      {restore.error && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {restore.error.message}
+          {`Documents hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore brings them back and resumes syncing.`}
         </p>
       )}
     </div>

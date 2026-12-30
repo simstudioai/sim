@@ -1,3 +1,4 @@
+import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { generateShortId } from '@sim/utils/id'
 import { type Editor, Extension, type Range } from '@tiptap/core'
 import type { Slice } from '@tiptap/pm/model'
@@ -34,16 +35,15 @@ function uploadDecoration({ id, from, label, side }: PendingImageUpload): Decora
       placeholder.contentEditable = 'false'
       if (label) {
         placeholder.className =
-          'mx-1 rounded border border-[var(--border)] px-2 py-1 text-[var(--text-muted)] text-small'
+          'mx-1 rounded-md border border-[var(--border)] px-2 py-1 text-[var(--text-muted)] text-control'
         placeholder.setAttribute('role', 'status')
-        placeholder.textContent = `Uploading ${label}...`
+        placeholder.textContent = `Uploading ${label}…`
         const cancel = document.createElement('button')
         cancel.type = 'button'
-        cancel.className =
-          'ml-2 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--selection)]'
+        cancel.className = cn('ml-2 rounded-sm underline', focusRingOutsetClass)
         cancel.textContent = 'Cancel insertion'
         cancel.setAttribute('aria-label', `Cancel insertion of ${label}`)
-        cancel.title = 'The file may still finish uploading to the workspace.'
+        cancel.title = 'The file may still finish uploading to the workspace'
         cancel.addEventListener('mousedown', (event) => event.preventDefault())
         cancel.addEventListener('click', () => {
           const restoreFocus = document.activeElement === cancel

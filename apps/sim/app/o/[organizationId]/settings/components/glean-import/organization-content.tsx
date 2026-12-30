@@ -1,21 +1,22 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, Label } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { Chip, ChipLink, Spinner } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { readableData } from '@/lib/api/client/errors'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
 import { LinkResultsModal } from '@/app/o/[organizationId]/settings/components/glean-import/link-results-modal'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   BLOCKED_TEXT,
   describeLast,
   describeLastRun,
   describeOutcomes,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type useGleanOrganizationImport,
   useStartGleanOrganizationRun,
@@ -34,25 +35,18 @@ export function OrganizationContent({
   query,
   onOpenOwnImport,
 }: OrganizationContentProps) {
+  const state = readableData(query)
   return (
     <SettingsSection label='For the whole organization'>
-      {query.data ? (
-        <ul className='rounded-lg border border-[var(--border)]'>
-          <GoLinksRow
-            organizationId={organizationId}
-            state={query.data}
-            onOpenOwnImport={onOpenOwnImport}
-          />
-        </ul>
-      ) : query.isError ? (
-        <LoadFailed
-          message="Couldn't load what your organization can bring"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
+      {state ? (
+        <GoLinksRow
+          organizationId={organizationId}
+          state={state}
+          onOpenOwnImport={onOpenOwnImport}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-      )}
+      ) : query.isError ? (
+        <QueryLoadError query={query} fallback="Couldn't load go links" />
+      ) : null}
     </SettingsSection>
   )
 }
@@ -71,32 +65,37 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
 
   const detail = () => {
     if (adding) {
-      const progress = `${adding.done.toLocaleString()} of ${adding.total.toLocaleString()}`
+      const progress = `${formatCount(adding.done)} of ${formatCount(adding.total)}`
       return adding.status === 'paused'
         ? `Stopped at ${progress}. It carries on when importing is turned on again.`
-        : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page, and Sim keeps going.`
+        : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page.`
     }
     if (blocked) return BLOCKED_TEXT[blocked]
-    if (!last) {
-      return "Bring your company's go links into Sim for everyone. You choose which before anything is added."
-    }
-    return describeLast(last)
+    return last ? describeLast(last) : undefined
   }
 
   const control = () => {
     if (adding && adding.status !== 'paused') {
       return (
-        <span className='flex items-center gap-2 text-small text-[var(--text-muted)]' role='status'>
-          <Loader animate className='size-[12px]' />
-          Adding links
+        <span
+          className='flex items-center gap-2 text-caption text-[var(--text-muted)]'
+          role='status'
+        >
+          <Spinner />
+          Adding links…
         </span>
       )
     }
     if (blocked === 'not_signed_in' || blocked === 'needs_reauth') {
-      return <Chip onClick={onOpenOwnImport}>Go to My import</Chip>
+      return (
+        <Chip variant='border-shadow' onClick={onOpenOwnImport}>
+          Go to My import
+        </Chip>
+      )
     }
     return (
       <Chip
+        variant='border-shadow'
         disabled={blocked !== null || adding !== null}
         onClick={() => {
           look.mutate({ action: 'preview' })
@@ -109,24 +108,20 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
   }
 
   return (
-    <li className='flex flex-col gap-3 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
-      <div className='flex items-center justify-between gap-4'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <Label>Go links</Label>
-          <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail()}</p>
-        </div>
-        <div className='shrink-0'>{control()}</div>
-      </div>
+    <div className='flex flex-col gap-3'>
+      <SettingsRow label='Go links' description={detail()}>
+        {control()}
+      </SettingsRow>
       {last && !adding && (last.outcomes.length > 0 || last.done < last.total) && (
-        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3'>
-          <p className='text-caption text-pretty text-[var(--text-body)]'>
+        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+          <p className='text-caption text-pretty text-[var(--text-primary)]'>
             {/* Otherwise the row above says it. */}
             {blocked && `${describeLastRun(last)} `}
             {describeOutcomes(last)}
           </p>
           <div className='flex items-center gap-1'>
             {last.outcomes.length > 0 && (
-              <Chip onClick={() => setResultsOf(last.id)}>See each link</Chip>
+              <Chip onClick={() => setResultsOf(last.id)}>View results</Chip>
             )}
             {/* With imports off, the state does not say whether Sim Links is off too. */}
             {blocked !== 'links_off' && blocked !== 'imports_off' && (
@@ -150,6 +145,6 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
           onClose={() => setResultsOf(null)}
         />
       )}
-    </li>
+    </div>
   )
 }

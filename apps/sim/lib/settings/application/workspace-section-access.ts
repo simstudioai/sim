@@ -74,13 +74,11 @@ async function authorizeWorkspaceSection(
     permissionConfig: pageAccessConfig(accessControl?.config, managesPersonalApiKeys) ?? {},
     deployment,
     entitlements: {
-      inbox: true,
       customBlocks: customBlocksAvailable,
       forks: forksAvailable,
-      sandboxes: true,
     },
   }
-  if (resolveWorkspaceNavigation(navigationOptions).some((item) => item.id === section)) {
+  if (resolveWorkspaceNavigation(navigationOptions).includes(section)) {
     return { allowed: true }
   }
 
@@ -92,7 +90,7 @@ async function authorizeWorkspaceSection(
     resolveWorkspaceNavigation({
       ...navigationOptions,
       permissionConfig: { ...navigationOptions.permissionConfig, [configKey]: false },
-    }).some((item) => item.id === section) &&
+    }).includes(section) &&
     (await isAccessRequestEnabled(workspace.organizationId))
   ) {
     return { allowed: false, disposition: 'request-access', configKey }
@@ -155,7 +153,7 @@ async function canOpenOrganizationSection(
 export async function authorizeWorkspaceSettingsSection(
   input: AuthorizeWorkspaceSettingsSectionInput
 ): Promise<WorkspaceSettingsSectionAccess> {
-  const requiresPlatformAdmin = input.section === 'admin' || input.section === 'mothership'
+  const requiresPlatformAdmin = input.section === 'admin'
   const [access, viewerIsPlatformAdmin] = await Promise.all([
     checkWorkspaceAccess(input.workspaceId, input.userId),
     requiresPlatformAdmin ? isPlatformAdmin(input.userId) : Promise.resolve(false),

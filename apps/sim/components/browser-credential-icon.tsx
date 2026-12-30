@@ -12,7 +12,7 @@ export function BrowserCredentialIcon({ icon }: BrowserCredentialIconProps) {
   const [failedIcon, setFailedIcon] = useState<string>()
 
   if (!icon?.startsWith('data:image/png;base64,') || icon === failedIcon) {
-    return <Key className='size-5 text-[var(--text-icon)]' />
+    return <Key className='size-4 text-[var(--text-icon)]' />
   }
 
   return (

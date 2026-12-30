@@ -664,52 +664,6 @@ export const SlackBlock: BlockConfig = {
         value: ['send', 'ephemeral', 'update', 'schedule_message'],
         and: { field: 'messageFormat', value: 'blocks' },
       },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at Slack Block Kit.
-Generate ONLY a valid JSON array of Block Kit blocks based on the user's request.
-The output MUST be a JSON array starting with [ and ending with ].
-
-Current blocks: {context}
-
-Available block types for messages:
-- "section": Displays text with an optional accessory element. Text uses { "type": "mrkdwn", "text": "..." } or { "type": "plain_text", "text": "..." }.
-- "header": Large text header. Text must be plain_text.
-- "divider": A horizontal rule separator. No fields needed besides type.
-- "image": Displays an image. Requires "image_url" and "alt_text".
-- "context": Contextual info with an "elements" array of image and text objects.
-- "actions": Interactive elements like buttons. Each button needs "type": "button", a "text" object, and an "action_id".
-- "rich_text": Structured rich text with "elements" array of rich_text_section objects.
-
-Example output:
-[
-  {
-    "type": "header",
-    "text": { "type": "plain_text", "text": "Order Confirmation" }
-  },
-  {
-    "type": "section",
-    "text": { "type": "mrkdwn", "text": "Your order *#1234* has been confirmed." }
-  },
-  { "type": "divider" },
-  {
-    "type": "actions",
-    "elements": [
-      {
-        "type": "button",
-        "text": { "type": "plain_text", "text": "View Order" },
-        "action_id": "view_order",
-        "url": "https://example.com/orders/1234"
-      }
-    ]
-  }
-]
-
-You can reference workflow variables using angle brackets, e.g., <blockName.output>.
-Do not include any explanations, markdown formatting, or other text outside the JSON array.`,
-        placeholder: 'Describe the Block Kit layout you want to create...',
-      },
     },
     {
       id: 'threadTs',
@@ -885,20 +839,6 @@ Do not include any explanations, markdown formatting, or other text outside the 
         value: ['get_message', 'get_permalink'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Extract or generate a Slack message timestamp from the user's input.
-Slack message timestamps are in the format: XXXXXXXXXX.XXXXXX (seconds.microseconds since Unix epoch).
-Examples:
-- "1405894322.002768" -> 1405894322.002768 (already a valid timestamp)
-- "thread_ts from the trigger" -> The user wants to reference a variable, output the original text
-- A URL like "https://slack.com/archives/C123/p1405894322002768" -> Extract 1405894322.002768 (remove 'p' prefix, add decimal after 10th digit)
-
-If the input looks like a reference to another block's output (contains < and >) or a variable, return it as-is.
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Paste a Slack message URL or timestamp...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'getThreadTimestamp',
@@ -916,20 +856,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         ],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Extract or generate a Slack thread timestamp from the user's input.
-Slack thread timestamps (thread_ts) are in the format: XXXXXXXXXX.XXXXXX (seconds.microseconds since Unix epoch).
-Examples:
-- "1405894322.002768" -> 1405894322.002768 (already a valid timestamp)
-- "thread_ts from the trigger" -> The user wants to reference a variable, output the original text
-- A URL like "https://slack.com/archives/C123/p1405894322002768" -> Extract 1405894322.002768 (remove 'p' prefix, add decimal after 10th digit)
-
-If the input looks like a reference to another block's output (contains < and >) or a variable, return it as-is.
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Paste a Slack thread URL or thread_ts...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'threadLimit',
@@ -984,20 +910,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         value: 'set_suggested_prompts',
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Slack assistant suggested prompts from the user's description.
-Each entry must be an object with exactly two string fields:
-- "title": the short label shown on the clickable chip
-- "message": the full message sent into the thread when the chip is clicked
-Return at most 4 prompts.
-Example:
-[{"title": "Summarize", "message": "Summarize the key points of this thread"}, {"title": "Next steps", "message": "What are the next steps?"}]
-
-Return ONLY the JSON array - no explanations, no quotes around the array, no extra text.`,
-        placeholder: 'Describe the prompts you want (e.g., "summarize and list action items")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'promptsTitle',
@@ -1091,22 +1003,6 @@ Return ONLY the JSON array - no explanations, no quotes around the array, no ext
       condition: {
         field: 'operation',
         value: 'read',
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-This timestamp is used to filter Slack messages - only messages after this timestamp will be returned.
-Examples:
-- "last hour" -> Calculate 1 hour ago from current time
-- "yesterday" -> Calculate yesterday's date at 00:00:00Z
-- "last week" -> Calculate 7 days ago at 00:00:00Z
-- "beginning of this month" -> First day of current month at 00:00:00Z
-- "30 minutes ago" -> Calculate 30 minutes before current time
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "last hour", "yesterday", "last week")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -1595,58 +1491,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         value: ['open_view', 'update_view', 'push_view', 'publish_view'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at Slack Block Kit views.
-Generate ONLY a valid JSON view payload object based on the user's request.
-The output MUST be a JSON object starting with { and ending with }.
-
-Current view: {context}
-
-The view object must include:
-- "type": "modal" (for open/update/push) or "home" (for publish)
-- "title": { "type": "plain_text", "text": "Title text", "emoji": true } (max 24 chars)
-- "blocks": Array of Block Kit blocks
-
-Optional fields:
-- "submit": { "type": "plain_text", "text": "Submit" } - Submit button text
-- "close": { "type": "plain_text", "text": "Cancel" } - Close button text
-- "private_metadata": String up to 3000 chars
-- "callback_id": String identifier for interaction handling
-- "clear_on_close": true/false
-- "notify_on_close": true/false
-- "external_id": Unique string per workspace (max 255 chars)
-
-Available block types:
-- "section": Text with optional accessory. Text uses { "type": "mrkdwn", "text": "..." } or { "type": "plain_text", "text": "..." }
-- "input": Form input with a label and element (plain_text_input, static_select, multi_static_select, datepicker, timepicker, checkboxes, radio_buttons)
-- "header": Large text header (plain_text only)
-- "divider": Horizontal rule separator
-- "image": Requires "image_url" and "alt_text"
-- "context": Contextual info with "elements" array
-- "actions": Interactive elements like buttons
-
-Example modal:
-{
-  "type": "modal",
-  "title": { "type": "plain_text", "text": "My Form" },
-  "submit": { "type": "plain_text", "text": "Submit" },
-  "close": { "type": "plain_text", "text": "Cancel" },
-  "blocks": [
-    {
-      "type": "input",
-      "block_id": "input_1",
-      "label": { "type": "plain_text", "text": "Name" },
-      "element": { "type": "plain_text_input", "action_id": "name_input" }
-    }
-  ]
-}
-
-You can reference workflow variables using angle brackets, e.g., <blockName.output>.
-Do not include any explanations, markdown formatting, or other text outside the JSON object.`,
-        placeholder: 'Describe the view/modal you want to create...',
-      },
     },
     {
       id: 'scheduleAt',
@@ -1658,20 +1502,6 @@ Do not include any explanations, markdown formatting, or other text outside the 
         value: 'schedule_message',
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix timestamp in seconds based on the user's description.
-The timestamp must represent a time in the future (Slack rejects past times and times more than 120 days out).
-Examples:
-- "in 1 hour" -> current Unix time + 3600
-- "tomorrow at 9am" -> Unix timestamp for tomorrow 09:00 local time
-- "next Monday" -> Unix timestamp for the next Monday at 00:00
-
-If the input looks like a reference to another block's output (contains < and >) or is already a numeric Unix timestamp, return it as-is.
-Return ONLY the integer Unix timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe when to send (e.g., "in 2 hours", "tomorrow at 9am")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'scheduledLimit',
@@ -3342,12 +3172,6 @@ function getSlackV2ListSubBlocks(): SubBlockConfig[] {
       placeholder:
         '[{"column_id":"Col...","rich_text":[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"text","text":"New task"}]}]}]}]',
       condition: { field: 'operation', value: 'create_list_item' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Return a JSON array of Slack List initial_fields. Use real column_id values supplied by the user or schema. Text cells use Block Kit rich_text arrays, number/date/select/user are arrays, checkbox is a boolean. Never invent column IDs.',
-      },
     },
     {
       id: 'listCells',
@@ -3357,12 +3181,6 @@ function getSlackV2ListSubBlocks(): SubBlockConfig[] {
       required: true,
       placeholder: '[{"row_id":"Rec...","column_id":"Col...","checkbox":true}]',
       condition: { field: 'operation', value: 'update_list_items' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Return a JSON array of Slack List cell updates. Each needs a real row_id, column_id and one typed value. Text uses Block Kit rich_text arrays; checkbox is a boolean. Never invent IDs.',
-      },
     },
     {
       id: 'listSchema',
@@ -3371,12 +3189,6 @@ function getSlackV2ListSubBlocks(): SubBlockConfig[] {
       language: 'json',
       placeholder: '[{"key":"title","name":"Title","type":"text","is_primary_column":true}]',
       condition: { field: 'operation', value: 'create_list' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Return Slack List column definitions as a JSON array with key, name, type, optional is_primary_column and options. Only one text column may be primary. Select options use choices with value, label and color.',
-      },
     },
     {
       id: 'listDescription',

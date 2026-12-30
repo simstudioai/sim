@@ -54,7 +54,7 @@ export async function refreshWorkspaceOperation(
     if (attempts.length !== ids.length)
       addIssue(
         'deployment_receipt_missing',
-        'An admitted deployment is no longer available; its readiness could not be verified'
+        'An admitted deployment was not found; its readiness could not be verified'
       )
     report.deployments = attempts.map((attempt) => {
       if (!isDeploymentOperationStatus(attempt.status))

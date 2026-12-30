@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
@@ -8,10 +8,16 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Info,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
+import { CREDIT_RATE_LABEL } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationMemberUsageLimit,
   useUpdateOrganizationMemberUsageLimit,
@@ -51,26 +57,32 @@ export function ManageCreditsModal({
   member,
 }: ManageCreditsModalProps) {
   const userId = member?.userId
-  const { data, isLoading } = useOrganizationMemberUsageLimit(organizationId, userId, open)
+  const usageLimit = useOrganizationMemberUsageLimit(organizationId, userId, open)
+  const { isLoading } = usageLimit
+  const loadFailed = isBlockingQueryError(usageLimit)
+  const data = readableData(usageLimit)
   const updateLimit = useUpdateOrganizationMemberUsageLimit()
 
   const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   // Seed the draft from server data only until the admin starts typing, so a
   // background refetch (window focus, post-save invalidation) can't clobber an
-  // in-progress edit. Reset when the modal closes.
-  const hasEditedRef = useRef(false)
-
-  useEffect(() => {
+  // in-progress edit. Closing forgets both, so the next open seeds again.
+  const [hasEdited, setHasEdited] = useState(false)
+  const [seededFrom, setSeededFrom] = useState<typeof data>(undefined)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (!open) {
-      hasEditedRef.current = false
-      return
+      setHasEdited(false)
+      setSeededFrom(undefined)
     }
-    if (data && !hasEditedRef.current) {
-      setDraft(typeof data.memberCreditLimit === 'number' ? String(data.memberCreditLimit) : '')
-      setError(null)
-    }
-  }, [open, data])
+  }
+  if (open && data && !hasEdited && seededFrom !== data) {
+    setSeededFrom(data)
+    setDraft(typeof data.memberCreditLimit === 'number' ? String(data.memberCreditLimit) : '')
+    setError(null)
+  }
 
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
@@ -89,9 +101,9 @@ export function ManageCreditsModal({
   const defaultLabel =
     defaultLimit === null
       ? null
-      : `Using organization default (${defaultLimit.toLocaleString()} credits)`
+      : `Using organization default (${formatCount(defaultLimit)} credits)`
 
-  const creditsUsed = data ? data.creditsUsed.toLocaleString() : '—'
+  const creditsUsed = data ? formatCount(data.creditsUsed) : '—'
   const creditsUsedTitle = data
     ? `Credits used this ${data.billingInterval === 'year' ? 'year' : 'month'}`
     : 'Credits used'
@@ -103,7 +115,8 @@ export function ManageCreditsModal({
       { orgId: organizationId, userId, creditLimit },
       {
         onSuccess: () => onOpenChange(false),
-        onError: (err) => setError(getErrorMessage(err, 'Failed to update credit limit')),
+        onError: (err) =>
+          setError(getUserFacingErrorMessage(err, "Couldn't update credit limit. Try again")),
       }
     )
   }
@@ -112,8 +125,8 @@ export function ManageCreditsModal({
     if (!isValid) {
       setError(
         defaultLimit === null
-          ? 'Enter a whole number of credits, or leave blank for no limit.'
-          : 'Enter a whole number of credits, or leave blank to use the organization default.'
+          ? 'Enter a whole number of credits, or leave blank for no limit'
+          : 'Enter a whole number of credits, or leave blank to use the organization default'
       )
       return
     }
@@ -126,10 +139,13 @@ export function ManageCreditsModal({
         {member ? `Manage credits — ${member.name || member.email}` : 'Manage credits'}
       </ChipModalHeader>
       <ChipModalBody>
+        {loadFailed && (
+          <QueryLoadError query={usageLimit} fallback="Couldn't load this member's credits" />
+        )}
         <ChipModalField
           type='copy'
           title={creditsUsedTitle}
-          value={isLoading ? 'Loading…' : creditsUsed}
+          value={isLoading ? '' : creditsUsed}
           copyLabel='Copy credits used'
         />
         {/*
@@ -143,34 +159,32 @@ export function ManageCreditsModal({
         <ChipModalField
           type='input'
           inputMode='numeric'
-          title={
-            <span className='inline-flex items-center gap-1.5'>
-              Credit limit
-              <Info side='top'>{'Maximum credits per billing period. 1,000 credits = $5.'}</Info>
-            </span>
-          }
+          title='Credit limit'
           value={draft}
           onChange={(value) => {
-            hasEditedRef.current = true
+            setHasEdited(true)
             setDraft(value)
           }}
           placeholder={
             defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
           }
-          hint={
+          hint={[
+            `Most credits per billing period; ${CREDIT_RATE_LABEL}`,
             isOwner
-              ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit.'
+              ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit'
               : hasNoCapOverride
                 ? defaultLimit === null
                   ? undefined
-                  : 'No limit, even with the organization default.'
+                  : 'No limit, even with the organization default'
                 : currentSetting === null && defaultLabel
                   ? defaultLabel
                   : defaultLimit === null
-                    ? 'Leave blank for no limit.'
-                    : 'Leave blank to use the organization default.'
-          }
-          disabled={isLoading || isSaving}
+                    ? 'Leave blank for no limit'
+                    : 'Leave blank to use the organization default',
+          ]
+            .filter(Boolean)
+            .join('. ')}
+          disabled={!data || isSaving}
         />
         <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
@@ -186,7 +200,7 @@ export function ManageCreditsModal({
                       {
                         label: 'Reset to default',
                         onClick: () => saveSetting(null),
-                        disabled: isLoading || isSaving,
+                        disabled: !data || isSaving,
                       },
                     ]
                   : []),
@@ -196,7 +210,7 @@ export function ManageCreditsModal({
                       {
                         label: 'No limit',
                         onClick: () => saveSetting('unlimited'),
-                        disabled: isLoading || isSaving,
+                        disabled: !data || isSaving,
                       },
                     ]),
               ]
@@ -204,7 +218,7 @@ export function ManageCreditsModal({
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,
-          disabled: !isValid || !isDirty || isSaving || isLoading,
+          disabled: !isValid || !isDirty || isSaving || !data,
         }}
       />
     </ChipModal>

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
+import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getWorkspaceHostContextForViewer } from '@/lib/workspaces/host-context'
 import { CreditUsageView } from '@/app/workspace/[workspaceId]/settings/billing/credit-usage/credit-usage-view'
 import CreditUsageLoading from '@/app/workspace/[workspaceId]/settings/billing/credit-usage/loading'
@@ -21,6 +22,7 @@ export default async function CreditUsagePage({ params }: CreditUsagePageProps) 
   if (!session?.user) redirect('/login')
 
   const { workspaceId } = await params
+  if (!getDeploymentShape().billingEnabled) redirect(`/workspace/${workspaceId}/settings/general`)
   const hostContext = await getWorkspaceHostContextForViewer(workspaceId, session.user.id)
   if (
     !hostContext ||

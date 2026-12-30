@@ -1,7 +1,8 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChipSelect, cn, TagInput } from '@sim/emcn'
+import { CheckboxRow, ChipDropdown, TagInput } from '@sim/emcn'
+import { SettingsField } from '@/components/settings/settings-field'
 import {
   COMMAND_LINE_APP_IDS,
   isCommandLineAppId,
@@ -56,7 +57,7 @@ export function OAuthAppAllowlist({
 
   const update = (next: string[]) => {
     if (next.length === 0) {
-      setError('Allow at least one app. To block every app, set OAuth App Access to Unavailable.')
+      setError('Allow at least one app. To block every app, set OAuth App Access to Unavailable')
       return
     }
     setError(null)
@@ -78,7 +79,7 @@ export function OAuthAppAllowlist({
   const addOrigins = (inputs: string[]) => {
     const added = inputs.map(toOAuthAppOrigin).filter((origin) => origin !== null)
     if (added.length !== inputs.length) {
-      setError('Enter an HTTPS address, such as https://example.com.')
+      setError('Enter an HTTPS address, such as https://example.com')
       return false
     }
     update([...new Set([...(value ?? []), ...added])])
@@ -86,9 +87,9 @@ export function OAuthAppAllowlist({
   }
 
   return (
-    <div className='flex flex-col gap-[9px]'>
-      <div className='w-[240px]'>
-        <ChipSelect
+    <div className='flex flex-col gap-2'>
+      <div className='w-45'>
+        <ChipDropdown
           value={value === null ? 'any' : 'listed'}
           onChange={(mode) => {
             setError(null)
@@ -100,7 +101,6 @@ export function OAuthAppAllowlist({
           disabled={disabled}
           align='start'
           fullWidth
-          dropdownWidth='trigger'
         />
       </div>
       {value !== null && (
@@ -123,26 +123,24 @@ export function OAuthAppAllowlist({
             disabled={disabled}
             onChange={(allowed) => setCommandLineApps(value, allowed)}
           />
-          <label htmlFor={`${idPrefix}-origins`} className='text-small text-[var(--text-muted)]'>
-            Other apps by web address
-          </label>
-          <TagInput
-            id={`${idPrefix}-origins`}
-            items={origins.map((origin) => ({ value: origin, isValid: true }))}
-            disabled={disabled}
-            placeholder='https://example.com'
-            placeholderWithTags='Add address...'
-            triggerKeys={['Enter', ',']}
-            onAdd={(input) => addOrigins([input])}
-            onAddMany={addOrigins}
-            onRemove={(origin) => update(value.filter((entry) => entry !== origin))}
-            onInputChange={() => setError(null)}
-          />
-          {error && !disabled && (
-            <p role='alert' className='text-caption text-[var(--text-error)]'>
-              {error}
-            </p>
-          )}
+          <SettingsField
+            label='Other apps by web address'
+            htmlFor={`${idPrefix}-origins`}
+            error={error && !disabled ? error : undefined}
+          >
+            <TagInput
+              id={`${idPrefix}-origins`}
+              items={origins.map((origin) => ({ value: origin, isValid: true }))}
+              disabled={disabled}
+              placeholder='https://example.com'
+              placeholderWithTags='Add address…'
+              triggerKeys={['Enter', ',']}
+              onAdd={(input) => addOrigins([input])}
+              onAddMany={addOrigins}
+              onRemove={(origin) => update(value.filter((entry) => entry !== origin))}
+              onInputChange={() => setError(null)}
+            />
+          </SettingsField>
           {personalApiKeysAllowed && (
             <p className='text-caption text-[var(--text-muted)]'>
               Members can still connect other apps with a personal API key. To prevent this, set
@@ -176,22 +174,15 @@ function AppCheckbox({
   const { label, description } = OAUTH_APPS[app]
   const id = `${idPrefix}-${app}`
   return (
-    <label
-      htmlFor={id}
-      className={cn(
-        'flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 transition-colors hover-hover:bg-[var(--surface-active)]',
-        indented ? 'pl-8' : 'pl-2'
-      )}
+    <CheckboxRow
+      id={id}
+      className={indented ? 'pl-8' : undefined}
+      aria-labelledby={`${id}-label`}
+      aria-describedby={description ? `${id}-note` : undefined}
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={(next) => onCheckedChange(next === true)}
     >
-      <Checkbox
-        id={id}
-        className='mt-0.5'
-        aria-labelledby={`${id}-label`}
-        aria-describedby={description ? `${id}-note` : undefined}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={(next) => onCheckedChange(next === true)}
-      />
       <span className='flex min-w-0 flex-col'>
         <span id={`${id}-label`} className='text-sm'>
           {label}
@@ -202,7 +193,7 @@ function AppCheckbox({
           </span>
         )}
       </span>
-    </label>
+    </CheckboxRow>
   )
 }
 

@@ -494,13 +494,6 @@ export const S3Block: BlockConfig = {
       placeholder: '{"department": "finance", "source": "sim"}',
       condition: { field: 'operation', value: 'put_object' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a flat JSON object of S3 user-defined object metadata from the description. Keys are lowercase names without the x-amz-meta- prefix and every value is a string. Return ONLY the JSON object.',
-        placeholder: 'Describe the metadata to attach...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'storageClass',

@@ -406,17 +406,6 @@ export const GoogleDriveBlock: BlockConfig = {
       placeholder: 'Text content for the file',
       condition: { field: 'operation', value: 'create_file' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate file content based on the user's description.
-Create well-structured content appropriate for the file type.
-For text files, use clear formatting and organization.
-For HTML, include proper structure with appropriate tags.
-For CSV, use proper comma-separated formatting.
-
-Return ONLY the file content - no explanations, no markdown code blocks, no extra text.`,
-        placeholder: 'Describe the content you want to create...',
-      },
     },
     {
       id: 'mimeType',
@@ -518,18 +507,6 @@ Return ONLY the file content - no explanations, no markdown code blocks, no extr
       type: 'short-input',
       placeholder: 'Filter by part of the file name (e.g., report)',
       condition: { field: 'operation', value: 'list' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Extract a plain file-name search term from the user's description.
-The term is matched against file names only (name contains). Do not use Google Drive query syntax, operators, or quotes; use the Search Files operation for advanced queries.
-
-Examples:
-- "files named report" -> report
-- "the Q3 budget spreadsheet" -> Q3 budget
-
-Return ONLY the search term - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the file name you want to find...',
-      },
     },
     {
       id: 'pageSize',
@@ -747,15 +724,6 @@ Return ONLY the search term - no explanations, no quotes, no extra text.`,
       type: 'long-input',
       placeholder: 'New description for the file (optional)',
       condition: { field: 'operation', value: 'update' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, informative file description based on the user's input.
-The description should help users understand the file's purpose and contents.
-Keep it concise but comprehensive - typically 1-3 sentences.
-
-Return ONLY the description text - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe what this file is about...',
-      },
     },
     {
       id: 'starred',
@@ -937,15 +905,6 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
         value: 'share',
         and: { field: 'shareType', value: ['user', 'group'] },
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a professional, friendly sharing notification message based on the user's input.
-The message should clearly explain why the file is being shared and any relevant context.
-Keep it concise and appropriate for a business email - typically 2-4 sentences.
-
-Return ONLY the message text - no subject line, no greetings/signatures, no extra formatting.`,
-        placeholder: 'Describe why you are sharing this file...',
-      },
     },
     {
       id: 'shareExpirationTime',
@@ -957,17 +916,6 @@ Return ONLY the message text - no subject line, no greetings/signatures, no extr
         field: 'operation',
         value: 'share',
         and: { field: 'shareType', value: ['user', 'group'] },
-      },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: `Generate an RFC 3339 timestamp for when shared access should expire, based on the user's description. It must be in the future and no more than one year from now.
-Examples:
-- "in 30 days" -> a timestamp 30 days from now, e.g. 2025-02-14T00:00:00Z
-- "end of the year" -> 2025-12-31T23:59:59Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe when access should expire (e.g., "in 2 weeks")...',
       },
     },
     {
@@ -1206,26 +1154,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         "Drive query syntax (e.g., fullText contains 'budget' and mimeType = 'application/pdf')",
       condition: { field: 'operation', value: 'search' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Google Drive search query based on the user's description.
-Use Google Drive query syntax:
-- name contains 'term' - search by filename
-- fullText contains 'term' - search file contents
-- mimeType = 'type' - filter by file type (e.g., 'application/pdf', 'application/vnd.google-apps.document')
-- modifiedTime > 'YYYY-MM-DDTHH:MM:SS' - filter by date
-- 'email' in owners - filter by owner
-- trashed = false - exclude trashed files
-- starred = true - only starred files
-- 'folderId' in parents - files in a specific folder
-
-Combine with 'and' / 'or' / 'not'. Example:
-- "PDFs about budget modified this year" -> mimeType = 'application/pdf' and fullText contains 'budget' and modifiedTime > '2024-01-01T00:00:00'
-- "starred Google Docs" -> mimeType = 'application/vnd.google-apps.document' and starred = true
-
-Return ONLY the query string - no explanations, no quotes around the whole thing, no extra text.`,
-        placeholder: 'Describe the files you want to find...',
-      },
     },
     {
       id: 'searchPageSize',
@@ -1473,17 +1401,6 @@ Return ONLY the query string - no explanations, no quotes around the whole thing
       placeholder: 'Only comments modified after this time (e.g., 2025-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_comments' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: `Generate an RFC 3339 timestamp based on the user's description.
-Examples:
-- "last week" -> a timestamp 7 days before now, e.g. 2025-01-08T00:00:00Z
-- "since January 1st 2025" -> 2025-01-01T00:00:00Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the cutoff time (e.g., "last 7 days")...',
-      },
     },
     {
       id: 'includeDeleted',
@@ -1528,14 +1445,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'The text of your comment',
       condition: { field: 'operation', value: 'create_comment' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, professional comment for a Google Drive file based on the user's input.
-Keep it concise and actionable - typically 1-3 sentences.
-
-Return ONLY the comment text - no explanations, no quotes, no extra formatting.`,
-        placeholder: 'Describe the comment you want to leave...',
-      },
     },
     {
       id: 'anchor',
@@ -1616,14 +1525,6 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
       placeholder: 'The text of your reply',
       condition: { field: 'operation', value: 'reply_comment' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, professional reply to a Google Drive comment based on the user's input.
-Keep it concise and actionable - typically 1-3 sentences.
-
-Return ONLY the reply text - no explanations, no quotes, no extra formatting.`,
-        placeholder: 'Describe the reply you want to leave...',
-      },
     },
     {
       id: 'resolveCommentFileSelector',
@@ -1719,18 +1620,6 @@ Return ONLY the reply text - no explanations, no quotes, no extra formatting.`,
       placeholder: 'Optional: RFC 3339 time access ends (e.g., 2025-12-31T23:59:59Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'update_permission' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: `Generate an RFC 3339 timestamp based on the user's description.
-The time must be in the future and at most one year from now.
-Examples:
-- "in 30 days" -> a timestamp 30 days from now, e.g. 2025-02-14T00:00:00Z
-- "end of the year" -> 2025-12-31T23:59:59Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe when access should end (e.g., "in 30 days")...',
-      },
     },
     {
       id: 'updatePermissionRemoveExpiration',
@@ -1932,17 +1821,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         '[{"labelId": "LABEL_ID", "fieldModifications": [{"fieldId": "FIELD_ID", "setTextValues": ["value"]}]}]',
       condition: { field: 'operation', value: 'modify_labels' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt: `Generate a JSON array of Google Drive label modifications based on the user's description.
-Each item has "labelId", optional "removeLabel": true to remove the label, and optional "fieldModifications".
-Each field modification has "fieldId" and exactly one of: "setTextValues" (strings), "setSelectionValues" (choice IDs), "setIntegerValues" (numbers as strings), "setDateValues" (YYYY-MM-DD strings), "setUserValues" (emails), or "unsetValues": true.
-Use the label and field IDs the user provides; never invent IDs.
-
-Return ONLY the JSON array - no explanations, no markdown code blocks, no extra text.`,
-        placeholder: 'Describe the labels to apply or change...',
-      },
     },
     {
       id: 'drivesQuery',

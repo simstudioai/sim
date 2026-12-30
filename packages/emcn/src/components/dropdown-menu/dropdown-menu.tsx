@@ -22,14 +22,15 @@
 
 import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { POPOVER_ANIMATION_CLASSES, RowActions, rowActionsGroupClass } from '@sim/emcn'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { chipGeometryClass } from '#chip-chrome'
+import { focusRingClass, forcedColorsSelectedClass } from '#chip-chrome'
 import { MENU_STYLES } from '#menu-styles'
-import { Check, ChevronRight, Circle, Search } from '../../icons'
+import { OverlayPresence } from '../../hooks/use-overlay-presence'
+import { Check, ChevronRight, Circle, Minus, Search } from '../../icons'
 import { cn } from '../../lib/cn'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText, type OverflowTextProps } from '../overflow-text/overflow-text'
+import { POPOVER_ANIMATION_CLASSES } from '../popover/animation'
+import { RowActions, rowActionsGroupClass } from '../row-actions/row-actions'
 
 /**
  * Rows settle instantly, matching the sidebar (`[&_.group.cursor-pointer]:duration-0`
@@ -47,16 +48,32 @@ const MENU_ROW_TRANSITION_CLASS = 'transition-colors duration-0'
  *
  * Highlight is keyed off `focus:`, not `hover:`: Radix moves DOM focus to the row on
  * pointer-move, so one selector covers both the pointer and the arrow-key cursor.
- * Rows previously highlighted to `--surface-active` — the *selected* surface — so a
- * hovered row looked selected and a menu appeared to have two selections at once. The
+ * The highlight is never `--surface-active`, the *selected* surface, or a hovered row
+ * would look selected and a menu would show two selections at once. The
  * `group-*` variants are inert outside the `action` layout, which is the only place a
  * `group/dropdownitem` ancestor exists.
  */
 const MENU_ROW_HIGHLIGHT_CLASS =
-  'focus:bg-[var(--surface-hover)] group-focus-within/dropdownitem:bg-[var(--surface-hover)] group-hover/dropdownitem:bg-[var(--surface-hover)]'
+  'focus:bg-[var(--surface-hover)] group-focus-within/dropdownitem:bg-[var(--surface-hover)] group-hover/dropdownitem:bg-[var(--surface-hover)] forced-colors:focus:outline-2 forced-colors:focus:outline-solid forced-colors:focus:-outline-offset-2 forced-colors:focus:outline-[Highlight]'
 /** @see {@link MENU_ROW_HIGHLIGHT_CLASS} — the selected half of the same pair. */
-const MENU_ROW_SELECTED_CLASS =
-  'bg-[var(--surface-active)] focus:bg-[var(--surface-active)] group-focus-within/dropdownitem:bg-[var(--surface-active)] group-hover/dropdownitem:bg-[var(--surface-active)]'
+const MENU_ROW_SELECTED_CLASS = `bg-[var(--surface-active)] focus:bg-[var(--surface-active)] group-focus-within/dropdownitem:bg-[var(--surface-active)] group-hover/dropdownitem:bg-[var(--surface-active)] ${forcedColorsSelectedClass}`
+/**
+ * Rows clear their outline with `outline-none`, not `outline-hidden`: in forced colours
+ * `outline-hidden` draws a 2px box on every row, so the cursor row would not stand out.
+ * The cursor gets its own `Highlight` outline in {@link MENU_ROW_HIGHLIGHT_CLASS}, and a
+ * disabled row its `GrayText` ink.
+ */
+const MENU_ROW_FORCED_COLORS_CLASS = 'outline-none forced-colors:data-[disabled]:text-[GrayText]'
+
+/**
+ * A destructive row rests like any other and takes its color, text and icon
+ * together, only when highlighted: the platform's quiet destructive row. Applied
+ * after the highlight class so its fill wins.
+ */
+const MENU_ROW_INTENT_CLASS = {
+  destructive:
+    'focus:bg-error-tint focus:text-[var(--text-error)] focus:[&_svg]:text-[var(--text-error)] group-hover/dropdownitem:bg-error-tint group-hover/dropdownitem:text-[var(--text-error)] group-hover/dropdownitem:[&_svg]:text-[var(--text-error)]',
+} as const
 
 /**
  * Rows are a fixed height, so a label that wraps overflows its row and paints
@@ -122,10 +139,11 @@ function withOverflowLabel(children: React.ReactNode): React.ReactNode {
 const MENU_MAX_HEIGHT_CLASS = 'max-h-[min(420px,var(--radix-popper-available-height,420px))]'
 
 /**
- * Root and submenu surfaces share the platform's 12px floating corner, a 4px
- * gutter around the chip-radius rows, and the standard medium elevation.
+ * Root and submenu surfaces share the platform's 10px floating corner, a 4px
+ * gutter around the chip-radius rows, and the standard medium elevation. The open
+ * animation grows from the trigger (Radix's transform origin), not the menu's center.
  */
-const CONTENT_BASE_CLASSES = `z-[var(--z-popover)] ${MENU_MAX_HEIGHT_CLASS} min-w-[8rem] origin-[--radix-dropdown-menu-content-transform-origin] overflow-y-auto overflow-x-hidden overscroll-none ${MENU_STYLES.surface} ${MENU_STYLES.padding} max-md:min-w-0! max-md:max-w-[calc(100vw-1rem)]!`
+const CONTENT_BASE_CLASSES = `z-[var(--z-popover)] ${MENU_MAX_HEIGHT_CLASS} min-w-[8rem] origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-y-auto overflow-x-hidden overscroll-none ${MENU_STYLES.surface} ${MENU_STYLES.padding} max-md:min-w-0! max-md:max-w-[calc(100vw-1rem)]!`
 
 /**
  * Menu root. Inside a `ModalContent` (Radix modal dialog) the menu is forced
@@ -153,10 +171,9 @@ const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
-    inset?: boolean
     asChild?: boolean
   }
->(({ className, inset, children, asChild, onPointerLeave, ...props }, ref) => {
+>(({ className, children, asChild, onPointerLeave, ...props }, ref) => {
   const handlePointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
     onPointerLeave?.(event)
     if (event.defaultPrevented) return
@@ -188,14 +205,13 @@ const DropdownMenuSubTrigger = React.forwardRef<
         /* An open submenu keeps its trigger on the selected surface — including while
            the pointer is on it, so walking into the submenu doesn't drop the trigger
            back to the hover fill. */
-        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[14px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
-        inset && 'pl-7',
+        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:outline-[Highlight] forced-colors:data-[state=open]:outline-solid ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
         className
       )}
       {...props}
     >
       {withOverflowLabel(children)}
-      <ChevronRight className='ml-auto size-[14px] shrink-0' />
+      <ChevronRight className='ml-auto size-4 shrink-0' />
     </DropdownMenuPrimitive.SubTrigger>
   )
 })
@@ -208,7 +224,7 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.SubContent
       ref={ref}
-      className={cn(POPOVER_ANIMATION_CLASSES, CONTENT_BASE_CLASSES, 'max-w-[280px]', className)}
+      className={cn(POPOVER_ANIMATION_CLASSES, CONTENT_BASE_CLASSES, MENU_STYLES.width, className)}
       {...props}
       data-native-surface-overlay=''
     />
@@ -233,22 +249,42 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
    * `event.preventDefault()` to skip Radix's auto-focus.
    */
   onOpenAutoFocus?: (event: Event) => void
+  /**
+   * `menu` holds the platform's one menu width ({@link MENU_STYLES}`.width`), for an
+   * action or options menu; the default sizes to content up to 220px.
+   * @default 'auto'
+   */
+  width?: 'auto' | 'menu'
 }
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   DropdownMenuContentProps
->(({ className, sideOffset = 6, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(POPOVER_ANIMATION_CLASSES, CONTENT_BASE_CLASSES, 'max-w-[220px]', className)}
-      {...props}
-      data-native-surface-overlay=''
-    />
-  </DropdownMenuPrimitive.Portal>
-))
+>(
+  (
+    { className, sideOffset = 6, collisionPadding = 8, width = 'auto', children, ...props },
+    ref
+  ) => (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        className={cn(
+          POPOVER_ANIMATION_CLASSES,
+          CONTENT_BASE_CLASSES,
+          width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
+          className
+        )}
+        {...props}
+        data-native-surface-overlay=''
+      >
+        <OverlayPresence />
+        {children}
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>
+  )
+)
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 /**
@@ -262,53 +298,44 @@ DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
  * is how the `@`-mention list drifted to its own gap, radius, height and text size.
  * Compose this instead of restating the literals.
  */
-export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[14px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
-
-/** Large rows match the sidebar's chip geometry without changing menu behavior. */
-const dropdownMenuItemVariants = cva(dropdownMenuRowClass, {
-  variants: {
-    size: { default: '', lg: chipGeometryClass },
-  },
-  defaultVariants: { size: 'default' },
-})
+export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
 
 const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> &
-    VariantProps<typeof dropdownMenuItemVariants> & {
-      inset?: boolean
-      /**
-       * Renders the row as selected — the current route, the checked value, the row
-       * whose own menu is open. Selected is a state the row *holds*, so it keeps
-       * `--surface-active` through hover rather than dimming to the hover fill.
-       *
-       * Not for a pointer/keyboard cursor: that is the row highlight, which the row
-       * already paints on its own. A menu that marks its cursor row `active` puts two
-       * selections on screen.
-       */
-      active?: boolean
-      /**
-       * Optional inline action rendered on the right edge of the item — e.g. a
-       * "more" icon button. Reveals on hover/focus of the row, and the row stays
-       * highlighted while the cursor is over the action. ArrowRight moves from
-       * the row to its action; ArrowLeft returns to the row.
-       */
-      action?: React.ReactNode
-      /** Keeps the action visible while its portaled menu is open. */
-      actionOpen?: boolean
-      /** Idle indicator sharing the action slot on hover-capable devices. */
-      actionIndicator?: React.ReactNode
-    }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
+    /**
+     * Renders the row as selected — the current route, the checked value, the row
+     * whose own menu is open. Selected is a state the row *holds*, so it keeps
+     * `--surface-active` through hover rather than dimming to the hover fill.
+     *
+     * Not for a pointer/keyboard cursor: that is the row highlight, which the row
+     * already paints on its own. A menu that marks its cursor row `active` puts two
+     * selections on screen.
+     */
+    active?: boolean
+    /**
+     * Optional inline action rendered on the right edge of the item — e.g. a
+     * "more" icon button. Reveals on hover/focus of the row, and the row stays
+     * highlighted while the cursor is over the action. ArrowRight moves from
+     * the row to its action; ArrowLeft returns to the row.
+     */
+    action?: React.ReactNode
+    /** Keeps the action visible while its portaled menu is open. */
+    actionOpen?: boolean
+    /** Idle indicator sharing the action slot on hover-capable devices. */
+    actionIndicator?: React.ReactNode
+    /** `destructive` (Delete, Remove) rows recolor when highlighted. */
+    variant?: keyof typeof MENU_ROW_INTENT_CLASS
+  }
 >(
   (
     {
       className,
-      size,
-      inset,
       active,
       action,
       actionOpen,
       actionIndicator,
+      variant,
       asChild,
       children,
       ...props
@@ -317,9 +344,13 @@ const DropdownMenuItem = React.forwardRef<
   ) => {
     const actionRef = React.useRef<HTMLDivElement>(null)
     const content = asChild ? children : withOverflowLabel(children)
-    const stateClasses = active ? MENU_ROW_SELECTED_CLASS : MENU_ROW_HIGHLIGHT_CLASS
+    const stateClasses = cn(
+      active ? MENU_ROW_SELECTED_CLASS : MENU_ROW_HIGHLIGHT_CLASS,
+      !active && variant && MENU_ROW_INTENT_CLASS[variant]
+    )
     if (action) {
       return (
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- moves focus between the row and its action button as arrow keys bubble from them
         <div
           className={cn('group/dropdownitem relative', rowActionsGroupClass)}
           onKeyDown={(event) => {
@@ -353,7 +384,7 @@ const DropdownMenuItem = React.forwardRef<
           <DropdownMenuPrimitive.Item
             ref={ref}
             className={cn(
-              dropdownMenuItemVariants({ size }),
+              dropdownMenuRowClass,
               stateClasses,
               actionIndicator || actionOpen
                 ? 'pr-[28px]'
@@ -361,7 +392,6 @@ const DropdownMenuItem = React.forwardRef<
               actionIndicator
                 ? '[@media(any-pointer:coarse)]:pr-[52px] [@media(hover:none)]:pr-[52px]'
                 : '[@media(any-pointer:coarse)]:pr-[28px] [@media(hover:none)]:pr-[28px]',
-              inset && 'pl-7',
               className
             )}
             asChild={asChild}
@@ -383,7 +413,7 @@ const DropdownMenuItem = React.forwardRef<
     return (
       <DropdownMenuPrimitive.Item
         ref={ref}
-        className={cn(dropdownMenuItemVariants({ size }), stateClasses, inset && 'pl-7', className)}
+        className={cn(dropdownMenuRowClass, stateClasses, className)}
         asChild={asChild}
         {...props}
       >
@@ -416,7 +446,7 @@ const DropdownMenuItemAction = React.forwardRef<
       onPointerDown?.(e)
     }}
     className={cn(
-      'flex size-[18px] shrink-0 items-center justify-center rounded-sm outline-hidden [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:text-[var(--text-icon)]',
+      `flex size-4.5 shrink-0 items-center justify-center rounded-sm ${focusRingClass} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-[var(--text-icon)]`,
       className
     )}
     {...props}
@@ -431,15 +461,15 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-7 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
       className
     )}
     checked={checked}
     {...props}
   >
-    <span className='absolute left-2 flex size-[14px] items-center justify-center'>
+    <span className='absolute left-2 flex size-4 items-center justify-center'>
       <DropdownMenuPrimitive.ItemIndicator>
-        <Check className='size-[14px]' />
+        {checked === 'indeterminate' ? <Minus className='size-4' /> : <Check className='size-4' />}
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {withOverflowLabel(children)}
@@ -454,12 +484,12 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-7 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
       className
     )}
     {...props}
   >
-    <span className='absolute left-2 flex size-[14px] items-center justify-center'>
+    <span className='absolute left-2 flex size-4 items-center justify-center'>
       <DropdownMenuPrimitive.ItemIndicator>
         <Circle className='size-[6px] fill-current' />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -472,13 +502,11 @@ DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName
 /** Section heading on the menu row grid, one text step below its items. */
 const DropdownMenuLabel = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Label>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
-    inset?: boolean
-  }
->(({ className, inset, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label>
+>(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn(MENU_STYLES.heading, inset && 'pl-7', className)}
+    className={cn(MENU_STYLES.heading, className)}
     {...props}
   />
 ))
@@ -524,7 +552,7 @@ const DropdownMenuSearchInput = React.forwardRef<
    */
   return (
     <div className={MENU_STYLES.search}>
-      <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
+      <Search className='size-4 shrink-0 text-[var(--text-muted)]' />
       <input
         ref={setRefs}
         onKeyDown={(e) => {
@@ -539,9 +567,11 @@ const DropdownMenuSearchInput = React.forwardRef<
 })
 DropdownMenuSearchInput.displayName = 'DropdownMenuSearchInput'
 
+/** A row's shortcut hint, hidden from assistive tech so it isn't read as part of the row's name. */
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
   return (
     <span
+      aria-hidden
       className={cn(
         'ml-auto shrink-0 pl-3 text-caption text-[var(--text-muted)] tabular-nums',
         className

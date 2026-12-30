@@ -221,10 +221,14 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
         query: { workspaceId },
       })
     },
-    onSettled: (_data, _error, credentialId) =>
+    onSettled: (_data, error, credentialId) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.detail(credentialId) }),
+        // A deleted record's open detail page navigates away; refetching it now would 404 first.
+        queryClient.invalidateQueries({
+          queryKey: workspaceCredentialKeys.detail(credentialId),
+          refetchType: error ? 'active' : 'none',
+        }),
         queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: OAUTH_CREDENTIALS_KEY }),
         queryClient.invalidateQueries({ queryKey: environmentKeys.all }),
