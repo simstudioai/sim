@@ -74,7 +74,7 @@ const INACTIVE_LINK_CODES = new Set(['state_mismatch', 'state_not_found'])
 function messageForError(code: string | undefined): string {
   if (code && isAccessRestrictedRedirect(code)) return ACCESS_RESTRICTED_MESSAGE
   if (code && FRIENDLY[code]) return FRIENDLY[code]
-  return 'Something went wrong. Try again.'
+  return 'Something went wrong.'
 }
 
 export default async function OAuthErrorPage({ searchParams }: OAuthErrorPageProps) {

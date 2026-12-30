@@ -15,7 +15,7 @@ export default function DocumentError({ error, reset }: ErrorBoundaryProps) {
       title="Couldn't load document"
       loggerName='DocumentError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/knowledge/${id}`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/knowledge/${id}`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

@@ -202,9 +202,9 @@ describe('organization provider configuration UI', () => {
       requiredScopes: ['search:read'],
     }
     await render([], [github, gmail, slack])
-    await clickButton('Re-apply app configuration')
+    await clickButton('Refresh OAuth settings')
     expect(mocks.updateAsync).not.toHaveBeenCalled()
-    await clickButton('Re-apply')
+    await clickButton('Refresh')
     expect(mocks.updateAsync).toHaveBeenCalledExactlyOnceWith({
       organizationId: 'org-1',
       groupId: 'group-1',

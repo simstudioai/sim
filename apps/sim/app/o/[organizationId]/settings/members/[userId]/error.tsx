@@ -19,6 +19,7 @@ export default function OrganizationMemberError({ error, reset }: ErrorBoundaryP
       <ChipLink
         href={organizationRoutes(organizationId).settingsSection('members')}
         leftIcon={ArrowLeft}
+        size='md'
       >
         Back
       </ChipLink>

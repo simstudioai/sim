@@ -147,7 +147,13 @@ const chipVariants = cva(
 
 type ChipIcon = ComponentType<{ className?: string }>
 
-const CHIP_MOBILE_ICON_ONLY_CLASS = 'max-md:size-7.5 max-md:justify-center max-md:gap-0 max-md:px-0'
+/**
+ * The icon face `mobileIconOnly` turns on below the desktop breakpoint, and also inside a narrow
+ * toolbar: an ancestor marked `@container/toolbar` (the resource bar) that is under 32rem wide, such
+ * as a list shown in the chat's resource panel.
+ */
+const CHIP_MOBILE_ICON_ONLY_CLASS =
+  'max-md:size-7.5 max-md:justify-center max-md:gap-0 max-md:px-0 @max-lg/toolbar:size-7.5 @max-lg/toolbar:justify-center @max-lg/toolbar:gap-0 @max-lg/toolbar:px-0'
 
 /**
  * Variants a `Chip`/`ChipLink` may render. The `default` (bare) chip is implicit
@@ -177,7 +183,7 @@ interface ChipBaseProps extends Omit<VariantProps<typeof chipVariants>, 'variant
   rightIcon?: ChipIcon
   /** Custom content rendered after the label, such as a spinning loader. Takes precedence over `rightIcon`. */
   rightAdornment?: ReactNode
-  /** Below the desktop breakpoint, show a 30px icon face with a reserved 44px hit target. Requires a glyph and a visible or accessible label. */
+  /** Below the desktop breakpoint, or inside a `@container/toolbar` under 32rem, show a 30px icon face (a reserved 44px hit target on mobile). Requires a glyph and a visible or accessible label. */
   mobileIconOnly?: boolean
   /** Keeps the 30px face and label on mobile while reserving a 44px touch target. */
   mobileCompact?: boolean
@@ -216,7 +222,7 @@ function ChipContent({
     hasTrailing && 'flex-1',
     isInverse && 'text-current',
     hoverInk,
-    mobileIconOnly && 'max-md:sr-only'
+    mobileIconOnly && 'max-md:sr-only @max-lg/toolbar:sr-only'
   )
   const textLabel =
     typeof children === 'string' || typeof children === 'number' ? String(children) : null

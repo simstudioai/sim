@@ -15,7 +15,7 @@ export default function IntegrationError({ error, reset }: ErrorBoundaryProps) {
       title="Couldn't load integration"
       loggerName='IntegrationError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

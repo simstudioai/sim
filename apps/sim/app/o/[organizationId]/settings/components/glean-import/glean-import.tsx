@@ -418,7 +418,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       return <SettingsList empty="Importing from Glean isn't set up for your organization yet" />
     }
     if (screen === 'off') {
-      const off = `Importing from Glean is off${tabs ? ' — turn it on in Setup' : ' — an admin can turn it on'}`
+      const off = `Glean import is off. ${tabs ? 'Turn it on in Setup' : 'An admin can turn it on'}`
       return account ? (
         <SettingsSection label='Your import' actions={account}>
           <EmptyLine>{off}</EmptyLine>

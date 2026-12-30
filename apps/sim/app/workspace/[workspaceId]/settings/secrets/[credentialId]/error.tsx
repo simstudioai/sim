@@ -15,7 +15,7 @@ export default function SecretDetailError({ error, reset }: ErrorBoundaryProps) 
       title="Couldn't load secret"
       loggerName='SecretDetailError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/settings/secrets`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/settings/secrets`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

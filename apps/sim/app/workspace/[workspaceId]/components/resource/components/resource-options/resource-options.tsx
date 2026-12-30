@@ -170,9 +170,9 @@ export const ResourceOptions = memo(function ResourceOptions({
   return (
     <div
       inert={inert}
-      className='@container/options shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
+      className='@container/toolbar shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
     >
-      <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/options:flex-nowrap'>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/toolbar:flex-nowrap'>
         {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
             page's actions and an aside wrap to the rows below, so the field keeps its
             placeholder and the filters sit in one place on every page. */}
@@ -182,8 +182,8 @@ export const ResourceOptions = memo(function ResourceOptions({
         {hasChips && (
           <div
             className={cn(
-              'flex min-w-0 flex-wrap items-center gap-1 @4xl/options:flex-nowrap',
-              search && '@max-4xl/options:order-last @max-4xl/options:basis-full'
+              'flex min-w-0 flex-wrap items-center gap-1 @4xl/toolbar:flex-nowrap',
+              search && '@max-4xl/toolbar:order-last @max-4xl/toolbar:basis-full'
             )}
           >
             {filterTags?.map((tag) =>
@@ -208,8 +208,8 @@ export const ResourceOptions = memo(function ResourceOptions({
         {selection && (
           <div
             className={cn(
-              'flex min-w-0 items-center empty:hidden @4xl/options:shrink-0',
-              search && '@max-lg/options:order-last @max-lg/options:basis-full'
+              'flex min-w-0 items-center empty:hidden @4xl/toolbar:shrink-0',
+              search && '@max-lg/toolbar:order-last @max-lg/toolbar:basis-full'
             )}
           >
             {selection}
@@ -218,16 +218,16 @@ export const ResourceOptions = memo(function ResourceOptions({
         {/* `ml-auto` moves to the end group when present, so with a search only the trailing
             controls and actions are pushed to the far edge; without one Filter and Sort take it
             and the end group follows them. The last chip
-            outsets its padding so its label ends on the table's edge; on a phone the chips are
-            icons, so they stay in, centred over the rows' ⋯ column. */}
+            outsets its padding so its label ends on the table's edge; on a phone or a narrow bar the
+            chips are icons, so they stay in, centred over the rows' ⋯ column. */}
         {hasMenus && (
           <div
             className={cn(
-              'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:shrink-0 @4xl/options:flex-nowrap',
-              search && '@max-4xl/options:contents',
+              'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/toolbar:shrink-0 @4xl/toolbar:flex-nowrap',
+              search && '@max-4xl/toolbar:contents',
               search && !hasEnd && 'ml-auto',
               menusRight && 'grow',
-              !hasEnd && 'md:-mr-2'
+              !hasEnd && 'md:-mr-2 @max-lg/toolbar:mr-0'
             )}
           >
             {aside && (
@@ -235,10 +235,10 @@ export const ResourceOptions = memo(function ResourceOptions({
               // no blank row on a narrow bar.
               <div
                 className={cn(
-                  'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/options:flex-nowrap',
+                  'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/toolbar:flex-nowrap',
                   // On its own row its first chip's label lands on the search's edge.
                   search &&
-                    '@max-4xl/options:order-last @max-4xl/options:-ml-2 @max-4xl/options:basis-full'
+                    '@max-4xl/toolbar:order-last @max-4xl/toolbar:-ml-2 @max-4xl/toolbar:basis-full'
                 )}
               >
                 {aside}
@@ -248,8 +248,8 @@ export const ResourceOptions = memo(function ResourceOptions({
                 the bar on its edge rather than one gap in. */}
             <div
               className={cn(
-                'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/options:flex-nowrap',
-                search && '@max-4xl/options:contents',
+                'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/toolbar:flex-nowrap',
+                search && '@max-4xl/toolbar:contents',
                 menusRight && 'ml-auto'
               )}
             >
@@ -311,9 +311,9 @@ export const ResourceOptions = memo(function ResourceOptions({
         {hasEnd && (
           <div
             className={cn(
-              'flex shrink-0 items-center gap-1 md:-mr-2',
+              'flex shrink-0 items-center gap-1 md:-mr-2 @max-lg/toolbar:mr-0',
               !menusRight && 'ml-auto',
-              search && '@max-lg/options:basis-full @max-lg/options:justify-end'
+              search && '@max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
             )}
           >
             {trailing}

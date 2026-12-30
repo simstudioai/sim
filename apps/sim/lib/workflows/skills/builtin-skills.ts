@@ -21,7 +21,7 @@ export interface BuiltinSkill {
 
 const DEPLOY_WORKFLOW_CONTENT = `# Deploy Workflow
 
-How to take a finished workflow and make it usable by the outside world.
+Deploy a finished workflow so others can use it.
 
 ## What deploying actually means
 
@@ -78,7 +78,7 @@ Confirm the real status rather than assuming it's live just because a link exist
 
 const CONNECT_INTEGRATION_CONTENT = `# Connect an Integration
 
-How to connect a service and choose the right account credential.
+Connect a service and choose the right credential.
 
 ## First, figure out how the service authenticates
 
@@ -114,7 +114,7 @@ There's also a key used to call the user's own published workflows from outside.
 
 const RESEARCH_CONTENT = `# Research
 
-How to research well and come back with something genuinely useful.
+Research a topic and report clear findings.
 
 ## Pick the right kind of source
 
@@ -147,7 +147,7 @@ Pay attention to dates. For fast-moving things — pricing, APIs, model versions
 
 const CREATE_TABLE_CONTENT = `# Create a Table
 
-How to set up structured data so it's actually useful later, not just a dump.
+Design a table that stays useful as data grows.
 
 ## Design the columns first
 
@@ -193,25 +193,25 @@ export const BUILTIN_SKILLS: readonly BuiltinSkill[] = [
   {
     id: 'builtin-connect-integration',
     name: 'connect-integration',
-    description: 'How to connect a service and choose the right account credential',
+    description: 'Connect a service and choose the right credential',
     content: CONNECT_INTEGRATION_CONTENT,
   },
   {
     id: 'builtin-research',
     name: 'research',
-    description: 'How to research well and come back with something genuinely useful',
+    description: 'Research a topic and report clear findings',
     content: RESEARCH_CONTENT,
   },
   {
     id: 'builtin-create-table',
     name: 'create-table',
-    description: "How to set up structured data so it's actually useful later, not just a dump",
+    description: 'Design a table that stays useful as data grows',
     content: CREATE_TABLE_CONTENT,
   },
   {
     id: 'builtin-deploy-workflow',
     name: 'deploy-workflow',
-    description: 'How to take a finished workflow and make it usable by the outside world',
+    description: 'Deploy a finished workflow so others can use it',
     content: DEPLOY_WORKFLOW_CONTENT,
   },
 ] as const

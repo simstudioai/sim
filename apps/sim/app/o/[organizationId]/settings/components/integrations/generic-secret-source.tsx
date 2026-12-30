@@ -53,7 +53,7 @@ export function GenericSecretSourceModal({
       pending={update.isPending}
       error={
         update.error
-          ? getUserFacingErrorMessage(update.error, "Couldn't save generic secrets. Try again")
+          ? getUserFacingErrorMessage(update.error, "Couldn't save Generic secrets. Try again")
           : undefined
       }
       primaryAction={{

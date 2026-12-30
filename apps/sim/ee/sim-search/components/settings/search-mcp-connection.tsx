@@ -52,7 +52,7 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'claude',
     label: 'Claude',
     callbacks: ['https://claude.ai/api/mcp/auth_callback'],
-    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim. On Team or Enterprise, an owner adds the connector first',
+    hint: 'In Claude.ai or Claude Desktop, add a custom connector with this URL, then sign in to Sim. On Team or Enterprise, an owner adds the connector first',
   },
   {
     value: 'chatgpt',

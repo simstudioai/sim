@@ -111,7 +111,7 @@ export function TerminalContextMenu({
 
       <DropdownMenuItem onSelect={run(onNewTab)}>
         <Plus />
-        New tab
+        New terminal
         <DropdownMenuShortcut>{formatShortcut('T')}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={run(onCloseTerminal)}>

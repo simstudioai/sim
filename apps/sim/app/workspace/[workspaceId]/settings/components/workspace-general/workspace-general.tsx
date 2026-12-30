@@ -60,7 +60,7 @@ export function WorkspaceGeneral() {
         onOpenChange={setIsDeleteOpen}
         title={`Delete ${exitName}`}
         defaultAction='none'
-        text='All its workflows, tables, files, logs, and knowledge bases are permanently deleted. This cannot be undone'
+        text='All its workflows, tables, files, logs, and knowledge bases are deleted. This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: deleteWorkspace,
