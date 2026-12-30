@@ -527,7 +527,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       <ChipModalBody>
         {!isConnect && (
           <ChipModalDescription>
-            {`You continue to ${providerName} to sign in and approve access`}
+            {`You'll sign in to ${providerName} to approve access`}
           </ChipModalDescription>
         )}
 

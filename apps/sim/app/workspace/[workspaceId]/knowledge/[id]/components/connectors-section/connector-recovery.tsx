@@ -111,7 +111,7 @@ export function ConnectorRecovery({
           title='Member sync is disabled'
           detail={
             connector.lastMemberSyncError ??
-            'Members cannot search this source until its access settings are fixed'
+            "Members can't search this source until its access settings are fixed"
           }
         />
       )}

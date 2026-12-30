@@ -51,7 +51,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
         <ReviewSection
           title='Awaiting review'
           emptyLabel='No documents awaiting review'
-          dateLabel='Archives {date} without an answer'
+          dateLabel='Archives {date} if unanswered'
           workspaceId={workspaceId}
           query={awaiting}
           answers={['keep', 'remove']}

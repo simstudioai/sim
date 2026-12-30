@@ -114,7 +114,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
   const refetchTagUsage = tagUsageQuery.refetch
   const tagUsage = readableData(tagUsageQuery)
   const tagUsageError = tagUsageQuery.isError && (
-    <QueryLoadError query={tagUsageQuery} fallback="Couldn't load which documents use these tags" />
+    <QueryLoadError query={tagUsageQuery} fallback="Couldn't load tag usage" />
   )
 
   /** Undefined until usage has been read, so an unread or failed count never reads as none. */
@@ -198,7 +198,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
 
     try {
       if (!hasAvailableSlots(createTagForm.fieldType)) {
-        throw new Error(`No available slots for ${createTagForm.fieldType} type`)
+        throw new Error(`No ${createTagForm.fieldType} tag slots left`)
       }
 
       await createTagMutation.mutateAsync({

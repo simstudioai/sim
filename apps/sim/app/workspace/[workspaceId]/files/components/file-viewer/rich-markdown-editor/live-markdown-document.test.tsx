@@ -74,7 +74,7 @@ describe('a live document whose connection drops', () => {
     await settled(true)
     await act(async () => page.disconnect())
     expect(canWrite()).toBe(true)
-    expect(notice()).toContain('Your changes are kept and will be saved')
+    expect(notice()).toContain('Reconnecting. Your changes will be saved')
     await act(async () => page.reconnect())
     await vi.waitFor(async () => {
       await act(async () => {})

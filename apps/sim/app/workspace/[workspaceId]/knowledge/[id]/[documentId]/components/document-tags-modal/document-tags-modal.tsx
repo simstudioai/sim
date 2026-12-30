@@ -481,7 +481,7 @@ export function DocumentTagsModal({
 
         {creating && tagLimitReached && (
           <Badge variant='amber' dot className='max-w-full'>
-            Tag limit reached. You can only use existing tags
+            Tag limit reached. Use an existing tag
           </Badge>
         )}
 

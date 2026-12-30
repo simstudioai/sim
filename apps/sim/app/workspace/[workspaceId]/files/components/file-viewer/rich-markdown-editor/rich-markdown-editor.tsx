@@ -125,7 +125,7 @@ const STREAM_REPARSE_THROTTLE_MS = 120
 function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
   if (reason === 'formatting') {
     toast.warning('Pasted without automatic formatting', {
-      description: 'The formatted text would be too large for this editor',
+      description: 'Formatted text is too large for this editor',
     })
     return
   }
@@ -767,7 +767,7 @@ export function LoadedRichMarkdownEditor({
             fallback ? resolveImageFileFallback(fallback, result.file.url) : undefined
           )
           if (!inserted && !editor.isDestroyed) {
-            toast.info('The image was uploaded but not inserted')
+            toast.info('Image uploaded but not inserted')
           }
         } else {
           removeImageUpload(editor, anchor)
@@ -1419,7 +1419,7 @@ export function LoadedRichMarkdownEditor({
           role='status'
           className='flex items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'
         >
-          <p className='flex-1'>Edit this document as source because of its size or content</p>
+          <p className='flex-1'>Too large or complex for the rich editor</p>
           <Chip onClick={onEditSource}>Edit source</Chip>
         </div>
       )}
@@ -1460,7 +1460,7 @@ export function LoadedRichMarkdownEditor({
             input.value = ''
             if (images.length === 0) return
             if (range === null) {
-              toast.info('The insertion point moved; select the image again')
+              toast.info('Insertion point moved. Select the image again')
               return
             }
             void insertImagesRef.current(images, range)
