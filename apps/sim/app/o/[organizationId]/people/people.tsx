@@ -127,6 +127,10 @@ export function People({ organizationId }: PeopleProps) {
   const pickHref = (memberId: string) => serializePeopleView(routes.people, { focus: memberId })
   const profileHref = (memberId: string) =>
     `${routes.person(memberId)}${serializePeopleView({ focus: memberId })}`
+  /** The chart is capped, so anyone it doesn't hold opens their profile instead. */
+  const inChart = (memberId: string) => tree?.indexOf.has(memberId) === true
+  const personHref = (memberId: string) =>
+    inChart(memberId) ? pickHref(memberId) : profileHref(memberId)
   const clearSearch = () => void setView({ search: null })
   const close = () => {
     setPutAway(true)
@@ -287,11 +291,7 @@ export function People({ organizationId }: PeopleProps) {
                   <PersonRow
                     key={person.memberId}
                     person={person}
-                    href={
-                      tree?.indexOf.has(person.memberId)
-                        ? pickHref(person.memberId)
-                        : profileHref(person.memberId)
-                    }
+                    href={personHref(person.memberId)}
                   />
                 ))}
               </ul>
@@ -320,8 +320,9 @@ export function People({ organizationId }: PeopleProps) {
                 ref={card}
                 organizationId={organizationId}
                 person={people[focusIndex]}
-                pickHref={pickHref}
+                personHref={personHref}
                 onPick={pick}
+                inChart={inChart}
                 profileHref={profileHref}
                 onClose={close}
               />
