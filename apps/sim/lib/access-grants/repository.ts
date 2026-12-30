@@ -590,7 +590,7 @@ export async function insertAccessGrantRecord(
       ? new OrchestrationError('conflict', REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE)
       : new OrchestrationError(
           'validation',
-          `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
+          `Organizations can have up to ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants. Add people to an existing grant instead`
         )
   }
   if (write.personalUserId && write.directoryGroupId) throw personalDirectoryGroupError()
@@ -711,7 +711,7 @@ export async function insertAccessGrantMembers(
   if (personalUserId && people.some((person) => person.userId !== personalUserId))
     throw new OrchestrationError(
       'validation',
-      'A personal grant names only the person it was made for; use a shared grant for others'
+      'A personal grant covers only the person it was made for. Use a shared grant for others'
     )
   await requireOrganizationMembers(
     tx,
@@ -920,7 +920,7 @@ async function touchAccessGrants(
 function personalDirectoryGroupError(): OrchestrationError {
   return new OrchestrationError(
     'validation',
-    'A personal grant names only the person it was made for; use a shared grant for a directory group'
+    'A personal grant covers only the person it was made for. Use a shared grant for a directory group'
   )
 }
 

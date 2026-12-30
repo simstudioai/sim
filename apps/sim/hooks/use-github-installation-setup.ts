@@ -139,7 +139,7 @@ export function useGitHubInstallationSetup({
       if (manual && attempt.tab.closed) {
         const tab = window.open('about:blank', '_blank', 'width=600,height=700')
         if (!tab) {
-          setError('Allow pop-ups for this site to continue GitHub setup, then try again')
+          setError('Allow pop-ups for Sim, then try again')
           return
         }
         tab.opener = null
@@ -207,7 +207,7 @@ export function useGitHubInstallationSetup({
       }
       const tab = window.open('about:blank', '_blank', 'width=600,height=700')
       if (!tab) {
-        setError('Allow pop-ups for this site to connect GitHub, then try again')
+        setError('Allow pop-ups for Sim, then try again')
         return
       }
       tab.opener = null

@@ -448,7 +448,7 @@ export const deleteWorkspaceFileVersion = defineAuthorizedWorkspaceFileUseCase({
     if (target.isCurrent) {
       throw new OrchestrationError(
         'conflict',
-        `Version ${target.version} is the current version and cannot be deleted; revert to another version first`
+        `Version ${target.version} is current. Revert to another version before deleting it`
       )
     }
     const deletion = await deleteStoredWorkspaceFileVersion(

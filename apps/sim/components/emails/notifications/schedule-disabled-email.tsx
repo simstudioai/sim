@@ -40,8 +40,8 @@ export function ScheduleDisabledEmail({
     <EmailLayout preview={previewText} recipientName={recipientName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>
         Sim turned off the schedule for{' '}
-        {resourceName ? <EmailStrong>{resourceName}</EmailStrong> : resourceLabel}. It will not run
-        again until you fix the problem and turn it back on.
+        {resourceName ? <EmailStrong>{resourceName}</EmailStrong> : resourceLabel}. It won&apos;t
+        run again until you fix the problem and turn it back on.
       </Text>
       <Text style={baseStyles.paragraph}>Reason: {reasonCopy}</Text>
       {manageLink ? <EmailButton href={manageLink}>Open workflow</EmailButton> : null}

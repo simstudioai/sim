@@ -39,7 +39,7 @@ export async function connectDesktopSource(
         reject(
           new Error(
             result?.error === 'cancelled' || result?.error === 'superseded'
-              ? 'Connection canceled. You can try again'
+              ? 'Connection canceled'
               : result?.error === 'signin_required'
                 ? 'Sign in to Sim in your browser, then try connecting again'
                 : "Connection didn't complete. Try connecting again"
@@ -48,7 +48,7 @@ export async function connectDesktopSource(
     }
     const abort = () => {
       void bridge.cancelSourceConnect?.(requestId).catch(() => undefined)
-      finish(undefined, new Error('Connection canceled. You can try again'))
+      finish(undefined, new Error('Connection canceled'))
     }
     const unsubscribe = bridge.onOAuthConnectComplete((result) => {
       if (result.sourceRequestId === requestId) finish(result)

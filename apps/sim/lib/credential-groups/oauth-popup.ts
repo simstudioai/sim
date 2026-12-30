@@ -56,7 +56,7 @@ export async function connectCredentialGroupInPopup(
       else resolve()
     }
     const abort = () => {
-      finish(new Error('Connection canceled. You can try again'))
+      finish(new Error('Connection canceled'))
       popup.close()
     }
     const timer = setTimeout(() => {

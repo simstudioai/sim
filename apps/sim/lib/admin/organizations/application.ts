@@ -114,7 +114,7 @@ export const createAdminOrganization = defineAdminUseCase(
         if (existingMembership) {
           throw new OrchestrationError(
             'validation',
-            'User is already a member of another organization. Users can only belong to one organization at a time.'
+            'User is already a member of another organization'
           )
         }
         return createOrganizationWithOwnerTx(tx, { ownerUserId: ownerId, name, slug })

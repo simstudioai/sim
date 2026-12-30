@@ -96,7 +96,7 @@ export const editWorkspaceFileContent = defineAuthorizedWorkspaceFileUseCase({
       reclaimOnFailure: true,
     })
     if (!acquired) {
-      throw new OrchestrationError('locked', 'File is busy, please retry')
+      throw new OrchestrationError('locked', 'File is busy. Try again')
     }
 
     try {

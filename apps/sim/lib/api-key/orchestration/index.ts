@@ -161,7 +161,7 @@ export async function performCreatePersonalApiKey(
       return {
         success: false,
         errorCode: 'conflict',
-        error: `A personal API key named "${params.name}" already exists. Please choose a different name.`,
+        error: `A personal API key named "${params.name}" already exists`,
       }
     }
 

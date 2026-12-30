@@ -73,7 +73,7 @@ export function useComposerSubmission({ scope, mode }: UseComposerSubmissionProp
         .then((commit) => {
           if (active.current !== result || !commit) return
           if (!unchanged()) {
-            toast.info('Your draft changed while the page was read; send again')
+            toast.info('Draft changed. Send again')
             return
           }
           if (commit() !== false) clear()

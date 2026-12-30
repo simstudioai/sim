@@ -29,7 +29,7 @@ export async function createTableExportResource(params: {
       payload
     ))
   ) {
-    throw new OrchestrationError('conflict', 'Failed to start export')
+    throw new OrchestrationError('conflict', "Couldn't start export")
   }
   const runnerPayload: TableExportPayload = {
     jobId: exportId,

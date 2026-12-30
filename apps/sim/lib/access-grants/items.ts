@@ -82,7 +82,7 @@ export function expandAccessGrantItems(
     )
       refuseItem(
         entry.key,
-        `${entry.label} is for automated runs, which never use a person’s grant; give it with a workspace grant`
+        `${entry.label} is for automated runs, which don't use personal grants. Use a workspace grant`
       )
     expanded.set(entry.key, entry)
   }

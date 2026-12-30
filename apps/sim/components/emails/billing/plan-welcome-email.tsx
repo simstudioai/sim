@@ -51,7 +51,7 @@ export function PlanWelcomeEmail({
           Your {planName} plan is active.{' '}
           {trialRefusal &&
             `${TRIAL_REFUSAL_REASONS[trialRefusal]}, so your card is charged for ${planName} now instead. `}
-          You can manage it in Settings → Subscription.
+          Manage it in Settings → Subscription.
         </Text>
       )}
       <EmailButton href={cta}>Open Sim</EmailButton>

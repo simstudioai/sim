@@ -558,7 +558,7 @@ async function pollForTerminalExecution(params: {
     await queryClient.invalidateQueries({ queryKey: logKeys.lists(), refetchType: 'active' })
     if (detail?.status === 'cancelled') return
     if (detail?.status === 'completed' || detail?.status === 'failed') {
-      throw new Error(`Run ${detail.status} before it could be stopped`)
+      throw new Error(`Run already ${detail.status}`)
     }
     if (attempt < CANCELLATION_POLL_ATTEMPTS - 1) {
       await sleep(CANCELLATION_POLL_INTERVAL_MS)
@@ -570,7 +570,7 @@ async function pollForTerminalExecution(params: {
       `Couldn't confirm stop: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
     )
   }
-  throw new Error('Stop requested, but the run may still be running')
+  throw new Error('Stop requested. The run may still be running')
 }
 
 export function prefetchLogDetail(queryClient: QueryClient, logId: string, workspaceId: string) {

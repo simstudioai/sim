@@ -42,8 +42,8 @@ export function UnusedDocumentsEmail({
     >
       <Text style={baseStyles.paragraph}>
         {formatCount(total)} uploaded {noun} not been used in {unusedDays} days in{' '}
-        <EmailStrong>{workspaceName}</EmailStrong>. Keep the ones you still need. Each one without
-        an answer is archived on the date shown, and can be restored from the review page.
+        <EmailStrong>{workspaceName}</EmailStrong>. Keep the ones you still need. Any left without
+        an answer are archived on the date shown and can be restored from the review page.
       </Text>
       {documents.map((row) => (
         <Text key={`${row.knowledgeBaseName}-${row.filename}`} style={SECONDARY_TEXT}>

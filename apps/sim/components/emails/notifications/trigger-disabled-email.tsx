@@ -38,7 +38,7 @@ export function TriggerDisabledEmail({
       <Text style={baseStyles.paragraph}>
         Sim turned off the trigger for{' '}
         {workflowName ? <EmailStrong>{workflowName}</EmailStrong> : workflowLabel}. The workflow
-        will not run for new events until you fix the problem and turn the trigger back on.
+        won&apos;t run for new events until you fix the problem and turn the trigger back on.
       </Text>
       <Text style={baseStyles.paragraph}>Reason: {reasonCopy}</Text>
       {manageLink ? <EmailButton href={manageLink}>Open workflow</EmailButton> : null}

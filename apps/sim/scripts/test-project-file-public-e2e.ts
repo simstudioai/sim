@@ -317,7 +317,7 @@ try {
         const unavailable = await request(contentPath)
         assert.equal(
           json(unavailable, 409).error,
-          'This document is still being prepared. Please try again shortly.'
+          'This document is still processing. Try again shortly.'
         )
         const format = await getE2BDocFormat('output.pptx')
         assert.ok(format)
