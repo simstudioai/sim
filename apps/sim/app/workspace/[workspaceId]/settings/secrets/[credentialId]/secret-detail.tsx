@@ -85,7 +85,6 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
   const form = useCredentialDetailForm({
     credential,
     isAdmin: isWorkspaceSecretAdmin,
-    backHref: secretsHref,
     section: valueField,
   })
 

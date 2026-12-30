@@ -170,7 +170,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
                     </StatusText>
                   </TableCell>
                   <TableCell className='text-right align-top tabular-nums'>
-                    {testCase.result ? formatDuration(testCase.result.durationMs) : '—'}
+                    {testCase.result && formatDuration(testCase.result.durationMs)}
                   </TableCell>
                 </TableRow>
               ))}

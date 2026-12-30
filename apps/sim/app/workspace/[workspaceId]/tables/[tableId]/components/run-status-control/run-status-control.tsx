@@ -16,8 +16,8 @@ interface RunStatusControlProps {
 }
 
 /**
- * Run-status + Stop-all control rendered in the page header's leading actions
- * row when any workflow runs are active. Matches the in-cell running indicator
+ * Run-status + Stop-all control rendered in the control bar's trailing slot
+ * when any workflow runs are active. Matches the in-cell running indicator
  * (spinner + muted text) for consistency.
  */
 export const RunStatusControl = memo(function RunStatusControl({

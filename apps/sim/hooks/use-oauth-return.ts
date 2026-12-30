@@ -548,7 +548,7 @@ export function useDesktopOAuthConnectListener() {
       const chatAttempt = resolveDesktopOAuthChatAttempt(result, result.ok ? 'connected' : 'failed')
 
       if (!result.ok) {
-        toast.error("Couldn't finish connecting the account")
+        toast.error("Couldn't finish connecting account")
         return
       }
       if (chatAttempt) dispatchCredentialUpdate(chatAttempt)

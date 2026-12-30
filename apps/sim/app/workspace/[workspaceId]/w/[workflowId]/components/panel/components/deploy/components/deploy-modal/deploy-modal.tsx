@@ -19,6 +19,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { DeploymentOperationSummary } from '@/lib/api/contracts/deployments'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { getInputFormatExample as getInputFormatExampleUtil } from '@/lib/workflows/operations/deployment-utils'
@@ -371,8 +372,7 @@ export function DeployModal({
       if (deployActionIdRef.current !== actionId) return
       if (!isWorkflowStillActive(workflowId)) return
       logger.error('Error deploying workflow:', { error })
-      const errorMessage = toError(error).message || "Couldn't deploy workflow"
-      setDeployError(errorMessage)
+      setDeployError(getUserFacingErrorMessage(error, "Couldn't deploy workflow"))
     } finally {
       releaseDeployAction(workflowId)
       if (deployActionIdRef.current === actionId) {
@@ -397,7 +397,7 @@ export function DeployModal({
     } catch (error) {
       if (!isWorkflowStillActive(workflowId)) return
       logger.error('Error promoting version:', { error })
-      setDeployError(toError(error).message || `Couldn't promote v${version} to live`)
+      setDeployError(getUserFacingErrorMessage(error, `Couldn't promote v${version} to live`))
     } finally {
       activateVersionInFlightRef.current = false
       setIsActivatingVersion(false)
@@ -479,8 +479,7 @@ export function DeployModal({
       if (deployActionIdRef.current !== actionId) return
       if (!isWorkflowStillActive(workflowId)) return
       logger.error('Error redeploying workflow:', { error })
-      const errorMessage = toError(error).message || "Couldn't redeploy workflow"
-      setDeployError(errorMessage)
+      setDeployError(getUserFacingErrorMessage(error, "Couldn't redeploy workflow"))
     } finally {
       releaseDeployAction(workflowId)
       if (deployActionIdRef.current === actionId) {
@@ -864,8 +863,9 @@ function GeneralFooter({
     deployReadiness.isBlocked && !deployReadiness.isSyncing && !isSubmitting && !isUndeploying
       ? deployReadiness.tooltip
       : null
+  // `empty:hidden`: an empty status would still take the row's gap, pushing Undeploy off the edge.
   const status = (
-    <div className='flex min-w-0 flex-col gap-1'>
+    <div className='flex min-w-0 flex-col gap-1 empty:hidden'>
       <StatusBadge
         isDeployed={Boolean(isDeployed)}
         attemptStatus={attemptStatus}

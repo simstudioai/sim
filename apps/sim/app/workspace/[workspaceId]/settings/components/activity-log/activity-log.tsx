@@ -107,8 +107,6 @@ export interface ActivityLogProps {
   entries: ActivityLogEntry[]
   /** Rendered when there are no entries. */
   emptyState?: ReactNode
-  /** Rendered after the rows (e.g. a "Load more" control). */
-  footer?: ReactNode
 }
 
 /**
@@ -119,14 +117,13 @@ export interface ActivityLogProps {
  * their rows to {@link ActivityLogEntry}. Like an `activityListClass` list, it bleeds its rows'
  * own 8px, so their text lands on the column or card edge it sits in.
  */
-export function ActivityLog({ entries, emptyState, footer }: ActivityLogProps) {
+export function ActivityLog({ entries, emptyState }: ActivityLogProps) {
   if (entries.length === 0) return <>{emptyState}</>
   return (
     <div data-activity-log='' className={activityListClass}>
       {entries.map((entry) => (
         <ActivityLogRow key={entry.id} entry={entry} />
       ))}
-      {footer && <div className='mt-0.5'>{footer}</div>}
     </div>
   )
 }

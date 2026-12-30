@@ -1,13 +1,11 @@
 'use client'
 
-import { type MouseEvent, useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { filterUndefined } from '@sim/utils/object'
-import { useRouter } from 'next/navigation'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useUpdateWorkspaceCredential, type WorkspaceCredential } from '@/hooks/queries/credentials'
-import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 const logger = createLogger('CredentialDetailForm')
 
@@ -37,8 +35,6 @@ interface UseCredentialDetailFormParams {
   workspaceId?: string
   credential: WorkspaceCredential | null
   isAdmin: boolean
-  /** Where the back link / discard navigates to. */
-  backHref: string
   /**
    * An additional editable section on the page, folded into one dirty state, one
    * save, and one unsaved-changes guard.
@@ -57,7 +53,6 @@ export function useCredentialDetailForm({
   workspaceId,
   credential,
   isAdmin,
-  backHref,
   section,
 }: UseCredentialDetailFormParams) {
   const updateCredential = useUpdateWorkspaceCredential(workspaceId)
@@ -131,27 +126,17 @@ export function useCredentialDetailForm({
 
   const isSectionDirty = section?.isDirty ?? false
   const isDirty = isMetadataDirty || isSectionDirty
-  const router = useRouter()
   const discard = useCallback(() => {
     if (isSaving) return
     setDraft(null)
     section?.discard()
   }, [isSaving, section])
 
-  const guard = useSettingsUnsavedGuard({
+  useSettingsUnsavedGuard({
     isDirty,
     navigationBlocked: isSaving,
     onDiscard: discard,
   })
-  const handleBackClick = useCallback(
-    (event: MouseEvent<HTMLAnchorElement>) => {
-      const { isDirty, navigationBlocked } = useSettingsDirtyStore.getState()
-      if (!isDirty && !navigationBlocked) return
-      event.preventDefault()
-      guard.guardBack(() => router.push(backHref))
-    },
-    [guard.guardBack, router, backHref]
-  )
 
   const save = useCallback(async () => {
     if (!credential || isSaving) return
@@ -213,6 +198,5 @@ export function useCredentialDetailForm({
     save,
     discard,
     isSaving,
-    handleBackClick,
   }
 }

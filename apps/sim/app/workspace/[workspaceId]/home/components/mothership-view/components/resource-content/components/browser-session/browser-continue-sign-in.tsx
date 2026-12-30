@@ -75,22 +75,22 @@ function pendingMessage(
 ): string {
   if (importing) return `Checking ${browserLabel} for your ${site} sign-in…`
   if (outcome?.error === 'keychain-unavailable') {
-    return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks.`
+    return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks`
   }
   if (outcome?.error === 'unknown') {
-    return `Couldn't bring sign-in back from ${browserLabel}. Try again.`
+    return `Couldn't bring sign-in back from ${browserLabel}. Try again`
   }
   if (outcome?.error === 'nothing-imported') {
-    return `No working ${site} sign-in found in ${browserLabel}.`
+    return `${browserLabel} has no working ${site} sign-in`
   }
   if (outcome?.error) return importErrorMessage(outcome.error)
   if (outcome?.cookiesImported === 0) {
-    return `No ${site} sign-in found in ${browserLabel} yet. Finish signing in there (choose “Stay signed in” if offered), then try again.`
+    return `${browserLabel} has no ${site} sign-in yet. Finish signing in there (choose “Stay signed in” if offered), then try again`
   }
   if (broughtBack) {
-    return `Brought back ${site} from ${browserLabel}. Still signed out? Finish signing in there, then bring it back again.`
+    return `Brought back ${site} from ${browserLabel}. Still signed out? Finish signing in there, then bring it back again`
   }
-  return `Finish signing in to ${site} in ${browserLabel}, then bring your sign-in back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow.`
+  return `Finish signing in to ${site} in ${browserLabel}, then bring your sign-in back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow`
 }
 
 /** After a failed or empty bring-back the next one is a retry. */

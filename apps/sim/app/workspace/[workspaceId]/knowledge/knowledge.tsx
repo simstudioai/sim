@@ -377,6 +377,11 @@ function KnowledgeContent() {
   const [activeKnowledgeBase, setActiveKnowledgeBase] = useState<KnowledgeBaseData | null>(null)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
+  const [bulkDeleteTarget, setBulkDeleteTarget] = useState<{
+    knowledgeBaseIds: string[]
+    folderIds: string[]
+  }>({ knowledgeBaseIds: [], folderIds: [] })
   const [isTagsModalOpen, setIsTagsModalOpen] = useState(false)
 
   const [activeFolder, setActiveFolder] = useState<WorkflowFolder | null>(null)
@@ -793,17 +798,18 @@ function KnowledgeContent() {
     ) &&
     selectedFolderIds.every(canDeleteFolder)
 
-  const bulkDeleteCount = selectedKnowledgeBaseIds.length + selectedFolderIds.length
+  const bulkDeleteCount =
+    bulkDeleteTarget.knowledgeBaseIds.length + bulkDeleteTarget.folderIds.length
   const bulkDeleteFirstName =
-    selectedKnowledgeBaseIds.length > 0
-      ? knowledgeBases.find((kb) => kb.id === selectedKnowledgeBaseIds[0])?.name
-      : folders.find((folder) => folder.id === selectedFolderIds[0])?.name
+    bulkDeleteTarget.knowledgeBaseIds.length > 0
+      ? knowledgeBases.find((kb) => kb.id === bulkDeleteTarget.knowledgeBaseIds[0])?.name
+      : folders.find((folder) => folder.id === bulkDeleteTarget.folderIds[0])?.name
   const bulkDeleteTitle = deleteTitle(
     bulkDeleteCount,
     bulkDeleteFirstName ?? 'item',
-    selectedFolderIds.length === 0
+    bulkDeleteTarget.folderIds.length === 0
       ? 'knowledge bases'
-      : selectedKnowledgeBaseIds.length === 0
+      : bulkDeleteTarget.knowledgeBaseIds.length === 0
         ? 'folders'
         : 'items'
   )
@@ -1127,19 +1133,20 @@ function KnowledgeContent() {
       })
       return
     }
+    setBulkDeleteTarget({
+      knowledgeBaseIds: selectedKnowledgeBaseIds,
+      folderIds: selectedFolderIds,
+    })
     setIsBulkDeleteModalOpen(true)
   }, [selectedKnowledgeBaseIds, selectedFolderIds, exceedsBatchCap, canDeleteSelection])
 
   const confirmBulkDelete = useCallback(async () => {
     if (!canDeleteSelection) return
-    const result = await bulkDeleteKnowledgeBases.mutateAsync({
-      knowledgeBaseIds: selectedKnowledgeBaseIds,
-      folderIds: selectedFolderIds,
-    })
+    const result = await bulkDeleteKnowledgeBases.mutateAsync(bulkDeleteTarget)
     clearSelection()
     reportBulkOutcome(result, 'delete')
     // mutation objects are unstable; mutateAsync is stable in v5
-  }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, canDeleteSelection])
+  }, [bulkDeleteTarget, clearSelection, canDeleteSelection])
 
   /**
    * Destinations for the selection's move menu. Every selected folder — and everything beneath
@@ -1584,8 +1591,8 @@ function KnowledgeContent() {
         onOpenChange={setIsBulkDeleteModalOpen}
         title={bulkDeleteTitle}
         text={
-          selectedFolderIds.length > 0
-            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder' : 'folders'} is deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+          bulkDeleteTarget.folderIds.length > 0
+            ? `Everything inside the selected ${bulkDeleteTarget.folderIds.length === 1 ? 'folder' : 'folders'} is deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
             : `${bulkDeleteCount === 1 ? 'Its' : 'Their'} documents are deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
         }
         confirm={{
