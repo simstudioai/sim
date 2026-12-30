@@ -62,13 +62,13 @@ export function ErrorShell({
 }
 
 interface NotFoundStateProps {
-  /** Where Back to Sim leads. */
+  /** Where Go to Home leads: the workspace or organization home. */
   homeHref: string
 }
 
 /**
  * The shell 404 for a `not-found.tsx`: Back when there is history to go back
- * to, and Back to Sim to `homeHref`.
+ * to, and Go to Home to `homeHref`.
  */
 export function NotFoundState({ homeHref }: NotFoundStateProps) {
   const canGoBack = useCanGoBack()
@@ -85,7 +85,7 @@ export function NotFoundState({ homeHref }: NotFoundStateProps) {
         </Chip>
       )}
       <ChipLink href={homeHref} variant='primary'>
-        Back to Sim
+        Go to Home
       </ChipLink>
     </ErrorShell>
   )

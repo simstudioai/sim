@@ -557,7 +557,7 @@
   line-height: 16px;
 }
 .root .actions {
-  @apply flex flex-wrap items-center;
+  @apply flex flex-col items-stretch;
   gap: 8px;
 }
 .root .resourceRow {

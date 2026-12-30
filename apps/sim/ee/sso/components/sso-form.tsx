@@ -267,7 +267,6 @@ function SSOFormContent({
       >
         <AuthButton
           variant='primary'
-          fullWidth
           loading={isLoading}
           loadingLabel='Opening your browser…'
           onClick={() => void startSso(submittedEmail)}
