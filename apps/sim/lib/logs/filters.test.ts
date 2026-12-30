@@ -11,7 +11,7 @@ import { buildFilterConditions } from '@/lib/logs/filters'
  * `folder.name` and `workflow.name` distinguishable here at all.
  */
 function likeClauseParams(params: Parameters<typeof buildFilterConditions>[0]): unknown[][] {
-  const condition = buildFilterConditions(params, { useSimpleLevelFilter: true })
+  const condition = buildFilterConditions(params)
   return flattenMockConditions(condition)
     .map((node) => (node as { toSQL?: () => { sql: string; params: unknown[] } }).toSQL?.())
     .filter((fragment): fragment is { sql: string; params: unknown[] } =>

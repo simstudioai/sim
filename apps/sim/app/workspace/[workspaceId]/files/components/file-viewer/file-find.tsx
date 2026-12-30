@@ -5,40 +5,12 @@ import { Chip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import type { CodeEditorHandle } from '@/components/code-editor/code-editor'
 import {
-  type DocumentFindText,
   FindBar,
   type FindBarProps,
   type FindController,
   useFindShortcut,
-  useTextFind,
 } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { FileControls } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
-
-/** A paged document's text (a PDF's text layers, a Word document's pages), page by page. */
-const DOCUMENT_TEXT: DocumentFindText = {
-  root: '[data-page]',
-  excluded: '[aria-hidden="true"], canvas, style, script, .annotationLayer',
-  block: 'p, h1, h2, h3, h4, h5, h6, pre, li, td, th, [data-page]',
-  boundary: 'img, svg',
-  highlight: 'document-find',
-}
-
-/**
- * Paints a document's matches. Background only: a PDF's text layer is transparent over its drawing,
- * so coloring the text would print it twice. Set on each descendant, so the tints resolve on the
- * page, which keeps the light theme's (`globals.css`).
- */
-export const DOCUMENT_FIND_HIGHLIGHT_CLASS =
-  '[&_::highlight(document-find)]:bg-[var(--highlight-search)] [&_::highlight(document-find-active)]:bg-[var(--highlight-search-active)]'
-
-/** Find in a paged document whose pages, marked `data-page`, hold their text. */
-export function useDocumentFind(
-  enabled: boolean,
-  contentRef: RefObject<HTMLElement | null>,
-  viewportRef: RefObject<HTMLElement | null>
-): FindController {
-  return useTextFind({ text: DOCUMENT_TEXT, enabled, contentRef, viewportRef })
-}
 
 /**
  * A code or text file's find: its editor's own search, which reaches every line of a virtualized

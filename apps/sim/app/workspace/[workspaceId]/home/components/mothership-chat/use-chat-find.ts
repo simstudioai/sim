@@ -14,6 +14,7 @@ import { forEachSearchOccurrence } from '@sim/utils/string'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { LRUCache } from 'lru-cache'
 import {
+  FIND_TEXT_BOUNDARY,
   findTextRanges,
   type FindTextShape,
   useFindShortcut,
@@ -69,14 +70,18 @@ function getMessageSearchText(message: ChatMessage, cache: LRUCache<string, stri
       const text = getChatFindText(
         parseSpecialTags(sanitizeChatDisplayContent(content), false)
           .segments.map((segment) =>
-            segment.type === 'text' ? segment.content : segment.type === 'thinking' ? '' : '\uffff'
+            segment.type === 'text'
+              ? segment.content
+              : segment.type === 'thinking'
+                ? ''
+                : FIND_TEXT_BOUNDARY
           )
           .join('')
       )
       cache.set(content, text)
       return text
     })
-    .join('\uffff')
+    .join(FIND_TEXT_BOUNDARY)
 }
 
 export function useChatFind({

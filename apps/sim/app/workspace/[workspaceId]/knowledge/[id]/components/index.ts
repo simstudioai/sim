@@ -1,6 +1,6 @@
-export { KnowledgeSelectionActions } from './selection-actions'
 export { AddConnectorModal } from './add-connector-modal'
 export { AddDocumentsModal } from './add-documents-modal'
 export { BaseTagsModal } from './base-tags-modal'
 export { ConnectorsSection } from './connectors-section'
 export { DocumentContextMenu } from './document-context-menu'
+export { KnowledgeSelectionActions } from './selection-actions'

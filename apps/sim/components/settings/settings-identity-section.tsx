@@ -78,7 +78,7 @@ export function SettingsIdentitySection({
                     onClick={() => logoInputRef.current?.click()}
                   >
                     {logo}
-                    <div
+                    <span
                       className={cn(
                         'absolute inset-0 flex items-center justify-center bg-[var(--scrim)] transition-opacity',
                         isUploadingLogo ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
@@ -89,7 +89,7 @@ export function SettingsIdentitySection({
                       ) : (
                         <Camera className='size-3.5 text-white' />
                       )}
-                    </div>
+                    </span>
                   </button>
                 </Tooltip.Trigger>
                 <Tooltip.Content>{isUploadingLogo ? 'Uploading' : 'Change logo'}</Tooltip.Content>

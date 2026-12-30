@@ -2,7 +2,6 @@
 
 import {
   Chip,
-  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -39,11 +38,10 @@ interface PreviewToolbarProps {
   onFind?: () => void
   navigation?: PreviewNavigationControls
   zoom?: PreviewZoomControls
-  className?: string
 }
 
 /** The file's find, page and zoom controls: in the host's bar when it has one, else a line of their own. */
-export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewToolbarProps) {
+export function PreviewToolbar({ onFind, navigation, zoom }: PreviewToolbarProps) {
   const hosted = useFileControlsHosted()
   /** A single page or slide has nowhere to go, so it draws no page controls. */
   const pageNavigation = navigation && navigation.total > 1 && (
@@ -59,12 +57,7 @@ export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewT
     )
   }
   return (
-    <div
-      className={cn(
-        'flex h-[41px] shrink-0 items-center justify-between bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2',
-        className
-      )}
-    >
+    <div className='flex h-[41px] shrink-0 items-center justify-between bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2'>
       <div className='flex items-center gap-1'>{pageNavigation}</div>
       <div className='flex items-center gap-1 max-md:ml-auto'>
         {zoom && <PreviewZoomMenu {...zoom} />}

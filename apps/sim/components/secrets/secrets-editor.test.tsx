@@ -30,7 +30,6 @@ beforeEach(() => {
       disconnect() {}
     }
   )
-  Element.prototype.scrollTo = vi.fn()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)

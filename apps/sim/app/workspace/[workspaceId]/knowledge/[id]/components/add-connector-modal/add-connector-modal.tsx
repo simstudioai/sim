@@ -508,11 +508,7 @@ export function AddConnectorModal({
           disabled={isCreating}
         />
         {!showCredentialPicker && credentialsError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(credentialsError, "Couldn't load accounts")}
-            isRetrying={credentialsFetching}
-            onRetry={() => void refetchCredentials()}
-          />
+          <QueryLoadError query={credentialsQuery} fallback="Couldn't load accounts" />
         )}
       </>
     ) : null
@@ -636,7 +632,7 @@ export function AddConnectorModal({
     handleFieldChange('group', left.join('\n'))
     setError(
       [
-        `Added ${groups.length - left.length} of ${groups.length} groups. Save again to retry the rest.`,
+        `Added ${groups.length - left.length} of ${groups.length} groups. Save again to retry the rest`,
         ...failures,
       ].join('\n')
     )
@@ -678,7 +674,7 @@ export function AddConnectorModal({
     const { userMapping, projectPermissions } = gitlabPermissions.input
     if (groups.length > 1 && (userMapping || projectPermissions)) {
       setError(
-        "Attach CSV files only when adding one group. Import each group's permissions with the CI uploader."
+        "Attach CSV files only when adding one group. Import each group's permissions with the CI uploader"
       )
       return
     }
@@ -749,6 +745,14 @@ export function AddConnectorModal({
         ? [{ type, config, pendingRequestId, pendingRequestByAnother }]
         : []
     }
+  )
+  const sourceListNotice = connectorAccess.hasFailed ? (
+    <QueryLoadError query={connectorAccess.discovery} fallback="Couldn't load sources" />
+  ) : (
+    !connectorAccess.discovery.isLoading &&
+    availableEntries.length + requestableEntries.length === 0 && (
+      <EmptyLine>{term ? 'No matching sources' : 'No sources available'}</EmptyLine>
+    )
   )
 
   return (
@@ -827,21 +831,7 @@ export function AddConnectorModal({
                       />
                     )
                   )}
-                  <li className='list-none'>
-                    {connectorAccess.hasFailed ? (
-                      <QueryLoadError
-                        query={connectorAccess.discovery}
-                        fallback="Couldn't load sources"
-                      />
-                    ) : (
-                      !connectorAccess.discovery.isLoading &&
-                      availableEntries.length + requestableEntries.length === 0 && (
-                        <EmptyLine>
-                          {term ? 'No matching sources' : 'No sources available'}
-                        </EmptyLine>
-                      )
-                    )}
-                  </li>
+                  {sourceListNotice && <li className='list-none'>{sourceListNotice}</li>}
                 </ul>
               </div>
             </div>
@@ -930,13 +920,9 @@ export function AddConnectorModal({
                       }
                     >
                       {credentialsError && (
-                        <ResourceLoadError
-                          message={getUserFacingErrorMessage(
-                            credentialsError,
-                            "Couldn't load accounts"
-                          )}
-                          isRetrying={credentialsFetching}
-                          onRetry={() => void refetchCredentials()}
+                        <QueryLoadError
+                          query={credentialsQuery}
+                          fallback="Couldn't load accounts"
                         />
                       )}
                       {!credentialsBlocked && (

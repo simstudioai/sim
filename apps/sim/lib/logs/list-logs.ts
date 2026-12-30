@@ -182,7 +182,7 @@ async function readLogsWithDatabase(
     }
   }
 
-  const commonFilters = buildFilterConditions(p, { useSimpleLevelFilter: false })
+  const commonFilters = buildFilterConditions(p)
   if (commonFilters) workflowConditions.push(commonFilters)
 
   // Snapshot the filter-only conditions (no pagination cursor) so an

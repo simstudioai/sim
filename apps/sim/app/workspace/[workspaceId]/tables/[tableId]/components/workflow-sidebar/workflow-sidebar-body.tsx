@@ -589,7 +589,6 @@ export function WorkflowSidebarBody({
                     {!isEnrichment && (
                       <Chip
                         aria-label='Open in new tab'
-                        type='button'
                         variant='border-shadow'
                         size='sm'
                         iconOnly

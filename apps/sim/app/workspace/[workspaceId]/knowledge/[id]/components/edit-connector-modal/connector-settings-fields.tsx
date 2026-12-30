@@ -10,8 +10,8 @@ import {
   type ComboboxOption,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -58,11 +58,11 @@ import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-tri
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'
 
 const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
-  workspace: 'Every workspace member can read every synced document once the next sync completes.',
+  workspace: 'Every workspace member can read every synced document once the next sync completes',
   members:
-    'Teammates are invited to connect their accounts. Documents become available after their next sync. Item limits are removed.',
+    'Teammates are invited to connect their accounts. Documents become available after their next sync. Item limits are removed',
   admin:
-    'Documents become available after the next sync updates their permissions. Item limits are removed.',
+    'Documents become available after the next sync updates their permissions. Item limits are removed',
 }
 
 export interface ConnectorSettingsFieldsProps {
@@ -285,11 +285,7 @@ export function ConnectorSettingsFields({
         </ChipModalField>
       )}
       {!isGitHubInstallationSource && credentialsError && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(credentialsError, "Couldn't load accounts")}
-          isRetrying={credentialsFetching}
-          onRetry={() => void refetchCredentials()}
-        />
+        <QueryLoadError query={credentialsQuery} fallback="Couldn't load accounts" />
       )}
       {isGitHubInstallationSource && (
         <GitHubInstallationConnectionField
@@ -399,7 +395,7 @@ export function ConnectorSettingsFields({
                   <p className='text-caption leading-snug text-[var(--text-muted)]'>
                     {accessSetupHint ??
                       (isContentCredentialChange
-                        ? 'The next sync uses this account. Members keep their connected accounts and source permissions.'
+                        ? 'The next sync uses this account. Members keep their connected accounts and source permissions'
                         : SWITCH_NOTICE[access.accessMode])}
                   </p>
                 </div>

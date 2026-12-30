@@ -1,5 +1,7 @@
 import { formatDateCellDisplay, normalizeDateCellValue } from '@sim/table-cells/dates'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import { getWallClockParts } from '@sim/utils/timezone'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { ColumnDefinition, JsonValue, Predicate, TablePredicate } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 import type { ColumnType } from '@/lib/table/column-types'
@@ -175,9 +177,7 @@ export function tableFilterChips(
   const members = 'all' in filter ? filter.all : filter.any
   const leaves = members.filter((node): node is Predicate => 'field' in node)
   if ('any' in filter || leaves.length !== members.length) {
-    return [
-      { label: members.length === 1 ? '1 filter' : `${members.length} filters`, compound: true },
-    ]
+    return [{ label: countLabel(members.length, 'filter'), compound: true }]
   }
   const columnById = new Map(columns.map((column) => [getColumnId(column), column]))
   return leaves.map((leaf, index) => {
@@ -199,6 +199,8 @@ function filterChipLabel(leaf: Predicate, column: ColumnDefinition | undefined):
     ? leaf.value.map(optionName).join(', ')
     : optionName(leaf.value)
   const value =
-    text.length > FILTER_CHIP_VALUE_MAX ? `${text.slice(0, FILTER_CHIP_VALUE_MAX - 1)}…` : text
+    text.length > FILTER_CHIP_VALUE_MAX
+      ? truncateAtCodePoint(text, FILTER_CHIP_VALUE_MAX - 1, '…')
+      : text
   return `${name} ${op} ${value}`
 }

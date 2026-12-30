@@ -8,9 +8,9 @@ import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import {
   DOCUMENT_FIND_HIGHLIGHT_CLASS,
-  FileFindBar,
   useDocumentFind,
-} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
+} from '@/app/workspace/[workspaceId]/components/find-bar'
+import { FileFindBar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import {
   PREVIEW_LOADING_OVERLAY,
   PreviewError,
@@ -106,30 +106,28 @@ export const DocxPreview = memo(function DocxPreview({
       {shown && error === null && (
         <PreviewToolbar onFind={enableFind ? find.open : undefined} {...toolbar} />
       )}
-      <div className='relative flex min-h-0 flex-1 flex-col'>
-        {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
-        <div
-          ref={scrollRef}
-          className={cn(
-            'relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)] contain-paint',
-            DOCUMENT_FIND_HIGHLIGHT_CLASS
-          )}
-        >
-          <FileFindBar find={find} inScroller />
-          {!shown && !error && PREVIEW_LOADING_OVERLAY}
-          {error !== null && (
-            <div className='absolute inset-0 flex'>
-              <PreviewError label='document' error={error} />
-            </div>
-          )}
-          {/* The padding `usePagedView` measures from: the page gutter at the sides. */}
-          <div className='mx-auto w-max px-4 py-6 md:px-page-inline'>
-            {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
-            <div
-              ref={contentRef}
-              className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:rounded-md! [&>.docx-wrapper>section]:shadow-medium! [&>.docx-wrapper>section]:ring-[length:var(--border-width)]! [&>.docx-wrapper>section]:ring-[var(--border)]!'
-            />
+      {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
+      <div
+        ref={scrollRef}
+        className={cn(
+          'relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)] contain-paint',
+          DOCUMENT_FIND_HIGHLIGHT_CLASS
+        )}
+      >
+        <FileFindBar find={find} inScroller />
+        {!shown && !error && PREVIEW_LOADING_OVERLAY}
+        {error !== null && (
+          <div className='absolute inset-0 flex'>
+            <PreviewError label='document' error={error} />
           </div>
+        )}
+        {/* The padding `usePagedView` measures from: the page gutter at the sides. */}
+        <div className='mx-auto w-max px-4 py-6 md:px-page-inline'>
+          {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
+          <div
+            ref={contentRef}
+            className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:rounded-md! [&>.docx-wrapper>section]:shadow-medium! [&>.docx-wrapper>section]:ring-[length:var(--border-width)]! [&>.docx-wrapper>section]:ring-[var(--border)]!'
+          />
         </div>
       </div>
     </div>

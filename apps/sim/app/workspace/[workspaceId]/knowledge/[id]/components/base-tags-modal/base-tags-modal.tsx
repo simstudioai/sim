@@ -21,12 +21,8 @@ import {
 import { Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  readableData,
-} from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { TagUsageData } from '@/lib/api/contracts/knowledge'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -120,14 +116,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
   const refetchTagUsage = tagUsageQuery.refetch
   const tagUsage = readableData(tagUsageQuery)
   const tagUsageError = tagUsageQuery.isError && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(
-        tagUsageQuery.error,
-        "Couldn't load which documents use these tags"
-      )}
-      isRetrying={tagUsageQuery.isFetching}
-      onRetry={() => void refetchTagUsage()}
-    />
+    <QueryLoadError query={tagUsageQuery} fallback="Couldn't load which documents use these tags" />
   )
 
   /** Undefined until usage has been read, so an unread or failed count never reads as none. */

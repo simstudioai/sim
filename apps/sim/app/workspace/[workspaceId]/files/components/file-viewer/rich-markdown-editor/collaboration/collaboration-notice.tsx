@@ -30,7 +30,7 @@ export function CollaborationNotice({
     >
       {!isFatal
         ? keepsChanges
-          ? 'Reconnecting. Your changes are kept and will be saved.'
+          ? 'Reconnecting. Your changes are kept and will be saved'
           : 'Reconnecting…'
         : failure.code === 'ACCESS_REVOKED' || failure.code === 'ACCESS_DENIED'
           ? 'You no longer have edit access to this document'

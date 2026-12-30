@@ -245,7 +245,7 @@ export function ShareMeetingModal({
           />
         )}
       </ShareDialogAddPeople>
-      <ShareDialogPeople loading={shares.isLoading}>
+      <ShareDialogPeople>
         {people.map((person) => (
           <SharedPersonRow
             key={person.userId}

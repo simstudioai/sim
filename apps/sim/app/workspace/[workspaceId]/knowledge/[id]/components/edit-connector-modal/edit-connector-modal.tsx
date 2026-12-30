@@ -11,10 +11,8 @@ import {
 } from '@sim/emcn'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
-import {
-  ConnectorDocumentsTab,
-  ConnectorDocumentsTabFilter,
-} from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-documents-tab'
+import { ConnectorDocuments } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-documents'
+import { ConnectorDocumentsTabFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-documents-tab'
 import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields'
 import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form'
 import { withBrandIcon } from '@/blocks/brand-icon'
@@ -86,11 +84,13 @@ export function EditConnectorModal({
         {activeTab === 'settings' ? (
           <ConnectorSettingsFields {...form.fieldsProps} />
         ) : (
-          <ConnectorDocumentsTab
-            knowledgeBaseId={knowledgeBaseId}
-            connectorId={connector.id}
-            filter={documentFilter}
-          />
+          <div className='px-2'>
+            <ConnectorDocuments
+              knowledgeBaseId={knowledgeBaseId}
+              connectorId={connector.id}
+              filter={documentFilter}
+            />
+          </div>
         )}
       </ChipModalBody>
       {activeTab === 'settings' && (

@@ -383,6 +383,8 @@ function ColumnConfigBody({
         onCancel={onClose}
         cancelLabel={readOnly ? 'Close' : 'Cancel'}
         onSave={handleSave}
+        submitLabel={config.mode === 'create' ? 'Create' : undefined}
+        pendingLabel={config.mode === 'create' ? 'Creating…' : undefined}
         saving={saveDisabled}
         disabled={readOnly}
         disabledReason={readOnly ? readOnlyReason : undefined}

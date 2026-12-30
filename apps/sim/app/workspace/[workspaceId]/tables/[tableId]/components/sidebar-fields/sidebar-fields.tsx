@@ -82,7 +82,11 @@ interface SidebarFooterProps {
   /** `Close` when the sidebar is read-only. */
   cancelLabel?: string
   onSave: () => void
-  /** The save is in flight: Save reads `Saving…` and stays disabled. */
+  /** `Create` when the sidebar makes something new. */
+  submitLabel?: string
+  /** The submit's label while `saving`. */
+  pendingLabel?: string
+  /** The save is in flight: the submit reads `pendingLabel` and stays disabled. */
   saving: boolean
   /** Save is unavailable for another reason (invalid fields, read-only). */
   disabled?: boolean
@@ -94,6 +98,8 @@ export function SidebarFooter({
   onCancel,
   cancelLabel = 'Cancel',
   onSave,
+  submitLabel = 'Save',
+  pendingLabel = 'Saving…',
   saving,
   disabled = false,
   disabledReason,
@@ -110,7 +116,7 @@ export function SidebarFooter({
         disabledReason={disabledReason}
         className={FOOTER_CHIP_TOUCH}
       >
-        {saving ? 'Saving…' : 'Save'}
+        {saving ? pendingLabel : submitLabel}
       </Chip>
     </div>
   )

@@ -1373,7 +1373,7 @@ export function Table({
       ...(hasAdminRole
         ? [
             {
-              label: 'Security',
+              label: 'Table security',
               icon: Lock,
               onSelect: () => setShowLockSettings(true),
             },
@@ -1442,8 +1442,6 @@ export function Table({
     [effectiveFilter, columns, replaceFilter, persistActiveViewConfig]
   )
 
-  const canOpenLockSettings = userPermissions.hasAdminRole
-
   /**
    * Explains why a table mutation is unavailable. A toast rather than a modal:
    * being told you can't edit shouldn't cost a dismiss click, and admins still
@@ -1459,7 +1457,7 @@ export function Table({
       const notify = action === 'status' ? toast.info : toast.warning
       blockedToastIdRef.current = notify(title, {
         description: text,
-        ...(canOpenLockSettings
+        ...(hasAdminRole
           ? {
               action: { label: 'Table security', onClick: () => setShowLockSettings(true) },
               // An action would otherwise pin the toast open until dismissed.
@@ -1468,7 +1466,7 @@ export function Table({
           : {}),
       })
     },
-    [tableData, canOpenLockSettings]
+    [tableData, hasAdminRole]
   )
 
   const announcedLockTableIdRef = useRef<string | null>(null)
@@ -1498,14 +1496,14 @@ export function Table({
   // admin access mid-toast would keep a Table Security button that opens
   // nothing. Dismiss on that transition only — a viewer who never had access
   // has a legitimate action-less notice that must survive.
-  const couldOpenLockSettingsRef = useRef(canOpenLockSettings)
+  const couldOpenLockSettingsRef = useRef(hasAdminRole)
   useEffect(() => {
-    const lostAccess = couldOpenLockSettingsRef.current && !canOpenLockSettings
-    couldOpenLockSettingsRef.current = canOpenLockSettings
+    const lostAccess = couldOpenLockSettingsRef.current && !hasAdminRole
+    couldOpenLockSettingsRef.current = hasAdminRole
     if (!lostAccess || !blockedToastIdRef.current) return
     toast.dismiss(blockedToastIdRef.current)
     blockedToastIdRef.current = null
-  }, [canOpenLockSettings])
+  }, [hasAdminRole])
 
   const canMutateSchema = userPermissions.hasEditRole && !tableData?.locks.schemaLocked
 
@@ -1938,7 +1936,7 @@ export function Table({
           }}
         />
       )}
-      {tableData && userPermissions.hasAdminRole && (
+      {tableData && hasAdminRole && (
         <LockSettingsModal
           key={tableData.id}
           isOpen={showLockSettings}

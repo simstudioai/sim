@@ -250,48 +250,13 @@ function buildDurationCondition(operator: ComparisonOperator, value: number): SQ
 }
 
 /**
- * Builds SQL conditions for simple level filtering (used by export API).
- * Does not handle complex running/pending states.
- */
-function buildSimpleLevelCondition(level: string): SQL | undefined {
-  if (!level || level === 'all') return undefined
-
-  const levels = level.split(',').filter(Boolean)
-  if (levels.length === 1) {
-    return eq(workflowExecutionLogs.level, levels[0])
-  }
-  if (levels.length > 1) {
-    return inArray(workflowExecutionLogs.level, levels)
-  }
-  return undefined
-}
-
-export interface BuildFilterConditionsOptions {
-  /**
-   * Whether to use simple level filtering (just matches level string).
-   * Set to false to skip level filtering (caller will handle it separately).
-   */
-  useSimpleLevelFilter?: boolean
-}
-
-/**
- * Builds combined SQL conditions from log filter parameters.
- * Returns a single SQL condition that can be used in a WHERE clause.
+ * Builds combined SQL conditions from log filter parameters, for a single WHERE clause. The
+ * caller filters by `level` itself, since run status needs more than the stored level.
  * @param params - The filter parameters from the request
- * @param options - Configuration options for filter building
  * @returns Combined SQL condition or undefined if no filters
  */
-export function buildFilterConditions(
-  params: LogFilterParams,
-  options: BuildFilterConditionsOptions = {}
-): SQL | undefined {
-  const { useSimpleLevelFilter = true } = options
+export function buildFilterConditions(params: LogFilterParams): SQL | undefined {
   const conditions: SQL[] = []
-
-  if (useSimpleLevelFilter && params.level) {
-    const levelCondition = buildSimpleLevelCondition(params.level)
-    if (levelCondition) conditions.push(levelCondition)
-  }
 
   if (params.workflowIds) {
     const condition = buildWorkflowIdsCondition(params.workflowIds)

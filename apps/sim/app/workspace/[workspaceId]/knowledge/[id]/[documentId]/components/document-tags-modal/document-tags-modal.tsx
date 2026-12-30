@@ -20,8 +20,8 @@ import {
   RowActionsMenu,
 } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { formatDate } from '@sim/utils/formatting'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   ALL_TAG_SLOTS,
   type AllTagSlot,
@@ -40,8 +40,6 @@ import { useNextAvailableSlotMutation, useUpdateDocumentTags } from '@/hooks/que
 
 /** The Value dropdown's trigger id, so its name keeps the selected value after the title. */
 const TAG_VALUE_TRIGGER_ID = 'document-tag-value-trigger'
-
-const logger = createLogger('DocumentTagsModal')
 
 /**
  * Gets the appropriate value when changing field types.
@@ -323,7 +321,7 @@ export function DocumentTagsModal({
         value: '',
       })
     } catch (error) {
-      logger.error('Error saving tag:', error)
+      toastError("Couldn't save tag", error)
     } finally {
       setIsSavingTag(false)
     }

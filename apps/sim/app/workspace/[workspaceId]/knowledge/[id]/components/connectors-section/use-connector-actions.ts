@@ -21,7 +21,6 @@ export interface ConnectorActionsOptions {
   knowledgeBaseId: string
   canEdit: boolean
   disabled?: boolean
-  primarySync?: boolean
   onEdit?: () => void
   onRemoved?: () => void
 }
@@ -31,7 +30,6 @@ export function useConnectorActions({
   knowledgeBaseId,
   canEdit,
   disabled = false,
-  primarySync = false,
   onEdit,
   onRemoved,
 }: ConnectorActionsOptions) {
@@ -60,7 +58,7 @@ export function useConnectorActions({
     if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return
     sync.mutate(
       { knowledgeBaseId, connectorId: connector.id },
-      { onError: (error) => toastError("Couldn't start the sync", error) }
+      { onError: (error) => toastError("Couldn't start sync", error) }
     )
   }
 
@@ -79,7 +77,6 @@ export function useConnectorActions({
                 id: 'sync',
                 label: state.syncLabel,
                 icon: RefreshCw,
-                variant: primarySync ? ('primary' as const) : undefined,
                 disabled: state.syncDisabled || actionsDisabled,
                 disabledReason: state.syncTooltip,
                 onSelect: () => triggerSync(),

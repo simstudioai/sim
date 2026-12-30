@@ -827,7 +827,7 @@ export const TraceView = memo(function TraceView({
             value={searchQuery}
             onChange={setSearchQuery}
             placeholder='Search steps…'
-            className='w-[140px]'
+            className='w-35'
           />
           <CopyButton value={() => JSON.stringify(traceSpans, null, 2)} label='Copy raw trace' />
           <Button

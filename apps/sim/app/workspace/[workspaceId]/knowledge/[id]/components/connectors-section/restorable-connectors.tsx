@@ -82,7 +82,7 @@ function RestorableConnectorRow({
                   onSelect: () =>
                     restore.mutate(
                       { knowledgeBaseId, connectorId: connector.id },
-                      { onError: (error) => toastError("Couldn't restore the connection", error) }
+                      { onError: (error) => toastError("Couldn't restore connection", error) }
                     ),
                 },
               ]}
@@ -92,7 +92,7 @@ function RestorableConnectorRow({
       />
       {connector.restorableUntil && (
         <p className='text-caption text-[var(--text-muted)]'>
-          {`Documents hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore brings them back and resumes syncing.`}
+          {`Documents hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore brings them back and resumes syncing`}
         </p>
       )}
     </div>
