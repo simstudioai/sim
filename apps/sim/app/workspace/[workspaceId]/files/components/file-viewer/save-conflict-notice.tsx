@@ -2,12 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { ChipConfirmModal, toast } from '@sim/emcn'
-import { toastError } from '@/lib/api/client/error-toast'
 
 interface SaveConflictNoticeProps {
   fileId: string
   fileName: string
-  isReloading: boolean
   reloadLatestContent: () => Promise<void>
   downloadDraft: () => void
 }
@@ -21,7 +19,6 @@ interface SaveConflictNoticeProps {
 export function SaveConflictNotice({
   fileId,
   fileName,
-  isReloading,
   reloadLatestContent,
   downloadDraft,
 }: SaveConflictNoticeProps) {
@@ -40,13 +37,6 @@ export function SaveConflictNotice({
 
   useEffect(() => () => toast.dismiss(noticeId), [noticeId])
 
-  const discard = () => {
-    reloadLatestContent().catch((error) => {
-      setConfirming(false)
-      toastError("Couldn't reload file", error)
-    })
-  }
-
   return (
     <ChipConfirmModal
       open={confirming}
@@ -55,8 +45,7 @@ export function SaveConflictNotice({
       text={['The latest version of ', { text: fileName, bold: true }, ' replaces your draft']}
       confirm={{
         label: 'Discard',
-        onClick: discard,
-        pending: isReloading,
+        onClick: reloadLatestContent,
         pendingLabel: 'Discarding…',
       }}
     />

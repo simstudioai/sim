@@ -377,7 +377,6 @@ function RichMarkdownSurface({
     contentError,
     saveImmediately,
     hasConflict,
-    isReloading,
     reloadLatestContent,
     downloadDraft,
     acceptedBaselineContent,
@@ -421,7 +420,6 @@ function RichMarkdownSurface({
         <SaveConflictNotice
           fileId={file.id}
           fileName={file.name}
-          isReloading={isReloading}
           reloadLatestContent={reloadLatestContent}
           downloadDraft={downloadDraft}
         />

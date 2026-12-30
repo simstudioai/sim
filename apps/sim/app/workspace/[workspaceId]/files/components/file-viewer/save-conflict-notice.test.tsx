@@ -36,7 +36,6 @@ describe('SaveConflictNotice', () => {
             <SaveConflictNotice
               fileId='file-1'
               fileName='notes.md'
-              isReloading={false}
               reloadLatestContent={async () => {}}
               downloadDraft={() => {}}
             />
