@@ -37,7 +37,7 @@ const MAX_TRIES_CONFIG = {
 
 const WAIT_CONFIG = {
   id: 'block-retry-wait',
-  title: 'Wait between tries (ms)',
+  title: 'Retry delay (ms)',
   type: 'short-input',
   connectionDroppable: false,
 } as const satisfies SubBlockConfig

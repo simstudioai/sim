@@ -598,7 +598,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showDuplicate={hasEditRole}
         duplicateDisabledReason={
           !canDuplicateSelection
-            ? 'Unlock the containing folder to duplicate'
+            ? 'Unlock the parent folder to duplicate'
             : hasExportableContent
               ? undefined
               : 'This folder has no workflows'
@@ -613,7 +613,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showDelete={hasEditRole}
         disableDelete={effectiveLocked || !canDeleteSelection}
         deleteDisabledReason={
-          canDeleteSelection ? undefined : 'A workspace keeps at least one workflow'
+          canDeleteSelection ? undefined : 'A workspace needs at least one workflow'
         }
         onToggleLock={handleToggleLock}
         showLock={hasAdminRole && !isMixedSelection && selectedFolders.size <= 1}

@@ -96,7 +96,7 @@ function admitWithinSizeBudget<T extends SizedFile>(
     }
     if (budget.maxTotalBytes !== undefined && totalBytes + size > budget.maxTotalBytes) {
       rejections.push(
-        `${file.name} goes over the ${formatMegabytes(budget.maxTotalBytes)} total limit`
+        `${file.name} exceeds the ${formatMegabytes(budget.maxTotalBytes)} total limit`
       )
       continue
     }
@@ -974,7 +974,7 @@ export function FileUpload({
 
       {folderScopeUploadBlocked && !loadingFolderScope && (
         <div className='mb-2 text-caption text-[var(--text-muted)]'>
-          Choose one available folder to upload a new file
+          Uploads need one existing folder
         </div>
       )}
 

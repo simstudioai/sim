@@ -556,7 +556,7 @@ export function DeployModal({
         <ChipModalHeader onClose={handleCloseModal}>Workflow deployment</ChipModalHeader>
 
         <p id={descriptionId} className='sr-only'>
-          Configure and manage workflow deployment settings including API, MCP, and chat options.
+          Deploy this workflow as an API, MCP tool or chat
         </p>
         <ChipModalTabs>
           <ChipSwitch
@@ -795,11 +795,11 @@ function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusB
           <p className='text-caption'>
             {isRetrying
               ? isDeployed
-                ? 'Retrying automatically. The current version stays live until the new one is ready.'
-                : 'Retrying automatically. The workflow is not live yet.'
+                ? 'Retrying automatically. The current version stays live until this one is ready'
+                : 'Retrying automatically. Not live yet'
               : isDeployed
-                ? 'Preparing a new version. The current one stays live until it is ready.'
-                : 'Setting up triggers and schedules. The workflow is not live yet.'}
+                ? "Preparing new version. The current version stays live until it's ready"
+                : 'Setting up triggers and schedules. Not live yet'}
           </p>
         </Tooltip.Content>
       </Tooltip.Root>
@@ -817,7 +817,7 @@ function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusB
         <Tooltip.Content className='max-w-80'>
           <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
           <p className='text-caption'>
-            {isDeployed ? 'The previous version is still live.' : 'The workflow is not deployed.'}
+            {isDeployed ? 'The previous version is still live' : 'Not deployed'}
           </p>
         </Tooltip.Content>
       </Tooltip.Root>

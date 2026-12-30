@@ -40,8 +40,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
       status: 'error' as const,
       label: 'Sync failed',
       tooltip:
-        input.reconciliationError ||
-        'Some changes failed to save. Reconnect or refresh before deploying.',
+        input.reconciliationError || "Some changes didn't save. Reconnect or refresh to deploy",
     }
   }
 
@@ -49,7 +48,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'saving' as const,
       label: 'Saving…',
-      tooltip: 'Saving your changes…',
+      tooltip: 'Saving changes…',
     }
   }
 
@@ -57,7 +56,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'reviewing-diff' as const,
       label: 'Reviewing…',
-      tooltip: 'Accept or reject the pending changes before deploying',
+      tooltip: 'Accept or reject pending changes to deploy',
     }
   }
 

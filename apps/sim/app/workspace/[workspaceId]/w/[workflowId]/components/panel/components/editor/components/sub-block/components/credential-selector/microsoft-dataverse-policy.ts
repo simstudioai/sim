@@ -55,7 +55,7 @@ export function resolveMicrosoftDataverseCredentialPolicy({
       applies: true,
       bindingState: hasSelectedCredential ? 'invalid' : null,
       hasInvalidEnvironment: true,
-      message: 'Enter a valid Dynamics environment before selecting a credential',
+      message: 'Enter a valid Dynamics environment first',
     }
   }
 
@@ -76,7 +76,7 @@ export function resolveMicrosoftDataverseCredentialPolicy({
     environmentUrl: normalizedEnvironmentUrl,
     hasInvalidEnvironment: false,
     message: requiresSeparateCredential
-      ? 'This credential is not connected to this Dynamics environment'
+      ? "This account isn't connected to this Dynamics environment"
       : 'Additional permissions required',
     requiredScopes,
     requiresSeparateCredential,

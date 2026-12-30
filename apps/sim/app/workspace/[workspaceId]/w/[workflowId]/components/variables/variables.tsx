@@ -68,7 +68,7 @@ const MIN_EDITOR_HEIGHT = 120
 const STRINGS = {
   errors: {
     emptyName: 'Variable name cannot be empty',
-    duplicateName: 'Two variables cannot have the same name',
+    duplicateName: 'Name already in use',
   },
   labels: {
     name: 'Name',
