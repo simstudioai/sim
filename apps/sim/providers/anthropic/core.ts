@@ -58,6 +58,8 @@ export interface AnthropicProviderConfig {
   providerId: string
   /** Human-readable label for logging */
   providerLabel: string
+  /** The key to call with when the provider resolves it; defaults to the request's key. */
+  apiKey?: string
   /** Factory function to create the Anthropic client */
   createClient: (apiKey: string) => Anthropic
   /** Resolves the provider-specific model or deployment name sent on the wire. */
@@ -166,7 +168,8 @@ export async function executeAnthropicProviderRequest(
 ): Promise<ProviderResponse | StreamingExecution> {
   const { logger, providerId, providerLabel } = config
 
-  if (!request.apiKey) {
+  const apiKey = config.apiKey ?? request.apiKey
+  if (!apiKey) {
     throw new UserFailure(`API key is required for ${providerLabel}`)
   }
 
@@ -175,7 +178,7 @@ export async function executeAnthropicProviderRequest(
     request.responseFormat && supportsNativeStructuredOutputs(modelId)
   )
 
-  const anthropic = config.createClient(request.apiKey)
+  const anthropic = config.createClient(apiKey)
   const wireModel = config.resolveWireModel?.(request) ?? modelId
   const convertedHistory = convertAnthropicRequestHistory({
     messages: request.messages,

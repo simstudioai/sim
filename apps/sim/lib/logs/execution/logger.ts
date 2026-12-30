@@ -1175,8 +1175,15 @@ export class ExecutionLogger {
       ...(pii.environment !== undefined
         ? { environment: pii.environment as ExecutionEnvironment }
         : {}),
-      ...(pii.correlation !== undefined
-        ? { correlation: pii.correlation as ExecutionData['correlation'] }
+      ...(pii.correlation !== undefined && builtExecutionData.correlation
+        ? {
+            correlation: {
+              ...(pii.correlation as NonNullable<ExecutionData['correlation']>),
+              // Server-issued, and matched exactly by readers that authorize on them.
+              source: builtExecutionData.correlation.source,
+              executionId: builtExecutionData.correlation.executionId,
+            },
+          }
         : {}),
     }
 

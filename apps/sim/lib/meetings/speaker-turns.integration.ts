@@ -5,7 +5,7 @@
  * notes are done is covered by the cleanup suite.
  */
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSpeaker, meetingSpeakerTurn } from '@sim/db/schema'
+import { meeting, meetingSegment, meetingSpeaker, meetingSpeakerTurn, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -165,6 +165,20 @@ describe('naming voices after the meeting app', () => {
       name: 'Dana Kim',
       source: 'inferred',
     })
+  })
+
+  it("never gives a voice the owner's name, or a word of it, however it is spelled", async () => {
+    await db.update(user).set({ name: 'Mary-Kate O’Connor' }).where(eq(user.id, owner))
+    const id = await twoVoices()
+    await upload(id, {
+      speakerNames: [
+        { label: 'Speaker 1', name: "Mary-Kate O'Connor" },
+        { label: 'Speaker 2', name: 'Kate' },
+      ],
+    })
+    expect(await namesOf(id)).toEqual([null, null])
+    await upload(id, { speakerNames: [{ label: 'Speaker 2', name: 'Kate Lindqvist' }] })
+    expect(await namesOf(id)).toEqual([null, 'Kate Lindqvist'])
   })
 
   it('keeps the app name when the owner takes back a name on a voice with no other', async () => {

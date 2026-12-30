@@ -321,7 +321,7 @@ export function AccessControl({
               newGroupIsDefault
                 ? undefined
                 : newGroupWorkspaces.length > 0
-                  ? 'Applies to everyone in the selected workspaces.'
+                  ? 'Applies to everyone in the selected workspaces except organization owners and admins acting for themselves.'
                   : 'Without workspaces, the group restricts no one.'
             }
           >

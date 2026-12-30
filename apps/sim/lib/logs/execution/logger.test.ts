@@ -14,6 +14,7 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageLogMock,
   billingUsageLogMockFns,
@@ -98,10 +99,7 @@ vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
 vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillOverageThreshold: vi.fn(() => Promise.resolve()),
-  checkAndBillPayerOverageThreshold: vi.fn(() => Promise.resolve()),
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 
 // Mock security module
 vi.mock('@/lib/core/security/redaction', () => ({
@@ -141,6 +139,7 @@ describe('ExecutionLogger', () => {
   beforeEach(() => {
     logger = new ExecutionLogger()
     resetDbChainMock()
+    maskClientMockFns.mockMaskPIIBatchViaHttp.mockReset()
   })
 
   describe('interface implementation', () => {
@@ -276,6 +275,8 @@ describe('ExecutionLogger', () => {
       /** Runs the real log-stage PII pass instead of standing in for it. */
       realRedaction?: boolean
       finalOutput?: Record<string, unknown>
+      /** What the row holds from the run's start. */
+      startedWith?: Record<string, unknown>
     }) {
       const startedAt = new Date('2026-08-11T00:00:00.000Z')
       queueTableRows(workflowExecutionLogs, [
@@ -291,7 +292,7 @@ describe('ExecutionLogger', () => {
           startedAt,
           endedAt: null,
           totalDurationMs: null,
-          executionData: {},
+          executionData: params.startedWith ?? {},
           createdAt: startedAt,
         },
       ])
@@ -498,6 +499,40 @@ describe('ExecutionLogger', () => {
         parallelOutputProvenance
       )
       expect(state?.sourceExecutionId).toBe('execution-20260811123456789')
+    })
+
+    test('keeps the invoking run readable when log PII redaction matches its id', async () => {
+      queueTableRows(workspace, [
+        {
+          orgSettings: {
+            piiRedaction: { rules: [{ workspaceId: null, entityTypes: ['PHONE_NUMBER'] }] },
+          },
+        },
+      ])
+      maskClientMockFns.mockMaskPIIBatchViaHttp.mockImplementation(async (texts: string[]) => ({
+        masked: texts.map((text) => text.replace(/\d{7,}/g, '<PHONE_NUMBER>')),
+        scrubbedCount: 0,
+      }))
+      const executionId = '55512345-6789-4abc-8def-555123456789'
+
+      const written = await completeAndReadWrite({
+        realRedaction: true,
+        startedWith: {
+          correlation: {
+            source: 'custom_block',
+            executionId,
+            requestId: 'request-1',
+            workflowId: 'workflow-1',
+            path: 'call-5551234567',
+          },
+        },
+      })
+
+      expect(written?.correlation).toMatchObject({
+        source: 'custom_block',
+        executionId,
+        path: 'call-<PHONE_NUMBER>',
+      })
     })
 
     test('summarizes oversized execution data before storage', () => {

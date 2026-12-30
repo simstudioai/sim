@@ -18,6 +18,7 @@ export const githubConnectorMeta: ConnectorMeta = {
     apiKey: {
       label: 'Personal Access Token',
       placeholder: 'github_pat_…',
+      keyDestination: 'fixed',
     },
   },
 

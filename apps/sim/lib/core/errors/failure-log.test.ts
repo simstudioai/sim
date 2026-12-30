@@ -11,6 +11,7 @@ import {
 } from '@/lib/core/errors/failure-log'
 import { RetryableSetupError } from '@/lib/core/errors/retryable-infrastructure'
 import { UserFailure } from '@/lib/core/errors/user-failure'
+import { AbortReason } from '@/lib/mothership/request/session/abort-reason'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import { HostedKeyRateLimitedError, HostedKeyUnavailableError } from '@/tools/errors'
 
@@ -22,6 +23,14 @@ function outerBoundary(error: unknown, executionId?: string) {
 }
 
 describe('classifyFailure', () => {
+  it.each([
+    ['a bare stop reason', AbortReason.UserStop, 'user'],
+    ['a stop reason as a cause', new Error('aborted', { cause: AbortReason.RedisPoller }), 'user'],
+    ['an internal timeout reason', AbortReason.ExplicitAbortFetchTimeout, 'internal'],
+  ] as const)('attributes a call aborted with %s by who stopped it', (_name, error, kind) => {
+    expect(classifyFailure(error)).toBe(kind)
+  })
+
   it('attributes a run whose workspace or workflow was deleted to its owner, not to Sim', () => {
     const deleted = new ExecutionScopeDeletedError('execution-1', 'workspace')
     expect(classifyFailure(deleted)).toBe('user')

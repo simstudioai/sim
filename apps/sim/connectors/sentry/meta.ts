@@ -1,4 +1,5 @@
 import { SentryIcon } from '@/components/icons'
+import { configuredHttpsOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 /**
@@ -35,6 +36,7 @@ export const sentryConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Auth Token',
     placeholder: 'Enter your Sentry auth token',
+    keyDestination: ({ baseUrl }) => configuredHttpsOrigin(baseUrl, 'sentry.io'),
   },
 
   configFields: [

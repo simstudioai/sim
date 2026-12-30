@@ -1,5 +1,6 @@
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { SIM_SITE_URL } from '@sim/utils/site'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { env, getEnv } from '@/lib/core/config/env'
 import { isHosted, isProd } from '@/lib/core/config/env-flags'
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
@@ -33,7 +34,7 @@ function hasHttpProtocol(url: string): boolean {
 function normalizeBaseUrl(url: string): string {
   const protocol = isProd ? 'https://' : 'http://'
   const withProtocol = hasHttpProtocol(url) ? url : `${protocol}${url}`
-  return withProtocol.replace(/\/+$/, '')
+  return stripTrailingSlashes(withProtocol)
 }
 
 /**

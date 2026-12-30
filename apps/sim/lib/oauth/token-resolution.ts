@@ -10,12 +10,18 @@ import { impersonateEmailSchema } from '@/lib/api/contracts/oauth-connections'
 import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
 import { AuthType } from '@/lib/auth/hybrid'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import { OrganizationAccountsWorkspaceDeniedError } from '@/lib/credential-groups/application/organization-workspace-access'
 import { InvalidManagedOAuthDelegationError } from '@/lib/credentials/application/managed-oauth-delegation'
 import { resolveManagedOAuthCredentialToken } from '@/lib/credentials/application/resolve-managed-oauth-token'
 import { ManagedOAuthCredentialError } from '@/lib/credentials/managed-oauth'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import { parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
+import {
+  CREDENTIAL_PROVIDER_MISMATCH,
+  CREDENTIAL_TYPE_MISMATCH,
+  ORGANIZATION_ACCOUNTS_WORKSPACE_DENIED,
+} from '@/lib/oauth/credential-refusal'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   getCredential,
@@ -112,8 +118,8 @@ interface ResolveCredentialTokenInput {
   impersonateEmail?: string
   /** Acting user whose credential access is enforced; absent when access is not enforced. */
   callerUserId?: string
-  /** Chat is using it (`canChatUseCredential`). */
-  viaChat?: boolean
+  /** Used directly, outside a workflow (`canUseCredentialDirectly`). */
+  direct?: boolean
   /**
    * User the server-side execution runs as, authorizing non-managed credentials.
    * Managed OAuth credentials authenticate through delegation instead.
@@ -367,7 +373,7 @@ function validateToolCredentialKind(
     return {
       ok: false,
       status: 400,
-      code: 'CREDENTIAL_TYPE_MISMATCH',
+      code: CREDENTIAL_TYPE_MISMATCH,
       error:
         policy.credentialKindHint ?? 'The selected credential type is not supported by this tool',
     }
@@ -407,7 +413,11 @@ function validateToolCredentialBinding(
     return {
       ok: false,
       status: 400,
-      code: 'CREDENTIAL_PROVIDER_MISMATCH',
+      // Only two known services that disagree are the selection's fault. A tool or credential
+      // whose provider Sim does not recognize is its registry or data, so it stays uncoded and loud.
+      ...(service && providerId && getServiceConfigByProviderId(providerId)
+        ? { code: CREDENTIAL_PROVIDER_MISMATCH }
+        : {}),
       error: 'The selected credential does not belong to this tool provider',
     }
   }
@@ -451,7 +461,7 @@ async function resolveCredentialToken(
         credentialId,
         workflowId,
         callerUserId,
-        viaChat: input.viaChat,
+        direct: input.direct,
       }
     )
 
@@ -700,7 +710,7 @@ export async function resolveCredentialAccessToken(
       // The executor forwards raw subblock state, where an untouched field is '': treated as absent.
       impersonateEmail: input.impersonateEmail || undefined,
       callerUserId: input.callerUserId,
-      viaChat: input.viaChat,
+      direct: input.direct,
       userId: input.userId,
       auditAttribution: input.auditAttribution,
       resolvedCredential: resolved,
@@ -815,13 +825,15 @@ export async function resolveCredentialAccessToken(
 
     const orchestrationError = asOrchestrationError(error)
     if (orchestrationError) {
+      const code =
+        orchestrationError instanceof OrganizationAccountsWorkspaceDeniedError
+          ? ORGANIZATION_ACCOUNTS_WORKSPACE_DENIED
+          : 'MANAGED_CREDENTIAL_UNAUTHORIZED'
       return {
         ok: false,
         status: statusForOrchestrationError(orchestrationError.code),
         // An outage says nothing about the credential, so it carries no credential code.
-        ...(orchestrationError.code === 'unavailable'
-          ? {}
-          : { code: 'MANAGED_CREDENTIAL_UNAUTHORIZED' }),
+        ...(orchestrationError.code === 'unavailable' ? {} : { code }),
         error: orchestrationError.message,
       }
     }

@@ -426,11 +426,12 @@ export async function getApiKeyWithBYOK(
   const callerOrDeployment: ProviderKeySource = userProvidedKey ? 'caller' : 'deployment'
 
   /**
-   * The self-hosted providers' deployment keys (`VLLM_API_KEY`, `LITELLM_API_KEY`) are never
-   * resolved here: only the provider client knows whether the request goes to the deployment's
-   * own base URL, and it adds the key for that URL alone. An empty key means "none from the caller".
+   * The deployment keys of providers that accept a caller's endpoint (`VLLM_API_KEY`,
+   * `LITELLM_API_KEY`, `AZURE_OPENAI_API_KEY`, `AZURE_ANTHROPIC_API_KEY`) are never resolved here:
+   * only the provider knows whether the request goes to the deployment's own endpoint, and it adds
+   * the key for that endpoint alone. An empty key means "none from the caller".
    */
-  if (provider === 'vllm') {
+  if (provider === 'vllm' || provider === 'azure-openai' || provider === 'azure-anthropic') {
     return { apiKey: userProvidedKey || '', isBYOK: false, source: callerOrDeployment }
   }
 
@@ -559,22 +560,6 @@ export async function getApiKeyWithBYOK(
       apiKey: PROVIDER_PLACEHOLDER_KEY,
       isBYOK: false,
       source: isHosted ? 'caller' : 'deployment',
-    }
-  }
-
-  if (provider === 'azure-openai') {
-    return {
-      apiKey: userProvidedKey || env.AZURE_OPENAI_API_KEY || '',
-      isBYOK: false,
-      source: callerOrDeployment,
-    }
-  }
-
-  if (provider === 'azure-anthropic') {
-    return {
-      apiKey: userProvidedKey || env.AZURE_ANTHROPIC_API_KEY || '',
-      isBYOK: false,
-      source: callerOrDeployment,
     }
   }
 

@@ -50,6 +50,7 @@ const inFlight = {
     workspaceId: 'workspace',
     membershipId: '["membership","grant"]',
     role: 'read' as const,
+    organizationMemberId: 'membership',
   },
 }
 

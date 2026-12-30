@@ -25,7 +25,9 @@ async function createFixture() {
       created_at timestamp DEFAULT now(), decided_at timestamp, group_name text,
       filed_by_kind text, filed_by_user_id text, filed_by_api_key_id text, filed_by_name text,
       decided_by text, decided_by_kind text, decided_by_api_key_id text, decided_by_name text,
-      request_context jsonb
+      request_context jsonb, requested_for text DEFAULT 'requester',
+      scope_key text DEFAULT 'workspace:w', target_key text DEFAULT 'feature:hideTablesTab',
+      decision jsonb
     );
     INSERT INTO "user" VALUES
       ('one', 'Alex Example', 'alex@example.com'),
@@ -65,11 +67,19 @@ describe('organization request search on PostgreSQL', () => {
   )!
 
   it('searches before pagination and keeps totals scoped to the organization and status', async () => {
-    const first = await listAccessRequestRecords(fixture.executor, where, 1, 0, '  TABLES  ')
+    const first = await listAccessRequestRecords(fixture.executor, where, {
+      limit: 1,
+      offset: 0,
+      search: '  TABLES  ',
+    })
     expect(first.requests.map((request) => request.id)).toEqual(['b'])
     expect(first.total).toBe(2)
     expect(first.hasMore).toBe(true)
-    const second = await listAccessRequestRecords(fixture.executor, where, 1, 1, 'tables')
+    const second = await listAccessRequestRecords(fixture.executor, where, {
+      limit: 1,
+      offset: 1,
+      search: 'tables',
+    })
     expect(second.requests.map((request) => request.id)).toEqual(['a'])
     expect(second.total).toBe(2)
     expect(second.hasMore).toBe(false)
@@ -78,19 +88,35 @@ describe('organization request search on PostgreSQL', () => {
   it.each(['Alex', 'ALEX@EXAMPLE.COM'])(
     'matches requester name or email with %s without broadening access',
     async (search) => {
-      const result = await listAccessRequestRecords(fixture.executor, where, 25, 0, search)
+      const result = await listAccessRequestRecords(fixture.executor, where, {
+        limit: 25,
+        offset: 0,
+        search: search,
+      })
       expect(result.requests.map((request) => request.id)).toEqual(['f', 'a'])
       expect(result.total).toBe(2)
     }
   )
 
   it('treats SQL wildcard characters literally and supports clearing search', async () => {
-    const result = await listAccessRequestRecords(fixture.executor, where, 25, 0, '%_')
+    const result = await listAccessRequestRecords(fixture.executor, where, {
+      limit: 25,
+      offset: 0,
+      search: '%_',
+    })
     expect(result.requests.map((request) => request.id)).toEqual(['e'])
     expect(result.total).toBe(1)
-    const cleared = await listAccessRequestRecords(fixture.executor, where, 25, 0, '   ')
+    const cleared = await listAccessRequestRecords(fixture.executor, where, {
+      limit: 25,
+      offset: 0,
+      search: '   ',
+    })
     expect(cleared.total).toBe(4)
-    const missing = await listAccessRequestRecords(fixture.executor, where, 25, 0, 'missing')
+    const missing = await listAccessRequestRecords(fixture.executor, where, {
+      limit: 25,
+      offset: 0,
+      search: 'missing',
+    })
     expect(missing).toEqual({ requests: [], total: 0, hasMore: false })
   })
 
@@ -102,21 +128,19 @@ describe('organization request search on PostgreSQL', () => {
   ] as const)(
     'pages %s %s across tied values without repeats or omissions',
     async (sortBy, sortOrder) => {
-      const expected = await listAccessRequestRecords(fixture.executor, where, 100, 0, undefined, {
-        sortBy,
-        sortOrder,
+      const expected = await listAccessRequestRecords(fixture.executor, where, {
+        limit: 100,
+        offset: 0,
+        paging: { sortBy, sortOrder },
       })
       const ids: string[] = []
       let cursorKeys: CursorKey[] | undefined
       for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
-        const page = await listAccessRequestRecords(
-          fixture.executor,
-          where,
-          pageNumber === 0 ? 1 : 2,
-          0,
-          undefined,
-          { sortBy, sortOrder, cursorKeys }
-        )
+        const page = await listAccessRequestRecords(fixture.executor, where, {
+          limit: pageNumber === 0 ? 1 : 2,
+          offset: 0,
+          paging: { sortBy, sortOrder, cursorKeys },
+        })
         ids.push(...page.requests.map(({ id }) => id))
         expect(page.total).toBe(4)
         if (!page.nextCursorKeys) break
@@ -129,10 +153,10 @@ describe('organization request search on PostgreSQL', () => {
 
   it('rejects invalid timestamp cursor values before PostgreSQL', async () => {
     await expect(
-      listAccessRequestRecords(fixture.executor, where, 1, 0, undefined, {
-        sortBy: 'createdAt',
-        sortOrder: 'desc',
-        cursorKeys: ['not-a-date', 'a'],
+      listAccessRequestRecords(fixture.executor, where, {
+        limit: 1,
+        offset: 0,
+        paging: { sortBy: 'createdAt', sortOrder: 'desc', cursorKeys: ['not-a-date', 'a'] },
       })
     ).rejects.toMatchObject({ code: 'validation' })
   })

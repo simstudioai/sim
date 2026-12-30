@@ -17,6 +17,7 @@ const SOURCES = [
   'native/quarantine.mm',
   'native/audio-use.mm',
   'native/meeting-speakers.mm',
+  'native/call-notice.mm',
   'native/computer-use/ComputerUse.swift',
   'native/computer-use/AgentCursor.swift',
   'native/computer-use/Info.plist',

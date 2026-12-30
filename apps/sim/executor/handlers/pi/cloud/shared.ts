@@ -1,6 +1,6 @@
 /**
  * Shared helpers for the Pi sandbox backends.
- * Keeps E2B path constants, the finalize/push scripts, abort racing, marker
+ * Keeps E2B path constants, the finalize script, abort racing, marker
  * parsing, and credential-bearing git diagnostic redaction in one place so backends cannot drift on
  * security-sensitive details.
  */
@@ -17,7 +17,6 @@ export const REPO_DIR = '/workspace/repo'
 export const PROMPT_PATH = '/workspace/pi-prompt.txt'
 export const DIFF_PATH = '/workspace/pi.diff'
 export const COMMIT_MSG_PATH = '/workspace/pi-commit.txt'
-export const PUSH_ERR_PATH = '/workspace/pi-push-err.txt'
 export const CLONE_TIMEOUT_MS = 10 * 60 * 1000
 export const FINALIZE_TIMEOUT_MS = 10 * 60 * 1000
 export const MAX_DIFF_BYTES = 200_000
@@ -39,7 +38,7 @@ export const MIN_PI_TIMEOUT_MS = 60 * 1000
  *
  * The reserve matters as much as the cap. The sandbox clock starts at create,
  * and authoring has three commands around the agent turn: the clone before it,
- * then the commit and push after it, the last two sharing
+ * then the commit and the push after it, the last two each capped at
  * {@link FINALIZE_TIMEOUT_MS}. Plan has no finalize phase and sets that reserve
  * to zero. Capping at the bare lifetime would mean the sandbox died first.
  *
@@ -72,32 +71,10 @@ export function resolvePiTimeoutMs(
 }
 
 /**
- * Marker carrying a digest of the cloned repository's git config. A clone script
- * emits it as its *last* line, after any `git remote set-url` rewrite — a digest
- * taken before that rewrite mismatches at push time and every push fails.
- *
- * Every phase that clones in order to push emits it. The Babysit continuation
- * verifies it deliberately alone, because verification is not a pure
- * tightening — a run that legitimately writes repo-local config would fail its
- * push.
- */
-export const GIT_CONFIG_DIGEST_MARKER = '__GIT_CONFIG_DIGEST__='
-
-/**
- * Digests the only git-config scope a sandbox agent can still write once
- * `GIT_CONFIG_NOSYSTEM` and `GIT_CONFIG_GLOBAL` neutralize the system and global
- * scopes. One comparison covers every dangerous key — `url.*.insteadOf`,
- * `url.*.pushInsteadOf`, `http.proxy`, `core.sshCommand`, `include.path` —
- * including keys nobody enumerated. Runs with the repository as its working
- * directory, and tolerates a missing `.git/config.worktree`.
- */
-export const GIT_CONFIG_DIGEST_LINE = `cat .git/config .git/config.worktree 2>/dev/null | sha256sum | cut -d' ' -f1 | sed "s/^/${GIT_CONFIG_DIGEST_MARKER}/"`
-
-/**
  * Stages, commits, and diffs without the GitHub token because repository config
  * can execute filters, fsmonitor, external diffs, or textconv during these git
  * operations. Commit tolerates an empty tree; the marker checks whether HEAD
- * advanced before the separately authenticated push.
+ * advanced before the separately authenticated push of the reported commit.
  *
  * The name-listing diff sets `core.quotePath=false` so a path with a non-ASCII
  * byte reaches the `changedFiles` output as itself rather than as git's
@@ -109,34 +86,8 @@ git -c core.hooksPath=/dev/null add -A
 git -c core.hooksPath=/dev/null -c user.email="pi@sim.ai" -c user.name="Sim Pi Agent" commit -F ${COMMIT_MSG_PATH} >/dev/null 2>&1 || true
 git -c core.quotePath=false diff --name-only "$BASE_SHA" HEAD | sed "s/^/__CHANGED__=/"
 git diff "$BASE_SHA" HEAD > ${DIFF_PATH} 2>/dev/null || true
+git rev-parse HEAD | sed "s/^/__NEW_SHA__=/"
 if git diff --quiet "$BASE_SHA" HEAD; then echo "__NO_CHANGES__=1"; else echo "__NEEDS_PUSH__=1"; fi`
-
-/**
- * The only token-bearing command. It neutralizes repository-configured hooks,
- * credential helpers, and fsmonitor before pushing agent-authored changes, and
- * must be run with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null` in
- * its env, which the `-c` flags cannot substitute for.
- *
- * Be precise about what that pair buys. It closes system- and global-scope
- * config, so it removes two of the three places a `url.*.insteadOf` rewrite
- * could send the token's userinfo to another host. Repository-local config —
- * the scope a root agent inside the checkout can actually write — still
- * rewrites the push URL. Babysit compares the
- * {@link GIT_CONFIG_DIGEST_MARKER} digest before pushing; Create PR does not,
- * keeping the exposure it always had.
- *
- * Git is invoked by absolute path so a shim planted earlier on `$PATH` is not
- * what runs. Both sandbox images apt-install git on Debian (see
- * `scripts/pi-sandbox-packages.ts`), so this is an image-shape dependency. It
- * reduces rather than removes exposure — every sandbox command runs as root, so
- * the binary itself is writable too.
- *
- * The refspec is explicit: `HEAD:refs/heads/$BRANCH` pushes the commit that was
- * just verified rather than whatever the local branch ref happens to point at,
- * which differ if the agent left HEAD detached or on another branch.
- */
-export const PUSH_SCRIPT = `cd ${REPO_DIR}
-/usr/bin/git -c core.hooksPath=/dev/null -c credential.helper= -c core.fsmonitor= push "https://x-access-token:$GITHUB_TOKEN@github.com/$REPO_OWNER/$REPO_NAME.git" "HEAD:refs/heads/$BRANCH" >/dev/null 2>${PUSH_ERR_PATH} && echo "__PUSHED__=1"`
 
 /**
  * The Pi CLI invocation for the sandbox modes, piped through the sandbox event filter. The command

@@ -29,6 +29,7 @@ import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
 
 const searchOrganizationChatsOperation = defineOrganizationOperation({
   id: 'organization.chats.search',
+  pageRead: true,
   minimumRole: 'member',
   principalKinds: ['session'],
   capability: 'copilot.use',

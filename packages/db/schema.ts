@@ -30,6 +30,8 @@ import {
 import {
   DEFAULT_FREE_CREDITS,
   type IMPORT_SOURCES,
+  type MEETING_CALL_NOTICES,
+  type MEETING_CALL_SURFACES,
   SOURCE_IMPORT_CHOICE_MODES,
   SOURCE_IMPORT_ITEM_STATUSES,
   type SOURCE_IMPORT_OBJECT_TYPES,
@@ -1140,6 +1142,7 @@ export const resumeQueue = pgTable(
       table.queuedAt
     ),
     newExecutionIdx: index('resume_queue_new_execution_idx').on(table.newExecutionId),
+    pausedExecutionIdx: index('resume_queue_paused_execution_idx').on(table.pausedExecutionId),
   })
 )
 
@@ -1525,6 +1528,12 @@ export const workflowSchedule = pgTable(
       workflowBlockUnique: uniqueIndex('workflow_schedule_workflow_block_deployment_unique')
         .on(table.workflowId, table.blockId, table.deploymentVersionId)
         .where(sql`${table.archivedAt} IS NULL`),
+      deploymentVersionIdx: index('workflow_schedule_deployment_version_idx').on(
+        table.deploymentVersionId
+      ),
+      deploymentOperationIdx: index('workflow_schedule_deployment_operation_idx').on(
+        table.deploymentOperationId
+      ),
       workflowDeploymentIdx: index('workflow_schedule_workflow_deployment_idx').on(
         table.workflowId,
         table.deploymentVersionId
@@ -1649,6 +1658,7 @@ export const webhook = pgTable(
       pathIdx: uniqueIndex('path_deployment_unique')
         .on(table.path, table.deploymentVersionId)
         .where(sql`${table.archivedAt} IS NULL`),
+      deploymentVersionIdx: index('webhook_deployment_version_idx').on(table.deploymentVersionId),
       workflowDeploymentIdx: index('webhook_workflow_deployment_idx').on(
         table.workflowId,
         table.deploymentVersionId
@@ -2594,10 +2604,22 @@ export interface DataRetentionSettings {
   retentionOverrides?: RetentionOverride[] | null
 }
 
-/** Organization policy for meeting notes. An absent key takes its default, which is `true`. */
+/** Where a recorder posted its notice: the call's chat in this app. */
+export type MeetingCallSurface = (typeof MEETING_CALL_SURFACES)[number]
+
+/** Organization policy for meeting notes. An absent key takes its default. */
 export interface MeetingSettings {
+  /** Defaults to `true`. */
   transcriptSharing?: boolean
+  /** Absent where it was never saved: `consentReminder` then says, `false` as `off`, else `remind`. */
+  callNotice?: (typeof MEETING_CALL_NOTICES)[number]
+  /**
+   * contract-pending(after the release that adds `callNotice` is fully deployed): stop writing it,
+   * and drop it from the stored settings — the server before that release reads only this key.
+   * @deprecated Read `callNotice`; still written beside it, as `callNotice !== 'off'`.
+   */
   consentReminder?: boolean
+  /** Defaults to `true`. */
   transcriptRefinement?: boolean
 }
 
@@ -3301,6 +3323,16 @@ export const permissionAccessRequest = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     workspaceId: text('workspace_id'),
+    /**
+     * Who the access is for: the requester where they asked, the requester in every workspace, or
+     * the workspace they asked from. People asking for a workspace each keep their own row, and
+     * their rows for one item are decided together.
+     */
+    requestedFor: text('requested_for', {
+      enum: ['requester', 'requester_everywhere', 'workspace'],
+    })
+      .default('requester')
+      .notNull(),
     scopeKey: text('scope_key').notNull(),
     targetKey: text('target_key').notNull(),
     target: jsonb('target').notNull(),
@@ -3362,12 +3394,32 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    /** Everyone asking for one workspace and item, together until one decision ends them all. */
+    workspaceEntry: index('permission_access_request_entry_idx')
+      .on(
+        table.organizationId,
+        table.scopeKey,
+        table.targetKey,
+        table.status,
+        table.decidedAt,
+        table.createdAt,
+        table.id
+      )
+      .where(sql`${table.requestedFor} = 'workspace'`),
+    /** Whose approved requests a grant came from. */
+    decidedGrant: index('permission_access_request_grant_idx')
+      .on(table.organizationId, sql`(${table.decision} #>> '{grant,id}')`)
+      .where(sql`${table.status} = 'fulfilled'`),
     pendingExpiry: index('permission_access_request_pending_expiry_idx')
       .on(table.expiresAt)
       .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    requestedForCheck: check(
+      'permission_access_request_requested_for_check',
+      sql`${table.requestedFor} IN ('requester', 'requester_everywhere', 'workspace')`
     ),
     filedByKindCheck: check(
       'permission_access_request_filed_by_kind_check',
@@ -4303,6 +4355,11 @@ export const changelogChange = pgTable(
       table.releaseId,
       table.position
     ),
+    workflowIdx: index('changelog_change_workflow_idx').on(table.workflowId),
+    deploymentVersionIdx: index('changelog_change_deployment_version_idx').on(
+      table.deploymentVersionId
+    ),
+    chatIdx: index('changelog_change_chat_idx').on(table.chatId),
   })
 )
 
@@ -5621,6 +5678,24 @@ export const document = pgTable(
       .where(
         sql`${table.userExcluded} = false AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL`
       ),
+    /**
+     * Readable-document counts, read without the table and grouped by connector. The predicate
+     * mirrors `documentAccessFollowsConnector` in `lib/knowledge/access/predicate.ts`; keep the
+     * two in step.
+     */
+    connectorScopedAccessCountIdx: index('doc_kb_connector_scoped_access_count_idx')
+      .on(table.knowledgeBaseId, table.connectorId, table.tokenCount, table.id)
+      .concurrently()
+      .where(
+        sql`${table.userExcluded} = false AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL AND ${table.acl} = ARRAY['ws']::text[] AND ${table.aclRequirements} = '[]'::jsonb`
+      ),
+    /** Every other live document, which readable-document counts check one at a time. */
+    documentScopedAccessCountIdx: index('doc_kb_document_scoped_access_count_idx')
+      .on(table.knowledgeBaseId)
+      .concurrently()
+      .where(
+        sql`${table.userExcluded} = false AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL AND NOT (${table.acl} = ARRAY['ws']::text[] AND ${table.aclRequirements} = '[]'::jsonb)`
+      ),
     // KB file-access liveness: exact lookup by canonical storage key
     storageKeyIdx: index('doc_storage_key_idx')
       .on(table.storageKey)
@@ -6663,6 +6738,9 @@ export const workflowDeploymentOperation = pgTable(
       table.workflowId,
       table.status
     ),
+    previousActiveVersionIdx: index('workflow_deployment_operation_prev_active_version_idx').on(
+      table.previousActiveVersionId
+    ),
     deploymentVersionIdx: index('workflow_deployment_operation_deployment_version_idx').on(
       table.deploymentVersionId
     ),
@@ -7069,6 +7147,15 @@ export const ssoProvider = pgTable(
     jitProvisioningEnabled: boolean('jit_provisioning_enabled').notNull().default(true),
     /** The class a member provisioned by a first sign-in through this provider joins with. */
     jitSeatClass: text('jit_seat_class').$type<MemberSeatClass>().notNull().default('platform'),
+    /**
+     * When an owner approved the identity provider this row trusts, or null while none
+     * has. Admins manage providers, and one they control could assert the owner's
+     * address, so the owner signs in only through a callback this approval covers from
+     * start to finish. Every save decides it, and a change of trust never keeps it. Defaults
+     * to now so providers from before the rule, and operator-registered ones, keep signing
+     * owners in.
+     */
+    ownerApprovedAt: timestamp('owner_approved_at').defaultNow(),
   },
   (table) => ({
     jitSeatClassCheck: check(
@@ -8779,6 +8866,7 @@ export const pendingCredentialDraft = pgTable(
       sql`num_nonnulls(${table.workspaceId}, ${table.organizationId}) = 1`
     ),
     organizationIdIdx: index('pending_draft_organization_id_idx').on(table.organizationId),
+    credentialIdIdx: index('pending_draft_credential_id_idx').on(table.credentialId),
     uniqueOrganizationDraft: uniqueIndex('pending_draft_user_provider_org').on(
       table.userId,
       table.providerId,
@@ -8802,8 +8890,8 @@ export const pendingCredentialDraft = pgTable(
  * non-default group with no rows governs nothing. Being org-wide is definitionally
  * `isDefault` — there is no separate flag. Enforced by the API contracts/routes.
  *
- * A group governs everyone in its workspaces alike, external members included;
- * at most one non-default group lists a workspace. Named people get more through
+ * A group governs everyone in its workspaces alike, external members included, except the
+ * organization's owners and admins acting for themselves; at most one non-default group lists a workspace. Named people get more through
  * `access_grant`, never through a group.
  */
 export const permissionGroup = pgTable(
@@ -8867,13 +8955,16 @@ export const permissionGroupWorkspace = pgTable(
   })
 )
 
+/** Whom an access grant gives its items to; see `access_grant`. */
+export type AccessGrantAudience = 'people' | 'workspaces'
+
 /**
- * Named access given to people on top of the permission group that governs them (SIM-1719).
+ * Named access given to people, or to workspaces, on top of the permission group that governs
+ * them (SIM-1719).
  *
  * A grant only adds: each of its items lifts a setting the governing group marks as requestable,
- * never one the group withholds from requests. It applies to its hand-added people and to the
- * members of its directory group, only while they belong to the organization, and only until
- * `ends_at`. Named `access_grant` so it never reads as SCIM's projection grants.
+ * never one the group withholds from requests, and only until `ends_at`. Named `access_grant` so
+ * it never reads as SCIM's projection grants.
  */
 export const accessGrant = pgTable(
   'access_grant',
@@ -8884,6 +8975,13 @@ export const accessGrant = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     reason: text('reason').notNull(),
+    /**
+     * `people`: the grant's hand-added people and the members of its directory group have it, only
+     * while they belong to the organization. `workspaces`: everyone working in its
+     * `access_grant_scope` workspaces has it there, and so does every run there, automated ones
+     * included; it names no people and applies nowhere else. Fixed when the grant is created.
+     */
+    audience: text('audience').$type<AccessGrantAudience>().notNull().default('people'),
     /**
      * Whether the grant applies everywhere in the organization: every workspace, and outside any
      * workspace. Otherwise it applies only in its `access_grant_scope` workspaces, and in none once
@@ -8896,6 +8994,12 @@ export const accessGrant = pgTable(
      * count toward the organization's grant cap.
      */
     personalUserId: text('personal_user_id').references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * Set on a workspace grant that access-request approval created, which it reuses for later
+     * approvals in that workspace with the same end date. A grant an administrator made never
+     * gains items from an approval.
+     */
+    fromRequests: boolean('from_requests').default(false).notNull(),
     /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
     endsAt: timestamp('ends_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
@@ -8910,6 +9014,14 @@ export const accessGrant = pgTable(
     personalUserIdx: index('access_grant_personal_user_idx')
       .on(table.organizationId, table.personalUserId)
       .where(sql`personal_user_id is not null`),
+    audienceCheck: check(
+      'access_grant_audience_check',
+      sql`${table.audience} IN ('people', 'workspaces')`
+    ),
+    workspacesAudienceCheck: check(
+      'access_grant_workspaces_audience_check',
+      sql`${table.audience} <> 'workspaces' OR (NOT ${table.appliesEverywhere} AND ${table.personalUserId} IS NULL)`
+    ),
   })
 )
 
@@ -10387,6 +10499,7 @@ export const mothershipInboxTask = pgTable(
     wsStatusIdx: index('inbox_task_ws_status_idx').on(table.workspaceId, table.status),
     responseMsgIdIdx: index('inbox_task_response_msg_id_idx').on(table.responseMessageId),
     emailMsgIdIdx: index('inbox_task_email_msg_id_idx').on(table.emailMessageId),
+    chatIdIdx: index('inbox_task_chat_id_idx').on(table.chatId),
   })
 )
 
@@ -11145,6 +11258,10 @@ export const meeting = pgTable(
     endedBy: meetingEndedByEnum('ended_by'),
     /** Null for an imported meeting, which no recorder ever kept alive. */
     lastHeartbeatAt: timestamp('last_heartbeat_at'),
+    /** When the recorder posted the organization's notice in the call's chat; null when it did not. */
+    callNoticePostedAt: timestamp('call_notice_posted_at'),
+    /** Which app's call chat it was posted in, set with `callNoticePostedAt`. */
+    callNoticePostedIn: text('call_notice_posted_in').$type<MeetingCallSurface>(),
     /** Time spent recording, all captures together, as the server counted it from heartbeats. */
     recordedMs: integer('recorded_ms').notNull().default(0),
     /** How much of `recordedMs` has been handed to billing. */

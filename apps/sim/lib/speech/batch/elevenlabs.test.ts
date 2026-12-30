@@ -21,19 +21,19 @@ describe('buildBatchRequest', () => {
     expect(body.get('infer_speaker_names')).toBeNull()
   })
 
-  it('tells voices apart and names them on the other people’s track', () => {
+  it('tells voices apart on the other people’s track, without asking for names', () => {
     const { body } = buildBatchRequest({
       source: { url: 'https://storage.test/audio.ogg' },
       diarize: true,
       keyterms: [],
     })
     expect(body.get('diarize')).toBe('true')
-    expect(body.get('infer_speaker_names')).toBe('true')
+    expect(body.get('infer_speaker_names')).toBeNull()
   })
 })
 
 describe('parseBatchTranscript', () => {
-  it('keeps timed words, and the names the answer gives voices in either shape', () => {
+  it('keeps timed words, leaving out audio events and untimed words', () => {
     const transcript = parseBatchTranscript(
       JSON.stringify({
         text: 'Hi there',
@@ -44,16 +44,12 @@ describe('parseBatchTranscript', () => {
           { text: 'there', start: null, end: null, type: 'word' },
           { text: 'you', start: 0.6, end: 0.5, type: 'word' },
         ],
-        speaker_names: { speaker_0: ' Dana Kim ' },
-        speakers: [{ speaker_id: 'speaker_1', name: 'Lee' }],
       })
     )
     expect(transcript.words).toEqual([
       { text: 'Hi', spaced: false, start: 0, end: 0.2, speakerId: 'speaker_0' },
       { text: 'you', spaced: true, start: 0.6, end: 0.6, speakerId: null },
     ])
-    expect(transcript.speakerNames).toEqual({ speaker_0: 'Dana Kim', speaker_1: 'Lee' })
-    expect(transcript.fields).toEqual(['speaker_names', 'speakers', 'text', 'words'])
   })
 
   it('refuses an answer whose words have no times, which no line can be made of', () => {

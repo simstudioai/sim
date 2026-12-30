@@ -22,6 +22,7 @@ import {
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
 import { admitContent } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
+import { inheritFailureMarks } from '@/lib/core/errors/failure-log'
 import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -75,6 +76,7 @@ import {
   readFirstParty,
   searchFirstParty,
 } from '@/lib/knowledge/live/first-party'
+import { adminGitLabAccountsHolding } from '@/lib/knowledge/live/gitlab-admin'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { integrationOutcomes } from '@/lib/knowledge/live/integration-outcomes'
 import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/lib/knowledge/live/links'
@@ -82,7 +84,11 @@ import { isManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-con
 import { joinMessages } from '@/lib/knowledge/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
-import { filtersByPerson, liveSearchGuidance } from '@/lib/knowledge/live/providers'
+import {
+  filtersByPerson,
+  hasModifiedDate,
+  liveSearchGuidance,
+} from '@/lib/knowledge/live/providers'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   type LiveAccount,
@@ -333,6 +339,9 @@ export const LIVE_OVER_ACCOUNT_LIMIT_MESSAGE = `Not searched: one search covers 
 /** Account status when a search filtered by person reaches a provider that cannot apply it. */
 export const LIVE_NO_PERSON_FILTER_MESSAGE =
   'Not searched: this source cannot filter by this person. Search it without involving.'
+/** Account status when an updated-date filter reaches a source whose items carry no updated date. */
+const LIVE_NO_MODIFIED_DATE_MESSAGE =
+  "No matches: this source's items have no updated date, so updated-date filters match none of them."
 /** Previews center on the query's longest matching term, like indexed passages. */
 const PREVIEW_CHARACTERS = 1800
 /**
@@ -717,8 +726,17 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         ...(await unreachedQueryStatus(query, input, filters?.source, allAccounts, approvals)),
       }))
     )
+    /**
+     * Updated-date bounds match nothing in a source without updated dates, so a search not aimed
+     * at that source skips it; one aimed at it still searches it to say why.
+     */
+    const undated =
+      queries || filters?.source || !(filters?.modifiedAfter || filters?.modifiedBefore)
+        ? []
+        : reachable.filter((account) => !hasModifiedDate(account.provider))
+    const dated = reachable.filter((account) => !undated.includes(account))
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
-    const eligible = reachable.filter(
+    const eligible = dated.filter(
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
@@ -1240,11 +1258,16 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         Boolean(input.involving)
       ),
     ].join('\n')
-    const unsearched: [LiveAccount[], string][] = [
-      [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE],
-      [reachable.filter((account) => !eligible.includes(account)), LIVE_NO_PERSON_FILTER_MESSAGE],
+    const unsearched: [LiveAccount[], string, 'ok' | 'unavailable'][] = [
+      [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE, 'unavailable'],
+      [
+        dated.filter((account) => !eligible.includes(account)),
+        LIVE_NO_PERSON_FILTER_MESSAGE,
+        'unavailable',
+      ],
+      [undated, LIVE_NO_MODIFIED_DATE_MESSAGE, 'ok'],
     ]
-    for (const [skipped, message] of unsearched)
+    for (const [skipped, message, status] of unsearched)
       for (const account of skipped)
         for (const { queryIndex } of nativesFor(account))
           accounts.push({
@@ -1252,7 +1275,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             provider: account.provider,
             displayName: account.displayName,
             ...(queryIndex === undefined ? {} : { queryIndex }),
-            status: 'unavailable',
+            status,
             message,
           })
     accounts.push(...(await unreachedStatuses))
@@ -1387,14 +1410,14 @@ function liveReadFailure(error: unknown, provider: string, deadline?: AbortSigna
     if (error.httpStatus === 404 || error.httpStatus === 410)
       return new OrchestrationError(
         'not_found',
-        `${name} could not find this document: it was deleted, moved, or is not a readable page. Search again or read a different result.`
+        `${name} could not find this document. It may have been deleted or moved, may not be a readable page, or may be hidden from your ${name} account. Search again or read a different result.`
       )
     if (error.httpStatus !== undefined && error.httpStatus >= 500)
       return new LiveReadError(
         `${name} is temporarily unavailable (${error.httpStatus}). Try again shortly.`,
         true
       )
-    return new LiveReadError(error.message, false)
+    return inheritFailureMarks(new LiveReadError(error.message, false), error)
   }
   if (deadline?.aborted || (error instanceof McpError && error.code === ErrorCode.RequestTimeout))
     return new LiveReadError(
@@ -1524,7 +1547,7 @@ async function readReferencedDocument(
   return { documentId: input.documentId, reference, ...read }
 }
 
-/** Accounts one link read tries, in listing order, until one of them reads the document. */
+/** The most accounts one link read tries before giving up. */
 const MAX_LINK_ACCOUNTS = 5
 
 /**
@@ -1532,7 +1555,9 @@ const MAX_LINK_ACCOUNTS = 5
  * it. The link only selects a location: each account resolves it within its own grant, and the
  * read crosses the same verification as a read by document ID, so a link never reaches a
  * document the reader's search could not return. The result is named by the document ID a search
- * of that account mints, so a continuation reads by ID.
+ * of that account mints, so a continuation reads by ID. Accounts are tried in listing order; when
+ * administrator GitLab sources imported the linked project, the reader's own GitLab accounts come
+ * first, then those sources, then the rest.
  */
 async function readLinkedDocument(
   input: LiveReadInput,
@@ -1560,7 +1585,31 @@ async function readLinkedDocument(
       links.some((link) => link.provider === account.provider) &&
       (!input.filters?.source || input.filters.source === account.provider)
   )
-  const candidates = matching.slice(0, MAX_LINK_ACCOUNTS)
+  const linkedProjects = links.flatMap((link) => {
+    if (link.provider !== 'gitlab' || !link.host) return []
+    const path = 'repository' in link ? link.repository : link.reference.container
+    return path ? [{ host: link.host, path }] : []
+  })
+  const holding =
+    matching.length > 1 && linkedProjects.length
+      ? await waitWithAbort(adminGitLabAccountsHolding(matching, linkedProjects), signal).catch(
+          (error: unknown) => {
+            throw input.signal?.aborted ? error : liveReadFailure(error, 'gitlab', signal)
+          }
+        )
+      : new Set<string>()
+  /** The reader's own GitLab accounts stay ahead of the sources moved forward. */
+  const personal = (account: LiveAccount) =>
+    account.provider === 'gitlab' && account.type !== 'admin_source'
+  const candidates = (
+    holding.size
+      ? [
+          ...matching.filter(personal),
+          ...matching.filter((account) => holding.has(account.id)),
+          ...matching.filter((account) => !personal(account) && !holding.has(account.id)),
+        ]
+      : matching
+  ).slice(0, MAX_LINK_ACCOUNTS)
   if (!candidates.length)
     throw new OrchestrationError(
       'not_found',
@@ -1568,6 +1617,7 @@ async function readLinkedDocument(
     )
   let failure: unknown
   let hostReached = false
+  let sourceReached = false
   for (const account of candidates) {
     annotateSearchDiagnostics({ provider: account.provider })
     try {
@@ -1586,7 +1636,9 @@ async function readLinkedDocument(
             for (const link of links) {
               const located = await session.locate(link)
               if (located) return located
-              hostReached ||= session.sharesHost(link)
+              const shares = session.sharesHost(link)
+              hostReached ||= shares
+              sourceReached ||= shares && account.type === 'admin_source'
             }
             return undefined
           },
@@ -1613,26 +1665,28 @@ async function readLinkedDocument(
       if (input.signal?.aborted) throw error
       const classified = liveReadFailure(error, account.provider, signal)
       /** A specific reason from one account says more than another account not holding it. */
-      if (
-        failure === undefined ||
-        (failure instanceof OrchestrationError && failure.code === 'not_found')
-      )
-        failure = classified
+      if (failure === undefined || isNotFound(failure)) failure = classified
       if (signal.aborted) break
     }
   }
-  throw (
-    failure ??
-    new OrchestrationError(
-      'not_found',
-      matching.length > candidates.length
-        ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
+  // A project the sources hold but the reader isn't granted reads as one no source holds: a link
+  // never reveals which projects an organization's sources hold. That says more than the reader's
+  // own account not finding the project.
+  if (failure !== undefined && !(sourceReached && isNotFound(failure))) throw failure
+  throw new OrchestrationError(
+    'not_found',
+    matching.length > candidates.length
+      ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
+      : sourceReached
+        ? 'This GitLab project isn’t available to you in Search. It may not be shared with you, or your organization’s GitLab sources may not include it. Search for the document instead.'
         : hostReached
           ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
           : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
-    )
   )
 }
+
+const isNotFound = (error: unknown) =>
+  error instanceof OrchestrationError && error.code === 'not_found'
 
 /** Reads a document Sim itself holds, such as a meeting. */
 async function readFirstPartyDocument(

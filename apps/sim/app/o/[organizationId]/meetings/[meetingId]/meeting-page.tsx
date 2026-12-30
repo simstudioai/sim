@@ -26,7 +26,7 @@ import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
-import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
+import { MEETING_CALL_SURFACE_NAMES, MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
@@ -64,7 +64,7 @@ import { useInlineRename } from '@/hooks/use-inline-rename'
 
 /**
  * "Dec 8 · 32 min", led by the owner's name on a meeting someone shared, and ending with where an
- * imported one came from.
+ * imported one came from, or where its notice was posted.
  */
 function describeMeeting({
   isOwner,
@@ -73,12 +73,14 @@ function describeMeeting({
   endedAt,
   status,
   importSource,
+  callNotice,
 }: Meeting): string {
   return [
     !isOwner && owner.name,
     formatMeetingDate(startedAt),
     !isRecording(status) && formatMeetingLength(startedAt, endedAt),
     importSource && `Imported from ${MEETING_IMPORT_SOURCE_NAMES[importSource]}`,
+    callNotice && `Notice posted in ${MEETING_CALL_SURFACE_NAMES[callNotice.postedIn]} chat`,
   ]
     .filter(Boolean)
     .join(' · ')

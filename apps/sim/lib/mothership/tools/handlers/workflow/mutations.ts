@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined, isPlainRecord, isRecordLike } from '@sim/utils/object'
 import { createCopilotWorkspaceApiKey } from '@/lib/api-key/application/create-api-key'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { retainSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
@@ -207,7 +207,9 @@ function buildExecutionError(
       settledPhase(error.executionResult.status)
     )
   }
-  logger.error('Copilot workflow execution command failed', { error })
+  logger.error('Copilot workflow execution command failed', {
+    error: getSafeErrorDiagnostics(error),
+  })
   /**
    * Only failures raised after dispatch carry the id, so its absence is the positive
    * statement that nothing was created rather than an admission of not knowing.
@@ -277,7 +279,7 @@ async function runIsReadable(executionId: string, workflowId: string): Promise<b
   } catch (error) {
     logger.warn('Could not read a workflow tool run past its wait; still waiting on it', {
       executionId,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return false
   }
@@ -517,7 +519,9 @@ export async function executeGenerateApiKey(
     try {
       PlatformEvents.apiKeyGenerated({ userId: context.userId, keyName: result.key.name })
     } catch (error) {
-      logger.warn('Failed to capture Copilot API key analytics', { error })
+      logger.warn('Failed to capture Copilot API key analytics', {
+        error: getSafeErrorDiagnostics(error),
+      })
     }
 
     return {
@@ -531,7 +535,7 @@ export async function executeGenerateApiKey(
       },
     }
   } catch (error) {
-    logger.error('Copilot API key creation failed', { error })
+    logger.error('Copilot API key creation failed', { error: getSafeErrorDiagnostics(error) })
     return {
       success: false,
       error: messageForCopilotApplicationError(error, 'Failed to create API key'),

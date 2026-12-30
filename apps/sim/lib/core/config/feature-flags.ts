@@ -78,6 +78,12 @@ const FEATURE_FLAGS = {
       'Supports organization rollout; disabled by default.',
     fallback: 'MEETINGS',
   },
+  'meeting-call-notice': {
+    description:
+      'Let organizations choose to have Sim Desktop post the recording notice in the call chat ' +
+      '(Zoom, Teams, Google Meet). Supports organization rollout; disabled by default.',
+    fallback: 'MEETING_CALL_NOTICE',
+  },
   'meetings-included': {
     description:
       'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
@@ -106,15 +112,6 @@ const FEATURE_FLAGS = {
       'targeting for setup, personal connections, and bot execution. Off-AppConfig falls back ' +
       'to SLACK_SEARCH_SHARED_APP.',
     fallback: 'SLACK_SEARCH_SHARED_APP',
-  },
-  'gitlab-combined-group-search': {
-    description:
-      'Search an organization’s administrator-managed GitLab group sources with CSV permissions ' +
-      'that share a host, token and settings as one account: one instance-wide request per ' +
-      'collection instead of one per group. Results follow each group’s daily import for project ' +
-      'moves and grants. Supports organization rollout; disabled by default. ' +
-      'Off-AppConfig falls back to GITLAB_COMBINED_GROUP_SEARCH.',
-    fallback: 'GITLAB_COMBINED_GROUP_SEARCH',
   },
   'trigger-eu-region': {
     description:

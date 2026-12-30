@@ -1,4 +1,4 @@
-import { organization } from '@sim/db/schema'
+import { organization, user } from '@sim/db/schema'
 import { envFlagsMockFns, resetEnvFlagsMock, workflowsUtilsMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { billingPlanHelpersMock } from '@sim/testing/mocks/billing-plan-helpers.mock'
@@ -845,6 +845,42 @@ describe('Assistant payload', () => {
     expect(payload).not.toHaveProperty('context')
     expect(payload).not.toHaveProperty('workspaceId')
     expect(mockTrackChatUpload).not.toHaveBeenCalled()
+  })
+
+  describe('the person asking', () => {
+    const personContext = async (
+      overrides: Partial<Parameters<typeof buildCopilotRequestPayload>[0]> = {}
+    ) => {
+      const payload = await buildCopilotRequestPayload({
+        message: 'Who owns the launch?',
+        userId: 'user-1',
+        userIsActing: true,
+        userMessageId: '5f0c1f5e-3b1c-4a53-9a55-2f6a1d0f7c11',
+        organizationId: 'org-1',
+        mode: 'assistant',
+        model: '',
+        ...overrides,
+      })
+      expect(ChatPayloadSchema.safeParse(payload).success).toBe(true)
+      return payload.context?.find((context) => context.type === 'person')?.content
+    }
+
+    beforeEach(() => {
+      resetDbChainMock()
+      queueTableRows(user, [{ id: 'user-1', name: 'Ada Lovelace' }])
+    })
+
+    it('tells Assistant their name', async () => {
+      expect(JSON.parse((await personContext()) ?? 'null')).toEqual({ name: 'Ada Lovelace' })
+    })
+
+    it('names no one when the account is not the one asking', async () => {
+      expect(await personContext({ userIsActing: false })).toBeUndefined()
+    })
+
+    it('leaves Build chats as they are', async () => {
+      expect(await personContext({ mode: 'agent' })).toBeUndefined()
+    })
   })
 
   it('forwards organization scope without workspace, integration, or desktop authority', async () => {

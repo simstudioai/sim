@@ -87,6 +87,7 @@ import {
 } from '@/lib/execution/private-tool-metadata'
 import { executeFunctionTool } from '@/lib/internal/function/execute'
 import { DEFAULT_GEMINI_STT_MODEL } from '@/lib/internal/stt/schema'
+import { isDirectCredentialUse } from '@/lib/internal/tool-operations/direct-use'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import {
   presentInternalToolOperationResult,
@@ -122,6 +123,10 @@ import {
 import { SOURCE_READ_TOOLS } from '@/lib/mothership/sources/read-tools'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
+import {
+  type ExemptionUse,
+  withExemptionListener,
+} from '@/lib/permission-groups/exemption-use.server'
 import {
   governedSubjectHoldsGrants,
   governedSubjectUserId,
@@ -1868,16 +1873,21 @@ async function auditSentWrite(write: SentToolWrite, succeeded: boolean): Promise
 }
 
 /**
- * Checks a call against its caller's permission group, auditing a refusal. The recorder is loaded
- * on use, as {@link auditSentWrite} loads its own.
+ * Checks a call against its caller's permission group, auditing a refusal, and each restriction only
+ * an admin's exemption let it past. The recorders are loaded on use, as {@link auditSentWrite} loads
+ * its own.
  */
 async function assertToolCallPermitted(
   permissions: Parameters<typeof assertPermissionsAllowed>[0],
   toolId: string,
   auditContext: InternalToolOperationContext | undefined
 ): Promise<void> {
+  const exemptionUses: ExemptionUse[] = []
   try {
-    await assertPermissionsAllowed(permissions)
+    await withExemptionListener(
+      (use) => exemptionUses.push(use),
+      () => assertPermissionsAllowed(permissions)
+    )
   } catch (error) {
     permissions.signal?.throwIfAborted()
     if (auditContext) {
@@ -1889,6 +1899,13 @@ async function assertToolCallPermitted(
       }
     }
     throw error
+  }
+  if (!auditContext || exemptionUses.length === 0) return
+  try {
+    const { recordToolExemptionUse } = await import('@/lib/tool-execution/exemption-audit')
+    for (const use of exemptionUses) recordToolExemptionUse(use, { toolId, context: auditContext })
+  } catch (failure) {
+    logger.error('Failed to load the tool exemption audit', { error: getErrorMessage(failure) })
   }
 }
 
@@ -2113,7 +2130,8 @@ async function executeToolImplementation(
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
     // denylist is enforced alongside the existing mcp/custom/skill gates. A call with no person,
-    // such as an enrichment cell a workspace API key started, is held to the group alone.
+    // such as an enrichment cell a workspace API key started, is held to the workspace's group and
+    // grants.
     const refusalContext =
       operationContext ?? (auditRun && createInternalToolOperationContext(auditRun))
     if (scope.workspaceId || governingOrganizationId) {
@@ -2348,7 +2366,10 @@ async function executeToolImplementation(
               scopes: providerScopes,
               impersonateEmail,
               enforceCredentialAccess,
-              viaChat: scope.copilotToolExecution === true,
+              direct: isDirectCredentialUse({
+                copilotToolExecution: scope.copilotToolExecution,
+                callerPrincipal: operationContext?.callerPrincipal,
+              }),
               executorDelegationOrigin: executionContext?.executorDelegationOrigin,
               auditContext: operationContext,
               ...(operationContext?.copilotToolExecution

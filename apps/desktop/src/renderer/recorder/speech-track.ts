@@ -1,6 +1,7 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import {
-  isSilent,
+  loudestSample,
+  SILENCE_PEAK,
   type SpeechConnection,
   type SpeechSegment,
   type SpeechSession,
@@ -47,6 +48,11 @@ const DOUBTFUL_MS = 5_000
 const SILENT_LEAD = 2
 /** How much of a session's allowed length is used, leaving time to fail at replacing it. */
 const ROTATE_AFTER_SHARE = 0.75
+/**
+ * Sessions Sim gives that never become ready for this long, with sound to send, are not going to:
+ * the track is said to be untranscribed, though it goes on trying.
+ */
+const NEVER_READY_MS = 2 * MINUTE_MS
 const ROTATE_RETRY_MS = MINUTE_MS
 /** How long the old and new sessions both listen. */
 const OVERLAP_MS = 1_000
@@ -212,16 +218,26 @@ export class SpeechTrack {
   private pumping = false
   /** Said to be reconnecting. */
   private troubled = false
+  /** Said to be untranscribed: sessions given have not become ready for {@link NEVER_READY_MS}. */
+  private stuck = false
+  /** The meeting time since which sessions Sim gave have not become ready; null while one is. */
+  private unreadySinceMs: number | null = null
+  /** The meeting time up to which it has heard. */
+  private heardMs = 0
+  /** What it made of the meeting, said once it is over. */
+  private readonly made = { lines: 0, sessions: 0, loudestSample: 0 }
   private over = false
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
 
   constructor(private readonly deps: SpeechTrackDeps) {}
 
-  /** Takes the next sound heard. */
-  push(samples: Int16Array, startMs: number): void {
+  /** Takes the next sound heard, and its loudest sample when that is known already. */
+  push(samples: Int16Array, startMs: number, loudest = loudestSample(samples)): void {
     if (this.over) return
     const endMs = startMs + (samples.length / MEETING_SAMPLE_RATE) * 1_000
-    this.held.push({ startMs, endMs, samples, silent: isSilent(samples), sent: false })
+    this.made.loudestSample = Math.max(this.made.loudestSample, loudest)
+    this.heardMs = endMs
+    this.held.push({ startMs, endMs, samples, silent: loudest < SILENCE_PEAK, sent: false })
     this.letGo()
     if (this.listener) this.pump()
     else this.wake()
@@ -294,8 +310,17 @@ export class SpeechTrack {
 
   /** Says whether what is heard is being transcribed. */
   report(): void {
-    const status = this.troubled ? 'reconnecting' : 'live'
+    const status = !this.troubled ? 'live' : this.stuck ? 'untranscribed' : 'reconnecting'
     this.deps.emit({ type: 'track', track: this.deps.track, status })
+  }
+
+  /** Tries for a session at once, after it was said to be untranscribed; nothing otherwise. */
+  retry(): void {
+    if (this.over || !this.stuck) return
+    this.stuck = false
+    this.unreadySinceMs = null
+    this.report()
+    if (!this.listener) void this.reconnect()
   }
 
   /**
@@ -354,6 +379,7 @@ export class SpeechTrack {
       if (!chunk.sent && !chunk.silent) this.lose(chunk)
     }
     this.reportLoss()
+    this.deps.emit({ type: 'speech-summary', track: this.deps.track, ...this.made })
     this.close()
   }
 
@@ -415,6 +441,8 @@ export class SpeechTrack {
       this.lostListener(listener)
       return
     }
+    this.unreadySinceMs = null
+    this.stuck = false
     if (this.troubled) {
       this.troubled = false
       this.report()
@@ -441,6 +469,12 @@ export class SpeechTrack {
     for (const chunk of this.held) chunk.sent = false
     this.letGo()
     const maxMs = listener.given ? MAX_OPEN_RETRY_MS : MAX_ASK_RETRY_MS
+    // Only sessions Sim gave: one it has none to give is Sim out of reach, which is reconnecting.
+    const unreadyMs = this.heardMs - (this.unreadySinceMs ?? this.heardMs)
+    if (listener.given && !this.stuck && unreadyMs >= NEVER_READY_MS) {
+      this.stuck = true
+      if (this.troubled) this.report()
+    }
     this.failures += 1
     const delayMs = backoffWithJitter(this.failures, null, { baseMs: RETRY_MS, maxMs })
     this.waiting = true
@@ -462,16 +496,27 @@ export class SpeechTrack {
       return false
     }
     listener.given = true
+    // Time Sim had no session to give is reconnecting, not a session failing to become ready.
+    if (this.listener === listener) this.unreadySinceMs ??= this.heardMs
     listener.rotateAfterMs = session.maxDurationMs * ROTATE_AFTER_SHARE
     return new Promise((resolve) => {
-      const timeout = setTimeout(() => {
-        listener.connection?.close()
+      let settled = false
+      const fail = (reason: 'timed-out' | 'closed') => {
+        clearTimeout(timeout)
+        if (settled) return
+        settled = true
+        if (!this.over) this.deps.emit({ type: 'session-failed', track: this.deps.track, reason })
         resolve(false)
+      }
+      const timeout = setTimeout(() => {
+        fail('timed-out')
+        listener.connection?.close()
       }, CONNECT_TIMEOUT_MS)
       const connection = this.deps.connect(session, {
         replaysUnsettled: true,
         onReady: () => {
           clearTimeout(timeout)
+          settled = true
           // Ended, or given up on, while connecting.
           if (this.over || (this.listener !== listener && this.successor !== listener)) {
             connection.close()
@@ -479,13 +524,13 @@ export class SpeechTrack {
             return
           }
           listener.ready = true
+          this.made.sessions += 1
           this.tellKeyterms(connection)
           resolve(true)
         },
         onClosed: () => {
-          clearTimeout(timeout)
           if (!listener.ready) {
-            resolve(false)
+            fail('closed')
             return
           }
           listener.ready = false
@@ -763,6 +808,7 @@ export class SpeechTrack {
     }
     // Nothing reported this long ago can still be heard again.
     this.reported = this.reported.filter((reported) => reported.untilMs > endMs - 2 * MAX_HELD_MS)
+    this.made.lines += 1
     const { track } = this.deps
     this.deps.emit({
       type: 'line',

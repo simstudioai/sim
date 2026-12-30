@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { readBoundedHttpErrorBody, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -183,11 +184,12 @@ const SITE_HOSTNAME_PATTERN =
  * A root site yields an empty server-relative path.
  */
 function splitSiteUrl(siteUrl: string): { hostname: string; serverRelativePath: string } {
-  const cleaned = siteUrl
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/[?#].*$/, '')
-    .replace(/\/+$/, '')
+  const cleaned = stripTrailingSlashes(
+    siteUrl
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .split(/[?#]/, 1)[0]
+  )
   const firstSlash = cleaned.indexOf('/')
   const hostname = firstSlash === -1 ? cleaned : cleaned.slice(0, firstSlash)
   if (!SITE_HOSTNAME_PATTERN.test(hostname)) {

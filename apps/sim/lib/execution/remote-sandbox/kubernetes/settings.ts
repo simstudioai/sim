@@ -6,6 +6,7 @@ import {
   kubernetesQuantityValue,
 } from '@sim/deployment-config/env-capabilities'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 import type { env } from '@/lib/core/config/env'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
@@ -163,7 +164,7 @@ const IMAGE_REGISTRY_PATTERN = /^[A-Za-z0-9.-]+(:[0-9]+)?(\/[a-z0-9._-]+)*$/
 function readImageRegistry(value: string | undefined): string | undefined {
   const raw = optional(value)
   if (raw === undefined) return undefined
-  const registry = raw.replace(/\/+$/, '')
+  const registry = stripTrailingSlashes(raw)
   if (!IMAGE_REGISTRY_PATTERN.test(registry)) {
     throw new KubernetesSandboxConfigError(
       `SANDBOX_K8S_IMAGE_REGISTRY must be a registry host with an optional port and path, such as registry.example.com/sim, not "${raw}".`

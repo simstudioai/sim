@@ -10,6 +10,7 @@ import {
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
+import type { AccessRequestRecord } from '@/lib/api/contracts/access-requests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   SettingsEmptyState,
@@ -29,6 +30,13 @@ import {
 } from '@/hooks/queries/access-requests'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+
+/** Who asked: the first person, and how many asked for the same workspace after them. */
+function requestersLabel({ requester, requesters }: AccessRequestRecord): string {
+  const others = requesters.length - 1
+  const first = requester.name || requester.email
+  return others > 0 ? `${first} and ${others} ${others === 1 ? 'other' : 'others'}` : first
+}
 
 interface OrganizationAccessRequestsProps {
   organizationId: string
@@ -153,12 +161,12 @@ export function OrganizationAccessRequests({
               <SettingsResourceRow
                 key={request.id}
                 title={request.targetLabel}
-                description={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
+                description={`${request.filedBy && request.requesters.length === 1 ? `Filed by ${request.filedBy.name} for ` : ''}${requestersLabel(request)} · ${new Date(request.createdAt).toLocaleDateString()}`}
                 badge={
                   <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
                 }
                 onClick={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
-                clickLabel={`Review ${request.targetLabel} request from ${request.requester.name || request.requester.email}`}
+                clickLabel={`Review ${request.targetLabel} request from ${requestersLabel(request)}`}
               />
             ))}
           </div>

@@ -177,7 +177,7 @@ const run = () =>
 beforeEach(() => {
   m.authorize.mockResolvedValue({
     installation: { id: 'i1', organizationId: 'org1', teamId: 'T1' },
-    secret: { botToken: 'token' },
+    secret: { appKind: 'shared', botToken: 'token' },
   })
   m.sender.mockResolvedValue({ email: 'member@example.com' })
   m.member.mockResolvedValue('member1')

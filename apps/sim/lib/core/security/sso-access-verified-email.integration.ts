@@ -297,7 +297,11 @@ describe('SSO access for a signed-in visitor on the allow-list', () => {
   it('opens the chat and the file in the same session once they enter the emailed code', async () => {
     expect(await enterEmailedCode()).toMatchObject({ status: 200 })
 
-    expect(await chatAccess()).toEqual({ authorized: true, authenticatedEmail: visitorEmail })
+    expect(await chatAccess()).toEqual({
+      authorized: true,
+      authenticatedEmail: visitorEmail,
+      authenticatedUserId: visitorId,
+    })
     expect((await openFile(request(sharePath), createRouteContext({ token }))).status).toBe(200)
   })
 

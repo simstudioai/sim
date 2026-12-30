@@ -12,7 +12,7 @@ import {
 } from '@sim/testing/mocks/knowledge-contexts.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   adminSearch: vi.fn(),
   adminRead: vi.fn(),
   adminVerify: vi.fn(),
+  holding: vi.fn(),
   json: vi.fn(),
   service: vi.fn(),
   destroyPool: vi.fn(),
@@ -59,7 +60,10 @@ vi.mock('@/lib/knowledge/live/http', async (original) => ({
     bytes: vi.fn(),
   }),
 }))
-vi.mock('@/lib/knowledge/live/gitlab-admin', () => ({ createAdminGitLabSession: mocks.admin }))
+vi.mock('@/lib/knowledge/live/gitlab-admin', () => ({
+  createAdminGitLabSession: mocks.admin,
+  adminGitLabAccountsHolding: mocks.holding,
+}))
 vi.mock('@/lib/knowledge/live/policy-store', () => ({
   loadLiveSearchPolicies: vi.fn(async () => ({})),
   livePolicyFor: vi.fn(() => defaultLiveSearchPolicy()),
@@ -85,7 +89,9 @@ vi.mock('@/lib/knowledge/live/accounts', () => ({
     account: listed,
   }),
 }))
-vi.mock('@/lib/knowledge/live/providers', () => ({
+vi.mock('@/lib/knowledge/live/providers', async (original) => ({
+  hasModifiedDate: (await original<typeof import('@/lib/knowledge/live/providers')>())
+    .hasModifiedDate,
   filtersByPerson: (provider: string) => provider !== 'notion',
   liveSearchGuidance: (providers: string[]) => `Live coverage: ${[...new Set(providers)]}`,
   searchNativeProvider: mocks.search,
@@ -97,6 +103,7 @@ vi.mock('@/executor/utils/resolved-secret-content-projection', () => ({
   projectResolvedSecretModelContent: (value: string) => ({ safe: true, value }),
 }))
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import {
   createLiveReadBatch,
@@ -172,6 +179,7 @@ describe('authorized live retrieval', () => {
       documents: [{ ...document, id: 'src/a.ts', container: '42', kind: 'code' }],
     })
     mocks.adminVerify.mockResolvedValue(true)
+    mocks.holding.mockReset().mockResolvedValue(new Set())
     mocks.requiresEveryTerm.mockReset().mockReturnValue(false)
     mocks.preview.mockReset().mockResolvedValue(undefined)
   })
@@ -328,15 +336,7 @@ describe('authorized live retrieval', () => {
       offset: Number(args.offset ?? 0) + rows.length,
       urlTemplate: `https://app.hubspot.com/contacts/12345/record/${args.objectType === 'COMPANY' ? '0-2' : '0-1'}/{id}`,
     })
-    const details = {
-      accountId: 12345,
-      toolInformation: {
-        crmObjectTypeAvailability: {
-          CONTACT: { read: 'AVAILABLE' },
-          COMPANY: { read: 'AVAILABLE' },
-        },
-      },
-    }
+    const details = { accountId: 12345 }
     beforeEach(() => {
       mocks.accounts.mockResolvedValue([connected, { ...connected, id: 'another-account' }])
       mocks.mcpCall.mockImplementation(async (name: string, args: Record<string, unknown>) => {
@@ -1651,6 +1651,77 @@ describe('authorized live retrieval', () => {
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
     })
   })
+  describe('an updated-date filter reaching a source without updated dates', () => {
+    const zoom = {
+      ...account,
+      id: 'zoom-account',
+      provider: 'zoom' as const,
+      providerId: 'mcp:zoom',
+      type: 'managed_mcp' as const,
+      displayName: 'Meetings',
+    }
+    const updatedSince = { modifiedAfter: '2026-01-01T00:00:00Z' }
+    const zoomStatus = (result: Awaited<ReturnType<typeof searchLiveKnowledge.execute>>) =>
+      result.live?.accounts.find((row) => row.accountId === zoom.id)
+    beforeEach(() => {
+      setEnv({ ZOOM_SEARCH: true })
+      dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org' }])
+      mocks.accounts.mockResolvedValue([account, zoom])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === zoom.id ? zoom : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockResolvedValue({ meetings: [] })
+    })
+    it.each([
+      ['an updated-after bound', updatedSince],
+      ['an updated-before bound', { modifiedBefore: '2026-12-01T00:00:00Z' }],
+      ['updated and start bounds', { ...updatedSince, startDate: '2026-01-01T00:00:00Z' }],
+    ])(
+      'reports no matches from it without searching it or marking the search partial: %s',
+      async (_case, filters) => {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, filters },
+        })
+        expect(mocks.resolveAccount.mock.calls.map(([, , id]) => id)).toEqual([account.id])
+        expect(mocks.mcpCall).not.toHaveBeenCalled()
+        expect(zoomStatus(result)).toMatchObject({
+          status: 'ok',
+          message: expect.stringContaining('no updated date'),
+        })
+        expect(result.retrieval.status).toBe('complete')
+      }
+    )
+    it.each([
+      ['names it as the source', { filters: { ...updatedSince, source: 'zoom' } }],
+      [
+        'sends it a native query',
+        { filters: updatedSince, nativeQueries: [{ provider: 'zoom' as const, query: 'launch' }] },
+      ],
+    ])(
+      'still tells a search that %s that it cannot filter by updated date',
+      async (_case, aimed) => {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, ...aimed },
+        })
+        expect(mocks.mcpCall).not.toHaveBeenCalled()
+        expect(zoomStatus(result)).toMatchObject({
+          status: 'unavailable',
+          message: expect.stringContaining('start dates'),
+        })
+        expect(result.retrieval.status).toBe('partial')
+      }
+    )
+    it('still searches it by meeting start date', async () => {
+      await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, filters: { startDate: '2026-01-01T00:00:00Z' } },
+      })
+      expect(mocks.mcpCall).toHaveBeenCalledWith('search_meetings', expect.anything())
+    })
+  })
   it('rechecks revoked account access on every document read', async () => {
     const search = await searchLiveKnowledge.execute({ principal, input })
     mocks.resolveAccount.mockRejectedValue(new NativeSearchError('reconnect', 'Revoked'))
@@ -1722,6 +1793,37 @@ describe('authorized live retrieval', () => {
         },
       })
     ).rejects.toMatchObject(expected)
+  })
+  it("attributes a Drive owner's download block to Google, not Sim, when the read fails", async () => {
+    const search = await searchLiveKnowledge.execute({ principal, input })
+    mocks.read.mockImplementationOnce((_provider, client) => readDrive(client, 'doc'))
+    mocks.json.mockImplementation(async (path: string) =>
+      path.endsWith('/comments')
+        ? { comments: [] }
+        : {
+            id: 'doc',
+            name: 'Launch',
+            mimeType: 'application/vnd.google-apps.document',
+            webViewLink: document.url,
+            capabilities: { canDownload: false },
+          }
+    )
+    const failure = await readLiveDocument
+      .execute({
+        principal,
+        input: {
+          workspaceId: 'workspace',
+          documentId: search.results[0]?.documentId ?? '',
+          limit: 1,
+          resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+        },
+      })
+      .catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      retryable: false,
+      message: 'The file owner has disabled downloading for viewers. Open the source.',
+    })
+    expect(classifyFailure(failure)).toBe('third_party_client')
   })
   it.each([
     ['a stop reason', 'user_stop:test'],
@@ -2064,10 +2166,134 @@ describe('authorized live retrieval', () => {
       )
       expect(await failure(file)).toBe(forbidden)
       expect(await failure('https://gitlab.example.com/team/repo/-/issues/7')).toBe(forbidden)
-      expect(forbidden).toContain('cannot open this link')
+      expect(forbidden).toContain('isn’t available to you in Search')
       expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
         'not on a site, workspace or host'
       )
+    })
+
+    it('says the same when the reader’s own GitLab account finds no project an organization source holds', async () => {
+      const personal = { ...account, id: 'personal-gitlab', provider: 'gitlab', type: 'oauth' }
+      const source = {
+        ...account,
+        id: 'gitlab-source:s1',
+        provider: 'gitlab',
+        type: 'admin_source',
+      }
+      mocks.accounts.mockResolvedValue([personal, source])
+      mocks.holding.mockResolvedValue(new Set())
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id: string) =>
+        id === personal.id
+          ? { account: personal, accessToken: 'own-token', origin: 'https://gitlab.example.com' }
+          : {
+              account: source,
+              accessToken: 'admin-token',
+              origin: 'https://gitlab.example.com',
+              adminSource: { id: 's1', config: {} },
+            }
+      )
+      mocks.read.mockRejectedValue(
+        new NativeSearchError('unavailable', 'Not found', undefined, 404)
+      )
+      mocks.adminVerify.mockResolvedValue(false)
+      await expect(read('https://gitlab.example.com/team/repo/-/issues/7')).rejects.toMatchObject({
+        code: 'not_found',
+        message: expect.stringContaining('isn’t available to you in Search'),
+      })
+    })
+
+    describe('a GitLab link with more sources than one read tries', () => {
+      const personal = { ...account, id: 'personal-gitlab', provider: 'gitlab', type: 'oauth' }
+      const sources = [
+        ...['s1', 's2', 's3', 's4', 's5', 's6', 's7'].map((id) => ({
+          ...account,
+          id: `gitlab-source:${id}`,
+          provider: 'gitlab',
+          type: 'admin_source',
+        })),
+        personal,
+      ]
+      const link = 'https://gitlab.example.com/team/repo/-/issues/7'
+      const opened = () => mocks.admin.mock.calls.map(([session]) => session.source.id)
+      beforeEach(() => {
+        mocks.accounts.mockResolvedValue(sources)
+        mocks.resolveAccount.mockImplementation(async (_owner, _userId, id: string) =>
+          id === personal.id
+            ? { account: personal, accessToken: 'own-token', origin: 'https://gitlab.other.com' }
+            : {
+                account: sources.find((listed) => listed.id === id),
+                accessToken: 'admin-token',
+                origin: 'https://gitlab.example.com',
+                adminSource: { id: id.slice('gitlab-source:'.length), config: {} },
+              }
+        )
+        mocks.admin.mockImplementation(async ({ source }: { source: { id: string } }) => ({
+          search: mocks.adminSearch,
+          read: async () => ({ ...document, id: '7', container: '42', kind: 'issues' }),
+          verify: async () => source.id === 's6',
+        }))
+      })
+      const tried = () => mocks.resolveAccount.mock.calls.map(([, , id]) => id)
+      it('reaches the sixth source when its imported projects hold the linked one, after the reader’s own account', async () => {
+        mocks.holding.mockResolvedValue(new Set(['gitlab-source:s6']))
+        const result = await read(link)
+        expect(mocks.holding).toHaveBeenCalledWith(sources, [
+          { host: 'gitlab.example.com', path: 'team/repo' },
+        ])
+        expect(tried()).toEqual(['personal-gitlab', 'gitlab-source:s6'])
+        expect(opened()).toEqual(['s6'])
+        expect(decodeLiveReference(result.documentId)).toMatchObject({
+          account: 'gitlab-source:s6',
+          id: '7',
+        })
+      })
+      it('stops waiting for the source lookup once the caller cancels', async () => {
+        mocks.holding.mockReturnValue(new Promise(() => {}))
+        const cancel = new AbortController()
+        const reading = readLiveDocument.execute({
+          principal,
+          input: {
+            workspaceId: 'workspace',
+            documentId: link,
+            limit: 3,
+            resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+            signal: cancel.signal,
+          },
+        })
+        reading.catch(() => {})
+        await vi.waitFor(() => expect(mocks.holding).toHaveBeenCalled())
+        cancel.abort(new Error('cancelled'))
+        await expect(reading).rejects.toThrow('cancelled')
+        expect(mocks.resolveAccount).not.toHaveBeenCalled()
+      })
+      it('fails as retryable when the source lookup outlasts the read deadline', async () => {
+        vi.useFakeTimers()
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+          const controller = new AbortController()
+          setTimeout(
+            () => controller.abort(new DOMException('deadline', 'TimeoutError')),
+            milliseconds
+          )
+          return controller.signal
+        })
+        onTestFinished(() => {
+          vi.mocked(AbortSignal.timeout).mockRestore()
+          vi.useRealTimers()
+        })
+        mocks.holding.mockReturnValue(new Promise(() => {}))
+        const reading = read(link)
+        const rejected = expect(reading).rejects.toMatchObject({
+          retryable: true,
+          message: expect.stringContaining('took too long'),
+        })
+        await vi.advanceTimersByTimeAsync(15_000)
+        await rejected
+        expect(mocks.resolveAccount).not.toHaveBeenCalled()
+      })
+      it('tries the first sources in listing order when none imported the project', async () => {
+        await expect(read(link)).rejects.toThrow('None of the first 5 of your 8')
+        expect(opened()).toEqual(['s1', 's2', 's3', 's4', 's5'])
+      })
     })
 
     it('names the source to connect when no account can open the link', async () => {

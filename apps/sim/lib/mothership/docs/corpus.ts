@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { foldDocsIndexPath } from '@/lib/mothership/docs/path'
 import { DOCS_MANIFEST } from '@/lib/mothership/generated/docs-manifest'
 import type { GrepCountEntry, GrepMatch, GrepOptions } from '@/lib/mothership/vfs/operations'
@@ -45,7 +46,7 @@ const docsKeyView: Map<string, string> = new Map(
  * glob results caused only by a trailing slash.
  */
 export function normalizeDocsPath(path: string): string {
-  return path.trim().replace(/^\/+/, '').replace(/\/+$/, '')
+  return stripTrailingSlashes(path.trim().replace(/^\/+/, ''))
 }
 
 /**
@@ -95,7 +96,7 @@ export function docsPathForSourceDocument(sourceDocument: string | null): string
 
 /** True when `path` is a directory in the docs tree rather than a page. */
 export function isDocsDir(path: string): boolean {
-  const dir = `${normalizeDocsPath(path).replace(/\/+$/, '')}/`
+  const dir = `${stripTrailingSlashes(normalizeDocsPath(path))}/`
   if (dir === DOCS_PREFIX) return true
   for (const key of docsKeyView.keys()) {
     if (key.startsWith(dir)) return true
@@ -203,7 +204,7 @@ export async function readDocsPage(path: string, signal?: AbortSignal): Promise<
   const key = normalizeDocsPath(path)
   if (!docsKeyView.has(key)) {
     if (isDocsDir(key)) {
-      const dir = key.replace(/\/+$/, '')
+      const dir = stripTrailingSlashes(key)
       throw new DocsCorpusError(`${dir} is a directory — glob "${dir}/**" to list its pages.`)
     }
     throw new DocsCorpusError(

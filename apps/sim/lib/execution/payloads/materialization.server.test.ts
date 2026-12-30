@@ -141,6 +141,7 @@ describe('readUserFileContent', () => {
           getForDocuments: expect.any(Function),
         }),
         workspaceId: 'workspace-1',
+        personalFiles: true,
       }
     )
   })
@@ -408,7 +409,7 @@ describe('readUserFileContent', () => {
         'reader',
         undefined,
         'workspace',
-        { knowledgeAccess: undefined, workspaceId: 'workspace-1' }
+        { knowledgeAccess: undefined, workspaceId: 'workspace-1', personalFiles: true }
       )
     }
   )

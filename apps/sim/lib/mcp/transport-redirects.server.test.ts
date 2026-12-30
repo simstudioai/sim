@@ -11,6 +11,8 @@ import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { McpClient } from '@/lib/mcp/client'
 import { mcpAuthGuarded } from '@/lib/mcp/oauth/auth'
+import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
+import { McpOauthRedirectRequired } from '@/lib/mcp/oauth/provider'
 import { createGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 interface RecordedRequest {
@@ -254,12 +256,32 @@ describe('MCP OAuth redirects', () => {
         }
       })
       const serverUrl = `${apex.origin}/mcp`
-      const { provider } = recordingProvider()
+      const provider = new ManagedMcpOauthProvider({
+        clientRow: {
+          id: 'oauth-row-1',
+          mcpServerId: 'server-1',
+          userId: null,
+          workspaceId: 'workspace-1',
+          organizationId: null,
+          clientInformation: { client_id: 'client-1' },
+          tokens: null,
+          codeVerifier: null,
+          state: null,
+          stateCreatedAt: null,
+          updatedAt: new Date(),
+        },
+        serverUrl,
+        onSaveTokens: async () => {},
+      })
+      await expect(
+        mcpAuthGuarded(provider, { serverUrl, fetchFn: fetchFn(serverUrl) })
+      ).rejects.toBeInstanceOf(McpOauthRedirectRequired)
+      const { state } = provider.requireAuthorizationAttempt()
 
       await expect(
         mcpAuthGuarded(provider, {
           serverUrl,
-          authorizationCode: 'code-1',
+          authorizationResponse: { code: 'code-1', state },
           fetchFn: fetchFn(serverUrl),
         })
       ).rejects.toThrow(

@@ -36,7 +36,7 @@ import { handleCredentialGroupOAuthCallback } from '@/app/api/credential-groups/
 
 const { mockInternalSessionAuthenticate } = apiServerRoutesMockFns
 
-const { error: logError } = getMockLogger('CredentialGroupOAuthCallbackAPI')
+const { error: logError, warn: logWarn } = getMockLogger('CredentialGroupOAuthCallbackAPI')
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.test')
 
@@ -117,6 +117,22 @@ describe('GitHub managed OAuth failure presentation', () => {
       })
       expect(response.headers.get('location')).not.toContain('member@example.com')
       expect(response.headers.get('location')).not.toContain('ghu_token')
+    })
+  })
+
+  it('warns rather than errors when the person declined a requested permission', async () => {
+    mocks.consumeAttempt.mockResolvedValue(attempt)
+    mocks.completeOAuth.mockRejectedValueOnce(
+      new CredentialGroupOAuthError('All requested permissions are required.', 403)
+    )
+    const response = await completeCallback()
+    expect(response.headers.get('location')).toContain('oauth=permissions_required')
+    expect(logError).not.toHaveBeenCalled()
+    expect(logWarn).toHaveBeenCalledExactlyOnceWith('Managed OAuth authorization failed', {
+      provider: 'github-repositories',
+      failure: 'permissions_required',
+      errorClass: 'credential_group_oauth',
+      statusCode: 403,
     })
   })
 

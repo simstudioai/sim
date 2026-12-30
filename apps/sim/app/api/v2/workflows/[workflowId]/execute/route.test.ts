@@ -1059,6 +1059,32 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
     expect(asyncRes.status).toBe(400)
   })
 
+  it('refuses an anonymous caller an intermediate block output before running', async () => {
+    const fetchId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const replyId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    mockLoadDeployedWorkflowState.mockResolvedValue({
+      blocks: {
+        [fetchId]: { id: fetchId, name: 'Fetch', type: 'api', enabled: true },
+        [replyId]: { id: replyId, name: 'Reply', type: 'response', enabled: true },
+      },
+      edges: [{ id: 'edge-1', source: fetchId, target: replyId }],
+      loops: {},
+      parallels: {},
+      variables: {},
+    })
+    dbChainMockFns.limit.mockReset()
+    queuePublicWorkflowReads()
+
+    const res = await callPublicExecute({
+      input: {},
+      selectedOutputs: ['fetch.data'],
+    })
+
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.message).not.toContain('Reply')
+    expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
+  })
+
   it('never permits manual execution on the anonymous public path', async () => {
     dbChainMockFns.limit.mockReset()
     queuePublicWorkflowReads()

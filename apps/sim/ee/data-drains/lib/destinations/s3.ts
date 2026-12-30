@@ -245,6 +245,8 @@ export const s3Destination: DrainDestination<S3DestinationConfig, S3DestinationC
   displayName: 'Amazon S3',
   configSchema: s3ConfigSchema,
   credentialsSchema: s3CredentialsSchema,
+  /** Only a signature is sent, but a weak secret can be guessed from one. */
+  credentialDestination: ({ endpoint }) => (endpoint ? new URL(endpoint).href : 'amazonaws.com'),
 
   async test({ config, credentials, signal }) {
     const client = buildClient(config, credentials)

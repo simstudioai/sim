@@ -1,3 +1,4 @@
+import { readSlackAsk } from '@/lib/webhooks/slack-ask'
 import { receiveSlackSearchHome } from '@/ee/slack-search/application/home'
 import { receiveSlackSearchMessage } from '@/ee/slack-search/application/process-message'
 import { slackSearchStopSchema, stopSlackSearchThread } from '@/ee/slack-search/application/stop'
@@ -55,6 +56,6 @@ export async function dispatchSlackSearch(input: {
       eventId: message.eventId,
       receivedAt: new Date(input.receivedAt),
     },
-    input: message,
+    input: { ...message, ask: readSlackAsk(input.body, input.credentialId, input.receivedAt) },
   })
 }

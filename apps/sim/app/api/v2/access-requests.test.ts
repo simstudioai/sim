@@ -94,6 +94,18 @@ const record: AccessRequestRecord = {
   decidedAt: null,
   groupName: 'Engineering',
   requester: { id: principal.userId, name: 'Caller', email: 'caller@example.com' },
+  requesters: [
+    {
+      requestId,
+      id: principal.userId,
+      name: 'Caller',
+      email: 'caller@example.com',
+      reason: 'Coordinate incident response',
+      createdAt: '2026-09-21T10:00:00.000Z',
+    },
+  ],
+  requestedFor: 'requester',
+  grantedFor: null,
   filedBy: null,
   decidedBy: null,
   context: null,
@@ -105,6 +117,7 @@ const entry: AccessRequestDiscoveryEntry = {
   reason: null,
   pendingRequestId: null,
   pendingRequestByAnother: false,
+  choices: [],
 }
 
 interface RouteCase {

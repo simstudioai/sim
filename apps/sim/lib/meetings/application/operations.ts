@@ -61,6 +61,7 @@ export const meetingOperations = {
   }),
   readRecordingPolicy: defineOrganizationOperation({
     id: 'organization.meetings.recording_policy.read',
+    pageRead: true,
     capability: 'meetings.record',
     ...member,
   }),
@@ -110,6 +111,13 @@ export const meetingOperations = {
   listCalendarEvents: defineOrganizationOperation({
     id: 'organization.meetings.calendar_events.list',
     capability: 'none',
+    ...member,
+  }),
+  /** What is about to begin on the person's own calendar, for the recorder to offer to record. */
+  listUpcomingCalendarEvents: defineOrganizationOperation({
+    id: 'organization.meetings.upcoming_events.list',
+    pageRead: true,
+    capability: 'meetings.record',
     ...member,
   }),
   // permission-group-exempt: people change only meetings they recorded.

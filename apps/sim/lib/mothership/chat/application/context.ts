@@ -5,9 +5,10 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { chatEffortSelection, conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { isConversation } from '@/lib/mothership/chat/kind'
 import { authorizeChatWorkflowRead, isChatModeAvailable } from '@/lib/mothership/chat/lifecycle'
+import { standInSelection } from '@/lib/mothership/chat/stand-in'
 import { isSubjectReadable } from '@/lib/mothership/chat/subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -29,6 +30,12 @@ export interface OwnedChatContextOptions {
    * available after access is withheld.
    */
   allowWithheld?: boolean
+  /**
+   * Refuses a chat whose turns run for someone other than its owner, such as an outside inbox
+   * sender. Anything that answers with the owner's own data sets it: the worker's principal always
+   * names the owner and counts as acting, so only the chat's record tells the two apart.
+   */
+  refuseStandIn?: boolean
 }
 
 export async function resolveOwnedChatContext(
@@ -44,7 +51,9 @@ export async function resolveOwnedChatContext(
       workflowId: copilotChats.workflowId,
       type: copilotChats.type,
       mode: conversationModeSelection,
+      effort: chatEffortSelection,
       memorySpaceId: copilotChats.memorySpaceId,
+      standIn: standInSelection,
       mark: sql<unknown>`${copilotChats.config}->'meeting'`,
     })
     .from(copilotChats)
@@ -65,6 +74,12 @@ export async function resolveOwnedChatContext(
   if (!options.allowWithheld && !(await isSubjectReadable({ ...chat, id: chatId }))) {
     throw new OrchestrationError('not_found', 'Chat not found')
   }
+  if (options.refuseStandIn && chat.standIn) {
+    throw new OrchestrationError(
+      'forbidden',
+      "The owner's other chats and memory are unavailable in a chat that runs for someone else"
+    )
+  }
   const owner: ChatOwnerContext = chat.organizationId
     ? { organizationId: chat.organizationId }
     : {
@@ -80,6 +95,8 @@ export async function resolveOwnedChatContext(
     workflowId: chat.workflowId,
     type: chat.type,
     mode: chat.mode,
+    /** The effort the owner picked for this chat, or null while it follows the default. */
+    effort: chat.effort,
     memorySpaceId: chat.memorySpaceId ?? null,
     /** What the chat is about, if it is about a meeting; see `chatPolicyOf`. */
     mark: chat.mark,

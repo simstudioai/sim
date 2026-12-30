@@ -62,6 +62,8 @@ export interface DeploymentAuthBody {
 export interface DeploymentAuthResult {
   authorized: boolean
   authenticatedEmail?: string
+  /** The signed-in visitor's Sim user, set only by SSO access and only beside `authenticatedEmail`. */
+  authenticatedUserId?: string
   error?: string
   status?: number
   retryAfterMs?: number
@@ -71,6 +73,7 @@ export interface DeploymentAuthResult {
 
 /** The signed-in visitor, as authentication resolved them. */
 export interface DeploymentSession {
+  userId: string
   email: string | null
   /** The email proves who the visitor is only when this is true. */
   emailVerified: boolean
@@ -236,7 +239,11 @@ export async function validateDeploymentCredentials(
       }
 
       if (session.emailVerified) {
-        return { authorized: true, authenticatedEmail: normalizeEmail(session.email) }
+        return {
+          authorized: true,
+          authenticatedEmail: normalizeEmail(session.email),
+          authenticatedUserId: session.userId,
+        }
       }
 
       /**

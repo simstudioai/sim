@@ -34,6 +34,11 @@ import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-tr
 
 const logger = createLogger('KnowledgeMcp')
 
+/** Next.js rejects with `ResponseAborted` when the client disconnects before the response. */
+function isResponseAborted(error: unknown): boolean {
+  return error instanceof Error && error.name === 'ResponseAborted'
+}
+
 /** The annotations of every read-only Search MCP tool. */
 const KNOWLEDGE_MCP_READ_ONLY = {
   readOnlyHint: true,
@@ -139,7 +144,8 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       else if (outcome !== 'rate_limited') refused = searchFailureResult(error) === 'refused'
       const message = callerErrorMessage(error)
       if (message) return toolError(message)
-      logger.error('Knowledge MCP operation failed', { operation: operation.id, error })
+      if (!signal.aborted && !isResponseAborted(error))
+        logger.error('Knowledge MCP operation failed', { operation: operation.id, error })
       return toolError('Unable to complete this operation. Please try again.')
     } finally {
       const activity: SearchMcpActivityInput = {

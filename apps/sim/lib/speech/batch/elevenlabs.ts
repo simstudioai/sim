@@ -29,7 +29,7 @@ export class BatchSpeechError extends Error {
 interface BatchRequest {
   /** A URL ElevenLabs fetches the audio from itself, or the audio, for the evaluation harness. */
   source: { url: string } | { file: Blob; name: string }
-  /** Tells voices apart and names them. The owner's own track is one person, so it does neither. */
+  /** Tells voices apart. The owner's own track is one person, so it does not. */
   diarize: boolean
   keyterms: readonly string[]
 }
@@ -49,15 +49,11 @@ export interface BatchWord {
 
 export interface BatchTranscript {
   words: BatchWord[]
-  /** What voices are called, by speaker ID, where the conversation said so. */
-  speakerNames: Record<string, string>
-  /** The answer's top-level fields, so an evaluation can see what the provider sends. */
-  fields: string[]
 }
 
 /**
- * The request for one track: word timings, the meeting's key terms, and voices told apart and named
- * on the other people's track. It keeps ElevenLabs' standard retention: zero retention on batch
+ * The request for one track: word timings, the meeting's key terms, and voices told apart on the
+ * other people's track. It keeps ElevenLabs' standard retention: zero retention on batch
  * needs an enterprise plan.
  */
 export function buildBatchRequest(
@@ -70,10 +66,7 @@ export function buildBatchRequest(
   else body.append('file', request.source.file, request.source.name)
   body.append('timestamps_granularity', 'word')
   body.append('tag_audio_events', 'false')
-  if (request.diarize) {
-    body.append('diarize', 'true')
-    body.append('infer_speaker_names', 'true')
-  }
+  if (request.diarize) body.append('diarize', 'true')
   for (const term of request.keyterms) body.append('keyterms', term)
   return { url: endpoint, body }
 }
@@ -87,37 +80,11 @@ const wordSchema = z.object({
 })
 const answerSchema = z.object({ words: z.array(z.unknown()) })
 
-/**
- * Names the answer gives voices. Batch has no documented field for them, so both shapes ElevenLabs
- * uses elsewhere are read: a map by speaker ID, or a list of speakers with names.
- */
-function speakerNamesOf(answer: Record<string, unknown>): Record<string, string> {
-  const names: Record<string, string> = {}
-  const map = answer.speaker_names
-  if (isRecordLike(map)) {
-    for (const [id, name] of Object.entries(map)) {
-      if (typeof name === 'string' && name.trim()) names[id] = name.trim()
-    }
-  }
-  const list = answer.speakers
-  if (Array.isArray(list)) {
-    for (const entry of list) {
-      if (!isRecordLike(entry)) continue
-      const id = entry.speaker_id ?? entry.id
-      const name = entry.name ?? entry.speaker_name
-      if (typeof id === 'string' && typeof name === 'string' && name.trim()) {
-        names[id] = name.trim()
-      }
-    }
-  }
-  return names
-}
-
 /** The words of an answer, in order. Audio events and untimed words are left out. */
 export function parseBatchTranscript(text: string): BatchTranscript {
   const answer = tryParseJson(text)
   const parsed = answerSchema.safeParse(answer)
-  if (!parsed.success || !isRecordLike(answer)) {
+  if (!parsed.success) {
     throw new BatchSpeechError('invalid', false, 'Speech-to-text answered without words')
   }
   const words: BatchWord[] = []
@@ -146,7 +113,7 @@ export function parseBatchTranscript(text: string): BatchTranscript {
   if (words.length === 0 && untimed > 0) {
     throw new BatchSpeechError('invalid', false, 'Speech-to-text answered without word times')
   }
-  return { words, speakerNames: speakerNamesOf(answer), fields: Object.keys(answer).sort() }
+  return { words }
 }
 
 /** What ElevenLabs says of a refusal: its own status code and message, never the request. */

@@ -324,6 +324,52 @@ describe('saying whether it transcribes', () => {
     await listen(10 * SECOND)
     expect(statuses().at(-1)).toBe('live')
   })
+
+  it('says it is untranscribed once no session Sim gives has become ready for two minutes', async () => {
+    connects = false
+    await listen(2 * MINUTE - 15 * SECOND)
+    expect(statuses().at(-1)).toBe('reconnecting')
+    await listen(90 * SECOND)
+    expect(statuses().at(-1)).toBe('untranscribed')
+    // It goes on trying all the same.
+    connects = true
+    await listen(MINUTE)
+    expect(statuses().at(-1)).toBe('live')
+  })
+
+  it('is reconnecting, never untranscribed, however long Sim has no session to give', async () => {
+    available = false
+    await listen(5 * MINUTE)
+    expect(statuses()).not.toContain('untranscribed')
+  })
+
+  it('counts the two minutes from the first session Sim gives, not from its refusals', async () => {
+    available = false
+    await listen(3 * MINUTE)
+    available = true
+    connects = false
+    await listen(90 * SECOND)
+    expect(statuses().at(-1)).toBe('reconnecting')
+    await listen(90 * SECOND)
+    expect(statuses().at(-1)).toBe('untranscribed')
+  })
+
+  it('tries again at once when asked to, after it was untranscribed', async () => {
+    connects = false
+    for (let i = 0; i < 180; i += 1) {
+      await listen(SECOND)
+      // Every session closes before it is ready, so none is ever left trying.
+      for (const session of sessions) if (!session.closed) session.die()
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(statuses().at(-1)).toBe('untranscribed')
+    connects = true
+    const asking = asked
+    track.retry()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(asked).toBe(asking + 1)
+    expect(statuses().slice(-2)).toEqual(['reconnecting', 'live'])
+  })
 })
 
 describe('silence', () => {

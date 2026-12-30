@@ -1,3 +1,4 @@
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 import { parseCodaResourceUri } from '@/lib/knowledge/live/coda-uri'
 import {
@@ -251,7 +252,7 @@ export function normalizeLiveSearchPolicy(
     pathPrefixes: [
       ...new Set(
         policy.pathPrefixes.map((path) => {
-          const normalized = path.replace(/^\/+|\/+$/g, '')
+          const normalized = stripSurroundingSlashes(path)
           if (
             !normalized ||
             normalized.includes('\\') ||

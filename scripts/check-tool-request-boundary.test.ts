@@ -335,6 +335,21 @@ describe('tool self-hop audit', () => {
     ])
   })
 
+  it('judges a URL passed through a shared package helper by the URL itself', () => {
+    const audit = (url: string) =>
+      auditToolSelfHops(`
+        import { stripTrailingSlashes } from '@sim/utils/string'
+        const tool = {
+          id: 'test_tool',
+          request: { url: (params) => stripTrailingSlashes(${url}), method: 'GET' },
+        }
+      `).violations.map((violation) => violation.reason)
+
+    expect(audit('params.host')).toEqual([])
+    expect(audit("'/api/tools/test/'")).toEqual(['same-origin-tool-request'])
+    expect(audit('uninspectable(params)')).toEqual(['unresolved-request-policy'])
+  })
+
   it('rejects a tool request object that cannot be statically resolved', () => {
     const audit = auditToolSelfHops(`
       const tool = { id: 'test_tool', request: unknownRequestFactory() }

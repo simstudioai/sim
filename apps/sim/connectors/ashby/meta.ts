@@ -13,6 +13,7 @@ export const ashbyConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Ashby API key',
+    keyDestination: 'fixed',
   },
 
   configFields: [

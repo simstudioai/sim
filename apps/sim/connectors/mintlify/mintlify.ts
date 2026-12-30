@@ -1,18 +1,20 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import {
   type SecureFetchRetryOptions,
   secureFetchWithRetry,
 } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
+import { htmlPageToPlainText } from '@/connectors/mintlify/html-page'
 import {
   DEFAULT_MAX_PAGES,
   MAX_PAGES_LIMIT,
   mintlifyConnectorMeta,
 } from '@/connectors/mintlify/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
-import { computeContentHash, htmlToPlainText } from '@/connectors/utils'
+import { computeContentHash } from '@/connectors/utils'
 
 const logger = createLogger('MintlifyConnector')
 
@@ -103,7 +105,7 @@ interface MintlifySite {
  * synchronous string check cannot.
  */
 function resolveSite(rawUrl: string | undefined): MintlifySite {
-  let url = (rawUrl || '').trim().replace(/\/+$/, '')
+  let url = stripTrailingSlashes((rawUrl || '').trim())
   if (!url) {
     throw new Error('Documentation site URL is required')
   }
@@ -121,7 +123,7 @@ function resolveSite(rawUrl: string | undefined): MintlifySite {
     origin: parsed.origin,
     baseUrl: url,
     hostKey: parsed.hostname.replace(/^www\./, ''),
-    basePath: parsed.pathname.replace(/\/+$/, ''),
+    basePath: stripTrailingSlashes(parsed.pathname),
   }
 }
 
@@ -142,7 +144,7 @@ function resolveMaxPages(value: unknown): number {
  */
 function resolvePathPrefix(value: unknown): string {
   const trimmed = typeof value === 'string' ? value.trim() : ''
-  const prefix = trimmed.replace(/\/+$/, '')
+  const prefix = stripTrailingSlashes(trimmed)
   if (!prefix) return ''
   return prefix.startsWith('/') ? prefix : `/${prefix}`
 }
@@ -208,7 +210,7 @@ function toPagePath(rawHref: string, site: MintlifySite): string | null {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
   if (parsed.hostname.replace(/^www\./, '') !== site.hostKey) return null
 
-  let path = parsed.pathname.replace(/\.md$/i, '').replace(/\/+$/, '')
+  let path = stripTrailingSlashes(parsed.pathname.replace(/\.md$/i, ''))
   if (!path) path = '/'
   if (/\.(xml|json|ya?ml|txt|png|jpe?g|svg|gif|webp|pdf|zip|css|js)$/i.test(path)) return null
   return path
@@ -221,8 +223,8 @@ function titleFromPath(path: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-const LLMS_LINK_PATTERN = /^\s*[-*]?\s*\[([^\]]+)\]\(([^)\s]+)\)\s*(.*)$/
-const MARKDOWN_HEADING_PATTERN = /^(#{1,6})\s+(.+?)\s*$/
+const LLMS_LINK_PATTERN = /^\s*(?:[-*]\s*)?\[([^\]]+)\]\(([^)\s]+)\)\s*(.*)$/
+const MARKDOWN_HEADING_PATTERN = /^(#{1,6})\s+(.+)/
 
 /**
  * Strips the separator between a link and its description. `llms.txt` is a loose
@@ -245,7 +247,7 @@ function parseLlmsTxt(body: string, site: MintlifySite): MintlifyPageLink[] {
   for (const line of body.split('\n')) {
     const heading = MARKDOWN_HEADING_PATTERN.exec(line)
     if (heading) {
-      section = heading[2]
+      section = heading[2].trimEnd()
       continue
     }
 
@@ -463,44 +465,6 @@ async function discoverPages(
 
   const sitemap = await discoverFromSitemap(site, accessToken, retryOptions)
   return { pages: withinBasePath(sitemap.pages, site), truncated: sitemap.truncated }
-}
-
-/** Elements whose *text content* is markup/data, never prose. */
-const NON_CONTENT_ELEMENT_PATTERN =
-  /<(script|style|noscript|template|svg|head)\b[^>]*>[\s\S]*?<\/\1>/gi
-
-/** `<main>` / `<article>` body, the prose region of a rendered docs page. */
-const MAIN_REGION_PATTERN = /<(main|article)\b[^>]*>([\s\S]*)<\/\1>/i
-
-const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g
-
-/**
- * Extracts prose from a full HTML document.
- *
- * The shared {@link htmlToPlainText} only removes tags, so a script's *contents*
- * survive as text. Every other connector feeds it fragment HTML from an API
- * field, where that is fine; this connector is the only one that hands it a whole
- * server-rendered page. On a Next.js-rendered docs site that is catastrophic —
- * `docs.sim.ai/introduction` yields 310KB of "text" of which 294KB is the RSC
- * flight payload and site-wide navigation JSON, which both swamps the real page
- * content in retrieval and makes every page's extraction near-identical.
- *
- * So non-content elements are dropped whole, and the `<main>`/`<article>` region
- * is preferred over the full document to shed chrome (nav, sidebar, footer).
- */
-function htmlPageToPlainText(html: string): string {
-  const stripped = html.replace(HTML_COMMENT_PATTERN, ' ').replace(NON_CONTENT_ELEMENT_PATTERN, ' ')
-
-  const main = MAIN_REGION_PATTERN.exec(stripped)
-  const region = main ? main[2] : stripped
-  const text = htmlToPlainText(region)
-
-  /**
-   * A site that renders its content entirely on the client leaves an empty
-   * `<main>`; fall back to the whole document rather than reporting the page as
-   * empty (which `getDocument` would turn into a dropped document).
-   */
-  return text || htmlToPlainText(stripped)
 }
 
 /**

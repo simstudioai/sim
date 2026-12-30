@@ -2,11 +2,12 @@ import { type AuditActionType, type AuditResourceTypeValue, recordAudit } from '
 import { resolvePrincipalAuditAttribution, type SessionPrincipal } from '@sim/auth/principal'
 import { getUserOrganization } from '@/lib/billing/organizations/membership'
 import type { OperationUseCase } from '@/lib/core/application'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { CredentialUserOperation } from '@/lib/credentials/application/operations'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { requireCapabilityAllowed } from '@/lib/permission-groups/capability-assertions'
+import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 
 export interface CredentialUserAuditEntry {
   workspaceId: string | null
@@ -96,11 +97,10 @@ async function assertCurrentUserCapability(
   if (operation.capability === 'none') return
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return
-  if (
-    await isOrganizationCapabilityWithheld(membership.organizationId, userId, operation.capability)
-  ) {
-    refuseCapability(operation.capability)
-  }
+  requireCapabilityAllowed(
+    operation.capability,
+    await getUserPermissionAccessForOrganization(membership.organizationId, userId)
+  )
 }
 
 /** Defines a current-user credential operation that cannot borrow workspace identity. */
@@ -112,30 +112,32 @@ export function defineAuthorizedCredentialUserUseCase<
   return {
     operation: definition.operation,
     async execute({ principal, input, request }) {
-      if (principal.kind !== 'session') {
-        throw new OrchestrationError('forbidden', 'Session authentication required')
-      }
-      await assertCurrentUserCapability(principal.userId, definition.operation)
-      try {
-        const result = await definition.execute({ principal, input, request })
-        recordCredentialUserAudit(
-          principal,
-          definition.operation,
-          definition.projectAudit?.({ principal, input, result }),
-          request
-        )
-        await definition.afterSuccess?.({ principal, input, result })
-        return result
-      } catch (error) {
-        recordCredentialUserAudit(
-          principal,
-          definition.operation,
-          definition.projectErrorAudit?.({ principal, input, error }),
-          request
-        )
-        await definition.afterError?.({ principal, input, error })
-        throw error
-      }
+      return withExemptionAudit({ principal, operation: definition.operation }, async () => {
+        if (principal.kind !== 'session') {
+          throw new OrchestrationError('forbidden', 'Session authentication required')
+        }
+        await assertCurrentUserCapability(principal.userId, definition.operation)
+        try {
+          const result = await definition.execute({ principal, input, request })
+          recordCredentialUserAudit(
+            principal,
+            definition.operation,
+            definition.projectAudit?.({ principal, input, result }),
+            request
+          )
+          await definition.afterSuccess?.({ principal, input, result })
+          return result
+        } catch (error) {
+          recordCredentialUserAudit(
+            principal,
+            definition.operation,
+            definition.projectErrorAudit?.({ principal, input, error }),
+            request
+          )
+          await definition.afterError?.({ principal, input, error })
+          throw error
+        }
+      })
     },
   }
 }

@@ -1,4 +1,3 @@
-import { interruptibleSleep } from '@sim/utils/helpers'
 import { truncate } from '@sim/utils/string'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
 import {
@@ -8,6 +7,7 @@ import {
   object,
   string,
 } from '@/lib/knowledge/live/http'
+import { createRequestPacer } from '@/lib/knowledge/live/pacing'
 import { collectNativePages, joinMessages } from '@/lib/knowledge/live/pages'
 import type {
   NativeClient,
@@ -105,35 +105,20 @@ class BaseState {
   tables?: Promise<AirtableTable[]>
   /** Table searches still open to this search's queries; see {@link MAX_TABLES_PER_BASE_PER_SEARCH}. */
   unclaimedTables = MAX_TABLES_PER_BASE_PER_SEARCH
-  private rateLimited?: NativeSearchError
-  private starts: number[] = []
-  private admissions: Promise<void> = Promise.resolve()
+  private readonly pace = createRequestPacer(BASE_REQUESTS_PER_SECOND)
+  /** Aborted with Airtable's 429, which every request still waiting for a slot then rejects with. */
+  private readonly rateLimited = new AbortController()
 
   async run<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    // Admissions run one at a time, so only the next request in line waits for a slot.
-    const admitted = this.admissions.then(() => this.admit(signal))
-    this.admissions = admitted.catch(() => undefined)
-    await admitted
+    await this.pace(
+      signal ? AbortSignal.any([this.rateLimited.signal, signal]) : this.rateLimited.signal
+    )
     try {
       return await work()
     } catch (error) {
       if (error instanceof NativeSearchError && isAirtableRateLimit(error))
-        this.rateLimited ??= error
+        this.rateLimited.abort(error)
       throw error
-    }
-  }
-
-  private async admit(signal?: AbortSignal): Promise<void> {
-    for (;;) {
-      if (this.rateLimited) throw this.rateLimited
-      signal?.throwIfAborted()
-      const now = Date.now()
-      this.starts = this.starts.filter((start) => now - start < 1000)
-      if (this.starts.length < BASE_REQUESTS_PER_SECOND) {
-        this.starts.push(now)
-        return
-      }
-      await interruptibleSleep(1000 - (now - (this.starts[0] ?? now)), signal)
     }
   }
 }

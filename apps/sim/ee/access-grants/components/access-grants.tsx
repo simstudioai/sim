@@ -54,7 +54,8 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   /** From "Who has this", a person opens at the place the admin was looking at. */
   const viewMemberHere = (userId: string) =>
     show({ 'access-user': userId, 'access-workspace': params['access-workspace'] })
-  const viewItem = (item: string) => show({ 'access-item': item })
+  const viewItem = (item: string, workspaceId: string | null) =>
+    show({ 'access-item': item, 'access-workspace': workspaceId })
   const setWorkspace = (workspaceId: string | null) =>
     void setParams({ 'access-workspace': workspaceId }, { history: 'replace' })
 

@@ -18,6 +18,7 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
+import { usersQueriesMock } from '@sim/testing/mocks/users-queries.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { OrchestratorResult, ToolCallSummary } from '@/lib/mothership/request/types'
@@ -41,6 +42,7 @@ vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
+vi.mock('@/lib/users/queries', () => usersQueriesMock)
 vi.mock('@/lib/mothership/request/lifecycle/run', () => ({
   runCopilotLifecycle: mocks.lifecycle,
 }))

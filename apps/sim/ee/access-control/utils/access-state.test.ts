@@ -16,6 +16,28 @@ const set = (
   state: 'allowed' | 'requestable' | 'unavailable'
 ) => withPermissionGroupAccessState(config, { kind: 'provider', id }, state, catalog)
 
+it('stops withholding an integration that was withheld under its retired id', () => {
+  const slack = createAccessRequestCatalog({
+    integrations: [{ id: 'slack_v2', label: 'Slack' }],
+    providers: [],
+    models: [],
+    tools: [],
+    knowledgeConnectors: [],
+  })
+  const config = {
+    ...DEFAULT_PERMISSION_GROUP_CONFIG,
+    allowedIntegrations: [],
+    deniedAccessRequests: ['integration:slack', 'integration:github'],
+  }
+  const next = withPermissionGroupAccessState(
+    config,
+    { kind: 'integration', id: 'slack_v2' },
+    'requestable',
+    slack
+  )
+  expect(next.deniedAccessRequests).toEqual(['integration:github'])
+})
+
 describe('model vendors in the group editor', () => {
   it('blocks a vendor without restricting chat providers, and undoes it', () => {
     const blocked = set(DEFAULT_PERMISSION_GROUP_CONFIG, 'falai', 'unavailable')

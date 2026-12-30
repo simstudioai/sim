@@ -76,6 +76,7 @@ describe.concurrent('a desktop tool call nobody picks up', () => {
       messageId: generateId(),
       accumulatedContent: '',
       finalAssistantContent: '',
+      answerBreaks: new Map(),
       sawMainToolCall: false,
       contentBlocks: [],
       toolCalls: new Map(),

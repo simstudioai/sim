@@ -172,6 +172,7 @@ export const CLI_TOOL_TITLES: Record<string, string> = {
   cli_tables_views_get: 'Reading table view',
   cli_tables_views_list: 'Listing table views',
   cli_tables_views_update: 'Updating table view',
+  cli_tools_execute: 'Running integration operation',
   cli_tools_get: 'Reading integration operation',
   cli_tools_list: 'Listing integration operations',
   cli_workflow_mcp_servers_create: 'Creating workflow MCP server',

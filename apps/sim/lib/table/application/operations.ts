@@ -215,6 +215,7 @@ export const tableOperations = {
    */
   downloadExport: defineWorkspaceOperation({
     id: 'tables.exports.download',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',

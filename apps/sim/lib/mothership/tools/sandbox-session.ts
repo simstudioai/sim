@@ -3,11 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { DelegatedPrincipal, OrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { CLI_HOST_ENV, MOTHERSHIP_CLI_HOST } from 'sim/host'
 import { env } from '@/lib/core/config/env'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import {
@@ -172,7 +172,7 @@ async function sandboxEntitlements(args: {
     logger.warn('Session sandbox entitlements unavailable', {
       workspaceId: args.workspaceId,
       organizationId: args.organizationId,
-      error: getErrorMessage(error),
+      error: getSafeErrorDiagnostics(error),
     })
     return ''
   }
@@ -243,7 +243,7 @@ export async function buildMothershipSandboxSession(args: {
   } catch (error) {
     logger.warn('Session sandbox CLI environment unavailable', {
       workspaceId: args.workspaceId,
-      error: getErrorMessage(error),
+      error: getSafeErrorDiagnostics(error),
     })
   }
   return {

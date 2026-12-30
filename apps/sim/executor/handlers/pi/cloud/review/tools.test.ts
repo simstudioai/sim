@@ -28,6 +28,7 @@ describe('cloud review tools', () => {
   const runner: PiSandboxRunner = {
     run,
     readFile: vi.fn(),
+    readFileBytes: vi.fn(),
     writeFile,
   }
 

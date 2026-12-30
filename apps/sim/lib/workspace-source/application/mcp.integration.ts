@@ -557,6 +557,38 @@ describe('MCP servers as workspace source', () => {
     }
   )
 
+  check(
+    'refuses in the plan a URL change that would need the saved OAuth client secret again',
+    async () => {
+      const workspaceId = await newWorkspace()
+      await db.insert(mcpServers).values({
+        id: generateMcpServerId(workspaceId, url),
+        workspaceId,
+        name: 'Signed in',
+        transport: 'streamable-http',
+        url,
+        authType: 'oauth',
+        oauthClientId: 'client-1',
+        oauthClientSecret: (await encryptSecret('saved-secret')).encrypted,
+      })
+      const read = await runner.get(workspaceId)
+      const path = Object.keys(read.files).find((file) => file.startsWith('mcp/'))
+      if (!path) throw new Error('The server was not read')
+      const files = {
+        ...read.files,
+        [path]: read.files[path].replace(url, `${url}?v=2`),
+        'mcp/other.ts': serverFile(`{ name: 'Other', url: '${closedUrl}' }`),
+      }
+
+      const refused = await refusal(apply(workspaceId, files, { base: read.base }))
+
+      expect(refused.diagnostics.map((finding) => finding.message)).toContainEqual(
+        expect.stringContaining('saved OAuth client secret')
+      )
+      expect((await liveServers(workspaceId)).map((server) => server.url)).toEqual([url])
+    }
+  )
+
   check('checks a changed server URL only for a caller who may write the server', async () => {
     const workspaceId = await newWorkspace()
     const unresolvable = 'http://mcp-gone.invalid/mcp'

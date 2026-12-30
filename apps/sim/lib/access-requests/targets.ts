@@ -4,10 +4,12 @@ import {
   accessItemKey,
   formatAccessKey,
   isAccessItemRestricted,
+  isWithheldFromRequests,
   liftAccessItem,
   normalizeAccessIntegrationId,
   parseAccessItemKey,
 } from '@/lib/permission-groups/access-items'
+import { isForAutomatedRunsOnly } from '@/lib/permission-groups/block-access'
 import {
   type BooleanPermissionGroupConfigKey,
   PLATFORM_FEATURES,
@@ -401,7 +403,7 @@ export function getAccessItemState(
   let state: PermissionGroupAccessState = 'allowed'
   for (const requirement of [item, ...getAccessGrantTargetParents(item, catalog)]) {
     if (!isAccessItemRestricted(requirement, config)) continue
-    if (config.deniedAccessRequests.includes(accessItemKey(requirement))) return 'unavailable'
+    if (isWithheldFromRequests(requirement, config)) return 'unavailable'
     state = 'requestable'
   }
   return state
@@ -462,19 +464,34 @@ export function validateAccessGrantTarget(
     : null
 }
 
-/** What a grant item is called and where it takes effect. */
+export interface AccessGrantTargetDescription {
+  label: string
+  scope: PermissionGroupCapabilityScope
+  /** See {@link isForAutomatedRunsOnly}. */
+  automatedRunsOnly: boolean
+}
+
+/** What a grant item is called, where it takes effect, and whether it exists for automated runs. */
 export function describeAccessGrantTarget(
   target: AccessItem,
   catalog: AccessRequestCatalog
-): { label: string; scope: PermissionGroupCapabilityScope } | null {
-  if (target.kind === 'api') return { label: 'Search API', scope: 'organization' }
+): AccessGrantTargetDescription | null {
+  if (target.kind === 'api')
+    return { label: 'Search API', scope: 'organization', automatedRunsOnly: false }
   if (target.kind === 'oauth_app')
     return {
       label: isOAuthAppId(target.id) ? OAUTH_APPS[target.id].label : new URL(target.id).host,
       scope: 'organization',
+      automatedRunsOnly: false,
     }
   const description = describeAccessRequestTarget(target, catalog)
-  return description && { label: description.label, scope: description.scope }
+  return (
+    description && {
+      label: description.label,
+      scope: description.scope,
+      automatedRunsOnly: isForAutomatedRunsOnly(target),
+    }
+  )
 }
 
 /** The prerequisites a grant stores beside `target`, as approval lifts them beside a request's. */

@@ -83,8 +83,12 @@ export async function searchHexMcp(
   )
     invalid('Hex supports plain project search terms; other selectors are unsupported.')
   const origin = hexOrigin(client)
-  const workspaceId = await workspace(client)
-  const result = object(await client.call('search_projects', { query }))
+  const identifying = workspace(client)
+  const searching = client.call('search_projects', { query })
+  // The workspace is checked first, so its failure wins over the search's.
+  searching.catch(() => {})
+  const workspaceId = await identifying
+  const result = object(await searching)
   if (
     result.orgId !== workspaceId ||
     typeof result.baseUrl !== 'string' ||

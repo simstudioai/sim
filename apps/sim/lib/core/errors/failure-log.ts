@@ -4,6 +4,7 @@ import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-de
 import { isRetryableSetupError } from '@/lib/core/errors/retryable-infrastructure'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { isExplicitStopReason } from '@/lib/mothership/request/session/abort-reason'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 
 /**
@@ -13,7 +14,8 @@ import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
  * with (422 for `user`, 424 for `third_party_client`), so attributing a failure is a public API
  * decision too.
  *
- * - `user`: the workflow author's input, configuration, or code. Expected, logged at info.
+ * - `user`: the workflow author's input, configuration, or code, or a user stopping the run.
+ *   Expected, logged at info.
  * - `third_party_client`: an external service rejected the request (4xx), usually because of
  *   the author's input or credentials. Logged at warn.
  * - `third_party_server`: an external service failed (5xx) or turned the request away for now (a
@@ -68,14 +70,20 @@ export function markFailureKind<T>(error: T, kind: FailureKind): T {
 
 /**
  * Attributes `error` from its cause chain. A database or retryable setup failure is always
- * internal, then the outermost link with an explicit mark, a {@link UserFailure}, revoked
- * credential, or deleted run scope, a Sim `HttpError` status, or an upstream `status`
- * decides. Anything unattributed is internal.
+ * internal, and a user's explicit stop is always theirs. Then the outermost link with an explicit
+ * mark, a {@link UserFailure}, revoked credential, or deleted run scope, a Sim `HttpError`
+ * status, or an upstream `status` decides. Anything unattributed is internal.
  */
 export function classifyFailure(error: unknown): FailureKind {
   if (findDatabaseQueryError(error)) return 'internal'
   const chain = causeChain(error)
   if (chain.some(isRetryableSetupError)) return 'internal'
+  /** An aborted call rejects with the stop's reason string, bare or as a wrapper's `cause`. */
+  if (
+    isExplicitStopReason(error) ||
+    chain.some((link) => 'cause' in link && isExplicitStopReason(link.cause))
+  )
+    return 'user'
 
   for (const link of chain) {
     const marked = failureKinds.get(link)

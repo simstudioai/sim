@@ -1,4 +1,4 @@
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import type {
   ConvexFunctionCallApiResponse,
@@ -14,7 +14,7 @@ import type {
  * with DNS resolution and pins the resolved IP for the actual request.
  */
 export function convexApiUrl(deploymentUrl: string, path: string): string {
-  const trimmed = deploymentUrl.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(deploymentUrl.trim())
   const validation = validateExternalUrl(trimmed, 'Deployment URL', 'configuredEndpoint')
   if (!validation.isValid) {
     throw new Error(`${validation.error} (e.g., https://your-deployment.convex.cloud)`)

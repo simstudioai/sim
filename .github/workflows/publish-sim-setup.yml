@@ -21,9 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub-hosted with no shared dependency cache, whatever CI_PROVIDER says: npm ships
+  # what this job packs.
   build:
     name: build
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       version: ${{ steps.release.outputs.version }}
@@ -39,7 +41,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: '22'
 
       - name: Auto-bump package version

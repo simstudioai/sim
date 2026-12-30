@@ -105,7 +105,9 @@ export function OrganizationSearchSlack() {
                             installation.lastOutcome ?? ''
                           )
                         ? 'The last reply failed. Check the Slack connection.'
-                        : null
+                        : installation.lastOutcome === 'missing_history_permission'
+                          ? 'Reconnect to update the app’s permissions and answer channel mentions.'
+                          : null
                   return (
                     <SettingsResourceRow
                       key={installation.id}

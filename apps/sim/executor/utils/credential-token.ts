@@ -8,6 +8,7 @@ import { executeCopilotCredentialUseCase } from '@/lib/mothership/application/ex
 import { resolveCopilotOrganizationPersonalToken } from '@/lib/mothership/application/resolve-organization-personal-token'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import type { CopilotExecutionContext } from '@/lib/mothership/auth/application-delegation'
+import { CALLER_FIXABLE_CREDENTIAL_REFUSALS } from '@/lib/oauth/credential-refusal'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   type CredentialTokenPayload,
@@ -36,8 +37,8 @@ export interface ResolveExecutorCredentialTokenParams {
   impersonateEmail?: string
   /** Asserts the acting user alongside the credential lookup, mirroring the HTTP surface. */
   enforceCredentialAccess?: boolean
-  /** Chat's own tool call (`canChatUseCredential`). */
-  viaChat?: boolean
+  /** Applies the direct-use rule (`canUseCredentialDirectly`): Chat's and the tool API's calls. */
+  direct?: boolean
   /** Proves managed-credential delegations in-process when the run carries one. */
   executorDelegationOrigin?: ExecutorDelegationOrigin
   /**
@@ -127,7 +128,7 @@ export async function resolveExecutorCredentialToken(
     scopes: params.scopes,
     impersonateEmail: params.impersonateEmail,
     callerUserId: userId && params.enforceCredentialAccess ? userId : undefined,
-    viaChat: params.viaChat,
+    direct: params.direct,
     userId,
     auditAttribution: params.auditContext && resolveToolCallAuditAttribution(params.auditContext),
     resolveManagedPrincipal,
@@ -140,9 +141,12 @@ export async function resolveExecutorCredentialToken(
       throw new CredentialRevokedError(message)
     }
     // An uncoded 403 is the caller not being a member of the credential, which only its admin can
-    // change; a coded one (a missing managed-credential delegation) is Sim's own context failing.
-    const failure =
-      result.status === 403 && !result.code ? new UserFailure(message) : new Error(message)
+    // change, and a caller-fixable code is the selection or an admin's policy refusing it. Any other
+    // code (a missing managed-credential delegation, say) is Sim's own context failing.
+    const callerFixable = result.code
+      ? CALLER_FIXABLE_CREDENTIAL_REFUSALS.has(result.code)
+      : result.status === 403
+    const failure = callerFixable ? new UserFailure(message) : new Error(message)
     logger[failureLogLevel(failure)]('Credential token resolution failed', {
       requestId,
       status: result.status,

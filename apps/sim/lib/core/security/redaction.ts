@@ -8,7 +8,20 @@ import { filterUserFileForDisplay, isUserFile } from '@/lib/core/utils/user-file
 export const REDACTED_MARKER = '[REDACTED]'
 const TRUNCATED_MARKER = '[TRUNCATED]'
 
-const BYPASS_REDACTION_KEYS = new Set(['nextpagetoken'])
+/** Pagination cursors: named like tokens, but they grant nothing. */
+const BYPASS_REDACTION_KEYS = new Set([
+  'pagetoken',
+  'page_token',
+  'previouspagetoken',
+  'nextpagetoken',
+  'prevpagetoken',
+  'previous_page_token',
+  'next_page_token',
+  'nexttoken',
+  'paginationtoken',
+  'continuationtoken',
+  'scroll_token',
+])
 
 /** Keys that contain large binary/encoded data that should be truncated in logs */
 const LARGE_DATA_KEYS = new Set(['base64'])
@@ -499,7 +512,7 @@ export function redactApiKeys(obj: any): any {
 }
 
 /**
- * Sanitizes a string for safe logging by truncating and redacting sensitive patterns
+ * Sanitizes a string for safe logging by redacting sensitive patterns, then truncating
  *
  * @param value - The string to sanitize
  * @param maxLength - Maximum length of the output (default: 100)
@@ -507,12 +520,8 @@ export function redactApiKeys(obj: any): any {
  */
 export function sanitizeForLogging(value: string, maxLength = 100): string {
   if (!value) return ''
-
-  let sanitized = value.substring(0, maxLength)
-
-  sanitized = redactSensitiveValues(sanitized)
-
-  return sanitized
+  // Redact before cutting: a credential cut at the boundary no longer matches its pattern.
+  return redactSensitiveValues(value).substring(0, maxLength)
 }
 
 /**

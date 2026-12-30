@@ -3,6 +3,8 @@ import {
   BLOCK_RETRY_MAX_WAIT_MS,
   BLOCK_RETRY_MIN_TRIES,
   BLOCK_RETRY_MIN_WAIT_MS,
+  MAX_WORKFLOW_BLOCKS,
+  MAX_WORKFLOW_EDGES,
 } from '@sim/workflow-types/workflow'
 import { z } from 'zod'
 import {
@@ -441,8 +443,13 @@ const workflowAutoLayoutBodySchema = z.object({
     .optional()
     .default({}),
   gridSize: z.number().min(0).max(50).optional(),
-  blocks: z.record(z.string(), z.any()).optional(),
-  edges: z.array(z.any()).optional(),
+  blocks: z
+    .record(z.string(), z.any())
+    .refine((blocks) => Object.keys(blocks).length <= MAX_WORKFLOW_BLOCKS, {
+      error: `A workflow can have at most ${MAX_WORKFLOW_BLOCKS} blocks`,
+    })
+    .optional(),
+  edges: z.array(z.any()).max(MAX_WORKFLOW_EDGES).optional(),
   loops: z.record(z.string(), z.any()).optional(),
   parallels: z.record(z.string(), z.any()).optional(),
 })

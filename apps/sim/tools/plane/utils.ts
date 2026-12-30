@@ -1,4 +1,5 @@
 import { filterUndefined, isRecordLike } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type { OutputProperty } from '@/tools/types'
@@ -238,7 +239,7 @@ export function planeApiUrl(
   if (/\/api\/v\d+(?:\/|$)/i.test(url.pathname)) {
     throw new Error('Plane instance URL must not include /api/v1 or another API version')
   }
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}${path}`
+  url.pathname = `${stripTrailingSlashes(url.pathname)}${path}`
   const maxPerPage = path.includes('/api/v2/') ? 200 : 100
   for (const [name, value] of Object.entries(query)) {
     if (value === undefined || value === null || value === '') continue

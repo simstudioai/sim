@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   isVariableSimLinkUrl,
   parseHttpUrl,
@@ -53,7 +54,7 @@ export function resolveSimLinkTarget(
   if (!isVariableSimLinkUrl(link.url)) {
     if (!values.length) return redirectWithin(origin, link.url, query)
     const url = new URL(link.url)
-    url.pathname = `${url.pathname.replace(/\/+$/, '')}/${encodeSegments(values)}`
+    url.pathname = `${stripTrailingSlashes(url.pathname)}/${encodeSegments(values)}`
     return redirectWithin(origin, url.toString(), query)
   }
   if (!values.length && link.defaultUrl) return redirectWithin(origin, link.defaultUrl, query)

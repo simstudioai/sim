@@ -1,8 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike, toRecord } from '@sim/utils/object'
-import { compareStrings } from '@sim/utils/string'
+import { toRecord } from '@sim/utils/object'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
   GitLabSearchKind,
@@ -245,6 +244,10 @@ const roundMs = (value: number) => Math.round(value * 100) / 100
 
 const MAX_PROVIDER_REQUEST_DIAGNOSTICS = 128
 
+/** Zoom row keys that may mark a recurring meeting, counted by presence only. */
+export type ZoomRecurrenceHintKey =
+  'occurrence_id' | 'occurrences' | 'recurrence' | 'recurring' | 'type'
+
 /**
  * Events a provider adapter reports while it searches, counted on its provider summary. Each is
  * a fixed code; an adapter never passes provider data through one.
@@ -274,6 +277,8 @@ type SearchProviderSignal =
   | 'gitlab.rows_granted'
   /** Of those, rows the viewer may see: no confidential or source-filtered issues. Group searches only. */
   | 'gitlab.rows_visible'
+  /** Rows a GitLab page took beyond a collection's share, from rows its search already fetched and checked. */
+  | 'gitlab.rows_filled'
   /** Rows a GitLab session's page returned, before the search verifies them. */
   | 'gitlab.rows_page'
   /** Group sources a combined GitLab search covered. */
@@ -296,6 +301,18 @@ type SearchProviderSignal =
   | 'gitlab.any_term_not_allowed'
   /** Too little of the account's deadline was left to search for any of the words. */
   | 'gitlab.any_term_skipped_no_time'
+  /** Zoom search rows whose start is over a day outside the requested dates; their assets are still read. */
+  | 'zoom.rows_would_skip'
+  /** Of those, meetings whose assets place them inside the dates: reads a skip would have lost. */
+  | 'zoom.would_skip_in_window'
+  /** A Zoom meeting whose assets report a start more than a day from its search row's start. */
+  | 'zoom.row_start_mismatch'
+  /** Zoom rows the date-skip shadow could judge: a start with an explicit offset, under a date filter. */
+  | 'zoom.row_start_zoned'
+  /** Rows it would skip whose assets were read, so `would_skip_in_window` judged them. */
+  | 'zoom.would_skip_checked'
+  /** Zoom search rows carrying a key that may mark a recurring meeting; the key's presence only. */
+  | `zoom.row_has_${ZoomRecurrenceHintKey}`
 
 const FAILURE_REASONS = [
   'outbound_admission',
@@ -412,37 +429,6 @@ interface ProviderTrace {
   requestCount: number
   failedRequestCount: number
   signals: Partial<Record<SearchProviderSignal, number>>
-  responseShapes: ProviderResponseShape[]
-}
-
-const MAX_RESPONSE_SHAPES = 4
-
-/**
- * Key names of one provider search response, never its values. Temporary diagnostic, removed once
- * Zoom's undocumented `search_meetings` shape is known (SIM-2003).
- */
-interface ProviderResponseShape {
-  queryIndex?: number
-  /** The allowed envelope keys the response had. */
-  envelopeKeys: string[]
-  rowCount: number
-  /** The allowed row keys any row had. */
-  rowKeys: string[]
-  /** Distinct keys outside the allowed names, counted and never named. */
-  droppedKeyCount: number
-  /** Allowed row keys that held an `https://` string: `true` when none of those strings had `pwd=`. */
-  linkKeys: Record<string, boolean>
-  /** Whether any row had each category the caller expects. */
-  knownCategories: Record<string, boolean>
-  /** Rows whose category is none of the expected ones. */
-  otherCategoryCount: number
-}
-
-/** The allowed keys among `keys`, sorted, and how many distinct others there were. */
-function allowedKeys(keys: Iterable<string>, allowed: readonly string[]) {
-  const seen = new Set(keys)
-  const kept = allowed.filter((key) => seen.has(key)).sort(compareStrings)
-  return { kept, dropped: seen.size - kept.length }
 }
 
 /**
@@ -465,15 +451,23 @@ const namedFailure = (name: unknown) =>
 /**
  * The MCP SDK rejects a request it timed out with RequestTimeout (-32001) and the timeout in
  * `data`, and a request cancelled through its signal with the same code and the abort reason's
- * text (`<name>: <message>`) after this prefix.
+ * text after this prefix: `<name>: <message>` for an error, the string itself for a stop.
  */
-const MCP_CANCELLED = /^MCP error -32001: (\w+)/
+const MCP_CANCELLED = /^MCP error -32001: (.*)$/s
+
+/**
+ * A Sim stop's abort reason, such as `user_stop:abortActiveStream` or `redis_abort_marker:poller`.
+ * A signal aborted with it rejects with the bare string. Matched by prefix, since stops outside
+ * `AbortReason` (`user_stop:stopRunToolExecutions`) are stops too.
+ */
+const SIM_STOP = /^(?:user_stop|redis_abort_marker):/
 
 function mcpRequestTimeoutReason(record: Record<string, unknown>): string | undefined {
   if (record.name !== 'McpError' || record.code !== -32001) return undefined
   if (typeof toRecord(record.data).timeout === 'number') return 'timeout'
-  const cancelled = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')
-  return namedFailure(cancelled?.[1])
+  const reason = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')?.[1]
+  if (reason === undefined) return undefined
+  return SIM_STOP.test(reason) ? 'cancelled' : namedFailure(/^\w+/.exec(reason)?.[0])
 }
 
 /** Codes the HTTP clients give a request that outlasted its own timeout. */
@@ -491,6 +485,7 @@ function failureReason(error: unknown, record: Record<string, unknown>): string 
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code
+  if (typeof error === 'string' && SIM_STOP.test(error)) return 'cancelled'
   return (
     namedFailure(record.name) ??
     mcpRequestTimeoutReason(record) ??
@@ -563,7 +558,6 @@ export async function withSearchProviderDiagnostics<T>(
     requestCount: 0,
     failedRequestCount: 0,
     signals: {},
-    responseShapes: [],
   }
   return providers.run(provider, async () => {
     let failure: ReturnType<typeof describeFailure> | undefined
@@ -594,7 +588,6 @@ export async function withSearchProviderDiagnostics<T>(
         pendingRequestCount: provider.pendingRequestCount,
         omittedRequestCount: provider.requestCount - provider.requests.length,
         ...(Object.keys(provider.signals).length ? { signals: provider.signals } : {}),
-        ...(provider.responseShapes.length ? { responseShapes: provider.responseShapes } : {}),
       })
     }
   })
@@ -612,55 +605,6 @@ export function recordSearchProviderResult(result: ProviderResult, error?: unkno
 export function recordSearchProviderSignal(signal: SearchProviderSignal, count = 1): void {
   const provider = providers.getStore()
   if (provider) provider.signals[signal] = (provider.signals[signal] ?? 0) + count
-}
-
-/**
- * Records which of the allowed key names a search response and its rows had, once per call, on the
- * provider summary. Only names from the caller's fixed lists are ever logged, never values: whether
- * an allowed key held a password-free `https://` link, and which of `knownCategories` appeared
- * under `categoryKey`. Temporary (SIM-2003).
- */
-export function recordSearchProviderResponseShape(
-  envelope: Record<string, unknown>,
-  rows: readonly unknown[],
-  shape: {
-    envelopeKeys: readonly string[]
-    rowKeys: readonly string[]
-    categoryKey: string
-    knownCategories: readonly string[]
-  }
-): void {
-  const provider = providers.getStore()
-  if (!provider || provider.responseShapes.length >= MAX_RESPONSE_SHAPES) return
-  const records = rows.slice(0, 300).filter(isRecordLike)
-  const envelopeKeys = allowedKeys(Object.keys(envelope), shape.envelopeKeys)
-  const rowKeys = allowedKeys(
-    records.flatMap((row) => Object.keys(row)),
-    shape.rowKeys
-  )
-  const linkKeys: Record<string, boolean> = {}
-  for (const row of records)
-    for (const key of shape.rowKeys) {
-      const value = row[key]
-      if (typeof value === 'string' && value.startsWith('https://'))
-        linkKeys[key] = (linkKeys[key] ?? true) && !value.includes('pwd=')
-    }
-  const categories = records.map((row) => row[shape.categoryKey])
-  const queryIndex = currentQueries.getStore()
-  provider.responseShapes.push({
-    ...(queryIndex === undefined ? {} : { queryIndex }),
-    envelopeKeys: envelopeKeys.kept,
-    rowCount: rows.length,
-    rowKeys: rowKeys.kept,
-    droppedKeyCount: envelopeKeys.dropped + rowKeys.dropped,
-    linkKeys,
-    knownCategories: Object.fromEntries(
-      shape.knownCategories.map((known) => [known, categories.includes(known)])
-    ),
-    otherCategoryCount: categories.filter(
-      (category) => typeof category !== 'string' || !shape.knownCategories.includes(category)
-    ).length,
-  })
 }
 
 /** Native query ordinals distinguish parallel requests without retaining their query text. */

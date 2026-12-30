@@ -79,13 +79,14 @@ function queueIdentity({
       domainVerified,
       jitProvisioningEnabled,
       organizationId,
+      ownerApprovedAt: null,
     },
   ])
   queueTableRows(schemaMock.user, [{ id: 'user-1', email, name: 'Person' }])
   queueTableRows(schemaMock.account, accountLinked ? [{ id: 'account-1' }] : [])
 }
 
-/** The directory-only read runs after the identity reads and before the membership lookup. */
+/** The directory-only read runs after the identity and membership reads, only for non-members. */
 function queueDirectoryOnly(directoryOnly: boolean) {
   queueTableRows(schemaMock.scimConnection, directoryOnly ? [{ id: 'scim-1' }] : [])
 }
@@ -213,20 +214,19 @@ describe('SSO JIT admission', () => {
     queueIdentity()
     queueDirectoryOnly(true)
     mockIsScimEntitledForOrganization.mockResolvedValue(true)
-    queueTableRows(schemaMock.member, [{ id: 'member-existing' }])
+    queueTableRows(schemaMock.member, [{ id: 'member-existing', organizationId: 'org-1' }])
 
     await expect(execute()).resolves.toEqual({
       kind: 'already-member',
       organizationId: 'org-1',
       memberId: 'member-existing',
     })
-    expect(mockIsScimEntitledForOrganization).toHaveBeenCalledWith('org-1', dbChainMock.db)
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
 
   it('keeps an existing member active when new provisioning is invite-only', async () => {
     queueIdentity({ jitProvisioningEnabled: false })
-    queueTableRows(schemaMock.member, [{ id: 'member-existing' }])
+    queueTableRows(schemaMock.member, [{ id: 'member-existing', organizationId: 'org-1' }])
 
     await expect(execute()).resolves.toEqual({
       kind: 'already-member',

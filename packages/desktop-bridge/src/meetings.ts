@@ -69,6 +69,15 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
   }
   const { me, others } = recording.tracks
   if (phase === 'recording') {
+    // Ahead of a failed track: with one failed and the other untranscribed, nothing is.
+    const untranscribed =
+      me === 'untranscribed' ? 'me' : others === 'untranscribed' ? 'others' : null
+    if (untranscribed) {
+      return {
+        text: "Sim can't transcribe this right now",
+        remedy: { type: 'retry', track: untranscribed },
+      }
+    }
     if (others === 'failed') {
       return {
         text: 'Only your microphone is being transcribed',
@@ -82,6 +91,14 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
         remedy: { type: 'retry', track: 'me' },
         settings: 'microphone',
       }
+    }
+    if (me === 'silent') {
+      // Only a call that is heard tells the microphone apart as what hears nothing.
+      const text =
+        others === 'live'
+          ? "Sim can't hear your microphone. Check it isn't muted."
+          : "Sim hasn't heard anything for a while"
+      return { text, settings: 'microphone' }
     }
   }
   if (connection === 'reconnecting' && isLivePhase(phase)) {

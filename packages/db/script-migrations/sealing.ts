@@ -17,7 +17,7 @@ export const SEALED_MCP_SSO_READER_RELEASE_MIGRATION = '0041_seal_webhook_config
  * How long after an upgrade from a release that cannot read these sealed values the backfills
  * wait, so a rolling deploy has replaced every such process before values are sealed.
  */
-export const SEALED_READER_ROLLOUT_GRACE = '1 hour'
+const SEALED_READER_ROLLOUT_GRACE = '1 hour'
 
 /**
  * How long one `migrate` run spends sealing before deferring the rest to the next run, so a

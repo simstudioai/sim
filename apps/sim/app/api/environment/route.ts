@@ -31,8 +31,12 @@ const logger = createLogger('EnvironmentAPI')
  *
  * permission-group-enforced: secrets.manage — the personal secrets route never enters the workspace funnel.
  */
-function secretsManagementWithheld(tx: DbTransaction, userId: string): Promise<boolean> {
-  return isCapabilityWithheldForUserInTx(tx, userId, 'secrets.manage', { grants: true })
+function secretsManagementWithheld(
+  tx: DbTransaction,
+  userId: string,
+  attempt?: string
+): Promise<boolean> {
+  return isCapabilityWithheldForUserInTx(tx, userId, 'secrets.manage', { grants: true, attempt })
 }
 
 export const POST = withRouteHandler(async (req: NextRequest) => {
@@ -78,7 +82,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
      * under this same lock so a later save cannot be undone by stale keys.
      */
     const withheld = await db.transaction(async (tx) => {
-      if (await secretsManagementWithheld(tx, session.user.id)) return true
+      if (await secretsManagementWithheld(tx, session.user.id, 'personal_secrets.save')) return true
       await lockPersonalEnvMap(tx, session.user.id)
 
       await tx

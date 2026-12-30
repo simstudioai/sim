@@ -82,7 +82,10 @@ export async function invitationNeedsApproval(
   if (needsInvitationApproval(approval)) return true
   const { organizationId } = approval
   if (!organizationId || approval.isApprover) return false
-  /** Leaving ends their grants, so the workspace's group alone answers. */
+  /**
+   * The group governing them now is the workspace's; `invitationApproval` is never lifted by a
+   * grant.
+   */
   if (await readOrganizationRole(inviterId, organizationId, { executor })) return false
   if (
     (await resolveEffectiveWorkspacePermission(
@@ -133,7 +136,7 @@ export async function lockInvitationApprovalGroups(
 
 /**
  * Whether the group governing the organization's shared workspace requires invitation approval
- * there. For an inviter who has left the organization, whose own grants no longer apply.
+ * there, which no grant lifts. For an inviter who has left the organization.
  */
 async function workspaceRequiresInvitationApproval(
   workspaceId: string,

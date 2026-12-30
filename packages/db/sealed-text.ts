@@ -101,9 +101,10 @@ export function unopenedValueDetails(error: unknown, envelope: string) {
 }
 
 /**
- * The plaintext of a stored value, which is either sealed or written before sealing was enabled. A
- * sealed value that does not open throws {@link SecretDecryptionError}, whose message is the same
- * whatever the cause, and logs why.
+ * The plaintext of a stored value. A value that is not sealed is returned as stored: one written
+ * before its column was sealed that the backfill has not reached, or one written while
+ * `ENCRYPTION_KEY` was not a 64-character hex key. A sealed value that does not open throws
+ * {@link SecretDecryptionError}, whose message is the same whatever the cause, and logs why.
  */
 export function openText(stored: string, context: string): string {
   if (!isSealed(stored)) return stored

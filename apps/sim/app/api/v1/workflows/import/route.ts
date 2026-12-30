@@ -81,7 +81,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       workflow: parsed.data.body.workflow,
       userId,
       capabilityUserId: capabilityGovernedUserId(rateLimit),
-      /** A personal key acts as its person; a workspace key is held to the group alone. */
+      /**
+       * A personal key acts as its person; a workspace key is held to the workspace's group and
+       * grants.
+       */
       capabilityHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
       requestId,
     })

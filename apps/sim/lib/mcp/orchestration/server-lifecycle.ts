@@ -25,7 +25,7 @@ import { captureServerEvent } from '@/lib/posthog/server'
 const logger = createLogger('McpServerOrchestration')
 
 type McpServerOrchestrationErrorCode =
-  'not_found' | 'forbidden' | 'bad_gateway' | 'conflict' | 'internal'
+  'validation' | 'not_found' | 'forbidden' | 'bad_gateway' | 'conflict' | 'internal'
 
 type McpServerTransport = (typeof mcpServers.$inferInsert)['transport']
 
@@ -140,6 +140,44 @@ export async function validateMcpServerUrl(url: string): Promise<ValidateMcpServ
   }
 }
 
+const MANAGED_SERVER_REFUSAL = {
+  success: false,
+  error: 'This MCP server is managed from its Credential Group settings',
+  errorCode: 'conflict',
+} as const satisfies PerformMcpServerResult
+
+const REENTER_CLIENT_SECRET_REFUSAL = {
+  success: false,
+  error: 'Enter the OAuth client secret again to change the server URL',
+  errorCode: 'validation',
+} as const satisfies PerformMcpServerResult
+
+/**
+ * What an update does with the saved OAuth client secret. The new URL names its own authorization
+ * server, and the grant that bound the secret to the old one is deleted with the change, so
+ * carrying the secret over would let someone who cannot read it send it to a server of their
+ * choosing. It must be entered again, or is cleared when the server no longer uses the client.
+ */
+function savedSecretOutcome({
+  urlChanged,
+  authType,
+  params,
+  current,
+}: {
+  urlChanged: boolean
+  authType: McpAuthType
+  params: Pick<
+    PerformUpdateMcpServerParams,
+    'oauthClientId' | 'oauthClientIdProvided' | 'oauthClientSecretProvided'
+  >
+  current: Pick<typeof mcpServers.$inferSelect, 'oauthClientId' | 'oauthClientSecret'>
+}): 'unaffected' | 'absent' | 'reenter' | 'clear' {
+  if (!urlChanged || params.oauthClientSecretProvided) return 'unaffected'
+  if (current.oauthClientSecret === null) return 'absent'
+  const oauthClientId = params.oauthClientIdProvided ? params.oauthClientId : current.oauthClientId
+  return authType === 'oauth' && oauthClientId ? 'reenter' : 'clear'
+}
+
 export async function createMcpServer(
   params: Omit<PerformCreateMcpServerParams, keyof ActorMetadata | 'source'>
 ): Promise<PerformMcpServerResult> {
@@ -200,13 +238,7 @@ export async function createMcpServer(
       }
     }
 
-    if (existingServer?.managedConnectorId) {
-      return {
-        success: false,
-        error: 'This MCP server is managed by a Credential Group',
-        errorCode: 'conflict',
-      }
-    }
+    if (existingServer?.managedConnectorId) return MANAGED_SERVER_REFUSAL
 
     if (
       existingServer &&
@@ -243,6 +275,14 @@ export async function createMcpServer(
     if (!params.authType && params.oauthClientId) resolvedAuthType = 'oauth'
 
     if (existingServer) {
+      const savedSecret = savedSecretOutcome({
+        urlChanged,
+        authType: resolvedAuthType,
+        params,
+        current: existingServer,
+      })
+      if (savedSecret === 'reenter') return REENTER_CLIENT_SECRET_REFUSAL
+
       const credsChanged = await oauthCredsChanged({
         incomingClientId: oauthClientId,
         incomingClientIdProvided: params.oauthClientIdProvided ?? false,
@@ -311,6 +351,8 @@ export async function createMcpServer(
         if (params.oauthClientIdProvided) updateValues.oauthClientId = oauthClientId
         if (params.oauthClientSecretProvided) {
           updateValues.oauthClientSecret = oauthClientSecretEncrypted
+        } else if (savedSecret === 'clear') {
+          updateValues.oauthClientSecret = null
         }
         /**
          * Drizzle skips `undefined` in `.set()`, and this object assigns every
@@ -322,11 +364,22 @@ export async function createMcpServer(
         updatedFields = Object.entries(updateValues)
           .filter(([key, value]) => key !== 'updatedAt' && value !== undefined)
           .map(([key]) => key)
-        /** Matching the checked URL keeps a concurrent admin repoint from being written back. */
+        /**
+         * Matching what was checked keeps a concurrent admin repoint from being written back, a
+         * secret saved meanwhile from moving to the new URL, and a server a Credential Group took
+         * over from being rewritten.
+         */
         const [updated] = await tx
           .update(mcpServers)
           .set(updateValues)
-          .where(and(eq(mcpServers.id, serverId), eq(mcpServers.url, checkedUrl)))
+          .where(
+            and(
+              eq(mcpServers.id, serverId),
+              eq(mcpServers.url, checkedUrl),
+              isNull(mcpServers.managedConnectorId),
+              savedSecret === 'absent' ? isNull(mcpServers.oauthClientSecret) : undefined
+            )
+          )
           .returning({ id: mcpServers.id })
         if (!updated) return false
         if (shouldClearOauth) {
@@ -337,7 +390,7 @@ export async function createMcpServer(
       if (!rewritten) {
         return {
           success: false,
-          error: 'The MCP server URL changed while saving; reload and try again',
+          error: 'The MCP server changed while saving; reload and try again',
           errorCode: 'conflict',
         }
       }
@@ -442,6 +495,7 @@ export async function updateMcpServer(
         headers: mcpServers.headers,
         oauthClientId: mcpServers.oauthClientId,
         oauthClientSecret: mcpServers.oauthClientSecret,
+        managedConnectorId: mcpServers.managedConnectorId,
       })
       .from(mcpServers)
       .where(
@@ -454,6 +508,7 @@ export async function updateMcpServer(
       .limit(1)
 
     if (!currentServer) return { success: false, error: 'Server not found', errorCode: 'not_found' }
+    if (currentServer.managedConnectorId) return MANAGED_SERVER_REFUSAL
 
     const guardedUrl = params.allowDestinationChange ? undefined : params.url
     if (
@@ -466,7 +521,6 @@ export async function updateMcpServer(
         errorCode: 'forbidden',
       }
     }
-    const checkedUrl = guardedUrl !== undefined ? currentServer.url : null
 
     if (
       params.oauthClientId &&
@@ -477,6 +531,15 @@ export async function updateMcpServer(
     }
 
     const urlChanged = params.url !== undefined && currentServer.url !== params.url
+    const resolvedAuthType = (updateData.authType ?? currentServer.authType) as McpAuthType
+    const savedSecret = savedSecretOutcome({
+      urlChanged,
+      authType: resolvedAuthType,
+      params,
+      current: currentServer,
+    })
+    if (savedSecret === 'reenter') return REENTER_CLIENT_SECRET_REFUSAL
+    if (savedSecret === 'clear') updateData.oauthClientSecret = null
     const credsChanged = await oauthCredsChanged({
       incomingClientId: params.oauthClientId,
       incomingClientIdProvided: params.oauthClientIdProvided ?? false,
@@ -485,7 +548,6 @@ export async function updateMcpServer(
       currentClientId: currentServer.oauthClientId,
       currentEncryptedClientSecret: currentServer.oauthClientSecret,
     })
-    const resolvedAuthType = (updateData.authType ?? currentServer.authType) as McpAuthType
     const authTypeChanged = resolvedAuthType !== currentServer.authType
     // Turning OAuth off must revoke and delete its now-orphaned tokens, not just reset the connection.
     const oauthDisabled = currentServer.authType === 'oauth' && resolvedAuthType !== 'oauth'
@@ -517,6 +579,8 @@ export async function updateMcpServer(
 
     if (shouldClearOauth) await revokeMcpOauthTokens(params.serverId, params.workspaceId)
 
+    /** A new URL or secret is accepted only for the URL the checks above read. */
+    const pinsUrl = params.url !== undefined || params.oauthClientSecretProvided
     const server = await db.transaction(async (tx) => {
       const [updated] = await tx
         .update(mcpServers)
@@ -526,7 +590,13 @@ export async function updateMcpServer(
             eq(mcpServers.id, params.serverId),
             eq(mcpServers.workspaceId, params.workspaceId),
             isNull(mcpServers.deletedAt),
-            checkedUrl ? eq(mcpServers.url, checkedUrl) : undefined
+            isNull(mcpServers.managedConnectorId),
+            !pinsUrl
+              ? undefined
+              : currentServer.url === null
+                ? isNull(mcpServers.url)
+                : eq(mcpServers.url, currentServer.url),
+            savedSecret === 'absent' ? isNull(mcpServers.oauthClientSecret) : undefined
           )
         )
         .returning()
@@ -540,10 +610,10 @@ export async function updateMcpServer(
     })
 
     if (!server) {
-      return checkedUrl
+      return pinsUrl
         ? {
             success: false,
-            error: 'The MCP server URL changed while saving; reload and try again',
+            error: 'The MCP server changed while saving; reload and try again',
             errorCode: 'conflict',
           }
         : { success: false, error: 'Server not found', errorCode: 'not_found' }
@@ -575,6 +645,16 @@ export async function deleteMcpServer(
   params: Omit<PerformDeleteMcpServerParams, keyof ActorMetadata | 'source'>
 ): Promise<PerformMcpServerResult> {
   try {
+    const [existing] = await db
+      .select({ managedConnectorId: mcpServers.managedConnectorId })
+      .from(mcpServers)
+      .where(
+        and(eq(mcpServers.id, params.serverId), eq(mcpServers.workspaceId, params.workspaceId))
+      )
+      .limit(1)
+    if (!existing) return { success: false, error: 'Server not found', errorCode: 'not_found' }
+    if (existing.managedConnectorId) return MANAGED_SERVER_REFUSAL
+
     await revokeMcpOauthTokens(params.serverId, params.workspaceId)
     const deleted = await db.transaction(async (tx) => {
       const [target] = await tx
@@ -586,6 +666,7 @@ export async function deleteMcpServer(
         .limit(1)
         .for('update')
       if (!target) return null
+      if (target.managedConnectorId) return 'managed'
 
       const retired = await tx
         .delete(credential)
@@ -608,6 +689,7 @@ export async function deleteMcpServer(
     })
 
     if (!deleted) return { success: false, error: 'Server not found', errorCode: 'not_found' }
+    if (deleted === 'managed') return MANAGED_SERVER_REFUSAL
 
     return { success: true, ...deleted }
   } catch (error) {
@@ -789,10 +871,7 @@ export async function applyMcpServerMutationEffects(params: {
   if (action === 'update' && !result.configurationChanged) return
   await mcpService.clearCache(workspaceId)
   if (action !== 'create' || result.updated) {
-    await mcpService.evictServerConnections(
-      serverId,
-      action === 'delete' ? 'server deleted' : 'config changed'
-    )
+    await mcpService.closeServerConnections(serverId, workspaceId)
   }
   await Promise.all(
     (result.retiredManagedConnectionIds ?? []).map((connectionId) =>

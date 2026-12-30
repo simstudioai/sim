@@ -783,7 +783,8 @@ export function calculateSubflowDepths(
  *
  * A container's size depends on its children, and a nested container counts as
  * one of those children, so inner containers must be resolved before the outer
- * ones that measure them.
+ * ones that measure them. Each depth is computed once, so a deep chain costs its length and a chain
+ * that loops still ends.
  */
 export function sortContainersDeepestFirst(
   containerIds: string[],
@@ -792,14 +793,14 @@ export function sortContainersDeepestFirst(
   const containerDepth = new Map<string, number>()
 
   for (const containerId of containerIds) {
-    let depth = 0
+    const path = new Set<string>()
     let currentId: string | undefined = containerId
-    while (currentId) {
-      const parentId: string | undefined = blocks[currentId]?.data?.parentId
-      currentId = parentId
-      if (currentId) depth++
+    while (currentId && !containerDepth.has(currentId) && !path.has(currentId)) {
+      path.add(currentId)
+      currentId = blocks[currentId]?.data?.parentId
     }
-    containerDepth.set(containerId, depth)
+    let depth = (currentId && containerDepth.get(currentId)) || 0
+    for (const id of [...path].reverse()) containerDepth.set(id, ++depth)
   }
 
   return [...containerIds].sort(

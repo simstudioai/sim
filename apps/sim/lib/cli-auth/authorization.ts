@@ -16,6 +16,9 @@ export interface CliHandoff {
   access: ApiKeyAccess
 }
 
+/** Names the sign-in in the audit entry for an admin exemption. */
+const ATTEMPT = 'cli.sign_in'
+
 export interface CliHandoffRefusal {
   status: 403 | 404
   error: string
@@ -62,6 +65,7 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
     await isCapabilityWithheldForUser(userId, 'cli.use', {
       grants: true,
       workspaceId: workspaceId ?? undefined,
+      attempt: ATTEMPT,
     })
   ) {
     return { status: 403, error: capabilityRefusal('cli.use') }
@@ -74,7 +78,11 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
   if (handoff.scope !== 'platform') return null
   const mintWithheld =
     workspaceBound && workspaceId
-      ? await isCapabilityWithheldForUser(userId, 'api_keys.manage', { grants: true, workspaceId })
-      : (await generalPersonalKeyRefusal(userId, handoff.access)) !== null
+      ? await isCapabilityWithheldForUser(userId, 'api_keys.manage', {
+          grants: true,
+          workspaceId,
+          attempt: ATTEMPT,
+        })
+      : (await generalPersonalKeyRefusal(userId, handoff.access, ATTEMPT)) !== null
   return mintWithheld ? { status: 403, error: capabilityRefusal('api_keys.manage') } : null
 }

@@ -5,6 +5,7 @@ import { toError } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import {
+  detachParentCycles,
   normalizeWorkflowEdgeSourceHandle,
   normalizeWorkflowEdgeTargetHandle,
   SUBFLOW_TYPES,
@@ -224,7 +225,8 @@ function inCreationOrder<T extends object>(
  * untouched (keeping their timestamps), changed rows are rewritten, and missing or extra rows are
  * inserted or deleted, so an edit costs its size rather than the graph's. Edges, which nothing
  * references, are left alone when unchanged and in order, and otherwise rewritten whole. Rows
- * inserted together are stamped in the state's order (see `creationOrder`).
+ * inserted together are stamped in the state's order (see `creationOrder`). A block the state places
+ * inside itself is saved at the top level, so no stored parent chain loops.
  *
  * The stored rows are read `FOR UPDATE`, the rows a delete-all would lock. Writes run in
  * foreign-key order: an edge is retargeted before the block it left is deleted, so that block's
@@ -235,7 +237,15 @@ export async function saveWorkflowToNormalizedTables(
   state: WorkflowState,
   externalTx?: DbOrTx
 ): Promise<{ success: boolean; error?: string }> {
-  const blockRecords = state.blocks as Record<string, BlockState>
+  const { blocks: blockRecords, detachedIds } = detachParentCycles(
+    state.blocks as Record<string, BlockState>
+  )
+  if (detachedIds.length > 0) {
+    logger.warn('Moved blocks placed inside themselves to the top level', {
+      workflowId,
+      blockIds: detachedIds,
+    })
+  }
   const desiredBlocks = Object.values(blockRecords).map((block) => toBlockRow(workflowId, block))
   const desiredEdges: EdgeRow[] = state.edges.map((edge) => ({
     id: edge.id,

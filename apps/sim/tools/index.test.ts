@@ -6479,13 +6479,13 @@ describe('File Parameter Normalization', () => {
           {},
           'call-video-reference'
         )
-        expect(prepared.toolParams).toMatchObject({
+        expect(prepared.executionParams).toMatchObject({
           visualReference: { id: file.id },
           provider: 'runway',
           apiKey: 'test-runway-key',
         })
 
-        const result = await executeTool('video_runway', prepared.toolParams, {
+        const result = await executeTool('video_runway', prepared.executionParams, {
           executionContext: context,
           skipPostProcess: true,
         })

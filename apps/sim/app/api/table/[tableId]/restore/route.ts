@@ -39,6 +39,7 @@ export const POST = withRouteHandler(
         table.workspaceId &&
         (await isWorkspaceCapabilityWithheld(auth.userId, table.workspaceId, 'tables.use', {
           grants: capabilityGovernedAuthUserId(auth) === auth.userId,
+          attempt: 'tables.restore',
         }))
       ) {
         return capabilityRefusalResponse('tables.use')

@@ -66,7 +66,7 @@ A personal key reaches only what its scopes allow. The form shows **Scopes** whe
 | **Search** (`search:read`) | The [Search API](/search/api) and the search tools of [Search MCP](/search/mcp) |
 | **Assistant** (`assistant:use`) | The [Assistant endpoint](/search/api#ask-the-assistant), and the `chat` and `list_my_chat_history` tools of Search MCP |
 
-General API does not include the other two. On the Enterprise plan, Search and Assistant also need the **Search API** permission from an organization **Admin**, which is checked on every request.
+General API does not include the other two. On the Enterprise plan, Search and Assistant also need the **Search API** permission from an organization **Admin**, which is checked on every request. Organization owners and **Admins** always have it.
 
 A request outside a key's scopes fails with `403` and the code `API_KEY_SCOPE_REQUIRED` on the v2 API and MCP servers. The v1 API, workflow MCP servers, and the `/api/workflows` endpoints refuse a key without the General API scope with `401`. Scopes are fixed at creation. Keys created before scopes existed have all three, and still need the **Search API** permission for Search and the Assistant.
 

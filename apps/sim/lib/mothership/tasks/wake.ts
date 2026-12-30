@@ -25,6 +25,7 @@ import {
 import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import type { TaskWakeRequest as WakeRequest } from '@/lib/mothership/generated/tasks'
+import { resolveChatTurnModel } from '@/lib/mothership/model-options'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
 import { releasePendingChatStream } from '@/lib/mothership/request/session/abort'
 import { TASK_DELEGATION_AUDIENCE } from '@/lib/mothership/tasks/application/context'
@@ -47,7 +48,7 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
   try {
     /** A wake in a chat a stand-in turn ran in gets that turn's reach, not its owner's. */
     const userIsActing = !(await isStandInChat(chatId))
-    const mode = await authorizeTaskWake({
+    const { mode, effort } = await authorizeTaskWake({
       principal: organizationId
         ? createTrustedOrganizationCopilotPrincipal(
             { userId, userIsActing, organizationId, chatId, delegationId: `wake:${runId}` },
@@ -78,6 +79,8 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
       userId,
       protocolVersion: PROTOCOL_VERSION,
       mode,
+      // A typed turn's effort and model, so the wake reuses the chat's prompt cache.
+      ...resolveChatTurnModel(mode, effort),
       ...(organizationId ? { organizationId } : { workspaceId }),
       chatId,
       messageId: userMessageId,

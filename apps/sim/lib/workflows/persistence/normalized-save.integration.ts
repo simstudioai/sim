@@ -5,7 +5,8 @@
  * under the edges it keeps) are
  * saved both ways and the rows compared. A one-field edit rewrites one row, and an id owned by another
  * workflow is still refused with the unique violation callers map to a conflict, as are an edge id
- * repeated in one state and an edge to a block the state does not hold.
+ * repeated in one state and an edge to a block the state does not hold. Containers inside each other
+ * are saved at the top level, and rows that already hold such a cycle are repaired by loading them.
  */
 import { db } from '@sim/db'
 import {
@@ -25,6 +26,7 @@ import type { DbOrTx } from '@sim/workflow-persistence/types'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 
 const ownerId = generateId()
 const workspaceId = generateId()
@@ -241,6 +243,29 @@ afterAll(async () => {
   await deleteWorkspaceFixture(db, eq(workspace.ownerId, ownerId))
   await db.delete(user).where(eq(user.id, ownerId))
 })
+
+function parentsOf(blocks: { id: string; data?: unknown }[]) {
+  return Object.fromEntries(
+    blocks.map(({ id, data }) => [id, (data as BlockState['data'])?.parentId ?? null])
+  )
+}
+
+async function storedParents(workflowId: string) {
+  return parentsOf((await storedRows(db, workflowId)).blocks)
+}
+
+/** A loop and a parallel inside each other, the loop holding a block, and the parents they get. */
+function cyclicGraph() {
+  const loop = containerBlock(generateId(), 'loop', 'Loop')
+  const parallel = containerBlock(generateId(), 'parallel', 'Parallel')
+  loop.data = { ...loop.data, parentId: parallel.id, extent: 'parent' }
+  parallel.data = { ...parallel.data, parentId: loop.id, extent: 'parent' }
+  const child = functionBlock(generateId(), 'Child', 0, loop.id)
+  return {
+    state: stateOf([loop, parallel, child], []),
+    flat: { [loop.id]: null, [parallel.id]: null, [child.id]: loop.id },
+  }
+}
 
 describe('saveWorkflowToNormalizedTables', () => {
   it.each([1, 2, 3, 4])(
@@ -515,5 +540,41 @@ describe('saveWorkflowToNormalizedTables', () => {
 
     expect(saved.success).toBe(false)
     expect(await storedRows(db, workflowId)).toEqual(before)
+  })
+
+  it('saves containers inside each other at the top level, with what they hold', async () => {
+    const workflowId = await insertWorkflow()
+    const { state, flat } = cyclicGraph()
+
+    await saveWorkflowToNormalizedTables(workflowId, state)
+
+    expect(await storedParents(workflowId)).toEqual(flat)
+  })
+
+  it('loads a stored cycle flat and repairs the stored rows', async () => {
+    const workflowId = await insertWorkflow()
+    const { state, flat } = cyclicGraph()
+    await saveWorkflowToNormalizedTables(workflowId, state)
+    for (const { id, data } of Object.values(state.blocks)) {
+      await db.update(workflowBlocks).set({ data }).where(eq(workflowBlocks.id, id))
+    }
+    const [loopId, parallelId, childId] = Object.keys(flat)
+    for (const [id, nodes] of [
+      [loopId, [parallelId, childId]],
+      [parallelId, [loopId]],
+    ] as const) {
+      await db
+        .update(workflowSubflows)
+        .set({ config: { id, nodes, count: 2, iterations: 3 } })
+        .where(eq(workflowSubflows.id, id))
+    }
+    expect(await storedParents(workflowId)).not.toEqual(flat)
+
+    const loaded = await loadWorkflowFromNormalizedTables(workflowId)
+
+    expect(parentsOf(Object.values(loaded?.blocks ?? {}))).toEqual(flat)
+    expect(loaded?.loops[loopId].nodes).toEqual([childId])
+    expect(loaded?.parallels[parallelId].nodes).toEqual([])
+    await expect.poll(() => storedParents(workflowId)).toEqual(flat)
   })
 })

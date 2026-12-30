@@ -42,7 +42,7 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
   const setNewChatEffort = useMothershipEffortStore((state) => state.setNewChatEffort)
   const { mutate: saveChatEffort } = useSetMothershipChatEffort(chatId)
   const effortChoice = chatId ? (chatPick ?? chatHistory?.effort) : newChatEffort
-  const effort = resolveMothershipEffort(effortChoice ?? undefined, plan)
+  const effort = resolveMothershipEffort(effortChoice, plan)
   const options = plan ? MOTHERSHIP_EFFORT_OPTIONS : MOTHERSHIP_SIMPLE_EFFORT_OPTIONS
   const setEffort = (choice: MothershipEffort) => {
     if (chatId) saveChatEffort(choice)

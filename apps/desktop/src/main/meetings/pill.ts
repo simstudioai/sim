@@ -39,6 +39,9 @@ const COMMANDS: Record<PillCommand, true> = {
   'sign-in': true,
   'microphone-settings': true,
   'call-audio-settings': true,
+  record: true,
+  'not-now': true,
+  'mute-app': true,
 }
 
 interface MeetingPillDeps {

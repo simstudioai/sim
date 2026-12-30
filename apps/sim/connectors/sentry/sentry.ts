@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_QUERY, sentryConnectorMeta } from '@/connectors/sentry/meta'
@@ -138,12 +139,9 @@ interface SentrySourceConfig {
 function normalizeHost(rawHost: unknown): string {
   const host = typeof rawHost === 'string' ? rawHost.trim() : ''
   if (!host) return DEFAULT_HOST
-  return host
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
-    .replace(/\/api(\/0)?$/i, '')
-    .replace(/\/+$/, '')
-    .trim()
+  return stripTrailingSlashes(
+    stripTrailingSlashes(host.replace(/^https?:\/\//i, '')).replace(/\/api(\/0)?$/i, '')
+  ).trim()
 }
 
 /**

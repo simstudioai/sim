@@ -1,3 +1,5 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
+
 const DEFAULT_GITLAB_HOST = 'gitlab.com'
 
 /**
@@ -48,10 +50,7 @@ function assertSafeGitLabHostString(host: string, rawHost: string): void {
 export function normalizeGitLabHost(rawHost: unknown): string {
   const raw = typeof rawHost === 'string' ? rawHost.trim() : ''
   if (!raw) return DEFAULT_GITLAB_HOST
-  const host = raw
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
-    .trim()
+  const host = stripTrailingSlashes(raw.replace(/^https?:\/\//i, '')).trim()
   if (!host) return DEFAULT_GITLAB_HOST
   assertSafeGitLabHostString(host, String(rawHost))
   return host

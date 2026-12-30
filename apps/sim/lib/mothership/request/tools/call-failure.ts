@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { MothershipStreamV1ToolOutcome } from '@/lib/mothership/generated/mothership-stream-v1'
 import { sealProjectedClientToolCompletion } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import { settleClientToolCall } from '@/lib/mothership/request/tools/client-settlement.server'
@@ -56,7 +56,7 @@ export async function settleToolCallFailure(input: {
   } catch (error) {
     logger.warn('Failed to persist a server-owned tool failure', {
       toolCallId,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return 'failed'
   }

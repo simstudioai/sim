@@ -30,6 +30,7 @@ import {
   getEffectiveEnvironmentSnapshot,
   getPersonalAndWorkspaceEnv,
 } from '@/lib/environment/utils'
+import { principalHasNoCaller } from '@/lib/mothership/auth/run-authority'
 import { secretOperations } from '@/lib/secrets/application/operations'
 import { scanSecretReferences } from '@/lib/secrets/references/scan'
 import { getSecretUsage } from '@/lib/secrets/usage/queries'
@@ -255,11 +256,14 @@ export const listSecretsUseCase = defineAuthorizedWorkspaceUseCase({
      * The one place a secret value rides a read response: rows the workspace marked
      * visible (unredacted), provided the shared registry also permits that value.
      * A visible alias must not expose the literal of a protected secret. Returned
-     * values remain bounded by the metadata page.
+     * values remain bounded by the metadata page. A run with no caller answers someone
+     * outside the workspace, so it gets names only.
      */
-    const visibleNames = page.data.flatMap((row) =>
-      row.type === 'env_workspace' && row.unredacted && row.envKey ? [row.envKey] : []
-    )
+    const visibleNames = principalHasNoCaller(principal)
+      ? []
+      : page.data.flatMap((row) =>
+          row.type === 'env_workspace' && row.unredacted && row.envKey ? [row.envKey] : []
+        )
     const values: Record<string, string> = {}
     if (visibleNames.length > 0) {
       const snapshot = await getEffectiveEnvironmentSnapshot(userId, context.workspaceId)

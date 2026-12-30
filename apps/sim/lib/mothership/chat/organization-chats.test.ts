@@ -213,7 +213,12 @@ describe('organization Build admission', () => {
   ])(
     'enforces the same permission on sends and creation: $role/$billing/$denied',
     async ({ role, billing, denied, allowed }) => {
-      authorize.mockResolvedValue({ userId: 'member-1', organizationId: 'org-1', role })
+      authorize.mockResolvedValue({
+        userId: 'member-1',
+        organizationId: 'org-1',
+        role,
+        grants: true,
+      })
       permissionConfig.mockResolvedValue({ disableWorkspaceCreation: denied })
       setEnvFlags({ isBillingEnabled: billing, isMothershipPlanEnabled: true })
       dbChainMockFns.returning.mockResolvedValue([{ id: 'new-chat' }])

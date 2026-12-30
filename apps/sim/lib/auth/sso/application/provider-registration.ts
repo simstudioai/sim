@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, ssoDomain, ssoProvider } from '@sim/db'
@@ -49,6 +50,36 @@ function failSsoProvider(status: number, message: string, reason?: string): neve
     throw new ForbiddenOperationError('SSO_DOMAIN_NOT_VERIFIED', message)
   }
   throw new SsoProviderSettingsError(status, message, reason)
+}
+
+type StoredSsoIdentity = Pick<
+  typeof ssoProvider.$inferSelect,
+  'issuer' | 'domain' | 'oidcConfig' | 'samlConfig'
+>
+
+function trustedIdentity({ issuer, domain, oidcConfig, samlConfig }: StoredSsoIdentity) {
+  const { clientSecret: _rotatable, ...oidc } = toRecord(JSON.parse(oidcConfig ?? '{}'))
+  return { issuer, domain, oidc, saml: toRecord(JSON.parse(samlConfig ?? '{}')) }
+}
+
+/**
+ * Whether a provider still trusts the identity provider it did before. Compares every stored
+ * setting but the client secret, so one added later counts as a change until it is excluded here.
+ */
+function trustsSameIdentityProvider(before: StoredSsoIdentity, after: StoredSsoIdentity): boolean {
+  return isDeepStrictEqual(trustedIdentity(before), trustedIdentity(after))
+}
+
+/** Settings a save may leave out, keeping the stored value, that change whose identity is asserted. */
+const OPTIONAL_IDENTITY_FIELDS = ['userInfoEndpoint', 'audience', 'wantAssertionsSigned'] as const
+
+/** Whether the stored provider kept an identity setting this save never mentioned. */
+function keepsUnsubmittedIdentity(stored: StoredSsoIdentity, submitted: SsoProviderConfig) {
+  const kept = trustedIdentity(stored)
+  const sent = { ...toRecord(submitted.oidcConfig), ...toRecord(submitted.samlConfig) }
+  return OPTIONAL_IDENTITY_FIELDS.some(
+    (field) => (kept.oidc[field] ?? kept.saml[field]) !== undefined && sent[field] === undefined
+  )
 }
 
 type TokenEndpointAuthMethod = 'client_secret_basic' | 'client_secret_post'
@@ -597,7 +628,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
     const result = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, orgId)
       await lockSsoProvider(tx, providerId)
-      await authorizeOrganizationOperation(
+      const { role } = await authorizeOrganizationOperation(
         principal,
         ssoProviderOperations.save,
         { organizationId: orgId },
@@ -682,9 +713,24 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           oidcConfig: ssoProvider.oidcConfig,
           samlConfig: ssoProvider.samlConfig,
         })
-      const saved = granted[0]
-      if (!saved)
+      const stored = granted[0]
+      if (!stored)
         throw new OrchestrationError('conflict', 'The provider changed during registration.')
+      /**
+       * An approval stands while the provider trusts the same identity provider. Otherwise an
+       * owner's save approves what it stored, and an admin's leaves it for an owner to approve.
+       */
+      let ownerApprovedAt: Date | null = null
+      if (existing?.ownerApprovedAt && trustsSameIdentityProvider(existing, stored)) {
+        ownerApprovedAt = existing.ownerApprovedAt
+      } else if (
+        role === 'owner' &&
+        (!existing || existing.ownerApprovedAt || !keepsUnsubmittedIdentity(stored, providerConfig))
+      ) {
+        ownerApprovedAt = new Date()
+      }
+      await tx.update(ssoProvider).set({ ownerApprovedAt }).where(eq(ssoProvider.id, rowId))
+      const saved = { ...stored, ownerApprovedAt }
       if (!existing || !existing.domainVerified || normalizeSSODomain(existing.domain) !== domain)
         await keepDomainSignInProvider(tx, {
           domainRecordId: proof.id,

@@ -50,6 +50,11 @@ const modules: { name: string; source: string; frameworks: string[] }[] = [
           source: 'native/meeting-speakers.mm',
           frameworks: ['AppKit', 'ApplicationServices', 'Foundation'],
         },
+        {
+          name: 'call-notice',
+          source: 'native/call-notice.mm',
+          frameworks: ['AppKit', 'ApplicationServices', 'Foundation'],
+        },
       ]
     : []),
 ]

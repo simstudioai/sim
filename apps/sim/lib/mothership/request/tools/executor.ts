@@ -8,6 +8,7 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import { claimOrganizationAssistantAction } from '@/lib/assistant-actions/application/admission'
 import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { withAssistantActionExecution } from '@/lib/assistant-actions/execution-scope'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
@@ -98,7 +99,8 @@ import {
 import {
   describeWithholdingCause,
   inspectToolResultForCopilot,
-  measureWithheldContent,
+  measureToolParams,
+  measureToolResultContent,
 } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { handleResourceSideEffects } from '@/lib/mothership/request/tools/resources'
 import { toolStatusOutput } from '@/lib/mothership/request/tools/status-output'
@@ -1012,6 +1014,7 @@ async function executeToolAndReportInner(
     return cancelledCompletion(message)
   }
 
+  const executionStartedAt = Date.now()
   logger.info('Tool execution started', {
     toolCallId: toolCall.id,
     ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
@@ -1113,6 +1116,7 @@ async function executeToolAndReportInner(
     const copilotResult = projection.result
     mergeToolRegistry(projection.safe)
     const modelSucceeded = copilotResult.success
+    const resultSize = measureToolResultContent(result)
 
     if (!projection.safe) {
       // A withheld SUCCESS otherwise leaves no trace anywhere: the model just sees a bare `{success: true}` with no output.
@@ -1124,7 +1128,7 @@ async function executeToolAndReportInner(
         toolName: toolCall.name,
         runtimeSucceeded: result.success,
         ...describeWithholdingCause(projection.cause),
-        ...measureWithheldContent(result),
+        ...resultSize,
       })
     }
 
@@ -1136,31 +1140,21 @@ async function executeToolAndReportInner(
       ...(copilotResult.success ? {} : { error: copilotResult.error || 'Tool failed' }),
     })
 
+    const outcomeLog = {
+      toolCallId: toolCall.id,
+      ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
+      toolName: toolCall.name,
+      durationMs: Date.now() - executionStartedAt,
+      ...resultSize,
+    }
     if (modelSucceeded) {
-      // Log the model-facing (redacted) view, not result.output — for
-      // generate_api_key the raw output carries the plaintext key, which must
-      // never reach application logs.
-      const raw = getToolCallTerminalData(toolCall)
-      const preview =
-        typeof raw === 'string'
-          ? raw.slice(0, 200)
-          : raw && typeof raw === 'object'
-            ? JSON.stringify(raw).slice(0, 200)
-            : undefined
-      logger.info('Tool execution succeeded', {
-        toolCallId: toolCall.id,
-        ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
-        toolName: toolCall.name,
-        outputPreview: preview,
-      })
+      logger.info('Tool execution succeeded', outcomeLog)
     } else {
       logger.warn('Tool execution failed', {
-        toolCallId: toolCall.id,
-        ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
-        toolName: toolCall.name,
-        error: copilotResult.error,
-        params: toolCall.params,
+        ...outcomeLog,
         runtimeSucceeded: result.success,
+        ...(result.effect ? { effectPhase: result.effect.phase } : {}),
+        ...measureToolParams(toolCall.params),
       })
     }
 
@@ -1275,8 +1269,9 @@ async function executeToolAndReportInner(
       toolCallId: toolCall.id,
       ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
       toolName: toolCall.name,
-      error: toolCall.error,
-      params: toolCall.params,
+      error: getSafeErrorDiagnostics(error),
+      durationMs: Date.now() - executionStartedAt,
+      ...measureToolParams(toolCall.params),
     })
 
     markToolResultSeen(context, toolCall.id)
@@ -1330,7 +1325,7 @@ async function executeToolAndReportInner(
     logger.warn('Committed tool result could not be published to the stream', {
       toolCallId: toolCall.id,
       ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
   }
   return committedCompletion

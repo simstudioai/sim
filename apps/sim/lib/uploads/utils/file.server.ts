@@ -13,6 +13,7 @@ import {
   PayloadSizeLimitError,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { toolFileReadBounds } from '@/lib/internal/tool-operations/personal-files.server'
 import { StorageService } from '@/lib/uploads'
 import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
 import {
@@ -115,9 +116,13 @@ export async function resolveFileInputToUrl(
     // point at a different object than the verified key.
     if (userFile.key) {
       const context = resolveTrustedFileContext(userFile.key, userFile.context)
-      const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context, {
-        workspaceId: workspaceId ?? null,
-      })
+      const hasAccess = await verifyFileAccess(
+        userFile.key,
+        userId,
+        undefined,
+        context,
+        toolFileReadBounds({ userId, workspaceId })
+      )
 
       if (!hasAccess) {
         logger.warn('Unauthorized presigned URL generation attempt', {
@@ -240,6 +245,10 @@ export interface DownloadFileFromUrlOptions {
    * because that row is hidden until the sync materializes who may read it.
    */
   knowledgeAccess?: KnowledgeFileAccess
+  /** The run's workspace, which an internal URL's file must belong to; `null` grants none. */
+  workspaceId?: string | null
+  /** Whether `userId`'s personal files count for an internal URL. Defaults to `true`. */
+  personalFiles?: boolean
 }
 
 /**
@@ -265,6 +274,8 @@ export async function downloadFileFromUrl(
     signal,
     userId,
     knowledgeAccess,
+    workspaceId,
+    personalFiles,
   } = options
 
   signal?.throwIfAborted()
@@ -285,6 +296,8 @@ export async function downloadFileFromUrl(
 
     const hasAccess = await verifyFileAccess(key, userId, undefined, context, {
       knowledgeAccess,
+      workspaceId,
+      personalFiles,
     })
     if (!hasAccess) {
       logger.warn('Internal file download denied: access check failed', { key, context, userId })
@@ -336,10 +349,14 @@ export async function resolveInternalFileUrl(
   try {
     const storageKey = extractStorageKey(filePath)
     const context = inferContextFromKey(storageKey)
-    const { userId, workspaceId } = reader
-    const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context, {
-      workspaceId: workspaceId ?? null,
-    })
+    const { userId } = reader
+    const hasAccess = await verifyFileAccess(
+      storageKey,
+      userId,
+      undefined,
+      context,
+      toolFileReadBounds(reader)
+    )
 
     if (!hasAccess) {
       logger.warn('Unauthorized presigned URL generation attempt', {

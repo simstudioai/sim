@@ -3,13 +3,16 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { type CalendarReading, readCalendars } from '@/lib/meetings/calendar/accounts'
 import type { CalendarEvent, CalendarProvider } from '@/lib/meetings/calendar/source'
+import { MEETING_CALENDAR_EVENTS_MAX } from '@/lib/meetings/constants'
 
 /** How long before a meeting began and after it ended its event may lie. */
 const AROUND_MS = 12 * 3_600_000
-/** As many as someone will look through. */
-const EVENTS_SHOWN = 50
 /** How soon after a recording starts the event it is of may begin. */
 const STARTS_WITHIN_MS = 15 * 60_000
+/** How long after it began the recorder may still offer an event, as to a Mac that just woke. */
+const BEGAN_WITHIN_MS = 5 * 60_000
+/** Calendars return events beginning before a window ends, so one beginning at its end needs this. */
+const WINDOW_END_SLACK_MS = 1_000
 
 /** When a meeting took place. It has no end while it is being recorded. */
 export interface MeetingTime {
@@ -70,7 +73,7 @@ export async function listNearbyEvents(
     events: sortBy(events, [
       (event) => -overlap(event),
       ({ startsAt }) => Math.abs(startsAt.getTime() - startedAt),
-    ]).slice(0, EVENTS_SHOWN),
+    ]).slice(0, MEETING_CALENDAR_EVENTS_MAX),
   }
 }
 
@@ -92,32 +95,79 @@ export async function readNearbyEvent(
   throw new OrchestrationError('conflict', 'This event is no longer on your calendar')
 }
 
+/** One the person organized or accepted, with someone else in it: a meeting worth recording. */
+const isMeeting = ({ isAccepted, attendees }: CalendarEvent) => isAccepted && attendees.length >= 2
+
 /**
- * The event a recording that starts now is of: one the person organized or accepted, with someone
- * else in it, under way or beginning within 15 minutes. Of several, the one that begins nearest;
- * none when two begin as near, or no calendar can be read.
+ * The event a recording that starts now is of: a meeting under way or beginning within 15 minutes.
+ * The one the recorder offered to record, when it is one of them; otherwise, of several, the one
+ * that begins nearest. None when two begin as near, or no calendar can be read.
  */
 export async function findStartingEvent(
   actor: MeetingActor,
-  startedAt: Date
+  startedAt: Date,
+  offered?: CalendarEventReference
 ): Promise<ReadEvent | null> {
   const start = startedAt.getTime()
   const readings = await readCalendars(actor, {
     from: startedAt,
-    // Calendars return events beginning before this, so one beginning just at the limit needs it later.
-    to: new Date(start + STARTS_WITHIN_MS + 1_000),
+    to: new Date(start + STARTS_WITHIN_MS + WINDOW_END_SLACK_MS),
   })
   // Filtered before copies merge, so a copy answered maybe can't hide one accepted elsewhere.
   const candidates = eventsRead(
     readings,
-    ({ isAccepted, attendees, startsAt, endsAt }) =>
-      isAccepted &&
-      attendees.length >= 2 &&
-      start < endsAt.getTime() &&
-      startsAt.getTime() - start <= STARTS_WITHIN_MS
+    (event) =>
+      isMeeting(event) &&
+      start < event.endsAt.getTime() &&
+      event.startsAt.getTime() - start <= STARTS_WITHIN_MS
   )
+  const chosen =
+    offered &&
+    candidates.find(
+      ({ provider, calendarId, eventId }) =>
+        provider === offered.provider &&
+        calendarId === offered.calendarId &&
+        eventId === offered.eventId
+    )
+  if (chosen) return chosen
   const distance = ({ startsAt }: CalendarEvent) => Math.abs(startsAt.getTime() - start)
   const [nearest, next] = sortBy(candidates, [distance])
   if (!nearest || (next && distance(next) === distance(nearest))) return null
   return nearest
+}
+
+/**
+ * The meetings the recorder offers to record as they begin: those beginning within 15 minutes, or
+ * in the last 5 and not yet over, soonest first. `complete` is false while a connected calendar
+ * cannot be reached, or when there were more than are returned, so the recorder keeps the meetings
+ * it was told of before.
+ */
+export async function listUpcomingEvents(
+  actor: MeetingActor,
+  now: Date
+): Promise<{ events: ReadEvent[]; complete: boolean }> {
+  const from = now.getTime() - BEGAN_WITHIN_MS
+  const to = now.getTime() + STARTS_WITHIN_MS
+  const readings = await readCalendars(actor, {
+    from: new Date(from),
+    to: new Date(to + WINDOW_END_SLACK_MS),
+  })
+  const upcoming = eventsRead(readings, (event) => {
+    const startsAt = event.startsAt.getTime()
+    return (
+      isMeeting(event) &&
+      startsAt >= from &&
+      startsAt <= to &&
+      event.endsAt.getTime() > now.getTime()
+    )
+  })
+  return {
+    events: sortBy(upcoming, [({ startsAt }) => startsAt.getTime()]).slice(
+      0,
+      MEETING_CALENDAR_EVENTS_MAX
+    ),
+    complete:
+      upcoming.length <= MEETING_CALENDAR_EVENTS_MAX &&
+      readings.every(({ status }) => status !== 'unavailable'),
+  }
 }

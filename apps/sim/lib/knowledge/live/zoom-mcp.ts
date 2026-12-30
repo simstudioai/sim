@@ -1,65 +1,31 @@
 import { sha256Hex } from '@sim/security/hash'
 import { isRecordLike } from '@sim/utils/object'
 import { readSearchCandidates } from '@/lib/knowledge/live/candidates'
-import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
+import { dateSortDirection, nativeText, withinSourceDates } from '@/lib/knowledge/live/dates'
 import { NativeSearchError, object } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { isMcpToolError } from '@/lib/knowledge/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
-import { recordSearchProviderResponseShape } from '@/lib/knowledge/search/diagnostics'
-
-/** Field names a `search_meetings` page might carry; the only names its diagnostic logs (SIM-2003). */
-const ZOOM_SEARCH_ENVELOPE_KEYS = [
-  'data',
-  'has_more',
-  'items',
-  'meetings',
-  'next_page_token',
-  'page_count',
-  'page_size',
-  'results',
-  'total',
-  'total_records',
-]
-const ZOOM_SEARCH_ROW_KEYS = [
-  'category',
-  'deep_url',
-  'duration',
-  'end_time',
-  'has_notes',
-  'has_recording',
-  'has_summary',
-  'has_transcript',
-  'host',
-  'host_email',
-  'host_name',
-  'id',
-  'join_url',
-  'link',
-  'meeting_category',
-  'meeting_id',
-  'meeting_start_time',
-  'meeting_url',
-  'meeting_uuid',
-  'play_url',
-  'recording_url',
-  'schedule_start_time',
-  'share_url',
-  'start_time',
-  'timezone',
-  'title',
-  'topic',
-  'type',
-  'url',
-  'uuid',
-  'web_url',
-]
+import {
+  recordSearchProviderSignal,
+  type ZoomRecurrenceHintKey,
+} from '@/lib/knowledge/search/diagnostics'
 
 const MAX_CANDIDATES = 10
 const MAX_CONTENT_BYTES = 512 * 1024
 const MAX_TRANSCRIPT_ITEMS = 10_000
 /** Zoom caps requests per second for the whole Zoom account, as low as four on smaller plans. */
 const RATE_LIMIT_PAUSE_MS = 1000
+/** Slack for timezone or index lag before a search row's start alone could rule a meeting out of the dates. */
+const ROW_START_MARGIN_MS = 24 * 60 * 60 * 1000
+/** Row keys that may mark a recurring meeting; only their presence is counted, never their values. */
+const RECURRENCE_HINT_KEYS: readonly ZoomRecurrenceHintKey[] = [
+  'occurrence_id',
+  'occurrences',
+  'recurrence',
+  'recurring',
+  'type',
+]
 
 function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
@@ -116,6 +82,14 @@ function metadata(row: Record<string, unknown>, id: string): NativeDocument | un
   }
 }
 
+/** A search row's start, only when it is a timestamp with an explicit offset. */
+function rowStart(row: Record<string, unknown>): number | undefined {
+  const value = row.meeting_start_time
+  if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return undefined
+  const time = Date.parse(value)
+  return Number.isFinite(time) ? time : undefined
+}
+
 async function assets(client: ManagedSearchMcpClient, id: string) {
   if (!occurrence(id))
     invalid('Zoom reads require a historical meeting UUID, not a meeting number.')
@@ -158,15 +132,6 @@ export async function searchZoomMcp(
       ...(input.native?.cursor ? { next_page_token: input.native.cursor } : {}),
     })
   )
-  const rows = ['meetings', 'items', 'results', 'data']
-    .map((key) => result[key])
-    .find(Array.isArray)
-  recordSearchProviderResponseShape(result, rows ?? [], {
-    envelopeKeys: ZOOM_SEARCH_ENVELOPE_KEYS,
-    rowKeys: ZOOM_SEARCH_ROW_KEYS,
-    categoryKey: 'meeting_category',
-    knownCategories: ['history', 'scheduled_upcoming', 'schedule_expired'],
-  })
   if (!Array.isArray(result.meetings) || result.meetings.length > 300)
     invalid('Zoom returned an unsupported or oversized meeting page.')
   if (
@@ -174,7 +139,8 @@ export async function searchZoomMcp(
     (typeof result.next_page_token !== 'string' || result.next_page_token.length > 2048)
   )
     invalid('Zoom returned an unsupported continuation token.')
-  const candidates = new Set<string>()
+  // Each candidate's row start, kept to check it against the start its assets report.
+  const candidates = new Map<string, number | undefined>()
   let dropped = false
   for (const row of result.meetings) {
     if (
@@ -186,15 +152,39 @@ export async function searchZoomMcp(
       dropped = true
       continue
     }
-    candidates.add(row.meeting_uuid)
+    if (candidates.has(row.meeting_uuid)) continue
+    candidates.set(row.meeting_uuid, rowStart(row))
+    for (const key of RECURRENCE_HINT_KEYS)
+      if (key in row) recordSearchProviderSignal(`zoom.row_has_${key}`)
   }
   const capped = candidates.size > limit
+  const firstCandidates = [...candidates].slice(0, limit)
+  // Zoom's `from`/`to` don't bound the actual start, so the date filter drops many of these reads.
+  // Skipping them by row start is only counted until the counts show it never drops an in-window meeting.
+  const wouldSkip = (start: number | undefined) =>
+    start !== undefined && !withinSourceDates(start, filters, ROW_START_MARGIN_MS)
+  if (filters?.startDate || filters?.endDate) {
+    const zoned = firstCandidates.filter(([, start]) => start !== undefined).length
+    if (zoned) recordSearchProviderSignal('zoom.row_start_zoned', zoned)
+  }
+  const skippable = firstCandidates.filter(([, start]) => wouldSkip(start)).length
+  if (skippable) recordSearchProviderSignal('zoom.rows_would_skip', skippable)
   const read = await readSearchCandidates(
-    [...candidates].slice(0, limit),
+    firstCandidates,
     3,
-    async (id) => {
+    async ([id, start]) => {
       const row = await assets(client, id)
       const document = metadata(row, id)
+      if (document && start !== undefined) {
+        const assetStart = Date.parse(document.eventStartAt ?? '')
+        if (Math.abs(assetStart - start) > ROW_START_MARGIN_MS)
+          recordSearchProviderSignal('zoom.row_start_mismatch')
+        if (wouldSkip(start)) {
+          recordSearchProviderSignal('zoom.would_skip_checked')
+          if (withinSourceDates(assetStart, filters))
+            recordSearchProviderSignal('zoom.would_skip_in_window')
+        }
+      }
       return document && { ...document, ...assetRevision(row) }
     },
     isMcpToolError,

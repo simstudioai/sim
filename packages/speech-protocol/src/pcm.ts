@@ -42,7 +42,17 @@ export function createResampler(
 }
 
 /** Sound whose loudest sample, out of 32,768, is below this holds no speech. */
-const SILENCE_PEAK = 160
+export const SILENCE_PEAK = 160
+
+/** The loudest sample of a chunk, out of 32,768; 0 for a chunk of nothing but zeros. */
+export function loudestSample(samples: Int16Array): number {
+  let loudest = 0
+  for (let i = 0; i < samples.length; i += 1) {
+    const level = Math.abs(samples[i])
+    if (level > loudest) loudest = level
+  }
+  return loudest
+}
 
 /** Whether a chunk holds nothing a provider would answer. */
 export function isSilent(samples: Int16Array): boolean {

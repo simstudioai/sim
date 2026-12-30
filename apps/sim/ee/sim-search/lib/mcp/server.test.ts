@@ -594,6 +594,40 @@ describe('MCP tool completion records', () => {
   })
 })
 
+describe('failed Search MCP calls', () => {
+  /** What Next.js gives a request's signal, and rejects with, when its client disconnects. */
+  const responseAborted = () => Object.assign(new Error(), { name: 'ResponseAborted' })
+
+  it('logs no error for a search the client abandoned', async () => {
+    create()
+    const client = new AbortController()
+    mocks.liveSearch.mockImplementationOnce(async () => {
+      client.abort(responseAborted())
+      throw new DOMException('This operation was aborted', 'AbortError')
+    })
+    const result = await call('search', { query: 'release' }, client.signal)
+    expect(result.isError).toBe(true)
+    expect(getMockLogger('KnowledgeMcp').error).not.toHaveBeenCalled()
+  })
+
+  it('logs no error when the disconnect surfaces before the signal aborts', async () => {
+    create()
+    mocks.liveSearch.mockRejectedValueOnce(responseAborted())
+    expect((await call('search', { query: 'release' })).isError).toBe(true)
+    expect(getMockLogger('KnowledgeMcp').error).not.toHaveBeenCalled()
+  })
+
+  it('still logs a search that failed while the client waited', async () => {
+    create()
+    mocks.liveSearch.mockRejectedValueOnce(new Error('private backend detail'))
+    expect((await call('search', { query: 'release' })).isError).toBe(true)
+    expect(getMockLogger('KnowledgeMcp').error).toHaveBeenCalledWith(
+      'Knowledge MCP operation failed',
+      expect.objectContaining({ operation: 'knowledge.search' })
+    )
+  })
+})
+
 describe('Search request records', () => {
   const recorded = () => mocks.recordSearchRequest.mock.calls.map(([request]) => request.outcome)
 

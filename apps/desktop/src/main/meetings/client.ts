@@ -3,11 +3,12 @@
  * contracts are the source of truth; answers are parsed defensively here, because `apps/desktop`
  * cannot import them.
  */
-import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import type { DesktopMeetingStart, DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { parseSpeechSession, SPEECH_PROTOCOLS, type SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
+import type { CallSurface } from '@/main/meetings/speaker-apps'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -74,11 +75,24 @@ export type AudioReport = { capture: number; track: DesktopMeetingTrack } & (
   | { outcome: 'unavailable' }
 )
 
+/**
+ * What a recorder does before it starts, so the others in the call know: nothing, remind the person
+ * recording to tell them, or post a notice in the call's chat.
+ */
+type CallNotice = 'off' | 'remind' | 'post'
+
 /** What the organization says a recorder must do before it starts. */
 export interface RecordingPolicy {
-  consentReminder: boolean
+  callNotice: CallNotice
   /** Only a Sim that says so keeps audio after a meeting, to transcribe it again. */
   keepsAudio: boolean
+}
+
+/** The notice a policy asks for; a Sim from before `callNotice` says only whether to remind. */
+function readCallNotice(callNotice: unknown, consentReminder: unknown): CallNotice | null {
+  if (callNotice === 'off' || callNotice === 'remind' || callNotice === 'post') return callNotice
+  if (typeof consentReminder !== 'boolean') return null
+  return consentReminder ? 'remind' : 'off'
 }
 
 /**
@@ -261,6 +275,47 @@ function parseSummaryState(body: unknown): MeetingSummaryState | null {
   }
 }
 
+/** Names an event on one of the person's calendars. */
+export interface CalendarEventReference {
+  provider: 'google' | 'microsoft'
+  calendarId: string
+  eventId: string
+}
+
+/** A start, with the calendar event it was offered as, if it was. */
+export type MeetingStart = DesktopMeetingStart & { calendarEvent?: CalendarEventReference }
+
+/** A meeting on the person's calendar, with someone else in it, about to begin. */
+export interface UpcomingEvent extends CalendarEventReference {
+  title: string | null
+  /** Milliseconds since the epoch. */
+  startsAt: number
+  endsAt: number
+}
+
+export interface UpcomingEvents {
+  events: UpcomingEvent[]
+  /** False while one of the person's calendars cannot be read, whose meetings are then missing. */
+  complete: boolean
+}
+
+function parseUpcomingEvent(value: unknown): UpcomingEvent | null {
+  const { provider, calendarId, eventId, title, startsAt, endsAt } = toRecord(value)
+  const starts = typeof startsAt === 'string' ? Date.parse(startsAt) : Number.NaN
+  const ends = typeof endsAt === 'string' ? Date.parse(endsAt) : Number.NaN
+  if (
+    (provider !== 'google' && provider !== 'microsoft') ||
+    typeof calendarId !== 'string' ||
+    typeof eventId !== 'string' ||
+    (title !== null && typeof title !== 'string') ||
+    !Number.isFinite(starts) ||
+    !Number.isFinite(ends)
+  ) {
+    return null
+  }
+  return { provider, calendarId, eventId, title, startsAt: starts, endsAt: ends }
+}
+
 export interface MeetingTarget {
   organizationId: string
   id: string
@@ -270,10 +325,22 @@ export interface MeetingTarget {
 export const meetingRoute = ({ organizationId, id }: MeetingTarget) =>
   `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
 
+/** What a start and a resume both tell Sim. */
+interface StartBody {
+  deviceId: string
+  /** Where the organization's notice was posted before it began, if it was. */
+  callNoticePostedIn?: CallSurface
+}
+
 export interface MeetingClient {
+  /** `calendarEvent`: the event it was offered as, for Sim to link it to. */
   start(
     meeting: MeetingTarget,
-    body: { timeZone: string; deviceId: string; takeover: boolean }
+    body: StartBody & {
+      timeZone: string
+      takeover: boolean
+      calendarEvent?: CalendarEventReference
+    }
   ): Promise<Recording & { active: boolean; ageMs: number }>
   append(
     meeting: MeetingTarget,
@@ -302,10 +369,12 @@ export interface MeetingClient {
   reportAudio(meeting: MeetingTarget, body: AudioReport): Promise<void>
   /** How the summary of a meeting that stopped is coming along. */
   readSummaryState(meeting: MeetingTarget): Promise<MeetingSummaryState>
+  /** The meetings on the person's calendar about to begin, soonest first. */
+  listUpcomingEvents(organizationId: string): Promise<UpcomingEvents>
   /** Sim's next free line and speaker numbers come back too, once it has given out its own. */
   resume(
     meeting: MeetingTarget,
-    body: { capture: number; deviceId: string }
+    body: StartBody & { capture: number }
   ): Promise<Recording & { nextSeq: number | null; nextSpeaker: number | null }>
   openSpeechSession(
     meeting: MeetingTarget,
@@ -408,9 +477,9 @@ export function createMeetingClient(options: {
       const { policy } = toRecord(
         await read(await send('GET', organizationId, '/recording-policy'))
       )
-      const { consentReminder, keepsAudio } = toRecord(policy)
+      const { callNotice, consentReminder, keepsAudio } = toRecord(policy)
       return {
-        consentReminder: understood(typeof consentReminder === 'boolean' ? consentReminder : null),
+        callNotice: understood(readCallNotice(callNotice, consentReminder)),
         keepsAudio: keepsAudio === true,
       }
     },
@@ -424,8 +493,20 @@ export function createMeetingClient(options: {
         )
       )
     },
+    async listUpcomingEvents(organizationId) {
+      const { events, complete } = toRecord(
+        await read(await send('GET', organizationId, '/upcoming-events'))
+      )
+      return {
+        events: understood(Array.isArray(events) ? events : null).flatMap((event) => {
+          const parsed = parseUpcomingEvent(event)
+          return parsed ? [parsed] : []
+        }),
+        complete: complete !== false,
+      }
+    },
     async resume(meeting, body) {
-      const answer = await post(meeting.organizationId, path(meeting, 'resume'), body)
+      const answer = await post(meeting.organizationId, path(meeting, 'resume'), { ...body })
       const { nextSeq, nextSpeaker } = toRecord(answer)
       return {
         ...understood(parseRecording(answer)),

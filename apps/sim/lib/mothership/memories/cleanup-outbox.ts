@@ -2,6 +2,7 @@ import type { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { chunkArray } from '@sim/utils/helpers'
 import { omit } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 import { env } from '@/lib/core/config/env'
 import {
@@ -54,7 +55,7 @@ function destinations(): string[] {
       [SIM_AGENT_API_URL, env.COPILOT_DEV_URL, env.COPILOT_STAGING_URL, env.COPILOT_PROD_URL]
         .filter((value): value is string => Boolean(value))
         .filter((value) => value.startsWith('https://') || value.startsWith('http://'))
-        .map((value) => value.replace(/\/+$/, ''))
+        .map((value) => stripTrailingSlashes(value))
     ),
   ]
 }

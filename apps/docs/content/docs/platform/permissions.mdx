@@ -15,7 +15,7 @@ Organization roles, workspace roles, and credential grants control different kin
 
 An organization **Owner** or **Admin** automatically has **Admin** access to every workspace in that organization. A workspace **Admin** automatically administers its shared credentials: OAuth connections, service accounts, and workspace secrets.
 
-Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. Inheritance adds a role but does not bypass a permission-group restriction on an action.
+Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. [Permission groups](/platform/enterprise/access-control) can still restrict what a workspace **Admin** does, but not what an organization **Owner** or **Admin** does.
 
 Personal secrets belong to their owner. Workspace and organization Admin roles do not grant access to them. The Secrets editor can't share a personal secret; see [Secrets](/platform/credentials#scope-and-access).
 
@@ -125,7 +125,12 @@ Shared OAuth connections, service accounts, and workspace secrets have two crede
 
 Creators administer their credentials. Workspace Admins inherit Admin access to every shared credential; those inherited roles cannot be demoted in the credential's member list. Read and Write workspace members need an active credential grant to use a shared credential. Pending or revoked grants do not authorize use.
 
-Chat, including a **Sim Chat** block, uses an OAuth connection directly only for its credential members: in integration calls, when browsing a service's options, and when connecting a knowledge base. An OAuth connection is someone's own login, so a workspace Admin's inherited role lets them manage it, or add themselves as a member, but not have Chat use it. Service accounts and workspace secrets follow the roles above. Workflows, including ones Chat builds or runs, use their connections under the roles above.
+Only its credential members use an OAuth connection directly:
+
+- Running a tool with it outside a workflow, from Chat (including a **Sim Chat** block) or through the API from any caller, such as an AI client connected to Sim or a personal API key.
+- Chat calling a model with it, browsing a service's options with it, listing it, or connecting it to a knowledge base.
+
+An OAuth connection is someone's own login, so a workspace Admin's inherited role lets them manage it, or add themselves as a member, but not act through it directly. Workflows, including ones Chat builds or runs, use their connections under the roles above. Service accounts and workspace secrets follow the roles above everywhere.
 
 For workspace secrets, Admin authority also allows revealing the value. A Credential Member can reveal it only when **Show value in logs and Chat** is enabled. Personal secrets do not inherit workspace Admin access. Among values a run may use, a workspace secret takes precedence over a personal secret with the same name; an inaccessible workspace value does not shadow an authorized personal value.
 
@@ -133,4 +138,4 @@ See [Secrets](/platform/credentials) for management, runtime identity, and discl
 
 ## Permission groups
 
-On Enterprise plans, [permission groups](/platform/enterprise/access-control) restrict which models, integrations, tools, and platform actions people can use in each workspace. They never grant workspace membership or a credential role. To give specific people more, use [grants](/platform/enterprise/access-control#grants).
+On Enterprise plans, [permission groups](/platform/enterprise/access-control) restrict which models, integrations, tools, and platform actions people can use in each workspace. They never grant workspace membership or a credential role. To give specific people or workspaces more, use [grants](/platform/enterprise/access-control#grants).
