@@ -1,16 +1,15 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts'
-import { meetingParams, meetingResponse } from '@/lib/api/contracts/meetings'
+import {
+  calendarEventReferenceSchema,
+  meetingParams,
+  meetingResponse,
+  organizationMeetingsParams,
+} from '@/lib/api/contracts/meetings'
 
-const provider = z.enum(['google', 'microsoft'])
-const identifier = z.string().min(1).max(1024)
-const eventReferenceSchema = z.object({
-  provider,
-  calendarId: identifier,
-  eventId: identifier,
-})
+const { provider } = calendarEventReferenceSchema.shape
 
-const nearbyEventSchema = eventReferenceSchema.extend({
+const nearbyEventSchema = calendarEventReferenceSchema.extend({
   /** The connected account whose calendar it is on. */
   account: z.string(),
   title: z.string().nullable(),
@@ -49,7 +48,7 @@ export const linkMeetingCalendarEventContract = defineRouteContract({
   method: 'PUT',
   path: calendarEventPath,
   params: meetingParams,
-  body: eventReferenceSchema,
+  body: calendarEventReferenceSchema,
   response: meetingResponse,
 })
 
@@ -58,4 +57,19 @@ export const unlinkMeetingCalendarEventContract = defineRouteContract({
   path: calendarEventPath,
   params: meetingParams,
   response: meetingResponse,
+})
+
+/**
+ * For the recorder, to offer to record what is about to begin: the events the person organized or
+ * accepted, with someone else in it, beginning within 15 minutes or in the last 5, soonest first.
+ * Empty when no calendar is connected or none can be read.
+ */
+export const listUpcomingCalendarEventsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/meetings/upcoming-events',
+  params: organizationMeetingsParams,
+  response: {
+    mode: 'json',
+    schema: z.object({ events: z.array(nearbyEventSchema.omit({ account: true })) }),
+  },
 })

@@ -3,7 +3,6 @@ import {
   type DesktopMeetingNotice,
   type DesktopMeetingRecording,
   type DesktopMeetingRefusal,
-  type DesktopMeetingStart,
   type DesktopMeetingTrack,
   type DesktopMeetingTranscriptEvent,
   isLivePhase,
@@ -19,6 +18,7 @@ import {
   type MeetingClient,
   MeetingRequestError,
   type MeetingRequestFailure,
+  type MeetingStart,
   type MeetingTarget,
   type SpeakerTurn,
 } from '@/main/meetings/client'
@@ -265,7 +265,7 @@ export class MeetingRecorder {
 
   /** `keepAudio`: the organization has its meetings transcribed again after Stop. */
   async start(
-    input: DesktopMeetingStart,
+    input: MeetingStart,
     { keepAudio = false }: { keepAudio?: boolean } = {}
   ): Promise<DesktopMeetingActionResult> {
     return this.begin(() => this.startMeeting(input, keepAudio))
@@ -520,7 +520,7 @@ export class MeetingRecorder {
   }
 
   private async startMeeting(
-    input: DesktopMeetingStart,
+    input: MeetingStart,
     keepsAudio: boolean
   ): Promise<DesktopMeetingActionResult> {
     const { organizationId } = input
@@ -556,7 +556,7 @@ export class MeetingRecorder {
 
   private async requestStart(
     attempt: { organizationId: string; id: string },
-    input: DesktopMeetingStart
+    input: MeetingStart
   ): ReturnType<MeetingClient['start']> {
     let takeover = input.takeover ?? false
     for (let tries = 1; ; tries += 1) {
@@ -565,6 +565,7 @@ export class MeetingRecorder {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           deviceId: this.deps.deviceId,
           takeover,
+          calendarEvent: input.calendarEvent,
         })
       } catch (error) {
         if (!(error instanceof MeetingRequestError) || this.disposed) throw error

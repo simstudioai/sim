@@ -61,6 +61,9 @@ const fake = vi.hoisted(() => ({
   summaries: new Map<string, unknown>(),
   /** What Sim answers the next starts with; a start goes through once these run out. */
   answers: [] as unknown[],
+  /** What the person's calendar has about to begin; an error when Sim cannot say. */
+  upcoming: [] as unknown[] | Error,
+  calendarReads: 0,
 }))
 /** What the person is told, and how they answer. */
 const dialogs = vi.hoisted(() => ({ shown: [] as string[], answer: 1 }))
@@ -85,10 +88,20 @@ vi.mock('@/main/meetings/service', () => ({
         ['recording', 'paused'].includes(
           (fake.recording as { phase?: string } | null)?.phase ?? ''
         ),
-      record: async (input: { organizationId: string; takeover?: boolean }) => {
+      record: async (input: {
+        organizationId: string
+        takeover?: boolean
+        calendarEvent?: { eventId: string }
+      }) => {
         const taking = input.takeover ? ', taking over' : ''
-        fake.calls.push(`record in ${input.organizationId}${taking}`)
+        const linking = input.calendarEvent ? `, linked to ${input.calendarEvent.eventId}` : ''
+        fake.calls.push(`record in ${input.organizationId}${taking}${linking}`)
         return fake.answers.shift() ?? { ok: true }
+      },
+      listUpcomingEvents: async () => {
+        fake.calendarReads += 1
+        if (fake.upcoming instanceof Error) throw fake.upcoming
+        return fake.upcoming
       },
       resume: call('resume'),
       pause: call('pause'),
@@ -105,11 +118,20 @@ vi.mock('@/main/meetings/service', () => ({
     }
   },
 }))
-const pill = vi.hoisted(() => ({ visible: false }))
+/** The pill as the person sees it, and the buttons they press on it. */
+const pill = vi.hoisted(() => ({
+  visible: false,
+  view: null as PillView | null,
+  press: (_command: PillCommand) => {},
+}))
 vi.mock('@/main/meetings/pill', () => ({
   MeetingPill: class {
-    show() {
+    constructor(deps: { onCommand(command: PillCommand): void }) {
+      pill.press = deps.onCommand
+    }
+    show(view: PillView) {
       pill.visible = true
+      pill.view = view
     }
     hide() {
       pill.visible = false
@@ -155,6 +177,7 @@ vi.mock('@/main/meetings/audio-use', () => ({
 
 import { MeetingRequestError } from '@/main/meetings/client'
 import { createMeetings, type MeetingsDeps } from '@/main/meetings/feature'
+import type { PillCommand, PillView } from '@/shared/meeting-pill'
 
 const RECORD = 'Control+Alt+R'
 const HIDE = 'Control+Alt+H'
@@ -197,6 +220,13 @@ function show(change: Partial<DesktopMeetingRecording> | null): void {
 
 const trayLabels = () => meetings.trayItems().map(({ label }) => label)
 
+/** What the pill offers to record, and its buttons; null when it offers nothing. */
+function offered(): string[] | null {
+  const { visible, view } = pill
+  if (!visible || view?.kind !== 'offer') return null
+  return [view.message.text, ...view.message.actions.map(({ label }) => label)]
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   keys.bound.clear()
@@ -206,11 +236,14 @@ beforeEach(() => {
   fake.access = null
   fake.calls = []
   fake.answers = []
+  fake.upcoming = []
+  fake.calendarReads = 0
   fake.summaries.clear()
   opened = []
   dialogs.shown = []
   dialogs.answer = 1
   pill.visible = false
+  pill.view = null
   floating.visible = false
   trayShown = true
   onScreen = null
@@ -506,14 +539,37 @@ describe('the pill', () => {
 })
 
 describe('calls', () => {
-  it('offers to record one, and records only when asked to', async () => {
+  it('offers to record one until answered or over, and records only when asked to', async () => {
     allow(true)
     microphone.onChange?.([ZOOM])
     vi.advanceTimersByTime(5_000)
-    expect(notifications).toHaveLength(1)
-    expect(fake.calls).toEqual([])
-    notifications[0].click()
+    const offer = [
+      "Looks like you're in a call. Record?",
+      'Record',
+      'Not now',
+      "Don't ask for Zoom",
+    ]
+    expect(offered()).toEqual(offer)
+    vi.advanceTimersByTime(30 * 60_000)
+    expect([offered(), notifications, fake.calls]).toEqual([offer, [], []])
+    pill.press('record')
     await vi.advanceTimersByTimeAsync(0)
+    expect([offered(), fake.calls]).toEqual([null, ['record in org-1']])
+
+    microphone.onChange?.([])
+    vi.advanceTimersByTime(61_000)
+    microphone.onChange?.([ZOOM])
+    vi.advanceTimersByTime(5_000)
+    pill.press('not-now')
+    expect(offered()).toBeNull()
+    microphone.onChange?.([])
+    vi.advanceTimersByTime(61_000)
+    microphone.onChange?.([ZOOM])
+    vi.advanceTimersByTime(5_000)
+    expect(offered()).toEqual(offer)
+    microphone.onChange?.([])
+    vi.advanceTimersByTime(61_000)
+    expect(offered()).toBeNull()
     expect(fake.calls).toEqual(['record in org-1'])
   })
 
@@ -554,49 +610,46 @@ describe('calls', () => {
 
   describe('the offer to record', () => {
     const FACETIME = { pid: 11, bundleId: 'com.apple.FaceTime', input: true, output: true }
-    /** A call in this app that goes on long enough to be offered, then ends. */
-    const call = (app: typeof ZOOM) => {
+    /**
+     * A call in this app that goes on long enough to be offered, answered with `answer` if one is
+     * given, then ends. The buttons it was offered with, if it was.
+     */
+    const call = (app: typeof ZOOM, answer?: PillCommand) => {
       microphone.onChange?.([app])
       vi.advanceTimersByTime(5_000)
+      const buttons = offered()?.slice(1) ?? null
+      if (answer) pill.press(answer)
       microphone.onChange?.([])
       vi.advanceTimersByTime(61_000)
+      return buttons
     }
     const askToRecord = (checked: boolean) =>
       meetingsItem('Ask to Record Calls')?.click?.({ checked } as never, undefined, {} as never)
 
     it('is not made again for an app the person said not to ask about', () => {
       allow(true)
-      call(ZOOM)
-      expect(notifications.map(({ buttons }) => buttons)).toEqual([
-        ['Record', "Don't ask for Zoom"],
-      ])
-      notifications[0].press("Don't ask for Zoom")
-      call(ZOOM)
-      expect(notifications).toHaveLength(1)
-      call(FACETIME)
-      expect(notifications[1]?.buttons).toEqual(['Record', "Don't ask for FaceTime"])
+      expect(call(ZOOM, 'mute-app')).toEqual(['Record', 'Not now', "Don't ask for Zoom"])
+      expect(offered()).toBeNull()
+      expect(call(ZOOM)).toBeNull()
+      expect(call(FACETIME)).toEqual(['Record', 'Not now', "Don't ask for FaceTime"])
     })
 
     it('is never made while turned off, and is made again once turned on', () => {
       allow(true)
       askToRecord(false)
       expect(meetingsItem('Ask to Record Calls')?.checked).toBe(false)
-      call(ZOOM)
-      expect(notifications).toHaveLength(0)
+      expect(call(ZOOM)).toBeNull()
 
       askToRecord(true)
       expect(meetingsItem('Ask to Record Calls')?.checked).toBe(true)
-      call(ZOOM)
-      expect(notifications).toHaveLength(1)
+      expect(call(ZOOM)).not.toBeNull()
     })
 
     it('is made again for one muted app once unmuted, and not for the others', () => {
       allow(true)
       expect(meetingsItem('Muted Apps')).toBeUndefined()
-      call(ZOOM)
-      notifications[0].press("Don't ask for Zoom")
-      call(FACETIME)
-      notifications[1].press("Don't ask for FaceTime")
+      call(ZOOM, 'mute-app')
+      call(FACETIME, 'mute-app')
       const muted = () => meetingsItem('Muted Apps')?.submenu as MenuItemConstructorOptions[]
       expect(muted().map(({ label }) => label)).toEqual([
         'Ask Again in Zoom',
@@ -605,10 +658,8 @@ describe('calls', () => {
 
       muted()[0].click?.({} as never, undefined, {} as never)
       expect(muted().map(({ label }) => label)).toEqual(['Ask Again in FaceTime'])
-      call(FACETIME)
-      expect(notifications).toHaveLength(2)
-      call(ZOOM)
-      expect(notifications).toHaveLength(3)
+      expect(call(FACETIME)).toBeNull()
+      expect(call(ZOOM)).not.toBeNull()
     })
   })
 
@@ -620,6 +671,100 @@ describe('calls', () => {
     microphone.onChange?.([])
     vi.advanceTimersByTime(60_000)
     expect(fake.calls).toEqual(['stop'])
+  })
+})
+
+describe('meetings on the calendar', () => {
+  const MINUTE = 60_000
+  /** A meeting with someone else that begins in this many minutes and lasts half an hour. */
+  const meetingIn = (minutes: number) => ({
+    provider: 'google',
+    calendarId: 'me@example.test',
+    eventId: 'weekly',
+    title: 'Weekly sync',
+    startsAt: Date.now() + minutes * MINUTE,
+    endsAt: Date.now() + (minutes + 30) * MINUTE,
+  })
+  const OFFER = ['Record Weekly sync?', 'Record', 'Not now']
+
+  it('offers one a minute before it begins, and records it, linked, only when asked to', async () => {
+    fake.upcoming = [meetingIn(3)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(2 * MINUTE - 1_000)
+    expect(offered()).toBeNull()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(offered()).toEqual(OFFER)
+    await vi.advanceTimersByTimeAsync(20 * MINUTE)
+    expect([offered(), fake.calls]).toEqual([OFFER, []])
+    pill.press('record')
+    await vi.advanceTimersByTimeAsync(0)
+    expect([offered(), fake.calls]).toEqual([null, ['record in org-1, linked to weekly']])
+  })
+
+  it('stays until the meeting is over, and no call in it is offered as well', async () => {
+    fake.upcoming = [meetingIn(1)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+    microphone.onChange?.([ZOOM])
+    await vi.advanceTimersByTimeAsync(29 * MINUTE)
+    expect(offered()).toEqual(OFFER)
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    expect(offered()).toBeNull()
+
+    microphone.onChange?.([])
+    await vi.advanceTimersByTimeAsync(61_000)
+    microphone.onChange?.([ZOOM])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(offered()?.[0]).toBe("Looks like you're in a call. Record?")
+    expect(fake.calls).toEqual([])
+  })
+
+  it('is not offered while recording, and not looked for while offers are turned off', async () => {
+    fake.upcoming = [meetingIn(2)]
+    allow(true)
+    show({})
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    expect([offered(), pill.visible]).toEqual([null, true])
+
+    fake.upcoming = []
+    show(null)
+    const reads = fake.calendarReads
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+    expect(fake.calendarReads).toBeGreaterThan(reads)
+    const before = fake.calendarReads
+    meetingsItem('Ask to Record Calls')?.click?.(
+      { checked: false } as never,
+      undefined,
+      {} as never
+    )
+    await vi.advanceTimersByTimeAsync(30 * MINUTE)
+    expect(fake.calendarReads).toBe(before)
+  })
+
+  it('is offered once a recording that ran into it is saved', async () => {
+    fake.upcoming = [meetingIn(3)]
+    allow(true)
+    show({})
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    show({ phase: 'saving' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+  })
+
+  it('says nothing while the calendar cannot be read, and offers once it can', async () => {
+    fake.upcoming = new Error('No calendar connected')
+    allow(true)
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect([offered(), notifications, dialogs.shown]).toEqual([null, [], []])
+    fake.upcoming = [meetingIn(14)]
+    await vi.advanceTimersByTimeAsync(12 * MINUTE)
+    expect(offered()).toBeNull()
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(offered()).toEqual(OFFER)
   })
 })
 

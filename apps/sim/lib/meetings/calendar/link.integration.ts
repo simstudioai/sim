@@ -22,6 +22,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { linkMeetingCalendarEventContract } from '@/lib/api/contracts/meeting-calendar'
+import { startMeetingContract } from '@/lib/api/contracts/meetings'
 import { presentMeeting } from '@/lib/api/server/meeting-routes'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
@@ -30,6 +31,7 @@ import { loadMeetingReader } from '@/lib/meetings/access'
 import {
   linkMeetingCalendarEvent,
   listMeetingCalendarEvents,
+  listUpcomingCalendarEvents,
   unlinkMeetingCalendarEvent,
 } from '@/lib/meetings/application/calendar'
 import {
@@ -40,6 +42,7 @@ import {
   startMeeting,
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
+import type { CalendarEventReference } from '@/lib/meetings/calendar/events'
 import {
   type FakeCalendar,
   fakeCalendarProviders,
@@ -887,17 +890,32 @@ describe('linking at the start of a recording', () => {
     ],
     ...values,
   })
-  const startRecording = (id = generateId()) =>
+  const startRecording = (id = generateId(), calendarEvent?: CalendarEventReference) =>
     startMeeting.execute({
       principal: as(owner),
-      input: { organizationId, id, timeZone: 'UTC', deviceId: 'mac-1', takeover: true },
+      input: {
+        organizationId,
+        id,
+        timeZone: 'UTC',
+        deviceId: 'mac-1',
+        takeover: true,
+        calendarEvent,
+      },
     })
   /** Starts a recording, and waits for what linking it leaves behind. */
-  const started = async (id?: string) => {
-    const recording = await startRecording(id)
+  const started = async (id?: string, calendarEvent?: CalendarEventReference) => {
+    const recording = await startRecording(id, calendarEvent)
     await Promise.all(linking.splice(0))
     return recording
   }
+  /** The event a recorder that offered it names, as the route reads it. */
+  const offered = (eventId: string) =>
+    startMeetingContract.body?.parse({
+      id: generateId(),
+      timeZone: 'UTC',
+      deviceId: generateId(),
+      calendarEvent: { ...GOOGLE, eventId },
+    }).calendarEvent
   const linkedTo = async (meetingId: string) =>
     (await meetingRow(meetingId)).calendarEvent?.eventId ?? null
 
@@ -965,6 +983,23 @@ describe('linking at the start of a recording', () => {
     await connect('google', [oneOnOne('shared', 5, shared)])
     await connect('microsoft', [oneOnOne('ms-shared', 5, shared)])
     expect(await linkedTo((await started()).id)).toBe('shared')
+  })
+
+  it('links the event the recorder offered, of two that begin as near', async () => {
+    const soon = { startsAt: fromNow(1) }
+    await connect('google', [oneOnOne('one', 1, soon), oneOnOne('two', 1, soon)])
+    expect(await linkedTo((await started(undefined, offered('two'))).id)).toBe('two')
+  })
+
+  it('links the nearest meeting in place of an offered event it would not link by itself', async () => {
+    await connect('google', [
+      oneOnOne('declined', 2, { answer: 'declined' }),
+      oneOnOne('far', 60),
+      oneOnOne('nearby', 3),
+    ])
+    for (const eventId of ['declined', 'far', 'missing']) {
+      expect(await linkedTo((await started(undefined, offered(eventId))).id)).toBe('nearby')
+    }
   })
 
   it('links an event accepted on one calendar though answered maybe on another', async () => {
@@ -1048,5 +1083,62 @@ describe('linking at the start of a recording', () => {
     }
     await started(id)
     expect(await linkedTo(id)).toBe('chosen')
+  })
+})
+
+describe('the meetings the recorder offers to record', () => {
+  const fromNow = (minutes: number) => new Date(Date.now() + minutes * MINUTE_MS)
+  const meetingAt = (id: string, minutes: number, values: Partial<FakeEvent> = {}): FakeEvent => ({
+    id,
+    title: id,
+    startsAt: fromNow(minutes),
+    answer: 'accepted',
+    people: [{ email: 'priya@partner.test', organizer: true }, { email: 'owner@partner.test' }],
+    ...values,
+  })
+  const upcoming = async () =>
+    (
+      await listUpcomingCalendarEvents.execute({
+        principal: as(owner),
+        input: { organizationId },
+      })
+    ).map(({ eventId }) => eventId)
+
+  it('lists those about to begin or just begun, soonest first, and nothing else', async () => {
+    await connect('google', [
+      meetingAt('in-ten', 10),
+      meetingAt('just-begun', -3),
+      meetingAt('in-one', 1),
+      meetingAt('declined', 2, { answer: 'declined' }),
+      meetingAt('maybe', 2, { answer: 'tentative' }),
+      meetingAt('alone', 2, { people: [] }),
+      meetingAt('later', 16),
+      meetingAt('under-way', -6, { minutes: 60 }),
+    ])
+    await connect('microsoft', [meetingAt('outlook', 5)])
+    expect(await upcoming()).toEqual(['just-begun', 'in-one', 'outlook', 'in-ten'])
+  })
+
+  it('lists nothing, and does not fail, when no calendar is connected or none answers', async () => {
+    expect(await upcoming()).toEqual([])
+    const calendar = await connect('google', [meetingAt('soon', 2)])
+    calendar.refuse = () => jsonResponse({}, 500)
+    expect(await upcoming()).toEqual([])
+  })
+
+  it('reads no calendar for a member who may not record', async () => {
+    await connect('google', [meetingAt('soon', 2)])
+    await db.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId,
+      name: 'Everyone',
+      isDefault: true,
+      createdBy: owner,
+      config: { disableMeetingRecording: true },
+    })
+    await expect(
+      listUpcomingCalendarEvents.execute({ principal: as(owner), input: { organizationId } })
+    ).rejects.toMatchObject({ capability: 'meetings.record' })
+    expect(requested).toEqual([])
   })
 })
