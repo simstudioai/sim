@@ -315,11 +315,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'pending-upstream':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusTooltip
-            tip={
-              kind.paused ? 'Paused until it gets input' : 'Waiting on an earlier block in this run'
-            }
-          >
+          <StatusTooltip tip={kind.paused ? 'Paused for input' : 'Waiting on an earlier block'}>
             <RunStatusText status='pending' />
           </StatusTooltip>
         </Wrap>
@@ -328,7 +324,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'cancelled':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusTooltip tip='Stopped before finishing. Re-run to try again'>
+          <StatusTooltip tip='Stopped before finishing'>
             <RunStatusText status='cancelled' />
           </StatusTooltip>
         </Wrap>
@@ -337,7 +333,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'queued':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusTooltip tip='Waiting for its turn to run'>
+          <StatusTooltip tip='Waiting to run'>
             <StatusText tone='settled'>Queued</StatusText>
           </StatusTooltip>
         </Wrap>
@@ -448,7 +444,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'not-found':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusTooltip tip='No match found for this row'>
+          <StatusTooltip tip='No match for this row'>
             <StatusText tone='settled'>Not found</StatusText>
           </StatusTooltip>
         </Wrap>
@@ -457,7 +453,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'no-output':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusTooltip tip='Finished with no value for this cell'>
+          <StatusTooltip tip='Finished without a value'>
             <StatusText tone='settled'>No output</StatusText>
           </StatusTooltip>
         </Wrap>

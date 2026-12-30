@@ -214,7 +214,7 @@ await check('what was typed and never sent is kept when the page is closed on it
 await check('writing goes on through a lost connection, and is saved on its return', async () => {
   await writeAfter(page, 'My notes', 'halyard')
   await context.setOffline(true)
-  await expect(page.getByText('Your changes are kept and will be saved')).toBeVisible()
+  await expect(page.getByText('Reconnecting. Your changes will be saved')).toBeVisible()
   await page.keyboard.type(' and sails')
   await screenshot(page, 'notes-offline')
   await context.setOffline(false)

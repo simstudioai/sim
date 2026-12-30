@@ -221,7 +221,7 @@ export const MessageActions = memo(function MessageActions({
           <ChipModalField
             type='textarea'
             title='Details'
-            placeholder='Tell us what was missing or how the response could improve'
+            placeholder='What was missing or could be better?'
             value={feedbackText}
             onChange={setFeedbackText}
             rows={6}

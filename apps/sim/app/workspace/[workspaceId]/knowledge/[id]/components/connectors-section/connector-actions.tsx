@@ -70,7 +70,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
           removal.requiresDocumentDeletion || removal.deleteDocuments
             ? 'Syncing stops and its synced documents are deleted from Sim'
             : removal.keptDocumentRetentionHours !== null
-              ? `Syncing stops and its documents are hidden. You can restore them until ${formatDate(new Date(Date.now() + removal.keptDocumentRetentionHours * 60 * 60 * 1000))}`
+              ? `Syncing stops and its documents are hidden. Restore them by ${formatDate(new Date(Date.now() + removal.keptDocumentRetentionHours * 60 * 60 * 1000))}`
               : 'Syncing stops. Synced documents remain unless you delete them below'
         }
         confirm={{

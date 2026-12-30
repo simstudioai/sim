@@ -36,9 +36,8 @@ const MEMBERSHIP_OPTIONS = [
 type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']
 
 const MEMBERSHIP_HINTS: Partial<Record<Membership, string>> = {
-  external:
-    'Access to the selected workspaces only. Does not use a seat. Only for people already on a paid Sim plan',
-  search: 'Sim Search only, no workspaces. Does not use a seat',
+  external: "Selected workspaces only. Doesn't use a seat. Requires an existing paid Sim plan",
+  search: "Sim Search only, no workspaces. Doesn't use a seat",
 }
 
 const EMPTY_WORKSPACE_IDS: string[] = []
@@ -182,7 +181,7 @@ export function InviteModal({
   const usesSeat = membership !== 'external' && membership !== 'search'
   const mayExceedSeatCapacity = hasSeatData && usesSeat && emails.length > availableSeats
   const seatLimitReason = mayExceedSeatCapacity
-    ? `Only ${countLabel(availableSeats, 'seat')} available. Invites beyond that may fail. External collaborators and existing members do not use seats`
+    ? `Only ${countLabel(availableSeats, 'seat')} available. Extra invites may fail. External collaborators and existing members don't use seats`
     : null
   /**
    * Tells the inviter what accepting costs, since the seat is charged then rather than now. An
@@ -197,7 +196,7 @@ export function InviteModal({
       ? seatCapKind === 'baseline'
         ? 'New members past your contracted seats are billed at the next seat true-up'
         : seatCapKind === 'on-demand'
-          ? "Each new member who accepts adds a paid seat, prorated for this period. Existing members don't add one"
+          ? 'Each new member adds a paid seat when they accept, prorated for this period'
           : null
       : null
 
@@ -206,7 +205,7 @@ export function InviteModal({
       const formatError = validateInviteEmail(email)
       if (formatError) return formatError
       if (session?.user?.email && session.user.email.toLowerCase() === email) {
-        return 'You cannot invite yourself'
+        return "You can't invite yourself"
       }
       return null
     },

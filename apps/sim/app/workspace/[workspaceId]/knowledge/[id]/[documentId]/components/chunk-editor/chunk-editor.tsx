@@ -281,7 +281,7 @@ export function ChunkEditor({
               isCreateMode || canEdit
                 ? undefined
                 : isConnectorDocument
-                  ? 'This chunk is synced from a connector and cannot be edited'
+                  ? 'Synced chunks are read-only'
                   : 'Read-only view'
             }
             className='block min-h-full w-full resize-none overflow-hidden border-0 bg-transparent px-4 py-6 font-sans text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] md:px-page-inline'

@@ -54,7 +54,7 @@ export const ImagePreview = memo(function ImagePreview({ file, workspaceId }: Im
     return (
       <UnsupportedPreview
         name={file.name}
-        reason="This image is damaged or in a format that can't be shown here. Download it to view it"
+        reason='This image is damaged or unsupported. Download it to view'
       />
     )
   }
