@@ -297,6 +297,10 @@ type SearchProviderSignal =
   | 'gitlab.any_term_not_allowed'
   /** Too little of the account's deadline was left to search for any of the words. */
   | 'gitlab.any_term_skipped_no_time'
+  /** Zoom search rows whose start put them outside the requested dates, so their assets were not read. */
+  | 'zoom.rows_outside_dates'
+  /** A Zoom meeting whose assets report a start more than a day from its search row's start. */
+  | 'zoom.row_start_mismatch'
 
 const FAILURE_REASONS = [
   'outbound_admission',

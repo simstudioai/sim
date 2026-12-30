@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { matchesSourceDates } from '@/lib/knowledge/live/dates'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
+import type { NativePage } from '@/lib/knowledge/live/types'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
 
 const IDS = ['fixtureMeetingAAA1', 'fixtureMeetingBBB2', 'fixtureMeetingCCC3']
@@ -189,6 +191,76 @@ describe('searchZoomMcp', () => {
         INPUT
       )
     ).rejects.toBe(aborted)
+  })
+})
+
+describe('searchZoomMcp date filters', () => {
+  const DATES = { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-02T00:00:00Z' }
+  const listedInDates = (page: NativePage) =>
+    page.documents
+      .filter((document) => matchesSourceDates(document, 'zoom', DATES))
+      .map(({ id }) => id)
+
+  /** Search rows and assets that report each meeting's start, as `search_meetings` rows do. */
+  function datedClient(
+    starts: Record<string, { row?: string; assets: string; refused?: boolean }>
+  ) {
+    const reads: string[] = []
+    const client: ManagedSearchMcpClient = {
+      async call(name, args) {
+        if (name === 'search_meetings')
+          return {
+            meetings: Object.entries(starts).map(([id, { row }]) => ({
+              meeting_uuid: id,
+              meeting_category: 'history',
+              ...(row === undefined ? {} : { meeting_start_time: row }),
+            })),
+            next_page_token: 'page-2',
+          }
+        const id = String(args.meetingId)
+        reads.push(id)
+        if (starts[id]?.refused) throw toolError
+        return assetsFor(id, { start_time: starts[id]?.assets })
+      },
+    }
+    return { client, reads }
+  }
+
+  it('reads only the meetings that start inside the dates, and lists the same ones as before', async () => {
+    const [inside, before, after] = IDS
+    const { client, reads } = datedClient({
+      [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
+      [before]: { row: '2026-10-20T12:00:00Z', assets: '2026-10-20T12:00:00Z' },
+      [after]: { row: '2026-11-09T12:00:00Z', assets: '2026-11-09T12:00:00Z' },
+    })
+    const page = await searchZoomMcp(client, { ...INPUT, filters: DATES })
+    expect(reads).toEqual([inside])
+    expect(listedInDates(page)).toEqual([inside])
+    expect(page).toMatchObject({ partial: false, nextCursor: 'page-2' })
+  })
+
+  it('keeps the page continuable when the only meeting inside the dates refuses its read', async () => {
+    const [inside, before] = IDS
+    const { client, reads } = datedClient({
+      [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z', refused: true },
+      [before]: { row: '2026-10-20T12:00:00Z', assets: '2026-10-20T12:00:00Z' },
+    })
+    const page = await searchZoomMcp(client, { ...INPUT, filters: DATES })
+    expect(reads).toEqual([inside])
+    expect(listedInDates(page)).toEqual([])
+    expect(page).toMatchObject({ partial: true, nextCursor: 'page-2' })
+  })
+
+  it('still reads a meeting whose row start is under a day outside the dates or has no offset', async () => {
+    const [nearEdge, unzoned, missing] = IDS
+    const { client, reads } = datedClient({
+      [nearEdge]: { row: '2026-10-31T20:00:00Z', assets: '2026-11-01T09:00:00Z' },
+      [unzoned]: { row: '2026-10-20T12:00:00', assets: '2026-11-01T10:00:00Z' },
+      [missing]: { assets: '2026-11-01T11:00:00Z' },
+    })
+    const page = await searchZoomMcp(client, { ...INPUT, filters: DATES })
+    expect(reads).toEqual(IDS)
+    expect(listedInDates(page)).toEqual(IDS)
   })
 })
 

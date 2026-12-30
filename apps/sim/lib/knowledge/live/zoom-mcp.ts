@@ -1,17 +1,20 @@
 import { sha256Hex } from '@sim/security/hash'
 import { isRecordLike } from '@sim/utils/object'
 import { readSearchCandidates } from '@/lib/knowledge/live/candidates'
-import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
+import { dateSortDirection, nativeText, withinSourceDates } from '@/lib/knowledge/live/dates'
 import { NativeSearchError, object } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { isMcpToolError } from '@/lib/knowledge/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
+import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
 
 const MAX_CANDIDATES = 10
 const MAX_CONTENT_BYTES = 512 * 1024
 const MAX_TRANSCRIPT_ITEMS = 10_000
 /** Zoom caps requests per second for the whole Zoom account, as low as four on smaller plans. */
 const RATE_LIMIT_PAUSE_MS = 1000
+/** Slack for timezone or index lag before a search row's start alone rules a meeting out of the dates. */
+const ROW_START_MARGIN_MS = 24 * 60 * 60 * 1000
 
 function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
@@ -68,6 +71,14 @@ function metadata(row: Record<string, unknown>, id: string): NativeDocument | un
   }
 }
 
+/** A search row's start, only when it is a timestamp with an explicit offset. */
+function rowStart(row: Record<string, unknown>): number | undefined {
+  const value = row.meeting_start_time
+  if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return undefined
+  const time = Date.parse(value)
+  return Number.isFinite(time) ? time : undefined
+}
+
 async function assets(client: ManagedSearchMcpClient, id: string) {
   if (!occurrence(id))
     invalid('Zoom reads require a historical meeting UUID, not a meeting number.')
@@ -117,7 +128,8 @@ export async function searchZoomMcp(
     (typeof result.next_page_token !== 'string' || result.next_page_token.length > 2048)
   )
     invalid('Zoom returned an unsupported continuation token.')
-  const candidates = new Set<string>()
+  // Each candidate's row start, kept to check it against the start its assets report.
+  const candidates = new Map<string, number | undefined>()
   let dropped = false
   for (const row of result.meetings) {
     if (
@@ -129,22 +141,36 @@ export async function searchZoomMcp(
       dropped = true
       continue
     }
-    candidates.add(row.meeting_uuid)
+    if (!candidates.has(row.meeting_uuid)) candidates.set(row.meeting_uuid, rowStart(row))
   }
   const capped = candidates.size > limit
+  const firstCandidates = [...candidates].slice(0, limit)
+  // Zoom's `from`/`to` don't bound the actual start, so the date filter would drop these after their read.
+  const inDates = firstCandidates.filter(
+    ([, start]) => start === undefined || withinSourceDates(start, filters, ROW_START_MARGIN_MS)
+  )
+  const outsideDates = firstCandidates.length - inDates.length
+  if (outsideDates) recordSearchProviderSignal('zoom.rows_outside_dates', outsideDates)
   const read = await readSearchCandidates(
-    [...candidates].slice(0, limit),
+    inDates,
     3,
-    async (id) => {
+    async ([id, start]) => {
       const row = await assets(client, id)
       const document = metadata(row, id)
+      if (
+        document &&
+        start !== undefined &&
+        Math.abs(Date.parse(document.eventStartAt ?? '') - start) > ROW_START_MARGIN_MS
+      )
+        recordSearchProviderSignal('zoom.row_start_mismatch')
       return document && { ...document, ...assetRevision(row) }
     },
     isMcpToolError,
     { pauseMs: RATE_LIMIT_PAUSE_MS, signal: input.signal }
   )
-  // With no meeting to list, a refused read is the answer, not an empty page.
-  if (!read.results.length && read.excluded !== undefined) throw read.excluded
+  // With no meeting to list, a refused read is the answer, not an empty page. A skipped meeting
+  // would have been read and listed, so its page stays an empty one, as before the skip.
+  if (!read.results.length && !outsideDates && read.excluded !== undefined) throw read.excluded
   dropped ||= read.dropped
   // A cursor past an interrupted page would skip the meetings it could not read.
   const nextCursor =
