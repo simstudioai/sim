@@ -258,19 +258,25 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
 }
 
 /**
- * Whether a closing menu left focus nowhere: on the page body or still inside the menu. Focus the
- * chosen row moved on purpose (into the dialog or picker it opened, a rename field) stays there.
+ * Lets a mouse press on a row give the row mouse focus. Radix focuses a row from script as the
+ * pointer moves onto it, so the press lands on an already-focused row and Chromium never records a
+ * mouse focus: the dialog or calendar the row opens then inherits keyboard modality and shows its
+ * focus ring after a click. Blurring the row first lets the press focus it again, as a mouse focus.
  */
-export function menuFocusWasLost(): boolean {
-  const active = document.activeElement
-  return !active || active === document.body || active.closest('[role="menu"]') !== null
+function giveRowMouseFocus(event: React.PointerEvent<HTMLDivElement>) {
+  const row = event.currentTarget.ownerDocument.activeElement
+  if (
+    event.pointerType === 'mouse' &&
+    row instanceof HTMLElement &&
+    row.getAttribute('role')?.startsWith('menuitem') &&
+    event.target instanceof Node &&
+    row.contains(event.target)
+  ) {
+    row.blur()
+  }
 }
 
-/**
- * The menu surface. Closing hands focus back to the trigger only when the chosen row left it
- * nowhere, so a confirm or calendar the row opened keeps its focus rather than losing it to the
- * trigger and taking it back.
- */
+/** The menu surface. See {@link giveRowMouseFocus} for why a clicked row leaves no focus ring. */
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   DropdownMenuContentProps
@@ -281,7 +287,7 @@ const DropdownMenuContent = React.forwardRef<
       sideOffset = 6,
       collisionPadding = 8,
       width = 'auto',
-      onCloseAutoFocus,
+      onPointerDown,
       children,
       ...props
     },
@@ -298,9 +304,9 @@ const DropdownMenuContent = React.forwardRef<
           width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
           className
         )}
-        onCloseAutoFocus={(event) => {
-          onCloseAutoFocus?.(event)
-          if (!menuFocusWasLost()) event.preventDefault()
+        onPointerDown={(event) => {
+          onPointerDown?.(event)
+          giveRowMouseFocus(event)
         }}
         {...props}
         data-native-surface-overlay=''
