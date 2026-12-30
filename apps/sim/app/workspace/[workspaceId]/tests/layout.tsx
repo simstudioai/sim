@@ -6,5 +6,5 @@ interface TestsLayoutProps {
 }
 
 export default function TestsLayout({ children }: TestsLayoutProps) {
-  return <TestsFeatureGate>{children}</TestsFeatureGate>
+  return <TestsFeatureGate pageTitle='Tests'>{children}</TestsFeatureGate>
 }

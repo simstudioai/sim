@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ActivityRow, Badge, OverflowText } from '@sim/emcn'
+import { ActivityRow, OverflowText } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import Link from 'next/link'
@@ -12,20 +12,21 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import {
   inboxTaskParsers,
   inboxTaskUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
 import { useInboxConfig, useInboxTasks } from '@/hooks/queries/inbox'
 
-const STATUS_BADGES: Record<
-  string,
-  { label: string; variant: 'gray' | 'amber' | 'green' | 'red' }
-> = {
-  received: { label: 'Received', variant: 'gray' },
-  processing: { label: 'Processing', variant: 'amber' },
-  completed: { label: 'Completed', variant: 'green' },
-  failed: { label: 'Failed', variant: 'red' },
-  rejected: { label: 'Rejected', variant: 'gray' },
+const TASK_STATUS: Record<string, { label: string; tone: StatusTone }> = {
+  received: { label: 'Received', tone: 'settled' },
+  processing: { label: 'Processing', tone: 'active' },
+  completed: { label: 'Completed', tone: 'settled' },
+  failed: { label: 'Failed', tone: 'failed' },
+  rejected: { label: 'Rejected', tone: 'settled' },
 }
 
 export function InboxTaskList() {
@@ -75,7 +76,7 @@ export function InboxTaskList() {
           }
         >
           {filteredTasks.map((task) => {
-            const statusBadge = STATUS_BADGES[task.status] || STATUS_BADGES.received
+            const status = TASK_STATUS[task.status] || TASK_STATUS.received
             const chatHref =
               task.chatId && (task.status === 'completed' || task.status === 'failed')
                 ? `/workspace/${workspaceId}/chat/${task.chatId}`
@@ -112,9 +113,7 @@ export function InboxTaskList() {
                     <Paperclip aria-label='Has attachments' className='size-3.5 shrink-0' />
                   )}
                   <span className='whitespace-nowrap'>{formatRelativeTime(task.createdAt)}</span>
-                  <Badge variant={statusBadge.variant} dot={task.status === 'processing'}>
-                    {statusBadge.label}
-                  </Badge>
+                  <StatusText tone={status.tone}>{status.label}</StatusText>
                 </>
               ),
             }

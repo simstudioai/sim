@@ -23,7 +23,7 @@ import type { DeploymentOperationSummary } from '@/lib/api/contracts/deployments
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { getInputFormatExample as getInputFormatExampleUtil } from '@/lib/workflows/operations/deployment-utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
+import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/create-api-key-modal'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
   ApiDeploy,

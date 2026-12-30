@@ -18,9 +18,5 @@ export default function WorkspaceRootLayout({ children }: WorkspaceRootLayoutPro
       }
     : undefined
 
-  return (
-    <SocketProvider user={user}>
-      <div>{children}</div>
-    </SocketProvider>
-  )
+  return <SocketProvider user={user}>{children}</SocketProvider>
 }

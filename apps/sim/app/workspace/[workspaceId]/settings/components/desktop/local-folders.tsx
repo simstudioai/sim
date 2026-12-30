@@ -7,7 +7,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { readableData } from '@/lib/api/client/errors'
-import { openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { disabledBy, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useAllowedFolderAction, useAllowedFolders } from '@/hooks/queries/desktop-local-folders'
 
 /** The folders Sim may read on this computer: add one, show one in the file manager, or forget it. */
@@ -15,7 +15,7 @@ export function LocalFolders() {
   const foldersQuery = useAllowedFolders()
   const folders = readableData(foldersQuery)
   const action = useAllowedFolderAction()
-  const pending = action.isPending
+  const busy = disabledBy(action.isPending ? 'Another change is saving' : undefined)
 
   const run = (request: LocalFilesystemRequest, failure: string) =>
     action.mutate(request, {
@@ -29,7 +29,7 @@ export function LocalFolders() {
   const forget = (folder: LocalFilesystemMount): MenuCommand => ({
     label: 'Forget',
     icon: X,
-    disabled: pending,
+    ...busy,
     onSelect: () =>
       run({ operation: 'forget_mount', uri: folder.uri }, "Couldn't forget the folder"),
   })
@@ -47,7 +47,7 @@ export function LocalFolders() {
       actions={
         <Chip
           leftIcon={Plus}
-          disabled={pending}
+          {...busy}
           onClick={() => run({ operation: 'mount_directory' }, "Couldn't add the folder")}
         >
           Add folder
@@ -68,7 +68,7 @@ export function LocalFolders() {
                   () =>
                     run({ operation: 'reveal_mount', uri: folder.uri }, "Couldn't show the folder"),
                   'Show folder',
-                  { disabled: pending }
+                  busy
                 ),
                 forget(folder),
               ]}

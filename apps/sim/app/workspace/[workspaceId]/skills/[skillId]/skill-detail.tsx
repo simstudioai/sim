@@ -11,7 +11,7 @@ import { AddPeopleModal } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { readableData } from '@/lib/api/client/errors'
 import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
@@ -21,7 +21,6 @@ import {
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { useSkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
-import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/skills/hooks/use-unsaved-changes-guard'
 import { useDeleteSkill, useSkills, useUpdateSkill } from '@/hooks/queries/skills'
 
 const logger = createLogger('SkillDetail')
@@ -75,7 +74,11 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const changes = skill ? draftState.changedFrom(skill) : {}
   const isDirty = !isBuiltin && Object.keys(changes).length > 0
 
-  const guard = useUnsavedChangesGuard({ isDirty, backHref: skillsHref })
+  useSettingsUnsavedGuard({
+    isDirty,
+    navigationBlocked: updateSkill.isPending,
+    onDiscard: () => skill && draftState.seed(skill),
+  })
 
   const handleSave = async () => {
     if (!skill || !canEdit || !isDirty || updateSkill.isPending || !draftState.validate()) return
@@ -95,14 +98,10 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
   const handleConfirmDelete = async () => {
     if (!skill) return
-    // Optimistic: the skill leaves the list cache before the request resolves, so
-    // this surface goes clean mid-flight — release up front, rearm if it fails.
-    guard.release()
     try {
       await deleteSkill.mutateAsync({ workspaceId, skillId: skill.id })
       router.replace(skillsHref)
     } catch (error) {
-      guard.rearm()
       logger.error('Failed to delete skill', error)
       throw error
     }
@@ -120,7 +119,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
         }),
       ]
     : undefined
-  const header = { backHref: skillsHref, onBack: guard.handleBackClick }
+  const header = { backHref: skillsHref }
 
   // A delete is optimistic and settles before `router.replace` commits, so the row
   // is gone for a few frames while this surface is still mounted — hold the loading
@@ -192,12 +191,6 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
         existingMemberEmails={editors.existingEditorEmails}
         addMember={editors.addEditor}
         hideRole
-      />
-
-      <UnsavedChangesModal
-        open={guard.showUnsavedAlert}
-        onOpenChange={guard.setShowUnsavedAlert}
-        onDiscard={guard.confirmDiscard}
       />
     </>
   )

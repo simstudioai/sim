@@ -83,7 +83,7 @@ function usePersistentErrorToast(message: string | null, options?: PersistentToa
 }
 
 /** Why a socket edit the role allows is disabled while the workflow connection is down. */
-const EDIT_PAUSED_REASON = 'Connection lost. Refresh the page.'
+const EDIT_PAUSED_REASON = 'Connection lost. Refresh the page'
 
 interface WorkspacePermissionsProviderProps {
   workspaceId?: string

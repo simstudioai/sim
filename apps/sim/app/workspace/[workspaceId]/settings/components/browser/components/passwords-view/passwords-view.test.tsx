@@ -10,10 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const { mockBridge, mockSearch, mockToast } = vi.hoisted(() => ({
+const { mockBridge, mockSearch } = vi.hoisted(() => ({
   mockBridge: { current: null as unknown },
   mockSearch: { value: '' },
-  mockToast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock('@sim/emcn', () => ({
@@ -35,7 +34,6 @@ vi.mock('@sim/emcn', () => ({
       </button>
     </li>
   ),
-  ArrowLeft: () => <span />,
   ChipConfirmModal: ({
     open,
     title,
@@ -50,12 +48,6 @@ vi.mock('@sim/emcn', () => ({
         <button type='button' onClick={confirm.onClick}>{`Confirm ${confirm.label}`}</button>
       </div>
     ) : null,
-  Key: () => <span />,
-  Plus: () => <span />,
-  Section: ({ label, children }: { label: string; children?: ReactNode }) => (
-    <section aria-label={label}>{children}</section>
-  ),
-  toast: mockToast,
 }))
 
 vi.mock('@/lib/desktop', () => libDesktopMock)

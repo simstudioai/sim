@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityRow,
   Badge,
@@ -48,7 +48,7 @@ import {
   serverTabParam,
   serverTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
+import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/create-api-key-modal'
 import { ConnectClientSection } from '@/app/workspace/[workspaceId]/settings/components/connect-client'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components'
@@ -322,14 +322,14 @@ function ServerDetailView({
     )
   }
 
-  const handleOpenEditServer = useCallback(() => {
+  const handleOpenEditServer = () => {
     if (data?.server) {
       setEditServerName(data.server.name)
       setEditServerDescription(data.server.description || '')
       setEditServerIsPublic(data.server.isPublic)
       setShowEditServer(true)
     }
-  }, [data?.server])
+  }
 
   const saveServerEdit = () =>
     updateServerMutation.mutateAsync({
@@ -428,12 +428,7 @@ function ServerDetailView({
                   actions={
                     <SettingsRowActions
                       subject={tool.toolName}
-                      actions={[
-                        deleteAction(() => setToolToDelete(tool), {
-                          label: 'Remove',
-                          disabled: deleteToolMutation.isPending,
-                        }),
-                      ]}
+                      actions={[deleteAction(() => setToolToDelete(tool), { label: 'Remove' })]}
                     />
                   }
                 />
@@ -539,49 +534,47 @@ function ServerDetailView({
                 }
               >
                 {activeConfigTab === 'sim' && (
-                  <div className='flex flex-col gap-2'>
-                    <SettingsRow
-                      label='Workspace MCP tools'
-                      description="Use this server in this workspace's MCP block"
+                  <SettingsRow
+                    label='Workspace MCP tools'
+                    description="Use this server in this workspace's MCP block"
+                  >
+                    <Chip
+                      variant='border-shadow'
+                      leftIcon={addedToWorkspace ? Check : Server}
+                      disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
+                      onClick={async () => {
+                        try {
+                          const headers: Record<string, string> = server.isPublic
+                            ? {}
+                            : { 'X-API-Key': '{{SIM_API_KEY}}' }
+                          await addToWorkspaceMutation.mutateAsync({
+                            workspaceId,
+                            config: {
+                              name: server.name,
+                              transport: 'streamable-http',
+                              url: mcpServerUrl,
+                              timeout: 30000,
+                              headers,
+                              enabled: true,
+                            },
+                          })
+                          setAddedToWorkspace(true)
+                          addedToWorkspaceTimerRef.current = setTimeout(
+                            () => setAddedToWorkspace(false),
+                            3000
+                          )
+                        } catch (err) {
+                          toastError("Couldn't add server", err)
+                        }
+                      }}
                     >
-                      <Chip
-                        variant='border-shadow'
-                        leftIcon={addedToWorkspace ? Check : Server}
-                        disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
-                        onClick={async () => {
-                          try {
-                            const headers: Record<string, string> = server.isPublic
-                              ? {}
-                              : { 'X-API-Key': '{{SIM_API_KEY}}' }
-                            await addToWorkspaceMutation.mutateAsync({
-                              workspaceId,
-                              config: {
-                                name: server.name,
-                                transport: 'streamable-http',
-                                url: mcpServerUrl,
-                                timeout: 30000,
-                                headers,
-                                enabled: true,
-                              },
-                            })
-                            setAddedToWorkspace(true)
-                            addedToWorkspaceTimerRef.current = setTimeout(
-                              () => setAddedToWorkspace(false),
-                              3000
-                            )
-                          } catch (err) {
-                            toastError("Couldn't add server", err)
-                          }
-                        }}
-                      >
-                        {addToWorkspaceMutation.isPending
-                          ? 'Adding…'
-                          : addedToWorkspace
-                            ? 'Added to workspace'
-                            : 'Add to workspace'}
-                      </Chip>
-                    </SettingsRow>
-                  </div>
+                      {addToWorkspaceMutation.isPending
+                        ? 'Adding…'
+                        : addedToWorkspace
+                          ? 'Added to workspace'
+                          : 'Add to workspace'}
+                    </Chip>
+                  </SettingsRow>
                 )}
               </ConnectClientSection>
             </SettingsSection>
@@ -696,17 +689,20 @@ function ServerDetailView({
           </ChipModalHeader>
           <ChipModalBody>
             <ChipModalField type='custom' title='Workflow'>
-              <ChipDropdown
-                options={workflowOptions}
-                value={selectedWorkflowId || undefined}
-                onChange={(value: string) => setSelectedWorkflowId(value)}
-                placeholder='Select workflow'
-                searchable
-                searchPlaceholder='Search workflows…'
-                disabled={addToolMutation.isPending}
-                fullWidth
-                align='start'
-              />
+              {(aria) => (
+                <ChipDropdown
+                  {...aria}
+                  options={workflowOptions}
+                  value={selectedWorkflowId || undefined}
+                  onChange={(value: string) => setSelectedWorkflowId(value)}
+                  placeholder='Select workflow'
+                  searchable
+                  searchPlaceholder='Search workflows…'
+                  disabled={addToolMutation.isPending}
+                  fullWidth
+                  align='start'
+                />
+              )}
             </ChipModalField>
           </ChipModalBody>
           <ChipModalFooter

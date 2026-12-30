@@ -23,7 +23,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { hasBrowserAgent, hasDesktopSettings } from '@/lib/desktop'
 import { pageAccessConfig } from '@/lib/permission-groups/features'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   allNavigationItems,
   resolveSettingsSection,
@@ -70,7 +70,7 @@ export function SettingsSidebar({
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const forkingAvailable = useForkingAvailable(workspaceId)
-  const { userPermissions } = useWorkspacePermissionsContext()
+  const userPermissions = useUserPermissionsContext()
   const canAdminWorkspace = userPermissions.hasAdminRole
 
   const userId = session?.user?.id

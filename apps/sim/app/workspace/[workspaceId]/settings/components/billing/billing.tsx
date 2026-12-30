@@ -177,12 +177,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const sponsorshipQuery = useOrganizationSponsorship(billingOrganizationId ?? '', {
     enabled: sponsored,
   })
-  const {
-    error: sponsorshipError,
-    isPending: isSponsorshipPending,
-    isFetching: isSponsorshipFetching,
-    refetch: refetchSponsorship,
-  } = sponsorshipQuery
+  const { error: sponsorshipError, isPending: isSponsorshipPending } = sponsorshipQuery
   const sponsorshipData = readableData(sponsorshipQuery)
   const sponsorship = sponsored ? (sponsorshipData ?? null) : null
 
@@ -252,7 +247,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     sponsorship,
     userRole === 'owner'
   )
-  const shouldUseOrganizationBillingContext = isOrganizationScope
 
   /**
    * Invoice lookup is safe to start with the payer query: the endpoint returns an empty list
@@ -260,10 +254,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
    * requests for every paid account and organization.
    */
   const invoicesQuery = useInvoices({
-    context: shouldUseOrganizationBillingContext ? 'organization' : 'user',
-    organizationId: shouldUseOrganizationBillingContext
-      ? (billingOrganizationId ?? undefined)
-      : undefined,
+    context: isOrganizationScope ? 'organization' : 'user',
+    organizationId: isOrganizationScope ? (billingOrganizationId ?? undefined) : undefined,
   })
   const invoicesData = readableData(invoicesQuery)
 
@@ -319,10 +311,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       isOrgScoped: subscription.isOrgScoped,
       isEnterpriseSelfServe: enterpriseSelfServe !== null,
       hasUsableAccess: hasUsablePaidAccess,
-      plan: subscription.plan || 'free',
-      status: subscription.status || 'inactive',
+      plan: subscription.plan,
+      status: subscription.status,
     },
-    { isTeamAdmin, userRole: userRole || 'member' }
+    { isTeamAdmin, userRole }
   )
 
   /** A failed payment or an open dispute pauses the plan's usage. */
@@ -339,8 +331,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   const handleToggleOnDemand = async () => {
     try {
-      const limitOrganizationId = shouldUseOrganizationBillingContext ? billingOrganizationId : null
-      if (shouldUseOrganizationBillingContext && !limitOrganizationId) {
+      const limitOrganizationId = isOrganizationScope ? billingOrganizationId : null
+      if (isOrganizationScope && !limitOrganizationId) {
         throw new Error('Billing is unavailable. Refresh and try again')
       }
 
@@ -559,10 +551,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           currentLimit={effectiveUsageLimit}
           minimumLimit={usageLimitMinimum}
           canEdit={permissions.canEditUsageLimit && !sponsored}
-          context={shouldUseOrganizationBillingContext ? 'organization' : 'user'}
-          organizationId={
-            shouldUseOrganizationBillingContext ? (billingOrganizationId ?? undefined) : undefined
-          }
+          context={isOrganizationScope ? 'organization' : 'user'}
+          organizationId={isOrganizationScope ? (billingOrganizationId ?? undefined) : undefined}
         />
       )}
 
@@ -619,14 +609,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           // Settled without a sponsorship (an error, or none while the summary still says
           // sponsored): say so and offer a retry. Every other Subscription row is for unsponsored
           // plans, so the section is left out rather than painted empty.
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(
-              sponsorshipError,
-              "Couldn't load the sponsorship details"
-            )}
-            isRetrying={isSponsorshipFetching}
-            onRetry={() => void refetchSponsorship()}
-          />
+          <QueryLoadError query={sponsorshipQuery} fallback="Couldn't load sponsorship details" />
         )}
 
       {(subscription.isPaid || subscription.isEnterprise) && (!sponsored || sponsorshipActions) && (

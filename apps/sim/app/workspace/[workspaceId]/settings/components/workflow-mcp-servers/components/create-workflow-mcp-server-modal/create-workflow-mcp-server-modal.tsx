@@ -79,19 +79,22 @@ export function CreateWorkflowMcpServerModal({
         />
         {showWorkflows && (
           <ChipModalField type='custom' title='Workflows'>
-            <ChipDropdown
-              options={workflowOptions ?? []}
-              multiple
-              value={selectedWorkflowIds}
-              onChange={setSelectedWorkflowIds}
-              allLabel='Select workflows'
-              searchable
-              searchPlaceholder='Search workflows…'
-              disabled={createServerMutation.isPending}
-              fullWidth
-              align='start'
-              showAllOption={false}
-            />
+            {(aria) => (
+              <ChipDropdown
+                {...aria}
+                options={workflowOptions ?? []}
+                multiple
+                value={selectedWorkflowIds}
+                onChange={setSelectedWorkflowIds}
+                allLabel='Select workflows'
+                searchable
+                searchPlaceholder='Search workflows…'
+                disabled={createServerMutation.isPending}
+                fullWidth
+                align='start'
+                showAllOption={false}
+              />
+            )}
           </ChipModalField>
         )}
         <ChipModalField

@@ -3,9 +3,7 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import {
   ActivityRow,
-  Button,
   ChipConfirmModal,
-  ChipInput,
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
@@ -14,8 +12,9 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   EmptyLine,
+  SecretInput,
 } from '@sim/emcn'
-import { Eye, EyeOff, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
@@ -55,9 +54,8 @@ export interface BYOKManagerKey {
 }
 
 /**
- * Optional provider grouping. Each provider id should belong to exactly one
- * section; rows keep their {@link BYOKKeyManagerBaseProps.providers} order
- * within a group. When omitted, providers render as a single flat list.
+ * Provider grouping. Each provider id should belong to exactly one section; rows keep their
+ * {@link BYOKKeyManagerProps.providers} order within a group.
  */
 export interface BYOKProviderSection {
   label: string
@@ -78,13 +76,13 @@ interface BYOKKeyManagerProps {
   providers: BYOKManagerProvider[]
   isLoading: boolean
   isSaving?: boolean
-  capabilities?: BYOKManagerCapabilities
-  /** Labeled provider groups. When omitted, renders a single flat list. */
-  sections?: BYOKProviderSection[]
+  capabilities: BYOKManagerCapabilities
+  /** Labeled provider groups. */
+  sections: BYOKProviderSection[]
   /** Optional security copy shown in the add/update modal. */
   keyUsageDescription?: string | ((providerId: string) => string | undefined)
   /** Consequence shown when deleting a provider's last stored key. */
-  lastKeyDeleteMessage?: string
+  lastKeyDeleteMessage: string
   /** The page's provider search, applied to the rows. */
   searchTerm: string
   /** Stored keys grouped by provider id, in rotation order. */
@@ -122,11 +120,6 @@ interface DeleteConfirmState {
 }
 
 const NO_KEYS: BYOKManagerKey[] = []
-const DEFAULT_CAPABILITIES: BYOKManagerCapabilities = {
-  add: true,
-  update: true,
-  delete: true,
-}
 
 /**
  * The BYOK provider list with its add, update and delete dialogs. Each provider holds a pool of
@@ -136,10 +129,10 @@ export function BYOKKeyManager({
   providers,
   isLoading,
   isSaving = false,
-  capabilities = DEFAULT_CAPABILITIES,
+  capabilities,
   sections,
   keyUsageDescription,
-  lastKeyDeleteMessage = "This workspace goes back to using Sim's keys",
+  lastKeyDeleteMessage,
   searchTerm,
   keysByProvider,
   maxKeysForProvider,
@@ -150,7 +143,6 @@ export function BYOKKeyManager({
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [baseUrlInput, setBaseUrlInput] = useState('')
   const [nameInput, setNameInput] = useState('')
-  const [showApiKey, setShowApiKey] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   const [managingProviderId, setManagingProviderId] = useState<BYOKProviderId | null>(null)
@@ -196,7 +188,6 @@ export function BYOKKeyManager({
     setApiKeyInput('')
     setBaseUrlInput(key?.baseUrl ?? '')
     setNameInput(key?.name ?? '')
-    setShowApiKey(false)
     setError(null)
   }
 
@@ -205,7 +196,6 @@ export function BYOKKeyManager({
     setApiKeyInput('')
     setBaseUrlInput('')
     setNameInput('')
-    setShowApiKey(false)
     setError(null)
   }
 
@@ -300,7 +290,7 @@ export function BYOKKeyManager({
     <>
       {isLoading ? null : showNoResults ? (
         <EmptyLine>No matching providers</EmptyLine>
-      ) : sections ? (
+      ) : (
         sections.map((section) => {
           const rows = providers.filter((p) => section.ids.includes(p.id) && filteredIds.has(p.id))
           const footer = searchTerm.trim() ? undefined : section.footer
@@ -315,8 +305,6 @@ export function BYOKKeyManager({
             </div>
           )
         })
-      ) : (
-        <SettingsList empty='No providers'>{filteredProviders.map(renderRow)}</SettingsList>
       )}
 
       <BYOKProviderKeysModal
@@ -369,38 +357,30 @@ export function BYOKKeyManager({
             />
           )}
           <ChipModalField type='custom' title='API key' required={!editingEndpoint}>
-            <AutofillDecoy />
-            <ChipInput
-              aria-label='API key'
-              type={showApiKey ? 'text' : 'password'}
-              value={apiKeyInput}
-              onChange={(e) => {
-                setApiKeyInput(e.target.value)
-                if (error) setError(null)
-              }}
-              placeholder={
-                editingEndpoint && isUpdatingExistingKey
-                  ? 'Leave blank to keep the current key'
-                  : editingMeta?.placeholder
-              }
-              name='byok_api_key'
-              autoComplete='off'
-              autoCorrect='off'
-              autoCapitalize='off'
-              data-lpignore='true'
-              data-form-type='other'
-              endAdornment={
-                <Button
-                  variant='quiet'
-                  size='icon-sm'
-                  className='shrink-0'
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
-                >
-                  {showApiKey ? <EyeOff className='size-3.5' /> : <Eye className='size-3.5' />}
-                </Button>
-              }
-            />
+            {(aria) => (
+              <>
+                <AutofillDecoy />
+                <SecretInput
+                  {...aria}
+                  value={apiKeyInput}
+                  onChange={(value) => {
+                    setApiKeyInput(value)
+                    if (error) setError(null)
+                  }}
+                  placeholder={
+                    editingEndpoint && isUpdatingExistingKey
+                      ? 'Leave blank to keep the current key'
+                      : editingMeta?.placeholder
+                  }
+                  name='byok_api_key'
+                  autoComplete='off'
+                  autoCorrect='off'
+                  autoCapitalize='off'
+                  data-lpignore='true'
+                  data-form-type='other'
+                />
+              </>
+            )}
           </ChipModalField>
           <ChipModalField
             type='input'

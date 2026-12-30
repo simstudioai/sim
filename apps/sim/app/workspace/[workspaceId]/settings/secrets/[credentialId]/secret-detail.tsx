@@ -171,7 +171,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
 
   /**
    * Usage is a destination reached from the header, the same shape as the Forks tab's
-   * "See activity" — it replaces the secret rather than expanding inside it, so the two
+   * "View activity" — it replaces the secret rather than expanding inside it, so the two
    * readings never compete for the same column. Back returns with `replace`, since opening
    * already pushed, and clears the tab in the same batched write so no `?usage-tab=` lingers
    * on the secret's own URL.

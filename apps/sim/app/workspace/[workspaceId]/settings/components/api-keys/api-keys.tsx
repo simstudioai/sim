@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { isGeneralApiScope } from '@sim/db/personal-api-key-scopes'
-import { ChipLink, EmptyLine } from '@sim/emcn'
+import { Chip, ChipLink, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
@@ -15,17 +15,19 @@ import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/create-api-key-modal'
 import { apiKeyTags } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useApiKeys, useDeleteApiKey } from '@/hooks/queries/api-keys'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
-import { CreateApiKeyModal } from './components'
+import { useUpdateWorkspace } from '@/hooks/queries/workspace'
 
 interface ApiKeysProps {
   /**
@@ -70,10 +72,11 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const isLoading = isLoadingKeys || (isWorkspaceScope && permissionConfigQuery.isLoading)
 
   /**
-   * A workspace whose stored policy refuses personal keys. The policy is no longer editable;
-   * permission groups can only add restrictions.
+   * A workspace whose stored policy refuses personal keys. An admin can only allow them again:
+   * permission groups restrict personal keys.
    */
   const personalKeysRefused = hostContext?.workspace.allowPersonalApiKeys === false
+  const updateWorkspace = useUpdateWorkspace()
 
   /**
    * Personal keys are the viewer's own, so they are offered every scope the account may hold;
@@ -162,6 +165,20 @@ export function ApiKeys({ scope }: ApiKeysProps) {
                 personalKeysRefused ? "This workspace doesn't accept personal API keys" : undefined
               }
             >
+              {personalKeysRefused && workspacePermissions.hasAdminRole && (
+                <Chip
+                  variant='border-shadow'
+                  disabled={updateWorkspace.isPending}
+                  onClick={() =>
+                    updateWorkspace.mutate(
+                      { workspaceId, allowPersonalApiKeys: true },
+                      { onError: (error) => toastError("Couldn't allow personal API keys", error) }
+                    )
+                  }
+                >
+                  {updateWorkspace.isPending ? 'Allowing…' : 'Allow'}
+                </Chip>
+              )}
               <ChipLink variant='border-shadow' href={personalKeysHref} prefetch={false}>
                 Manage
               </ChipLink>

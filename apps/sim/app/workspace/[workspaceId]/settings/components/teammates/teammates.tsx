@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChipConfirmModal } from '@sim/emcn'
 import { UserPlus } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
@@ -130,11 +130,11 @@ export function Teammates() {
    * Warm the Upgrade route bundle and the queries it gates on, so a gated
    * invite click lands on cached data instead of a loading state.
    */
-  const prefetchUpgrade = useCallback(() => {
+  const prefetchUpgrade = () => {
     router.prefetch(upgradeHref)
     prefetchUpgradeBillingData(queryClient)
     prefetchWorkspaceSettings(queryClient, workspaceId)
-  }, [router, queryClient, upgradeHref, workspaceId])
+  }
 
   const handleInvite = () => {
     if (inviteOpensUpgrade) {
@@ -273,14 +273,11 @@ export function Teammates() {
                 }
               } else if (!teammate.isPending && userId && userId !== viewer?.userId) {
                 actions.push(
-                  deleteAction(
-                    () => setPendingRemoval({ id: userId, name: teammate.name || teammate.email }),
-                    {
-                      label: 'Remove',
-                      disabled: removalLockReason !== null,
-                      disabledReason: removalLockReason ?? undefined,
-                    }
-                  )
+                  deleteAction(() => setPendingRemoval({ id: userId, name: teammate.name }), {
+                    label: 'Remove',
+                    disabled: removalLockReason !== null,
+                    disabledReason: removalLockReason ?? undefined,
+                  })
                 )
               }
 

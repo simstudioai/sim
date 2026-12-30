@@ -115,7 +115,7 @@ interface DeletedItemsListProps {
   /** The type tabs; omitted where only one type can be deleted. */
   tabs?: { value: RecentlyDeletedFilter; onChange: (tab: RecentlyDeletedFilter) => void }
   items: DeletedResource[]
-  /** What the items are, plural and lowercase, for the list's title and status lines. */
+  /** What the items are, plural and lowercase, for the empty and load-error lines. */
   noun?: string
   isLoading: boolean
   isPlaceholderData?: boolean

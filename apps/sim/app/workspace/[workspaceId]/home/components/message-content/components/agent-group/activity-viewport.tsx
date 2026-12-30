@@ -90,7 +90,7 @@ export function ActivityViewport({
       ref={ref}
       className={cn(
         'pr-2',
-        !unbounded && 'max-h-[110px] scrollbar-none overflow-y-auto',
+        !unbounded && 'max-h-27.5 scrollbar-none overflow-y-auto',
         scrollFadeClass,
         overflowFadeSizeClass
       )}

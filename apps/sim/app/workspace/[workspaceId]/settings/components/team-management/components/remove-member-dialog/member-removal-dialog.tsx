@@ -63,7 +63,6 @@ export function MemberRemovalDialog({
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
-      srTitle={title}
       title={title}
       text={
         isSelf

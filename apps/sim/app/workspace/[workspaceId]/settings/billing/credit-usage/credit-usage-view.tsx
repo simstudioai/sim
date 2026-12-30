@@ -62,10 +62,8 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     setExporting(true)
     try {
       // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
-      const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`).catch(
-        () => null
-      )
-      if (!response?.ok) {
+      const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`)
+      if (!response.ok) {
         toast.error("Couldn't export credit usage")
         return
       }
@@ -79,6 +77,8 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
         await response.blob(),
         `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
       )
+    } catch {
+      toast.error("Couldn't export credit usage")
     } finally {
       setExporting(false)
     }
