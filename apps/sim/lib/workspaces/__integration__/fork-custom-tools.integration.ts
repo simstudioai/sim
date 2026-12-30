@@ -10,6 +10,7 @@ import {
   permissionGroup,
   permissionGroupWorkspace,
   permissions,
+  user,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -34,6 +35,8 @@ import {
 } from '@/ee/workspace-forking/application/create-and-sync'
 
 const organizationId = generateId()
+/** Owns the organization, so the fixture user is a member its groups govern. */
+const ownerId = generateId()
 /** A source workspace in an organization, whose permission groups govern it and its forks. */
 const sourceWorkspaceId = generateId()
 const toolId = generateId()
@@ -130,7 +133,19 @@ describe('fork and sync honor the custom tools capability', () => {
     await db
       .insert(organization)
       .values({ id: organizationId, name: 'Fork capability fixture', slug: organizationId })
-    await db.insert(member).values({ id: generateId(), organizationId, userId, role: 'owner' })
+    const now = new Date()
+    await db.insert(user).values({
+      id: ownerId,
+      name: 'Fork capability owner',
+      email: `${ownerId}@workflow.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.insert(member).values([
+      { id: generateId(), organizationId, userId: ownerId, role: 'owner' },
+      { id: generateId(), organizationId, userId, role: 'member' },
+    ])
     await insertWorkspaceFixture(db, {
       id: sourceWorkspaceId,
       name: 'Governed source fixture',
@@ -166,6 +181,7 @@ describe('fork and sync honor the custom tools capability', () => {
   afterAll(async () => {
     await deleteWorkspaceFixture(db, inArray(workspace.id, createdWorkspaceIds))
     await db.delete(organization).where(eq(organization.id, organizationId))
+    await db.delete(user).where(eq(user.id, ownerId))
   })
 
   it('refuses a fork that copies custom tools, names them, and creates nothing', async () => {
