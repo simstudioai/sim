@@ -535,7 +535,6 @@ export const FloatingTooltip = React.memo(function FloatingTooltip({
   className,
   role,
   id,
-  offset = TOOLTIP_OFFSET,
 }: {
   /** Text shown when no `children` are provided (the overflow-tooltip case). */
   label?: string
@@ -547,12 +546,6 @@ export const FloatingTooltip = React.memo(function FloatingTooltip({
   role?: 'tooltip'
   /** Element id, used to wire `aria-describedby` on the trigger for general tooltips. */
   id?: string
-  /**
-   * Cursor-to-bubble gap in px. Defaults to the standard 16; pass a smaller
-   * value where the tooltip floats over miniaturized UI (e.g. a scaled product
-   * preview) so the gap stays proportionate.
-   */
-  offset?: number
 }) {
   if (typeof document === 'undefined' || !state.visible) return null
 
@@ -569,7 +562,7 @@ export const FloatingTooltip = React.memo(function FloatingTooltip({
         className
       )}
       style={{
-        translate: getTooltipTranslate(state, offset),
+        translate: getTooltipTranslate(state),
         scale: `${state.scaleX} ${state.scaleY}`,
         transform: `skew(${state.skew}deg)`,
         transformOrigin: state.alignX === 'left' ? '12px 12px' : 'calc(100% - 12px) 12px',
@@ -613,10 +606,15 @@ function getTooltipPosition(
  * velocity flourish (`scale` + `transform: skew()`) can stay out of the transition
  * list while the tooltip's position still eases toward the cursor.
  */
-function getTooltipTranslate(state: FloatingTooltipState, offset: number): string {
-  const x = state.alignX === 'left' ? `${state.x + offset}px` : `calc(${state.x - offset}px - 100%)`
+function getTooltipTranslate(state: FloatingTooltipState): string {
+  const x =
+    state.alignX === 'left'
+      ? `${state.x + TOOLTIP_OFFSET}px`
+      : `calc(${state.x - TOOLTIP_OFFSET}px - 100%)`
   const y =
-    state.alignY === 'below' ? `${state.y + offset}px` : `calc(${state.y - offset}px - 100%)`
+    state.alignY === 'below'
+      ? `${state.y + TOOLTIP_OFFSET}px`
+      : `calc(${state.y - TOOLTIP_OFFSET}px - 100%)`
 
   return `${containTooltipAxis(x, '100vw')} ${containTooltipAxis(y, '100vh')}`
 }
@@ -850,15 +848,6 @@ const Trigger = React.forwardRef<HTMLButtonElement, TriggerProps>(
 )
 Trigger.displayName = 'Tooltip.Trigger'
 
-interface ContentProps extends React.HTMLAttributes<HTMLDivElement> {
-  /**
-   * Cursor-to-bubble gap in px. Defaults to the standard 16; pass a smaller
-   * value where the tooltip floats over miniaturized UI (e.g. a scaled product
-   * preview) so the gap stays proportionate.
-   */
-  offset?: number
-}
-
 /**
  * Tooltip content, rendered in a cursor-following floating bubble.
  *
@@ -869,16 +858,10 @@ interface ContentProps extends React.HTMLAttributes<HTMLDivElement> {
  * </Tooltip.Content>
  * ```
  */
-function Content({ className, children, offset }: ContentProps) {
+function Content({ className, children }: { className?: string; children?: React.ReactNode }) {
   const ctx = useTooltipContext('Content')
   return (
-    <FloatingTooltip
-      state={ctx.state}
-      role='tooltip'
-      id={ctx.contentId}
-      className={className}
-      offset={offset}
-    >
+    <FloatingTooltip state={ctx.state} role='tooltip' id={ctx.contentId} className={className}>
       {children}
     </FloatingTooltip>
   )

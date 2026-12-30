@@ -58,7 +58,6 @@ import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
 import { TOOLTIP_MAX_WIDTH_PX, TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 
-type PopoverSize = 'sm' | 'md'
 type PopoverColorScheme = 'default' | 'inverted'
 
 /**
@@ -71,16 +70,6 @@ const STYLES = {
 
   /** Content container */
   content: `${MENU_STYLES.surface} ${MENU_STYLES.padding}`,
-
-  /** Size variants */
-  size: {
-    sm: { item: MENU_STYLES.sizes.sm.className, icon: 'size-3.5', section: MENU_STYLES.heading },
-    md: {
-      item: MENU_STYLES.sizes.md.className,
-      icon: 'size-4',
-      section: MENU_STYLES.heading,
-    },
-  } satisfies Record<PopoverSize, { item: string; icon: string; section: string }>,
 
   /** Color scheme variants */
   colorScheme: {
@@ -138,7 +127,6 @@ interface PopoverContextValue {
   closeFolder: () => void
   currentFolder: string | null
   isInFolder: boolean
-  size: PopoverSize
   colorScheme: PopoverColorScheme
   /** Whether keyboard navigation is active. When true, hover styles are suppressed. */
   isKeyboardNav: boolean
@@ -160,13 +148,6 @@ const usePopoverContext = () => {
 
 interface PopoverProps extends PopoverPrimitive.PopoverProps {
   /**
-   * Size variant of the popover
-   * - sm: 12px text, compact spacing (for logs, notifications, context menus)
-   * - md: 13px text, default spacing
-   * @default 'md'
-   */
-  size?: PopoverSize
-  /**
    * Color scheme for the popover
    * - default: light background in light mode, dark in dark mode
    * - inverted: the `--surface-inverted` dark surface in light mode, like a tooltip
@@ -180,7 +161,6 @@ interface PopoverProps extends PopoverPrimitive.PopoverProps {
  */
 const Popover: React.FC<PopoverProps> = ({
   children,
-  size = 'md',
   colorScheme = 'default',
   open,
   onOpenChange,
@@ -226,7 +206,6 @@ const Popover: React.FC<PopoverProps> = ({
       closeFolder,
       currentFolder,
       isInFolder: currentFolder !== null,
-      size,
       colorScheme,
       isKeyboardNav,
       setKeyboardNav,
@@ -237,7 +216,6 @@ const Popover: React.FC<PopoverProps> = ({
       openFolder,
       closeFolder,
       currentFolder,
-      size,
       colorScheme,
       isKeyboardNav,
       setKeyboardNav,
@@ -307,11 +285,6 @@ interface PopoverContentProps extends Omit<
    */
   collisionPadding?: number
   /**
-   * Adds border to content
-   * @default true
-   */
-  border?: boolean
-  /**
    * Applies a semantic platform surface treatment. `panel` is the menu surface sized by its
    * content, for a form such as a list's filters: no inset, size props or scrolling, no menu-row
    * arrow keys, and Radix's own focus handling (into the panel on open, back to the trigger on
@@ -341,9 +314,7 @@ const PopoverContent = React.forwardRef<
       align = 'start',
       sideOffset,
       collisionPadding = 8,
-      border = true,
       appearance = 'default',
-      alignOffset,
       onOpenAutoFocus,
       onCloseAutoFocus,
       ...restProps
@@ -351,7 +322,6 @@ const PopoverContent = React.forwardRef<
     ref
   ) => {
     const context = React.useContext(PopoverContext)
-    const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
 
     const effectiveSideOffset = sideOffset ?? (side === 'top' ? 20 : 14)
@@ -499,7 +469,6 @@ const PopoverContent = React.forwardRef<
         ref={mergedRef}
         side={side}
         align={align}
-        alignOffset={alignOffset}
         sideOffset={effectiveSideOffset}
         collisionPadding={collisionPadding}
         sticky='partial'
@@ -519,7 +488,6 @@ const PopoverContent = React.forwardRef<
           appearance === 'tooltip' && cn(TOOLTIP_PANEL_SURFACE_CLASS, 'p-1.5'),
           hasUserWidthConstraint &&
             '[&_.flex-1:not([data-popover-scroll])]:truncate [&_[data-popover-section]]:truncate',
-          !border && appearance !== 'tooltip' && 'border-0',
           className
         )}
         style={
@@ -533,9 +501,7 @@ const PopoverContent = React.forwardRef<
                     ? `${minWidth}px`
                     : hasUserWidthConstraint
                       ? undefined
-                      : size === 'sm'
-                        ? '140px'
-                        : '160px',
+                      : '160px',
                 ...style,
               }
         }
@@ -592,7 +558,6 @@ interface PopoverItemProps extends React.HTMLAttributes<HTMLDivElement> {
 const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
   ({ className, active, rootOnly, disabled, children, onClick, onMouseEnter, ...props }, ref) => {
     const context = React.useContext(PopoverContext)
-    const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
     const itemRef = React.useRef<HTMLDivElement>(null)
     const [itemIndex, setItemIndex] = React.useState(-1)
@@ -651,7 +616,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
         className={cn(
           STYLES.itemBase,
           STYLES.colorScheme[colorScheme].text,
-          STYLES.size[size].item,
+          MENU_STYLES.sizes.md.className,
           getItemStateClasses(colorScheme, !!isActive),
           suppressHover && 'hover-hover:bg-transparent!',
           disabled && 'pointer-events-none cursor-not-allowed opacity-40',
@@ -685,7 +650,6 @@ interface PopoverSectionProps extends React.HTMLAttributes<HTMLDivElement> {
 const PopoverSection = React.forwardRef<HTMLDivElement, PopoverSectionProps>(
   ({ className, rootOnly, ...props }, ref) => {
     const context = React.useContext(PopoverContext)
-    const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
 
     if (rootOnly && context?.isInFolder) return null
@@ -694,7 +658,7 @@ const PopoverSection = React.forwardRef<HTMLDivElement, PopoverSectionProps>(
       <div
         className={cn(
           'mt-1.5 min-w-0 first:mt-0 first:pt-0',
-          STYLES.size[size].section,
+          MENU_STYLES.heading,
           STYLES.colorScheme[colorScheme].section,
           className
         )}
@@ -730,7 +694,6 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
       openFolder,
       currentFolder,
       isInFolder,
-      size,
       colorScheme,
       isKeyboardNav,
       selectedIndex,
@@ -787,7 +750,7 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
           className={cn(
             STYLES.itemBase,
             STYLES.colorScheme[colorScheme].text,
-            STYLES.size[size].item,
+            MENU_STYLES.sizes.md.className,
             getItemStateClasses(colorScheme, isActive),
             suppressHover && 'hover-hover:bg-transparent!',
             className
@@ -803,7 +766,7 @@ const PopoverFolder = React.forwardRef<HTMLDivElement, PopoverFolderProps>(
         >
           {icon}
           <span className='flex-1'>{title}</span>
-          <ChevronRight className={STYLES.size[size].icon} />
+          <ChevronRight className='size-4' />
         </div>
       </>
     )

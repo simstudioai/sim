@@ -2,7 +2,6 @@ import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   ComponentType,
-  HTMLAttributes,
   LabelHTMLAttributes,
   ReactNode,
 } from 'react'
@@ -93,18 +92,9 @@ export function AuthLabel({ className, htmlFor, children, ...props }: AuthLabelP
   )
 }
 
-interface AuthLoaderProps extends HTMLAttributes<HTMLSpanElement> {
-  animate?: boolean
-}
-/** Decorative spinner with utility-overridable sizing; the loading region owns announcements. */
-function AuthLoader({ className, animate = true, ...props }: AuthLoaderProps) {
-  return (
-    <span
-      {...props}
-      aria-hidden='true'
-      className={clsx(styles.loader, animate && styles.spinning, className)}
-    />
-  )
+/** Decorative spinner; the loading region owns announcements. */
+function AuthLoader() {
+  return <span aria-hidden='true' className={clsx(styles.loader, styles.spinning)} />
 }
 
 interface AuthTextLinkProps {
