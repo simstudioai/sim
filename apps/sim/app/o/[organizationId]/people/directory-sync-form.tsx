@@ -89,8 +89,8 @@ export function DirectorySyncForm({
         )}
         {source === 'entra' && (
           <ChipModalDescription>
-            Register an app in your Microsoft Entra tenant and grant admin consent for the Microsoft
-            Graph User.Read.All application permission. Use the client secret value
+            Register an app in Microsoft Entra and grant admin consent for the Microsoft Graph
+            User.Read.All application permission. Paste the client secret's value, not its ID
           </ChipModalDescription>
         )}
         {source === 'okta' && (
@@ -205,12 +205,10 @@ export function DirectorySyncForm({
           </>
         )}
         {source !== 'scim' && (
-          <ChipModalDescription>
-            Sim stores these credentials encrypted for scheduled syncs
-          </ChipModalDescription>
+          <ChipModalDescription>Stored encrypted for scheduled syncs</ChipModalDescription>
         )}
         {disabled && (
-          <ChipModalDescription>Sync is running; you can close this window</ChipModalDescription>
+          <ChipModalDescription>Sync is running. You can close this window</ChipModalDescription>
         )}
         <ChipModalError>
           {actions.error &&

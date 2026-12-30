@@ -30,7 +30,7 @@ function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
     case 'gap':
       return `Not transcribed, ${formatElapsed(row.line.startMs)} to ${formatElapsed(row.line.endMs)}`
     case 'full':
-      return `Transcript full, not kept after ${formatElapsed(row.atMs)}`
+      return `Transcript limit reached at ${formatElapsed(row.atMs)}`
   }
 }
 

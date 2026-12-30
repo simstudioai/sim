@@ -439,7 +439,7 @@ async function run() {
           // client has loaded the graph, so a press after it reaches React.
           await expect(page.getByRole('region', { name: 'Org chart' })).toBeVisible()
           await page.getByRole('button', { name: 'Import', exact: true }).click()
-          const picker = page.getByRole('dialog', { name: 'Import people data' })
+          const picker = page.getByRole('dialog', { name: 'Import people' })
           await picker.getByRole('button', { name: 'SCIM provisioning' }).click()
           await page
             .getByRole('dialog', { name: 'Import from SCIM provisioning' })

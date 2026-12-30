@@ -25,7 +25,7 @@ interface EventModalProps {
 export function EventModal({ organizationId, meeting, onClose }: EventModalProps) {
   const unlink = useUnlinkCalendarEvent(organizationId, meeting.id)
   const { calendarEvent, attendees, isOwner } = meeting
-  const title = calendarEvent?.title ?? (calendarEvent ? 'Calendar event' : 'People invited')
+  const title = calendarEvent?.title ?? (calendarEvent ? 'Calendar event' : 'Invitees')
   return (
     <ChipModal
       open
@@ -73,7 +73,7 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
           <ChipModalField
             type='textarea'
             title='Invite'
-            hint='Only you can see this, but the summary may use it'
+            hint='Only you can see this. The summary may use it'
             value={calendarEvent.description}
             rows={6}
             viewOnly

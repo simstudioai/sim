@@ -17,8 +17,7 @@ import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks
 /** What the owner is told about why the summary failed, when it is theirs to have fixed. */
 const SUMMARY_FAILURES: Record<NonNullable<Meeting['summaryFailure']>, string> = {
   out_of_usage: 'Your organization is out of Sim usage',
-  model_unavailable:
-    "Sim couldn't reach the model that writes summaries. Ask an admin to check the AI model settings",
+  model_unavailable: 'Summary model unavailable. Ask an admin to check AI model settings',
 }
 
 interface SummaryOfMeetingProps {
@@ -37,8 +36,8 @@ export function useSummarizeAgain(organizationId: string, meeting: Meeting) {
     <ChipConfirmModal
       open={confirming}
       onOpenChange={setConfirming}
-      title='Replace your edited summary'
-      text='Regenerating replaces the edits you made to this summary'
+      title='Regenerate summary'
+      text='Your edits to the summary are replaced'
       confirm={{
         label: 'Regenerate',
         pendingLabel: 'Regenerating…',
@@ -112,7 +111,7 @@ function NoSummary({ organizationId, meeting, onTranscriptOpen }: MissingSummary
     <EmptyState
       inset='none'
       title='Nothing was transcribed'
-      description='Sim may not have been allowed to use the microphone, or it was muted or the wrong one'
+      description='The microphone may have been blocked, muted or the wrong one'
     />
   ) : (
     <EmptyState inset='none' title='No summary' />
@@ -129,16 +128,16 @@ function MissingSummary(props: MissingSummaryProps) {
         <EmptyState
           inset='none'
           title={meeting.status === 'recording' ? 'Recording' : 'Recording paused'}
-          description='The summary is written when the recording stops'
+          description='The summary appears when recording stops'
         />
       )
     case 'processing':
-      return <LoadingStatus>Writing the summary…</LoadingStatus>
+      return <LoadingStatus>Writing summary…</LoadingStatus>
     case 'failed':
       return (
         <EmptyState
           inset='none'
-          title="The summary couldn't be written"
+          title="Couldn't write summary"
           description={
             meeting.summaryFailure ? SUMMARY_FAILURES[meeting.summaryFailure] : undefined
           }
@@ -184,8 +183,8 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
   const failureNotice = meeting.status === 'failed' && (
     <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
       {meeting.summaryFailure
-        ? `The summary couldn't be updated; ${SUMMARY_FAILURES[meeting.summaryFailure]}`
-        : "The summary couldn't be updated"}
+        ? `Couldn't update summary. ${SUMMARY_FAILURES[meeting.summaryFailure]}`
+        : "Couldn't update summary"}
     </SummaryNotice>
   )
   if (
@@ -203,7 +202,7 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
   if (meeting.status === 'ready' && !page) return <EmptyState inset='none' title='No summary' />
   return (
     <>
-      {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
+      {meeting.status === 'processing' && <SummaryNotice>Writing summary…</SummaryNotice>}
       {failureNotice}
       <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>
         {page}
