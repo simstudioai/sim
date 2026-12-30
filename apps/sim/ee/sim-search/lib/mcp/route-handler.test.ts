@@ -120,7 +120,11 @@ beforeEach(() => {
   })
   knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable.mockResolvedValue(undefined)
   mocks.index.mockResolvedValue({ id: 'index-1' })
-  mocks.createServer.mockReturnValue({ connect: mocks.connect, close: mocks.close })
+  mocks.createServer.mockReturnValue({
+    connect: mocks.connect,
+    close: mocks.close,
+    server: { getCapabilities: () => ({}), registerCapabilities: () => {} },
+  })
   mocks.handle.mockImplementation(
     async () =>
       new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }), {

@@ -27,6 +27,16 @@ export const MANAGED_SEARCH_MCP_READ_TOOLS = {
 
 export type ManagedSearchMcpProvider = keyof typeof MANAGED_SEARCH_MCP_READ_TOOLS
 
+/**
+ * Requests one connected account starts per rolling second, for providers that limit each user's
+ * rate.
+ * Lucid allows a user 15 per second; 12 keeps a margin and still starts a search's whole
+ * metadata round (one search and ten reads) without waiting.
+ */
+export const MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND: Partial<
+  Record<ManagedSearchMcpProvider, number>
+> = { lucid: 12 }
+
 export function isManagedSearchMcpProvider(value: string): value is ManagedSearchMcpProvider {
   return Object.hasOwn(MANAGED_SEARCH_MCP_READ_TOOLS, value)
 }

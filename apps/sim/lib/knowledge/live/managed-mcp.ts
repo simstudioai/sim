@@ -1,13 +1,16 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import { LRUCache } from 'lru-cache'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import {
   MANAGED_SEARCH_MCP_READ_TOOLS,
+  MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND,
   type ManagedSearchMcpProvider,
 } from '@/lib/knowledge/live/managed-mcp-config'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 import { loadOwnManagedMcpRuntime } from '@/lib/knowledge/live/mcp-accounts'
+import { createRequestPacer } from '@/lib/knowledge/live/pacing'
 import { withSearchRequestDiagnostics } from '@/lib/knowledge/search/diagnostics'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { mcpService } from '@/lib/mcp/service'
@@ -33,6 +36,25 @@ interface ManagedSearchMcpClientOptions {
    * answers are still used only once the list confirms the tool and its schema.
    */
   callWhileListing?: boolean
+}
+
+/**
+ * One pace per connected account in this process, shared by every search and read on it, since
+ * the provider limits the user rather than one connection. An evicted pace only restarts the
+ * rolling second.
+ */
+const accountPacers = new LRUCache<string, ReturnType<typeof createRequestPacer>>({ max: 1000 })
+
+function accountPacer(provider: ManagedSearchMcpProvider, credentialId: string) {
+  const perSecond = MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND[provider]
+  if (perSecond === undefined) return undefined
+  const key = `${provider}:${credentialId}`
+  let pace = accountPacers.get(key)
+  if (!pace) {
+    pace = createRequestPacer(perSecond)
+    accountPacers.set(key, pace)
+  }
+  return pace
 }
 
 /** Fixed provider, member grant, read allowlist, current schemas, and bounded calls share one owner. */
@@ -122,8 +144,10 @@ export async function createManagedSearchMcpClient(
    * connection lookup; a call with none in flight checks afresh. Every answer gets its own check.
    */
   const checkBeforeSend = () => checking ?? check()
+  const pace = accountPacer(provider, credentialId)
   const send = async (name: string, args: Record<string, unknown>) => {
     await checkBeforeSend()
+    await pace?.(requestSignal)
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
   const budget = 12 * Math.min(4, Math.max(1, searches))

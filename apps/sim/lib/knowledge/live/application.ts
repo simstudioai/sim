@@ -1388,7 +1388,7 @@ function liveReadFailure(error: unknown, provider: string, deadline?: AbortSigna
     if (error.httpStatus === 404 || error.httpStatus === 410)
       return new OrchestrationError(
         'not_found',
-        `${name} could not find this document: it was deleted, moved, or is not a readable page. Search again or read a different result.`
+        `${name} could not find this document. It may have been deleted or moved, may not be a readable page, or may be hidden from your ${name} account. Search again or read a different result.`
       )
     if (error.httpStatus !== undefined && error.httpStatus >= 500)
       return new LiveReadError(
