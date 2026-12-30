@@ -294,9 +294,19 @@ function firstEndingAfter(spans: readonly Span[], atMs: number): number {
   return low
 }
 
-/** A name as two apps or accounts might spell it alike. */
-function comparable(name: string): string {
-  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US')
+/**
+ * A name as two apps, accounts or voices might spell it alike, whatever its case or Latin accents.
+ * Only accents on Latin letters go: other scripts' marks, like Japanese voicing or Cyrillic ё,
+ * tell names apart.
+ */
+export function comparable(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('en-US')
 }
 
 function overlap(a: Span, b: Span): number {

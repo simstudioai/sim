@@ -17,6 +17,8 @@ export interface HeardLine {
   startMs: number
   endMs: number
   voice: string | null
+  /** Whether a space comes before it, should it join the line before. */
+  spaced: boolean
 }
 
 /** A line of a capture as it will be stored, before it is numbered. */
@@ -29,8 +31,15 @@ export interface CaptureLine {
   endMs: number
 }
 
-/** A pause this long ends a line, as it does live, so a line stays one person's turn. */
-const LINE_PAUSE_MS = 500
+/** A pause this long ends a piece of speech, which voices are told apart by and lines joined from. */
+const PIECE_PAUSE_MS = 500
+/** A line goes on across a shorter pause than this... */
+const LINE_PAUSE_MS = 2_500
+/** ...unless it ended a sentence and the pause lasted this long... */
+const SENTENCE_PAUSE_MS = 1_000
+/** ...or it would run longer than this. */
+const LINE_MAX_MS = 30_000
+const SENTENCE_END = /[.?!…。？！]["'’”)」』）]*$/u
 /** A voice and a live label must share at least this much speech to be taken for each other... */
 const MIN_SHARED_MS = 500
 /** ...and at least this share of the voice's speech. */
@@ -74,8 +83,9 @@ export function toMeetingTime(
 }
 
 /**
- * Lines of one track from the words the provider timed: a line ends where the voice changes, at a
- * pause, where the audio was cut, or before it grows past what a line may hold.
+ * Pieces of speech of one track from the words the provider timed: a piece ends where the voice
+ * changes, at a short pause, where the audio was cut, or before it grows longer or larger than a
+ * line may be.
  */
 export function buildLines(
   words: readonly BatchWord[],
@@ -95,7 +105,8 @@ export function buildLines(
       current &&
       current.line.voice === voice &&
       current.span === span &&
-      fileStartMs - current.fileEndMs < LINE_PAUSE_MS &&
+      fileStartMs - current.fileEndMs < PIECE_PAUSE_MS &&
+      endMs - current.line.startMs <= LINE_MAX_MS &&
       current.line.text.length + 1 + word.text.length <= MEETING_SEGMENT_TEXT_MAX_LENGTH
     ) {
       current.line.text += word.spaced ? ` ${word.text}` : word.text
@@ -109,9 +120,63 @@ export function buildLines(
       startMs,
       endMs,
       voice,
+      spaced: word.spaced,
     }
     lines.push(line)
     current = { line, span, fileEndMs }
+  }
+  return lines
+}
+
+/**
+ * Joins a track's pieces of speech into lines as people say them: a line goes on across a pause
+ * until it ends a sentence, the pause grows long, the line would pass half a minute, or someone on
+ * the other track speaks during the pause, so a line stays one person's turn and the transcript
+ * still reads in the order it was said.
+ */
+export function joinPieces(
+  pieces: readonly HeardLine[],
+  otherTrack: readonly { startMs: number; endMs: number }[]
+): HeardLine[] {
+  const others = [...otherTrack].sort((a, b) => a.startMs - b.startMs)
+  // The latest end of the other track's speech among those starting up to each one.
+  const reach: number[] = []
+  for (const { endMs } of others) reach.push(Math.max(reach.at(-1) ?? 0, endMs))
+  const othersSpeakBetween = (fromMs: number, toMs: number): boolean => {
+    let low = 0
+    let high = others.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (others[middle].startMs < toMs) low = middle + 1
+      else high = middle
+    }
+    return low > 0 && reach[low - 1] > fromMs
+  }
+
+  const lines: HeardLine[] = []
+  for (const piece of pieces) {
+    const line = lines.at(-1)
+    if (!line) {
+      lines.push(piece)
+      continue
+    }
+    const pause = piece.startMs - line.endMs
+    const text = `${line.text}${piece.spaced ? ' ' : ''}${piece.text}`
+    const endMs = Math.max(line.endMs, piece.endMs)
+    if (
+      line.voice === piece.voice &&
+      // A voice the provider could not tell apart is nobody in particular on the others' track.
+      (piece.track === 'me' || piece.voice !== null) &&
+      pause < LINE_PAUSE_MS &&
+      !(pause >= SENTENCE_PAUSE_MS && SENTENCE_END.test(line.text)) &&
+      endMs - line.startMs <= LINE_MAX_MS &&
+      text.length <= MEETING_SEGMENT_TEXT_MAX_LENGTH &&
+      !(pause > 0 && othersSpeakBetween(line.endMs, piece.startMs))
+    ) {
+      lines[lines.length - 1] = { ...line, text, endMs }
+    } else {
+      lines.push(piece)
+    }
   }
   return lines
 }
