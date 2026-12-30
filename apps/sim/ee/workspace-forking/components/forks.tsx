@@ -325,7 +325,7 @@ export function Forks() {
               </SettingsList>
               {/* Only this workspace's own value: a placeholder from the previous workspace
                   would show, and on click write, another lineage's policy. */}
-              {lineageData && !lineage.isPlaceholderData && (
+              {!lineage.isPlaceholderData && (
                 <SettingsSection label='Synced workflows'>
                   <ForkSyncDefaultToggle
                     workspaceId={workspaceId}

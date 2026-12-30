@@ -11,7 +11,7 @@ import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 
 const logger = createLogger('useMcpOauthPopup')
 
-function reasonToMessage(reason: McpOauthCallbackReason | undefined): string {
+function reasonToMessage(reason: McpOauthCallbackReason | undefined): string | undefined {
   switch (reason) {
     case 'provider_denied':
       return "Access was denied. If you didn't cancel, ask an admin to allow it"
@@ -28,13 +28,13 @@ function reasonToMessage(reason: McpOauthCallbackReason | undefined): string {
     case 'token_exchange_failed':
       return 'The authorization server refused the token exchange'
     case 'sign_in_refused':
-      return 'Sim couldn’t confirm which service this sign-in came from. Try again, or check the server URL'
+      return "Sim couldn't confirm which service this sign-in came from. Try again, or check the server URL"
     case 'unauthenticated':
       return 'Sign in and try again'
     case 'missing_params':
       return 'The authorization callback was missing required parameters'
     default:
-      return ''
+      return undefined
   }
 }
 
@@ -157,7 +157,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
         toast.success('Server authorized')
       } else {
         toast.error("Couldn't authorize server", {
-          description: reasonToMessage(data.reason) || undefined,
+          description: reasonToMessage(data.reason),
         })
       }
     }

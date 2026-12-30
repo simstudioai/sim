@@ -337,21 +337,19 @@ export function LiveSearchSettings() {
       />
       {adding && (
         <AddOrganizationSourceModal
-          sources={availableToAdd}
-          descriptions={Object.fromEntries(
-            availableToAdd.map(({ type, access }) => [
-              type,
-              type === GENERIC_SECRETS_SOURCE_TYPE
+          sources={availableToAdd.map((source) => ({
+            ...source,
+            description:
+              source.type === GENERIC_SECRETS_SOURCE_TYPE
                 ? 'Organization or member secrets'
-                : type === 'github'
+                : source.type === 'github'
                   ? 'GitHub App repositories'
-                  : type === 'gitlab'
+                  : source.type === 'gitlab'
                     ? 'Connections and permissions'
-                    : access.admin
+                    : source.access.admin
                       ? 'Service account or member accounts'
                       : 'Member accounts',
-            ])
-          )}
+          }))}
           pending={update.isPending}
           ready={availability.isIntegrationAvailabilityReady}
           feedback={

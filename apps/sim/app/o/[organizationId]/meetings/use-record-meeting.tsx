@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   type DesktopMeetingActionResult,
   type DesktopMeetingRecording,
+  type DesktopMeetingRefusal,
   isLivePhase,
   MEETING_REFUSALS,
 } from '@sim/desktop-bridge'
@@ -15,17 +16,20 @@ import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
 
+/** A refusal as one line of UI copy: the bridge's sentences end in a period. */
+function refusalLine(reason: DesktopMeetingRefusal): string | undefined {
+  return MEETING_REFUSALS[reason]?.replace(/\.$/, '')
+}
+
 /** Tells the person why Sim Desktop would not do what they asked, if it would not. */
 export function explainRefusal(
   result: DesktopMeetingActionResult,
   title = "Couldn't record meeting"
 ): void {
   if (result.ok) return
-  const message = MEETING_REFUSALS[result.reason]
+  const message = refusalLine(result.reason)
   if (!message) return
-  toast.error(title, {
-    description: result.reason === 'failed' ? undefined : message.replace(/\.$/, ''),
-  })
+  toast.error(title, { description: result.reason === 'failed' ? undefined : message })
 }
 
 function tellNoRecorder(): void {
@@ -80,7 +84,7 @@ export function useRecordMeeting(organizationId: string) {
           label: 'Record',
           icon: Mic,
           disabled: forbidden,
-          disabledReason: forbidden ? MEETING_REFUSALS.access_removed : undefined,
+          disabledReason: forbidden ? refusalLine('access_removed') : undefined,
           onSelect: () => void start(),
         }
 

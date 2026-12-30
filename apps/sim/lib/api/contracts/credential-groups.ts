@@ -257,7 +257,6 @@ export type CredentialGroupOAuthCallbackQuery = z.output<
 
 export const startSlackCredentialGroupConfigurationBodySchema = z
   .object({
-    slackBotCredentialId: z.string().uuid('Select a custom Slack bot').optional(),
     appId: z
       .string()
       .regex(/^A[A-Z0-9]+$/, 'Enter the Slack App ID')
@@ -268,8 +267,6 @@ export const startSlackCredentialGroupConfigurationBodySchema = z
       .regex(/^T[A-Z0-9]+$/, 'Enter the Slack workspace ID')
       .max(64)
       .optional(),
-    clientId: z.string().trim().min(1, 'Slack Client ID is required').max(256).optional(),
-    clientSecret: z.string().trim().min(1, 'Slack Client Secret is required').max(512).optional(),
     requiredScopes: z.array(z.string().trim().min(1).max(255)).min(1).max(100).optional(),
   })
   .strict()

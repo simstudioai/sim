@@ -38,7 +38,6 @@ export default async function SlackCompletePage({ searchParams }: SlackCompleteP
         state={scalar('state')}
         reason={scalar('reason')}
         credentialGroupId={scalar('credentialGroupId')}
-        slackBotCredentialId={scalar('slackBotCredentialId')}
       />
       <AuthLinkButton
         href={

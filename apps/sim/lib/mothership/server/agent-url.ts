@@ -54,12 +54,10 @@ export function clearSuperUserGate(): void {
 export async function getMothershipBaseURL(
   options: GetMothershipBaseURLOptions = {}
 ): Promise<string> {
-  const defaultUrl = SIM_AGENT_API_URL
-
   const { userId } = options
-  if (!userId) return defaultUrl
+  if (!userId) return SIM_AGENT_API_URL
 
-  if (superUserGate.get(userId) === false) return defaultUrl
+  if (superUserGate.get(userId) === false) return SIM_AGENT_API_URL
 
   const [row] = await db
     .select({
@@ -74,12 +72,12 @@ export async function getMothershipBaseURL(
 
   const effectiveSuperUser = row?.role === 'admin' && (row.superUserModeEnabled ?? false)
   superUserGate.set(userId, effectiveSuperUser)
-  if (!effectiveSuperUser) return defaultUrl
+  if (!effectiveSuperUser) return SIM_AGENT_API_URL
 
   const parsedEnvironment = mothershipEnvironmentSchema.safeParse(row.mothershipEnvironment)
   const environment = parsedEnvironment.success ? parsedEnvironment.data : 'default'
 
-  return getConfiguredEnvironmentUrl(environment) ?? defaultUrl
+  return getConfiguredEnvironmentUrl(environment) ?? SIM_AGENT_API_URL
 }
 
 export function getMothershipSourceEnvHeaders(): Record<string, string> {

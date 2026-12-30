@@ -893,7 +893,7 @@ export function useTriggerSync() {
 }
 
 type ConnectorDocumentListOptions = Partial<
-  Pick<ConnectorDocumentsQuery, 'includeExcluded' | 'failedOnly' | 'filter' | 'search'>
+  Pick<ConnectorDocumentsQuery, 'includeExcluded' | 'failedOnly' | 'filter'>
 >
 
 const connectorDocumentKeys = {
@@ -934,7 +934,6 @@ export function useConnectorDocuments(
     includeExcluded: options?.filter ? undefined : (options?.includeExcluded ?? false),
     failedOnly: options?.filter ? undefined : (options?.failedOnly ?? false),
     filter: options?.filter,
-    search: options?.search?.trim() || undefined,
   }
   const documents = useInfiniteQuery({
     queryKey: connectorDocumentKeys.list(knowledgeBaseId, connectorId, query),

@@ -143,8 +143,8 @@ function SSOFormContent({
   /**
    * Derived during render rather than seeded into state from an effect: the
    * first painted frame otherwise carries the app-entry default, so the
-   * "Sign in with email" and "Sign up" links briefly point at the wrong
-   * destination on any deep link carrying `?callbackUrl=`.
+   * "Sign in with email" link briefly points at the wrong destination on any
+   * deep link carrying `?callbackUrl=`.
    */
   const isCallbackValid = callbackParam !== null && validateCallbackUrl(callbackParam)
   const callbackUrl =

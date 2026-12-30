@@ -117,7 +117,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
       const workspaceId = await lookUpMemberWorkspace(member.userId)
       if (workspaceId) router.push(`/workspace/${workspaceId}`)
       else
-        toast.error("Couldn't open workspace", {
+        toast.error("Couldn't open member workspace", {
           description: `${displayName} has no member workspace`,
         })
     } catch (error) {

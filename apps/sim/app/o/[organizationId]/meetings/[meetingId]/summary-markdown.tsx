@@ -22,8 +22,6 @@ const REHYPE_PLUGINS = [defaultRehypePlugins.sanitize, defaultRehypePlugins.hard
 /** The editor's own document classes, so a summary reads the same in it and out of it. */
 const PROSE_CLASS = 'rich-markdown-static rich-markdown-nodes sim-prose sim-prose-document'
 
-const LINK_CLASS = focusRingOutsetClass
-
 /**
  * The page's title is its only other heading, so a summary's are all one level under it: the
  * level the owner's editor gives them, so a member reads the summary at the same size.
@@ -139,13 +137,13 @@ function SummaryLink({ href, meetingPath, children }: SummaryLinkProps) {
   const line = href ? linkedLine(href, meetingPath) : null
   if (line !== null)
     return (
-      <Link href={`${meetingPath}?line=${line}`} scroll={false} className={LINK_CLASS}>
+      <Link href={`${meetingPath}?line=${line}`} scroll={false} className={focusRingOutsetClass}>
         {children}
       </Link>
     )
   if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return <>{children}</>
   return (
-    <a href={url.href} target='_blank' rel='noopener noreferrer' className={LINK_CLASS}>
+    <a href={url.href} target='_blank' rel='noopener noreferrer' className={focusRingOutsetClass}>
       {children}
     </a>
   )

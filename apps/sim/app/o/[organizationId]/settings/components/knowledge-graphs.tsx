@@ -67,8 +67,8 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
                           label: 'Make active',
                           icon: CircleCheck,
                           primary: true,
-                          disabled: select.isPending || creating,
-                          disabledReason: creating ? 'Finish creating the graph first' : busyReason,
+                          disabled: select.isPending,
+                          disabledReason: busyReason,
                           onSelect: () =>
                             select.mutate(
                               { spaceId: space.id },

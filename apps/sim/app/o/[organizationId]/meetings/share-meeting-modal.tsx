@@ -203,12 +203,13 @@ export function ShareMeetingModal({
       <ShareDialogAddPeople
         type='custom'
         submitOnEnter={false}
-        error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time.`}
+        error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time`}
         hint='The summary may include points from your private notes'
       >
         {() => (
           <ChipCombobox
             aria-label='Add people'
+            placeholder='Select people'
             multiSelect
             searchable
             options={options}

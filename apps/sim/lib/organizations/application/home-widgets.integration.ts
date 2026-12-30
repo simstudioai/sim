@@ -101,7 +101,7 @@ function providerResponse(body: unknown, status = 200) {
     ok: status < 400,
     status,
     statusText: '',
-    headers: new Headers() as never,
+    headers: new providerTransport.SecureFetchHeaders({}),
     body: null,
     text: async () => text,
     json: async () => body,

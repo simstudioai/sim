@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { authClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AuthorizedAppsPage,
@@ -76,9 +77,8 @@ async function fetchPublicClient(
     client_id: clientId,
     fetchOptions: { signal },
   })
-  if (error || !data) {
-    throw new Error(error?.message ?? '')
-  }
+  if (error) throw authClientError(error)
+  if (!data) throw new Error('')
   return { clientId: data.client_id, name: data.client_name ?? null }
 }
 
@@ -101,9 +101,8 @@ export function useOAuthConsent() {
   return useMutation({
     mutationFn: async (accept: boolean): Promise<string> => {
       const { data, error } = await client.oauth2.consent({ accept })
-      if (error || !data?.url) {
-        throw new Error(error?.message ?? '')
-      }
+      if (error) throw authClientError(error)
+      if (!data?.url) throw new Error('')
       return data.url
     },
   })
@@ -114,7 +113,7 @@ export function useOAuthSwitchAccount() {
   return useMutation({
     mutationFn: async (): Promise<void> => {
       const { error } = await client.signOut()
-      if (error) throw new Error(error.message ?? '')
+      if (error) throw authClientError(error)
     },
   })
 }

@@ -43,7 +43,7 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
   const chatsQuery = useOrganizationMothershipChats(organizationId, 'archived')
   const { isLoading, error, isFetching, refetch } = chatsQuery
   const loadBlocked = isBlockingQueryError(chatsQuery)
-  const chats = loadBlocked ? undefined : chatsQuery.data
+  const chats = readableData(chatsQuery)
   /** A restored chat is back in the active list, which says which Home mode opens it. */
   const activeChatsQuery = useOrganizationMothershipChats(organizationId, 'active')
   const activeChats = readableData(activeChatsQuery)

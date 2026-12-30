@@ -129,34 +129,44 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
           <EmptyLine>No matching people</EmptyLine>
         ) : (
           <SettingsList title={canManageBudget ? 'People' : undefined} empty='No people yet'>
-            {members.map((member) =>
-              personRow({
-                member,
-                organizationId,
-                workspaceId,
-                rosterWorkspaces: workspaces,
-                href: routes.member(member.userId),
-                canManage: viewer.isAdmin,
-                isSelf: member.userId === session?.user?.id,
-                onRemove: () =>
+            {members.map((member) => (
+              <PersonRow
+                key={member.memberId}
+                member={member}
+                organizationId={organizationId}
+                workspaceId={workspaceId}
+                rosterWorkspaces={workspaces}
+                href={routes.member(member.userId)}
+                isSelf={member.userId === session?.user?.id}
+                onRemove={() =>
                   setRemoving({
                     userId: member.userId,
                     name: member.name || member.email,
                     workspaceId,
                     workspaceName,
-                  }),
-              })
-            )}
+                  })
+                }
+              />
+            ))}
             {pendingInvitations.map((invitation) => {
               const grant = invitation.workspaces.find((entry) => entry.workspaceId === workspaceId)
-              return invitationRow({
-                organizationId,
-                invitation,
-                grant,
-                actions: grant
-                  ? workspaceInvitationActions.actions(invitation.id, workspaceId, invitation.email)
-                  : organizationInvitationActions.actions(invitation.id, invitation.email),
-              })
+              return (
+                <InvitationRow
+                  key={invitation.id}
+                  organizationId={organizationId}
+                  invitation={invitation}
+                  grant={grant}
+                  actions={
+                    grant
+                      ? workspaceInvitationActions.actions(
+                          invitation.id,
+                          workspaceId,
+                          invitation.email
+                        )
+                      : organizationInvitationActions.actions(invitation.id, invitation.email)
+                  }
+                />
+              )
             })}
           </SettingsList>
         )}
@@ -183,32 +193,29 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   )
 }
 
-interface PersonRowOptions {
+interface PersonRowProps {
   member: RosterMember
   organizationId: string
   workspaceId: string
   rosterWorkspaces: OrganizationRoster['workspaces']
   href: string
-  canManage: boolean
   isSelf: boolean
   onRemove: () => void
 }
 
 /**
  * A person, as on Teammates: their role here inline and Remove in the ⋯, through the same
- * controls and guards as their member page, with the name opening that page. Returns the
- * `ActivityRow` itself so the `SettingsList` renders its rows as a list.
+ * controls and guards as their member page, with the name opening that page.
  */
-function personRow({
+function PersonRow({
   member,
   organizationId,
   workspaceId,
   rosterWorkspaces,
   href,
-  canManage,
   isSelf,
   onRemove,
-}: PersonRowOptions) {
+}: PersonRowProps) {
   const access = rosterMemberWorkspaceAccess(member, rosterWorkspaces).find(
     (entry) => entry.workspaceId === workspaceId
   )
@@ -219,7 +226,6 @@ function personRow({
 
   return (
     <MemberRow
-      key={member.memberId}
       name={member.name}
       email={member.email}
       image={member.image}
@@ -230,30 +236,28 @@ function personRow({
             organizationId={organizationId}
             userId={member.userId}
             access={access}
-            canManage={canManage}
+            canManage
             isSelf={isSelf}
           />
         ) : null
       }
       nameHref={href}
       actions={
-        canManage
-          ? isSelf || !access
-            ? []
-            : [
-                deleteAction(onRemove, {
-                  label: 'Remove',
-                  disabled: removalLock !== null,
-                  disabledReason: removalLock ?? undefined,
-                }),
-              ]
-          : undefined
+        isSelf || !access
+          ? []
+          : [
+              deleteAction(onRemove, {
+                label: 'Remove',
+                disabled: removalLock !== null,
+                disabledReason: removalLock ?? undefined,
+              }),
+            ]
       }
     />
   )
 }
 
-interface InvitationRowOptions {
+interface InvitationRowProps {
   organizationId: string
   invitation: RosterPendingInvitation
   grant: RosterPendingInvitation['workspaces'][number] | undefined
@@ -261,10 +265,9 @@ interface InvitationRowOptions {
 }
 
 /** A pending invitation: its grant here, then withdraw or revoke and resend. */
-function invitationRow({ organizationId, invitation, grant, actions }: InvitationRowOptions) {
+function InvitationRow({ organizationId, invitation, grant, actions }: InvitationRowProps) {
   return (
     <MemberRow
-      key={invitation.id}
       name={invitation.inviteeName}
       email={invitation.email}
       image={invitation.inviteeImage}

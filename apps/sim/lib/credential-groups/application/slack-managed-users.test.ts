@@ -11,14 +11,6 @@ import {
   organizationAuthorizationMock,
   organizationAuthorizationMockFns,
 } from '@sim/testing/mocks/organization-authorization.mock'
-import {
-  workspaceAuthorizationMock,
-  workspaceAuthorizationMockFns,
-} from '@sim/testing/mocks/workspace-authorization.mock'
-import {
-  workspaceContextMock,
-  workspaceContextMockFns,
-} from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
@@ -32,8 +24,6 @@ vi.mock('@/lib/credential-groups/organization-setup', () => credentialGroupsOrga
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
 vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
-vi.mock('@/lib/core/application/workspace-authorization', () => workspaceAuthorizationMock)
-vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/credential-groups/scoped-availability', () => credentialGroupsAvailabilityMock)
 vi.mock('@/lib/credential-groups/slack-managed-users', () => ({
   createSlackManagedUsersAttempt: hoisted.create,
@@ -50,12 +40,10 @@ import {
 
 const mocks = {
   ...hoisted,
-  workspaceAccess: workspaceAuthorizationMockFns.mockAuthorizeWorkspaceOperation,
   available: credentialGroupsAvailabilityMockFns.mockIsScopedCredentialGroupsAvailable,
 }
 
 const organizationAccess = organizationAuthorizationMockFns.mockRequireOrganizationMembership
-const workspaceContext = workspaceContextMockFns.mockLoadActiveWorkspaceApplicationContext
 const principal = createSessionPrincipal()
 const group = { id: 'group-1', workspaceId: null, organizationId: 'organization-1' }
 const attempt = {
@@ -63,8 +51,6 @@ const attempt = {
   userId: 'user-1',
   credentialGroupId: 'group-1',
   credentialGroupUpdatedAt: 1,
-  slackBotCredentialId: 'bot-1',
-  slackBotCredentialUpdatedAt: 2,
   expectedAppId: 'app-1',
   expectedTeamId: 'team-1',
   clientId: 'client-1',
@@ -83,31 +69,22 @@ beforeEach(() => {
     userId: 'user-1',
     role: 'admin',
   })
-  mocks.workspaceAccess.mockResolvedValue(undefined)
-  workspaceContext.mockResolvedValue({ workspaceId: 'workspace-1' })
   mocks.create.mockResolvedValue({ state: 'state-1', authorizationUrl: 'https://slack.com/oauth' })
   mocks.load.mockResolvedValue(attempt)
   mocks.consume.mockResolvedValue(attempt)
   mocks.exchange.mockResolvedValue({
     credentialGroupId: 'group-1',
     credentialGroupName: 'Connected accounts',
-    slackBotCredentialId: 'bot-1',
     appId: 'app-1',
     teamId: 'team-1',
     requiredScopes: ['search:read'],
   })
 })
 
-const start = (owner = { organizationId: 'organization-1' }) =>
+const start = () =>
   startSlackCredentialGroupConfiguration.execute({
     principal,
-    input: {
-      ...owner,
-      credentialGroupId: 'group-1',
-      slackBotCredentialId: 'bot-1',
-      clientId: 'client-1',
-      clientSecret: 'test-secret',
-    },
+    input: { organizationId: 'organization-1', credentialGroupId: 'group-1' },
   })
 const finish = () =>
   completeSlackCredentialGroupConfiguration.execute({
@@ -127,8 +104,6 @@ describe('scoped Slack setup', () => {
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'organization-1', userId: 'user-1' })
     )
-    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('workspaceId')
-    expect(mocks.workspaceAccess).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -158,7 +133,6 @@ describe('scoped Slack setup', () => {
   it.each([
     { organizationId: 'another-org' },
     { credentialGroupUpdatedAt: 9 },
-    { slackBotCredentialUpdatedAt: 9 },
     { expectedAppId: 'another-app' },
   ])('rejects changed one-time state before provider exchange', async (change) => {
     queueTableRows(credentialGroup, [group])
