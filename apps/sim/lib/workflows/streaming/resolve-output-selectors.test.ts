@@ -179,4 +179,21 @@ describe('resolveOutputSelectors for an anonymous caller', () => {
       resolveOutputSelectors({ ...endsInLoop, selectedOutputs: ['fetch.data'] })
     ).toThrow(refusal('fetch.data'))
   })
+
+  it.each([
+    ['is missing', LOOP_ID],
+    ['is not a loop or parallel', FETCH_ID],
+  ])('refuses a block that leads into one whose container %s', (_case, parentId) => {
+    const invalidContainer = {
+      currentBlocks: {
+        [FETCH_ID]: fetchBlock,
+        [ANSWER_ID]: { ...answerBlock, data: { parentId } },
+      },
+      publicAccess: linear.publicAccess,
+    }
+
+    expect(() =>
+      resolveOutputSelectors({ ...invalidContainer, selectedOutputs: ['fetch.data'] })
+    ).toThrow(refusal('fetch.data'))
+  })
 })
