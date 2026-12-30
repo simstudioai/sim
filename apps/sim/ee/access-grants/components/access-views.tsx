@@ -31,7 +31,7 @@ import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-g
 import { GrantRows } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import { formatPeople, formatPlaces } from '@/ee/access-grants/lib/counts'
-import { describeGrantItem } from '@/ee/access-grants/lib/items'
+import { describeGrantItem, NO_AUTOMATED_RUNS_NOTE } from '@/ee/access-grants/lib/items'
 import { describeSetting } from '@/ee/access-grants/lib/settings'
 import {
   useAccessGrants,
@@ -199,17 +199,24 @@ export function MemberAccess({
                       navigable
                     />
                     <div className='flex flex-col gap-y-0.5 pl-4'>
-                      {grant.items.map((item) => (
-                        <div key={item.key} className='flex min-h-7 items-center gap-2.5 px-2'>
-                          <OverflowText
-                            label={describeGrantItem(item.key, catalog).label}
-                            className='flex-1 text-sm text-[var(--text-body)]'
-                          />
-                          <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-                            {OUTCOME_LABELS[item.outcome]}
-                          </span>
-                        </div>
-                      ))}
+                      {grant.items.map((item) => {
+                        const description = describeGrantItem(item.key, catalog)
+                        return (
+                          <div key={item.key} className='flex min-h-7 items-center gap-2.5 px-2'>
+                            <OverflowText
+                              label={description.label}
+                              className='flex-1 text-sm text-[var(--text-body)]'
+                            />
+                            <span className='shrink-0 text-caption text-[var(--text-muted)]'>
+                              {item.outcome === 'lifted' &&
+                              grant.audience === 'people' &&
+                              description.automatedRunsOnly
+                                ? NO_AUTOMATED_RUNS_NOTE
+                                : OUTCOME_LABELS[item.outcome]}
+                            </span>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 ))}
@@ -311,7 +318,7 @@ export function ItemHolders({
   const holders = useAccessItemHolders(organizationId, item, workspaceId, LISTED_PEOPLE + 1)
   const workspace = useOrganizationWorkspace(organizationId, workspaceId)
   const { catalog, blacklistedProviders } = useAccessItemCatalog()
-  const label = describeGrantItem(item, catalog).label
+  const { label, automatedRunsOnly } = describeGrantItem(item, catalog)
   const data = holders.data
 
   return (
@@ -397,6 +404,11 @@ export function ItemHolders({
                         navigable
                       />
                       <div className='flex flex-col gap-y-0.5 pl-4'>
+                        {automatedRunsOnly && grant.audience === 'people' && (
+                          <p className='px-2 text-caption text-[var(--text-muted)]'>
+                            {NO_AUTOMATED_RUNS_NOTE}
+                          </p>
+                        )}
                         {grant.directoryGroup && (
                           <HolderRow
                             name={grant.directoryGroup.displayName}

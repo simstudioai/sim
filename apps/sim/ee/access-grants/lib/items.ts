@@ -50,6 +50,9 @@ export function describeGrantItem(
   }
 }
 
+/** What a people grant that still holds an item meant for automated runs says about it. */
+export const NO_AUTOMATED_RUNS_NOTE = 'Has no effect on automated runs'
+
 /** The config governing each workspace, as resolution picks it; null where no group does. */
 export function governingConfigs(
   groups: readonly PermissionGroup[],

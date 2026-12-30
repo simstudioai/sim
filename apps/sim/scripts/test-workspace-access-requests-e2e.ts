@@ -273,6 +273,26 @@ async function run() {
       await capture(pages.antti, '0-builder-locked')
     })
 
+    await check(
+      'an administrator sees that grant does nothing for the runs',
+      pages.admin,
+      async () => {
+        const grants = `/o/${organizationId}/settings/grants?access-workspace=${workspaceId}`
+        const item = encodeURIComponent(getAccessRequestTargetKey(SCHEDULE))
+        for (const [view, name] of [
+          [`access-user=${antti.userId}`, 'check-access'],
+          [`access-item=${item}`, 'who-has-this'],
+        ]) {
+          await go(pages.admin, `${grants}&${view}`)
+          await expect(pages.admin.getByText('Schedule for Antti').first()).toBeVisible()
+          await capture(pages.admin, `0-${name}`)
+          await expect(
+            pages.admin.getByText('Has no effect on automated runs', { exact: true })
+          ).toBeVisible({ timeout: 10_000 })
+        }
+      }
+    )
+
     await check('a member asks for Schedule, only for the workspace', pages.antti, async () => {
       const dialog = await openRequest(pages.antti, 'Schedule')
       await expect(

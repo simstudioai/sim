@@ -60,6 +60,7 @@ import {
   describeGrantItem,
   governingConfigs,
   itemStateAcross,
+  NO_AUTOMATED_RUNS_NOTE,
   planGrantItems,
 } from '@/ee/access-grants/lib/items'
 import { SettingRow } from '@/ee/components/setting-row'
@@ -316,7 +317,7 @@ function GrantForm({
   const blockedReason = (key: string) => misplacedReason(key) ?? STATE_NOTES[stateOf(key)]
   const itemNote = (key: string) =>
     blockedReason(key) ??
-    (!forWorkspaces && describe(key).automatedRunsOnly ? 'Has no effect on automated runs' : null)
+    (!forWorkspaces && describe(key).automatedRunsOnly ? NO_AUTOMATED_RUNS_NOTE : null)
   const changed = {
     audience: draft.audience !== baseline.audience,
     name: name !== baseline.name.trim(),
