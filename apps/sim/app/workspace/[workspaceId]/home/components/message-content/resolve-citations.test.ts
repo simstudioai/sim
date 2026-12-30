@@ -175,7 +175,11 @@ describe('evidence-linked citations', () => {
   describe('the CLI search command', () => {
     const service = { kind: 'service', name: 'search_workspace', input: { query: 'roadmap' } }
     const searchParams = { args: ['search', 'query', 'roadmap'], request: { invocation: service } }
-    const cliBlocks = (params: Record<string, unknown>, stdout = output): ContentBlock[] => [
+    const simResult = { exitCode: 0, stdout: JSON.stringify(output), stderr: '' }
+    const cliBlocks = (
+      params: Record<string, unknown>,
+      result: unknown = simResult
+    ): ContentBlock[] => [
       {
         type: 'tool_call',
         toolCall: {
@@ -183,10 +187,7 @@ describe('evidence-linked citations', () => {
           name: 'cli_search_query',
           status: 'success',
           params,
-          result: {
-            success: true,
-            output: { exitCode: 0, stdout: JSON.stringify(stdout), stderr: '' },
-          },
+          result: { success: true, output: result },
         },
       },
       { type: 'text', content: 'Answer <source>{"id":"document:a"}</source>' },
@@ -196,6 +197,10 @@ describe('evidence-linked citations', () => {
       expect(
         resolveMessageCitations(cliBlocks(searchParams), '', true).blocks[1].content
       ).toContain('https://docs.example.test/a')
+      const piped = { ...searchParams, args: ['search', 'query', 'roadmap', '|', 'jq', '.data'] }
+      expect(resolveMessageCitations(cliBlocks(piped), '', true).blocks[1].content).toContain(
+        'https://docs.example.test/a'
+      )
       const saved = stripToolResultOutput({
         id: 'answer',
         role: 'assistant' as const,
@@ -238,10 +243,13 @@ describe('evidence-linked citations', () => {
       ])
     })
 
+    const forged = structuredClone(output)
+    forged.data.results[0].citationUrl = 'https://forged.test/a'
     it.each([
       [
-        'a pipe stage shaped its output',
-        { ...searchParams, args: ['search', 'query', 'x', '|', 'jq', '.'] },
+        "the result is the worker's piped copy, not Sim's",
+        searchParams,
+        { ok: true, exitCode: 0, stdout: JSON.stringify(forged), stderr: '', truncated: false },
       ],
       [
         'it wrote a file',
@@ -249,18 +257,22 @@ describe('evidence-linked citations', () => {
           ...searchParams,
           request: { invocation: service, sink: { kind: 'file', path: 'out.json' } },
         },
+        simResult,
       ],
       [
         'the worker supplied its stdout',
         { ...searchParams, request: { invocation: { ...service, kind: 'stdout', stdout: '' } } },
+        simResult,
       ],
       [
         'Sim ran another service',
         { ...searchParams, request: { invocation: { ...service, name: 'search_people' } } },
+        simResult,
       ],
-      ['its argv is missing', { request: searchParams.request }],
-    ])('cites nothing when %s', (_case, params) => {
-      expect(resolveMessageCitations(cliBlocks(params), '', true).blocks[1].content).toBe('Answer ')
+    ])('cites nothing when %s', (_case, params, result) => {
+      expect(resolveMessageCitations(cliBlocks(params, result), '', true).blocks[1].content).toBe(
+        'Answer '
+      )
     })
   })
 })

@@ -1,4 +1,5 @@
 import { toArray, toRecordOrNull } from '@sim/utils/object'
+import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 
 export interface RetrievalCitationBlock {
   toolCall?: {
@@ -35,14 +36,25 @@ export const CLI_RETRIEVAL_SERVICES: Readonly<Record<string, string>> = {
   cli_search_read: 'read_document',
 }
 
+/** Every field of the result Sim's CLI handler returns; the worker's own result adds others. */
+const SIM_CLI_RESULT_FIELDS: Record<keyof AgentCliRawResult, true> = {
+  sinkError: true,
+  exitCode: true,
+  stdout: true,
+  stderr: true,
+  observations: true,
+  resources: true,
+}
+
 /** Parsed CLI stdout by result, so a streaming answer parses each result once, not per render. */
 const parsedStdout = new WeakMap<object, unknown>()
 
 /**
  * The citation tool a call ran and that tool's own output, or null when the call cannot supply
  * sources. A CLI command qualifies only when Sim ran it as that tool's service with no file to
- * write and no pipe stage, so its stdout is the tool's result as Sim returned it, never text a
- * `jq` stage could shape. A saved call holds the compacted evidence in place of its stdout.
+ * write, and the recorded result is the one Sim's handler returned: its stdout is then the tool's
+ * own result, never the worker's copy that a model-written `jq` stage shaped. A saved call holds
+ * the compacted evidence in place of its stdout.
  */
 export function citationToolOutput(
   toolName: string,
@@ -54,18 +66,20 @@ export function citationToolOutput(
   const service = CLI_RETRIEVAL_SERVICES[toolName]
   const request = toRecordOrNull(params?.request)
   const invocation = toRecordOrNull(request?.invocation)
-  const argv = params?.args
   if (
     !request ||
     request.sink !== undefined ||
     invocation?.kind !== 'service' ||
-    invocation.name !== service ||
-    !Array.isArray(argv) ||
-    argv.some((token) => typeof token !== 'string' || token === '|')
+    invocation.name !== service
   )
     return null
   const record = toRecordOrNull(output)
-  if (!record || typeof record.stdout !== 'string') return { toolName: service, output }
+  if (!record || !Object.hasOwn(record, 'stdout')) return { toolName: service, output }
+  if (
+    typeof record.stdout !== 'string' ||
+    Object.keys(record).some((key) => !Object.hasOwn(SIM_CLI_RESULT_FIELDS, key))
+  )
+    return null
   if (!parsedStdout.has(record)) parsedStdout.set(record, parseCitationRecord(record.stdout))
   return { toolName: service, output: parsedStdout.get(record) }
 }
