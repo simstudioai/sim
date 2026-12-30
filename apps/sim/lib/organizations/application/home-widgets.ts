@@ -184,12 +184,6 @@ async function readViewerAccounts<T>(
     .sort((left, right) => compareStrings(left.credentialId, right.credentialId))
   if (candidates.length === 0) return { accounts: [], rows: [] }
   const ownedIds = new Set(owned.map((credential) => credential.id))
-  const readable = new Map(
-    [...new Set(candidates.map((candidate) => candidate.providerId))].map((providerId) => [
-      providerId,
-      isProviderContentReadable(providerId),
-    ])
-  )
 
   /** Why an account may not be read, or `null` when it may: the one per-account gate. */
   const refusal = ({
@@ -198,7 +192,7 @@ async function readViewerAccounts<T>(
     status,
     credentialId,
   }: (typeof candidates)[number]): HomeWidgetAccount['state'] | null => {
-    if (!offered || readable.get(providerId) !== true) return 'not_offered'
+    if (!offered || !isProviderContentReadable(providerId)) return 'not_offered'
     if (status === 'needs_reauth') return 'needs_reauth'
     if (!ownedIds.has(credentialId)) return 'not_offered'
     return null

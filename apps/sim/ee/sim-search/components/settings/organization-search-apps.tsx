@@ -101,7 +101,9 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
                       subject={app.label}
                       actions={[deleteAction(() => setPending(app), { label: 'Revoke' })]}
                     />
-                  ) : undefined
+                  ) : (
+                    <span aria-hidden className='w-6 shrink-0' />
+                  )
                 }
               />
             ))}

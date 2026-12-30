@@ -143,7 +143,6 @@ export function useKnowledgeBaseDocuments(
     }
   )
 
-  const blocked = isBlockingQueryError(query)
   const data = readableData(query)
   const documents = data?.documents ?? EMPTY_DOCUMENTS
   const pagination = data?.pagination ?? {
@@ -181,7 +180,6 @@ export function useKnowledgeBaseDocuments(
     isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
     error: query.error,
-    isBlocked: blocked,
     refreshDocuments,
     updateDocument,
   }
@@ -193,18 +191,15 @@ export function useKnowledgeBaseDocuments(
  */
 export function useKnowledgeBasesList(workspaceId?: string, options?: { includeCounts?: boolean }) {
   const query = useKnowledgeBasesQuery(workspaceId, options)
-  const blocked = isBlockingQueryError(query)
 
   return {
     knowledgeBases: readableData(query) ?? [],
-    isBlocked: blocked,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
     error: query.error
       ? getUserFacingErrorMessage(query.error, "Couldn't load knowledge bases")
       : null,
-    refetch: query.refetch,
   }
 }
 

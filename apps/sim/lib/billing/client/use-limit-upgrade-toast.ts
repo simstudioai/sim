@@ -7,7 +7,8 @@ import { buildUpgradeHref, type UpgradeReason } from '@/lib/billing/upgrade-reas
 
 /**
  * Returns a callback that surfaces a usage-limit error as an actionable toast (a fixed
- * `Couldn't X` title, the limit message as its description) with an "Upgrade" button deep-linking to the reason-tagged upgrade page.
+ * `Couldn't X` title, the limit message as its description) with an "Upgrade" button
+ * deep-linking to the reason-tagged upgrade page.
  *
  * The toast persists until dismissed (emcn keeps actionable toasts open), so the
  * user always has the upgrade path within reach when they hit a limit.

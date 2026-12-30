@@ -407,9 +407,9 @@ export function SlackManagedUsersModal({
                 <p className='text-sm text-[var(--text-muted)]'>
                   {sharedAppInstalled
                     ? sharedAppNeedsUpdate
-                      ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
-                      : 'The Sim Search installation needs attention. Manage the app to finish setup.'
-                    : 'Verify member permissions. Members must reconnect if the app or permissions change.'}
+                      ? 'Verify member permissions. Members must reconnect if the app or permissions change'
+                      : 'The Sim Search installation needs attention. Manage the app to finish setup'
+                    : 'Verify member permissions. Members must reconnect if the app or permissions change'}
                 </p>
                 {selectedApp && (
                   <Chip onClick={() => setAppSetupOpen(true)} disabled={pending}>

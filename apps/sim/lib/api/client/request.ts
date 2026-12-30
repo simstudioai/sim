@@ -142,10 +142,6 @@ async function readResponseBody(response: Response): Promise<{ parsed: unknown; 
   }
 }
 
-function messageFromErrorBody(body: unknown, fallback: string): string {
-  return readErrorBodyMessage(body) ?? fallback
-}
-
 function codeFromErrorBody(body: unknown): string | undefined {
   if (body && typeof body === 'object') {
     const record = body as Record<string, unknown>
@@ -214,7 +210,7 @@ async function parseJsonResponse<C extends AnyApiRouteContract>(
   if (!response.ok) {
     throw new ApiClientError({
       status: response.status,
-      message: messageFromErrorBody(parsed, `Request failed with ${response.status}`),
+      message: readErrorBodyMessage(parsed) ?? `Request failed with ${response.status}`,
       body: parsed,
       rawBody: raw,
       code: codeFromErrorBody(parsed),
@@ -292,7 +288,7 @@ export async function requestRaw<C extends AnyApiRouteContract>(
     const { parsed, raw } = await readResponseBody(response)
     throw new ApiClientError({
       status: response.status,
-      message: messageFromErrorBody(parsed, `Request failed with ${response.status}`),
+      message: readErrorBodyMessage(parsed) ?? `Request failed with ${response.status}`,
       body: parsed,
       rawBody: raw,
     })

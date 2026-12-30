@@ -8,7 +8,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError, isNotFoundRead } from '@/lib/api/client/errors'
+import { isBlockingQueryError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import {
   MAX_RETIRED_ITEMS_PER_MOVE,
   MOVABLE_RETIRED_ITEM_KINDS,
@@ -121,11 +121,8 @@ export function RetiredWorkspaceReport({
 }: RetiredWorkspaceReportProps) {
   const report = useRetiredWorkspaceReport(organizationId, workspaceId)
   const items = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
-  const { error, hasNextPage, isFetchingNextPage, isFetchNextPageError, isPending, fetchNextPage } =
-    items
   const itemsBlocked = isBlockingQueryError(items)
-  const data = itemsBlocked ? undefined : items.data
-  const rows = data?.pages.flatMap((page) => page.items) ?? []
+  const rows = readableData(items)?.pages.flatMap((page) => page.items) ?? []
   const [action, setAction] = useState<'move' | 'transfer' | 'delete' | null>(null)
   /** Kept across kinds, so items that need each other can move together. */
   const [selected, setSelected] = useState<SelectedItem[]>([])
@@ -133,7 +130,7 @@ export function RetiredWorkspaceReport({
 
   const notFound = isNotFoundRead(report)
   const reportBlocked = isBlockingQueryError(report)
-  const reportData = reportBlocked ? undefined : report.data
+  const reportData = readableData(report)
   const workspace = reportData?.workspace
   /** The workspace while it can still be transferred or deleted; another admin may have done it. */
   const actionable = workspace?.deletedAt ? undefined : workspace
@@ -220,9 +217,9 @@ export function RetiredWorkspaceReport({
           <>
             {itemsBlocked ? (
               <QueryLoadError query={items} fallback="Couldn't load items" />
-            ) : isPending ? null : (
+            ) : items.isPending ? null : (
               <>
-                {error && !isFetchNextPageError && (
+                {items.error && !items.isFetchNextPageError && (
                   <QueryLoadError query={items} fallback="Couldn't refresh items" />
                 )}
                 <SettingsList empty={`No ${KIND_LABELS[kind].toLowerCase()}`}>
@@ -266,14 +263,7 @@ export function RetiredWorkspaceReport({
                     />
                   ))}
                 </SettingsList>
-                <SettingsListPagination
-                  hasNextPage={hasNextPage}
-                  isFetchingNextPage={isFetchingNextPage}
-                  isFetchNextPageError={isFetchNextPageError}
-                  error={error}
-                  fetchNextPage={fetchNextPage}
-                  fallback="Couldn't load more items"
-                />
+                <SettingsListPagination {...items} fallback="Couldn't load more items" />
               </>
             )}
           </>

@@ -156,7 +156,7 @@ export function OrganizationAccountPeople({
           icon: Plus,
           variant: 'primary',
           disabled: pending,
-          disabledReason: pending ? 'Another change is saving' : undefined,
+          disabledReason: pending ? 'Wait for the current change to finish' : undefined,
           onSelect: () => setInviteOpen(true),
         },
       ]}

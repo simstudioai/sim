@@ -1,12 +1,5 @@
 /**
- * Compact date labels for dense table rows (`Jul 31`, `Jul 31 14:22`).
- *
- * Lives in `lib/` rather than beside the logs table because three unrelated
- * features render it — logs, credit usage, and audit logs — and the previous
- * home (`app/workspace/[workspaceId]/logs/utils.tsx`) also exports registry-backed
- * badge components. Importing a date formatter from there pulled
- * `@/blocks/registry` → all 282 block configs → the tool registry into every
- * consumer's bundle.
+ * Date and time labels for UI: days, times and ranges, in the viewer's zone or a given IANA zone.
  */
 
 import { formatDay } from '@sim/utils/formatting'

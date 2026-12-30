@@ -241,7 +241,7 @@ export function OrganizationAccountProviders({
           const rowActions: RowAction[] = [
             deleteAction(() => setRemoving(choice), {
               label: 'Remove',
-              ...disabledBy(pending ? 'Another change is saving' : undefined),
+              ...disabledBy(busyReason),
             }),
             ...(copyLink ? [copyLinkAction(copyLink)] : []),
           ]

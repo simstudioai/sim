@@ -17,13 +17,12 @@ function closePopup(params: {
   message: string
   state?: string
   credentialGroupId?: string
-  slackBotCredentialId?: string
   reason: string
 }): NextResponse {
   const url = new URL('/credential-groups/slack-complete', getBaseUrl())
   url.searchParams.set('mode', 'managed')
   url.searchParams.set('ok', String(params.ok))
-  for (const key of ['state', 'credentialGroupId', 'slackBotCredentialId', 'reason'] as const) {
+  for (const key of ['state', 'credentialGroupId', 'reason'] as const) {
     const value = params[key]
     if (value) url.searchParams.set(key, value)
   }
@@ -70,7 +69,6 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           message: 'Slack is ready for this Credential Group. You can close this window.',
           state,
           credentialGroupId: result.result.credentialGroupId,
-          slackBotCredentialId: result.result.slackBotCredentialId,
           reason: result.reason,
         })
       : closePopup({

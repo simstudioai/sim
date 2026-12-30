@@ -2,6 +2,11 @@ import { z } from 'zod'
 import { booleanQueryFlagSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
+  V2_LOG_FOLDER_PATHS_MAX,
+  V2_LOG_TRIGGERS_MAX,
+  V2_LOG_WORKFLOW_IDS_MAX,
+} from '@/lib/api/contracts/v2/logs'
+import {
   V2_FALSE_VALUES,
   V2_FOLDER_FILTER_MISS,
   V2_TRUE_VALUES,
@@ -174,11 +179,6 @@ export const v2LogStatsSchema = z
 
 export type V2LogStats = z.output<typeof v2LogStatsSchema>
 
-import {
-  V2_LOG_FOLDER_PATHS_MAX,
-  V2_LOG_TRIGGERS_MAX,
-  V2_LOG_WORKFLOW_IDS_MAX,
-} from '@/lib/api/contracts/v2/logs'
 export const v2LogStatsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose execution statistics to summarize.'),

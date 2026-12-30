@@ -276,7 +276,7 @@ interface AccountWidgetFrameProps {
   noun: string
   connection: AccountWidgetConnection
   read: AccountWidgetRead
-  /** Controls shown once a read worked, before the header's menu (a calendar's day paging). */
+  /** Controls shown once a read worked or failed, before the `⋯` (a calendar's day paging). */
   toolbar?: ReactNode
   /** Extra items in the header's `⋯` once a read worked (Change calendar). */
   menuItems?: ReactNode
@@ -347,7 +347,7 @@ export function AccountWidgetFrame({
       {lapsed.map((account) => (
         <ReconnectChip key={account.credentialId} account={account} named={lapsed.length > 1} />
       ))}
-      {ready && toolbar}
+      {(ready || state === 'unavailable') && toolbar}
       {menu}
     </div>
   )
