@@ -1,10 +1,9 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow, CheckboxRow, OverflowText, SearchField } from '@sim/emcn'
+import { ActivityRow, CheckboxRow, Chip, OverflowText, SearchField } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { SettingsList } from '@/components/settings/settings-list'
-import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 
 /** A company can have thousands, and a window that draws them all is slow to type in. */
 const SHOWN_AT_ONCE = 200
@@ -130,14 +129,11 @@ export function LinkTable({ rows, onTick, endLabel, isReadOnly = false }: LinkTa
           )
         )}
       </SettingsList>
-      <SettingsListPagination
-        hasNextPage={found.length > shown}
-        isFetchingNextPage={false}
-        isFetchNextPageError={false}
-        error={null}
-        fetchNextPage={async () => setShown(shown + SHOWN_AT_ONCE)}
-        fallback="Couldn't show more links"
-      />
+      {found.length > shown && (
+        <Chip className='self-start' onClick={() => setShown(shown + SHOWN_AT_ONCE)}>
+          Show {formatCount(Math.min(SHOWN_AT_ONCE, found.length - shown))} more
+        </Chip>
+      )}
     </>
   )
 }

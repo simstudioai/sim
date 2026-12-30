@@ -1035,7 +1035,7 @@ describe('the summary of a meeting that stopped', () => {
     expect(titles()).toEqual([])
     fake.summaries.set('meeting-1', { title: 'Meeting on Jan 1', status: 'failed' })
     await later(60_000)
-    expect(titles()).toEqual(["The meeting summary couldn't be written"])
+    expect(titles()).toEqual(["Couldn't write meeting summary"])
   })
 
   it('is not waited for without end', async () => {

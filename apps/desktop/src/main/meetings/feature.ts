@@ -169,8 +169,7 @@ export function createMeetings(deps: MeetingsDeps) {
   const summaries = new SummaryWatch({
     read: (meeting) => service.readSummaryState(meeting),
     onWritten: (meeting, title) => notifySummary(meeting, 'Your meeting summary is ready', title),
-    onFailed: (meeting, title) =>
-      notifySummary(meeting, "The meeting summary couldn't be written", title),
+    onFailed: (meeting, title) => notifySummary(meeting, "Couldn't write meeting summary", title),
   })
 
   const calls = new CallWatcher({

@@ -67,7 +67,6 @@ import {
   isDependentConfigurationActionable,
 } from '@/ee/workspace-forking/components/fork-sync/dependent-value'
 import {
-  ARCHIVED_PREVIEW_LIMIT,
   type ForkKindSummary,
   type ForkMappingGroup,
   type ForkSyncController,
@@ -973,20 +972,17 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 {controller.targetWorkspaceName}
               </div>
             ) : null}
-            {controller.triggerUrlChanges.slice(0, ARCHIVED_PREVIEW_LIMIT).map((change) => (
+            {controller.triggerUrlChanges.map((change) => (
               <div key={`${change.workflowName}:${change.path}`} className='min-w-0'>
                 <span className='text-[var(--text-primary)]'>
-                  A webhook URL in {change.workflowName}
+                  Webhook URL in {change.workflowName}
                 </span>{' '}
-                stops working, and so does anything calling it
+                stops working for every caller
                 <span className='block truncate font-mono text-caption'>
                   {buildWebhookTriggerUrl(change.path)}
                 </span>
               </div>
             ))}
-            {controller.triggerUrlChanges.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div>and {controller.triggerUrlChanges.length - ARCHIVED_PREVIEW_LIMIT} more</div>
-            ) : null}
           </div>
         </SettingsSection>
       ) : null}

@@ -192,8 +192,8 @@ export const importPeopleContract = defineRouteContract({
           /** Each row's cells in header order; a short row leaves its trailing cells blank. */
           rows: z
             .array(z.array(z.string().max(1000)).max(PEOPLE_IMPORT_MAX_COLUMNS))
-            .min(1, 'The file has no rows')
-            .max(PEOPLE_IMPORT_MAX_ROWS, `Import at most ${PEOPLE_IMPORT_MAX_ROWS} rows at a time`),
+            .min(1, 'File has no rows')
+            .max(PEOPLE_IMPORT_MAX_ROWS, `Max ${PEOPLE_IMPORT_MAX_ROWS} rows per import`),
           /** `false` previews the import without changing anything. */
           apply: z.boolean(),
         })
