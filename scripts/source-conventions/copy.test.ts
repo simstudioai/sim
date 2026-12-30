@@ -717,6 +717,19 @@ describe('ui-copy gate', () => {
       lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', source, 'ui-copy')
     ).toEqual([1])
   })
+
+  it('opens on a JSX apostrophe written as an HTML entity, alone in its source', () => {
+    for (const source of [
+      'const a = <p>Couldn&apos;t load the changelog</p>',
+      'const a = <p>Couldn&#39;t load the changelog</p>',
+      'const a = <Hint title="Couldn&#039;t load your runs" />',
+      'const a = <p>Couldn&#x27;t load this run</p>',
+    ]) {
+      expect(
+        lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', source, 'ui-copy')
+      ).toEqual([1])
+    }
+  })
 })
 
 describe('hand-rolled-state loading and destructured reads', () => {
@@ -747,5 +760,26 @@ describe('hand-rolled-state loading and destructured reads', () => {
     const own =
       "export const L = () => <span role='status'><Spinner /><span className='sr-only'>x</span></span>"
     expect(hits('apps/sim/components/ui/loading-status.tsx', own, 'hand-rolled-state')).toEqual([])
+  })
+  it('flags fields destructured from a variable that holds the query hook', () => {
+    const source = [
+      'const q = useThing(id)',
+      'const { refetch, isFetching } = q',
+      'const c = <ResourceLoadError message={m} isRetrying={isFetching} onRetry={() => void refetch()} />',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'hand-rolled-state')).toEqual([3])
+  })
+
+  it('leaves fields of two query variables, or of a variable not bound to a call, alone', () => {
+    const source = [
+      'const one = useOne(id)',
+      'const two = useTwo(id)',
+      'const { refetch } = one',
+      'const { isFetching } = two',
+      'const a = <ResourceLoadError message={m} isRetrying={isFetching} onRetry={refetch} />',
+      'const { refetch: r, isFetching: f } = props.query',
+      'const b = <ResourceLoadError message={m} isRetrying={f} onRetry={r} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hand-rolled-state')).toEqual([])
   })
 })

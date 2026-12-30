@@ -35,7 +35,7 @@ feature/
 
 ### Route boundaries
 
-A route that renders under `workspace/[workspaceId]/` or `o/[organizationId]/` has its own `error.tsx` (or one in an ancestor below that root): `ErrorState` from `@/app/workspace/[workspaceId]/components/error`, titled `Couldn't load <lowercase noun>`. Only the root says `Something went wrong`. A record route's error (`files/[fileId]`) adds a Back `ChipLink` with `leftIcon={ArrowLeft}` to its list. A `loading.tsx` never returns `null` (a slow load would paint a blank page), and a loader's `searchPlaceholder`/`placeholder` is a constant imported from the page's module. `check:route-boundaries` enforces these; the routes that catch their own errors (the workflow editor) are listed in its script with the reason.
+A route that renders under `workspace/[workspaceId]/` or `o/[organizationId]/` has its own `error.tsx` (or one in an ancestor below that root): `ErrorState` from `@/app/workspace/[workspaceId]/components/error`, titled `Couldn't load <lowercase noun>`. Only the root says `Something went wrong`. A record route's error (`files/[fileId]`) adds a Back `ChipLink` with `leftIcon={ArrowLeft}` to its list. A `loading.tsx` never returns `null` (a slow load would paint a blank page), and a loader's `searchPlaceholder`/`placeholder` is a constant imported from the page's module. A loader that paints a Back (`backHref`, or a Back `ChipLink`) has its own `error.tsx` with the same Back `ChipLink`, so a failure keeps the way back the loader showed. `check:route-boundaries` enforces these; the routes that catch their own errors (the workflow editor) are listed in its script with the reason.
 
 ## Enterprise features (`ee/`)
 

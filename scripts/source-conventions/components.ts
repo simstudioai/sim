@@ -56,7 +56,9 @@
  *   menu action object (`label` + `icon` beside `onSelect`, `href` or `children`) or an element
  *   whose own text is the label and whose `icon`/`leftIcon` prop or one emcn icon child is the mark.
  *   A place's name ({@link NAME_ICONS}: `Files`, `Tables`, …) is held to its sidebar mark on any
- *   object pairing the label with an icon, command or not. Icon-only controls are not read.
+ *   object pairing the label with an icon, command or not. Icon-only controls are not read. An
+ *   emcn `Chip`, `ChipLink` or `Button` labelled `Try again`/`Retry` with no icon prop, icon child
+ *   or spread is flagged too: a retry control leads with `RefreshCw`.
  * - `labelled-button` (`sim-styling.md` "The sanctioned forms"): an emcn `Button` outside the
  *   workflow canvas and its preview that is not the icon-only toolbar button (`size='icon'`,
  *   `'icon-sm'` or `iconPadding`). A labelled action is a `Chip`. A `p-0` button (inline text, or an
