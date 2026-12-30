@@ -157,8 +157,8 @@ export function describeUnopened(section: ImportedSection, count: number): strin
       : `Glean didn't return the owner of ${formatCount(count)} projects. If any are yours, they may be missing or outdated. Sim retries on each import`
   }
   return count === 1
-    ? "Glean didn't return 1 meeting, so it may be missing or outdated. Sim retries on each import"
-    : `Glean didn't return ${formatCount(count)} meetings, so they may be missing or outdated. Sim retries on each import`
+    ? "Glean didn't return 1 meeting. It may be missing or outdated. Sim retries on each import"
+    : `Glean didn't return ${formatCount(count)} meetings. They may be missing or outdated. Sim retries on each import`
 }
 
 const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
@@ -167,7 +167,7 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   not_owned: 'It belongs to someone else',
   rate_limited: 'Rate limited by Glean. Sim retries automatically',
   glean_unavailable: "Glean didn't respond. Sim retries automatically",
-  removed_in_source: 'Deleted in Glean, so deleted in Sim too',
+  removed_in_source: 'Deleted in Glean and in Sim',
   files_off: 'Needs Files, which is turned off for you',
   memory_off: 'Memory is turned off. Sim retries automatically',
   chat_off: 'Needs Chat, which is turned off for you',
@@ -181,7 +181,7 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   too_large: "Larger than Sim's file limit",
   missing_date: "Glean didn't return a date",
   rejected: "Sim couldn't save it",
-  edited_in_sim: 'You changed it in Sim, so your version was kept',
+  edited_in_sim: 'Changed in Sim. Your version was kept',
 }
 
 /** How far an item has come, in a word or two beside its title. */
@@ -215,7 +215,7 @@ export function describeRefusal(detail: string | null): string {
 export function describeOutcome(item: GleanImportItem, wasKept: boolean): string {
   if (wasKept) {
     return item.conflictObjectId
-      ? "You changed it in Sim, so Glean's newer version was imported as a separate copy"
+      ? "Changed in Sim. Glean's newer version was imported as a separate copy"
       : ITEM_REASONS.edited_in_sim
   }
   const reason =
@@ -249,7 +249,7 @@ const RUN_ERRORS: Record<GleanRunError, string | null> = {
     'Your organization now uses a different Glean instance. Nothing was changed',
   different_glean_person:
     'You signed in to Glean as someone else. Disconnect, then connect with the account you used before',
-  glean_unavailable: "Glean didn't always respond, so some content may be missing or outdated",
+  glean_unavailable: "Glean didn't always respond. Some content may be missing or outdated",
   missing_permission:
     "Your company's Glean blocks what the import needs. Ask your Glean admin to allow it and turn on Glean's memory tools, then try again",
   search_off:

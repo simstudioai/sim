@@ -119,7 +119,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           <SettingsRow
             label='Status'
             description={
-              data.enabled ? "Glean isn't set up, so nobody can sign in or import yet" : undefined
+              data.enabled ? "Glean isn't set up. Nobody can sign in or import yet" : undefined
             }
           >
             <Badge>{data.enabled ? 'Not set up' : 'Off'}</Badge>

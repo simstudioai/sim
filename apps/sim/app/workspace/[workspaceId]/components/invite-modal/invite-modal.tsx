@@ -249,7 +249,7 @@ export function InviteModal({
             toast.success(parts.join(' · '))
           }
           if (result.successful.length > 0 && !emailConfigured) {
-            toast.warning("Email isn't set up, so no invite was sent", {
+            toast.warning("Email isn't set up. No invite was sent", {
               description: organizationOnly
                 ? 'Ask your server admin to set up email'
                 : 'Copy the invite link from Teammates and share it',

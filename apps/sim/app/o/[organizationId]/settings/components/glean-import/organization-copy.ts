@@ -45,8 +45,8 @@ export function byProblem(a: GleanOrganizationItem, b: GleanOrganizationItem): n
 const REASONS: Record<Exclude<GleanOrganizationOutcome, 'imported' | 'rejected'>, string> = {
   name_conflict: 'Another link in Sim has this name. Rename one, then look again',
   already_in_sim: 'Sim already has this link',
-  edited_in_sim: "Changed in Sim, so Glean's newer version wasn't added",
-  deleted_in_sim: 'Deleted in Sim, so it stays deleted',
+  edited_in_sim: "Changed in Sim. Glean's newer version wasn't added",
+  deleted_in_sim: 'Deleted in Sim and stays deleted',
   gone: "Glean doesn't list it anymore",
   failed: "Couldn't add link. Look again to retry",
   waiting: "Glean didn't respond. Look again to retry",

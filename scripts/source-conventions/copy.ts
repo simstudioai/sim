@@ -90,6 +90,12 @@
  *   `page-description-period`), the email templates and the web app manifest are not read; a
  *   page-shell description is `page-description-period`'s, so write it in place, not in a local.
  *   A tooltip's content and an `aria-label` are not read.
+ * - `copy-voice` (`sim-ui-copy.md` "Voice"): product copy, read where `copy-period` reads it (and
+ *   in the same modules) plus JSX text and a toast's title, that joins two clauses with a semicolon
+ *   (`word; word`, not a CSS declaration list) or a `, so` chain, or says `please`, `in order to`
+ *   or `lets you`, or opens a sentence `You can` (but `You can restore …`, a delete confirm's
+ *   reassurance). Each literal piece is read on its own, so nothing matches across a template's
+ *   interpolation. A tooltip's content, an `aria-label` and other strings are not read.
  * - `page-description-period` (`sim-ui-copy.md` "Auth subtitle", "Error or public page"): the
  *   `description` (or `subtitle`) of an `AuthHeader`, `AuthStatusContent`, `DesktopHandoffShell`,
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
@@ -154,6 +160,8 @@ const FIXES = {
     'Write the ellipsis character `…` in UI copy, never three dots (.claude/rules/sim-ui-copy.md).',
   'copy-period':
     'Drop the trailing period: one-line copy (a description, hint, label, placeholder, fallback, inline error, empty line or toast) is not a sentence. Only auth and public page descriptions end in one (.claude/rules/sim-ui-copy.md "Wording").',
+  'copy-voice':
+    'Reword the copy the detail line quotes as .claude/rules/sim-ui-copy.md "Voice" says: split two thoughts into two short sentences (no semicolon, no `, so` chain), and cut `please`, `in order to`, `lets you` and an opening `You can` (keep `You can restore …` in a delete confirm).',
   'page-description-period':
     'End the description with a period: an auth, public or error page description is written as a sentence (.claude/rules/sim-ui-copy.md "Auth subtitle").',
   'client-error-copy':
@@ -1312,6 +1320,127 @@ function findNamedNotFound(file: string, program: Node): Violation[] {
   return violations
 }
 
+/**
+ * Wording the voice cuts (`sim-ui-copy.md` "Voice"): two clauses joined by a semicolon or a
+ * `, so` chain (split them into two sentences), `please`, `in order to`, `lets you`, and a sentence
+ * that opens `You can` (but `You can restore …`, a delete confirm's reassurance). Each pattern
+ * reads one literal piece, so a template's interpolation is a boundary nothing matches across.
+ */
+const VOICE_PATTERNS: Array<{ pattern: RegExp; unless?: RegExp; fix: string }> = [
+  {
+    pattern: /[A-Za-z)]; [A-Za-z]/,
+    // A CSS declaration list (`color: red; width: 2px`), whose semicolons are not prose.
+    unless: /[a-z-]+:\s*[^;]+;\s*[a-z-]+:/,
+    fix: 'two sentences, no semicolon',
+  },
+  { pattern: /, so /, fix: "two sentences, no ', so' chain" },
+  { pattern: /(?:^|\s)[Pp]lease\b/, fix: "drop 'please'" },
+  { pattern: /\bin order to\b/i, fix: "'to'" },
+  { pattern: /(?:^|[.?!]\s+)You can (?!restore\b)/, fix: "drop 'You can'" },
+  { pattern: /\blets you\b/i, fix: "drop 'lets you'" },
+]
+
+/**
+ * Every literal piece of a copy value, per outcome: a literal, each chunk of a template, either
+ * side of `??`/`||`/`+`, a conditional's branches, each segment of a segmented body (an
+ * object segment's `text`), and a destructured prop's default (`{ text = '…' }`).
+ */
+function copyPieces(node: Node | undefined): string[] {
+  const current = unwrap(node)
+  if (!current) return []
+  switch (current.type) {
+    case 'StringLiteral':
+    case 'JSXText':
+      return [current.value as string]
+    case 'TemplateLiteral':
+      return (current.quasis as Node[]).map((quasi) => (quasi.value as { cooked: string }).cooked)
+    case 'JSXExpressionContainer':
+      return copyPieces(current.expression as Node)
+    case 'AssignmentPattern':
+      return copyPieces(current.right as Node)
+    case 'ConditionalExpression':
+      return [...copyPieces(current.consequent as Node), ...copyPieces(current.alternate as Node)]
+    case 'LogicalExpression':
+      return current.operator === '&&'
+        ? copyPieces(current.right as Node)
+        : [...copyPieces(current.left as Node), ...copyPieces(current.right as Node)]
+    case 'BinaryExpression':
+      return current.operator === '+'
+        ? [...copyPieces(current.left as Node), ...copyPieces(current.right as Node)]
+        : []
+    case 'ArrayExpression':
+      return (current.elements as Node[]).flatMap((element) => {
+        const segment = unwrap(element)
+        return segment?.type === 'ObjectExpression'
+          ? copyPieces(hasProperty(segment, 'text'))
+          : copyPieces(segment)
+      })
+    default:
+      return []
+  }
+}
+
+/**
+ * Product copy worded against the voice, in the sinks `copy-period` reads (copy props and keys,
+ * copy-named locals, copy helpers and maps, error fallbacks and setters) plus JSX text and a
+ * toast's title. A tooltip's `content` and an `aria-label` are not read.
+ */
+function findCopyVoice(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  // A plain `toast({ message })`'s title is its `message` key: read once, as the title.
+  const toastTitles = new Set<Node>()
+  const flag = (node: Node, where: string, value: Node | undefined) => {
+    for (const piece of copyPieces(value)) {
+      const text = piece.trim()
+      for (const { pattern, unless, fix } of VOICE_PATTERNS) {
+        if (!pattern.test(text) || unless?.test(text)) continue
+        violations.push({
+          rule: 'copy-voice',
+          file,
+          line: lineOf(node),
+          detail: `${where} '${text}' → ${fix}`,
+        })
+      }
+    }
+  }
+  for (const { where, value } of namedCopy(program)) flag(value, where, value)
+  walk(program, (node) => {
+    const toast = toastCall(node)
+    if (toast) {
+      const title = unwrap(toast.title)
+      if (title) toastTitles.add(title)
+      flag(node, `${toast.callee} title`, toast.title)
+      return
+    }
+    if (node.type === 'JSXText') {
+      flag(node, 'JSX text', node)
+    } else if (node.type === 'JSXAttribute') {
+      const prop = jsxAttributeName(node)
+      if (prop && ONE_LINE_PROPS.has(prop)) flag(node, prop, node.value as Node)
+    } else if (node.type === 'VariableDeclarator') {
+      const id = node.id as Node
+      if (id.type === 'Identifier' && ONE_LINE_BINDING.test(id.name as string)) {
+        flag(node, id.name as string, node.init as Node)
+      }
+    } else if (node.type === 'ObjectProperty') {
+      const prop = propertyKeyName(node)
+      const value = unwrap(node.value as Node)
+      if (prop && ONE_LINE_PROPS.has(prop) && !(value && toastTitles.has(value))) {
+        flag(node, prop, value)
+      }
+    } else if (node.type === 'CallExpression') {
+      const name = calleeName(node)
+      const args = node.arguments as Node[]
+      if (name === 'getUserFacingErrorMessage' || name === 'getErrorMessage') {
+        flag(node, `${name} fallback`, args[1])
+      } else if (name && /^set[A-Z]\w*Error$/.test(name)) {
+        flag(node, name, args[0])
+      }
+    }
+  })
+  return violations.sort((a, b) => a.line - b.line)
+}
+
 /** An `Error` class a client module throws: `Error`, `TypeError`, `ApiClientError`, ours. */
 const ERROR_CLASS = /^(?:[A-Z][A-Za-z0-9]*)?Error$/
 
@@ -1633,6 +1762,15 @@ const CHECKS: Array<Check<CopyRule>> = [
           !METADATA_MODULE.test(f.path) &&
           !f.path.startsWith(EMAIL_TEMPLATES)
       ),
+  },
+  {
+    wants: (f) =>
+      (f.ui || isClientState(f.path, f.test)) &&
+      !isPublicPage(f.path, f.source) &&
+      !METADATA_MODULE.test(f.path) &&
+      !f.path.startsWith(EMAIL_TEMPLATES) &&
+      /; |, so |[Pp]lease\b|in order to|You can |lets you/i.test(f.source),
+    find: (f, program) => findCopyVoice(f.path, program),
   },
   {
     wants: (f) => isClientCode(f) && /Error\(/.test(f.source),

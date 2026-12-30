@@ -23,7 +23,7 @@ export function DisconnectConfirmModal({
   open,
   onOpenChange,
   name,
-  text = 'Workflows and agents using it lose access. You can reconnect later',
+  text = 'Workflows and agents using it lose access. Reconnect any time',
   onConfirm,
   disabled,
   disabledReason,

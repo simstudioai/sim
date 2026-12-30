@@ -318,7 +318,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
         <Banner
           role='status'
-          text="Glean isn't set up for your organization, so importing is paused"
+          text="Glean isn't set up for your organization. Importing is paused"
         />
       )}
       {isConnectingWithheld && canConnect && (

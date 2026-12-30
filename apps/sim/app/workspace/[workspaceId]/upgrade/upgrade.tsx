@@ -116,7 +116,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
               ? hostContext.hostOrganizationId
                 ? `Ask your admin to change the plan for ${hostContext.workspace.name}`
                 : `Only the owner of ${hostContext.workspace.name} can change its plan`
-              : "Your subscription is billed through AWS Marketplace, so plans can't be changed here"
+              : "Your subscription is billed through AWS Marketplace. Plans can't be changed here"
           }
         />
       </div>

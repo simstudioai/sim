@@ -287,7 +287,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
             </div>
             {actions.action === 'run' && !paused && (
               <ChipModalDescription>
-                Sync is running. You can close this window
+                Sync keeps running if you close this window
               </ChipModalDescription>
             )}
             <ChipModalError>{actionError}</ChipModalError>
