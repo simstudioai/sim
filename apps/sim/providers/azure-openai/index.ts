@@ -82,6 +82,7 @@ const logger = createLogger('AzureOpenAIProvider')
  */
 async function executeChatCompletionsRequest(
   request: ProviderRequest,
+  apiKey: string,
   azureEndpoint: string,
   azureApiVersion: string,
   deploymentName: string,
@@ -101,7 +102,7 @@ async function executeChatCompletionsRequest(
   })
 
   const azureOpenAI = new AzureOpenAI({
-    apiKey: request.apiKey!,
+    apiKey,
     apiVersion: azureApiVersion,
     endpoint: azureEndpoint,
     ...openAICompatTransport(),
@@ -743,7 +744,8 @@ export const azureOpenAIProvider: ProviderConfig = {
     // egress-direct: without a user endpoint this is Sim's own Azure deployment
     const responsesFetch = pinnedFetch ?? fetch
 
-    const apiKey = request.apiKey
+    /** The deployment's own key goes only to its own endpoint, never to a caller's. */
+    const apiKey = request.apiKey || (userProvidedEndpoint ? undefined : env.AZURE_OPENAI_API_KEY)
     if (!apiKey) {
       throw new UserFailure('API key is required for Azure OpenAI.')
     }
@@ -776,6 +778,7 @@ export const azureOpenAIProvider: ProviderConfig = {
 
       return executeChatCompletionsRequest(
         request,
+        apiKey,
         baseUrl,
         azureApiVersion,
         deploymentName,

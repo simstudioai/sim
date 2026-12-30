@@ -185,9 +185,13 @@ const DEFAULT_FORM_DATA = {
   mapId: '',
   mapEmail: '',
   mapName: '',
+  /** Set only through the API; carried so that saving the form keeps them. */
+  mapImage: '',
+  pkce: true,
   identifierFormat: '',
   authorizationEndpoint: '',
   tokenEndpoint: '',
+  userInfoEndpoint: '',
   jwksEndpoint: '',
   jitProvisioningEnabled: true,
   jitSeatClass: 'platform' as SeatClass,
@@ -261,6 +265,10 @@ export function SsoProviderSettings({
     (k) => formData[k] !== originalFormData[k]
   )
 
+  const awaitsOwnerApproval = existingProvider?.ownerApproved === false
+  /** An owner approves a provider by saving it, so an unapproved one can be saved as it is. */
+  const canSave = hasChanges || awaitsOwnerApproval
+
   const guard = useSettingsUnsavedGuard({
     isDirty: hasChanges,
     navigationBlocked: configureSSOMutation.isPending,
@@ -306,7 +314,8 @@ export function SsoProviderSettings({
   const validateAll = (data: typeof formData) => {
     const newErrors: Record<string, string[]> = {
       providerType: [],
-      providerId: validateProviderId(data.providerId),
+      /** Fixed once saved, and the API accepts IDs this form would not create. */
+      providerId: isEditing ? [] : validateProviderId(data.providerId),
       issuerUrl: validateIssuerUrl(data.issuerUrl),
       domain: validateDomain(data.domain),
       clientId: [],
@@ -343,6 +352,13 @@ export function SsoProviderSettings({
 
   const errors = validateAll(formData)
 
+  /** The server reads the issuer's discovery document only when a required endpoint is blank. */
+  const discoversEndpoints = [
+    formData.authorizationEndpoint,
+    formData.tokenEndpoint,
+    formData.jwksEndpoint,
+  ].some((endpoint) => !endpoint.trim())
+
   const hasAnyErrors = (errs: Record<string, string[]>) =>
     Object.values(errs).some((l) => l.length > 0)
 
@@ -369,7 +385,6 @@ export function SsoProviderSettings({
 
     try {
       const providerType = formData.providerType || 'oidc'
-
       const requestBody: SsoRegistrationBody =
         providerType === 'oidc'
           ? {
@@ -384,8 +399,9 @@ export function SsoProviderSettings({
                 id: formData.mapId.trim() || OIDC_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || OIDC_DEFAULT_MAPPING.email,
                 name: formData.mapName.trim() || OIDC_DEFAULT_MAPPING.name,
-                image: OIDC_DEFAULT_MAPPING.image,
+                image: formData.mapImage || OIDC_DEFAULT_MAPPING.image,
               },
+              pkce: formData.pkce,
               clientId: formData.clientId,
               /** Blank on an edit means the admin did not retype it: send the sentinel so the server keeps the stored secret. Trimmed because a pasted secret often carries a trailing newline, and because a whitespace-only value must never be stored as the secret. */
               clientSecret:
@@ -399,6 +415,13 @@ export function SsoProviderSettings({
               ...(formData.tokenEndpoint.trim()
                 ? { tokenEndpoint: formData.tokenEndpoint.trim() }
                 : {}),
+              ...(formData.userInfoEndpoint.trim()
+                ? { userInfoEndpoint: formData.userInfoEndpoint.trim() }
+                : /** Omitting it would keep the stored one; clearing every endpoint asks for discovery instead. */
+                  {
+                    skipUserInfoEndpoint:
+                      originalFormData.userInfoEndpoint !== '' && !discoversEndpoints,
+                  }),
               ...(formData.jwksEndpoint.trim()
                 ? { jwksEndpoint: formData.jwksEndpoint.trim() }
                 : {}),
@@ -415,6 +438,7 @@ export function SsoProviderSettings({
                 id: formData.mapId.trim() || SAML_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || SAML_DEFAULT_MAPPING.email,
                 name: formData.mapName.trim() || SAML_DEFAULT_MAPPING.name,
+                ...(formData.mapImage ? { image: formData.mapImage } : {}),
               },
               entryPoint: formData.entryPoint,
               cert: formData.cert,
@@ -451,6 +475,7 @@ export function SsoProviderSettings({
       next.mapId = ''
       next.mapEmail = ''
       next.mapName = ''
+      next.mapImage = ''
       setShowErrors(false)
     }
 
@@ -482,10 +507,12 @@ export function SsoProviderSettings({
       let wantAssertionsSigned = true
       let idpMetadata = ''
       /** Blank means "use the protocol default", so only carry over a stored value that differs — otherwise editing rewrites a default as an explicit override. */
-      let mapping: { id?: string; email?: string; name?: string } = {}
+      let mapping: { id?: string; email?: string; name?: string; image?: string } = {}
+      let pkce = true
       let identifierFormat = ''
       let authorizationEndpoint = ''
       let tokenEndpoint = ''
+      let userInfoEndpoint = ''
       let jwksEndpoint = ''
 
       if (existingProvider.providerType === 'oidc' && existingProvider.oidcConfig) {
@@ -495,7 +522,9 @@ export function SsoProviderSettings({
         scopes = config.scopes?.join(',') || 'openid,profile,email'
         mapping = config.mapping ?? {}
         authorizationEndpoint = config.authorizationEndpoint || ''
+        pkce = config.pkce ?? true
         tokenEndpoint = config.tokenEndpoint || ''
+        userInfoEndpoint = config.userInfoEndpoint || ''
         jwksEndpoint = config.jwksEndpoint || ''
       } else if (existingProvider.providerType === 'saml' && existingProvider.samlConfig) {
         const config = JSON.parse(existingProvider.samlConfig)
@@ -535,9 +564,12 @@ export function SsoProviderSettings({
         mapId: overrideOf(mapping.id, defaults.id),
         mapEmail: overrideOf(mapping.email, defaults.email),
         mapName: overrideOf(mapping.name, defaults.name),
+        mapImage: mapping.image ?? '',
+        pkce,
         identifierFormat,
         authorizationEndpoint,
         tokenEndpoint,
+        userInfoEndpoint,
         jwksEndpoint,
         jitProvisioningEnabled: existingProvider.jitProvisioningEnabled ?? true,
         jitSeatClass: existingProvider.jitSeatClass ?? 'platform',
@@ -546,7 +578,8 @@ export function SsoProviderSettings({
       setOriginalFormData(snapshot)
       setIsEditing(true)
       setShowErrors(false)
-      setShowAdvanced(false)
+      /** An owner approving these settings has to see all of them. */
+      setShowAdvanced(awaitsOwnerApproval)
       setIsReplacingClientSecret(false)
       setShowMapping(Boolean(snapshot.mapId || snapshot.mapEmail || snapshot.mapName))
     } catch (err) {
@@ -646,6 +679,14 @@ export function SsoProviderSettings({
           </div>
         </SettingsSection>
 
+        {awaitsOwnerApproval && (
+          <SettingsSection label='Owner approval'>
+            <p className='text-caption text-[var(--text-muted)]'>
+              {`This provider can't sign in the organization's owner until an owner approves its current settings. To approve it, an owner selects Edit, checks every setting, then selects Update.${isOidcProvider ? '' : ' IdP metadata XML, when set, overrides the entry point and certificate.'}`}
+            </p>
+          </SettingsSection>
+        )}
+
         <SettingsSection label='First sign-in'>
           <SettingRow
             label='On first SSO sign-in'
@@ -667,7 +708,7 @@ export function SsoProviderSettings({
   }
 
   const formActions: SettingsAction[] = [
-    ...(isEditing && !hasChanges
+    ...(isEditing && !canSave
       ? [
           {
             text: 'Cancel',
@@ -677,7 +718,7 @@ export function SsoProviderSettings({
         ]
       : []),
     ...saveDiscardActions({
-      dirty: hasChanges,
+      dirty: canSave,
       saving: configureSSOMutation.isPending,
       /** Never disabled on validation errors: showErrors is only set by handleSubmit, so disabling Save left a greyed button and no message. */
       saveLabel: isEditing ? 'Update' : 'Save',
@@ -964,6 +1005,25 @@ export function SsoProviderSettings({
                               autoCapitalize='none'
                               spellCheck={false}
                               onChange={(e) => handleInputChange('tokenEndpoint', e.target.value)}
+                            />
+                          </SettingRow>
+
+                          <SettingRow label='UserInfo endpoint' htmlFor='sso-userinfo' optional>
+                            <ChipInput
+                              id='sso-userinfo'
+                              type='url'
+                              placeholder={
+                                discoversEndpoints
+                                  ? 'Discovered from the issuer'
+                                  : 'Uses ID token claims'
+                              }
+                              value={formData.userInfoEndpoint}
+                              autoComplete='off'
+                              autoCapitalize='none'
+                              spellCheck={false}
+                              onChange={(e) =>
+                                handleInputChange('userInfoEndpoint', e.target.value)
+                              }
                             />
                           </SettingRow>
 

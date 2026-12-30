@@ -90,7 +90,10 @@ describe('provisionKnowledgeConnectorMembersBinding', () => {
     await expect(
       provisionKnowledgeConnectorMembersBinding({
         workspaceId: 'ws-1',
-        connectorMeta: { name: 'API source', auth: { mode: 'apiKey' } },
+        connectorMeta: {
+          name: 'API source',
+          auth: { mode: 'apiKey', keyDestination: 'fixed' },
+        },
         userId: 'user-1',
       })
     ).rejects.toThrow('Only an OAuth connector')

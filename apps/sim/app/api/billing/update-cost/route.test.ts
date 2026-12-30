@@ -8,6 +8,11 @@ import {
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
 import { billingPlanMock, billingPlanMockFns } from '@sim/testing/mocks/billing-plan.mock'
 import {
+  billingThresholdMock,
+  billingThresholdMockFns,
+  MockThresholdSettlementError,
+} from '@sim/testing/mocks/billing-threshold.mock'
+import {
   billingUsageLogMock,
   billingUsageLogMockFns,
   MockCumulativeUsageInFlightError,
@@ -21,27 +26,6 @@ import { mothershipOtelMock } from '@sim/testing/mocks/mothership-otel.mock'
 import { sleep } from '@sim/utils/helpers'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BillingInFlightCode } from '@/lib/mothership/generated/billing'
-
-const {
-  mockCheckAndBillOverageThreshold,
-  mockCheckAndBillPayerOverageThreshold,
-  MockThresholdSettlementError,
-} = vi.hoisted(() => ({
-  mockCheckAndBillOverageThreshold: vi.fn(),
-  mockCheckAndBillPayerOverageThreshold: vi.fn(),
-  MockThresholdSettlementError: class extends Error {
-    readonly code: string
-    get retryable() {
-      return this.code !== 'billing_period_elapsed'
-    }
-
-    constructor(code: string) {
-      super('Billing settlement temporarily unavailable')
-      this.name = 'ThresholdSettlementError'
-      this.code = code
-    }
-  },
-}))
 
 vi.mock('@/lib/mothership/request/http', () => copilotHttpMock)
 
@@ -57,11 +41,7 @@ vi.mock('@/lib/billing/core/plan', () => billingPlanMock)
 
 vi.mock('@/lib/billing/calculations/usage-monitor', () => billingUsageMonitorMock)
 
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillOverageThreshold: mockCheckAndBillOverageThreshold,
-  checkAndBillPayerOverageThreshold: mockCheckAndBillPayerOverageThreshold,
-  ThresholdSettlementError: MockThresholdSettlementError,
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 
 import { resetMidRunUsageCaches } from '@/lib/billing/core/mid-run-usage'
 import { resetUsageGateCache } from '@/lib/billing/core/usage-gate-cache'
@@ -78,6 +58,8 @@ import {
 import { POST } from '@/app/api/billing/update-cost/route'
 
 const { mockCheckInternalApiKey } = copilotHttpMockFns
+const { mockCheckAndBillOverageThreshold, mockCheckAndBillPayerOverageThreshold } =
+  billingThresholdMockFns
 const { mockRecordCumulativeUsage } = billingUsageLogMockFns
 
 const mockRequireAccountBillingDecisionHeader =
@@ -626,7 +608,10 @@ describe('POST /api/billing/update-cost — workspaceId attribution', () => {
       const direct = protocol === 'direct-v1'
       setEnvFlags({ isBillingEnabled: true, isHosted: true })
       mockCheckAndBillPayerOverageThreshold.mockRejectedValue(
-        new MockThresholdSettlementError('billing_period_elapsed')
+        new MockThresholdSettlementError(
+          'billing_period_elapsed',
+          'Billing settlement temporarily unavailable'
+        )
       )
       mockRecordCumulativeUsage
         .mockResolvedValueOnce({ billed: true, delta: 0.5, total: 0.5 })
@@ -716,7 +701,10 @@ describe('POST /api/billing/update-cost — workspaceId attribution', () => {
   it('returns a stable retryable 503 when modern threshold settlement fails', async () => {
     const billingRequestId = '0190c03f-9f7d-4b79-8b58-e7f779fd29e1'
     mockCheckAndBillPayerOverageThreshold.mockRejectedValueOnce(
-      new MockThresholdSettlementError('provider_failure')
+      new MockThresholdSettlementError(
+        'provider_failure',
+        'Billing settlement temporarily unavailable'
+      )
     )
 
     const res = await POST(
@@ -790,7 +778,12 @@ describe('POST /api/billing/update-cost — workspaceId attribution', () => {
       .mockResolvedValueOnce({ billed: true, delta: 0.5, total: 0.5 })
       .mockResolvedValueOnce({ billed: false, delta: 0, total: 0.5 })
     mockCheckAndBillPayerOverageThreshold
-      .mockRejectedValueOnce(new MockThresholdSettlementError('required_state_missing'))
+      .mockRejectedValueOnce(
+        new MockThresholdSettlementError(
+          'required_state_missing',
+          'Billing settlement temporarily unavailable'
+        )
+      )
       .mockResolvedValueOnce({ status: 'no-op', reason: 'already-settled' })
     const createRequest = () =>
       createMockRequest(
@@ -1198,7 +1191,10 @@ describe('POST /api/billing/update-cost — mid-run usage gate', () => {
         billingPeriod: ADMITTED_PERIOD,
       })
       mockCheckAndBillPayerOverageThreshold.mockRejectedValue(
-        new MockThresholdSettlementError('billing_period_elapsed')
+        new MockThresholdSettlementError(
+          'billing_period_elapsed',
+          'Billing settlement temporarily unavailable'
+        )
       )
 
       const res = await POST(attributedCallback())

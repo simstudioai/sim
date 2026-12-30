@@ -18,8 +18,9 @@ name: ci
 # Merge queue toggle, read from the MERGE_QUEUE repo variable. Unset is the default: every pull
 # request runs the whole `checks` suite, and the merge queue (once enabled) runs it again on the
 # merge group. Set to 'on', a pull request into staging or main skips the slow suites (build,
-# e2e, integration, desktop-live) and waits only on lint and audits, test-types and the affected
-# unit tests; the merge group still runs everything the diff can affect before the commit lands.
+# e2e, integration, desktop-live) and waits only on lint and audits, type-check and test-types, and
+# the affected unit tests; the merge group still runs everything the diff can affect before the
+# commit lands.
 # Pull requests into other branches always run the whole suite. Rollout, in this order:
 #
 #   1. Staging and main rulesets: require the status check `checks / ci`.

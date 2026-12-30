@@ -1626,7 +1626,6 @@
     "apps/sim/lib/workspaces/__integration__/mapped-import.integration.ts": 15,
     "apps/sim/lib/workspaces/__integration__/pagination.integration.ts": 2,
     "apps/sim/lib/workspaces/naming.ts": 1,
-    "apps/sim/providers/azure-openai/index.ts": 1,
     "apps/sim/providers/conversation-continuation.test.ts": 3,
     "apps/sim/providers/conversation-generation.test.ts": 10,
     "apps/sim/providers/conversation-prompt-identity.test.ts": 1,

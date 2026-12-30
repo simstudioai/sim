@@ -20,6 +20,7 @@ import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-ma
 import { emailTemplatesMock, emailTemplatesMockFns } from '@sim/testing/mocks/email-templates.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
+import { NextResponse } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -200,12 +201,9 @@ describe('Chat OTP API Route', () => {
         retryAfterMs: 900_000,
       })
 
-      const headerSet = vi.fn()
-      mockCreateCodedErrorResponse.mockImplementationOnce((message: string, status: number) => ({
-        json: () => Promise.resolve({ error: message }),
-        status,
-        headers: { set: headerSet },
-      }))
+      mockCreateCodedErrorResponse.mockImplementationOnce((message: string, status: number) =>
+        NextResponse.json({ error: message }, { status })
+      )
 
       const request = createMockRequest({
         method: 'POST',
@@ -216,7 +214,7 @@ describe('Chat OTP API Route', () => {
       const response = await POST(request, createRouteContext({ identifier: mockIdentifier }))
 
       expect(response.status).toBe(429)
-      expect(headerSet).toHaveBeenCalledWith('Retry-After', '900')
+      expect(response.headers.get('Retry-After')).toBe('900')
       expect(mockSendEmail).not.toHaveBeenCalled()
       expect(dbChainMockFns.select).not.toHaveBeenCalled()
     })

@@ -2,6 +2,7 @@ import {
   generateLoopBlocks,
   generateParallelBlocks,
 } from '@sim/workflow-persistence/subflow-helpers'
+import { detachParentCycles } from '@sim/workflow-types/workflow'
 import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -16,14 +17,17 @@ function isContainerType(type: string | undefined): boolean {
 
 export function normalizeWorkflowState(workflowState: WorkflowState): NormalizationResult {
   const warnings: string[] = []
-  const blocks = structuredClone(workflowState.blocks || {})
+  const namedBlocks = structuredClone(workflowState.blocks || {})
 
-  for (const [blockId, block] of Object.entries(blocks)) {
+  for (const [blockId, block] of Object.entries(namedBlocks)) {
     if (!block?.type || !block?.name) {
       warnings.push(`Dropped invalid block "${blockId}" because it is missing type or name`)
-      delete blocks[blockId]
+      delete namedBlocks[blockId]
     }
   }
+
+  const { blocks, detachedIds } = detachParentCycles(namedBlocks)
+  warnings.push(...detachedIds.map((id) => `Cleared invalid parentId for block "${id}"`))
 
   for (const [blockId, block] of Object.entries(blocks)) {
     const parentId = block.data?.parentId
@@ -34,7 +38,7 @@ export function normalizeWorkflowState(workflowState: WorkflowState): Normalizat
     const parentBlock = blocks[parentId]
     const parentIsValidContainer = Boolean(parentBlock && isContainerType(parentBlock.type))
 
-    if (!parentIsValidContainer || parentId === blockId) {
+    if (!parentIsValidContainer) {
       warnings.push(`Cleared invalid parentId for block "${blockId}"`)
       block.data = {
         ...(block.data || {}),

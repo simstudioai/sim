@@ -4,6 +4,8 @@ import {
   compileLookaroundSplit,
   isPlainText,
   literalRegex,
+  RegexTimeoutError,
+  RegexTooLongError,
 } from '@/lib/core/security/linear-regex'
 
 /**
@@ -50,6 +52,59 @@ describe('compileLinearRegex', () => {
     ['invalid syntax', '('],
   ])('returns null for %s so the caller must choose how to degrade', (_label, pattern) => {
     expect(compileLinearRegex(pattern)).toBeNull()
+  })
+})
+
+describe('time limit', () => {
+  /** 184 characters that compile to 40,003 instructions. */
+  const EXPANDING = `${'a{0,1000}'.repeat(20)}[^a]`
+  const TEXT = 'a'.repeat(16_384)
+  const OPTIONS = { timeoutMs: 20 }
+
+  it('stops every method on a pattern that expands into a huge program', () => {
+    const regex = compileLinearRegex(EXPANDING, OPTIONS)
+    expect(() => regex?.test(TEXT)).toThrow(RegexTimeoutError)
+    expect(() => regex?.find(TEXT)).toThrow(RegexTimeoutError)
+    expect(() => regex?.split(TEXT)).toThrow(RegexTimeoutError)
+    expect(() => regex?.iterateSplits(TEXT).next()).toThrow(RegexTimeoutError)
+  })
+
+  it('stops every method behind a lookaround split', () => {
+    const regex = compileLookaroundSplit(`(?=${EXPANDING})`, OPTIONS)
+    expect(() => regex?.test(TEXT)).toThrow(RegexTimeoutError)
+    expect(() => regex?.find(TEXT)).toThrow(RegexTimeoutError)
+    expect(() => regex?.iterateSplits(TEXT).next()).toThrow(RegexTimeoutError)
+  })
+
+  it.each([
+    ['plain', compileLinearRegex('x*y|x', OPTIONS)],
+    ['lookaround', compileLookaroundSplit('(?=x*y|x)', OPTIONS)],
+  ])('limits a whole %s split, not each of its searches', (_label, regex) => {
+    // Every match rescans the rest of the text, so the split is quadratic while
+    // no single search is slow.
+    expect(() => Array.from(regex?.iterateSplits('x'.repeat(20_000)) ?? [])).toThrow(
+      RegexTimeoutError
+    )
+  })
+
+  it('counts the scans for a required literal, which read no characters', () => {
+    const regex = compileLinearRegex('zzz\\dqqq|x', OPTIONS)
+    const start = performance.now()
+    expect(() => Array.from(regex?.iterateSplits('x'.repeat(20_000_000)) ?? [])).toThrow(
+      RegexTimeoutError
+    )
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
+  it('spends no time preparing a large program that the text barely uses', () => {
+    const regex = compileLinearRegex(`${'\\p{L}{0,1000}'.repeat(600)}[^a]`, { timeoutMs: 500 })
+    expect(regex?.test('a')).toBe(false)
+  })
+
+  it('refuses a pattern too long to compile or search for cheaply', () => {
+    expect(() => literalRegex('a'.repeat(10_001))).toThrow(RegexTooLongError)
+    expect(() => compileLinearRegex('[ab]'.repeat(5_000))).toThrow(RegexTooLongError)
+    expect(() => compileLookaroundSplit(`(?=${'[ab]'.repeat(5_000)})`)).toThrow(RegexTooLongError)
   })
 })
 

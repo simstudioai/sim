@@ -1,5 +1,5 @@
 {
-  "id": "40dcab36-57d7-4ed9-99f1-970d0fc2f158",
+  "id": "66140923-c3af-4e21-8a6c-c4db091f4786",
   "prevId": "eed6d9a0-6a21-4e3c-8350-d8c28fc7c053",
   "version": "7",
   "dialect": "postgresql",
@@ -31,13 +31,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "audience": {
-          "name": "audience",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'people'"
         },
         "applies_everywhere": {
           "name": "applies_everywhere",
@@ -167,16 +160,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "access_grant_audience_check": {
-          "name": "access_grant_audience_check",
-          "value": "\"access_grant\".\"audience\" IN ('people', 'workspaces')"
-        },
-        "access_grant_workspaces_audience_check": {
-          "name": "access_grant_workspaces_audience_check",
-          "value": "\"access_grant\".\"audience\" <> 'workspaces' OR (NOT \"access_grant\".\"applies_everywhere\" AND \"access_grant\".\"personal_user_id\" IS NULL)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.access_grant_directory_group": {
@@ -30794,6 +30778,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'platform'"
+        },
+        "owner_approved_at": {
+          "name": "owner_approved_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
         }
       },
       "indexes": {

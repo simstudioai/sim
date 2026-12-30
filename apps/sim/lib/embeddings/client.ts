@@ -9,7 +9,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { getDefaultBedrockRegion } from '@/lib/core/config/aws'
@@ -521,7 +521,7 @@ async function resolveProvider(
     if (!isOllamaReachable()) {
       throw new EmbeddingConfigurationError()
     }
-    const baseUrl = getOllamaUrl().replace(/\/+$/, '')
+    const baseUrl = stripTrailingSlashes(getOllamaUrl())
     const modelName = ollamaEmbeddingModelName(model)
     return {
       adapter: getAdapterFactory('ollama')({

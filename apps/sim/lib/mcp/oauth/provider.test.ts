@@ -239,9 +239,9 @@ describe('a registration pinned to its authorization origin', () => {
   )
 
   it.each(pinnedProviders())(
-    'never sends a person to consent on another origin (%s)',
+    'never sends a person to consent on another tenant (%s)',
     async (_name, provider) => {
-      const server = tenant({ authorize: `${ELSEWHERE}/oauth/authorize` })
+      const server = tenant({ authorize: 'https://other-be.glean.com/oauth/authorize' })
       await expect(
         auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
       ).rejects.toBeInstanceOf(McpOauthOriginPinError)

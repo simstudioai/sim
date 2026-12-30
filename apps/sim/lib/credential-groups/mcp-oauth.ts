@@ -27,6 +27,7 @@ import {
   getOrCreateOauthRow,
   loadPreregisteredClient,
   mcpAuthGuarded,
+  type McpAuthorizationResponse,
   McpOauthRedirectRequired,
   withMcpOauthRefreshLock,
 } from '@/lib/mcp/oauth'
@@ -51,7 +52,7 @@ export async function startCredentialGroupMcpOAuth(
       mcpServerId: context.server.id,
       ...resourceScopeFields(resourceScopeFromOwner(context)),
     })
-    const preregistered = await loadPreregisteredClient(context.server.id)
+    const preregistered = await loadPreregisteredClient(context.server.id, context.server.url)
     const provider = new ManagedMcpOauthProvider({
       clientRow,
       serverUrl: context.server.url,
@@ -145,7 +146,7 @@ export async function identifyStoredManagedMcpConnections({
 export async function completeCredentialGroupMcpOAuth(
   context: CredentialGroupMcpOAuthContext,
   codeVerifier: string,
-  authorizationCode: string,
+  authorizationResponse: McpAuthorizationResponse,
   invitationToken: string,
   expectedConfigurationFingerprint?: string,
   connectionIntent?: CredentialGroupConnectionIntent
@@ -155,7 +156,7 @@ export async function completeCredentialGroupMcpOAuth(
     mcpServerId: context.server.id,
     ...resourceScopeFields(resourceScopeFromOwner(context)),
   })
-  const preregistered = await loadPreregisteredClient(context.server.id)
+  const preregistered = await loadPreregisteredClient(context.server.id, context.server.url)
   if (expectedConfigurationFingerprint !== preregistered?.configurationFingerprint)
     throw new OrchestrationError('conflict', 'MCP setup changed. Start authorization again.')
   let grantedTokens: OAuthTokens | undefined
@@ -175,7 +176,7 @@ export async function completeCredentialGroupMcpOAuth(
   })
   const result = await mcpAuthGuarded(provider, {
     serverUrl: context.server.url,
-    authorizationCode,
+    authorizationResponse,
   })
   if (result !== 'AUTHORIZED' || !grantedTokens) {
     throw new Error('Managed MCP OAuth token exchange did not return usable tokens')

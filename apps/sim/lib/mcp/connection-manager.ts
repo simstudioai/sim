@@ -183,7 +183,7 @@ export class McpConnectionManager {
             initialProvider: new SimMcpOauthProvider({
               row,
               serverUrl,
-              preregistered: await loadPreregisteredClient(config.id),
+              preregistered: await loadPreregisteredClient(config.id, serverUrl),
             }),
             loadProvider: async () => {
               const current = await getOrCreateOauthRow({
@@ -194,7 +194,7 @@ export class McpConnectionManager {
               if (!current.tokens) {
                 throw new McpOauthAuthorizationRequiredError(config.id, config.name)
               }
-              const preregistered = await loadPreregisteredClient(config.id)
+              const preregistered = await loadPreregisteredClient(config.id, serverUrl)
               return new SimMcpOauthProvider({ row: current, serverUrl, preregistered })
             },
           }

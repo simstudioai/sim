@@ -49,6 +49,7 @@ import {
   projectSlackSearchSettingsForTool,
   slackSearchSettingsPatchSchema,
 } from '@/ee/slack-search/application/settings-projection'
+import { SLACK_CUSTOM_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
 
 const credential = {
   id: 'cred1',
@@ -137,7 +138,11 @@ describe('Slack Search installation configuration', () => {
       id: 'install1',
     })
     expect(mocks.credential).toHaveBeenCalledWith('cred1', 'org1')
-    expect(mocks.verifyBot).toHaveBeenCalledWith('secret-token', expect.any(AbortSignal), undefined)
+    expect(mocks.verifyBot).toHaveBeenCalledWith(
+      'secret-token',
+      expect.any(AbortSignal),
+      SLACK_CUSTOM_SEARCH_BOT_SCOPES
+    )
     expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         actorId: 'admin',

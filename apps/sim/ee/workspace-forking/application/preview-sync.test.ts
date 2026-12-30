@@ -74,6 +74,7 @@ const params: PreviewSyncParams = {
   sourceWorkspaceId: 'source',
   targetWorkspaceId: 'destination',
   direction: 'pull',
+  userId: 'actor',
 }
 const columns: SubBlockConfig = {
   id: 'columns',

@@ -1,4 +1,4 @@
-/** Real PostgreSQL coverage: realtime batch-add, subflow updates and replace-state never change what a block lock protects. */
+/** Real PostgreSQL coverage: realtime single-block and edge operations, batch-add, subflow updates and replace-state never change what a block lock protects. */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { db } from '@sim/db'
@@ -12,7 +12,10 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import {
+  BLOCK_OPERATIONS,
   BLOCKS_OPERATIONS,
+  EDGE_OPERATIONS,
+  EDGES_OPERATIONS,
   OPERATION_TARGETS,
   SUBFLOW_OPERATIONS,
   WORKFLOW_OPERATIONS,
@@ -103,6 +106,13 @@ async function readSubflows() {
     .where(eq(workflowSubflows.workflowId, workflowId))
 }
 
+async function readEdges() {
+  return db
+    .select({ id: workflowEdges.id, target: workflowEdges.targetBlockId })
+    .from(workflowEdges)
+    .where(eq(workflowEdges.workflowId, workflowId))
+}
+
 describe('block locks against PostgreSQL', () => {
   beforeAll(async () => {
     const now = new Date()
@@ -167,6 +177,122 @@ describe('block locks against PostgreSQL', () => {
     await writeFile(reportPath, JSON.stringify({ checks }, null, 2))
     await deleteWorkspaceFixture(db, eq(workspace.ownerId, userId))
     await db.delete(user).where(eq(user.id, userId))
+  })
+
+  /** Every single-block operation the lock covers; positions stay editable by design. */
+  const singleBlockPayloads: Record<
+    Exclude<
+      (typeof BLOCK_OPERATIONS)[keyof typeof BLOCK_OPERATIONS],
+      typeof BLOCK_OPERATIONS.UPDATE_POSITION
+    >,
+    object
+  > = {
+    [BLOCK_OPERATIONS.UPDATE_NAME]: { name: 'Hijacked' },
+    [BLOCK_OPERATIONS.TOGGLE_ENABLED]: {},
+    [BLOCK_OPERATIONS.UPDATE_PARENT]: { parentId: ids.unlockedParent, extent: 'parent' },
+    [BLOCK_OPERATIONS.UPDATE_ADVANCED_MODE]: { advancedMode: true },
+    [BLOCK_OPERATIONS.UPDATE_ERROR_ENABLED]: { errorEnabled: true },
+    [BLOCK_OPERATIONS.UPDATE_RETRY]: {
+      retry: { enabled: true, maxRetries: 2, retryInterval: 1000 },
+    },
+    [BLOCK_OPERATIONS.UPDATE_CANONICAL_MODE]: { canonicalId: 'file', canonicalMode: 'advanced' },
+    [BLOCK_OPERATIONS.REPLACE_CANONICAL_MODES]: { data: { canonicalModes: { file: 'advanced' } } },
+    [BLOCK_OPERATIONS.TOGGLE_HANDLES]: { horizontalHandles: false },
+  }
+
+  for (const [operation, payload] of Object.entries(singleBlockPayloads)) {
+    check(`${operation} changes a free block but no locked or contained one`, async () => {
+      const before = await readBlocks()
+      for (const id of [ids.locked, ids.child]) {
+        const refused = await persist(OPERATION_TARGETS.BLOCK, operation, { id, ...payload })
+        expect(refused).toEqual({ reconcile: true })
+      }
+      expect(await readBlocks()).toEqual(before)
+
+      const saved = await persist(OPERATION_TARGETS.BLOCK, operation, { id: ids.free, ...payload })
+      expect(saved).toEqual({ reconcile: false })
+      expect((await readBlocks())[ids.free]).not.toEqual({
+        ...before[ids.free],
+        updatedAt: expect.any(Date),
+      })
+    })
+  }
+
+  check('update-parent cannot place a block inside a locked container', async () => {
+    const before = await readBlocks()
+    const result = await persist(OPERATION_TARGETS.BLOCK, BLOCK_OPERATIONS.UPDATE_PARENT, {
+      id: ids.free,
+      parentId: ids.container,
+      extent: 'parent',
+    })
+
+    expect(await readBlocks()).toEqual(before)
+    expect(result).toEqual({ reconcile: true })
+  })
+
+  check('batch-update-parent saves the free moves and re-syncs over the locked ones', async () => {
+    const result = await persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT, {
+      updates: [ids.free, ids.locked].map((id) => ({
+        id,
+        parentId: ids.unlockedParent,
+        position: { x: 5, y: 5 },
+      })),
+    })
+
+    const after = await readBlocks()
+    expect(after[ids.free].data).toMatchObject({ parentId: ids.unlockedParent })
+    expect(after[ids.locked].data).not.toMatchObject({ parentId: ids.unlockedParent })
+    expect(result).toEqual({ reconcile: true })
+  })
+
+  check('an added edge cannot take over the id of an edge into a locked block', async () => {
+    const hijacked = { id: ids.edgeIntoLocked, source: ids.free, target: ids.unlockedParent }
+    const redirected = await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {
+      edges: [hijacked],
+    })
+    const added = await persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_ADD_BLOCKS, {
+      blocks: [],
+      edges: [hijacked],
+      loops: {},
+      parallels: {},
+    })
+
+    expect(await readEdges()).toEqual([{ id: ids.edgeIntoLocked, target: ids.locked }])
+    expect(redirected).toEqual({ reconcile: true })
+    expect(added).toEqual({ reconcile: true })
+  })
+
+  check('edges of a block under a locked outer container cannot be added or removed', async () => {
+    const inner = generateId()
+    const [source, target] = [generateId(), generateId()]
+    const nested = { data: { parentId: inner, extent: 'parent' } }
+    await db.insert(workflowBlocks).values([
+      blockRow(inner, 'Inner loop', {
+        type: 'loop',
+        data: { parentId: ids.container, extent: 'parent' },
+      }),
+      blockRow(source, 'Nested source', nested),
+      blockRow(target, 'Nested target', nested),
+    ])
+    const stored = { id: generateId(), target }
+    await db
+      .insert(workflowEdges)
+      .values({ id: stored.id, workflowId, sourceBlockId: source, targetBlockId: target })
+
+    const refused = [
+      await persist(OPERATION_TARGETS.EDGE, EDGE_OPERATIONS.REMOVE, { id: stored.id }),
+      await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_REMOVE_EDGES, {
+        ids: [stored.id],
+      }),
+      await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {
+        edges: [{ id: generateId(), source, target, sourceHandle: 'error' }],
+      }),
+    ]
+
+    expect(refused).toEqual(Array(3).fill({ reconcile: true }))
+    const edges = await readEdges()
+    expect(edges).toHaveLength(2)
+    expect(edges).toContainEqual(stored)
   })
 
   check('batch-add-blocks cannot unlock or overwrite a locked block', async () => {
@@ -286,11 +412,7 @@ describe('block locks against PostgreSQL', () => {
       // The replacement removed its unlocked parent, so the locked child goes with it.
       expect(blocks[ids.lockedChild]).toBeUndefined()
 
-      const edges = await db
-        .select({ id: workflowEdges.id, target: workflowEdges.targetBlockId })
-        .from(workflowEdges)
-        .where(eq(workflowEdges.workflowId, workflowId))
-      expect(edges).toEqual([{ id: ids.edgeIntoLocked, target: ids.locked }])
+      expect(await readEdges()).toEqual([{ id: ids.edgeIntoLocked, target: ids.locked }])
 
       expect(await readSubflows()).toEqual([{ id: ids.container, config: lockedLoopConfig }])
       expect(result).toEqual({ reconcile: true })

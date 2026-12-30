@@ -399,4 +399,21 @@ describe('scoped CLI service adapter', () => {
     )
     expect(boundary.sink).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['settings', { scope: 'account', action: 'get' }, false],
+    ['list_user_projects', {}, false],
+    ['dashboards', { action: 'get' }, true],
+  ] as const)(
+    'holds a run with no caller to workspace services: %s',
+    async (name, input, allowed) => {
+      const run = executeAgentCliService(service(name, input), {
+        ...workspace,
+        secretActorUserId: null,
+      })
+      if (allowed) await expect(run).resolves.toMatchObject({ exitCode: 0 })
+      else await expect(run).rejects.toThrow('only when a workspace member asks')
+      expect(boundary.route).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    }
+  )
 })

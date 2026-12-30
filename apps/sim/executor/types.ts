@@ -1,5 +1,6 @@
 import type { WorkflowExecutionAuthority, WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
+import type { RunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { TraceSpan } from '@/lib/logs/types'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import type { BlockOutput } from '@/blocks/types'
@@ -326,6 +327,11 @@ export interface BlockLog {
   durationMs: number
   success: boolean
   output?: NormalizedBlockOutput
+  /**
+   * The output's keys were chosen outside Sim's handlers, so a `cost` or `model` among them is data
+   * and never the block's usage.
+   */
+  outputIsData?: boolean
   input?: Record<string, unknown>
   error?: string
   /** Whether this error was handled by an error handler path (error port) */
@@ -464,8 +470,13 @@ export interface ExecutorDelegationOrigin {
   currentWorkflow?: WorkflowExecutionAuthority
   /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
   resumedBy?: ExecutionResumer
-  /** The Slack message that started this run, when a customer's own bot received it. */
-  slackAsk?: SlackAsk
+  /**
+   * Who the run's message came from, when Sim knows that person without their own sign-in: the
+   * member who asked a customer's Slack bot, or the signed-in visitor of an SSO chat. It is kept
+   * beside the principal, never as its subject, so only an operation that accepts that proof acts
+   * as them: secrets, files and credentials do not gain their access.
+   */
+  personClaim?: RunPersonClaim
 }
 
 /**

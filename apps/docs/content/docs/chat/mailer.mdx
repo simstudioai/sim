@@ -13,7 +13,7 @@ A workspace **Admin** configures the inbox. On Sim Cloud, the workspace needs a 
 
 On self-hosted deployments without billing, the inbox is on by default; set `INBOX_ENABLED=false` to turn it off. It appears in **Settings** only once `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` are both set. See [self-hosted environment variables](/platform/self-hosting/environment-variables).
 
-Members' email tasks run with their own workspace permissions. An allowed external sender can submit read-only tasks only: no workflow runs, writes, or secret values.
+Members' email tasks run with their own workspace permissions. An allowed external sender can submit read-only tasks only: no workflow runs, connected accounts, writes, or secret values.
 
 ## Enable the inbox [#getting-started]
 
@@ -30,6 +30,8 @@ Turning the inbox off keeps existing conversations and task history.
 ## Configure allowed senders [#allowed-senders]
 
 Workspace members are allowed by default. An Admin can add external addresses under **Allowed senders**. An external sender is not a workspace member and gets no workspace access.
+
+Replying to one of Sim's emails continues that conversation only for the person who started it. A reply from anyone else starts a new one.
 
 Mail from anyone else is rejected. A sender is recognized only when the message passes SPF, DKIM, or DMARC for their domain, so mail from a domain that publishes none of these is rejected. Automated senders, rate limits, and a lapsed plan can also stop a task from being accepted.
 

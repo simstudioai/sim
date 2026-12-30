@@ -33,6 +33,8 @@ export interface BrowserSessionSnapshot {
     totalBytes: number
     startedAt: string
     savePath: string
+    /** Absent on downloads saved before Sim recorded it. */
+    accountData?: boolean
   }>
 }
 
@@ -215,6 +217,7 @@ function normalizeBrowserSnapshot(value: unknown): BrowserSessionSnapshot | null
       totalBytes: candidate.totalBytes,
       startedAt: candidate.startedAt,
       savePath: candidate.savePath,
+      ...(candidate.accountData === true ? { accountData: true } : {}),
     })
     if (downloads.length >= MAX_DOWNLOADS) break
   }

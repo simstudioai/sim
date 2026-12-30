@@ -1,6 +1,6 @@
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { writeStderr } from '#sim-cli/output/io'
 import { hasProgressTerminal, styles } from '#sim-cli/output/presentation'
 import {
@@ -928,8 +928,8 @@ export function redirectEndpoint(
   const prefix = target.pathname.endsWith(requestPath)
     ? target.pathname.slice(0, target.pathname.length - requestPath.length)
     : ''
-  const suggested = `${target.origin}${prefix}`.replace(/\/+$/, '')
-  return suggested === endpoint.replace(/\/+$/, '') ? null : suggested
+  const suggested = stripTrailingSlashes(`${target.origin}${prefix}`)
+  return suggested === stripTrailingSlashes(endpoint) ? null : suggested
 }
 
 export interface PageProgress {

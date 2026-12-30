@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -586,7 +587,8 @@ async function resolveRepository(
   const fullName = record.full_name?.trim() || `${workspaceSlug}/${repoSlug}`.toLowerCase()
   const repository: ResolvedRepository = {
     fullName,
-    htmlUrl: record.links?.html?.href?.replace(/\/+$/, '') || `https://bitbucket.org/${fullName}`,
+    htmlUrl:
+      stripTrailingSlashes(record.links?.html?.href ?? '') || `https://bitbucket.org/${fullName}`,
     mainBranch: record.mainbranch?.name?.trim() ?? '',
     mainBranchHash: record.mainbranch?.target?.hash?.trim() ?? '',
   }

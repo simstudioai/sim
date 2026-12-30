@@ -114,7 +114,7 @@ function extractTextContent(text: SlidesTextContent | undefined): string {
     .map((element) => element.textRun?.content ?? '')
     .join('')
     .replace(/\v/g, '\n')
-    .replace(/\n+$/, '')
+    .replace(/(?<!\n)\n+$/, '')
 }
 
 /**

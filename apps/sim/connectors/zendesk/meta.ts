@@ -1,4 +1,5 @@
 import { ZendeskIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 export const DEFAULT_MAX_TICKETS = 500
@@ -14,6 +15,8 @@ export const zendeskConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Token',
     placeholder: 'Enter your Zendesk API token',
+    keyDestination: ({ subdomain }) =>
+      configuredOrigin(`${String(subdomain ?? '').trim()}.zendesk.com`),
   },
 
   configFields: [

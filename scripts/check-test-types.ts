@@ -21,8 +21,8 @@
  * the compiler's type printer does, so either would fail pull requests that added no error.
  *
  * It type-checks the whole app with its tests in one pass, so it is not one of the
- * `check:audits`: CI runs it in its own `test-types` job (.github/workflows/checks.yml). Fixing a
- * finding never needs a local run: the failing step prints each new error.
+ * `check:audits`: CI runs it as a step of the `type-check` job (.github/workflows/checks.yml).
+ * Fixing a finding never needs a local run: the failing step prints each new error.
  *
  * Flags:
  * - `--report <dir>` writes `diagnostics.txt` (the compiler's errors), `status.json` (its exit

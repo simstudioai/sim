@@ -1,4 +1,5 @@
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { stripTrailingSlashes } from '@sim/utils/string'
 
 /**
  * Parse OTLP headers per the OTEL spec format `key1=value1,key2=value2`.
@@ -86,7 +87,7 @@ export function normalizeOtlpTracesUrl(url: string): string {
   if (!url) return url
   try {
     const u = new URL(url)
-    const path = u.pathname.replace(/\/+$/, '')
+    const path = stripTrailingSlashes(u.pathname)
     u.pathname = path.endsWith('/v1/traces') ? path : `${path}/v1/traces`
     return u.toString()
   } catch {

@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type {
   LogfireBaseParams,
   LogfireColumn,
@@ -91,7 +92,7 @@ function normalizeHost(host?: string): string | undefined {
     throw new Error('Logfire host must not include credentials')
   }
 
-  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
+  return stripTrailingSlashes(`${parsed.origin}${parsed.pathname}`)
 }
 
 /**

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { db } from '@sim/db'
-import { account, ssoProvider, user } from '@sim/db/schema'
+import { account, member, organization, session, ssoProvider, user } from '@sim/db/schema'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
@@ -29,9 +29,11 @@ describe('SSO callback user writes in PostgreSQL', () => {
   let ownerId: string
   let providerId: string
   let createdEmails: string[]
+  let whileTokenPending: () => Promise<void>
 
   beforeAll(async () => {
-    idp = createServer((request, response) => {
+    idp = createServer(async (request, response) => {
+      if (request.url === '/token') await whileTokenPending()
       response.writeHead(200, { 'content-type': 'application/json' })
       if (request.url === '/token') {
         response.end(
@@ -62,6 +64,7 @@ describe('SSO callback user writes in PostgreSQL', () => {
     providerId = `tenant-idp-${generateId()}`
     assertedSubject = generateId()
     createdEmails = []
+    whileTokenPending = async () => {}
     const now = new Date()
     await db.insert(user).values({
       id: ownerId,
@@ -79,11 +82,21 @@ describe('SSO callback user writes in PostgreSQL', () => {
     if (createdEmails.length > 0) await db.delete(user).where(inArray(user.email, createdEmails))
   })
 
-  async function registerProvider(options: { overrideUserInfo?: boolean } = {}) {
+  async function registerProvider(
+    options: {
+      overrideUserInfo?: boolean
+      organizationId?: string
+      ownerApproved?: boolean
+      jitProvisioningEnabled?: boolean
+    } = {}
+  ) {
     await db.insert(ssoProvider).values({
       id: generateId(),
       providerId,
       userId: ownerId,
+      organizationId: options.organizationId,
+      ownerApprovedAt: options.ownerApproved === false ? null : undefined,
+      jitProvisioningEnabled: options.jitProvisioningEnabled,
       issuer: idpOrigin,
       domain: PROVIDER_DOMAIN,
       domainVerified: true,
@@ -218,5 +231,165 @@ describe('SSO callback user writes in PostgreSQL', () => {
       callbackUrl = searchParams.get('callbackUrl') ?? ''
       expect(callbackUrl).toBe(destination)
     }
+  })
+
+  describe('existing accounts', () => {
+    let providerOrganizationId: string
+    let otherOrganizationId: string
+
+    beforeEach(async () => {
+      providerOrganizationId = generateId()
+      otherOrganizationId = generateId()
+      await db.insert(organization).values(
+        [providerOrganizationId, otherOrganizationId].map((id) => ({
+          id,
+          name: 'SSO account access test',
+          slug: id,
+          createdAt: new Date(),
+        }))
+      )
+    })
+
+    afterEach(async () => {
+      await db
+        .delete(organization)
+        .where(inArray(organization.id, [providerOrganizationId, otherOrganizationId]))
+    })
+
+    async function existingAccount(
+      organizationId: string,
+      role: string,
+      options: { linked?: boolean; emailVerified?: boolean } = {}
+    ) {
+      const userId = generateId()
+      const email = `${userId}@${PROVIDER_DOMAIN}`
+      const now = new Date()
+      await db.insert(user).values({
+        id: userId,
+        name: 'Existing account',
+        email,
+        emailVerified: options.emailVerified ?? true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      await db.insert(member).values({ id: generateId(), userId, organizationId, role })
+      if (options.linked) {
+        await db.insert(account).values({
+          id: generateId(),
+          accountId: assertedSubject,
+          providerId,
+          userId,
+          createdAt: now,
+          updatedAt: now,
+        })
+      }
+      return { userId, email }
+    }
+
+    async function footholds(userId: string) {
+      const links = await db
+        .select({ id: account.id })
+        .from(account)
+        .where(eq(account.userId, userId))
+      const sessions = await db
+        .select({ id: session.id })
+        .from(session)
+        .where(eq(session.userId, userId))
+      return { links: links.length, sessions: sessions.length }
+    }
+
+    it('neither links nor signs in to an account of another organization', async () => {
+      await registerProvider({
+        organizationId: providerOrganizationId,
+        jitProvisioningEnabled: false,
+      })
+      const victim = await existingAccount(otherOrganizationId, 'admin')
+
+      const response = await signInAs(victim.email)
+
+      expect(readSsoErrorCode(redirectOf(response).searchParams)).toBe('unable to link account')
+      expect(await footholds(victim.userId)).toEqual({ links: 0, sessions: 0 })
+    })
+
+    it('leaves an account that moved to another organization untouched when its old link is used', async () => {
+      await registerProvider({
+        organizationId: providerOrganizationId,
+        jitProvisioningEnabled: false,
+      })
+      const moved = await existingAccount(otherOrganizationId, 'member', {
+        linked: true,
+        emailVerified: false,
+      })
+
+      const response = await signInAs(moved.email)
+
+      expect(readSsoErrorCode(redirectOf(response).searchParams)).toBe('sso_account_conflict')
+      expect(await footholds(moved.userId)).toEqual({ links: 1, sessions: 0 })
+      const [row] = await db
+        .select({ emailVerified: user.emailVerified })
+        .from(user)
+        .where(eq(user.id, moved.userId))
+      expect(row.emailVerified).toBe(false)
+    })
+
+    it('does not link the owner to a provider no owner approved', async () => {
+      await registerProvider({ organizationId: providerOrganizationId, ownerApproved: false })
+      const owner = await existingAccount(providerOrganizationId, 'owner')
+
+      const response = await signInAs(owner.email)
+
+      expect(readSsoErrorCode(redirectOf(response).searchParams)).toBe('unable to link account')
+      expect(await footholds(owner.userId)).toEqual({ links: 0, sessions: 0 })
+    })
+
+    it('stops signing in a linked owner once the provider loses its approval', async () => {
+      await registerProvider({ organizationId: providerOrganizationId, ownerApproved: false })
+      const owner = await existingAccount(providerOrganizationId, 'owner', { linked: true })
+
+      const response = await signInAs(owner.email)
+
+      expect(readSsoErrorCode(redirectOf(response).searchParams)).toBe(
+        'sso_owner_approval_required'
+      )
+      expect(await footholds(owner.userId)).toEqual({ links: 1, sessions: 0 })
+    })
+
+    it.each([
+      { linked: false, code: 'unable to link account' },
+      { linked: true, code: 'sso_owner_approval_required' },
+    ])(
+      'refuses the owner when the approval lands while the provider stalls its answer (linked: $linked)',
+      async ({ linked, code }) => {
+        await registerProvider({ organizationId: providerOrganizationId, ownerApproved: false })
+        const owner = await existingAccount(providerOrganizationId, 'owner', { linked })
+        whileTokenPending = async () => {
+          await db
+            .update(ssoProvider)
+            .set({ ownerApprovedAt: new Date(0) })
+            .where(eq(ssoProvider.providerId, providerId))
+        }
+
+        const response = await signInAs(owner.email)
+
+        expect(readSsoErrorCode(redirectOf(response).searchParams)).toBe(code)
+        expect(await footholds(owner.userId)).toEqual({ links: linked ? 1 : 0, sessions: 0 })
+      }
+    )
+
+    it.each([
+      { role: 'owner', ownerApproved: true },
+      { role: 'member', ownerApproved: false },
+    ])(
+      'links and signs in an existing $role of its own organization (approved: $ownerApproved)',
+      async ({ role, ownerApproved }) => {
+        await registerProvider({ organizationId: providerOrganizationId, ownerApproved })
+        const person = await existingAccount(providerOrganizationId, role)
+
+        const response = await signInAs(person.email)
+
+        expect(redirectOf(response).pathname).toBe('/workspace')
+        expect(await footholds(person.userId)).toEqual({ links: 1, sessions: 1 })
+      }
+    )
   })
 })

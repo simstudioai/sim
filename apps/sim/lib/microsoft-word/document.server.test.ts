@@ -89,6 +89,15 @@ describe('buildDocxFromContent', () => {
     expect(INVALID_XML_CHARS_PATTERN.test(xml)).toBe(false)
     expect(xml).toContain('beforeafter')
   })
+
+  it.each([
+    ['heading', '# '],
+    ['bullet', '- '],
+  ])('reads a %s marker with a long run of spaces without stalling', async (_name, marker) => {
+    const started = performance.now()
+    await buildDocxFromContent(`${marker}${' '.repeat(60_000)}x\u2028y`)
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
 })
 
 describe('appendParagraphsToDocx', () => {
@@ -195,6 +204,27 @@ describe('replaceTextInDocx', () => {
 
     expect(occurrencesChanged).toBe(1)
     expect(await readPart(buffer, 'word/header1.xml')).toContain('Acme Corp')
+  })
+
+  it.each([
+    ['paragraphs', '<w:p>'.repeat(100_000)],
+    ['paragraph tags', `${'<w:p '.repeat(100_000)}</w:p>`],
+    ['text nodes', `<w:p>${'<w:t>'.repeat(100_000)}</w:p>`],
+    ['text node tags', `<w:p>${'<w:t '.repeat(100_000)}</w:t></w:p>`],
+  ])('leaves a document of unclosed %s unchanged without stalling', async (_name, xml) => {
+    const zip = new JSZip()
+    zip.file('word/document.xml', xml)
+    const existing = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+
+    const started = performance.now()
+    const { buffer, occurrencesChanged } = await replaceTextInDocx(
+      existing,
+      [{ find: 'x', replace: 'y' }],
+      true
+    )
+    expect(performance.now() - started).toBeLessThan(2000)
+    expect(occurrencesChanged).toBe(0)
+    expect(await readDocumentXml(buffer)).toBe(xml)
   })
 
   it('rejects an empty search term instead of matching everywhere', async () => {

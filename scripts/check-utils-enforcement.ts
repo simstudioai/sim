@@ -212,6 +212,14 @@ const BANNED_PATTERNS: Array<{
     suggestion: 'escapeRegExp(value) from @sim/utils/string',
     replacesHelper: true,
   },
+  {
+    pattern: /\.replace\(\s*\/(?:\^\\\/\+\|)?\\\/\+\$\/[dgisuv]*,\s*(['"])\1\s*\)/g,
+    description:
+      "s.replace(/\\/+$/, ''), quadratic in a run of slashes that does not end the string",
+    suggestion:
+      'stripTrailingSlashes(value) or stripSurroundingSlashes(value) from @sim/utils/string',
+    replacesHelper: true,
+  },
   // Render-path rules (.claude/rules/sim-react-performance.md, sim-styling.md)
   {
     // tsc rejects these under the ES2022 lib, except on an `any` receiver (`JSON.parse(s).toSorted()`).

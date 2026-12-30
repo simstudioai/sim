@@ -152,6 +152,8 @@ export const webhookDestination: DrainDestination<
   displayName: 'HTTPS Webhook',
   configSchema: webhookConfigSchema,
   credentialsSchema: webhookCredentialsSchema,
+  /** The full URL, since receivers that host many customers tell them apart by path. */
+  credentialDestination: ({ url }) => new URL(url).href,
 
   async test({ config, credentials, signal }) {
     const resolvedIP = await resolvePublicTarget(config.url)

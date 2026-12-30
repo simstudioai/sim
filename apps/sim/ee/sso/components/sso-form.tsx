@@ -38,6 +38,9 @@ const SSO_SIGN_IN_ERROR = 'Failed to start SSO. Check your email and try again.'
 const SSO_NO_PROVIDER_ERROR = 'No SSO provider is configured for this email domain. Ask your admin.'
 const SSO_TEST_LINK_ERROR =
   'This sign-in link is not set up for your email domain. Ask your admin for the right link.'
+/** Better Auth's one answer to every refused link, so it covers each reason Sim refuses one. */
+const SSO_LINK_REFUSED_ERROR =
+  "This provider can't sign in to your existing Sim account. The account may belong to another organization, or an organization owner may still need to approve the provider. Sign in another way, or ask your admin."
 const SSO_ERROR_MESSAGES = {
   access_denied:
     'Your identity provider denied access. Try again, or ask your admin for access to Sim.',
@@ -48,7 +51,11 @@ const SSO_ERROR_MESSAGES = {
   sso_no_seats:
     'Your organization has no seats available. Ask an admin to add seats or remove an unused member.',
   sso_account_conflict:
-    'This Sim account belongs to another organization. Leave it before trying again, or ask an admin for external workspace access.',
+    "This Sim account belongs to another organization, so this provider can't sign in to it. Sign in another way, or leave that organization first.",
+  sso_owner_approval_required:
+    "This provider can't sign in organization owners until an owner approves it. Sign in another way, then approve it in single sign-on settings.",
+  'unable to link account': SSO_LINK_REFUSED_ERROR,
+  unable_to_link_account: SSO_LINK_REFUSED_ERROR,
   sso_provisioning_failed:
     'SSO worked, but your organization access could not be set up, so you were not signed in. Try again or ask your admin.',
 } as const

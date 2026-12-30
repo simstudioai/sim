@@ -1,4 +1,5 @@
 import { authClientMock } from '@sim/testing/mocks/auth-client.mock'
+import { omit } from '@sim/utils/object'
 import { describe, expect, it, vi } from 'vitest'
 
 /**
@@ -54,6 +55,65 @@ function mainText(content: string): ContentBlock {
 function mainToolCall(id: string, name: string): ContentBlock {
   return { type: 'tool_call', toolCall: { id, name, status: 'success' }, timestamp: 1 }
 }
+
+describe('calls awaiting approval', () => {
+  const awaiting = (name: string, params: Record<string, unknown>): ContentBlock => ({
+    type: 'tool_call',
+    toolCall: {
+      id: 'gated',
+      name,
+      params,
+      status: 'awaiting_approval',
+      displayTitle: 'Checking git status',
+      activityDescription: 'Checking git status',
+    },
+    timestamp: 1,
+  })
+
+  it.each([
+    ['terminal', { operation: 'run', args: { command: 'rm -rf build' } }],
+    ['run_code', { title: 'Checking git status', code: 'steal()' }],
+    ['run_block', { workflowName: 'git status', blockName: 'Checking', blockId: 'b' }],
+    ['manage_mcp_connection', { operation: 'delete', serverName: 'Checking git status' }],
+    ['terminal', { operation: 'constructor' }],
+  ])('never lets the model name what %s is asking to do', (name, params) => {
+    const rows = JSON.stringify(
+      parseBlocks([awaiting(name, params)]).flatMap((segment) =>
+        segment.type === 'agent_group'
+          ? segment.items.map((item) => (item.type === 'tool' ? omit(item.data, ['params']) : item))
+          : []
+      )
+    )
+    expect(rows).toContain('gated')
+    expect(rows).not.toMatch(/checking|git status/i)
+  })
+})
+
+it.each(['run_from_block', 'run_workflow_until_block'])(
+  'does not present a held %s as a full run when no canvas is open',
+  (name) => {
+    const titles = [name, 'run_workflow'].map((tool) =>
+      parseBlocks([
+        {
+          type: 'tool_call',
+          toolCall: {
+            id: 'gated',
+            name: tool,
+            params: { workflowId: 'wf', startBlockId: 'b', stopAfterBlockId: 'b' },
+            status: 'awaiting_approval',
+          },
+          timestamp: 1,
+        },
+      ]).flatMap((segment) =>
+        segment.type === 'agent_group'
+          ? segment.items.flatMap((item) => (item.type === 'tool' ? [item.data.displayTitle] : []))
+          : []
+      )
+    )
+    expect(titles[0]).toHaveLength(1)
+    expect(titles[0]).not.toEqual(titles[1])
+  }
+)
 
 describe('top-level activity groups', () => {
   const activityCall = (id: string, title?: string, spanId?: string): ContentBlock => ({

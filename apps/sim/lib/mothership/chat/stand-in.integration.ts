@@ -1,10 +1,12 @@
 import { db } from '@sim/db'
-import { copilotChats, user, workspace } from '@sim/db/schema'
+import { copilotChats, permissions, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { isStandInChat, markStandInChat } from '@/lib/mothership/chat/stand-in'
+import type { SimControlRequest } from '@/lib/mothership/generated/sim-transport'
+import { executeSimControl } from '@/lib/mothership/transport/control'
 
 const userId = generateId()
 const workspaceId = generateId()
@@ -34,10 +36,18 @@ describe('stand-in chats', () => {
       billedAccountUserId: userId,
       name: 'Stand-in workspace',
     })
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType: 'admin',
+    })
   })
 
   afterAll(async () => {
     await db.delete(copilotChats).where(eq(copilotChats.userId, userId))
+    await db.delete(permissions).where(eq(permissions.userId, userId))
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(user).where(eq(user.id, userId))
   })
@@ -63,5 +73,31 @@ describe('stand-in chats', () => {
     expect(await isStandInChat(await chat({ surface: 'search_mcp' }))).toBe(false)
     expect(await isStandInChat(await chat(null))).toBe(false)
     expect(await isStandInChat(generateId())).toBe(true)
+  })
+
+  it.each<[string, (chatId: string) => SimControlRequest['operation']]>([
+    ['other chats', (chatId) => ({ kind: 'recall_chats', input: { chatId, limit: 10 } })],
+    ['private memory', (chatId) => ({ kind: 'memory_scope', input: { chatId } })],
+    [
+      'workspace notes, which carry private ones',
+      () => ({
+        kind: 'memory_notes_access',
+        input: { target: { scope: 'workspace', workspaceId }, action: 'read' },
+      }),
+    ],
+  ])("gives the worker the owner's %s only in the owner's chat", async (_case, operation) => {
+    const chatId = await chat({ conversationMode: 'agent' })
+    const ask = () =>
+      executeSimControl({
+        id: generateId(),
+        expiresAt: Date.now() + 60_000,
+        scope: { userId, workspaceId, chatId },
+        operation: operation(chatId),
+      })
+    expect((await ask()).status).toBe(200)
+
+    await markStandInChat(chatId)
+
+    expect((await ask()).status).toBe(403)
   })
 })

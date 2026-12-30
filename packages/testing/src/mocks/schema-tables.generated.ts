@@ -792,6 +792,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'organizationId',
     'requesterId',
     'workspaceId',
+    'requestedFor',
     'scopeKey',
     'targetKey',
     'target',
@@ -1717,6 +1718,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'domainVerified',
     'jitProvisioningEnabled',
     'jitSeatClass',
+    'ownerApprovedAt',
   ],
   ssoDomain: [
     'id',

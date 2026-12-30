@@ -1,5 +1,5 @@
 import { escapeRegExp, hasRegexMetacharacter } from '@sim/utils/string'
-import { RE2JS } from 're2js'
+import { MatcherInput, RE2JS } from 're2js'
 
 /**
  * Linear-time matching for caller-supplied regex patterns.
@@ -14,8 +14,8 @@ import { RE2JS } from 're2js'
  * on top of it still passes `a*a*b`. Every syntactic rule only excludes the
  * shapes someone thought to enumerate, so the engine has to change instead.
  *
- * RE2 has no backtracking and matches in time linear in the input. Two costs
- * follow, and this module works to keep both off the caller:
+ * RE2 has no backtracking and matches in time linear in the input. Three costs
+ * follow, and this module works to keep them off the caller:
  *
  * - **Syntax.** RE2 implements neither lookaround nor backreferences, and
  *   spells some escapes differently. `translateToRe2` bridges the mechanical
@@ -24,11 +24,129 @@ import { RE2JS } from 're2js'
  * - **Throughput.** Measured 0.5–270ms per megabyte depending on the pattern,
  *   against roughly 0.04ms/MB for the built-in engine. Callers matching a
  *   pattern with no metacharacter should take `literalRegex` instead.
+ * - **Program size.** Linear in the input still means multiplied by the compiled
+ *   program, and counted repeats expand: `a{0,1000}` twenty times is 180
+ *   characters and 40,000 instructions, which held 16 KB of text for 28s. The
+ *   size cannot be screened, because large programs are usually cheap (a word
+ *   list, a length check), so every search has a deadline and throws
+ *   {@link RegexTimeoutError} past it.
  */
 export interface LinearRegexOptions {
   ignoreCase?: boolean
+  /** Longest one `test`, `find` or whole split may run. */
+  timeoutMs?: number
 }
 
+/**
+ * Longest pattern accepted. Compiling is synchronous too: 5 MB of pattern takes seconds. A literal
+ * has no deadline, and one that nearly matches everywhere costs its length times the text's.
+ */
+const MAX_PATTERN_LENGTH = 10_000
+
+/**
+ * An ordinary pattern reads the largest request body in a quarter of this, and an
+ * 8,000-instruction length check finishes in an eighth. The margin is for a busy
+ * host, since the clock also counts time the process was not running.
+ */
+const DEFAULT_TIMEOUT_MS = 2_000
+
+/** Instructions an engine may visit between two looks at the clock, about 1ms of work. */
+const STEPS_PER_CLOCK_CHECK = 100_000
+
+/** A search stopped because it held the thread for its whole time limit. */
+export class RegexTimeoutError extends Error {
+  constructor() {
+    super(
+      'Regex pattern took too long to run on this text. Use smaller repeat counts or less text.'
+    )
+    this.name = 'RegexTimeoutError'
+  }
+}
+
+/** A pattern refused because compiling or searching for it could hold the thread. */
+export class RegexTooLongError extends Error {
+  constructor() {
+    super(
+      `Regex pattern is too long. The limit is ${MAX_PATTERN_LENGTH.toLocaleString('en-US')} characters.`
+    )
+    this.name = 'RegexTooLongError'
+  }
+}
+
+/**
+ * Text that throws {@link RegexTimeoutError} when read past a deadline.
+ *
+ * Nothing else can stop a synchronous search. RE2JS accepts any character
+ * sequence and reads one character per step, visiting at most the whole program
+ * between reads. The exception is `RE2JS.test`, whose DFA first builds tables for
+ * the whole program (3s for repeated `\p{L}`), so searches go through a matcher.
+ */
+class TimedText {
+  readonly length: number
+  private readonly deadline: number
+  private readsUntilCheck: number
+
+  constructor(
+    private readonly text: string,
+    timeoutMs: number,
+    private readonly readsPerCheck: number
+  ) {
+    this.length = text.length
+    this.deadline = performance.now() + timeoutMs
+    this.readsUntilCheck = readsPerCheck
+  }
+
+  charCodeAt(index: number): number {
+    this.readsUntilCheck -= 1
+    if (this.readsUntilCheck <= 0) {
+      this.readsUntilCheck = this.readsPerCheck
+      this.assertInTime()
+    }
+    return this.text.charCodeAt(index)
+  }
+
+  /** Checks every call: a split can scan all of the remaining text once per match. */
+  indexOf(search: string, from?: number): number {
+    this.assertInTime()
+    return this.text.indexOf(search, from)
+  }
+
+  substring(start: number, end?: number): string {
+    return this.text.substring(start, end)
+  }
+
+  private assertInTime(): void {
+    if (performance.now() >= this.deadline) throw new RegexTimeoutError()
+  }
+}
+
+interface TimedProgram {
+  program: RE2JS
+  /** Wraps `text` for one search or split, starting its deadline. */
+  timed(text: string): string
+}
+
+/** Compile `source`, already in RE2 syntax, or `null` when RE2 cannot represent it. */
+function compileTimed(source: string, options: LinearRegexOptions): TimedProgram | null {
+  let program: RE2JS
+  try {
+    program = RE2JS.compile(source, options.ignoreCase ? RE2JS.CASE_INSENSITIVE : 0)
+  } catch {
+    return null
+  }
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const readsPerCheck = Math.ceil(STEPS_PER_CLOCK_CHECK / program.programSize())
+  return {
+    program,
+    timed: (text) =>
+      MatcherInput.utf16(new TimedText(text, timeoutMs, readsPerCheck)).asCharSequence(),
+  }
+}
+
+/**
+ * Every method throws {@link RegexTimeoutError} past the time limit, except on a
+ * `literalRegex`, which only the pattern length limits.
+ */
 export interface LinearRegex {
   /** Whether the pattern matches anywhere in `text`. */
   test(text: string): boolean
@@ -235,7 +353,8 @@ function parseSplitShape(pattern: string): SplitShape | null {
  * sentence splitter — consumes the whitespace between them.
  *
  * Returns `null` for negative lookaround, backreferences, a middle that
- * alternates at the top level, or any body RE2 cannot represent.
+ * alternates at the top level, or any body RE2 cannot represent. Throws
+ * {@link RegexTooLongError} for a pattern over {@link MAX_PATTERN_LENGTH}.
  *
  * Two details make the reconstruction faithful rather than approximate. The
  * middle is captured by *name*, so a capturing group inside `behind` cannot
@@ -258,6 +377,7 @@ export function compileLookaroundSplit(
   pattern: string,
   options: LinearRegexOptions = {}
 ): LinearRegex | null {
+  if (pattern.length > MAX_PATTERN_LENGTH) throw new RegexTooLongError()
   const shape = parseSplitShape(pattern)
   if (!shape) return null
 
@@ -265,25 +385,23 @@ export function compileLookaroundSplit(
   const ahead = shape.ahead ? `(?:${shape.ahead})` : ''
   const source = translateToRe2(`${behind}(?P<mid>${shape.middle})${ahead}`)
 
-  let compiled: ReturnType<typeof RE2JS.compile>
-  try {
-    compiled = RE2JS.compile(source, options.ignoreCase ? RE2JS.CASE_INSENSITIVE : 0)
-  } catch {
-    return null
-  }
+  const compiled = compileTimed(source, options)
+  if (!compiled) return null
+  const { program, timed } = compiled
 
   /** Span of the delimiter itself — what `String.prototype.split` removes. */
   const delimiterAt = (text: string, from: number): { start: number; end: number } | null => {
-    const matcher = compiled.matcher(text)
+    const matcher = program.matcher(text)
     if (!matcher.find(from)) return null
     return { start: matcher.start('mid'), end: matcher.end('mid') }
   }
 
   const iterateSplits = function* (text: string): Generator<string> {
+    const input = timed(text)
     let cursor = 0
     let searchFrom = 0
     while (searchFrom <= text.length) {
-      const span = delimiterAt(text, searchFrom)
+      const span = delimiterAt(input, searchFrom)
       if (!span) break
       searchFrom = span.end > span.start ? span.end : span.start + 1
       if (span.start < cursor || span.start >= text.length) continue
@@ -295,8 +413,8 @@ export function compileLookaroundSplit(
   }
 
   return {
-    test: (text) => compiled.matcher(text).find(),
-    find: (text) => delimiterAt(text, 0)?.start ?? -1,
+    test: (text) => program.matcher(timed(text)).find(),
+    find: (text) => delimiterAt(timed(text), 0)?.start ?? -1,
     iterateSplits,
     split: (text) => Array.from(iterateSplits(text)),
   }
@@ -307,9 +425,11 @@ export function compileLookaroundSplit(
  *
  * Safe because an escaped literal cannot backtrack, and far quicker than RE2 —
  * worth taking whenever the pattern has no metacharacter to interpret, or as a
- * degradation path when RE2 rejects the syntax.
+ * degradation path when RE2 rejects the syntax. Throws {@link RegexTooLongError}
+ * for a pattern over {@link MAX_PATTERN_LENGTH}.
  */
 export function literalRegex(pattern: string, options: LinearRegexOptions = {}): LinearRegex {
+  if (pattern.length > MAX_PATTERN_LENGTH) throw new RegexTooLongError()
   const source = escapeRegExp(pattern)
   const caseFlag = options.ignoreCase ? 'i' : ''
   // Non-global, so `exec`/`test` keep no `lastIndex` between calls and one
@@ -342,39 +462,38 @@ export function literalRegex(pattern: string, options: LinearRegexOptions = {}):
  * constructs RE2 does not implement (lookaround, backreferences, repeat counts
  * above 1000). Callers must handle `null` explicitly rather than silently
  * falling back to the built-in engine, which would reintroduce the exposure
- * this exists to remove.
+ * this exists to remove. Throws {@link RegexTooLongError} for a pattern over
+ * {@link MAX_PATTERN_LENGTH}: a caller that takes `null` as "search for the
+ * literal text" would otherwise miss its matches.
  */
 export function compileLinearRegex(
   pattern: string,
   options: LinearRegexOptions = {}
 ): LinearRegex | null {
-  try {
-    const compiled = RE2JS.compile(
-      translateToRe2(pattern),
-      options.ignoreCase ? RE2JS.CASE_INSENSITIVE : 0
-    )
-    const iterateSplits = function* (text: string): Generator<string> {
-      const matcher = compiled.matcher(text)
-      let cursor = 0
-      while (matcher.find()) {
-        const start = matcher.start()
-        const end = matcher.end()
-        yield text.slice(cursor, start)
-        cursor = end
-      }
-      if (cursor < text.length || cursor === 0) yield text.slice(cursor)
-    }
+  if (pattern.length > MAX_PATTERN_LENGTH) throw new RegexTooLongError()
+  const compiled = compileTimed(translateToRe2(pattern), options)
+  if (!compiled) return null
+  const { program, timed } = compiled
 
-    return {
-      test: (text) => compiled.matcher(text).find(),
-      find: (text) => {
-        const matcher = compiled.matcher(text)
-        return matcher.find() ? matcher.start() : -1
-      },
-      iterateSplits,
-      split: (text) => compiled.split(text),
+  const iterateSplits = function* (text: string): Generator<string> {
+    const matcher = program.matcher(timed(text))
+    let cursor = 0
+    while (matcher.find()) {
+      const start = matcher.start()
+      const end = matcher.end()
+      yield text.slice(cursor, start)
+      cursor = end
     }
-  } catch {
-    return null
+    if (cursor < text.length || cursor === 0) yield text.slice(cursor)
+  }
+
+  return {
+    test: (text) => program.matcher(timed(text)).find(),
+    find: (text) => {
+      const matcher = program.matcher(timed(text))
+      return matcher.find() ? matcher.start() : -1
+    },
+    iterateSplits,
+    split: (text) => program.split(timed(text)),
   }
 }

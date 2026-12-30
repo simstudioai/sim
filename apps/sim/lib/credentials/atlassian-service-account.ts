@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { AtlassianProduct } from '@/lib/credentials/service-account-fields'
 import { parseAtlassianErrorMessage } from '@/tools/jira/utils'
@@ -33,7 +34,7 @@ const ATLASSIAN_CLOUD_HOST_REGEX =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:atlassian\.net|jira-dev\.com)$/i
 
 export function normalizeAtlassianDomain(rawDomain: string): string {
-  return rawDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+  return stripTrailingSlashes(rawDomain.replace(/^https?:\/\//i, ''))
 }
 
 function assertAtlassianCloudHost(domain: string): void {

@@ -4,7 +4,6 @@ import { db } from '@sim/db'
 import type { ScimUserAttributes } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import type { ScimPatchOperation } from '@/lib/api/contracts/scim'
-import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import {
   acquireOrganizationUserMutationLocks,
@@ -14,7 +13,6 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { suspendMemberTx, unsuspendMemberTx } from '@/lib/organizations/members/lifecycle'
-import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import type { ScimAuditEntry } from '@/ee/scim/lib/application/audit'
 import {
@@ -25,7 +23,6 @@ import {
 import { scimOperations } from '@/ee/scim/lib/application/operations'
 import { scimTransaction } from '@/ee/scim/lib/db'
 import { syncAccountIdentityTx } from '@/ee/scim/lib/identity/account-identity'
-import { assertDomainOwned } from '@/ee/scim/lib/identity/resolve-user'
 import { accountName, primaryEmail } from '@/ee/scim/lib/protocol/canonical'
 import { notFound, ScimError } from '@/ee/scim/lib/protocol/errors'
 import { toUserResource } from '@/ee/scim/lib/protocol/resources'
@@ -34,6 +31,7 @@ import {
   assertUserNameAvailable,
   findScimUserById,
   loadGroupsForScimUsers,
+  type ScimUserForUpdate,
   type ScimUserRecord,
   toUserResourceRow,
   updateScimUser,
@@ -70,8 +68,9 @@ interface AppliedUserUpdate {
  * - Attributes, name, `userName`: this person's rows only. `userName` and `externalId` are unique
  *   per connection; a concurrent update to another person racing for the same value loses on the
  *   unique index, rendered as the same `uniqueness` 409 as the pre-check.
- * - Email: the account's address is unique across Sim, arbitrated the same way. The owned-domain
- *   check reads organization state that only an exclusive holder writes.
+ * - Email: only an unclaimed address moves (see {@link directoryMovesAddress}). It is unique across
+ *   Sim, arbitrated the same way. The owned-domain check reads organization state that only an
+ *   exclusive holder writes.
  * - Deactivation: suspension refuses the owner, and the owner changes only under the exclusive
  *   lock, which this transaction's shared hold keeps out; run admission is ordered against the
  *   suspension by the user row, not the organization lock. Reactivation lifts only a directory
@@ -84,12 +83,9 @@ interface AppliedUserUpdate {
 async function applyUserUpdate(
   tx: DbTransaction,
   context: ScimUseCaseContext,
-  current: ScimUserRecord,
+  current: ScimUserForUpdate,
   next: ScimUserAttributes
 ): Promise<AppliedUserUpdate> {
-  const nextEmail = primaryEmail(next)
-  const nextName = accountName(next)
-  const emailChanged = accountEmailDiverged(current, next)
   const deactivated = current.active && !next.active
   const reactivated = !current.active && next.active
 
@@ -97,29 +93,14 @@ async function applyUserUpdate(
     await assertUserNameAvailable(tx, context.connection.id, next.userName, current.id)
   }
 
-  if (emailChanged) {
-    /**
-     * A directory may only move an account to an address in a domain the
-     * organization has proven it owns. Without that, a tenant could point
-     * someone else's Sim account at a mailbox it controls and recover it.
-     */
-    await assertDomainOwned(tx, context.organizationId, nextEmail)
-    await syncAccountIdentityTx(tx, {
+  const emailChanged =
+    accountIdentityDiverged(current, next) &&
+    (await syncAccountIdentityTx(tx, {
       userId: current.userId,
-      email: nextEmail,
-      name: nextName,
-    })
-
-    /**
-     * An address change ends the sessions and OAuth grants established under
-     * the old one. Sessions go first: issuance references its session, so no
-     * grant can be minted behind the sweep.
-     */
-    await revokeUserSessionsTx(tx, { userId: current.userId })
-    await revokeUserOAuthGrants(current.userId, tx)
-  } else if (nextName !== current.name) {
-    await syncAccountIdentityTx(tx, { userId: current.userId, name: nextName })
-  }
+      organizationId: context.organizationId,
+      email: primaryEmail(next),
+      name: accountName(next),
+    }))
 
   let stoppedRuns: StoppedRun[] = []
   if (deactivated) {
@@ -182,7 +163,7 @@ export interface UpdateScimUserResult {
 async function writeUser(
   context: ScimUseCaseContext,
   scimUserId: string,
-  plan: (current: ScimUserRecord) => ScimUserAttributes | null
+  plan: (current: ScimUserForUpdate) => ScimUserAttributes | null
 ): Promise<UpdateScimUserResult> {
   const snapshot = await findScimUserById(db, context.connection.id, scimUserId)
   if (!snapshot) throw notFound('SCIM User not found')
@@ -229,8 +210,8 @@ async function writeUser(
 async function loadUserForUpdate(
   tx: DbTransaction,
   context: ScimUseCaseContext,
-  unlocked: ScimUserRecord
-): Promise<ScimUserRecord> {
+  unlocked: ScimUserForUpdate
+): Promise<ScimUserForUpdate> {
   await acquireOrganizationUserMutationLocks(tx, {
     userId: unlocked.userId,
     organizationIds: [context.organizationId],
@@ -242,19 +223,21 @@ async function loadUserForUpdate(
 }
 
 /**
- * Whether the account's address no longer matches what the directory asserts.
+ * Whether this write should move the account to the address the directory asserts.
  *
- * The directory is the authority on a provisioned member's address. If the
- * person changed it in Sim, the next directory write — even one that repeats
- * the stored attributes — restores it, so what the directory sees and what the
- * account uses cannot stay apart.
+ * The directory is the authority on an address nobody has claimed, so even a write that repeats
+ * the stored attributes restores one that drifted. A claimed address stays with its holder. The
+ * rest of the write still applies: refusing it whole would let a rename block the deactivation
+ * sent with it. The response carries the address the account kept.
  */
-function accountEmailDiverged(current: ScimUserRecord, next: ScimUserAttributes): boolean {
-  return normalizeEmail(primaryEmail(next)) !== normalizeEmail(current.email)
+function directoryMovesAddress(current: ScimUserForUpdate, next: ScimUserAttributes): boolean {
+  return (
+    !current.addressClaimed && normalizeEmail(primaryEmail(next)) !== normalizeEmail(current.email)
+  )
 }
 
-function accountIdentityDiverged(current: ScimUserRecord, next: ScimUserAttributes): boolean {
-  return accountEmailDiverged(current, next) || accountName(next) !== current.name
+function accountIdentityDiverged(current: ScimUserForUpdate, next: ScimUserAttributes): boolean {
+  return directoryMovesAddress(current, next) || accountName(next) !== current.name
 }
 
 /** Rendered inside the write transaction, so a concurrent delete cannot make a committed update unreadable. */
@@ -313,7 +296,7 @@ function auditEntries(result: UpdateScimUserResult): ScimAuditEntry[] | undefine
 
 function invalidateIfAccessChanged(result: UpdateScimUserResult): void {
   if (!result.outcome) return
-  if (result.outcome.emailChanged || result.outcome.deactivated || result.outcome.reactivated) {
+  if (result.outcome.deactivated || result.outcome.reactivated) {
     invalidateMembershipCache(result.userId)
   }
 }

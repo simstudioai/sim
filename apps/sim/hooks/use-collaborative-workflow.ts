@@ -2245,15 +2245,12 @@ export function useCollaborativeWorkflow() {
       blockIds.forEach((id) => cancelOperationsForBlock(id))
 
       const allBlocksToRemove = new Set<string>(blockIds)
-      const findAllDescendants = (parentId: string) => {
-        Object.entries(useWorkflowStore.getState().blocks).forEach(([blockId, block]) => {
-          if (block.data?.parentId === parentId) {
-            allBlocksToRemove.add(blockId)
-            findAllDescendants(blockId)
-          }
-        })
+      const currentBlocks = useWorkflowStore.getState().blocks
+      for (const id of blockIds) {
+        for (const descendantId of findAllDescendantNodes(id, currentBlocks)) {
+          allBlocksToRemove.add(descendantId)
+        }
       }
-      blockIds.forEach((id) => findAllDescendants(id))
 
       const currentEditedBlockId = usePanelEditorStore.getState().currentBlockId
       if (currentEditedBlockId && allBlocksToRemove.has(currentEditedBlockId)) {

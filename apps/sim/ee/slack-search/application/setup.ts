@@ -34,9 +34,12 @@ import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { slackBotCredentialVersion } from '@/lib/oauth/slack-bot-credential-version'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
 import { ensureSharedSlackAppRow } from '@/lib/slack-search/app-configuration'
-import { SLACK_SEARCH_SCOPES } from '@/lib/slack-search/constants'
 import { readSharedSlackSearchApp } from '@/lib/slack-search/shared-app'
-import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
+import {
+  SLACK_CUSTOM_SEARCH_BOT_SCOPES,
+  SLACK_SHARED_SEARCH_BOT_SCOPES,
+  slackSearchBotScopes,
+} from '@/ee/slack-search/lib/constants'
 import {
   createSlackSearchManifest,
   SLACK_SEARCH_CALLBACK_PATH,
@@ -201,7 +204,7 @@ export const startSlackSearchSetup = defineAuthorizedKnowledgeUseCase({
     const url = new URL('https://slack.com/oauth/v2/authorize')
     url.search = new URLSearchParams({
       client_id: attempt.clientId,
-      scope: (attempt.sharedApp ? SLACK_SHARED_SEARCH_BOT_SCOPES : SLACK_SEARCH_SCOPES).join(','),
+      scope: slackSearchBotScopes(Boolean(attempt.sharedApp)).join(','),
       redirect_uri: attempt.redirectUri,
       state,
       ...(installation ? { team: installation.teamId } : {}),
@@ -549,16 +552,13 @@ export const completeSlackSearchSetup = defineAuthorizedKnowledgeUseCase({
       redirectUri: attempt.redirectUri,
     })
     try {
-      validateSlackBotAuthorization(
-        grant,
-        attempt.sharedApp ? SLACK_SHARED_SEARCH_BOT_SCOPES : SLACK_SEARCH_SCOPES
-      )
+      validateSlackBotAuthorization(grant, slackSearchBotScopes(Boolean(attempt.sharedApp)))
       let identity: Awaited<ReturnType<typeof verifySlackSearchBot>>
       try {
         identity = await verifySlackSearchBot(
           grant.access_token,
           AbortSignal.timeout(10_000),
-          attempt.sharedApp ? SLACK_SHARED_SEARCH_BOT_SCOPES : SLACK_SEARCH_SCOPES
+          slackSearchBotScopes(Boolean(attempt.sharedApp))
         )
       } catch (error) {
         if (
@@ -623,7 +623,11 @@ export const connectCustomSlackSearch = defineAuthorizedKnowledgeUseCase({
     const attempt = await prepareInstallationAttempt(principal, { ...input, mode: 'custom' })
     let identity: Awaited<ReturnType<typeof verifySlackSearchBot>>
     try {
-      identity = await verifySlackSearchBot(input.botToken, AbortSignal.timeout(10_000))
+      identity = await verifySlackSearchBot(
+        input.botToken,
+        AbortSignal.timeout(10_000),
+        SLACK_CUSTOM_SEARCH_BOT_SCOPES
+      )
     } catch (error) {
       if (
         error instanceof SlackSearchConfigurationError ||

@@ -135,6 +135,7 @@ import {
   isConnectorCredentialTypeAllowed,
 } from '@/connectors/auth'
 import { discoveryReference } from '@/connectors/gitlab/permission-config/discovery'
+import { changesKeyDestination } from '@/connectors/key-destination'
 import { getConnectorMeta } from '@/connectors/registry'
 import type { ConnectorAuthConfig } from '@/connectors/types'
 import { PER_MEMBER_LISTING_CONTEXT } from '@/connectors/utils'
@@ -456,6 +457,21 @@ export async function validateConnectorSourceConfig(input: {
     if (!input.connector.encryptedApiKey && !apiKeyConfig?.optional) {
       return {
         message: 'API key not found. Please reconfigure the connector.',
+        errorCode: 'validation',
+      }
+    }
+    if (
+      input.connector.encryptedApiKey &&
+      !input.permissionChange?.encryptedApiKey &&
+      changesKeyDestination(
+        apiKeyConfig?.keyDestination,
+        input.connector.sourceConfig as Record<string, unknown>,
+        input.sourceConfig
+      )
+    ) {
+      return {
+        message:
+          'The saved key only works with the server it was added for. To use a different server, add it as a new source.',
         errorCode: 'validation',
       }
     }

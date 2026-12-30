@@ -58,7 +58,7 @@
     "TS2554": 1
   },
   "apps/sim/app/api/chat/[identifier]/otp/route.test.ts": {
-    "TS2345": 3
+    "TS2345": 2
   },
   "apps/sim/app/api/chat/[identifier]/route.test.ts": {
     "TS18048": 4

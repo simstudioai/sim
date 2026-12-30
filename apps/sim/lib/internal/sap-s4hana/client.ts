@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   MAX_JSON_API_RESPONSE_BYTES,
   type SecureFetchResponse,
@@ -125,14 +126,14 @@ function buildAuthHeader(input: SapS4HanaOperationInput, accessToken: string | n
 function resolveHost(input: SapS4HanaOperationInput): string {
   if (input.deploymentType === 'cloud_public') {
     const constructed = `https://${input.subdomain}-api.s4hana.ondemand.com`
-    return assertSafeSapExternalUrl(constructed, 'subdomain').toString().replace(/\/+$/, '')
+    return stripTrailingSlashes(assertSafeSapExternalUrl(constructed, 'subdomain').toString())
   }
   if (!input.baseUrl) {
     throw new Error('baseUrl is required for cloud_private and on_premise deployments')
   }
-  return assertSafeSapExternalUrl(input.baseUrl.replace(/\/+$/, ''), 'baseUrl')
-    .toString()
-    .replace(/\/+$/, '')
+  return stripTrailingSlashes(
+    assertSafeSapExternalUrl(stripTrailingSlashes(input.baseUrl), 'baseUrl').toString()
+  )
 }
 
 function buildOdataUrl(input: SapS4HanaOperationInput, pathOverride?: string): string {

@@ -3309,6 +3309,16 @@ export const permissionAccessRequest = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     workspaceId: text('workspace_id'),
+    /**
+     * Who the access is for: the requester where they asked, the requester in every workspace, or
+     * the workspace they asked from. People asking for a workspace each keep their own row, and
+     * their rows for one item are decided together.
+     */
+    requestedFor: text('requested_for', {
+      enum: ['requester', 'requester_everywhere', 'workspace'],
+    })
+      .default('requester')
+      .notNull(),
     scopeKey: text('scope_key').notNull(),
     targetKey: text('target_key').notNull(),
     target: jsonb('target').notNull(),
@@ -3376,6 +3386,10 @@ export const permissionAccessRequest = pgTable(
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    requestedForCheck: check(
+      'permission_access_request_requested_for_check',
+      sql`${table.requestedFor} IN ('requester', 'requester_everywhere', 'workspace')`
     ),
     filedByKindCheck: check(
       'permission_access_request_filed_by_kind_check',
@@ -7085,6 +7099,14 @@ export const ssoProvider = pgTable(
     jitProvisioningEnabled: boolean('jit_provisioning_enabled').notNull().default(true),
     /** The class a member provisioned by a first sign-in through this provider joins with. */
     jitSeatClass: text('jit_seat_class').$type<MemberSeatClass>().notNull().default('platform'),
+    /**
+     * When an owner approved the identity provider this row trusts, or null while none
+     * has. Admins manage providers, and one they control could assert the owner's
+     * address, so the owner signs in only through a callback this approval covers from
+     * start to finish. Every save decides it, and a change of trust never keeps it; defaults to now so providers from before the
+     * rule, and operator-registered ones, keep signing owners in.
+     */
+    ownerApprovedAt: timestamp('owner_approved_at').defaultNow(),
   },
   (table) => ({
     jitSeatClassCheck: check(

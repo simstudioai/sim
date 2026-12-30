@@ -146,6 +146,7 @@ export const azureBlobDestination: DrainDestination<
   displayName: 'Azure Blob Storage',
   configSchema: azureBlobConfigSchema,
   credentialsSchema: azureBlobCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   async test({ config, credentials, signal }) {
     const { containerClient } = await buildClients(config, credentials)

@@ -4,7 +4,6 @@ import type { MemberSeatClass, ScimUserAttributes } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
 import { auth } from '@/lib/auth'
-import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -22,7 +21,6 @@ import {
   isInstanceOrganizationMode,
 } from '@/lib/organizations/instance-org'
 import { suspendMemberTx, unsuspendMemberTx } from '@/lib/organizations/members/lifecycle'
-import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { deleteUserAccount } from '@/lib/users/account-deletion'
@@ -34,6 +32,7 @@ import { scimOperations } from '@/ee/scim/lib/application/operations'
 import { scimTransaction } from '@/ee/scim/lib/db'
 import { syncAccountIdentityTx } from '@/ee/scim/lib/identity/account-identity'
 import {
+  assertAddressProven,
   assertEmailAvailable,
   consumeTombstone,
   resolveProvisionedIdentity,
@@ -64,7 +63,6 @@ export interface ProvisionScimUserResult {
   /** The subscription seats were validated against, so the post-commit seat sync targets the same one. */
   subscriptionId: string | undefined
   organizationId: string
-  emailChanged: boolean
   seatClass: MemberSeatClass
   resource: ReturnType<typeof toUserResource>
 }
@@ -169,7 +167,6 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
       scimUserId: string
       joinedOrganization: boolean
       subscriptionId: string | undefined
-      emailChanged: boolean
       resource: ReturnType<typeof toUserResource>
     }
     /**
@@ -191,24 +188,19 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
           context.organizationId,
           organizationLock
         )
-        let emailChanged = false
 
         /**
-         * A relinked account takes the directory's current identity. A rename
-         * that arrives as delete-and-recreate must land the same way as one that
-         * arrives as a PATCH, or the response would describe an address the
-         * account does not have.
+         * A relinked account takes the directory's name, and its address while
+         * nobody has claimed the account's own.
          */
         if (resolution.action === 'link') {
-          emailChanged = await syncAccountIdentityTx(tx, {
+          await assertAddressProven(tx, userId)
+          await syncAccountIdentityTx(tx, {
             userId,
+            organizationId: context.organizationId,
             email,
             name: accountName(attributes),
           })
-          if (emailChanged) {
-            await revokeUserSessionsTx(tx, { userId })
-            await revokeUserOAuthGrants(userId, tx)
-          }
           /** A relinked account may still carry the suspension a lost deprovisioning left behind. */
           if (attributes.active) await unsuspendMemberTx(tx, { userId, source: 'scim' })
         }
@@ -271,7 +263,6 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
           scimUserId: inserted.id,
           joinedOrganization: !membership.alreadyMember,
           subscriptionId: seatPolicy.organizationSubscriptionId,
-          emailChanged,
           resource: toUserResource(toUserResourceRow(record, []), context.baseUrl),
         }
       })
@@ -334,7 +325,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
    */
   afterSuccess: async ({ result, context }) => {
     /** A member provisioned already inactive had their sessions revoked inside the transaction. */
-    if (!result.resource.active || result.emailChanged) {
+    if (!result.resource.active) {
       invalidateMembershipCache(result.userId)
     }
     try {

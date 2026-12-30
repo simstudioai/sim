@@ -1,4 +1,5 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   normalizeHttpBaseUrl,
   refuseUnsafeTypedUrl,
@@ -1885,7 +1886,7 @@ export const validateStripeServiceAccount = tokenCheckValidator({
  */
 function normalizeSupabaseProjectRef(raw: string | undefined): string {
   const typed = (raw ?? '').trim().toLowerCase()
-  const host = /^https?:\/\//.test(typed) ? new URL(typed).hostname : typed.replace(/\/+$/, '')
+  const host = /^https?:\/\//.test(typed) ? new URL(typed).hostname : stripTrailingSlashes(typed)
   const ref = host.endsWith('.supabase.co') ? host.slice(0, -'.supabase.co'.length) : host
   const result = validateSupabaseProjectId(ref)
   if (!result.isValid || !result.sanitized) throw new Error('invalid project ref')

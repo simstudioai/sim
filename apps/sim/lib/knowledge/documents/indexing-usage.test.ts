@@ -1,5 +1,9 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import {
+  billingThresholdMock,
+  billingThresholdMockFns,
+} from '@sim/testing/mocks/billing-threshold.mock'
+import {
   billingUsageLogMock,
   billingUsageLogMockFns,
 } from '@sim/testing/mocks/billing-usage-log.mock'
@@ -19,22 +23,14 @@ import {
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const {
-  mockCheckAttributedUsageLimits,
-  mockCheckAndBillPayerOverageThreshold,
-
-  mockProcessDocument,
-} = vi.hoisted(() => ({
+const { mockCheckAttributedUsageLimits, mockProcessDocument } = vi.hoisted(() => ({
   mockCheckAttributedUsageLimits: vi.fn(),
-  mockCheckAndBillPayerOverageThreshold: vi.fn(),
   mockProcessDocument: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillPayerOverageThreshold: mockCheckAndBillPayerOverageThreshold,
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 
 vi.mock('@/lib/knowledge/documents/processor', () => ({
   processDocument: mockProcessDocument,
@@ -65,6 +61,7 @@ import * as embeddingClient from '@/lib/embeddings/client'
 import { processDocumentAsync } from '@/lib/knowledge/documents/service'
 
 const mockGenerateEmbeddings = knowledgeEmbeddingsMockFns.mockGenerateEmbeddings
+const { mockCheckAndBillPayerOverageThreshold } = billingThresholdMockFns
 const mockRecordUsage = billingUsageLogMockFns.mockRecordUsage
 
 const mockGetFileMetadataByKeys = uploadsMetadataMockFns.mockGetFileMetadataByKeys

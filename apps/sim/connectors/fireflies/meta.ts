@@ -12,6 +12,7 @@ export const firefliesConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Fireflies API key',
+    keyDestination: 'fixed',
   },
 
   /**

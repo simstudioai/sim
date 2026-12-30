@@ -59,7 +59,7 @@ const message = {
 beforeEach(() => {
   mocks.authorize.mockResolvedValue({
     installation: { id: 'i1', revision: 'r1', botUserId: 'UBOT' },
-    secret: { botToken: 'test-token' },
+    secret: { appKind: 'shared', botToken: 'test-token' },
   })
   mocks.persist.mockResolvedValue('turn1')
   mocks.redirect.mockResolvedValue(null)

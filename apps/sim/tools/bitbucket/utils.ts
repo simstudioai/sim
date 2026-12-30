@@ -1,4 +1,5 @@
 import { toRecordOrNull } from '@sim/utils/object'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import type {
   BitbucketBranch,
   BitbucketComment,
@@ -197,7 +198,7 @@ export function encodeBitbucketSegment(value: string, name: string): string {
 
 export function encodeBitbucketRepositoryPath(path: string, allowEmpty = false): string {
   if (typeof path !== 'string') throw new Error('path must be a string')
-  const normalized = path.replace(/^\/+|\/+$/g, '')
+  const normalized = stripSurroundingSlashes(path)
   if (!normalized) {
     if (allowEmpty) return ''
     throw new Error('path must be a non-empty repository-relative path')
@@ -216,7 +217,7 @@ export function encodeBitbucketRepositoryPath(path: string, allowEmpty = false):
 
 export function bitbucketRepositoryPathQuery(path: string): string {
   if (typeof path !== 'string') throw new Error('path must be a string')
-  const normalized = path.replace(/^\/+|\/+$/g, '')
+  const normalized = stripSurroundingSlashes(path)
   if (normalized.length === 0) {
     throw new Error('path must be a non-empty repository-relative path')
   }

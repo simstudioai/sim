@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { readBoundedHttpErrorBody, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -174,7 +175,7 @@ function fileToStub(item: OneDriveItem): ExternalDocument {
 function encodeFolderPath(folderPath?: string): string | undefined {
   const trimmed = folderPath?.trim()
   if (!trimmed) return undefined
-  const normalized = trimmed.replace(/^\/+|\/+$/g, '')
+  const normalized = stripSurroundingSlashes(trimmed)
   if (!normalized) return undefined
   return normalized.split('/').map(encodeURIComponent).join('/')
 }
