@@ -299,6 +299,27 @@ describe('workspace grants', () => {
     expect(viewed.config?.hideTablesTab).toBe(false)
   })
 
+  it('shows a trigger as withheld to someone holding only their own grant of it', async () => {
+    const grant = await peopleGrant([TABLES], memberId)
+    /** As stored before workspace grants existed. */
+    await db
+      .insert(accessGrantItem)
+      .values({ id: generateId(), grantId: grant.id, targetKey: SCHEDULE })
+    const viewed = async () =>
+      (
+        await readUserPermissionConfig.execute({
+          principal: session(memberId),
+          input: { workspaceId },
+        })
+      ).config
+    expect(await viewed()).toMatchObject({
+      hideTablesTab: false,
+      allowedIntegrations: expect.not.arrayContaining(['schedule']),
+    })
+    await workspaceGrant([SCHEDULE])
+    expect((await viewed())?.allowedIntegrations).toContain('schedule')
+  })
+
   it('never lifts an item withheld from requests', async () => {
     await workspaceGrant(['feature:hideFilesTab'])
     expect(

@@ -6,7 +6,11 @@ import {
 import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
-import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
+import {
+  type ApplicableAccessGrantItem,
+  applyAccessGrants,
+} from '@/lib/permission-groups/access-grants'
+import { isForAutomatedRunsOnly, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
@@ -36,7 +40,10 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
             context.workspaceId
           )
         : [null, []]
-    const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
+    const config = applyAccessGrants(
+      resolved?.config ?? null,
+      grantItems.filter(worksWhereOffered)
+    ).config
 
     const [managesPersonalApiKeys, invitationApproval] = await Promise.all([
       organizationId && config?.hideApiKeysTab
@@ -61,6 +68,17 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
     }
   },
 })
+
+/**
+ * Whether what an item turns on would work once added. A person's own grant of a trigger or the
+ * public API lets no automated run through, so offering it would build something that never runs:
+ * it reads as withheld, and can be requested for the workspace.
+ */
+function worksWhereOffered({ audience, targetKey }: ApplicableAccessGrantItem): boolean {
+  if (audience === 'workspaces') return true
+  const item = parseAccessItemKey(targetKey)
+  return !item || !isForAutomatedRunsOnly(item)
+}
 
 /**
  * How invitation approval applies to the viewer's invitations here: `unavailable` when they need

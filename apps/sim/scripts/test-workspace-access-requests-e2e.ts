@@ -258,6 +258,21 @@ async function run() {
       }
     )
 
+    await check('the builder locks Schedule for that owner too', pages.antti, async () => {
+      await go(pages.antti, `/workspace/${workspaceId}/w/${workflowIds[0]}`)
+      const locked = pages.antti.getByRole('button', { name: 'View or request access to Schedule' })
+      const dialog = pages.antti.getByRole('dialog')
+      /** Rows move while the toolbar loads, so a click can land where Schedule no longer is. */
+      await expect(async () => {
+        if (!(await dialog.isVisible())) await locked.click({ timeout: 5_000 })
+        await expect(dialog).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 60_000 })
+      await expect(
+        dialog.getByText('Everyone in Finance and its automated runs', { exact: true })
+      ).toBeVisible()
+      await capture(pages.antti, '0-builder-locked')
+    })
+
     await check('a member asks for Schedule, only for the workspace', pages.antti, async () => {
       const dialog = await openRequest(pages.antti, 'Schedule')
       await expect(
@@ -341,6 +356,18 @@ async function run() {
       await go(pages.admin, `/o/${organizationId}/settings/grants?grant=${grant.id}`)
       await expect(pages.admin.getByText('Antti, Dana', { exact: true })).toBeVisible()
       await capture(pages.admin, '6-grant')
+    })
+
+    await check('an administrator edits that grant and saves it', pages.admin, async () => {
+      await pages.admin.getByPlaceholder(/^e\.g\., Quarter-end/).fill('Runs the nightly close')
+      await pages.admin.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect
+        .poll(async () => {
+          const [grant] = await sql`select reason, audience from access_grant
+            where organization_id = ${organizationId} and from_requests`
+          return [grant.reason, grant.audience]
+        })
+        .toEqual(['Runs the nightly close', 'workspaces'])
     })
 
     await check('a member chooses who needs Slack', pages.dana, async () => {

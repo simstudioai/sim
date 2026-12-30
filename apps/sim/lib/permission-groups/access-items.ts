@@ -13,6 +13,7 @@ import {
   isOAuthAppId,
   isOAuthAppOrigin,
 } from '@/lib/permission-groups/oauth-apps'
+import { getBlockDisplay } from '@/blocks/display'
 
 /**
  * One setting a permission group restricts, as an access request asks for it or a grant gives it:
@@ -95,6 +96,18 @@ export function isWithheldFromRequests(item: AccessItem, config: PermissionGroup
 /** The vocabulary integration allowlists compare: lower case, retired block types as successors. */
 export function normalizeAccessIntegrationId(id: string): string {
   return resolveAccessControlBlockType(id.toLowerCase()).toLowerCase()
+}
+
+/**
+ * Whether an item exists for runs with no person behind them: a trigger block, such as Schedule,
+ * or the public API. No such run counts anybody's own grants, so only a workspace grant gives it.
+ */
+export function isForAutomatedRunsOnly(item: AccessItem): boolean {
+  if (item.kind === 'feature') return item.configKey === 'disablePublicApi'
+  return (
+    item.kind === 'integration' &&
+    getBlockDisplay(normalizeAccessIntegrationId(item.id))?.category === 'triggers'
+  )
 }
 
 function allowlistOmits(allowed: readonly string[] | null, member: string): boolean {

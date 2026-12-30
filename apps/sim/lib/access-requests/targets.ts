@@ -4,6 +4,7 @@ import {
   accessItemKey,
   formatAccessKey,
   isAccessItemRestricted,
+  isForAutomatedRunsOnly,
   isWithheldFromRequests,
   liftAccessItem,
   normalizeAccessIntegrationId,
@@ -91,12 +92,6 @@ export interface AccessRequestCatalogItem {
   label: string
 }
 
-/** A built-in block people can be allowed to use. */
-export interface AccessRequestIntegrationItem extends AccessRequestCatalogItem {
-  /** Whether the block starts workflows, so it matters to runs no person started. */
-  isTrigger?: boolean
-}
-
 export interface AccessRequestModelItem extends AccessRequestCatalogItem {
   providerId: string | null
 }
@@ -106,7 +101,7 @@ export interface AccessRequestToolItem extends AccessRequestCatalogItem {
 }
 
 export interface AccessRequestCatalogInput {
-  integrations: readonly AccessRequestIntegrationItem[]
+  integrations: readonly AccessRequestCatalogItem[]
   providers: readonly AccessRequestCatalogItem[]
   models: readonly AccessRequestModelItem[]
   tools: readonly AccessRequestToolItem[]
@@ -117,7 +112,7 @@ export interface AccessRequestCatalogInput {
 
 /** Catalogs come from authorized discovery; executable registries stay out of this module. */
 export interface AccessRequestCatalog {
-  integrations: ReadonlyMap<string, AccessRequestIntegrationItem>
+  integrations: ReadonlyMap<string, AccessRequestCatalogItem>
   providers: ReadonlyMap<string, AccessRequestCatalogItem>
   models: ReadonlyMap<string, AccessRequestModelItem>
   tools: ReadonlyMap<string, AccessRequestToolItem>
@@ -472,10 +467,7 @@ export function validateAccessGrantTarget(
 export interface AccessGrantTargetDescription {
   label: string
   scope: PermissionGroupCapabilityScope
-  /**
-   * Whether it exists for runs with no person behind them, such as the Schedule block or the public
-   * API. No such run counts anybody's own grants, so only a workspace grant can give it.
-   */
+  /** See {@link isForAutomatedRunsOnly}. */
   automatedRunsOnly: boolean
 }
 
@@ -497,11 +489,7 @@ export function describeAccessGrantTarget(
     description && {
       label: description.label,
       scope: description.scope,
-      automatedRunsOnly:
-        target.kind === 'feature'
-          ? target.configKey === 'disablePublicApi'
-          : target.kind === 'integration' &&
-            catalog.integrations.get(normalizeAccessIntegrationId(target.id))?.isTrigger === true,
+      automatedRunsOnly: isForAutomatedRunsOnly(target),
     }
   )
 }
