@@ -66,10 +66,10 @@ import {
   getDisplayedDependentFields,
   isDependentConfigurationActionable,
 } from '@/ee/workspace-forking/components/fork-sync/dependent-value'
-import {
-  type ForkKindSummary,
-  type ForkMappingGroup,
-  type ForkSyncController,
+import type {
+  ForkKindSummary,
+  ForkMappingGroup,
+  ForkSyncController,
 } from '@/ee/workspace-forking/components/fork-sync/use-fork-sync'
 import type { ForkDirection } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { forkSyncBlockerReasonFor } from '@/ee/workspace-forking/lib/promote/sync-blockers'

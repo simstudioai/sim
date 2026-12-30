@@ -16,7 +16,7 @@ You need **Write** or **Admin** access. Sim supports remote **Streamable HTTP** 
 1. Select **Add connection** in **Settings → MCP connections**, or **Add MCP connection** in an Agent's **Tools** menu.
 2. Enter the **Server name** and **Server URL**.
 3. Add authentication **Headers** if the provider requires them, using [secret references](#secrets-in-urls-and-headers) for sensitive values.
-4. If the provider requires an OAuth client that cannot be registered automatically, open **Advanced settings** and enter its **Client ID** and **Client secret**.
+4. If the provider requires an OAuth client that cannot be registered automatically, enter its **Client ID** and **Client secret**.
 5. Select **Add connection**. Sim tests the connection before saving.
 6. For OAuth authentication, select **Authorize** on the saved server and complete browser sign-in.
 
@@ -28,11 +28,11 @@ The server's detail page lists its tools and their parameters. OAuth servers mus
 
 Before anyone can sign in to an OAuth-protected server, Sim needs a client ID at that server. Sim uses the first option that applies:
 
-1. The **Client ID** and **Client secret** entered in **Advanced settings**.
+1. The **Client ID** and **Client secret** entered on the server.
 2. Sim's client ID metadata document, when the server supports these documents. It is a public page describing Sim, served at `<your Sim URL>/api/mcp/oauth/client-metadata`. Its URL is the client ID, so the server needs no registration step.
 3. Automatic registration, when the server offers it.
 
-If none applies, **Authorize** fails; enter a client ID in **Advanced settings**. Sim Cloud uses the metadata document by default; self-hosted deployments use it once `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` is `true`.
+If none applies, **Authorize** fails; enter a **Client ID** on the server. Sim Cloud uses the metadata document by default; self-hosted deployments use it once `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` is `true`.
 
 ### Secrets in URLs and headers
 

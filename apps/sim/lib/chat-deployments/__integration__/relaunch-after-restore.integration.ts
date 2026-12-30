@@ -3,7 +3,7 @@
  *
  * Archiving a workflow sets its chat to `isActive: false`, and restore deliberately leaves it
  * that way: re-enabling is an explicit redeploy. These cases prove each explicit chat deploy
- * path — the editor's "Launch Chat" update and the create-or-update deploy shared by the
+ * path — the editor's "Launch chat" update and the create-or-update deploy shared by the
  * internal route, the v2 API, and Copilot — puts the restored chat back online, and that
  * nothing reactivates a chat whose workflow is still deleted.
  */
