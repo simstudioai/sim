@@ -47,6 +47,7 @@ import {
 import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
+import { ScalewayIcon } from '@/components/icons/scaleway'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import type {
   OrganizationUsageBreakdown,
@@ -97,6 +98,7 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   openai: OpenAIIcon,
   openrouter: OpenRouterIcon,
   sakana: SakanaIcon,
+  scaleway: ScalewayIcon,
   thinkingmachines: ThinkingMachinesIcon,
   together: TogetherIcon,
   typesafe: TypeSafeIcon,

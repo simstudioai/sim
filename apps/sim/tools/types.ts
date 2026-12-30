@@ -23,6 +23,7 @@ export type BYOKProviderId =
   | 'ollama-cloud'
   | 'kie'
   | 'vercel-ai-gateway'
+  | 'scaleway'
   | 'litellm'
   | 'thinkingmachines'
   | 'minimax'

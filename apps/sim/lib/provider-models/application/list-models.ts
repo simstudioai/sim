@@ -2,11 +2,13 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getBYOKKey } from '@/lib/api-key/byok'
+import { resolveScalewayBaseUrl } from '@/lib/api-key/scaleway-project'
 import {
   basetenUpstreamResponseSchema,
   fireworksUpstreamResponseSchema,
   ollamaUpstreamResponseSchema,
   providerModelsResponseSchema,
+  scalewayUpstreamResponseSchema,
   togetherUpstreamResponseSchema,
   vercelAIGatewayUpstreamResponseSchema,
 } from '@/lib/api/contracts/providers'
@@ -42,8 +44,13 @@ const TOGETHER_NON_CHAT_MODEL_TYPES = new Set([
   'rerank',
 ])
 
+/** Scaleway's list carries no model type, so its embedding and speech-to-text models are matched by name. */
+const SCALEWAY_NON_CHAT_MODEL = /^(whisper|bge)-|embedding/i
+
 interface ModelCatalogSource {
   url: string
+  /** The list's URL for the base URL stored with the workspace's key, for a provider that has one. */
+  storedUrl?(baseUrl: string): string
   /** Sim's own key, used when the workspace has none; absent for a BYOK-only provider. */
   platformKey(): string | undefined
   /** Upstream body to provider-prefixed model ids. */
@@ -102,6 +109,17 @@ const MODEL_CATALOGS = {
         .data.filter((model) => model.type === 'language' && !model.id.endsWith('-batch'))
         .map((model) => `vercel-ai-gateway/${model.id}`),
   },
+  /** BYOK-only: Sim never supplies a hosted key and never bills usage. */
+  scaleway: {
+    url: 'https://api.scaleway.ai/v1/models',
+    storedUrl: (baseUrl) => `${resolveScalewayBaseUrl(baseUrl)}/models`,
+    platformKey: () => undefined,
+    parse: (body) =>
+      scalewayUpstreamResponseSchema
+        .parse(body)
+        .data.filter((model) => !SCALEWAY_NON_CHAT_MODEL.test(model.id))
+        .map((model) => `scaleway/${model.id}`),
+  },
 } as const satisfies Record<string, ModelCatalogSource>
 
 type ModelCatalogProvider = keyof typeof MODEL_CATALOGS
@@ -113,15 +131,17 @@ type ModelCatalogProvider = keyof typeof MODEL_CATALOGS
 async function fetchModelCatalog(
   provider: ModelCatalogProvider,
   apiKey: string | undefined,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  storedBaseUrl?: string | null
 ): Promise<string[]> {
   if (!apiKey) {
     logger.info('No provider API key available, returning empty models', { provider })
     return []
   }
-  const source = MODEL_CATALOGS[provider]
+  const source: ModelCatalogSource = MODEL_CATALOGS[provider]
   try {
-    const response = await fetchImpl(source.url, {
+    const url = (storedBaseUrl && source.storedUrl?.(storedBaseUrl)) || source.url
+    const response = await fetchImpl(url, {
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       cache: 'no-store',
     })
@@ -164,7 +184,7 @@ const listWorkspaceProviderModels = defineAuthorizedWorkspaceUseCase({
   execute: async ({ input, context }) => {
     const byok = await getBYOKKey(context.workspaceId, input.provider)
     const apiKey = byok?.apiKey ?? MODEL_CATALOGS[input.provider].platformKey()
-    return fetchModelCatalog(input.provider, apiKey, scopedOutboundFetch)
+    return fetchModelCatalog(input.provider, apiKey, scopedOutboundFetch, byok?.baseUrl)
   },
 })
 

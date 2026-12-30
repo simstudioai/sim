@@ -12,6 +12,7 @@ export const BYOK_ONLY_PROVIDERS = {
   'ollama-cloud': 'Ollama Cloud',
   kie: 'Kie',
   'vercel-ai-gateway': 'Vercel AI Gateway',
+  scaleway: 'Scaleway',
 } as const satisfies Partial<Record<BYOKProviderId, string>>
 
 /** Whether `provider` runs only on a BYOK key or the caller's own key, never a platform key. */

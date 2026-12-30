@@ -34,6 +34,7 @@ export type ProviderId =
   | 'minimax'
   | 'alibaba'
   | 'vercel-ai-gateway'
+  | 'scaleway'
   | 'vllm'
   | 'litellm'
   | 'bedrock'
@@ -264,7 +265,8 @@ export interface ProviderRequest {
   /**
    * The OpenAI-compatible server stored with the workspace's (or its organization's) BYOK entry,
    * set only by server-side key resolution in `executeProviderRequest`, which discards any value
-   * a caller supplied. Untrusted: validated and pinned before every connection.
+   * a caller supplied. Untrusted: validated and pinned before every connection. For Scaleway, the
+   * URL of the key's Project.
    */
   byokBaseUrl?: string
   azureEndpoint?: string

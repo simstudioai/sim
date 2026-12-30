@@ -192,6 +192,34 @@ describe('workspace BYOK keys route', () => {
       expect(mockEncryptSecret).not.toHaveBeenCalled()
     })
 
+    it('stores the Project URL of a Scaleway key, on the Scaleway host only', async () => {
+      const projectId = '78E655B5-feb0-417c-bb3f-8c448bd0e8da'
+      queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 0 }])
+
+      await POST(
+        createMockRequest('POST', { providerId: 'scaleway', apiKey: 'scw-key', projectId }),
+        routeContext
+      )
+
+      expect(dbChainMockFns.values.mock.calls[0]?.[0]).toMatchObject({
+        providerId: 'scaleway',
+        baseUrl: 'https://api.scaleway.ai/78e655b5-feb0-417c-bb3f-8c448bd0e8da/v1',
+      })
+    })
+
+    it.each([
+      ['a malformed Project ID', { providerId: 'scaleway', projectId: 'x@evil.example' }],
+      [
+        'a Project ID on another provider',
+        { providerId: 'openai', projectId: '78e655b5-feb0-417c-bb3f-8c448bd0e8da' },
+      ],
+    ])('refuses %s', async (_label, body) => {
+      const res = await POST(createMockRequest('POST', { apiKey: 'key', ...body }), routeContext)
+
+      expect(res.status).toBe(400)
+      expect(dbChainMockFns.values).not.toHaveBeenCalled()
+    })
+
     it('refuses a second LiteLLM endpoint, since entries name different servers', async () => {
       queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 1 }])
 

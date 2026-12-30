@@ -39,6 +39,7 @@ import {
 import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
+import { ScalewayIcon } from '@/components/icons/scaleway'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
 import { type ProviderDeclaration, resolveProviderDeclarations } from '@/providers/model-mirrors'
@@ -1167,6 +1168,23 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: '',
     modelPatterns: [/^vercel-ai-gateway\//],
     icon: VercelIcon,
+    isReseller: true,
+    capabilities: {
+      inputs: ['image'],
+      temperature: { min: 0, max: 2 },
+      toolUsageControl: true,
+    },
+    contextInformationAvailable: false,
+    models: [],
+  },
+  scaleway: {
+    id: 'scaleway',
+    fileAttachment: { maxBytes: INLINE_ATTACHMENT_MAX_BYTES, strategy: 'inline' },
+    name: 'Scaleway',
+    description: 'Open models hosted in Europe via Scaleway Generative APIs (bring your own key)',
+    defaultModel: '',
+    modelPatterns: [/^scaleway\//],
+    icon: ScalewayIcon,
     isReseller: true,
     capabilities: {
       inputs: ['image'],
@@ -6924,6 +6942,7 @@ export const DYNAMIC_MODEL_PROVIDERS = [
   'together',
   'baseten',
   'vercel-ai-gateway',
+  'scaleway',
 ] as const
 
 /** Providers whose adapter accepts namespaced IDs, rather than only a native model-family name. */
@@ -7137,6 +7156,7 @@ export function getBaseModelProviders(): Record<string, ProviderId> {
           'together',
           'baseten',
           'vercel-ai-gateway',
+          'scaleway',
         ].includes(providerId)
     )
     .reduce(
@@ -7385,6 +7405,10 @@ export function updateOllamaCloudModels(models: string[]): void {
 
 export function updateVercelAIGatewayModels(models: string[]): void {
   PROVIDER_DEFINITIONS['vercel-ai-gateway'].models = toUnpricedModels(models)
+}
+
+export function updateScalewayModels(models: string[]): void {
+  PROVIDER_DEFINITIONS.scaleway.models = toUnpricedModels(models)
 }
 
 export function updateOpenRouterModels(models: string[]): void {

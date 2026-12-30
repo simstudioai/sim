@@ -40,6 +40,10 @@ export const vercelAIGatewayProviderModelsQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
 })
 
+export const scalewayProviderModelsQuerySchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+})
+
 export const litellmProviderModelsQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
 })
@@ -150,6 +154,11 @@ export const vercelAIGatewayUpstreamResponseSchema = z.object({
         .passthrough()
     )
     .default([]),
+  object: z.string().optional(),
+})
+
+export const scalewayUpstreamResponseSchema = z.object({
+  data: z.array(z.object({ id: z.string() }).passthrough()).default([]),
   object: z.string().optional(),
 })
 
@@ -282,6 +291,16 @@ export const getVercelAIGatewayProviderModelsContract = defineRouteContract({
   method: 'GET',
   path: '/api/providers/vercel-ai-gateway/models',
   query: vercelAIGatewayProviderModelsQuerySchema,
+  response: {
+    mode: 'json',
+    schema: providerModelsResponseSchema,
+  },
+})
+
+export const getScalewayProviderModelsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/providers/scaleway/models',
+  query: scalewayProviderModelsQuerySchema,
   response: {
     mode: 'json',
     schema: providerModelsResponseSchema,

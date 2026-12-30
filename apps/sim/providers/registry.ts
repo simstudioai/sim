@@ -23,6 +23,7 @@ import { ollamaCloudProvider } from '@/providers/ollama-cloud'
 import { openaiProvider } from '@/providers/openai'
 import { openRouterProvider } from '@/providers/openrouter'
 import { sakanaProvider } from '@/providers/sakana'
+import { scalewayProvider } from '@/providers/scaleway'
 import { thinkingMachinesProvider } from '@/providers/thinkingmachines'
 import { togetherProvider } from '@/providers/together'
 import type { ProviderConfig, ProviderId } from '@/providers/types'
@@ -67,6 +68,7 @@ const providerRegistry: Record<ProviderId, ProviderConfig> = {
   ollama: ollamaProvider,
   'ollama-cloud': ollamaCloudProvider,
   'vercel-ai-gateway': vercelAIGatewayProvider,
+  scaleway: scalewayProvider,
   bedrock: bedrockProvider,
 }
 

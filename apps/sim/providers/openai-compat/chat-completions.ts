@@ -78,6 +78,7 @@ interface ChatCompletionExecutionConfig {
     | 'minimax'
     | 'alibaba'
     | 'vercel-ai-gateway'
+    | 'scaleway'
   providerName: string
   client: OpenAI
   requestedModel: string

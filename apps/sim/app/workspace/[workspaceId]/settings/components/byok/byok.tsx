@@ -55,6 +55,7 @@ import {
 import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
+import { ScalewayIcon } from '@/components/icons/scaleway'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
@@ -192,6 +193,14 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     icon: VercelIcon,
     description: 'LLM calls',
     placeholder: 'Enter your Vercel AI Gateway API key',
+  },
+  {
+    id: 'scaleway',
+    name: 'Scaleway',
+    icon: ScalewayIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your Scaleway secret key',
+    projectIdPlaceholder: 'Optional, uses your default Project',
   },
   {
     id: 'litellm',
@@ -433,6 +442,7 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
       'nebius',
       'ollama-cloud',
       'vercel-ai-gateway',
+      'scaleway',
       'litellm',
       'kie',
       'thinkingmachines',
@@ -680,13 +690,14 @@ export function BYOK() {
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}
           onSearchTermChange={setSearchTerm}
-          onSaveKey={async ({ providerId, apiKey, baseUrl, keyId, name }) => {
+          onSaveKey={async ({ providerId, apiKey, baseUrl, projectId, keyId, name }) => {
             if (isOrganizationScope && organizationQueryId) {
               await upsertOrganizationKey.mutateAsync({
                 organizationId: organizationQueryId,
                 providerId: providerId as BYOKProviderId,
                 apiKey,
                 baseUrl,
+                projectId,
                 keyId,
                 name,
               })
@@ -698,6 +709,7 @@ export function BYOK() {
               providerId: providerId as BYOKProviderId,
               apiKey,
               baseUrl,
+              projectId,
               keyId,
               name,
             })

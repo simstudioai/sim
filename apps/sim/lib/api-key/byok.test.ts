@@ -353,6 +353,7 @@ describe('getApiKeyWithBYOK provider classification', () => {
     'baseten',
     'ollama-cloud',
     'vercel-ai-gateway',
+    'scaleway',
   ] as const
 
   beforeEach(() => {
@@ -692,6 +693,7 @@ describe.each([
     model: 'vercel-ai-gateway/anthropic/claude-haiku-4.5',
     name: 'Vercel AI Gateway',
   },
+  { provider: 'scaleway', model: 'scaleway/qwen3.8-27b', name: 'Scaleway' },
 ])('getApiKeyWithBYOK for BYOK-only $provider', ({ provider, model, name }) => {
   beforeEach(() => {
     resetDbChainMock()

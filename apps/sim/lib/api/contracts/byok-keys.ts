@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { scalewayProjectBaseUrl } from '@/lib/api-key/scaleway-project'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 
@@ -18,6 +19,7 @@ export const byokProviderIdSchema = z.enum([
   'ollama-cloud',
   'kie',
   'vercel-ai-gateway',
+  'scaleway',
   'litellm',
   'thinkingmachines',
   'minimax',
@@ -63,6 +65,19 @@ const BYOK_ENDPOINT_PROVIDER_IDS = ['litellm'] as const satisfies readonly BYOKP
 
 export function isByokEndpointProvider(providerId: string): boolean {
   return (BYOK_ENDPOINT_PROVIDER_IDS as readonly string[]).includes(providerId)
+}
+
+/** The base URL stored with an entry: an endpoint provider's server, or a Scaleway Project's URL. */
+export function byokBaseUrlToStore(entry: {
+  providerId: BYOKProviderId
+  baseUrl?: string
+  projectId?: string
+}): string | null {
+  if (isByokEndpointProvider(entry.providerId)) return entry.baseUrl ?? null
+  if (entry.providerId === 'scaleway' && entry.projectId) {
+    return scalewayProjectBaseUrl(entry.projectId)
+  }
+  return null
 }
 
 /**
@@ -130,6 +145,8 @@ function byokEndpointUrlProblem(baseUrl: string): string | null {
   return null
 }
 
+export const byokProjectIdSchema = z.string().trim().uuid('Project ID must be a UUID')
+
 const upsertByokKeyBodySchema = z
   .object({
     providerId: byokProviderIdSchema,
@@ -142,12 +159,21 @@ const upsertByokKeyBodySchema = z
       .url('Base URL must be a valid URL')
       .max(2048, 'Base URL must be 2048 characters or fewer')
       .optional(),
+    /** Scaleway only: the Project the key's requests are scoped to; the default Project when absent. */
+    projectId: byokProjectIdSchema.optional(),
     /** When set, updates that specific key; otherwise a new key is added for the provider. */
     keyId: z.string().min(1, 'keyId cannot be empty').optional(),
     /** Display label for the key. An empty string clears the label. */
     name: z.string().trim().max(120, 'Name must be 120 characters or fewer').optional(),
   })
   .superRefine((body, ctx) => {
+    if (body.projectId !== undefined && body.providerId !== 'scaleway') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['projectId'],
+        message: 'This provider does not take a Project ID',
+      })
+    }
     if (isByokEndpointProvider(body.providerId)) {
       const problem = body.baseUrl ? byokEndpointUrlProblem(body.baseUrl) : 'Base URL is required'
       if (problem) ctx.addIssue({ code: 'custom', path: ['baseUrl'], message: problem })
