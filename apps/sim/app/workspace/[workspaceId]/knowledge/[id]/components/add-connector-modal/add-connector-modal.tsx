@@ -1081,7 +1081,7 @@ export function AddConnectorModal({
                       isIntegrationAvailabilityReady &&
                       !integrationAvailabilityError &&
                       !(lockedAccessMode === 'admin' ? allowAdmin : allowMembers)
-                        ? `This connection method is not available in this ${scope.kind}.`
+                        ? `This connection method is not available in this ${scope.kind}`
                         : null)}
                   </ChipModalError>
                 </>
