@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { act } from 'react'
+import { toast } from '@sim/emcn'
 import { flushMacrotask } from '@sim/testing'
 import {
   apiClientRequestMock,
@@ -119,7 +120,7 @@ function serve(
         )
       }
       if (contract === resolveAccessRequestContract)
-        return Promise.resolve({ request: { ...REQUEST, status: 'fulfilled' } })
+        return Promise.resolve({ request: { ...REQUEST, status: 'fulfilled' }, changed: true })
       return Promise.resolve({ workspaces: [] })
     }
   )
@@ -221,7 +222,7 @@ describe('AccessRequestReview approval', () => {
     mockRequestJson.mockImplementation(
       (contract: unknown, args: { query?: { appliesIn?: string } }) => {
         if (contract === resolveAccessRequestContract)
-          return Promise.resolve({ request: { ...REQUEST, status: 'fulfilled' } })
+          return Promise.resolve({ request: { ...REQUEST, status: 'fulfilled' }, changed: true })
         if (contract !== previewAccessRequestContract) return Promise.resolve({ workspaces: [] })
         const here = args.query?.appliesIn === 'workspace'
         const preview = permissionPreview('grant', here)
@@ -315,6 +316,31 @@ describe('AccessRequestReview approval', () => {
     await settle(() => resolveBodies().length === 1)
     expect(resolveBodies()[0]).not.toHaveProperty('endsAt')
     vi.useRealTimers()
+  })
+
+  it('reports no success when the request was already decided', async () => {
+    const success = vi.spyOn(toast, 'success').mockReturnValue('toast')
+    const info = vi.spyOn(toast, 'info').mockReturnValue('toast')
+    mockRequestJson.mockImplementation((contract: unknown) =>
+      Promise.resolve(
+        contract === resolveAccessRequestContract
+          ? {
+              request: { ...permissionPreview('grant').request, status: 'declined' },
+              changed: false,
+            }
+          : contract === previewAccessRequestContract
+            ? permissionPreview('grant')
+            : { workspaces: [] }
+      )
+    )
+    await render()
+    await settle(() => hasButton('Approve') && !button('Approve').disabled)
+    await act(async () => button('Approve').click())
+    await settle(() => success.mock.calls.length + info.mock.calls.length > 0)
+    expect(success).not.toHaveBeenCalled()
+    expect(info).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('already declined'))
+    success.mockRestore()
+    info.mockRestore()
   })
 
   it('sends no outcome or end date for a request that is not a permission', async () => {

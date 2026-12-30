@@ -564,7 +564,14 @@ export const resolveAccessRequestContract = defineRouteContract({
   path: '/api/organizations/[id]/access-requests/[requestId]/resolve',
   params: organizationAccessRequestDetailParamsSchema,
   body: resolveAccessRequestBodySchema,
-  response: { mode: 'json', schema: accessRequestResponseSchema },
+  response: {
+    mode: 'json',
+    schema: accessRequestResponseSchema.extend({
+      changed: z
+        .boolean()
+        .describe('False when the request was already resolved, so this decision was not applied.'),
+    }),
+  },
 })
 
 export const getAccessRequestSettingsContract = defineRouteContract({

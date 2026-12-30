@@ -23,5 +23,5 @@ export const POST = defineInternalJsonRoute({
     decision: body,
   }),
   useCase: resolveAccessRequest,
-  present: ({ reviewed }) => ({ request: reviewed }),
+  present: ({ reviewed, changed }) => ({ request: reviewed, changed }),
 })

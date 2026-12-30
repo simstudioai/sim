@@ -206,7 +206,16 @@ export function AccessRequestReview({
             },
       },
       {
-        onSuccess: ({ request }) => {
+        onSuccess: ({ request, changed }) => {
+          if (!changed) {
+            const status =
+              request.status === 'fulfilled'
+                ? 'approved'
+                : ACCESS_REQUEST_STATUS_LABELS[request.status].toLowerCase()
+            toast.info(`This request was already ${status}, so your decision wasn’t applied.`)
+            onClose()
+            return
+          }
           toast.success(
             request.status === 'fulfilled'
               ? request.target.kind === 'usage_limit'
