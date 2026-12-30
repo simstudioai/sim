@@ -38,8 +38,11 @@ const logger = createLogger('MeetingSummaryWrite')
 const MAX_OUTPUT_TOKENS = 20_000
 const CHARS_PER_TOKEN = 4
 const CHUNK_MAX_CHARS = 60_000 * CHARS_PER_TOKEN
-/** Naming the voices gives way before the summary runs out of time to be written. */
-const NAMING_TIMEOUT_MS = 60_000
+/**
+ * Naming the voices gives up after this, leaving them as they are; the caller's time allows for
+ * it on top of the summary's own.
+ */
+export const NAMING_TIMEOUT_MS = 30_000
 /** The structured answers asked for, by the name the provider is given for each. */
 const SUMMARY = { name: 'meeting_summary', schema: summarySchema }
 const NAMES = { name: 'meeting_speakers', schema: namesSchema }

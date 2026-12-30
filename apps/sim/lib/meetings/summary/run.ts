@@ -13,13 +13,16 @@ import {
   type SummarySource,
 } from '@/lib/meetings/summary/store'
 import { openSummaryBilling, recordSummaryUsage } from '@/lib/meetings/summary/usage'
-import { writeSummary, type WrittenSummary } from '@/lib/meetings/summary/write'
+import { NAMING_TIMEOUT_MS, writeSummary, type WrittenSummary } from '@/lib/meetings/summary/write'
 import { organizationRoutes } from '@/lib/navigation/paths'
 
 const logger = createLogger('MeetingSummaryRun')
 
-/** Leaves the task time to save, or to record that it failed. */
-const WRITE_TIMEOUT_MS = 240_000
+/**
+ * The summary's own four minutes, after the voices are named, which leaves the task time to save,
+ * or to record that it failed.
+ */
+const WRITE_TIMEOUT_MS = 240_000 + NAMING_TIMEOUT_MS
 /** Failures that trying again cannot fix, so the first is the last. */
 const FINAL_FAILURES: ReadonlySet<SummaryFailure> = new Set(['usage_limit', 'model_unavailable'])
 

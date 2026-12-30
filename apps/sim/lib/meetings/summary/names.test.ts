@@ -55,6 +55,24 @@ describe('verifyNames', () => {
     ])
   })
 
+  it.each([
+    ['decorated', 'Theo ✅'],
+    ['marked up', '**Theo**'],
+    ['in lower case', 'theo'],
+    ['in capitals', 'THEO'],
+    ['with an invisible direction mark', 'Theo\u202E'],
+  ])('stores the name as the transcript spells it, not as the model wrote it %s', (_case, name) => {
+    expect(verify(ASKED, [addressed('Speaker 1', name, 1, 2)])).toEqual([
+      { label: 'Speaker 1', name: 'Theo' },
+    ])
+  })
+
+  it('refuses a name longer than a name', () => {
+    const long = `${'Bartholomew'.repeat(3)} ${'Fitzwilliam'.repeat(3)} ${'Montgomery'.repeat(3)}`
+    const lines = conversation(['me', `${long}, can you take it?`], ['Speaker 1', 'Sure.'])
+    expect(verify(lines, [addressed('Speaker 1', long, 1, 2)])).toEqual([])
+  })
+
   it('spells the name as the one person invited by it does', () => {
     expect(
       verify(ASKED, [addressed('Speaker 1', 'Theo', 1, 2)], {
