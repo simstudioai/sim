@@ -319,7 +319,11 @@ export function KnowledgeBase({
     onSave: (kbId, name) =>
       updateKnowledgeBaseMutation({ knowledgeBaseId: kbId, updates: { name } }),
   })
-  const { mutate: bulkDocumentMutation, isPending: isBulkOperating } = useBulkDocumentOperation()
+  const {
+    mutate: bulkDocumentMutation,
+    mutateAsync: bulkDocumentMutationAsync,
+    isPending: isBulkOperating,
+  } = useBulkDocumentOperation()
 
   const [showTagsModal, setShowTagsModal] = useState(false)
   const [tagFilterEntries, setTagFilterEntries] = useState<
@@ -721,6 +725,9 @@ export function KnowledgeBase({
     },
   ])
 
+  const toastBulkError = (error: unknown, { operation }: { operation: string }) =>
+    toastError(`Couldn't ${operation} documents`, error)
+
   /**
    * Handles bulk enabling of selected documents
    */
@@ -741,6 +748,7 @@ export function KnowledgeBase({
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
+          onError: toastBulkError,
         }
       )
       return
@@ -769,6 +777,7 @@ export function KnowledgeBase({
           })
           setSelectedDocuments(new Set())
         },
+        onError: toastBulkError,
       }
     )
   }
@@ -793,6 +802,7 @@ export function KnowledgeBase({
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
+          onError: toastBulkError,
         }
       )
       return
@@ -821,6 +831,7 @@ export function KnowledgeBase({
           })
           setSelectedDocuments(new Set())
         },
+        onError: toastBulkError,
       }
     )
   }
@@ -830,57 +841,23 @@ export function KnowledgeBase({
     setShowBulkDeleteModal(true)
   }
 
-  const confirmBulkDelete = () => {
-    if (isSelectAllMode) {
-      bulkDocumentMutation(
-        {
-          knowledgeBaseId: id,
-          operation: 'delete',
-          filter: bulkFilter,
-        },
-        {
-          onSuccess: (result) => {
-            logger.info('Bulk document operation finished', {
-              operation: 'delete',
-              successCount: result.successCount,
-            })
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
-          },
-          onSettled: () => {
-            setShowBulkDeleteModal(false)
-          },
-        }
-      )
-      return
-    }
+  const confirmBulkDelete = async () => {
+    const documentIds = isSelectAllMode
+      ? undefined
+      : documents.filter((doc) => selectedDocuments.has(doc.id)).map((doc) => doc.id)
+    if (documentIds?.length === 0) return
 
-    const documentsToDelete = documents.filter((doc) => selectedDocuments.has(doc.id))
-
-    if (documentsToDelete.length === 0) {
-      setShowBulkDeleteModal(false)
-      return
-    }
-
-    bulkDocumentMutation(
-      {
-        knowledgeBaseId: id,
-        operation: 'delete',
-        documentIds: documentsToDelete.map((doc) => doc.id),
-      },
-      {
-        onSuccess: (result) => {
-          logger.info('Bulk document operation finished', {
-            operation: 'delete',
-            successCount: result.successCount,
-          })
-          setSelectedDocuments(new Set())
-        },
-        onSettled: () => {
-          setShowBulkDeleteModal(false)
-        },
-      }
-    )
+    const result = await bulkDocumentMutationAsync({
+      knowledgeBaseId: id,
+      operation: 'delete',
+      ...(documentIds ? { documentIds } : { filter: bulkFilter }),
+    })
+    logger.info('Bulk document operation finished', {
+      operation: 'delete',
+      successCount: result.successCount,
+    })
+    setSelectedDocuments(new Set())
+    setIsSelectAllMode(false)
   }
 
   const selectedDocumentsList = documents.filter((doc) => selectedDocuments.has(doc.id))
@@ -1423,7 +1400,6 @@ export function KnowledgeBase({
         confirm={{
           label: 'Delete',
           onClick: confirmBulkDelete,
-          pending: isBulkOperating,
           pendingLabel: 'Deleting…',
         }}
       />

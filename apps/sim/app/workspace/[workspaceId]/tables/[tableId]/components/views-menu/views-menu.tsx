@@ -39,7 +39,7 @@ interface ViewsMenuProps {
   onSelect: (viewId: string | null) => void
   onRename: (viewId: string) => void
   onSetDefault: (viewId: string) => void
-  onDelete: (viewId: string) => void
+  onDelete: (viewId: string) => Promise<void>
   /** Starts a blank view — named first, configured after. */
   onNewView: () => void
   /** Whether the viewer's role can edit: read-only members can switch views but not modify them. */
@@ -168,11 +168,7 @@ export const ViewsMenu = memo(function ViewsMenu({
         text='This cannot be undone'
         confirm={{
           label: 'Delete',
-          onClick: () => {
-            if (!deleteTargetId) return
-            onDelete(deleteTargetId)
-            setDeleteTargetId(null)
-          },
+          onClick: () => (deleteTargetId ? onDelete(deleteTargetId) : undefined),
         }}
       />
     </Popover>

@@ -407,10 +407,7 @@ export function DeployModal({
   const handleUndeploy = async () => {
     if (!undeployTargetWorkflowId) return
     const targetWorkflowId = undeployTargetWorkflowId
-    if (workflowId !== targetWorkflowId || !isWorkflowStillActive(targetWorkflowId)) {
-      setUndeployTargetWorkflowId(null)
-      return
-    }
+    if (workflowId !== targetWorkflowId || !isWorkflowStillActive(targetWorkflowId)) return
 
     try {
       const result = await undeployMutation.mutateAsync({ workflowId: targetWorkflowId })

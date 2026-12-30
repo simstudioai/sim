@@ -970,15 +970,11 @@ export function Table({
   }
 
   const handleDeleteView = useCallback(
-    (viewId: string) => {
-      deleteViewMutation.mutate(viewId, {
-        onSuccess: () => {
-          if (viewId !== activeViewId) return
-          const defaultView = views.find((view) => view.isDefault && view.id !== viewId)
-          setTableParams({ view: defaultView?.id ?? ALL_VIEW_PARAM })
-        },
-        onError: (error) => toastError("Couldn't delete view", error),
-      })
+    async (viewId: string) => {
+      await deleteViewMutation.mutateAsync(viewId)
+      if (viewId !== activeViewId) return
+      const defaultView = views.find((view) => view.isDefault && view.id !== viewId)
+      setTableParams({ view: defaultView?.id ?? ALL_VIEW_PARAM })
     },
     [activeViewId, views, setTableParams]
   )
@@ -1511,18 +1507,20 @@ export function Table({
   const sidebarReservedPx = slideout.kind === 'none' ? 0 : logPanelWidth
 
   const deleteTableMutation = useDeleteTable(workspaceId)
-  const deleteRowsAsyncMutation = useDeleteTableRowsAsync({ workspaceId, tableId })
+  const deleteRowsAsyncMutation = useDeleteTableRowsAsync({
+    workspaceId,
+    tableId,
+    suppressErrorToast: true,
+  })
   const exportTableAsync = useExportTable({ workspaceId, tableId })
   const handleDeleteTable = async () => {
     await deleteTableMutation.mutateAsync(tableId)
     router.push(`/workspace/${workspaceId}/tables`)
   }
 
-  const handleConfirmDeleteColumns = () => {
-    if (!deletingColumns) return
-    const names = deletingColumns
-    setDeletingColumns(null)
-    confirmDeleteColumnsSinkRef.current?.(names)
+  /** Async so the modal closes at once: the grid runs the deletions with their own undo and errors. */
+  const handleConfirmDeleteColumns = async () => {
+    if (deletingColumns) confirmDeleteColumnsSinkRef.current?.(deletingColumns)
   }
 
   const columnConfig = slideout.kind === 'column' ? slideout.config : null
@@ -1867,12 +1865,11 @@ export function Table({
         text={`${effectiveFilter ? 'Every row matching the current filter is deleted. ' : ''}This cannot be undone`}
         confirm={{
           label: 'Delete',
-          pending: deleteRowsAsyncMutation.isPending,
           pendingLabel: 'Deleting…',
           onClick: () => {
             if (!deletingAll) return
             const { excludeRowIds, estimatedCount } = deletingAll
-            deleteRowsAsyncMutation.mutate({
+            const kickoff = deleteRowsAsyncMutation.mutateAsync({
               filter: effectiveFilter ?? undefined,
               sort: queryOptions.sort,
               excludeRowIds: excludeRowIds.length > 0 ? excludeRowIds : undefined,
@@ -1880,10 +1877,10 @@ export function Table({
             })
             // Clear at click so the header checkbox doesn't linger in its
             // select-all state over the optimistically-emptied grid. If the
-            // kickoff fails the rows visibly return with an error toast —
+            // kickoff fails the rows visibly return and the modal says why —
             // re-selecting is cheaper than a stale-looking selection.
             afterDeleteAllSinkRef.current?.()
-            setDeletingAll(null)
+            return kickoff
           },
         }}
       />

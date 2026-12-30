@@ -7,6 +7,7 @@ import { generateShortId } from '@sim/utils/id'
 import { QueryLoadError } from '@/components/resource-states'
 import { ShareDialog, ShareDialogAccess } from '@/components/share-dialog'
 import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ShareAuthType, ShareRecord } from '@/lib/api/contracts/public-shares'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
@@ -127,9 +128,8 @@ export function ShareModal({
     if (!shareReadReady || upsertShare.isPending) return
 
     const base = { workspaceId, fileId, token: saved ? undefined : generateShortId() }
-    const vars = isUnshareAction
-      ? { ...base, isActive: false as const }
-      : effectiveMode === 'password'
+    const vars =
+      effectiveMode === 'password'
         ? {
             ...base,
             isActive: true as const,
@@ -148,10 +148,16 @@ export function ShareModal({
     upsertShare.mutate(vars, {
       onSuccess: () => {
         toast.success(PRIMARY_ACTION_SUCCESS_MESSAGES[primaryAction])
-        setUnshareConfirmOpen(false)
         resetDraft()
       },
+      onError: (error) => toastError("Couldn't update sharing", error),
     })
+  }
+
+  const unshare = async () => {
+    await upsertShare.mutateAsync({ workspaceId, fileId, isActive: false })
+    toast.success(PRIMARY_ACTION_SUCCESS_MESSAGES.unshare)
+    resetDraft()
   }
 
   const handlePrimaryAction = () => {
@@ -258,8 +264,7 @@ export function ShareModal({
         text='Anyone with the link loses access'
         confirm={{
           label: 'Unshare',
-          onClick: submitPrimaryAction,
-          pending: upsertShare.isPending,
+          onClick: unshare,
           pendingLabel: 'Unsharing…',
         }}
       />

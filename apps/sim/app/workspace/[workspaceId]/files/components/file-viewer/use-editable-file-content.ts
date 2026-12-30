@@ -99,7 +99,6 @@ interface EditableFileContent {
   saveImmediately: () => Promise<void>
   isDirty: boolean
   hasConflict: boolean
-  isReloading: boolean
   reloadLatestContent: () => Promise<void>
   downloadDraft: () => void
   acceptedBaselineContent?: string
@@ -508,7 +507,6 @@ export function useEditableFileContent({
     saveImmediately,
     isDirty: isDirtyForCaller,
     hasConflict,
-    isReloading: reloadContent.isPending,
     reloadLatestContent,
     downloadDraft,
     acceptedBaselineContent,

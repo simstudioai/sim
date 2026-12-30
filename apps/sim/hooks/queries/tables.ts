@@ -1357,7 +1357,11 @@ interface DeleteTableRowsAsyncVariables {
  * rows. Other cached views are left intact. The SSE job stream reconciles on completion (and
  * restores rows on failure/cancel).
  */
-export function useDeleteTableRowsAsync({ workspaceId, tableId }: RowMutationContext) {
+export function useDeleteTableRowsAsync({
+  workspaceId,
+  tableId,
+  suppressErrorToast,
+}: RowMutationContext) {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -1436,8 +1440,9 @@ export function useDeleteTableRowsAsync({ workspaceId, tableId }: RowMutationCon
       if (context?.previousDetail) {
         queryClient.setQueryData(tableKeys.detail(tableId), context.previousDetail)
       }
-      if (handleTableLockRejection(error, queryClient, tableId)) return
-      if (isValidationError(error)) return
+      if (handleTableLockRejection(error, queryClient, tableId, { silent: suppressErrorToast }))
+        return
+      if (suppressErrorToast || isValidationError(error)) return
       toastError("Couldn't delete rows", error, { duration: 5000 })
     },
   })

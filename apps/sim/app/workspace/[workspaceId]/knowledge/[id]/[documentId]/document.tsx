@@ -368,7 +368,7 @@ export function Document({
 
   const { mutate: updateChunkMutation } = useUpdateChunk()
   const { mutateAsync: deleteDocument } = useDeleteDocument()
-  const { mutate: bulkChunkMutation, isPending: isBulkOperating } = useBulkChunkOperation()
+  const { mutateAsync: bulkChunkMutation, isPending: isBulkOperating } = useBulkChunkOperation()
   const { mutateAsync: updateDocumentMutation } = useUpdateDocument()
 
   const docRename = useInlineRename({
@@ -834,57 +834,52 @@ export function Document({
     router.push(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`)
   }
 
-  const performBulkChunkOperation = (
+  const performBulkChunkOperation = async (
     operation: 'enable' | 'disable' | 'delete',
-    chunks: ChunkData[],
-    onSettled?: () => void
+    chunks: ChunkData[]
   ) => {
-    if (chunks.length === 0) {
-      onSettled?.()
-      return
-    }
+    if (chunks.length === 0) return
 
-    bulkChunkMutation(
-      {
-        knowledgeBaseId,
-        documentId,
-        operation,
-        chunkIds: chunks.map((chunk) => chunk.id),
-      },
-      {
-        onSuccess: (result) => {
-          if (operation !== 'delete' && result.errorCount === 0) {
-            chunks.forEach((chunk) => {
-              updateChunk(chunk.id, { enabled: operation === 'enable' })
-            })
-          }
-          logger.info('Bulk chunk operation finished', {
-            operation,
-            successCount: result.successCount,
-            errorCount: result.errorCount,
-          })
-          if (result.errorCount > 0) {
-            toast.error(`Couldn't ${operation} ${countLabel(result.errorCount, 'chunk')}`)
-          }
-          setSelectedChunks(new Set())
-        },
-        onSettled,
-      }
+    const result = await bulkChunkMutation({
+      knowledgeBaseId,
+      documentId,
+      operation,
+      chunkIds: chunks.map((chunk) => chunk.id),
+    })
+    if (operation !== 'delete' && result.errorCount === 0) {
+      chunks.forEach((chunk) => {
+        updateChunk(chunk.id, { enabled: operation === 'enable' })
+      })
+    }
+    logger.info('Bulk chunk operation finished', {
+      operation,
+      successCount: result.successCount,
+      errorCount: result.errorCount,
+    })
+    if (result.errorCount > 0) {
+      toast.error(`Couldn't ${operation} ${countLabel(result.errorCount, 'chunk')}`)
+    }
+    setSelectedChunks(new Set())
+  }
+
+  const toggleChunks = (operation: 'enable' | 'disable', chunks: ChunkData[]) => {
+    performBulkChunkOperation(operation, chunks).catch((error) =>
+      toastError(`Couldn't ${operation} chunks`, error)
     )
   }
 
   const handleBulkEnable = () => {
-    const chunksToEnable = displayChunks.filter(
-      (chunk) => selectedChunks.has(chunk.id) && !chunk.enabled
+    toggleChunks(
+      'enable',
+      displayChunks.filter((chunk) => selectedChunks.has(chunk.id) && !chunk.enabled)
     )
-    performBulkChunkOperation('enable', chunksToEnable)
   }
 
   const handleBulkDisable = () => {
-    const chunksToDisable = displayChunks.filter(
-      (chunk) => selectedChunks.has(chunk.id) && chunk.enabled
+    toggleChunks(
+      'disable',
+      displayChunks.filter((chunk) => selectedChunks.has(chunk.id) && chunk.enabled)
     )
-    performBulkChunkOperation('disable', chunksToDisable)
   }
 
   const handleBulkDelete = () => {
@@ -892,10 +887,6 @@ export function Document({
     if (selected.length === 0) return
     setChunksToDelete(selected)
     setShowBulkDeleteModal(true)
-  }
-
-  const confirmBulkDelete = () => {
-    performBulkChunkOperation('delete', chunksToDelete, () => setShowBulkDeleteModal(false))
   }
 
   let enabledCount = 0
@@ -1411,8 +1402,7 @@ export function Document({
         text='This cannot be undone'
         confirm={{
           label: 'Delete',
-          onClick: confirmBulkDelete,
-          pending: isBulkOperating,
+          onClick: () => performBulkChunkOperation('delete', chunksToDelete),
           pendingLabel: 'Deleting…',
         }}
       />
