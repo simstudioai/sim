@@ -47,7 +47,7 @@ vi.mock('@/lib/mcp/domain-check', () => ({
 vi.mock('@/lib/mcp/oauth', () => mcpOauthMock)
 
 import { McpConnectionManager } from '@/lib/mcp/connection-manager'
-import type { McpClientOptions } from '@/lib/mcp/types'
+import type { McpClientOptions, McpServerConfig } from '@/lib/mcp/types'
 
 const mockGetOrCreateOauthRow = mcpOauthMockFns.mockGetOrCreateOauthRow
 
@@ -103,9 +103,11 @@ describe('McpConnectionManager', () => {
       const config = serverConfig('server-retry')
       mockWithResourceOutboundScope.mockRejectedValueOnce(new Error('Workspace unavailable'))
 
-      await expect(mgr.connect(config, 'user-1', 'ws-1')).rejects.toThrow('Workspace unavailable')
+      await expect(mgr.connect(config, 'user-1', 'ws-1', 'settings')).rejects.toThrow(
+        'Workspace unavailable'
+      )
       expect(MockMcpClientConstructor).not.toHaveBeenCalled()
-      await expect(mgr.connect(config, 'user-1', 'ws-1')).resolves.toEqual({
+      await expect(mgr.connect(config, 'user-1', 'ws-1', 'settings')).resolves.toEqual({
         supportsListChanged: true,
       })
       expect(connect).toHaveBeenCalledOnce()
@@ -134,8 +136,8 @@ describe('McpConnectionManager', () => {
 
       const config = serverConfig('server-1')
 
-      const p1 = mgr.connect(config, 'user-1', 'ws-1')
-      const p2 = mgr.connect(config, 'user-1', 'ws-1')
+      const p1 = mgr.connect(config, 'user-1', 'ws-1', 'settings')
+      const p2 = mgr.connect(config, 'user-1', 'ws-1', 'settings')
 
       deferred.resolve()
       const [r1, r2] = await Promise.all([p1, p2])
@@ -166,8 +168,8 @@ describe('McpConnectionManager', () => {
       const mgr = createFreshManager()
       const config = { ...serverConfig('server-oauth'), authType: 'oauth' as const }
 
-      const r1 = await mgr.connect(config, 'user-1', 'ws-1')
-      const r2 = await mgr.connect(config, 'user-2', 'ws-1')
+      const r1 = await mgr.connect(config, 'user-1', 'ws-1', 'settings')
+      const r2 = await mgr.connect(config, 'user-2', 'ws-1', 'settings')
 
       expect(instances).toHaveLength(1)
       expect(r1.supportsListChanged).toBe(true)
@@ -212,10 +214,10 @@ describe('McpConnectionManager', () => {
 
       const config = serverConfig('server-3')
 
-      const r1 = await mgr.connect(config, 'user-1', 'ws-1')
+      const r1 = await mgr.connect(config, 'user-1', 'ws-1', 'settings')
       expect(r1.supportsListChanged).toBe(false)
 
-      const r2 = await mgr.connect(config, 'user-1', 'ws-1')
+      const r2 = await mgr.connect(config, 'user-1', 'ws-1', 'settings')
       expect(r2.supportsListChanged).toBe(true)
       expect(instances).toHaveLength(2)
     })
@@ -241,7 +243,12 @@ describe('McpConnectionManager', () => {
       )
 
       const mgr = createFreshManager()
-      const resultPromise = mgr.connect(serverConfig('server-timeout'), 'user-1', 'ws-1')
+      const resultPromise = mgr.connect(
+        serverConfig('server-timeout'),
+        'user-1',
+        'ws-1',
+        'settings'
+      )
 
       await vi.advanceTimersByTimeAsync(15_000)
       const result = await resultPromise
@@ -283,12 +290,12 @@ describe('McpConnectionManager', () => {
       const mgr = createFreshManager()
       const config = serverConfig('server-refused')
 
-      await expect(mgr.connect(config, 'user-1', 'ws-1')).rejects.toThrow(
+      await expect(mgr.connect(config, 'user-1', 'ws-1', 'settings')).rejects.toThrow(
         'refused by egress policy'
       )
       expect(instances).toHaveLength(0)
 
-      const retry = await mgr.connect(config, 'user-1', 'ws-1')
+      const retry = await mgr.connect(config, 'user-1', 'ws-1', 'settings')
       expect(retry.supportsListChanged).toBe(true)
       expect(instances).toHaveLength(1)
     })
@@ -300,7 +307,7 @@ describe('McpConnectionManager', () => {
       const mgr = createFreshManager()
       const config = serverConfig('server-reconnect')
 
-      await mgr.connect(config, 'user-1', 'ws-1')
+      await mgr.connect(config, 'user-1', 'ws-1', 'settings')
       mockValidateMcpServerSsrf.mockRejectedValueOnce(new Error('refused by egress policy'))
       mockValidateMcpServerSsrf.mockResolvedValueOnce('93.184.216.35')
 
@@ -337,7 +344,7 @@ describe('McpConnectionManager', () => {
 
       mgr.dispose()
 
-      const result = await mgr.connect(serverConfig('server-4'), 'user-1', 'ws-1')
+      const result = await mgr.connect(serverConfig('server-4'), 'user-1', 'ws-1', 'settings')
       expect(result.supportsListChanged).toBe(false)
     })
   })
@@ -368,13 +375,141 @@ describe('McpConnectionManager', () => {
       )
 
       const mgr = createFreshManager()
-      await mgr.connect(serverConfig('server-5'), 'user-1', 'ws-1')
+      await mgr.connect(serverConfig('server-5'), 'user-1', 'ws-1', 'settings')
 
       await mgr.disconnectServer('server-5')
       await vi.advanceTimersByTimeAsync(2_000)
 
       expect(instances).toHaveLength(1)
       expect(mgr.hasConnection('server-5')).toBe(false)
+    })
+
+    it('closes a connection that finishes opening after its server was disconnected', async () => {
+      const connected = createDeferred<void>()
+      const disconnect = vi.fn().mockResolvedValue(undefined)
+      MockMcpClientConstructor.mockImplementation(
+        class {
+          constructor() {
+            Object.assign(this, {
+              connect: vi.fn().mockReturnValue(connected.promise),
+              disconnect,
+              hasListChangedCapability: vi.fn().mockReturnValue(true),
+              onClose: vi.fn(),
+            })
+          }
+        }
+      )
+
+      const mgr = createFreshManager()
+      const connecting = mgr.connect(serverConfig('server-7'), 'user-1', 'ws-1', 'settings')
+      await vi.waitFor(() => expect(MockMcpClientConstructor).toHaveBeenCalled())
+      await mgr.disconnectServer('server-7')
+      connected.resolve()
+
+      expect(await connecting).toEqual({ supportsListChanged: false })
+      expect(disconnect).toHaveBeenCalledOnce()
+      expect(mgr.hasConnection('server-7')).toBe(false)
+    })
+
+    it('replaces a connection opened with settings the server no longer has', async () => {
+      const clients: { url: string; disconnect: ReturnType<typeof vi.fn> }[] = []
+      MockMcpClientConstructor.mockImplementation(
+        class {
+          constructor({ config }: { config: McpServerConfig }) {
+            const disconnect = vi.fn().mockResolvedValue(undefined)
+            clients.push({ url: config.url ?? '', disconnect })
+            Object.assign(this, {
+              connect: vi.fn().mockResolvedValue(undefined),
+              disconnect,
+              hasListChangedCapability: vi.fn().mockReturnValue(true),
+              onClose: vi.fn(),
+            })
+          }
+        }
+      )
+      const mgr = createFreshManager()
+      const config = serverConfig('server-9')
+      const moved = { ...config, url: 'https://moved.example.com/mcp' }
+
+      await mgr.connect(config, 'user-1', 'ws-1', 'before')
+      await mgr.connect(moved, 'user-1', 'ws-1', 'after')
+      await mgr.connect(moved, 'user-1', 'ws-1', 'after')
+
+      expect(clients.map(({ url }) => url)).toEqual([config.url, moved.url])
+      expect(clients[0].disconnect).toHaveBeenCalledOnce()
+      expect(clients[1].disconnect).not.toHaveBeenCalled()
+    })
+
+    it('keeps retrying when its attempt finds another connect in flight that then fails', async () => {
+      vi.useFakeTimers()
+      let closeHandler: (() => void) | undefined
+      const inFlight = createDeferred<void>()
+      const connect = vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockReturnValueOnce(inFlight.promise)
+        .mockResolvedValue(undefined)
+      MockMcpClientConstructor.mockImplementation(
+        class {
+          constructor() {
+            Object.assign(this, {
+              connect,
+              disconnect: vi.fn().mockResolvedValue(undefined),
+              hasListChangedCapability: vi.fn().mockReturnValue(true),
+              onClose: vi.fn().mockImplementation((handler: () => void) => {
+                closeHandler = handler
+              }),
+            })
+          }
+        }
+      )
+      const mgr = createFreshManager()
+      const config = serverConfig('server-10')
+      await mgr.connect(config, 'user-1', 'ws-1', 'settings')
+      closeHandler?.()
+      const discovery = mgr.connect(config, 'user-1', 'ws-1', 'settings')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(connect).toHaveBeenCalledTimes(2)
+
+      inFlight.reject(new Error('refused'))
+      await discovery
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      expect(connect).toHaveBeenCalledTimes(3)
+    })
+
+    it('stops retrying when its server is disconnected during a reconnect', async () => {
+      vi.useFakeTimers()
+      let closeHandler: (() => void) | undefined
+      const reconnect = createDeferred<void>()
+      const connect = vi.fn().mockResolvedValueOnce(undefined).mockReturnValue(reconnect.promise)
+      MockMcpClientConstructor.mockImplementation(
+        class {
+          constructor() {
+            Object.assign(this, {
+              connect,
+              disconnect: vi.fn().mockResolvedValue(undefined),
+              hasListChangedCapability: vi.fn().mockReturnValue(true),
+              onClose: vi.fn().mockImplementation((handler: () => void) => {
+                closeHandler = handler
+              }),
+            })
+          }
+        }
+      )
+
+      const mgr = createFreshManager()
+      await mgr.connect(serverConfig('server-8'), 'user-1', 'ws-1', 'settings')
+      closeHandler?.()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(connect).toHaveBeenCalledTimes(2)
+
+      await mgr.disconnectServer('server-8')
+      reconnect.reject(new Error('refused'))
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+
+      expect(connect).toHaveBeenCalledTimes(2)
+      expect(mgr.hasConnection('server-8')).toBe(false)
     })
 
     it('does not reconnect idle connections after cleanup disconnects them', async () => {
@@ -402,7 +537,7 @@ describe('McpConnectionManager', () => {
       )
 
       const mgr = createFreshManager()
-      await mgr.connect(serverConfig('server-6'), 'user-1', 'ws-1')
+      await mgr.connect(serverConfig('server-6'), 'user-1', 'ws-1', 'settings')
 
       await vi.advanceTimersByTimeAsync(35 * 60 * 1000)
 

@@ -194,7 +194,10 @@ describe('McpService connection reuse wiring', () => {
 
     expect(mockAcquire).toHaveBeenCalledTimes(1)
     expect(mockAcquire).toHaveBeenCalledWith(
-      expect.objectContaining({ key: `server-1:${WORKSPACE_ID}:${USER_ID}`, serverId: 'server-1' })
+      expect.objectContaining({
+        key: expect.stringContaining(`server-1:${WORKSPACE_ID}:${USER_ID}`),
+        serverId: 'server-1',
+      })
     )
     expect(mockCallTool).toHaveBeenCalledTimes(1)
     expect(mockRelease).toHaveBeenCalledWith(false, false)

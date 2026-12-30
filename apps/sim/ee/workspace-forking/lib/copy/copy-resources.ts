@@ -566,6 +566,7 @@ export async function copyForkResourceContainers(
         and(
           inArray(mcpServers.id, selection.mcpServers),
           eq(mcpServers.workspaceId, sourceWorkspaceId),
+          isNull(mcpServers.managedConnectorId),
           isNull(mcpServers.deletedAt)
         )
       )

@@ -871,10 +871,7 @@ export async function applyMcpServerMutationEffects(params: {
   if (action === 'update' && !result.configurationChanged) return
   await mcpService.clearCache(workspaceId)
   if (action !== 'create' || result.updated) {
-    await mcpService.evictServerConnections(
-      serverId,
-      action === 'delete' ? 'server deleted' : 'config changed'
-    )
+    await mcpService.closeServerConnections(serverId, workspaceId)
   }
   await Promise.all(
     (result.retiredManagedConnectionIds ?? []).map((connectionId) =>
