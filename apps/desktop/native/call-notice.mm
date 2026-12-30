@@ -395,13 +395,11 @@ NSInteger CountShown(AXUIElementRef surface, AXUIElementRef input, NSString* tex
 }
 
 /**
- * Sends the notice from the chat's input; `posted`, or why not. `written`: what the input held once
- * Sim wrote to it, after it was seen empty, whether or not the write said it worked; nil when Sim
- * never wrote to it.
+ * Sends the notice from the chat's input; `posted`, or why not. `wrote`: Sim wrote to the input,
+ * after it was seen empty, whether or not the write said it worked.
  */
 NSString* Send(AXUIElementRef app, pid_t pid, AXUIElementRef surface, AXUIElementRef input,
-               const Chat& chat, NSString* text, Clock::time_point deadline,
-               NSString** written) {
+               const Chat& chat, NSString* text, Clock::time_point deadline, BOOL* wrote) {
   // Never over what the person is typing, whitespace included, nor over what cannot be read.
   NSString* typed = Value(input);
   if (!typed) return @"unreadable";
@@ -412,10 +410,9 @@ NSString* Send(AXUIElementRef app, pid_t pid, AXUIElementRef surface, AXUIElemen
     return @"not_settable";
   }
   // A write that reports failure may still have been made, so what the input holds is what counts.
+  *wrote = YES;
   SetValue(input, text);
-  NSString* shown = Value(input);
-  *written = shown ?: text;
-  if (![shown isEqualToString:text]) return @"not_settable";
+  if (![Value(input) isEqualToString:text]) return @"not_settable";
   // A notice already in the chat, from an earlier recording of this call, is not this one.
   NSInteger before = CountShown(surface, input, text, deadline);
   NSArray* senders = FindAll(
@@ -484,15 +481,12 @@ NSString* PostIn(AXUIElementRef app, pid_t pid, AXUIElementRef surface, const Ch
       return recipient;
     }
   }
-  NSString* written = nil;
-  status = Send(app, pid, surface, input, chat, text, deadline, &written);
-  // A notice that did not go, even one the app reworded, stays out of the input, so the person
-  // never sends it by accident; but only the notice: whatever the person typed since stays.
-  if (written && ![status isEqualToString:@"posted"]) {
-    NSString* held = Value(input);
-    if (held.length > 0 && ([held isEqualToString:text] || [held isEqualToString:written])) {
-      SetValue(input, @"");
-    }
+  BOOL wrote = NO;
+  status = Send(app, pid, surface, input, chat, text, deadline, &wrote);
+  // A notice that did not go stays out of the input, so the person never sends it by accident.
+  // Only the notice, word for word: anything else there may be what the person typed meanwhile.
+  if (wrote && ![status isEqualToString:@"posted"] && [Value(input) isEqualToString:text]) {
+    SetValue(input, @"");
   }
   CFRelease(input);
   return status;

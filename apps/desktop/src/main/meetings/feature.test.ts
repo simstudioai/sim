@@ -814,7 +814,7 @@ describe('meetings on the calendar', () => {
     expect(offered()).toEqual(OFFER)
   })
 
-  it('is not offered again once recorded, however early the recording stopped', async () => {
+  it('is not offered again once recorded, though the recording stopped before it ended', async () => {
     fake.upcoming = [meetingIn(3)]
     allow(true)
     show({ startedAt: new Date().toISOString() })
@@ -822,14 +822,29 @@ describe('meetings on the calendar', () => {
     show({ phase: 'stopped' })
     await vi.advanceTimersByTimeAsync(0)
     expect(offered()).toBeNull()
+  })
 
-    show(null)
-    fake.upcoming = [meetingIn(12, 'standup', 'Standup')]
-    show({ meetingId: 'meeting-2', startedAt: new Date().toISOString() })
-    await vi.advanceTimersByTimeAsync(5 * MINUTE)
-    show({ meetingId: 'meeting-2', phase: 'stopped' })
+  it('is not offered once recorded, though the recording stopped before it began', async () => {
+    fake.upcoming = [meetingIn(5)]
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    show({ phase: 'stopped' })
     await vi.advanceTimersByTimeAsync(10 * MINUTE)
     expect(offered()).toBeNull()
+  })
+
+  it('offers the meeting right after the one recorded from its offer', async () => {
+    fake.upcoming = [meetingIn(1, 'standup', 'Standup'), meetingIn(11)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(['Record Standup?', 'Record', 'Not now'])
+    pill.press('record')
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
   })
 
   it('looks again a minute after it could not, so a meeting about to begin is not missed', async () => {

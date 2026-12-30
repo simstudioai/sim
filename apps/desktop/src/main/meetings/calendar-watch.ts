@@ -30,8 +30,8 @@ interface Watched {
   offered: boolean
 }
 
-/** Whether a recording that began then is of this meeting, so offering it again would be twice. */
-const isRecordedBy = ({ startsAt, endsAt }: UpcomingEvent, recordingFrom: number) =>
+/** Whether a recording that began then may be of this meeting: under way, or beginning soon. */
+const mayBeRecordedBy = ({ startsAt, endsAt }: UpcomingEvent, recordingFrom: number) =>
   recordingFrom < endsAt && startsAt - recordingFrom <= RECORDING_OF_MS
 
 /** One occurrence of an event, as the calendar names it. */
@@ -50,8 +50,11 @@ export class CalendarWatch {
   /** Goes up with each read, and as it stops, so only the newest read is acted on. */
   private reads = 0
   private running = false
-  /** When the recording there is now began; null while there is none. */
-  private recordingFrom: number | null = null
+  /**
+   * The recording there is now, from when it began, and whether the meeting it is of was found;
+   * null while there is none.
+   */
+  private recorded: { from: number; found: boolean } | null = null
 
   constructor(private readonly deps: CalendarWatchDeps) {}
 
@@ -78,16 +81,10 @@ export class CalendarWatch {
     void this.check()
   }
 
-  /**
-   * The recording there is now began then, or there is none. The meetings it is of count as offered,
-   * so one stopped early is not offered again; one beginning later is still offered after it.
-   */
+  /** The recording there is now began then, or there is none. */
   recording(startedAt: number | null): void {
-    this.recordingFrom = startedAt
-    if (startedAt === null) return
-    for (const watched of this.watched.values()) {
-      if (isRecordedBy(watched.event, startedAt)) watched.offered = true
-    }
+    this.recorded = startedAt === null ? null : { from: startedAt, found: false }
+    this.findRecorded()
   }
 
   /** Whether a meeting the person was offered to record, or recorded, is under way. */
@@ -145,11 +142,30 @@ export class CalendarWatch {
     }
     for (const [key, event] of found) {
       if (this.watched.has(key)) continue
-      const offered = this.recordingFrom !== null && isRecordedBy(event, this.recordingFrom)
-      const watched: Watched = { event, due: false, offered }
+      const watched: Watched = { event, due: false, offered: false }
       this.watched.set(key, watched)
       this.arm(key, watched)
     }
+    this.findRecorded()
+  }
+
+  /**
+   * Counts the meeting the recording is of as offered, so one stopped early is not offered again:
+   * as Sim links it, the one it was offered as, or else the one beginning nearest its start, and
+   * none of two as near. Any other meeting, as one right after, is still offered.
+   */
+  private findRecorded(): void {
+    const { recorded } = this
+    if (!recorded || recorded.found) return
+    const candidates = [...this.watched.values()].filter(({ event }) =>
+      mayBeRecordedBy(event, recorded.from)
+    )
+    if (candidates.length === 0) return
+    recorded.found = true
+    if (candidates.some(({ offered }) => offered)) return
+    const distance = ({ event }: Watched) => Math.abs(event.startsAt - recorded.from)
+    const [nearest, next] = candidates.sort((a, b) => distance(a) - distance(b))
+    if (!next || distance(next) !== distance(nearest)) nearest.offered = true
   }
 
   private arm(key: string, watched: Watched): void {
