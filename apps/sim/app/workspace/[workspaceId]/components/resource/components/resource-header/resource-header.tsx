@@ -23,6 +23,7 @@ import {
   type SettingsAction,
   SettingsActionChip,
 } from '@/components/settings/settings-header'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useRecordTitle } from '@/hooks/use-record-title'
@@ -246,7 +247,7 @@ function BreadcrumbMoreMenu({ hidden }: { hidden: BreadcrumbItem[] }) {
       <DropdownMenuTrigger asChild>
         <button
           type='button'
-          aria-label={`${hidden.length} more locations`}
+          aria-label={countLabel(hidden.length, 'more location')}
           className={cn(chipVariants({ iconOnly: true }), 'shrink-0')}
         >
           …
