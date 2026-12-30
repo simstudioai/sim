@@ -453,9 +453,10 @@ describe('Workflow run connected-account secrets', () => {
     expect(registry.exportCheckpointProvenance().entries).toHaveLength(2)
   })
 
-  it('still runs the tool when the run registry can no longer take entries', async () => {
+  it('still runs the tool but makes model calls refuse when a token cannot be tracked', async () => {
     const { ctx, registry } = runContext()
-    registry.markIncomplete('unspecified')
+    resolveToken.mockResolvedValue({ accessToken: 'untracked-token', credentialType: 'oauth' })
+    encryptionMockFns.mockEncryptSecret.mockRejectedValueOnce(new Error('encryption unavailable'))
 
     const result = await executeTool(
       'google_drive_get_file',
@@ -464,6 +465,6 @@ describe('Workflow run connected-account secrets', () => {
     )
 
     expect(result.success).toBe(true)
-    expect(operation).toHaveBeenCalledTimes(1)
+    expect(registry.isComplete()).toBe(false)
   })
 })

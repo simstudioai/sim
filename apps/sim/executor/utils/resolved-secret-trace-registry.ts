@@ -71,6 +71,11 @@ export type ResolvedSecretIncompletenessReason =
   | 'knowledge-row-content-mismatch'
   | 'table-result-provenance-unavailable'
   /**
+   * A connected-account secret a workflow run's tool call resolved could not be tracked, so a
+   * provider echoing it back would reach the model unmasked. Latching makes model calls refuse.
+   */
+  | 'credential-secret-registration-failed'
+  /**
    * A table result carried run-state or enrichment error text, captured from executor output that
    * can hold resolved secret plaintext, with no provenance persisted beside it.
    */
@@ -156,6 +161,7 @@ const ORIGINATING_FAULT_REASONS = new Set<ResolvedSecretIncompletenessReason>([
   'structural-input-projection-incomplete',
   'mothership-provenance-invalid',
   'client-tool-seal-failed',
+  'credential-secret-registration-failed',
   'knowledge-row-missing',
   'knowledge-row-content-mismatch',
   'mothership-response-unreadable',

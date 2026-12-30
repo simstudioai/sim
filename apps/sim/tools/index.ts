@@ -676,28 +676,26 @@ async function registerAssistantCredentialSecrets(
  * Protects the account secrets a workflow run's tool call resolved, so a provider that echoes
  * them back is masked in model input, logs and outputs like the run's other secrets.
  *
- * Best effort, unlike the Assistant's: a run without a registry, one already latched incomplete
- * (which refuses model calls on its own), or one that cannot take the entries keeps running as it
- * did before these values were tracked, rather than latching the registry and refusing every later
- * model call.
+ * Unlike the Assistant's, a failure does not fail the tool call: it latches the registry, which
+ * makes every later model call refuse, so an untracked token still never reaches a model. A
+ * registry already latched is refusing for the same reason and is left as it is.
  */
 async function registerRunCredentialSecrets(
   registry: ResolvedSecretTraceRegistry | undefined,
-  tokens: readonly (string | undefined)[],
-  toolId: string
+  tokens: readonly (string | undefined)[]
 ): Promise<void> {
   if (!registry || registry.isPermanentlyIncomplete()) return
+  let imported = false
   try {
-    const imported = await registry.tryImportProvenance(
-      [await credentialSecretProvenance(tokens)],
-      { trusted: true, anonymous: true, origin: 'tools.runCredentials' }
-    )
-    if (!imported)
-      logger.warn('Run credential secrets could not be tracked for masking', { toolId })
-  } catch (error) {
-    logger.warn('Run credential secrets could not be tracked for masking', {
-      toolId,
-      error: getErrorMessage(error),
+    imported = await registry.tryImportProvenance([await credentialSecretProvenance(tokens)], {
+      trusted: true,
+      anonymous: true,
+      origin: 'tools.runCredentials',
+    })
+  } catch {}
+  if (!imported) {
+    registry.markIncomplete('credential-secret-registration-failed', {
+      origin: 'tools.runCredentials',
     })
   }
 }
@@ -2403,11 +2401,7 @@ async function executeToolImplementation(
           if (operationContext?.requestMode === 'assistant') {
             await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
           } else {
-            await registerRunCredentialSecrets(
-              resolvedSecretTraceRegistry,
-              credentialSecrets,
-              normalizedToolId
-            )
+            await registerRunCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
           }
           authorizedServiceAccountCredential =
             data.credentialType === 'service_account' && credentialTool.oauth
