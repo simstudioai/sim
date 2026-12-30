@@ -409,9 +409,11 @@ export async function loadPolicyReview({
     /** What this workspace's group allows says nothing of the person's other workspaces. */
     if (reach === 'requester_everywhere')
       return held.exempt || itemKeys.every((key) => held.everywhereKeys.includes(key))
+    const context = contextOf(request)
     const evaluated = await evaluateAccessRequestTarget(
       executor,
-      contextOf(request),
+      /** What a workspace has does not depend on whether this person could ask for it. */
+      reach === 'workspace' ? { ...context, role: 'admin' } : context,
       request.requesterId,
       scope,
       target,

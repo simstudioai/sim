@@ -788,6 +788,13 @@ describe('requests for a workspace', () => {
     }
   })
 
+  it('says the workspace already has an item, though the person who asked can only view it', async () => {
+    const shared = await ask(memberId, SLACK, { requestedFor: 'workspace' })
+    await approve(shared.id, 'workspace_grant')
+    const request = await ask(viewerId, SLACK, { requestedFor: 'requester_everywhere' })
+    expect(await review(request.id, 'workspace_grant')).toMatchObject({ alreadyAvailable: true })
+  })
+
   it('lets only editors ask for the workspace, and only members ask for everywhere', async () => {
     expect((await choicesFor(viewerId, SCHEDULE)).choices).toMatchObject([
       {
