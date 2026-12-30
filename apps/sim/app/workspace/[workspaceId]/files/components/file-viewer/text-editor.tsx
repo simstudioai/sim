@@ -150,7 +150,6 @@ export const TextEditor = memo(function TextEditor({
     contentError,
     saveImmediately,
     hasConflict,
-    isReloading,
     reloadLatestContent,
     downloadDraft,
     encoding,
@@ -359,7 +358,6 @@ export const TextEditor = memo(function TextEditor({
         <SaveConflictNotice
           fileId={file.id}
           fileName={file.name}
-          isReloading={isReloading}
           reloadLatestContent={reloadLatestContent}
           downloadDraft={downloadDraft}
         />
