@@ -29,7 +29,7 @@ export default async function CredentialConnectedPage({
           connected
             ? 'You can close this tab and return to the app that started the connection.'
             : error === OAUTH_LINK_UNAVAILABLE_ERROR
-              ? 'This connection link has expired or belongs to a different Sim account. Sign in as the account that created the link, or create a new one.'
+              ? 'This link expired or belongs to another Sim account. Sign in with the account that created it, or create a new link.'
               : 'Return to the app that started the connection and try again.'
         }
       >

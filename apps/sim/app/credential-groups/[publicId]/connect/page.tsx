@@ -53,8 +53,7 @@ function getSearchParam(
   return first && first.length <= MAX_PARAM_LENGTH ? first : undefined
 }
 
-const UNAVAILABLE_MESSAGE =
-  "This link isn't available. Ask whoever sent it to check it's still set up."
+const UNAVAILABLE_MESSAGE = "This link isn't available. Ask the person who sent it to check it."
 const TRY_AGAIN_MESSAGE = 'Try again in a moment.'
 
 /**

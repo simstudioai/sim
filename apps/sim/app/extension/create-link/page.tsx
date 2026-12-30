@@ -18,7 +18,7 @@ export default async function CreateLinkPage() {
     return (
       <ExtensionNotice
         title='Links unavailable'
-        description='Your organization needs Links enabled to create a link.'
+        description='Ask your admin to turn on Links.'
         action={<ChipLink href='/home'>Open Sim</ChipLink>}
       />
     )

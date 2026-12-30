@@ -21,9 +21,9 @@ interface SettingsRepairDeps {
 function describeProblem(problem: SettingsLoadProblem): string {
   switch (problem.kind) {
     case 'read-error':
-      return "Sim couldn't open its settings file. It was left unchanged, and Sim tries again the next time it starts."
+      return "Sim couldn't open its settings file. The file is unchanged, and Sim tries again at next launch."
     case 'unparseable':
-      return 'The settings file is not valid settings JSON.'
+      return "The settings file isn't valid JSON."
     case 'invalid-origin':
       return 'The server URL in the settings file is not allowed. It must use HTTPS, or HTTP for localhost only.'
   }
@@ -31,7 +31,7 @@ function describeProblem(problem: SettingsLoadProblem): string {
 
 /** What a reset does to the server, which is easy to miss for a self-hosted install. */
 function describeReset(defaultOrigin: string): string {
-  return `Reset settings keeps a copy of this file, points Sim at ${defaultOrigin}, so a self-hosted server must be entered again, clears folder access and built-in browser sign-ins, and restarts Sim.`
+  return `Resetting keeps a copy of this file, switches Sim to ${defaultOrigin}, clears folder access and built-in browser sign-ins, and restarts Sim. A self-hosted server must be entered again.`
 }
 
 /**

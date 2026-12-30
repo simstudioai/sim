@@ -56,7 +56,7 @@ export function DashboardEmbed({ source, isStreaming }: DashboardEmbedProps) {
   if (!workspaceId)
     return (
       <EmbedNotice className={NOTICE_TOOLBAR_CLEARANCE}>
-        Open this document in its workspace to see live data
+        Open in its workspace to see live data
       </EmbedNotice>
     )
   return (

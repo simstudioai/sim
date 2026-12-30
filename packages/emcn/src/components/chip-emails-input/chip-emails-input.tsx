@@ -113,7 +113,7 @@ export function ChipEmailsInput({
         next.push({
           value: email,
           isValid: false,
-          error: allowDomains ? 'Invalid email or domain' : 'Invalid email format',
+          error: allowDomains ? 'Invalid email or domain' : 'Invalid email',
         })
         results.push(false)
         continue

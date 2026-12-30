@@ -199,8 +199,7 @@ function getInviteError(code: string): InviteError {
     },
     'disclosure-outdated': {
       code: 'disclosure-outdated',
-      message:
-        'Your workspaces changed since this page loaded. Review the updated notice and accept again.',
+      message: 'Your workspaces changed. Review the update and accept again.',
       canRetry: true,
     },
     'user-not-found': {
@@ -210,11 +209,11 @@ function getInviteError(code: string): InviteError {
     },
     'already-member': {
       code: 'already-member',
-      message: 'You are already a member of this organization or workspace.',
+      message: "You're already a member.",
     },
     'already-in-organization': {
       code: 'already-in-organization',
-      message: 'You already belong to an organization. Leave it before accepting a new invitation.',
+      message: "You're already in an organization. Leave it before accepting.",
     },
     'search-only-member': {
       code: 'search-only-member',
@@ -225,20 +224,19 @@ function getInviteError(code: string): InviteError {
     },
     'no-seats-available': {
       code: 'no-seats-available',
-      message:
-        'This organization has reached its seat limit. Ask an admin to contact support to add seats, then try again.',
+      message: 'This organization has no seats left. Ask an admin to add seats, then try again.',
       canRetry: true,
     },
     'upgrade-required': {
       code: 'upgrade-required',
       message:
-        'The workspace owner needs an active paid plan with billing set up before you can join. Ask them to update their plan, then try again.',
+        'The workspace owner needs an active paid plan before you can join. Ask them to upgrade, then try again.',
       canRetry: true,
     },
     'external-requires-paid-plan': {
       code: 'external-requires-paid-plan',
       message:
-        'External collaborators need their own paid Sim plan. Upgrade your plan, or ask the organization to invite you as a member, which uses one of their seats.',
+        'External collaborators need their own paid plan. Upgrade, or ask the organization to invite you as a member, which uses one of their seats.',
       canRetry: true,
     },
     'invalid-invitation': {
@@ -256,13 +254,13 @@ function getInviteError(code: string): InviteError {
     },
     unauthorized: {
       code: 'unauthorized',
-      message: 'You need to sign in to accept this invitation.',
+      message: 'Sign in to accept this invitation.',
       requiresAuth: true,
     },
     forbidden: {
       code: 'forbidden',
       message:
-        'You do not have permission to accept this invitation. Check that you are signed in with the correct account.',
+        "You can't accept this invitation. Check that you're signed in with the right account.",
       requiresAuth: true,
     },
     'network-error': {

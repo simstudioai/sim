@@ -110,7 +110,7 @@ export function extractPageText(
     }
   }
   const text = parts.join('\n')
-  if (!text) return { error: 'No readable text was found on this page.' }
+  if (!text) return { error: 'This page has no readable text.' }
   return {
     url: source.href,
     title: document.title.slice(0, 512),

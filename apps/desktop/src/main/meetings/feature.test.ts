@@ -558,12 +558,7 @@ describe('calls', () => {
     allow(true)
     microphone.onChange?.([ZOOM])
     vi.advanceTimersByTime(5_000)
-    const offer = [
-      "Looks like you're in a call. Record?",
-      'Record',
-      'Not now',
-      "Don't ask for Zoom",
-    ]
+    const offer = ['Record this call?', 'Record', 'Not now', "Don't ask for Zoom"]
     expect(offered()).toEqual(offer)
     vi.advanceTimersByTime(30 * 60_000)
     expect([offered(), notifications, fake.calls]).toEqual([offer, [], []])
@@ -782,7 +777,7 @@ describe('meetings on the calendar', () => {
     await vi.advanceTimersByTimeAsync(61_000)
     microphone.onChange?.([ZOOM])
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(offered()?.[0]).toBe("Looks like you're in a call. Record?")
+    expect(offered()?.[0]).toBe('Record this call?')
     expect(fake.calls).toEqual([])
   })
 

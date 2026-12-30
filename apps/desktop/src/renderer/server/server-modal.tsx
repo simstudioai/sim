@@ -59,7 +59,7 @@ export function ServerModal({ server, configuration, initialError }: ServerModal
         setMessage('Already connected to this server.')
       }
     } catch {
-      setError('The server could not be changed.')
+      setError("Couldn't change server.")
     } finally {
       requestInFlight.current = false
       setPending(false)

@@ -9,7 +9,7 @@ const ERROR_COPY = {
   offline: {
     title: "You're offline",
     message:
-      "Sim needs an internet connection. Reconnect, then try again. We'll also retry automatically.",
+      "Sim needs an internet connection. It reconnects automatically once you're back online.",
   },
   dns: {
     title: "Can't find the server",

@@ -451,7 +451,7 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
       defaultId: 0,
       cancelId: 0,
       message: "Sim isn't responding",
-      detail: 'You can wait for it to recover or reload the page.',
+      detail: 'Wait for it to recover, or reload the page.',
     })
       .then(({ response }) => {
         if (!win.isDestroyed() && response === 1) {

@@ -61,9 +61,7 @@ export function ConnectConfirmation({
       detail={<AuthIdentity email={email} />}
       title={`${action} ${serviceName}`}
       description={
-        status === 'error'
-          ? errorMessage
-          : `Continue to ${serviceName} to approve access for this workspace connection.`
+        status === 'error' ? errorMessage : `Continue to ${serviceName} to approve access.`
       }
     >
       <AuthButton

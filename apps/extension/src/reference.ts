@@ -83,9 +83,7 @@ export function createReferenceCapture({
         if (session() !== sessionId) return false
         if (current !== revision || preferenceWrite) continue
         publishPreference(false)
-        showStatus(
-          'Page reference is unavailable. Attach the page manually or reopen Sim to try again.'
-        )
+        showStatus("Couldn't reference the page. Attach it manually or reopen Sim.")
         return true
       }
     }
@@ -104,7 +102,7 @@ export function createReferenceCapture({
       publishPreference(false)
     }
     const write = chrome.storage.local.set({ [REFERENCE_PAGE_KEY]: next }).catch(() => {
-      showStatus("Couldn't save the page reference setting.")
+      showStatus("Couldn't save page reference setting.")
     })
     preferenceWrite = write
     await write
@@ -118,7 +116,7 @@ export function createReferenceCapture({
     if (requests.has(requestId)) return
     requests.set(requestId, true)
     if (!navigator.userActivation.isActive || !enabled) {
-      replyError(sessionId, requestId, 'Send again with Reference current page enabled.')
+      replyError(sessionId, requestId, 'Turn on Reference current page and send again.')
       return
     }
     const manualError = manualCaptureError()

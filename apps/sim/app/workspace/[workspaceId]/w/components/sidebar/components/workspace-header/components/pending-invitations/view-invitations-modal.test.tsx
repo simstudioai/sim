@@ -185,10 +185,8 @@ describe('ViewInvitationsModal', () => {
 
   it('discloses the complete migration and sends exactly those workspace IDs on acceptance', async () => {
     await renderModal()
-    expect(document.body.textContent).toContain(
-      'You will join Target Team as an organization admin'
-    )
-    expect(document.body.textContent).toContain('including archived workspaces')
+    expect(document.body.textContent).toContain("You'll join Target Team as admin")
+    expect(document.body.textContent).toContain('including archived ones')
     expect(
       Array.from(
         document.querySelectorAll('[aria-label="Workspaces moving into the organization"] li'),

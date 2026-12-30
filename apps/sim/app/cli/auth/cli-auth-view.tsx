@@ -144,9 +144,9 @@ export function CliAuthView() {
             />
             <p className='au:text-[var(--auth-secondary)] au:text-caption'>
               {loadingWorkspaces
-                ? 'Loading your workspace options…'
+                ? 'Loading workspaces…'
                 : workspaces.isError
-                  ? `Couldn't load your workspaces. Connecting still works and issues ${keyDescription}; reload to pick a default workspace.`
+                  ? `Couldn't load workspaces. Connecting still issues ${keyDescription}. Reload to pick a default workspace.`
                   : chosen
                     ? `Issues ${keyDescription} and makes ${chosen.name} the CLI default.`
                     : // No workspace picked, so none is sent and none becomes the

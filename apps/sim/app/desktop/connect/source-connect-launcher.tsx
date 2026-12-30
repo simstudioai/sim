@@ -28,7 +28,7 @@ export function SourceConnectLauncher({ requestId, state, port }: SourceConnectL
   return (
     <DesktopHandoffShell
       title={error ? "Couldn't connect" : 'Connecting your account'}
-      description={error ?? "Continue here. You'll return to the Sim desktop app when you're done."}
+      description={error ?? "You'll return to the Sim desktop app when you're done."}
     >
       {error && (
         <AuthButton

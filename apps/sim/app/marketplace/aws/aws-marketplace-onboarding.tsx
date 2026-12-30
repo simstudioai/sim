@@ -47,10 +47,10 @@ const REGISTRATION_ERROR_COPY: Record<
   'not-started': {
     title: 'Your agreement has not started',
     description:
-      'Come back to AWS Marketplace on your agreement start date and choose Set up your account.',
+      'Return to AWS Marketplace on your agreement start date and choose Set up your account.',
   },
   invalid: {
-    title: 'This setup link did not work',
+    title: "This setup link didn't work",
     description: RESTART_FROM_AWS,
   },
   unavailable: {
