@@ -268,7 +268,7 @@ function browserPermissionPrompt(request: BrowserPermissionRequest): {
   const devices = request.devices.join(' and ')
   return {
     title: `Allow ${request.origin} to use your ${devices}`,
-    text: `This page can use your ${devices} until it navigates away. Block if you didn't expect this`,
+    text: `If allowed, this page can use your ${devices} until it navigates away. Block if you didn't expect this`,
   }
 }
 

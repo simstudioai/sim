@@ -5,12 +5,14 @@ import {
   copyLinkAction,
   deleteAction,
   editAction,
+  openInNewTabAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface SimLinkContextMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
   onClose: () => void
+  onOpen: () => void
   onCopyLink: () => void
   /** Present only when the viewer may edit the link. */
   onEdit?: () => void
@@ -23,6 +25,7 @@ export function SimLinkContextMenu({
   isOpen,
   position,
   onClose,
+  onOpen,
   onCopyLink,
   onEdit,
   onDelete,
@@ -33,6 +36,7 @@ export function SimLinkContextMenu({
       position={position}
       onClose={onClose}
       actions={() => [
+        openInNewTabAction(onOpen),
         copyLinkAction(onCopyLink),
         onEdit && editAction(onEdit),
         onDelete && deleteAction(onDelete),

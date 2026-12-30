@@ -106,10 +106,7 @@ For example, staging can exclude a scratch experiment while production excludes 
 
 ### Sync new workflows by default
 
-| Setting | New workflow behavior |
-| --- | --- |
-| **Sync** (default) | Starts checked and can sync after deployment. |
-| **Don't sync** | Starts unchecked until a workspace **Admin** selects it. |
+Turn on **Sync new workflows by default** (on by default) so a new workflow starts checked and can sync after deployment. With it off, a new workflow starts unchecked until a workspace **Admin** selects it.
 
 The setting applies to every workspace in the lineage, and new forks inherit it. Any workspace **Admin** in the lineage can change it. It affects only workflows created, duplicated, or imported later; workflows that arrive through a fork or sync are always checked.
 

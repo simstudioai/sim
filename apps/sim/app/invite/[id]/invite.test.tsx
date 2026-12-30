@@ -254,7 +254,7 @@ describe('Invite', () => {
       await renderInvite()
 
       expect(container.textContent).toContain('Wrong account')
-      expect(container.textContent).not.toContain("Couldn't load how this invitation affects")
+      expect(container.textContent).not.toContain("Couldn't load what this invitation changes")
       expect(actionLabels()).not.toContain('Accept invitation')
       expect(actionLabels()).not.toContain('Refresh invitation')
       expect(mockRequestJson).not.toHaveBeenCalledWith(
@@ -350,7 +350,7 @@ describe('Invite', () => {
     membershipIntent = 'internal'
     joinPreview = null
     await renderInvite()
-    expect(container.textContent).toContain("Couldn't load how this invitation affects")
+    expect(container.textContent).toContain("Couldn't load what this invitation changes")
     const accept = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'Accept invitation'
     )
