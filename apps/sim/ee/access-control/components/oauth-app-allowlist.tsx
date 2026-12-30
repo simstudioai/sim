@@ -144,7 +144,7 @@ export function OAuthAppAllowlist({
           {personalApiKeysAllowed && (
             <p className='text-caption text-[var(--text-muted)]'>
               Members can still connect other apps with a personal API key. To prevent this, set
-              Personal API Keys to Unavailable.
+              Personal API Keys to Unavailable
             </p>
           )}
         </>

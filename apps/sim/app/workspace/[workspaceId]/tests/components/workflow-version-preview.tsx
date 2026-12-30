@@ -37,7 +37,7 @@ export function WorkflowVersionPreview({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody fullBleed>
         <p id={descriptionId} className='sr-only'>
-          The workflow version this test ran against.
+          The workflow version this test ran against
         </p>
         {versionQuery.error && (
           <div className='p-6'>

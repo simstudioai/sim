@@ -310,7 +310,7 @@ export function GeneralDeploy({
           </ChipModalHeader>
           <ChipModalBody fullBleed>
             <p id={expandedPreviewDescriptionId} className='sr-only'>
-              Visual preview of the selected workflow version.
+              Visual preview of the selected workflow version
             </p>
             <Preview workflowState={workflowToShow} />
           </ChipModalBody>

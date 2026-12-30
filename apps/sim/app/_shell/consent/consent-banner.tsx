@@ -82,7 +82,6 @@ export function ConsentBanner() {
               >
                 Cookie Policy
               </a>
-              .
             </p>
           </div>
 

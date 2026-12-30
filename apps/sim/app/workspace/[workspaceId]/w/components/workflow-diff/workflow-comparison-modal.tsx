@@ -49,7 +49,7 @@ export function WorkflowComparisonModal({
       <ChipModalHeader onClose={() => onOpenChange(false)}>{header}</ChipModalHeader>
       <ChipModalBody fullBleed>
         <p id={descriptionId} className='sr-only'>
-          Blocks, fields and connections that differ between the two selected versions.
+          Blocks, fields and connections that differ between the two selected versions
         </p>
         {failedRead ? (
           <div className='px-4 py-3'>

@@ -535,9 +535,8 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
           >
             Slack Apps page
           </a>
-          .
         </SubStep>
-        <SubStep n={2}>Leave its app manifest and permissions unchanged.</SubStep>
+        <SubStep n={2}>Leave its app manifest and permissions unchanged</SubStep>
       </SubStepList>
     )
   }
@@ -552,7 +551,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
           </div>
         </SubStep>
         <SubStep n={2}>
-          Select your workspace, review the configuration, then click <strong>Create</strong>.
+          Select your workspace, review the configuration, then click <strong>Create</strong>
         </SubStep>
       </SubStepList>
     </div>
@@ -568,12 +567,12 @@ function StepSecret({ value, onChange }: SecretStepProps) {
     <div className='space-y-4'>
       <SubStepList>
         <SubStep n={1}>
-          In your Slack app, open <strong>Basic Information</strong>.
+          In your Slack app, open <strong>Basic Information</strong>
         </SubStep>
         <SubStep n={2}>
-          Find <strong>Signing Secret</strong> and click <strong>Show</strong>, then copy it.
+          Find <strong>Signing Secret</strong> and click <strong>Show</strong>, then copy it
         </SubStep>
-        <SubStep n={3}>Paste it into the field below.</SubStep>
+        <SubStep n={3}>Paste it into the field below</SubStep>
       </SubStepList>
       <SecretField label='Signing secret' value={value} onChange={onChange} />
     </div>
@@ -598,9 +597,9 @@ function StepToken({ value, onChange, reconnect }: SecretStepProps & { reconnect
           )}
         </SubStep>
         <SubStep n={2}>
-          Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>).
+          Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>)
         </SubStep>
-        <SubStep n={3}>Paste it into the field below, then click Next.</SubStep>
+        <SubStep n={3}>Paste it into the field below, then click Next</SubStep>
       </SubStepList>
       <SecretField label='Bot token' value={value} onChange={onChange} placeholder='xoxb-…' />
     </div>
