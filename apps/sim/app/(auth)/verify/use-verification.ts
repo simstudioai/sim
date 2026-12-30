@@ -211,10 +211,10 @@ export function useVerification({
         setOtp('')
       }
     } catch (error: any) {
-      let message = 'Verification failed. Check your code and try again.'
+      let message = "Couldn't verify code. Check it and try again."
 
       if (error.message?.includes('expired')) {
-        message = 'The verification code has expired. Request a new one.'
+        message = 'This code has expired. Request a new one.'
       } else if (error.message?.includes('invalid')) {
         logger.info('Setting invalid OTP state - caught error')
         message = 'Invalid verification code. Check it and try again.'

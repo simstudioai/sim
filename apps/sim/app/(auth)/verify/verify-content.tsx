@@ -44,7 +44,7 @@ export function VerifyContent({
               : hasEmailService
                 ? `We sent a verification code to ${email || 'your email'}.`
                 : !isProduction
-                  ? 'Email delivery is not configured on this development deployment.'
+                  ? "Email isn't set up on this development deployment."
                   : 'Email verification is enabled, but no email service is configured.'
         }
       />

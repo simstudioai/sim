@@ -326,7 +326,7 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
       </div>
       {configuration.kind === 'agent-sign-in' && (
         <p className='text-caption text-[var(--text-muted)]'>
-          Sim will remember this for all chats. Change it in Settings → Browser → Passwords.
+          Applies to all chats. Change it in Settings → Browser → Passwords.
         </p>
       )}
       {error && (

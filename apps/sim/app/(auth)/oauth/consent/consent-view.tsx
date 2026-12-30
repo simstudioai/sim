@@ -20,8 +20,8 @@ type OAuthConsentRefusal = 'expired' | 'missing' | 'tampered' | 'unsigned'
 const REFUSAL_MESSAGES: Record<OAuthConsentRefusal, string> = {
   expired: 'This authorization request has expired. Start sign-in again from the app.',
   missing: 'The authorization request is missing its client identifier.',
-  tampered: 'This authorization request was altered on its way here.',
-  unsigned: 'This authorization request did not come from Sim.',
+  tampered: 'This authorization request was tampered with.',
+  unsigned: "This authorization request isn't from Sim.",
 }
 
 interface OAuthConsentViewProps {

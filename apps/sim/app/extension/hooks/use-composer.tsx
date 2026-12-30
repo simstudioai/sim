@@ -101,7 +101,7 @@ export function useExtensionComposer(scopeKey: string) {
         snapshots.length > 0 || contexts?.some((context) => context.kind === 'browser_page')
       if (reference && !hasPage && referenceEnabled !== false) {
         if (!connected && window.parent !== window) {
-          toast.info('Still connecting to Sim, try again in a moment')
+          toast.info('Still connecting. Try again in a moment')
           return false
         }
         if (referenceEnabled) {
@@ -124,9 +124,7 @@ export function useExtensionComposer(scopeKey: string) {
               active={referenceEnabled}
               leftIcon={Globe}
               aria-description={
-                referenceEnabled
-                  ? 'Reference current page is on. The active page is included when you send.'
-                  : undefined
+                referenceEnabled ? 'The active page is sent with each message.' : undefined
               }
               onClick={() => requestAction('capture-page')}
               aria-label='Attach current page'
@@ -136,7 +134,7 @@ export function useExtensionComposer(scopeKey: string) {
           </Tooltip.Trigger>
           <Tooltip.Content>
             {referenceEnabled
-              ? 'Includes the active page when you send. Click to attach it now.'
+              ? 'Sent with each message. Click to attach it now.'
               : 'Attach current page'}
           </Tooltip.Content>
         </Tooltip.Root>

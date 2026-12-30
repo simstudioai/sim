@@ -495,7 +495,7 @@ try {
 
   await check('Capture stays local until the trusted hosted frame is ready', async () => {
     await capture()
-    await panel.getByRole('status').filter({ hasText: 'Attaching the page…' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: 'Attaching page…' }).waitFor()
     assert((await snapshots()).length === 0, 'Capture crossed before readiness')
     await panel.evaluate(
       (sessionId) =>
@@ -793,7 +793,7 @@ try {
       document.body.dataset.ignoreCaptures = 'true'
     })
     await capture()
-    await panel.getByRole('status').filter({ hasText: 'Attaching the page…' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: 'Attaching page…' }).waitFor()
     const queuedIntent = await pendingIntent()
     await worker.evaluate(async (intent) => {
       await chrome.storage.session.set({ [`captureIntent:${intent.windowId}:queued`]: intent })
@@ -1480,7 +1480,7 @@ try {
         )
         const dialog = panel.getByRole('dialog', { name: 'Page access' })
         const toggle = dialog.getByRole('switch', {
-          name: 'Name Meet speakers in Sim meeting notes',
+          name: 'Show Meet speaker names in meeting notes',
         })
         await expect(toggle).toBeEnabled()
         await expect(toggle).toHaveAttribute('aria-checked', String(!on))

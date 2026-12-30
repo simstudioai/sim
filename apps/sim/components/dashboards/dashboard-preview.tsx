@@ -98,9 +98,7 @@ export function DashboardPreview({
     )
   if (readOnly)
     return (
-      <p className='p-6 text-sm text-[var(--text-muted)]'>
-        Open this dashboard in its workspace to see live data
-      </p>
+      <p className='p-6 text-sm text-[var(--text-muted)]'>Open in its workspace to see live data</p>
     )
   return (
     <div className='@container/dashboard min-h-0 flex-1 overflow-auto'>

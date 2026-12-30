@@ -34,11 +34,11 @@ export function SetNewPasswordForm({
     const errors: string[] = []
 
     if (password.length < 8) {
-      errors.push('Password must be at least 8 characters long')
+      errors.push('Password must be at least 8 characters')
     }
 
     if (password.length > 100) {
-      errors.push('Password must not exceed 100 characters')
+      errors.push('Password must be 100 characters or fewer')
     }
 
     if (!/[A-Z]/.test(password)) {

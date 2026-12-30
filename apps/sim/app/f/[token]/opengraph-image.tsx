@@ -19,7 +19,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   if (!resolved || resolved.protected) {
     return createCoverOgImage({
       title: 'Protected file',
-      subtitle: 'Authentication is required to view this file',
+      subtitle: 'Sign in to view this file',
     })
   }
 

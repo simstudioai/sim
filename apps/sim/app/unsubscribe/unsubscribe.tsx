@@ -85,10 +85,7 @@ function UnsubscribeContent() {
   return (
     <InviteLayout>
       <div className='au:space-y-1'>
-        <AuthHeader
-          title='Email preferences'
-          description="Choose which emails you'd like to stop receiving."
-        />
+        <AuthHeader title='Email preferences' description='Choose which emails to stop.' />
         <p className='au:break-all au:text-[var(--auth-secondary)] au:text-control'>
           {data?.email}
         </p>

@@ -87,7 +87,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   [TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE]:
     'Your organization requires two-factor authentication',
   INVALID_PASSWORD: 'Incorrect password',
-  SESSION_NOT_FRESH: 'For your security, sign out and sign back in, then try again',
+  SESSION_NOT_FRESH: 'Sign out and back in, then try again',
 }
 
 /** A two-factor request Better Auth answered with an error, or with nothing at all. */

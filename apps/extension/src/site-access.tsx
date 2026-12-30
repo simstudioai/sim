@@ -97,7 +97,7 @@ function MeetSpeakersSwitch() {
   return (
     <div className='flex flex-col gap-1'>
       <div className='flex items-center justify-between gap-3'>
-        <Label htmlFor='meet-speakers'>Name Meet speakers in Sim meeting notes</Label>
+        <Label htmlFor='meet-speakers'>Show Meet speaker names in meeting notes</Label>
         <Switch
           id='meet-speakers'
           checked={on === true}

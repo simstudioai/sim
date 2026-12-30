@@ -62,7 +62,7 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
       description={
         status === 'error'
           ? errorMessage
-          : `The Sim desktop app on this computer will be signed in as ${email}.`
+          : `This signs in the Sim desktop app on this computer as ${email}.`
       }
     >
       {

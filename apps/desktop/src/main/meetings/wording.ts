@@ -9,10 +9,10 @@ import type { PillCommand, PillMessage, PillView } from '@/shared/meeting-pill'
 /** What people are told before a recording; change it here only. */
 export const CONSENT = {
   title: 'Record this meeting',
-  reminder: 'Sim transcribes this meeting. Let everyone in the meeting know before you continue.',
+  reminder: 'Sim transcribes this meeting. Let everyone know before you continue.',
   /** Where the organization has the notice posted in the call's chat, and it could not be. */
   notPosted:
-    "Sim couldn't post the notice in the call chat. Let everyone in the meeting know before you continue.",
+    "Sim couldn't post the notice in the call chat. Let everyone know before you continue.",
   organization: (name: string) => `The transcript is kept in ${name}.`,
   /** `keepsAudio`: its audio is kept until it has been transcribed again, so it is not said. */
   notice: (keepsAudio: boolean) =>
@@ -25,7 +25,7 @@ export const CONSENT = {
 export const SPEAKER_NAMES = {
   title: 'Name the speakers',
   message:
-    'Sim can read who is talking in Zoom, and who the other person is in a Google Meet or Teams call of two, and use their names in the transcript.',
+    'Sim can show speaker names in the transcript for Zoom calls, and for two-person Google Meet and Teams calls.',
   /** Added while macOS has yet to let Sim read other apps. */
   macOSAsks: 'macOS asks you to allow this.',
   allow: 'Allow',
@@ -81,7 +81,7 @@ export function offerView(offer: MeetingOffer): PillView {
     return {
       kind: 'offer',
       message: {
-        text: "Looks like you're in a call. Record?",
+        text: 'Record this call?',
         actions: [record, notNow, { command: 'mute-app', label: `Don't ask for ${offer.app}` }],
       },
     }

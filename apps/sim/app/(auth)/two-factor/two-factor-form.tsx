@@ -68,7 +68,7 @@ const TRUST_DEVICE_ID = 'two-factor-trust-device'
 /** The expired screen's title already says to sign in again, so its reasons stop short of that. */
 const EXPIRED_REASONS: Record<string, string> = {
   INVALID_TWO_FACTOR_COOKIE: 'Your sign-in expired or was already completed.',
-  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes were entered.',
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes.',
 }
 const NO_CHALLENGE_MESSAGE = EXPIRED_REASONS.INVALID_TWO_FACTOR_COOKIE
 

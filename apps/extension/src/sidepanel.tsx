@@ -27,7 +27,7 @@ import '@/shell.css'
 
 const PAGE_ATTACHMENT_EXPIRED_MESSAGE = 'The page attachment expired. Attach it again.'
 const BLOCKED_SELECTION =
-  'Select readable text again, attach the page explicitly, or turn off Reference current page.'
+  'Select readable text, attach the page, or turn off Reference current page.'
 const KEYBOARD_FOCUS_HINT = navigator.platform.startsWith('Mac')
   ? 'Click the message field, or press ⌘⌥↑ to move focus.'
   : 'Click the message field, or press F6 to move focus.'
@@ -143,14 +143,14 @@ function SidePanel({ origin }: SidePanelProps) {
     }
     busyRef.current = true
     const generation = ++captureGenerationRef.current
-    setStatus('Reading the page…')
+    setStatus('Reading page…')
     try {
       const snapshot = await captureActivePage(kind, expected)
       if (generation !== captureGenerationRef.current) return
       focusRequested.current = expected?.focusComposer === true
       unreadableSelection.current = null
       pendingRef.current = snapshot
-      setStatus('Attaching the page…')
+      setStatus('Attaching page…')
       deliver()
     } catch (error) {
       if (generation !== captureGenerationRef.current) return

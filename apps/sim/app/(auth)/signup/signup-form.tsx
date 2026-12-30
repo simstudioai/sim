@@ -44,7 +44,7 @@ import { usePostHog } from '@/hooks/use-posthog'
 const logger = createLogger('SignupForm')
 
 const PASSWORD_VALIDATIONS = {
-  minLength: { regex: /.{8,}/, message: 'Password must be at least 8 characters long.' },
+  minLength: { regex: /.{8,}/, message: 'Password must be at least 8 characters.' },
   uppercase: {
     regex: /(?=.*?[A-Z])/,
     message: 'Password must include at least one uppercase letter.',
@@ -323,11 +323,11 @@ export default function SignupForm({
               setEmailError('Enter a valid email address.')
             } else if (code?.includes('PASSWORD_TOO_SHORT')) {
               errorCode = 'password_too_short'
-              setPasswordErrors(['Password must be at least 8 characters long.'])
+              setPasswordErrors(['Password must be at least 8 characters.'])
               setShowValidationError(true)
             } else if (code?.includes('PASSWORD_TOO_LONG')) {
               errorCode = 'password_too_long'
-              setPasswordErrors(['Password must be less than 128 characters long.'])
+              setPasswordErrors(['Password must be under 128 characters.'])
               setShowValidationError(true)
             } else if (code === 'MISSING_RESPONSE' || code === 'VERIFICATION_FAILED') {
               errorCode = 'captcha_rejected'
