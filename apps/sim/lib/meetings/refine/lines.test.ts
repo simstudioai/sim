@@ -5,6 +5,7 @@ import {
   type HeardLine,
   inSpokenOrder,
   isClearlyWorse,
+  joinPieces,
   labelVoices,
   toMeetingTime,
   withinCapture,
@@ -60,7 +61,9 @@ describe('buildLines', () => {
 
   it('gives the owner’s own track no voices', () => {
     const lines = buildLines([word('one', 0, 0.3, 'x'), word('two', 0.4, 0.7, 'y')], 'me', [])
-    expect(lines).toEqual([{ track: 'me', text: 'one two', startMs: 0, endMs: 700, voice: null }])
+    expect(lines).toEqual([
+      { track: 'me', text: 'one two', startMs: 0, endMs: 700, voice: null, spaced: true },
+    ])
   })
 
   it('puts a space only where the provider heard one', () => {
@@ -101,6 +104,68 @@ describe('isClearlyWorse', () => {
   })
 })
 
+describe('joinPieces', () => {
+  const piece = (text: string, startMs: number, endMs: number, voice: string | null = null) =>
+    ({ track: 'me', text, startMs, endMs, voice, spaced: true }) satisfies HeardLine
+  const texts = (lines: HeardLine[]) => lines.map(({ text }) => text)
+
+  it('keeps a sentence said slowly on one line', () => {
+    const lines = joinPieces(
+      [
+        piece('What I want to see', 0, 1_300),
+        piece('is', 2_900, 3_300),
+        piece('when other companies', 5_100, 6_600),
+        piece('start to sue.', 7_700, 9_900),
+      ],
+      []
+    )
+    expect(lines).toEqual([
+      piece('What I want to see is when other companies start to sue.', 0, 9_900),
+    ])
+  })
+
+  it('ends a line at a sentence that ends before a pause, or at a long pause', () => {
+    const lines = joinPieces(
+      [
+        piece('Done.', 0, 500),
+        piece('Next', 1_500, 2_000),
+        piece('thing', 4_600, 5_000),
+        piece('Right.', 5_200, 5_600),
+        piece('then', 5_900, 6_200),
+      ],
+      []
+    )
+    expect(texts(lines)).toEqual(['Done.', 'Next', 'thing Right. then'])
+  })
+
+  it('ends a line where the other track starts speaking, or another voice does', () => {
+    const lines = joinPieces(
+      [piece('one', 0, 500), piece('two', 1_000, 1_500), piece('three', 1_600, 2_000, 'b')],
+      [700]
+    )
+    expect(texts(lines)).toEqual(['one', 'two', 'three'])
+    expect(texts(joinPieces([piece('one', 0, 500), piece('two', 1_000, 1_500)], [500]))).toEqual([
+      'one',
+      'two',
+    ])
+  })
+
+  it('starts a new line once one has run for half a minute', () => {
+    const pieces = Array.from({ length: 40 }, (_, index) =>
+      piece('word', index * 1_000, index * 1_000 + 400)
+    )
+    expect(joinPieces(pieces, []).map(({ startMs }) => startMs)).toEqual([0, 31_000])
+  })
+
+  it('joins words of a language written without spaces without adding any', () => {
+    const lines = joinPieces(
+      [piece('今日は', 0, 500), { ...piece('晴れ', 900, 1_200), spaced: false }],
+      []
+    )
+    expect(texts(lines)).toEqual(['今日は晴れ'])
+  })
+})
+
 describe('withinCapture', () => {
   it('leaves out, and counts, words placed before or after the capture', () => {
     const line = (startMs: number, endMs: number, text: string): HeardLine => ({
@@ -109,6 +174,7 @@ describe('withinCapture', () => {
       startMs,
       endMs,
       voice: null,
+      spaced: true,
     })
     const { kept, outsideWords } = withinCapture(
       [
@@ -130,6 +196,7 @@ describe('labelVoices', () => {
     startMs,
     endMs,
     voice,
+    spaced: true,
   })
   const live = (speakerLabel: string, startMs: number, endMs: number) => ({
     speakerLabel,

@@ -407,6 +407,25 @@ describe('speaker names', () => {
     ])
   })
 
+  it('never names a voice after the owner, nor two voices alike', async () => {
+    const id = await recorded()
+    await infer(id, [
+      { label: 'Speaker 1', name: 'Dana' },
+      { label: 'Speaker 2', name: 'Sam' },
+    ])
+    await infer(id, [{ label: 'Speaker 1', name: 'PERSON' }])
+    expect(await namesOf(id)).toEqual([null, 'Sam'])
+    // A label no line holds any more, as when the recorder merged two, takes no name from another.
+    await infer(id, [{ label: 'Speaker 9', name: 'Sam' }])
+    expect(await namesOf(id)).toEqual([null, 'Sam'])
+
+    await infer(id, [{ label: 'Speaker 1', name: 'Sam (2)' }])
+    expect(await namesOf(id)).toEqual([null, null])
+    expect((await read(id)).speakers).toEqual([
+      { label: 'Speaker 9', name: 'Sam', source: 'inferred' },
+    ])
+  })
+
   it('lets only the owner name a voice the transcript holds', async () => {
     const id = await recorded()
     await share(id)

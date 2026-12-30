@@ -1,8 +1,9 @@
-import { meeting, meetingSegment, meetingSpeaker, meetingSpeakerTurn, user } from '@sim/db/schema'
+import { meetingSegment, meetingSpeaker, meetingSpeakerTurn } from '@sim/db/schema'
 import { and, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { MEETING_SPEAKER_TURNS_MAX } from '@/lib/meetings/constants'
+import { ownerNameOf } from '@/lib/meetings/speakers'
 import { nameVoices, type SpeakerTurn } from '@/lib/meetings/voice-names'
 
 /**
@@ -68,12 +69,7 @@ export async function assignAppNames(tx: DbTransaction, meetingId: string): Prom
     track === 'others' && label !== null ? [{ label, startMs, endMs }] : []
   )
   const me = lines.filter(({ track }) => track === 'me')
-  const [owner] = await tx
-    .select({ name: user.name })
-    .from(meeting)
-    .innerJoin(user, eq(user.id, meeting.ownerUserId))
-    .where(eq(meeting.id, meetingId))
-  const names = nameVoices({ others, me, turns, ownerName: owner?.name ?? null })
+  const names = nameVoices({ others, me, turns, ownerName: await ownerNameOf(tx, meetingId) })
 
   const named = [...names].flatMap(([label, name]) => (name === null ? [] : [{ label, name }]))
   const doubted = [...names].flatMap(([label, name]) => (name === null ? [label] : []))

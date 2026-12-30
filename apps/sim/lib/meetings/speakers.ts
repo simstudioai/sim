@@ -1,11 +1,12 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSpeaker } from '@sim/db/schema'
-import { and, asc, eq, exists, isNull, sql } from 'drizzle-orm'
+import { meeting, meetingSegment, meetingSpeaker, user } from '@sim/db/schema'
+import { and, asc, eq, exists, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { speakerNameColumn } from '@/lib/meetings/lines'
+import { comparable } from '@/lib/meetings/voice-names'
 
 export interface SpeakerName {
   label: string
@@ -17,26 +18,106 @@ export interface NamedSpeaker extends SpeakerName {
   source: 'inferred' | 'owner'
 }
 
+/** The " (2)" speech-to-text adds to a name it gave a second voice. */
+const REPEAT_MARK = /\s*\(\d+\)$/
+
+/** The name of the person who recorded the meeting. */
+export async function ownerNameOf(tx: DbTransaction, meetingId: string): Promise<string | null> {
+  const [owner] = await tx
+    .select({ name: user.name })
+    .from(meeting)
+    .innerJoin(user, eq(user.id, meeting.ownerUserId))
+    .where(eq(meeting.id, meetingId))
+  return owner?.name ?? null
+}
+
 /**
  * Keeps what speech-to-text last inferred each voice is called; the owner's name, and the one the
- * meeting app showed, stay in front.
+ * meeting app showed, stay in front. People call the owner by name, so speech-to-text often gives
+ * that name to whoever they speak with: a name the owner goes by never names another voice. A name
+ * given to two voices heard in one capture names neither, as speech-to-text could not tell which
+ * it is; a resumed capture's new label for someone heard before may share their name.
  */
 export async function storeInferredNames(
   tx: DbTransaction,
   meetingId: string,
   names: SpeakerName[]
 ): Promise<void> {
-  const latest = new Map(names.map(({ label, name }) => [label, name]))
-  if (latest.size === 0) return
+  if (names.length === 0) return
+  const owner = await ownerNameOf(tx, meetingId)
+  const ownersNames = new Set(
+    owner ? [owner, ...owner.split(/\s+/)].map(comparable).filter(Boolean) : []
+  )
+  const named = new Map<string, string>()
+  const unnamed = new Set<string>()
+  for (const { label, name } of names) {
+    const bare = name.replace(REPEAT_MARK, '').trim()
+    if (bare && !ownersNames.has(comparable(bare))) {
+      named.set(label, bare)
+      unnamed.delete(label)
+    } else {
+      named.delete(label)
+      unnamed.add(label)
+    }
+  }
   const now = new Date()
+  const ofMeeting = eq(meetingSpeaker.meetingId, meetingId)
+  if (named.size > 0) {
+    await tx
+      .insert(meetingSpeaker)
+      .values([...named].map(([label, name]) => ({ meetingId, label, inferredName: name })))
+      .onConflictDoUpdate({
+        target: [meetingSpeaker.meetingId, meetingSpeaker.label],
+        set: { inferredName: sql`excluded.inferred_name`, updatedAt: now },
+        setWhere: sql`${meetingSpeaker.inferredName} IS DISTINCT FROM excluded.inferred_name`,
+      })
+    const held = await tx
+      .selectDistinct({
+        label: meetingSpeaker.label,
+        name: meetingSpeaker.inferredName,
+        capture: meetingSegment.capture,
+      })
+      .from(meetingSpeaker)
+      .innerJoin(
+        meetingSegment,
+        and(
+          eq(meetingSegment.meetingId, meetingSpeaker.meetingId),
+          eq(meetingSegment.track, 'others'),
+          eq(meetingSegment.speakerLabel, meetingSpeaker.label)
+        )
+      )
+      .where(and(ofMeeting, isNotNull(meetingSpeaker.inferredName)))
+    const labelsByName = new Map<string, Set<string>>()
+    for (const { label, name, capture } of held) {
+      if (name === null) continue
+      const key = `${capture}:${comparable(name)}`
+      const labels = labelsByName.get(key) ?? new Set<string>()
+      labels.add(label)
+      labelsByName.set(key, labels)
+    }
+    for (const labels of labelsByName.values()) {
+      if (labels.size > 1) for (const label of labels) unnamed.add(label)
+    }
+  }
+  if (unnamed.size === 0) return
+  const cleared = and(
+    ofMeeting,
+    inArray(meetingSpeaker.label, [...unnamed]),
+    isNotNull(meetingSpeaker.inferredName)
+  )
+  await tx.update(meetingSpeaker).set({ inferredName: null, updatedAt: now }).where(cleared)
+  // A voice with no other name has nothing left to be called.
   await tx
-    .insert(meetingSpeaker)
-    .values([...latest].map(([label, name]) => ({ meetingId, label, inferredName: name })))
-    .onConflictDoUpdate({
-      target: [meetingSpeaker.meetingId, meetingSpeaker.label],
-      set: { inferredName: sql`excluded.inferred_name`, updatedAt: now },
-      setWhere: sql`${meetingSpeaker.inferredName} IS DISTINCT FROM excluded.inferred_name`,
-    })
+    .delete(meetingSpeaker)
+    .where(
+      and(
+        ofMeeting,
+        inArray(meetingSpeaker.label, [...unnamed]),
+        isNull(meetingSpeaker.inferredName),
+        isNull(meetingSpeaker.appName),
+        isNull(meetingSpeaker.ownerName)
+      )
+    )
 }
 
 /**

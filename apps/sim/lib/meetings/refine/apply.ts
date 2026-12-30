@@ -25,6 +25,7 @@ import {
   type HeardLine,
   inSpokenOrder,
   isClearlyWorse,
+  joinPieces,
   labelVoices,
 } from '@/lib/meetings/refine/lines'
 import { queueBatchUsage } from '@/lib/meetings/refine/usage'
@@ -195,8 +196,14 @@ async function replaceCaptureLines(
       lines.push(...liveSpeech(track).map(unnumbered))
       continue
     }
+    const other = track === 'me' ? 'others' : 'me'
+    const otherLines = used.find((each) => each.track === other)?.lines ?? liveSpeech(other)
+    const joined = joinPieces(
+      heard.lines,
+      otherLines.map(({ startMs }) => startMs)
+    )
     lines.push(
-      ...heard.lines.map(({ text, startMs, endMs, voice }) => ({
+      ...joined.map(({ text, startMs, endMs, voice }) => ({
         kind: 'speech' as const,
         track,
         speakerLabel: track === 'others' && voice !== null ? (labels.get(voice) ?? null) : null,
