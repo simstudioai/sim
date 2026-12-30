@@ -367,3 +367,64 @@ export function searchPeople(searchIndex: PeopleSearchIndex, query: string): num
   })
   return ranked.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, index]) => index)
 }
+
+/** A direction an arrow key steps through the chart. */
+export type PeopleChartStep = 'up' | 'down' | 'left' | 'right'
+
+/**
+ * Who a step from `node` lands on, by where people are drawn, or -1 for no one. Up and down move
+ * through the rows of a list, and past its first row up to the manager; from a lead whose team
+ * spreads out, up goes to their manager and down to the report drawn nearest below. Left and right
+ * move, wrapping, between the teams and the list drawn side by side under the same manager, landing
+ * on each one's top row.
+ */
+export function stepPeopleChart(
+  tree: PeopleTree,
+  layout: PeopleChartLayout,
+  node: number,
+  step: PeopleChartStep
+): number {
+  const { parent, size } = tree
+  const { x, y, listed } = layout
+  const drawn = (person: number) => !Number.isNaN(x[person])
+  const byRow = (a: number, b: number) => y[a] - y[b]
+
+  // The first row of the list `node` is drawn in: a list hangs whole under its first row, and the
+  // reports who lead no one stack as one list beside their manager's teams.
+  let head = node
+  while (listed[head] && parent[head] !== -1 && listed[parent[head]]) head = parent[head]
+  const siblings = Array.from(parent[head] === -1 ? tree.tops : reportsOf(tree, parent[head]))
+
+  if (step === 'up' || step === 'down') {
+    let rows = [node]
+    if (listed[node] && size[head] > 1) {
+      rows = []
+      for (const stack = [head]; stack.length;) {
+        const person = stack.pop() ?? head
+        rows.push(person)
+        stack.push(...reportsOf(tree, person))
+      }
+    } else if (listed[node]) {
+      rows = siblings.filter((person) => listed[person] && size[person] === 1)
+    }
+    rows.sort(byRow)
+    const at = rows.indexOf(node)
+    if (step === 'up') return at > 0 ? rows[at - 1] : parent[node]
+    if (at < rows.length - 1) return rows[at + 1]
+    if (listed[node]) return -1
+    const fromNode = (person: number) => Math.abs(x[person] - x[node])
+    const below = Array.from(reportsOf(tree, node))
+      .filter(drawn)
+      .sort((a, b) => fromNode(a) - fromNode(b) || byRow(a, b))
+    return below[0] ?? -1
+  }
+
+  // One person per column side by side, the top row of each.
+  const columns = siblings
+    .filter(drawn)
+    .sort((a, b) => x[a] - x[b] || byRow(a, b))
+    .filter((person, slot, all) => slot === 0 || x[person] !== x[all[slot - 1]])
+  if (columns.length < 2) return -1
+  const at = columns.findIndex((person) => x[person] === x[head])
+  return columns[(at + (step === 'right' ? 1 : columns.length - 1)) % columns.length]
+}

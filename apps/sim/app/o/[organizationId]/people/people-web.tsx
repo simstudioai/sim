@@ -19,11 +19,21 @@ import {
   layoutPeopleChart,
   type PeopleChartGeometry,
   type PeopleChartLayout,
+  type PeopleChartStep,
   type PeopleTree,
   reportsOf,
+  stepPeopleChart,
 } from '@/app/o/[organizationId]/people/people-tree'
 
 type GraphPerson = PeopleGraph['people'][number]
+
+/** The step each arrow key takes through the chart. */
+const ARROW_STEPS = new Map<string, PeopleChartStep>([
+  ['ArrowUp', 'up'],
+  ['ArrowDown', 'down'],
+  ['ArrowLeft', 'left'],
+  ['ArrowRight', 'right'],
+])
 
 /** What a folded team's lead shows under their name. */
 const headcount = (hidden: number) => `${formatCount(hidden)} people`
@@ -992,8 +1002,8 @@ const PersonNode = memo(function PersonNode({
  * The organization as one top-down chart you pan and zoom: reporting lines and, zoomed out, people
  * as dots, drawn on a canvas; zoomed in, the people in view as avatars and names you can choose.
  * Only what is in view is drawn, and the camera moves outside React, so a chart of thousands pans
- * at the display's rate. Arrow keys walk the chart: up to a manager, down to a first report, and
- * sideways through a team; Enter picks.
+ * at the display's rate. Arrow keys walk the chart as drawn: up and down a list's rows or between a
+ * manager and the report below, sideways between the teams side by side; Enter picks.
  */
 export function PeopleWeb({
   people,
@@ -1079,17 +1089,10 @@ export function PeopleWeb({
 
   const walk = useCallback(
     (key: string, index: number): boolean => {
-      const lead = tree.parent[index]
-      let target = -1
-      if (key === 'ArrowUp') target = lead
-      else if (key === 'ArrowDown') target = reportsOf(tree, index)[0] ?? -1
-      else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-        const team = lead === -1 ? Array.from(tree.tops) : Array.from(reportsOf(tree, lead))
-        const at = team.indexOf(index)
-        target = team[(at + (key === 'ArrowRight' ? 1 : team.length - 1)) % team.length]
-      } else return false
-      if (target >= 0 && target !== index && Number.isFinite(layout.x[target]))
-        view.current?.walkTo(target)
+      const step = ARROW_STEPS.get(key)
+      if (!step) return false
+      const target = stepPeopleChart(tree, layout, index, step)
+      if (target >= 0) view.current?.walkTo(target)
       return true
     },
     [tree, layout]
