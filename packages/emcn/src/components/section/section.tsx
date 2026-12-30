@@ -186,7 +186,7 @@ export function Section({
         className={cn(
           'flex items-center gap-0.5',
           size === 'sm'
-            ? 'h-[18px] pl-2 text-caption leading-4.5 text-[var(--text-muted)]'
+            ? 'h-4.5 pl-2 text-caption leading-4.5 text-[var(--text-muted)]'
             : 'h-7 px-2 text-sm text-[var(--text-muted)]'
         )}
       >

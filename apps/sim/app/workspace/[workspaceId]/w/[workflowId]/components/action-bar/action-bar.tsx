@@ -143,7 +143,7 @@ function RunningActionIcon() {
         aria-hidden='true'
         className='col-start-1 row-start-1 opacity-0 transition-opacity duration-100 group-hover/run:opacity-100 group-focus-visible/run:opacity-100 motion-reduce:transition-none'
       >
-        <Square className='size-[11px] fill-current' strokeWidth={0} />
+        <Square className='size-2.75 fill-current' strokeWidth={0} />
       </span>
     </span>
   )
@@ -432,7 +432,7 @@ export const ActionBar = memo(
                         <RunningActionIcon />
                       ) : (
                         <Square
-                          className='size-[11px] fill-current'
+                          className='size-2.75 fill-current'
                           aria-hidden='true'
                           strokeWidth={0}
                         />

@@ -80,7 +80,7 @@ export const AddRowButton = React.memo(function AddRowButton({
 }: AddRowButtonProps) {
   const Icon = blockedReason ? Lock : Plus
   return (
-    <div className='px-0.5 py-[5px]'>
+    <div className='px-0.5 py-1.25'>
       <Chip
         size='sm'
         leftIcon={Icon}

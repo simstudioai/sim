@@ -215,7 +215,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     if (zoomable) {
       return (
         <ZoomablePreview
-          className={zoomClassName ?? 'my-4 h-[420px] rounded-lg'}
+          className={zoomClassName ?? 'my-4 h-105 rounded-lg'}
           initialScale='fit'
           resetKey={cacheKey}
         >
@@ -240,5 +240,5 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   if (zoomable) {
     return <PreviewLoadingFrame className='h-full' />
   }
-  return <div className={className ?? 'my-4 min-h-[96px] overflow-auto rounded-lg'} />
+  return <div className={className ?? 'my-4 min-h-24 overflow-auto rounded-lg'} />
 })

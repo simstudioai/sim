@@ -56,13 +56,13 @@ function DocumentList({ documents, totalCount }: DocumentListProps) {
 
   return (
     <div className='rounded-lg border border-[var(--border)]'>
-      <div className='max-h-[160px] overflow-y-auto'>
+      <div className='max-h-40 overflow-y-auto'>
         {documents.slice(0, displayLimit).map((doc) => {
           const DocumentIcon = getDocumentIcon('', doc.name)
           return (
             <div key={doc.id} className='flex items-center gap-2 border-b p-2 last:border-b-0'>
               <DocumentIcon className='size-4 shrink-0 text-[var(--text-muted)]' />
-              <span className='max-w-[120px] min-w-0 truncate text-caption text-[var(--text-primary)]'>
+              <span className='max-w-30 min-w-0 truncate text-caption text-[var(--text-primary)]'>
                 {doc.name}
               </span>
               {doc.tagValue && (

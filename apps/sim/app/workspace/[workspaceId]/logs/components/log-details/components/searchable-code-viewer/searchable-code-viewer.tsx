@@ -78,7 +78,7 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
           onMatchCountChange={handleMatchCountChange}
         />
         {!isSearchActive && (
-          <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
+          <div className='absolute top-1.75 right-1.5 z-10 flex gap-1'>
             <CopyButton value={code} variant='default' />
             <Button
               type='button'

@@ -132,7 +132,7 @@ const ChipTimePicker = React.forwardRef<HTMLInputElement, ChipTimePickerProps>(
         autoComplete='off'
         spellCheck={false}
         displayValue={displayValue === undefined ? undefined : editing ? null : displayValue}
-        className={cn(fullWidth ? 'w-full' : 'w-[88px]', className)}
+        className={cn(fullWidth ? 'w-full' : 'w-22', className)}
       />
     )
   }

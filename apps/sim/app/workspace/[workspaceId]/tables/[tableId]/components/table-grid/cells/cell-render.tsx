@@ -357,7 +357,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
         <div
           data-boolean-cell-toggle
           className={cn(
-            'flex min-h-[20px] w-full items-center justify-center',
+            'flex min-h-5 w-full items-center justify-center',
             isEditing && 'invisible'
           )}
         >

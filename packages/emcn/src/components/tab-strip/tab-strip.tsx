@@ -360,7 +360,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         closeable && (variant === 'floating' ? 'pr-7.5' : 'pr-8'),
         closeable &&
           (variant === 'floating' || (tab.attention && !tab.active)) &&
-          '[@media(any-pointer:coarse)]:pr-[62px] [@media(hover:none)]:pr-[62px]',
+          '[@media(any-pointer:coarse)]:pr-15.5 [@media(hover:none)]:pr-15.5',
         TAB_SHAPE[variant],
         tab.selected && !tab.active && TAB_SELECTED[variant],
         tab.active && 'relative z-10',
@@ -409,7 +409,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       className={cn(
         'group relative select-none',
         rowActionsGroupClass,
-        tab.pinned ? 'w-[34px] max-w-[34px] min-w-[34px] flex-none' : TAB_WIDTH[variant],
+        tab.pinned ? 'w-8.5 max-w-8.5 min-w-8.5 flex-none' : TAB_WIDTH[variant],
         variant === 'floating' &&
           closeable &&
           '[@media(any-pointer:coarse)]:min-w-36 [@media(hover:none)]:min-w-36',

@@ -53,7 +53,7 @@ const tagInputVariants = cva(
     variants: {
       variant: {
         default: 'max-h-32 items-center rounded-lg py-1.5',
-        block: 'max-h-48 min-h-[112px] content-start items-start rounded-lg py-2',
+        block: 'max-h-48 min-h-28 content-start items-start rounded-lg py-2',
       },
     },
     defaultVariants: {

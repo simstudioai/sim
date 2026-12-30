@@ -10,7 +10,7 @@ interface ResourceFilterPanelProps {
 
 /** The filter content frame shared by resource lists and document chunks. */
 export function ResourceFilterPanel({ children }: ResourceFilterPanelProps) {
-  return <div className='flex w-[240px] flex-col gap-3 p-3'>{children}</div>
+  return <div className='flex w-60 flex-col gap-3 p-3'>{children}</div>
 }
 
 interface ResourceFilterSectionProps {

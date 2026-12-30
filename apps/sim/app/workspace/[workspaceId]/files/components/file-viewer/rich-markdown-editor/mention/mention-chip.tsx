@@ -24,7 +24,7 @@ import { simLinkPath } from './sim-link'
  * in rich-markdown-editor.css.
  */
 const CHIP_CLASS =
-  'mention-chip mx-px inline-flex items-center gap-1 align-middle leading-[1.5] [&>svg]:size-[12px] [&>svg]:shrink-0'
+  'mention-chip mx-px inline-flex items-center gap-1 align-middle leading-[1.5] [&>svg]:size-3 [&>svg]:shrink-0'
 
 /**
  * Live chip: an entity icon + label matching the chat input's mention rendering. Where the host opted

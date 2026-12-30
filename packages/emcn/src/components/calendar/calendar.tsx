@@ -352,7 +352,7 @@ function WeekdayRow() {
       {WEEKDAYS.map((weekday) => (
         <div
           key={weekday}
-          className='flex h-[28px] items-center justify-center text-caption text-[var(--text-muted)]'
+          className='flex h-7 items-center justify-center text-caption text-[var(--text-muted)]'
         >
           {weekday}
         </div>
@@ -411,7 +411,7 @@ function SingleCalendarView({
   }
 
   return (
-    <div className={cn('flex w-[256px] flex-col p-2', className)}>
+    <div className={cn('flex w-64 flex-col p-2', className)}>
       <CalendarHeader
         month={view.month}
         year={view.year}
@@ -422,14 +422,14 @@ function SingleCalendarView({
 
       <div className='grid grid-cols-7'>
         {cells.map((day, index) => {
-          if (day === null) return <div key={`empty-${index}`} className='h-[34px]' />
+          if (day === null) return <div key={`empty-${index}`} className='h-8.5' />
 
           const cellDate = new Date(view.year, view.month, day)
           const isSelected = selected ? isSameDay(cellDate, selected) : false
           const isToday = isSameDay(cellDate, today)
 
           return (
-            <div key={day} className='flex h-[34px] items-center justify-center'>
+            <div key={day} className='flex h-8.5 items-center justify-center'>
               <CalendarDayCell selected={isSelected} today={isToday} onClick={() => selectDay(day)}>
                 {day}
               </CalendarDayCell>
@@ -523,7 +523,7 @@ function RangeCalendarView({
   }
 
   return (
-    <div className={cn('flex w-[256px] flex-col p-2', className)}>
+    <div className={cn('flex w-64 flex-col p-2', className)}>
       <CalendarHeader
         month={view.month}
         year={view.year}
@@ -534,7 +534,7 @@ function RangeCalendarView({
 
       <div className='grid grid-cols-7'>
         {cells.map((day, index) => {
-          if (day === null) return <div key={`empty-${index}`} className='h-[34px]' />
+          if (day === null) return <div key={`empty-${index}`} className='h-8.5' />
 
           const cellDate = new Date(view.year, view.month, day)
           const isStart = rangeStart ? isSameDay(cellDate, rangeStart) : false
@@ -547,11 +547,11 @@ function RangeCalendarView({
             <div
               key={day}
               className={cn(
-                'relative flex h-[34px] items-center justify-center',
+                'relative flex h-8.5 items-center justify-center',
                 hasBand &&
-                  'before:absolute before:inset-y-[2px] before:right-0 before:left-0 before:bg-[var(--surface-active)]',
-                hasBand && isStart && 'before:left-[3px] before:rounded-l-lg',
-                hasBand && isEnd && 'before:right-[3px] before:rounded-r-lg'
+                  'before:absolute before:inset-y-0.5 before:right-0 before:left-0 before:bg-[var(--surface-active)]',
+                hasBand && isStart && 'before:left-0.75 before:rounded-l-lg',
+                hasBand && isEnd && 'before:right-0.75 before:rounded-r-lg'
               )}
             >
               <CalendarDayCell

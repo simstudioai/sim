@@ -288,7 +288,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
         />
       )}
       {isRenaming ? (
-        <div className='flex size-full min-w-0 items-center px-2 py-[7px]'>
+        <div className='flex size-full min-w-0 items-center px-2 py-1.75'>
           <ColumnTypeIcon
             type={column.type}
             isWorkflowColumn={!!column.workflowGroupId && ownGroup?.type !== 'enrichment'}
@@ -309,7 +309,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
           />
         </div>
       ) : readOnly ? (
-        <div className='flex size-full min-w-0 items-center px-2 py-[7px]'>
+        <div className='flex size-full min-w-0 items-center px-2 py-1.75'>
           <ColumnTypeIcon
             type={column.type}
             isWorkflowColumn={!!column.workflowGroupId && ownGroup?.type !== 'enrichment'}
@@ -326,7 +326,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
           <button
             type='button'
             className={cn(
-              'flex min-w-0 flex-1 cursor-pointer items-center px-2 py-[7px]',
+              'flex min-w-0 flex-1 cursor-pointer items-center px-2 py-1.75',
               focusRingClass
             )}
             onClick={handleHeaderClick}
@@ -386,7 +386,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
         </div>
       )}
       <div
-        className='absolute top-0 -right-[3px] z-1 hidden h-full w-[6px] cursor-col-resize md:block'
+        className='absolute top-0 -right-0.75 z-1 hidden h-full w-1.5 cursor-col-resize md:block'
         draggable={false}
         onDragStart={(e) => e.stopPropagation()}
         onPointerDown={handleResizePointerDown}

@@ -241,7 +241,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         ref={scrollContainerRef}
         className='relative flex min-h-0 flex-1 scroll-pt-6 items-start overflow-auto bg-[var(--surface-1)] p-6'
       >
-        <div ref={stageRef} className='mx-auto w-full max-w-[960px]' />
+        <div ref={stageRef} className='mx-auto w-full max-w-240' />
       </div>
     </div>
   )

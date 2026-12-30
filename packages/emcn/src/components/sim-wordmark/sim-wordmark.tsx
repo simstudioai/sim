@@ -6,7 +6,7 @@ const WORDMARK_FILLS = {
 } as const
 
 const WORDMARK_SIZES = {
-  nav: { width: 37, height: 18, className: '-translate-y-[1.5px] h-[18px] w-auto' },
+  nav: { width: 37, height: 18, className: '-translate-y-[1.5px] h-4.5 w-auto' },
   loading: { width: 67, height: 32, className: 'h-8 w-auto' },
 } as const
 

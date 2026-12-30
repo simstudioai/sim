@@ -91,7 +91,7 @@ export function ChartTooltipRow({ color, label, value }: ChartTooltipRowProps) {
     <div className='flex items-center gap-2'>
       <span
         aria-hidden='true'
-        className='inline-block size-[6px] rounded-xs'
+        className='inline-block size-1.5 rounded-xs'
         style={{ backgroundColor: color }}
       />
       {label && <span className='text-[var(--text-secondary)]'>{label}</span>}

@@ -319,7 +319,7 @@ export function CustomToolCodeField({
             </PopoverAnchor>
             <PopoverContent
               maxHeight={240}
-              className='min-w-[280px]'
+              className='min-w-70'
               side='bottom'
               align='start'
               collisionPadding={6}

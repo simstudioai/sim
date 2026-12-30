@@ -161,7 +161,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                 {index > 0 && <ChipModalSeparator />}
                 <section aria-label={`Invitation to ${invitationLabel(inv)}`} className='space-y-4'>
                   <div className='flex flex-wrap items-center gap-3 px-2'>
-                    <div className='min-w-0 flex-1 basis-[240px]'>
+                    <div className='min-w-0 flex-1 basis-60'>
                       <ActivityRow
                         readOnly
                         flush

@@ -607,7 +607,7 @@ function MediaPlayer({
             ref={mediaRef}
             src={src}
             controls
-            className='w-full max-w-[480px]'
+            className='w-full max-w-120'
             onLoadedMetadata={onLoadedMetadata}
             onError={onError}
           />

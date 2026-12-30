@@ -468,11 +468,11 @@ ModalOverlay.displayName = 'ModalOverlay'
  * 440 / 560 / 760px dialogs, plus 800px and the 1200px dashboard width.
  */
 const MODAL_SIZES = {
-  sm: 'w-[90vw] max-w-[440px]',
-  md: 'w-[90vw] max-w-[560px]',
-  lg: 'w-[90vw] max-w-[760px]',
-  xl: 'w-[90vw] max-w-[800px]',
-  full: 'w-[95vw] max-w-[1200px]',
+  sm: 'w-[90vw] max-w-110',
+  md: 'w-[90vw] max-w-140',
+  lg: 'w-[90vw] max-w-190',
+  xl: 'w-[90vw] max-w-200',
+  full: 'w-[95vw] max-w-300',
 } as const
 
 export type ModalSize = keyof typeof MODAL_SIZES

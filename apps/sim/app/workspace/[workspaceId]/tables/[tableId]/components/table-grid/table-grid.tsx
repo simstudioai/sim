@@ -4768,7 +4768,7 @@ export function TableGrid({
                   <>
                     {hasWorkflowGroup && (
                       <tr>
-                        <th className='sticky left-0 z-12 border-b border-[var(--border)] bg-[var(--bg)] px-1 py-[5px]' />
+                        <th className='sticky left-0 z-12 border-b border-[var(--border)] bg-[var(--bg)] px-1 py-1.25' />
                         {headerGroups.map((g) => {
                           const firstCol = displayColumns[g.startColIndex]
                           if (!firstCol) {
@@ -4874,7 +4874,7 @@ export function TableGrid({
                               key={`meta-${g.startColIndex}`}
                               data-column-drag-target={firstCol.key}
                               className={cn(
-                                'border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]',
+                                'border-b border-[var(--border)] bg-[var(--bg)] px-2 py-1.25',
                                 stickyLeft !== undefined && 'z-11',
                                 isLastFrz && '[box-shadow:2px_0_0_0_var(--border)]'
                               )}
@@ -4887,7 +4887,7 @@ export function TableGrid({
                           )
                         })}
                         {userPermissions.hasEditRole && (
-                          <th className='border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]' />
+                          <th className='border-b border-[var(--border)] bg-[var(--bg)] px-2 py-1.25' />
                         )}
                       </tr>
                     )}
@@ -5100,7 +5100,7 @@ export function TableGrid({
             )}
             {resizingColumn && (
               <div
-                className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[1.5px] bg-[var(--selection)]'
+                className='pointer-events-none absolute top-0 z-20 h-full w-0.5 -translate-x-[1.5px] bg-[var(--selection)]'
                 style={{ left: resizeIndicatorLeft }}
               />
             )}
@@ -5114,7 +5114,7 @@ export function TableGrid({
                   style={{ left: dropColumnBounds.left, width: dropColumnBounds.width }}
                 />
                 <div
-                  className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[1px] bg-[var(--selection)]'
+                  className='pointer-events-none absolute top-0 z-20 h-full w-0.5 -translate-x-[1px] bg-[var(--selection)]'
                   style={{ left: dropColumnBounds.lineLeft }}
                 />
               </>

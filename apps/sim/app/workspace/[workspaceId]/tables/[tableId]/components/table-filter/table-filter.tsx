@@ -323,7 +323,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
   return (
     <div className='flex items-center gap-1.5'>
       {isFirst ? (
-        <span className='w-[42px] shrink-0 text-right text-caption text-[var(--text-muted)]'>
+        <span className='w-10.5 shrink-0 text-right text-caption text-[var(--text-muted)]'>
           Where
         </span>
       ) : (
@@ -331,7 +331,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
           type='button'
           onClick={() => onToggleLogical(rule.id)}
           className={cn(
-            'w-[42px] shrink-0 rounded-md py-0.5 text-right text-caption text-[var(--text-muted)] uppercase transition-colors hover-hover:bg-[var(--surface-hover)]',
+            'w-10.5 shrink-0 rounded-md py-0.5 text-right text-caption text-[var(--text-muted)] uppercase transition-colors hover-hover:bg-[var(--surface-hover)]',
             focusRingClass
           )}
         >
@@ -346,7 +346,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
         placeholder='Column'
         align='start'
         matchTriggerWidth={false}
-        className='min-w-[100px]'
+        className='min-w-25'
       />
 
       <ChipDropdown
@@ -356,7 +356,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
         placeholder='Operator'
         align='start'
         matchTriggerWidth={false}
-        className='min-w-[90px]'
+        className='min-w-22.5'
       />
 
       {VALUELESS_OPS.has(rule.operator) ? (
@@ -369,7 +369,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
           placeholder='Value'
           align='start'
           matchTriggerWidth={false}
-          className='min-w-[100px] flex-1'
+          className='min-w-25 flex-1'
         />
       ) : autoApply ? (
         <FilterValueInput
