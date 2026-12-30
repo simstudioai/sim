@@ -84,12 +84,15 @@
  *   `…Title`, `…Description` or `…Error`), each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`,
  *   `…_TEXT`, `…_HINTS`, `…_NOTICES`, `…_TITLES`, `…_DESCRIPTIONS`, singular too), the fallback of
  *   `getUserFacingErrorMessage`/`getErrorMessage`, a `set…Error(…)` argument, and the own text of
- *   `ChipModalError`, `EmptyLine`, `EmptyState`, `FieldError` and `LoadingStatus`. An ellipsis and
- *   `e.g.`/`i.e.`/`etc.`/`Inc.`/`vs.` are not periods, and in a segmented body (a `text` value, or
- *   an array holding a string) a segment another segment follows is mid-body. Public pages (see
- *   `page-description-period`), the email templates and the web app manifest are not read; a
- *   page-shell description is `page-description-period`'s, so write it in place, not in a local.
- *   A tooltip's content and an `aria-label` are not read.
+ *   `ChipModalError`, `EmptyLine`, `EmptyState`, `FieldError` and `LoadingStatus`, and the JSX text
+ *   any other element ends with when its children are only text, expressions and inline elements
+ *   (`<p>{name} is taken. Rename yours.</p>`, `<li>Click <strong>Create</strong>.</li>`; not a
+ *   code element, a markdown or prose renderer, or text that ends in a path, URL, file name or
+ *   number). An ellipsis and `e.g.`/`i.e.`/`etc.`/`Inc.`/`vs.` are not periods, and in a segmented
+ *   body (a `text` value, or an array holding a string) a segment another segment follows is
+ *   mid-body. Public pages (see `page-description-period`), the email templates and the web app
+ *   manifest are not read; a page-shell description is `page-description-period`'s, so write it in
+ *   place, not in a local. A tooltip's `content` and an `aria-label` are not read.
  * - `copy-voice` (`sim-ui-copy.md` "Voice"): product copy, read where `copy-period` reads it (and
  *   in the same modules) plus JSX text and a toast's title, that joins two clauses with a semicolon
  *   (`word; word`, not a CSS declaration list) or a `, so` chain, or says `please`, `in order to`
@@ -1060,6 +1063,42 @@ const ONE_LINE_ELEMENTS = new Set([
   'LoadingStatus',
 ])
 
+/** Elements whose text is code or a key, not copy. */
+const CODE_ELEMENTS = new Set(['code', 'kbd', 'pre', 'samp'])
+
+/** Markdown and prose renderers, whose text is a document written in sentences. */
+const PROSE_ELEMENT = /Markdown|Streamdown|Prose/
+
+/** Inline elements that format a line's words without breaking it: `Select <strong>Create</strong>.` */
+const INLINE_ELEMENTS = new Set(['a', 'b', 'code', 'em', 'i', 'kbd', 'Link', 'strong'])
+
+/**
+ * The text an element's line of copy ends with: its last child is a `JSXText`, and every child is
+ * text, an expression or an inline element ({@link INLINE_ELEMENTS}):
+ * `<p>Delete {name}. It can't be undone.</p>`, `<li>Click <strong>Create</strong>.</li>`. An
+ * element holding a block (`<p>Read <span>this</span>.</p>`), a code element, a markdown or prose
+ * renderer, and text whose last word is a path, URL, file name or number (`/api/v1.`,
+ * `config.yaml.`, `sim.ai.`, `1.`) are not read.
+ */
+function jsxTextEnd(element: Node): string | undefined {
+  const name = jsxElementName(element) ?? ''
+  if (CODE_ELEMENTS.has(name) || PROSE_ELEMENT.test(name)) return undefined
+  const children = (element.children as Node[]).filter(
+    (child) => child.type !== 'JSXText' || (child.value as string).trim() !== ''
+  )
+  const last = children.at(-1)
+  if (last?.type !== 'JSXText') return undefined
+  const inline = (child: Node) =>
+    child.type === 'JSXText' ||
+    child.type === 'JSXExpressionContainer' ||
+    (child.type === 'JSXElement' && INLINE_ELEMENTS.has(jsxElementName(child) ?? ''))
+  if (!children.every(inline)) return undefined
+  const text = (last.value as string).trim().replace(/\s+/g, ' ')
+  const lastWord = text.split(/\s+/).at(-1) ?? ''
+  if (/[/\\]|\w\.\w|^\d+\.$/.test(lastWord)) return undefined
+  return text
+}
+
 /** A period that closes the text: not an ellipsis's last dot, nor an abbreviation's. */
 function endsInPeriod(text: string): boolean {
   const trimmed = text.trimEnd()
@@ -1186,9 +1225,9 @@ function calleeName(node: Node): string | undefined {
 
 /**
  * One-line copy that ends in a period, and an auth, public or error page description that does
- * not. Every UI module is read for the page shells; the one-line sinks (`oneLine`) only in UI
- * modules, hooks and stores outside the public pages, the email templates and the web app
- * metadata.
+ * not. Every UI module is read for the page shells; the one-line sinks (`oneLine`, JSX text
+ * included) only in UI modules, hooks and stores outside the public pages, the email templates
+ * and the web app metadata.
  */
 function findCopyPeriods(file: string, program: Node, oneLine: boolean): Violation[] {
   const violations: Violation[] = []
@@ -1248,7 +1287,13 @@ function findCopyPeriods(file: string, program: Node, oneLine: boolean): Violati
           }
         }
       }
-      if (oneLine && ONE_LINE_ELEMENTS.has(name)) flag(node, name, [ownText(node)])
+      if (!oneLine) return
+      if (ONE_LINE_ELEMENTS.has(name)) {
+        flag(node, name, [ownText(node)])
+        return
+      }
+      const text = jsxTextEnd(node)
+      if (text) flag(node, `<${name}> text`, [text])
       return
     }
     if (!oneLine) return

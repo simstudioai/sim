@@ -275,7 +275,7 @@ function StepCreate({ manifestJson, canCopy, isLoading }: StepCreateProps) {
             ))}
         </SubStep>
         <SubStep n={2}>
-          Select your workspace, review the configuration, then click <strong>Create</strong>.
+          Select your workspace, review the configuration, then click <strong>Create</strong>
         </SubStep>
       </SubStepList>
     </div>
@@ -293,12 +293,12 @@ function StepSecret({ value, onChange, disabled }: StepSecretProps) {
     <div className='space-y-4'>
       <SubStepList>
         <SubStep n={1}>
-          In your new Slack app, open <strong>Basic Information</strong>.
+          In your new Slack app, open <strong>Basic Information</strong>
         </SubStep>
         <SubStep n={2}>
-          Find <strong>Signing Secret</strong> and click <strong>Show</strong>, then copy it.
+          Find <strong>Signing Secret</strong> and click <strong>Show</strong>, then copy it
         </SubStep>
-        <SubStep n={3}>Paste it into the field below.</SubStep>
+        <SubStep n={3}>Paste it into the field below</SubStep>
       </SubStepList>
       <SecretField label='Signing secret' value={value} onChange={onChange} disabled={disabled} />
     </div>
@@ -317,12 +317,12 @@ function StepToken({ value, onChange, disabled }: StepTokenProps) {
       <SubStepList>
         <SubStep n={1}>
           In Slack, open <strong>OAuth &amp; Permissions</strong> →{' '}
-          <strong>Install to Workspace</strong> and authorize.
+          <strong>Install to Workspace</strong> and authorize
         </SubStep>
         <SubStep n={2}>
-          Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>).
+          Copy the <strong>Bot User OAuth Token</strong> (starts with <code>xoxb-</code>)
         </SubStep>
-        <SubStep n={3}>Paste it into the field below.</SubStep>
+        <SubStep n={3}>Paste it into the field below</SubStep>
       </SubStepList>
       <SecretField
         label='Bot token'
@@ -368,8 +368,7 @@ function StepDone({ hasSigningSecret, hasBotToken }: StepDoneProps) {
   return (
     <div className='space-y-4'>
       <p className='text-sm leading-body text-[var(--text-muted)]'>
-        Click Done, then deploy the workflow. In Slack, open App Manifest and verify the Request
-        URL.
+        Click Done, then deploy the workflow. In Slack, open App Manifest and verify the Request URL
       </p>
       <div className='flex flex-col gap-2'>
         <StatusRow label='Signing secret' ok={hasSigningSecret} />

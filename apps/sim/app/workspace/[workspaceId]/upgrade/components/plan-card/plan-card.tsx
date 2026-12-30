@@ -115,7 +115,7 @@ export function UpgradePlanCard({
             <div className='flex items-center gap-2'>
               <Credit className='size-4 shrink-0 text-[var(--text-icon)]' />
               <span className='text-sm text-[var(--text-primary)]'>{credits}</span>
-              <Info>1 workflow run = 1 credit. Inference usage consumes credits separately.</Info>
+              <Info>1 workflow run = 1 credit. Inference usage consumes credits separately</Info>
             </div>
             {refresh && (
               <div className='flex items-center gap-2'>

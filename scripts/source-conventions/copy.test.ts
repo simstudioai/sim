@@ -505,6 +505,40 @@ describe('copy-period', () => {
     expect(hits(COMPONENT, errors, 'copy-period')).toEqual([])
   })
 
+  it('reads the text a JSX element ends with, past expressions and inline elements', () => {
+    const source = [
+      'const a = <span>Move without these accounts.</span>',
+      'const b = <p>{name} is taken. Rename yours to use it.</p>',
+      'const c = <div>\n  Create this link in {organizationName}.\n</div>',
+      'const d = <li>Select your workspace, then click <strong>Create</strong>.</li>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-period')).toEqual([1, 2, 3, 6])
+  })
+
+  it('leaves JSX text alone when it is not a line of copy that ends in a period', () => {
+    const source = [
+      'const x1 = <span>Loading…</span>',
+      'const x2 = <p>Any text format, e.g.</p>',
+      'const x3 = <p>Tables, files, etc.</p>',
+      'const x4 = <code>bun install.</code>',
+      'const x5 = <p>{description}</p>',
+      'const x6 = <p>Read the <span>guide</span>.</p>',
+      'const x7 = <p>Add it to config.yaml.</p>',
+      'const x8 = <p>Open sim.ai/settings.</p>',
+      'const x9 = <span>1.</span>',
+      'const x10 = <ChatMarkdown>Two sentences. Written as prose.</ChatMarkdown>',
+      'const x11 = <p>Saved</p>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'copy-period')).toEqual([])
+    const jsx = 'const a = <span>Move without these accounts.</span>'
+    expect(hits('apps/sim/app/(auth)/login/login-form.tsx', jsx, 'copy-period')).toEqual([])
+    expect(hits('apps/sim/app/invite/[id]/invite.tsx', jsx, 'copy-period')).toEqual([])
+    const authUi = `import { AuthHeader } from '@sim/auth-ui'\n${jsx}`
+    expect(hits('apps/sim/ee/sso/components/sso-auth.tsx', authUi, 'copy-period')).toEqual([])
+    expect(hits('apps/sim/components/emails/welcome.tsx', jsx, 'copy-period')).toEqual([])
+    expect(hits('apps/sim/lib/x/y.tsx', jsx, 'copy-period')).toEqual([])
+  })
+
   it('reads hooks and stores, and skips public pages, auth-ui modules, emails and the manifest', () => {
     const copy = "setLocalError('Allow pop-ups to connect.')"
     expect(hits('apps/sim/hooks/use-connect.ts', copy, 'copy-period')).toHaveLength(1)

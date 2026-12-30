@@ -457,7 +457,7 @@ export function LogDetailsContent({
                   <div className='px-3 py-2'>
                     <p className='text-caption text-[var(--text-muted)]'>
                       Total includes a {formatCost(BASE_EXECUTION_CHARGE)} base charge plus model
-                      and tool usage.
+                      and tool usage
                     </p>
                   </div>
                 </div>

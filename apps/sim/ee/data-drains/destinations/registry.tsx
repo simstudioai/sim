@@ -322,7 +322,7 @@ const sentinelFormSpec: DestinationFormSpec<SentinelState> = {
       </SettingsField>
       <p className='text-caption text-[var(--text-muted)]'>
         Use an Azure public-cloud DCR with the Sim log schema. Test connection writes a test event
-        to the configured table.
+        to the configured table
       </p>
     </>
   ),

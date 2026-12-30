@@ -235,7 +235,7 @@ export function SlackSearchSetupWizard({
           <>
             <p className='px-2 text-sm text-[var(--text-muted)]'>
               Open Basic Information → App Credentials in the same Slack app. Copy these values,
-              then connect the app to Sim.
+              then connect the app to Sim
             </p>
             <ChipModalField
               type='input'
@@ -269,7 +269,7 @@ export function SlackSearchSetupWizard({
           <>
             <p className='px-2 text-sm text-[var(--text-muted)]'>
               Open OAuth &amp; Permissions in Slack, choose Install to Workspace (or Reinstall to
-              Workspace), and approve access. Then copy the Bot User OAuth Token below.
+              Workspace), and approve access. Then copy the Bot User OAuth Token below
             </p>
             <ChipModalField
               type='input'

@@ -62,7 +62,7 @@ export function CookiePreferences() {
         >
           Cookie Policy
         </a>{' '}
-        lists what each category covers.
+        lists what each category covers
       </p>
     </SettingsSection>
   )
