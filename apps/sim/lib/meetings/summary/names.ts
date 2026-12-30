@@ -339,12 +339,12 @@ export function verifyNames(
     )
     const runs = namesGoneBy(longest)
     return [...names.keys()].every((key) => runs.has(key) && labelsByName.get(key) === 1)
-      ? [{ label, name: spelled, runs }]
+      ? [{ label, name: spelled, key: longest, runs }]
       : []
   })
   // "Theo" for one voice and "Theo Marchetti" for another may be one person: neither is named.
-  return proven.flatMap(({ label, name, runs }) =>
-    proven.some((other) => other.label !== label && [...other.runs].some((run) => runs.has(run)))
+  return proven.flatMap(({ label, name, key, runs }) =>
+    proven.some((other) => other.label !== label && (runs.has(other.key) || other.runs.has(key)))
       ? []
       : [{ label, name }]
   )
