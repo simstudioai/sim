@@ -138,23 +138,29 @@ describe('joinPieces', () => {
     expect(texts(lines)).toEqual(['Done.', 'Next', 'thing Right. then'])
   })
 
-  it('ends a line where the other track starts speaking, or another voice does', () => {
+  it('ends a line where the other track speaks in the pause, or another voice does', () => {
     const lines = joinPieces(
       [piece('one', 0, 500), piece('two', 1_000, 1_500), piece('three', 1_600, 2_000, 'b')],
-      [700]
+      [{ startMs: 700, endMs: 900 }]
     )
     expect(texts(lines)).toEqual(['one', 'two', 'three'])
-    expect(texts(joinPieces([piece('one', 0, 500), piece('two', 1_000, 1_500)], [500]))).toEqual([
-      'one',
-      'two',
+    const underway = [{ startMs: 300, endMs: 800 }]
+    expect(texts(joinPieces([piece('one', 0, 500), piece('two', 1_000, 1_500)], underway))).toEqual(
+      ['one', 'two']
+    )
+    const before = [{ startMs: 0, endMs: 400 }]
+    expect(texts(joinPieces([piece('one', 0, 500), piece('two', 1_000, 1_500)], before))).toEqual([
+      'one two',
     ])
   })
 
-  it('starts a new line once one has run for half a minute', () => {
+  it('starts a new line rather than run past half a minute', () => {
     const pieces = Array.from({ length: 40 }, (_, index) =>
       piece('word', index * 1_000, index * 1_000 + 400)
     )
-    expect(joinPieces(pieces, []).map(({ startMs }) => startMs)).toEqual([0, 31_000])
+    expect(joinPieces(pieces, []).map(({ startMs }) => startMs)).toEqual([0, 30_000])
+    const long = [piece('one', 0, 500), piece('two', 1_000, 31_000)]
+    expect(texts(joinPieces(long, []))).toEqual(['one', 'two'])
   })
 
   it('joins words of a language written without spaces without adding any', () => {

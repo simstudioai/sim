@@ -49,19 +49,20 @@ export async function storeInferredNames(
     owner ? [owner, ...owner.split(/\s+/)].map(comparable).filter(Boolean) : []
   )
   const named = new Map<string, string>()
-  const unnamed = new Set<string>()
+  const rejected = new Set<string>()
   for (const { label, name } of names) {
     const bare = name.replace(REPEAT_MARK, '').trim()
     if (bare && !ownersNames.has(comparable(bare))) {
       named.set(label, bare)
-      unnamed.delete(label)
+      rejected.delete(label)
     } else {
       named.delete(label)
-      unnamed.add(label)
+      rejected.add(label)
     }
   }
   const now = new Date()
   const ofMeeting = eq(meetingSpeaker.meetingId, meetingId)
+  const unnamed = new Set(rejected)
   if (named.size > 0) {
     await tx
       .insert(meetingSpeaker)
@@ -89,7 +90,8 @@ export async function storeInferredNames(
       .where(and(ofMeeting, isNotNull(meetingSpeaker.inferredName)))
     const labelsByName = new Map<string, Set<string>>()
     for (const { label, name, capture } of held) {
-      if (name === null) continue
+      // A name this call takes away is no longer the voice's, so it shares nothing.
+      if (name === null || rejected.has(label)) continue
       const key = `${capture}:${comparable(name)}`
       const labels = labelsByName.get(key) ?? new Set<string>()
       labels.add(label)
@@ -100,24 +102,15 @@ export async function storeInferredNames(
     }
   }
   if (unnamed.size === 0) return
-  const cleared = and(
-    ofMeeting,
-    inArray(meetingSpeaker.label, [...unnamed]),
-    isNotNull(meetingSpeaker.inferredName)
-  )
-  await tx.update(meetingSpeaker).set({ inferredName: null, updatedAt: now }).where(cleared)
-  // A voice with no other name has nothing left to be called.
+  const ofUnnamed = and(ofMeeting, inArray(meetingSpeaker.label, [...unnamed]))
+  // A voice with no other name has nothing left to be called; a row must keep some name.
   await tx
     .delete(meetingSpeaker)
-    .where(
-      and(
-        ofMeeting,
-        inArray(meetingSpeaker.label, [...unnamed]),
-        isNull(meetingSpeaker.inferredName),
-        isNull(meetingSpeaker.appName),
-        isNull(meetingSpeaker.ownerName)
-      )
-    )
+    .where(and(ofUnnamed, isNull(meetingSpeaker.appName), isNull(meetingSpeaker.ownerName)))
+  await tx
+    .update(meetingSpeaker)
+    .set({ inferredName: null, updatedAt: now })
+    .where(and(ofUnnamed, isNotNull(meetingSpeaker.inferredName)))
 }
 
 /**

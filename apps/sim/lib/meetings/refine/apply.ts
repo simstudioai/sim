@@ -198,10 +198,7 @@ async function replaceCaptureLines(
     }
     const other = track === 'me' ? 'others' : 'me'
     const otherLines = used.find((each) => each.track === other)?.lines ?? liveSpeech(other)
-    const joined = joinPieces(
-      heard.lines,
-      otherLines.map(({ startMs }) => startMs)
-    )
+    const joined = joinPieces(heard.lines, otherLines)
     lines.push(
       ...joined.map(({ text, startMs, endMs, voice }) => ({
         kind: 'speech' as const,

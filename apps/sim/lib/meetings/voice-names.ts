@@ -296,12 +296,13 @@ function firstEndingAfter(spans: readonly Span[], atMs: number): number {
 
 /**
  * A name as two apps, accounts or voices might spell it alike, whatever its case or Latin accents.
- * Only Latin accents go: other scripts' marks, like Japanese voicing, tell names apart.
+ * Only accents on Latin letters go: other scripts' marks, like Japanese voicing or Cyrillic ё,
+ * tell names apart.
  */
 export function comparable(name: string): string {
   return name
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
     .normalize('NFKC')
     .trim()
     .replace(/\s+/g, ' ')

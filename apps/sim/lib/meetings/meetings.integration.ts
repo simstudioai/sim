@@ -424,6 +424,14 @@ describe('speaker names', () => {
     expect((await read(id)).speakers).toEqual([
       { label: 'Speaker 9', name: 'Sam', source: 'inferred' },
     ])
+
+    // A name taken from one voice in the same breath it goes to another is that voice's alone.
+    await infer(id, [{ label: 'Speaker 1', name: 'Kim' }])
+    await infer(id, [
+      { label: 'Speaker 1', name: 'person' },
+      { label: 'Speaker 2', name: 'Kim' },
+    ])
+    expect(await namesOf(id)).toEqual([null, 'Kim'])
   })
 
   it('lets only the owner name a voice the transcript holds', async () => {

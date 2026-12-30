@@ -37,7 +37,7 @@ const PIECE_PAUSE_MS = 500
 const LINE_PAUSE_MS = 2_500
 /** ...unless it ended a sentence and the pause lasted this long... */
 const SENTENCE_PAUSE_MS = 1_000
-/** ...or it began this long before. */
+/** ...or it would run longer than this. */
 const LINE_MAX_MS = 30_000
 const SENTENCE_END = /[.?!…。？！]["'’”)]*$/u
 /** A voice and a live label must share at least this much speech to be taken for each other... */
@@ -126,43 +126,50 @@ export function buildLines(
   return lines
 }
 
-/** Whether any of these sorted times falls in `[fromMs, toMs)`. */
-function anyWithin(sorted: readonly number[], fromMs: number, toMs: number): boolean {
-  let low = 0
-  let high = sorted.length
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (sorted[middle] < fromMs) low = middle + 1
-    else high = middle
-  }
-  return low < sorted.length && sorted[low] < toMs
-}
-
 /**
  * Joins a track's pieces of speech into lines as people say them: a line goes on across a pause
- * until it ends a sentence, the pause grows long, or someone on the other track starts to speak,
- * so a line stays one person's turn and the transcript still reads in the order it was said.
+ * until it ends a sentence, the pause grows long, the line would pass half a minute, or someone on
+ * the other track speaks during the pause, so a line stays one person's turn and the transcript
+ * still reads in the order it was said.
  */
 export function joinPieces(
   pieces: readonly HeardLine[],
-  otherTrackStarts: readonly number[]
+  otherTrack: readonly { startMs: number; endMs: number }[]
 ): HeardLine[] {
-  const starts = [...otherTrackStarts].sort((a, b) => a - b)
+  const others = [...otherTrack].sort((a, b) => a.startMs - b.startMs)
+  // The latest end of the other track's speech among those starting up to each one.
+  const reach: number[] = []
+  for (const { endMs } of others) reach.push(Math.max(reach.at(-1) ?? 0, endMs))
+  const othersSpeakBetween = (fromMs: number, toMs: number): boolean => {
+    let low = 0
+    let high = others.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (others[middle].startMs < toMs) low = middle + 1
+      else high = middle
+    }
+    return low > 0 && reach[low - 1] > fromMs
+  }
+
   const lines: HeardLine[] = []
   for (const piece of pieces) {
     const line = lines.at(-1)
-    const pause = line ? piece.startMs - line.endMs : 0
-    const text = line ? `${line.text}${piece.spaced ? ' ' : ''}${piece.text}` : piece.text
+    if (!line) {
+      lines.push(piece)
+      continue
+    }
+    const pause = piece.startMs - line.endMs
+    const text = `${line.text}${piece.spaced ? ' ' : ''}${piece.text}`
+    const endMs = Math.max(line.endMs, piece.endMs)
     if (
-      line &&
       line.voice === piece.voice &&
       pause < LINE_PAUSE_MS &&
       !(pause >= SENTENCE_PAUSE_MS && SENTENCE_END.test(line.text)) &&
-      piece.startMs - line.startMs <= LINE_MAX_MS &&
+      endMs - line.startMs <= LINE_MAX_MS &&
       text.length <= MEETING_SEGMENT_TEXT_MAX_LENGTH &&
-      !anyWithin(starts, line.endMs, piece.startMs)
+      !(pause > 0 && othersSpeakBetween(line.endMs, piece.startMs))
     ) {
-      lines[lines.length - 1] = { ...line, text, endMs: Math.max(line.endMs, piece.endMs) }
+      lines[lines.length - 1] = { ...line, text, endMs }
     } else {
       lines.push(piece)
     }
