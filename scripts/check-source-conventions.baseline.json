@@ -1161,7 +1161,6 @@
     "packages/workflow-persistence/src/save.ts": 1
   },
   "arbitrary-spacing": {
-    "apps/desktop/src/renderer/meeting-pill/index.tsx": 2,
     "apps/extension/src/site-access.tsx": 1,
     "apps/sim/app/(auth)/oauth/consent/consent-view.tsx": 1,
     "apps/sim/app/(auth)/two-factor/setup-details.tsx": 1,

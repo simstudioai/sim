@@ -47,7 +47,7 @@ interface OfferProps {
 function Offer({ api, message }: OfferProps) {
   return (
     <div className='flex flex-col gap-1.5'>
-      <span role='status' className='max-w-[320px] px-2 pt-1 text-[var(--text-primary)]'>
+      <span role='status' className='max-w-80 px-2 pt-1 text-[var(--text-primary)]'>
         {message.text}
       </span>
       <div className='flex gap-1'>
@@ -119,7 +119,7 @@ function Recording({ api, view }: RecordingProps) {
           role='status'
           className='flex items-center justify-between gap-2 px-2 pt-1 text-[var(--text-muted)]'
         >
-          <span className='max-w-[320px]'>{message.text}</span>
+          <span className='max-w-80'>{message.text}</span>
           {message.actions.length > 0 && (
             <div className='flex shrink-0 gap-1'>
               {message.actions.map(({ command, label }) => (
@@ -168,7 +168,7 @@ function Pill({ api, initialView }: PillProps) {
     <div
       ref={root}
       className={cn(
-        'w-max max-w-[420px] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
+        'w-max max-w-105 p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
         MENU_STYLES.surface,
         !cardDrawsShadow && 'shadow-none'
       )}
