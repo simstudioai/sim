@@ -14,10 +14,12 @@ interface PersonCardProps {
   organizationId: string
   /** The person picked, from the chart, so their name and title show before their details. */
   person: PeopleGraph['people'][number]
-  /** A link that picks someone in the chart. */
-  pickHref: (memberId: string) => string
+  /** Where a link to someone leads: their place in the chart, or their profile. */
+  personHref: (memberId: string) => string
   /** Picks someone in the chart in place, as a click on them there does. */
   onPick: (memberId: string) => void
+  /** Whether someone is in the chart, which is capped. */
+  inChart: (memberId: string) => boolean
   /** The person's full profile, where an admin edits them. */
   profileHref: (memberId: string) => string
   onClose: () => void
@@ -33,8 +35,9 @@ interface PersonCardProps {
 export function PersonCard({
   organizationId,
   person,
-  pickHref,
+  personHref,
   onPick,
+  inChart,
   profileHref,
   onClose,
   ref,
@@ -77,8 +80,8 @@ export function PersonCard({
         key={person.memberId}
         organizationId={organizationId}
         memberId={person.memberId}
-        pickHref={pickHref}
-        onPick={onPick}
+        personHref={personHref}
+        pickInPlace={(id) => (inChart(id) ? onPick : undefined)}
       />
     </aside>
   )
@@ -87,12 +90,14 @@ export function PersonCard({
 interface CardBodyProps {
   organizationId: string
   memberId: string
-  pickHref: (memberId: string) => string
-  onPick: (memberId: string) => void
+  /** Where a link to someone leads: their place in the chart, or their profile. */
+  personHref: (memberId: string) => string
+  /** Picks someone in place, for those the chart holds. */
+  pickInPlace: (memberId: string) => ((memberId: string) => void) | undefined
 }
 
 /** The card's details and reports, which scroll; keyed by person so each opens at its top. */
-function CardBody({ organizationId, memberId, pickHref, onPick }: CardBodyProps) {
+function CardBody({ organizationId, memberId, personHref, pickInPlace }: CardBodyProps) {
   const query = usePerson(organizationId, memberId)
   const data = readableData(query)
   return (
@@ -102,14 +107,18 @@ function CardBody({ organizationId, memberId, pickHref, onPick }: CardBodyProps)
         !query.error && <LoadingStatus>Loading person…</LoadingStatus>
       ) : (
         <>
-          <PersonDetails person={data.person} managerHref={pickHref} onPick={onPick} />
+          <PersonDetails
+            person={data.person}
+            managerHref={personHref}
+            onPick={data.person.manager ? pickInPlace(data.person.manager.memberId) : undefined}
+          />
           <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
             {data.reports.map((report) => (
               <PersonRow
                 key={report.memberId}
                 person={report}
-                href={pickHref(report.memberId)}
-                onPick={onPick}
+                href={personHref(report.memberId)}
+                onPick={pickInPlace(report.memberId)}
               />
             ))}
           </Section>
