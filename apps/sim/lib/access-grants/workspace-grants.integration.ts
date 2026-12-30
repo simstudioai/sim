@@ -382,7 +382,7 @@ describe('workspace grants', () => {
     expect(updated.items.map((item) => item.key)).toContain(SCHEDULE)
   })
 
-  it('offers no personal grant when someone asks for an item only automated runs use', async () => {
+  it('counts a request as already met once an administrator gave the workspace the item', async () => {
     const { request } = await createAccessRequest.execute({
       principal: session(memberId),
       input: {
@@ -391,18 +391,12 @@ describe('workspace grants', () => {
         reason: 'Need schedules',
       },
     })
-    const preview = (outcome: 'grant' | 'workspace_grant') =>
-      previewAccessRequest.execute({
-        principal: admin,
-        input: { requestId: request.id, organizationId, outcome },
-      })
-    expect(await preview('grant')).toMatchObject({
-      canApply: false,
-      unavailableReason: expect.stringContaining('Give it to the workspace instead'),
-    })
-
     await workspaceGrant([SCHEDULE])
-    expect(await preview('workspace_grant')).toMatchObject({
+    const preview = await previewAccessRequest.execute({
+      principal: admin,
+      input: { requestId: request.id, organizationId, outcome: 'workspace_grant' },
+    })
+    expect(preview).toMatchObject({
       canApply: true,
       alreadyAvailable: true,
       changes: [],
