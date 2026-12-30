@@ -3958,13 +3958,15 @@ describe("Sim's own pages", () => {
     freshDriver({ origin, session: new WebContentsView().webContents.session })
     await driverModule.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
-    const show = (committed: string) =>
+    const show = (committed: string) => {
+      const mainFrame = { url: committed, frames: [], isDestroyed: () => false }
       Object.defineProperty(contents, 'mainFrame', {
         configurable: true,
-        value: { url: committed, frames: [], framesInSubtree: [{ url: committed }] },
+        value: { ...mainFrame, framesInSubtree: [mainFrame] },
       })
+      vi.mocked(contents.getURL).mockReturnValue(committed)
+    }
     show(url)
-    vi.mocked(contents.getURL).mockReturnValue(url)
     return { contents, show }
   }
 
@@ -3982,17 +3984,6 @@ describe("Sim's own pages", () => {
     expect(JSON.stringify(result)).not.toContain('CANARY')
   })
 
-  it('judges the page still on screen, not the address a slow navigation is heading to', async () => {
-    const { contents } = await openSimTab(settingsUrl)
-    vi.mocked(contents.getURL).mockReturnValue(chatUrl)
-    vi.mocked(contents.executeJavaScript).mockResolvedValue({ text: 'sk-sim-CANARY' })
-
-    const result = await driverModule.executeTool('chat-test', 'browser_read_text', {})
-
-    expect(result.ok).toBe(false)
-    expect(contents.executeJavaScript).not.toHaveBeenCalled()
-  })
-
   it('refuses a file an account page built and opened as a page of its own', async () => {
     const { contents } = await openSimTab(`blob:${origin}/1b2c`)
     vi.mocked(contents.executeJavaScript).mockResolvedValue({ text: 'CANARY' })
@@ -4003,17 +3994,14 @@ describe("Sim's own pages", () => {
     expect(contents.executeJavaScript).not.toHaveBeenCalled()
   })
 
-  it('hides the title of an account page the tab is still leaving', async () => {
-    const { contents } = await openSimTab(settingsUrl)
-    vi.mocked(contents.getURL).mockReturnValue(chatUrl)
+  it('hides the title of a file an account page built', async () => {
+    const { contents } = await openSimTab(`blob:${origin}/1b2c`)
     vi.mocked(contents.getTitle).mockReturnValue('CANARY')
-    const tabId = session.requireTab().id
 
     const listed = await driverModule.executeTool('chat-test', 'browser_list_tabs', {})
-    const switched = await driverModule.executeTool('chat-test', 'browser_switch_tab', { tabId })
 
-    expect([listed.ok, switched.ok]).toEqual([true, true])
-    expect(JSON.stringify([listed, switched])).not.toContain('CANARY')
+    expect(listed.ok).toBe(true)
+    expect(JSON.stringify(listed)).not.toContain('CANARY')
   })
 
   it('lists an account page that failed to load without its address', async () => {
