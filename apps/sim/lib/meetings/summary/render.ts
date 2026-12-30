@@ -78,7 +78,14 @@ function renderNextSteps(
     const startMs = spoken.get(line)
     return startMs === undefined ? '' : ` [${formatElapsed(startMs)}](${input.url}?line=${line})`
   }
-  const bullets = steps.slice(0, MAX_NEXT_STEPS).flatMap(({ owner, task, line }) => {
+  // In the order they were said, as each shows when; those only in the notes come after.
+  const said = (line: number | null) =>
+    (line === null ? undefined : spoken.get(line)) ?? Number.POSITIVE_INFINITY
+  const ordered = steps
+    .map((step, index) => ({ step, index, atMs: said(step.line) }))
+    .sort((a, b) => a.atMs - b.atMs || a.index - b.index)
+    .map(({ step }) => step)
+  const bullets = ordered.slice(0, MAX_NEXT_STEPS).flatMap(({ owner, task, line }) => {
     const text = plain(task)
     const name = ownerName(owner)
     return text ? [listItem(`${name ? `${name}: ` : ''}${text}`) + source(line)] : []
