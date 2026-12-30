@@ -144,9 +144,11 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         'Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests.'
       ),
     outcome: resolveAccessRequestBodySchema.options[0].shape.outcome.describe(
-      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
+      'Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the people who asked the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `workspace_grant` gives them to everyone in the workspace and its automated runs, and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.'
     ),
+    appliesIn: resolveAccessRequestBodySchema.options[0].shape.appliesIn,
     endsAt: resolveAccessRequestBodySchema.options[0].shape.endsAt,
+    note: resolveAccessRequestBodySchema.options[0].shape.note,
   }),
   resolveAccessRequestBodySchema.options[1].extend({
     action: z
@@ -247,7 +249,7 @@ export const v2PreviewOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestDetailParamsSchema,
   query: previewAccessRequestQuerySchema.extend({
     outcome: previewAccessRequestQuerySchema.shape.outcome.describe(
-      'Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.'
+      'Only for a permission request: preview giving the people who asked a grant (`grant`), giving the workspace one (`workspace_grant`), or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `appliesIn`. Defaults to `policy`.'
     ),
   }),
   response: { mode: 'json', schema: v2DataResponse(v2AccessRequestPreviewSchema) },

@@ -133,3 +133,41 @@ export async function loadAccessRequestGroupImpact(
     ]),
   }
 }
+
+/** Everyone who can work in a workspace: its own people and the organization's owners and admins. */
+export async function loadWorkspaceImpact(
+  executor: DbOrTx,
+  workspaceId: string
+): Promise<AccessRequestImpact> {
+  const [scope] = await executor
+    .select({ name: workspace.name, organizationId: workspace.organizationId })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .limit(1)
+  const collaborators = executor
+    .select({ userId: permissions.userId })
+    .from(permissions)
+    .where(and(eq(permissions.entityType, 'workspace'), eq(permissions.entityId, workspaceId)))
+  const people = scope?.organizationId
+    ? collaborators
+        .union(
+          executor
+            .select({ userId: member.userId })
+            .from(member)
+            .where(
+              and(
+                eq(member.organizationId, scope.organizationId),
+                inArray(member.role, ['admin', 'owner'])
+              )
+            )
+        )
+        .as('workspace_people')
+    : collaborators.as('workspace_people')
+  const [counted] = await executor.select({ total: count() }).from(people)
+  return {
+    memberCount: Number(counted?.total ?? 0),
+    workspaceCount: 1,
+    workspaceNames: scope ? [scope.name] : [],
+    truncated: false,
+  }
+}

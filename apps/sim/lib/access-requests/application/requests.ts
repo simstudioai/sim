@@ -7,10 +7,11 @@ import {
 } from '@sim/db/schema'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
-import { and, eq, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, ne, type SQL } from 'drizzle-orm'
 import {
   type AccessRequestContext,
   loadAccessRequestMembership,
+  organizationMembershipId,
 } from '@/lib/access-requests/application/authorization'
 import {
   admitWorkspaceDelegation,
@@ -28,6 +29,7 @@ import { ACCESS_REQUEST_MAX_PENDING } from '@/lib/access-requests/constants'
 import {
   accessRequestFilingColumns,
   accessRequestScopeKey,
+  adoptWorkspaceOnlyRequests,
   beginAccessRequestFiling,
   decideAccessRequest,
   findLivePendingWorkspaceBudgetRequest,
@@ -41,6 +43,14 @@ import {
   loadStoredAccessRequest,
   presentAccessRequest,
 } from '@/lib/access-requests/repository'
+import {
+  type AccessRequestedFor,
+  effectiveRequestedFor,
+  everywhereScopeKey,
+  isWorkspaceOnlyTarget,
+  requestedForChoices,
+  workspaceEntryScopeKey,
+} from '@/lib/access-requests/requested-for'
 import { isAccessRequestEnabled, readAccessRequestSettings } from '@/lib/access-requests/settings'
 import {
   type AccessRequestScope,
@@ -51,6 +61,7 @@ import {
   WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/lib/access-requests/targets'
 import type {
+  AccessRequestChoice,
   AccessRequestDiscovery,
   AccessRequestPaging,
   AccessRequestParty,
@@ -78,6 +89,76 @@ function requireOrganization(organizationId: string | null): string {
 
 function memberLimitScopeKey(organizationId: string): string {
   return `organization:${organizationId}:member-limit`
+}
+
+/** The scope keys of the requests a person can hold in a scope, whomever they ask for. */
+function ownScopeKeys(scope: AccessRequestScope, organizationId: string): string[] {
+  return [
+    accessRequestScopeKey(scope),
+    memberLimitScopeKey(organizationId),
+    everywhereScopeKey(organizationId),
+    ...(scope.kind === 'workspace' ? [workspaceEntryScopeKey(scope.workspaceId)] : []),
+  ]
+}
+
+function ownRequestsIn(scope: AccessRequestScope, organizationId: string): SQL {
+  return inArray(permissionAccessRequest.scopeKey, ownScopeKeys(scope, organizationId))
+}
+
+/**
+ * Whether a person's open request for every workspace can still be decided: they are still in the
+ * organization, and in the workspace they filed it from, whose group its review reads.
+ */
+async function isEverywhereRequestCurrent(
+  executor: DbOrTx,
+  organizationId: string,
+  pending: { requesterId: string; workspaceId: string | null; membershipId: string }
+): Promise<boolean> {
+  if (!pending.workspaceId) return false
+  const membership = await loadAccessRequestMembership(
+    executor,
+    pending.requesterId,
+    { kind: 'workspace', workspaceId: pending.workspaceId },
+    organizationId
+  )
+  return Boolean(
+    membership?.organizationMemberId &&
+    organizationMembershipId(membership.organizationMemberId) === pending.membershipId
+  )
+}
+
+/** Everyone else's open requests for the workspace, oldest first. */
+async function loadOpenWorkspaceEntries(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string,
+  subjectUserId: string,
+  targetKey: string | undefined
+) {
+  return executor
+    .select({
+      targetKey: permissionAccessRequest.targetKey,
+      requestedFor: permissionAccessRequest.requestedFor,
+      createdAt: permissionAccessRequest.createdAt,
+      name: user.name,
+      email: user.email,
+    })
+    .from(permissionAccessRequest)
+    .innerJoin(user, eq(user.id, permissionAccessRequest.requesterId))
+    .where(
+      and(
+        eq(permissionAccessRequest.organizationId, organizationId),
+        eq(permissionAccessRequest.workspaceId, workspaceId),
+        ne(permissionAccessRequest.requesterId, subjectUserId),
+        inArray(permissionAccessRequest.scopeKey, [
+          workspaceEntryScopeKey(workspaceId),
+          accessRequestScopeKey({ kind: 'workspace', workspaceId }),
+        ]),
+        eq(permissionAccessRequest.status, 'pending'),
+        targetKey ? eq(permissionAccessRequest.targetKey, targetKey) : undefined
+      )
+    )
+    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
 }
 
 async function hasCurrentMemberLimitMembership(
@@ -122,7 +203,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
     const organizationId = context.organizationId
     if (!organizationId)
       return { enabled: false, organizationId, entries: [], total: 0, hasMore: false }
-    const [enabled, catalog, policy, pending] = await Promise.all([
+    const [enabled, catalog, policy, pending, openEntries] = await Promise.all([
       isAccessRequestEnabled(organizationId, executor),
       loadAccessRequestCatalog(
         {
@@ -134,7 +215,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       ),
       /** Only a budget is asked about: it reads no group policy, so none is loaded. */
       input.targetKind === 'workspace_usage_limit'
-        ? { entitled: false, group: null, grantItems: [], limit: null }
+        ? { entitled: false, group: null, configs: null, limit: null }
         : loadAccessRequestPolicy(executor, context, subjectUserId),
       executor
         .select({
@@ -143,21 +224,29 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
           membershipId: permissionAccessRequest.membershipId,
           groupId: permissionAccessRequest.groupId,
           workspaceId: permissionAccessRequest.workspaceId,
+          requesterId: permissionAccessRequest.requesterId,
+          requestedFor: permissionAccessRequest.requestedFor,
         })
         .from(permissionAccessRequest)
         .where(
           and(
             eq(permissionAccessRequest.organizationId, organizationId),
             eq(permissionAccessRequest.requesterId, subjectUserId),
-            or(
-              eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input)),
-              eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(organizationId))
-            ),
+            ownRequestsIn(input, organizationId),
             eq(permissionAccessRequest.status, 'pending'),
             input.targetKey ? eq(permissionAccessRequest.targetKey, input.targetKey) : undefined
           )
         )
         .limit(ACCESS_REQUEST_MAX_PENDING),
+      context.workspaceId && input.targetKind !== 'workspace_usage_limit'
+        ? loadOpenWorkspaceEntries(
+            executor,
+            organizationId,
+            context.workspaceId,
+            subjectUserId,
+            input.targetKey
+          )
+        : [],
     ])
     const search = input.search?.toLowerCase() ?? ''
     const targets = listAccessRequestTargets(catalog).filter((target) => {
@@ -175,17 +264,29 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
     const memberLimitMembershipMatches = pendingMemberLimit
       ? await hasCurrentMemberLimitMembership(executor, context, subjectUserId, pendingMemberLimit)
       : false
-    const pendingByTarget = new Map(
-      pending
-        .filter((row) =>
-          row.targetKey === 'usage_limit:member'
-            ? memberLimitMembershipMatches
+    const pendingFor = (targetKey: string, requestedFor: AccessRequestedFor) =>
+      `${requestedFor}:${targetKey}`
+    /** By item and whom it asks for, leaving out any its next filing would replace. */
+    const pendingByChoice = new Map<string, string>()
+    const everywhereCurrent = new Map<string | null, boolean>()
+    for (const row of pending) {
+      const current =
+        row.targetKey === 'usage_limit:member'
+          ? memberLimitMembershipMatches
+          : row.requestedFor === 'requester_everywhere'
+            ? (everywhereCurrent.get(row.workspaceId) ??
+              (await isEverywhereRequestCurrent(executor, organizationId, row)))
             : row.targetKey !== WORKSPACE_BUDGET_TARGET_KEY &&
               row.membershipId === context.membershipId &&
               row.groupId === (policy.group?.permissionGroupId ?? null)
-        )
-        .map((row) => [row.targetKey, row.id])
-    )
+      if (row.requestedFor === 'requester_everywhere')
+        everywhereCurrent.set(row.workspaceId, current)
+      if (current) pendingByChoice.set(pendingFor(row.targetKey, row.requestedFor), row.id)
+    }
+    const openEntryFor = (targetKey: string, workspaceOnly: boolean) =>
+      openEntries.find(
+        (row) => row.targetKey === targetKey && (workspaceOnly || row.requestedFor === 'workspace')
+      )
     /** A workspace shares one budget request among its admins, whoever filed it. */
     const pendingBudget =
       context.workspaceId && targets.some((target) => target.kind === 'workspace_usage_limit')
@@ -193,17 +294,56 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         : undefined
     const entries: AccessRequestDiscovery['entries'] = []
     for (const target of targets) {
-      const result = await evaluateAccessRequestTarget(
-        executor,
-        context,
-        subjectUserId,
-        input,
-        target,
-        catalog,
-        policy,
-        false
+      const targetKey = getAccessRequestTargetKey(target)
+      const workspaceOnly = isWorkspaceOnlyTarget(target, catalog)
+      const evaluate = (requestedFor: AccessRequestedFor) =>
+        evaluateAccessRequestTarget(
+          executor,
+          context,
+          subjectUserId,
+          input,
+          target,
+          catalog,
+          requestedFor,
+          policy,
+          false
+        )
+      const pendingChoice = (requestedFor: AccessRequestedFor) =>
+        pendingByChoice.get(pendingFor(targetKey, requestedFor)) ??
+        (workspaceOnly ? pendingByChoice.get(pendingFor(targetKey, 'requester')) : undefined) ??
+        null
+      const result = await evaluate(effectiveRequestedFor(undefined, target, catalog))
+      const choices: AccessRequestChoice[] = []
+      if (target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit')
+        for (const requestedFor of requestedForChoices(target, catalog, input.kind)) {
+          const { state, reason } = await evaluate(requestedFor)
+          const openEntry =
+            requestedFor === 'workspace' ? openEntryFor(targetKey, workspaceOnly) : undefined
+          choices.push({
+            requestedFor,
+            state,
+            reason:
+              requestedFor === 'workspace' &&
+              state === 'requestable' &&
+              !workspaceOnly &&
+              result.state === 'allowed'
+                ? 'You can use this, but automated runs here can’t.'
+                : reason,
+            pendingRequestId: pendingChoice(requestedFor),
+            openEntry: openEntry
+              ? {
+                  requestedBy: openEntry.name || openEntry.email,
+                  createdAt: openEntry.createdAt.toISOString(),
+                }
+              : null,
+          })
+        }
+      if (
+        input.state &&
+        result.state !== input.state &&
+        !(input.matchChoices && choices.some((choice) => choice.state === input.state))
       )
-      if (input.state && result.state !== input.state) continue
+        continue
       entries.push({
         target,
         label: describeAccessRequestTarget(target, catalog)!.label,
@@ -217,9 +357,13 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
               ),
             }
           : {
-              pendingRequestId: pendingByTarget.get(getAccessRequestTargetKey(target)) ?? null,
+              pendingRequestId:
+                pendingChoice('requester') ??
+                pendingChoice('workspace') ??
+                pendingChoice('requester_everywhere'),
               pendingRequestByAnother: false,
             }),
+        choices,
       })
     }
     if (input.sortOrder) {
@@ -294,6 +438,18 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     if (!target)
       throw new OrchestrationError('validation', 'This item is unavailable for access requests')
     const targetKey = getAccessRequestTargetKey(target)
+    const requestedFor = effectiveRequestedFor(input.requestedFor, target, catalog)
+    if (
+      (input.requestedFor && input.requestedFor !== requestedFor) ||
+      (requestedFor !== 'requester' &&
+        !requestedForChoices(target, catalog, 'workspace').includes(requestedFor))
+    )
+      throw new OrchestrationError(
+        'validation',
+        requestedFor === 'workspace' && input.requestedFor !== 'workspace'
+          ? 'Only automated runs use this item, so it can only be requested for the workspace'
+          : 'This item can only be requested for the person who needs it'
+      )
     const memberLimitMembership =
       target.kind === 'usage_limit'
         ? await loadAccessRequestMembership(
@@ -303,12 +459,20 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
             organizationId
           )
         : null
-    const requestMembershipId = memberLimitMembership?.membershipId ?? context.membershipId
+    const requestMembershipId =
+      memberLimitMembership?.membershipId ??
+      (requestedFor === 'requester_everywhere' && context.organizationMemberId
+        ? organizationMembershipId(context.organizationMemberId)
+        : context.membershipId)
     const requestWorkspaceId = memberLimitMembership ? null : context.workspaceId
     const scopeKey =
       target.kind === 'usage_limit'
         ? memberLimitScopeKey(organizationId)
-        : accessRequestScopeKey(input.scope)
+        : requestedFor === 'requester_everywhere'
+          ? everywhereScopeKey(organizationId)
+          : requestedFor === 'workspace' && context.workspaceId
+            ? workspaceEntryScopeKey(context.workspaceId)
+            : accessRequestScopeKey(input.scope)
     /** A budget request reads no group policy: a workspace's admins may ask whatever governs them. */
     const budgetWorkspaceId = target.kind === 'workspace_usage_limit' ? context.workspaceId : null
     const currentPolicy = budgetWorkspaceId
@@ -321,8 +485,15 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       input.scope,
       target,
       catalog,
+      requestedFor,
       currentPolicy
     )
+    const workspaceEntry =
+      requestedFor === 'workspace' && context.workspaceId
+        ? { organizationId, workspaceId: context.workspaceId, targetKey }
+        : null
+    if (workspaceEntry && isWorkspaceOnlyTarget(target, catalog))
+      await adoptWorkspaceOnlyRequests(executor, workspaceEntry)
     const pending = await findPendingAccessRequest(executor, {
       organizationId,
       requesterId: budgetWorkspaceId ? undefined : subjectUserId,
@@ -361,10 +532,15 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         : null
       pendingMembershipMatches = membership?.membershipId === pending.membershipId
     }
+    if (pending && requestedFor === 'requester_everywhere')
+      pendingMembershipMatches = await isEverywhereRequestCurrent(executor, organizationId, pending)
+    /** One filed from another workspace names that workspace's group, which this one cannot judge. */
+    const filedElsewhere =
+      requestedFor === 'requester_everywhere' && pending?.workspaceId !== context.workspaceId
     if (
       pending &&
       pendingMembershipMatches &&
-      pending.groupId === (policy.group?.permissionGroupId ?? null) &&
+      (filedElsewhere || pending.groupId === (policy.group?.permissionGroupId ?? null)) &&
       policy.state === 'requestable'
     )
       return { request: await presentAccessRequest(executor, pending), changed: false }
@@ -396,12 +572,17 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     const budgetWorkspace = budgetWorkspaceId
       ? await loadWorkspaceScope(executor, budgetWorkspaceId, organizationId)
       : null
+    const joins = Boolean(
+      workspaceEntry &&
+      (await findPendingAccessRequest(executor, { organizationId, scopeKey, targetKey }))
+    )
     const row = await insertAccessRequest(
       executor,
       {
         organizationId,
         requesterId: subjectUserId,
         workspaceId: requestWorkspaceId,
+        requestedFor,
         scopeKey,
         targetKey,
         target,
@@ -416,7 +597,8 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         ...accessRequestFilingColumns(filer),
         requestContext: input.context ?? null,
       },
-      forMember ? 'other' : 'self'
+      forMember ? 'other' : 'self',
+      joins
     )
     return { request: await presentAccessRequest(executor, row), changed: true, closedRequest }
   },
@@ -445,6 +627,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
             metadata: {
               target: result.request.target,
               requesterId: result.request.requester.id,
+              requestedFor: result.request.requestedFor,
               filedBy: result.request.filedBy,
               requestContext: result.request.context,
             },
@@ -473,15 +656,9 @@ export const listMyAccessRequests = defineAuthorizedAccessRequestUseCase({
         eq(permissionAccessRequest.requesterId, subjectUserId),
         input.requestId ? eq(permissionAccessRequest.id, input.requestId) : undefined,
         input.status ? eq(permissionAccessRequest.status, input.status) : undefined,
-        or(
-          eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input.scope)),
-          eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(context.organizationId))
-        )
+        ownRequestsIn(input.scope, context.organizationId)
       )!,
-      input.limit,
-      input.offset,
-      undefined,
-      input.paging
+      { limit: input.limit, offset: input.offset, paging: input.paging }
     )
   },
 })
@@ -529,8 +706,7 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       row.filedByUserId === callerUserId
     if (
       (row.requesterId !== callerUserId && !filedForAnother) ||
-      (row.scopeKey !== accessRequestScopeKey(input.scope) &&
-        row.scopeKey !== memberLimitScopeKey(row.organizationId))
+      !ownScopeKeys(input.scope, row.organizationId).includes(row.scopeKey)
     )
       throw new OrchestrationError('not_found', 'Access request not found')
     /**
@@ -621,10 +797,13 @@ export const listOrganizationAccessRequests = defineAuthorizedAccessRequestAdmin
         eq(permissionAccessRequest.organizationId, input.organizationId),
         input.status ? eq(permissionAccessRequest.status, input.status) : undefined
       )!,
-      input.limit,
-      input.offset,
-      input.search,
-      input.paging
+      {
+        limit: input.limit,
+        offset: input.offset,
+        search: input.search,
+        paging: input.paging,
+        entries: true,
+      }
     ),
 })
 

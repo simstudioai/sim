@@ -1,5 +1,5 @@
 {
-  "id": "b4b72e0d-0170-4ce6-bb03-b669096578e8",
+  "id": "a0c55c25-73fe-469d-9128-1a00f3e064eb",
   "prevId": "66140923-c3af-4e21-8a6c-c4db091f4786",
   "version": "7",
   "dialect": "postgresql",
@@ -50,6 +50,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "from_requests": {
+          "name": "from_requests",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "ends_at": {
           "name": "ends_at",

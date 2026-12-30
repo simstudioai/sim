@@ -1,11 +1,14 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { permissionGroup } from '@sim/db/schema'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import { ACCESS_GRANT_NAME_MAX_LENGTH, MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
+import type { ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import {
   type AccessGrantActor,
-  addPersonalAccessGrantItems,
+  addApprovedAccessGrantItems,
   findPersonalAccessGrant,
+  findRequestedWorkspaceGrant,
   insertAccessGrantMembers,
   insertAccessGrantRecord,
 } from '@/lib/access-grants/repository'
@@ -15,12 +18,16 @@ import {
 } from '@/lib/access-requests/application/kinds/policy-review'
 import {
   decisionFromPreview,
-  lockApproverAndRequester,
+  lockApproverAndRequesters,
 } from '@/lib/access-requests/application/kinds/shared'
 import type { AccessRequestKindResolver } from '@/lib/access-requests/application/kinds/types'
 import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
+import { adoptWorkspaceOnlyRequests } from '@/lib/access-requests/filing'
+import type { StoredAccessRequest } from '@/lib/access-requests/repository'
+import type { AccessRequestDecision } from '@/lib/access-requests/schemas'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 
 function grantActor(actor: AccessRequestActor): AccessGrantActor {
   return actor.kind === 'user'
@@ -28,25 +35,146 @@ function grantActor(actor: AccessRequestActor): AccessGrantActor {
     : { kind: 'organization_api_key', id: actor.keyId }
 }
 
+/** `label` as a grant name, made unique by the request that created the grant. */
+function grantName(label: string, requestId: string): string {
+  const suffix = ` (${requestId.slice(0, 8)})`
+  return truncateAtCodePoint(label, ACCESS_GRANT_NAME_MAX_LENGTH - suffix.length).concat(suffix)
+}
+
+interface GrantApplication {
+  executor: DbTransaction
+  row: StoredAccessRequest
+  actor: AccessGrantActor
+  items: readonly ExpandedAccessGrantItem[]
+  workspaceIds: string[]
+  endsAt: Date | null
+  reason: string
+  now: Date
+}
+
+/** Adds the items `reusable` lacks to it, or has `create` make a grant holding them all. */
+async function applyToGrant(
+  { executor, row, actor, items, now }: GrantApplication,
+  find: (fits: (heldKeys: readonly string[]) => boolean) => Promise<{
+    id: string
+    name: string
+    itemKeys: string[]
+  } | null>,
+  create: () => Promise<{ id: string; name: string }>
+): Promise<NonNullable<AccessRequestDecision['grant']>> {
+  const added = (heldKeys: readonly string[]) =>
+    items.filter((item) => !heldKeys.includes(item.key))
+  const reusable = await find(
+    (heldKeys) => heldKeys.length + added(heldKeys).length <= MAX_ACCESS_GRANT_ITEMS
+  )
+  if (!reusable)
+    return { ...(await create()), change: 'created', items: items.map((item) => item.key) }
+  const newItems = added(reusable.itemKeys)
+  await addApprovedAccessGrantItems(executor, row.organizationId, reusable.id, actor, newItems, now)
+  return {
+    id: reusable.id,
+    name: reusable.name,
+    change: 'items_added',
+    items: newItems.map((item) => item.key),
+  }
+}
+
+/** Gives one requester the items through their personal grant at the reviewed place. */
+function grantToPerson(application: GrantApplication, requester: { name: string }) {
+  const { executor, row, actor, items, workspaceIds, endsAt, reason, now } = application
+  return applyToGrant(
+    application,
+    (fits) =>
+      findPersonalAccessGrant(
+        executor,
+        row.organizationId,
+        row.requesterId,
+        workspaceIds[0] ?? null,
+        endsAt,
+        fits
+      ),
+    async () => {
+      const name = grantName(`Personal access for ${requester.name}`, row.id)
+      const id = await insertAccessGrantRecord(
+        executor,
+        row.organizationId,
+        actor,
+        {
+          audience: 'people',
+          personalUserId: row.requesterId,
+          name,
+          reason,
+          endsAt: null,
+          items: [...items],
+          workspaceIds,
+          directoryGroupId: null,
+        },
+        now
+      )
+      await insertAccessGrantMembers(
+        executor,
+        row.organizationId,
+        id,
+        actor,
+        [{ userId: row.requesterId, endsAt }],
+        now
+      )
+      return { id, name }
+    }
+  )
+}
+
+/** Gives the workspace the items through the grant its earlier approvals made. */
+function grantToWorkspace(application: GrantApplication, workspace: { id: string; name: string }) {
+  const { executor, row, actor, items, endsAt, reason, now } = application
+  return applyToGrant(
+    application,
+    (fits) => findRequestedWorkspaceGrant(executor, row.organizationId, workspace.id, endsAt, fits),
+    async () => {
+      const name = grantName(`Workspace access for ${workspace.name}`, row.id)
+      const id = await insertAccessGrantRecord(
+        executor,
+        row.organizationId,
+        actor,
+        {
+          audience: 'workspaces',
+          fromRequests: true,
+          name,
+          reason,
+          endsAt,
+          items: [...items],
+          workspaceIds: [workspace.id],
+          directoryGroupId: null,
+        },
+        now
+      )
+      return { id, name }
+    }
+  )
+}
+
 /**
  * A feature, integration, model, tool, connector or authentication request. Approval applies it
- * one of two ways, which the preview and its fingerprint already reflect:
+ * one of three ways, which the preview and its fingerprint already reflect:
  *
  * - `policy` lifts the restriction in the requester's governing permission group, for everyone
  *   that group governs.
- * - `grant` changes no group. It gives the requester the item and its prerequisites through their
- *   personal grant at the request's place (everywhere for a request made outside any workspace):
- *   one per requester, place and end date, created on their first approval there and reused after,
- *   so it names only them and never counts toward the organization's grant cap. `endsAt` ends their
- *   access.
+ * - `grant` changes no group. It gives each requester the item and its prerequisites through their
+ *   personal grant, in the request's workspace or everywhere: one per requester, place and end
+ *   date, created on their first approval there and reused after, so it names only them and never
+ *   counts toward the organization's grant cap.
+ * - `workspace_grant` gives them to the workspace, everyone working in it and its automated runs,
+ *   through one grant per workspace and end date that approvals create and reuse.
+ *
+ * `endsAt` ends the access either grant gives.
  */
 export const permissionKind: AccessRequestKindResolver = {
   label: 'permission',
-  applyFields: ['outcome', 'endsAt'],
+  applyFields: ['outcome', 'appliesIn', 'endsAt'],
   prepare: preparePolicyReview,
-  lock: lockApproverAndRequester,
+  lock: lockApproverAndRequesters,
   async review(args) {
-    const { preview, policy, grantPlan } = await loadPolicyReview(args)
+    const { preview, policy, grantPlan, requests, stale } = await loadPolicyReview(args)
     return {
       preview,
       async apply({ executor, row, decision, source, now }) {
@@ -55,6 +183,17 @@ export const permissionKind: AccessRequestKindResolver = {
             'conflict',
             'The governing permission group is no longer available'
           )
+        if (row.workspaceId && preview.request.requestedFor === 'workspace')
+          await adoptWorkspaceOnlyRequests(executor, {
+            organizationId: row.organizationId,
+            workspaceId: row.workspaceId,
+            targetKey: row.targetKey,
+          })
+        /** Every request of the entry: what `applied` says it got, and none for a stale one. */
+        const entry = (applied: (request: StoredAccessRequest) => AccessRequestDecision) => [
+          ...requests.map((request) => ({ requestId: request.id, decision: applied(request) })),
+          ...stale.map((request) => ({ requestId: request.id, decision: null })),
+        ]
         if (preview.resolutionKind !== 'permission' || preview.outcome === 'policy') {
           if (decision.endsAt)
             throw new OrchestrationError('validation', 'An end date applies only to a grant')
@@ -68,86 +207,52 @@ export const permissionKind: AccessRequestKindResolver = {
                   eq(permissionGroup.organizationId, row.organizationId)
                 )
               )
-          return { decision: decisionFromPreview(preview) }
+          return { entry: entry(() => decisionFromPreview(preview)) }
         }
         const endsAt = decision.endsAt ? new Date(decision.endsAt) : null
         if (endsAt && endsAt <= now)
           throw new OrchestrationError('validation', 'The end date must be in the future')
-        /** The requester can already use it there, so approving only fulfills the request. */
+        /** Everyone it would reach can already use it there, so approving only fulfills. */
         if (preview.alreadyAvailable)
-          return { decision: decisionFromPreview(preview, { grant: null }) }
-        const actor = grantActor(source.actor)
+          return { entry: entry(() => decisionFromPreview(preview, { grant: null })) }
         if (!grantPlan)
           throw new OrchestrationError('internal', 'The grant outcome was not reviewed')
-        const added = (heldKeys: readonly string[]) =>
-          grantPlan.items.filter((item) => !heldKeys.includes(item.key))
-        const personal = await findPersonalAccessGrant(
+        const application = {
           executor,
-          row.organizationId,
-          row.requesterId,
-          row.workspaceId,
+          actor: grantActor(source.actor),
+          items: grantPlan.items,
+          workspaceIds: grantPlan.places.workspaceIds,
           endsAt,
-          (heldKeys) => heldKeys.length + added(heldKeys).length <= MAX_ACCESS_GRANT_ITEMS
-        )
-        if (personal) {
-          const newItems = added(personal.itemKeys)
-          await addPersonalAccessGrantItems(
-            executor,
-            row.organizationId,
-            personal.id,
-            actor,
-            newItems,
-            now
-          )
-          return {
-            decision: decisionFromPreview(preview, {
-              grant: {
-                id: personal.id,
-                name: personal.name,
-                change: 'items_added',
-                items: newItems.map((item) => item.key),
-              },
-            }),
-          }
+          now,
         }
-        const requester = preview.request.requester
-        const suffix = ` (${row.id.slice(0, 8)})`
-        const name = `Personal access for ${requester.name || requester.email}`
-          .slice(0, ACCESS_GRANT_NAME_MAX_LENGTH - suffix.length)
-          .concat(suffix)
-        const grantId = await insertAccessGrantRecord(
-          executor,
-          row.organizationId,
-          actor,
-          {
-            audience: 'people',
-            personalUserId: row.requesterId,
-            name,
-            reason: preview.request.reason || 'Approved access request',
-            endsAt: null,
-            items: grantPlan.items,
-            workspaceIds: grantPlan.places.workspaceIds,
-            directoryGroupId: null,
-          },
-          now
-        )
-        await insertAccessGrantMembers(
-          executor,
-          row.organizationId,
-          grantId,
-          actor,
-          [{ userId: row.requesterId, endsAt }],
-          now
-        )
+        const reasonOf = (request: StoredAccessRequest) =>
+          request.reason || 'Approved access request'
+        if (preview.outcome === 'workspace_grant') {
+          if (!row.workspaceId)
+            throw new OrchestrationError('internal', 'The workspace grant names no workspace')
+          const grant = await grantToWorkspace(
+            { ...application, row, reason: reasonOf(row) },
+            { id: row.workspaceId, name: preview.impact.workspaceNames[0] ?? 'workspace' }
+          )
+          return { entry: entry(() => decisionFromPreview(preview, { grant })) }
+        }
+        const grants = new Map<string, AccessRequestDecision['grant']>()
+        for (const request of grantPlan.recipients) {
+          const person = preview.request.requesters.find(
+            ({ requestId }) => requestId === request.id
+          )
+          grants.set(
+            request.id,
+            await grantToPerson(
+              { ...application, row: request, reason: reasonOf(request) },
+              { name: person?.name || person?.email || 'member' }
+            )
+          )
+        }
         return {
-          decision: decisionFromPreview(preview, {
-            grant: {
-              id: grantId,
-              name,
-              change: 'created',
-              items: grantPlan.items.map((item) => item.key),
-            },
-          }),
+          entry: entry((request) =>
+            decisionFromPreview(preview, { grant: grants.get(request.id) ?? null })
+          ),
         }
       },
     }
@@ -158,29 +263,34 @@ export const permissionKind: AccessRequestKindResolver = {
     group: decision.group,
     currentLimitCredits: null,
     outcome: decision.outcome ?? 'policy',
+    outcomes: [],
+    appliesIn: decision.appliesIn,
     grant: decision.grant,
     grantPlaces: null,
     grantItems: null,
     alreadyAvailable: false,
   }),
   projectAudit: (decision, request): WorkspaceUseCaseAuditEntry[] => {
-    if (decision.outcome === 'grant' && decision.grant) {
+    if (decision.outcome !== 'policy' && decision.grant) {
+      const toWorkspace = decision.outcome === 'workspace_grant'
       const entry = {
         resourceType: AuditResourceType.ACCESS_GRANT,
         resourceId: decision.grant.id,
         resourceName: decision.grant.name,
         metadata: {
           requestId: request.id,
-          userId: request.requester.id,
+          ...(toWorkspace
+            ? { workspaceId: request.workspaceId }
+            : { userId: request.requester.id }),
           items: decision.grant.items ?? [],
         },
       }
-      return decision.grant.change === 'created'
-        ? [
-            { ...entry, action: AuditAction.ACCESS_GRANT_CREATED },
-            { ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED },
-          ]
-        : [{ ...entry, action: AuditAction.ACCESS_GRANT_UPDATED }]
+      if (decision.grant.change !== 'created')
+        return [{ ...entry, action: AuditAction.ACCESS_GRANT_UPDATED }]
+      return [
+        { ...entry, action: AuditAction.ACCESS_GRANT_CREATED },
+        ...(toWorkspace ? [] : [{ ...entry, action: AuditAction.ACCESS_GRANT_MEMBER_ADDED }]),
+      ]
     }
     return decision.group && decision.changes.length
       ? [

@@ -156,10 +156,24 @@ To see why a member has a setting, use **Check access** in **Settings → Grants
 
 ## Access requests
 
-Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. When approving, choose **Approve as**:
+Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. **Who needs this?** says who the request is for:
 
-- **Grant to this person** (default) gives only the requester access, with an optional end date. A request made outside a workspace is granted everywhere.
+- **This workspace**: everyone working there and its automated runs. Anyone who can edit the workspace can ask. Trigger blocks and **Public API** are always requested this way.
+- **Just me, in all my workspaces**: only the person asking, wherever the group marks the item **Can request**.
+
+Items only people use, such as **Tables**, are requested for the person asking.
+
+When someone has already asked for the same item for the workspace, others join with **Request too**. An administrator reviews them together, and one decision settles it for everyone who asked.
+
+When approving, choose **Approve as**. It starts on what was asked for:
+
+- **Grant to this person** gives only the requester access, in all their workspaces or only the one the request came from.
+- **Grant to this workspace** gives access to everyone working there and its automated runs.
 - **Allow for everyone under** *group* changes the group, so everyone it governs gets access.
+
+The two grants can have an end date. If you approve something other than what was asked for, the requester is told what they got. You can add a note, which they see in Sim.
+
+If Sim turned a schedule off while its trigger was locked, redeploy the workflow after approval to turn it back on.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Making an item **Unavailable** also blocks approval of pending requests for it.
 

@@ -627,6 +627,15 @@ function GrantForm({
             <SettingRow label='Ends' optional>
               <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
             </SettingRow>
+            {grant && grant.requestedBy.length > 0 && (
+              <SettingRow label='Requested by'>
+                <p className='text-sm text-[var(--text-body)]'>
+                  {grant.requestedBy
+                    .map(({ name, email, left }) => `${name || email}${left ? ' (left)' : ''}`)
+                    .join(', ')}
+                </p>
+              </SettingRow>
+            )}
           </div>
         </SettingsSection>
 

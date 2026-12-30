@@ -38,6 +38,8 @@ interface AccessRequestScopeContext {
 export interface AccessRequestContext extends AccessRequestScopeContext {
   membershipId: string
   role: PermissionType
+  /** Null for a workspace collaborator from outside the organization. */
+  organizationMemberId: string | null
 }
 
 /**
@@ -89,6 +91,11 @@ export async function hasActiveAccount(
   return person !== undefined && !isAccountBlocked(person)
 }
 
+/** The identity token of a person's place in the organization, whatever workspaces they are in. */
+export function organizationMembershipId(organizationMemberId: string): string {
+  return JSON.stringify([organizationMemberId, null])
+}
+
 /** Reinvitation produces a new identity token, even when the same user regains access. */
 export async function loadAccessRequestMembership(
   executor: DbOrTx,
@@ -112,7 +119,7 @@ export async function loadAccessRequestMembership(
   if (scope.kind === 'organization') {
     if (!orgMember) return null
     return {
-      membershipId: JSON.stringify([orgMember.id, null]),
+      membershipId: organizationMembershipId(orgMember.id),
       role: isOrgAdminRole(orgMember.role) ? 'admin' : 'read',
       organizationMemberId: orgMember.id,
     }
@@ -298,6 +305,7 @@ export async function authorizeAccessRequestScope(
       workspaceId: scope.kind === 'workspace' ? scope.workspaceId : null,
       membershipId: membership.membershipId,
       role: membership.role,
+      organizationMemberId: membership.organizationMemberId,
     },
   }
 }

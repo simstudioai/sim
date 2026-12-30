@@ -63,6 +63,8 @@ export interface OrganizationWebhookEventData {
       id: string
       requesterId: string
       workspaceId: string | null
+      /** Whom it asks for: the requester there, the requester in every workspace, or the workspace. */
+      requestedFor: 'requester' | 'requester_everywhere' | 'workspace'
       target: AccessRequestTargetData
       status: 'pending'
       /** Who filed the request for the requester; null when the requester filed it. */
@@ -91,8 +93,8 @@ export interface OrganizationWebhookEventData {
        * How a fulfilled permission request was applied: `grant` gave the requester an access grant,
        * `policy` changed their governing permission group for everyone it governs. Null otherwise.
        */
-      outcome: 'grant' | 'policy' | null
-      /** The access grant a `grant` outcome created or added the requester to; null otherwise. */
+      outcome: 'grant' | 'workspace_grant' | 'policy' | null
+      /** The access grant a `grant` or `workspace_grant` outcome used; null otherwise. */
       accessGrantId: string | null
       resolvedAt: string
     }

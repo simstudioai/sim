@@ -242,6 +242,20 @@ export const accessGrantDetailSchema = accessGrantSchema.extend({
   members: z
     .array(accessGrantMemberSchema)
     .describe('People named by hand, by email; at most 500 are listed, `memberCount` counts all.'),
+  requestedBy: z
+    .array(
+      z.object({
+        userId: userIdSchema,
+        name: personNameSchema,
+        email: personEmailSchema,
+        left: z
+          .boolean()
+          .describe('Whether they are no longer in the organization or the grant’s workspaces.'),
+      })
+    )
+    .describe(
+      'For a workspace grant that approving requests made: the people who asked, by name, at most 500. Empty for other grants. The grant stays when they leave.'
+    ),
 })
 
 const grantSourceSchema = z.object({

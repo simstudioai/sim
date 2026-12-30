@@ -164,7 +164,7 @@ beforeAll(async () => {
     CREATE TABLE permission_access_request (
       id text PRIMARY KEY, organization_id text NOT NULL REFERENCES organization(id),
       requester_id text NOT NULL REFERENCES "user"(id), workspace_id text,
-      scope_key text NOT NULL, target_key text NOT NULL, target jsonb NOT NULL,
+      requested_for text NOT NULL DEFAULT 'requester', scope_key text NOT NULL, target_key text NOT NULL, target jsonb NOT NULL,
       target_label text NOT NULL, membership_id text NOT NULL, group_id text, group_name text,
       reason text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending',
       decision_reason text, decided_by text REFERENCES "user"(id), decision jsonb,

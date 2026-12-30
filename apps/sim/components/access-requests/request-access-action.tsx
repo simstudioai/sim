@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  Avatar,
   Badge,
   Chip,
   ChipLink,
@@ -15,12 +16,16 @@ import {
   type ChipProps,
   toast,
 } from '@sim/emcn'
+import { formatRelativeTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { RequestedForField } from '@/components/access-requests/requested-for-field'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
+import type { AccessRequestedFor } from '@/lib/access-requests/requested-for'
 import { getAccessRequestTargetKey } from '@/lib/access-requests/targets'
 import type { AccessRequestScope, AccessRequestTarget } from '@/lib/api/contracts/access-requests'
 import { useSession } from '@/lib/auth/client'
 import { useCreateAccessRequest, useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
+import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 
 /** Another admin's budget request is open; the viewer can neither file another nor open it. */
 export const REQUESTED_BY_ANOTHER_ADMIN = 'Another admin already requested an increase.'
@@ -55,6 +60,8 @@ type RequestAccessActionProps = PendingRequestProps & {
   label: string
   onViewRequest?: (requestId: string) => void
   variant?: ChipProps['variant']
+  /** Opens the dialog on this choice. `workspace` words the action for someone who has the item. */
+  requestedFor?: AccessRequestedFor
 }
 
 export function RequestAccessAction({
@@ -65,6 +72,7 @@ export function RequestAccessAction({
   pendingRequestByAnother,
   onViewRequest,
   variant,
+  requestedFor,
 }: RequestAccessActionProps) {
   if (pendingRequestId && pendingRequestByAnother)
     return (
@@ -103,6 +111,7 @@ export function RequestAccessAction({
       label={label}
       onViewRequest={onViewRequest}
       variant={variant}
+      requestedFor={requestedFor}
     />
   )
 }
@@ -113,6 +122,7 @@ function RequestableAccessAction({
   label,
   variant,
   onViewRequest,
+  requestedFor,
 }: RequestAccessActionProps) {
   const [open, setOpen] = useState(false)
   const creditRequest = creditRequestCopy(target)
@@ -124,7 +134,11 @@ function RequestableAccessAction({
         onClick={() => setOpen(true)}
         aria-label={creditRequest?.title ?? `Request access to ${label}`}
       >
-        {creditRequest ? 'Request increase' : 'Request access'}
+        {creditRequest
+          ? 'Request increase'
+          : requestedFor === 'workspace'
+            ? 'Request for this workspace'
+            : 'Request access'}
       </Chip>
       {open && (
         <RequestAccessModal
@@ -132,6 +146,7 @@ function RequestableAccessAction({
           target={target}
           label={label}
           onViewRequest={onViewRequest}
+          requestedFor={requestedFor}
           onClose={() => setOpen(false)}
         />
       )}
@@ -141,7 +156,7 @@ function RequestableAccessAction({
 
 interface RequestAccessModalProps extends Pick<
   RequestAccessActionProps,
-  'scope' | 'target' | 'label' | 'onViewRequest'
+  'scope' | 'target' | 'label' | 'onViewRequest' | 'requestedFor'
 > {
   onClose: () => void
 }
@@ -151,6 +166,7 @@ export function RequestAccessModal({
   target,
   label,
   onViewRequest,
+  requestedFor,
   onClose,
 }: RequestAccessModalProps) {
   const router = useRouter()
@@ -162,31 +178,52 @@ export function RequestAccessModal({
     offset: 0,
   })
   const [reason, setReason] = useState('')
+  const [chosenFor, setChosenFor] = useState(requestedFor)
+  const workspaces = useWorkspacesQuery(scope.kind === 'workspace')
+  const workspaceName =
+    scope.kind === 'workspace'
+      ? workspaces.data?.find((workspace) => workspace.id === scope.workspaceId)?.name
+      : undefined
   const createRequest = useCreateAccessRequest()
   const creditRequest = creditRequestCopy(target)
   const title = creditRequest?.title ?? 'Request access'
   const { data: session } = useSession()
   const entry = discovery.isSuccess ? discovery.data.entries[0] : undefined
   const requestedByAnother = Boolean(entry?.pendingRequestId && entry.pendingRequestByAnother)
-  const pendingRequestId = requestedByAnother ? null : entry?.pendingRequestId
+  /** Choices this person may make; when none is, the first one's reason explains why. */
+  const choices = (entry?.choices ?? []).filter(({ state }) => state !== 'unavailable')
+  const choice =
+    choices.find((option) => option.requestedFor === chosenFor) ??
+    choices.find((option) => option.state === 'requestable') ??
+    choices[0] ??
+    entry?.choices[0]
+  const state = choice?.state ?? entry?.state
+  const pendingRequestId = requestedByAnother
+    ? null
+    : choice
+      ? choice.pendingRequestId
+      : entry?.pendingRequestId
+  const openEntry = choice?.openEntry
   const canRequest =
-    discovery.data?.enabled &&
-    entry?.state === 'requestable' &&
-    !pendingRequestId &&
-    !requestedByAnother
-  const alreadyAllowed = entry?.state === 'allowed'
+    discovery.data?.enabled && state === 'requestable' && !pendingRequestId && !requestedByAnother
+  const alreadyAllowed = state === 'allowed'
   const unavailableReason = requestedByAnother
     ? REQUESTED_BY_ANOTHER_ADMIN
     : discovery.isSuccess && !pendingRequestId && !canRequest && !alreadyAllowed
-      ? !discovery.data.enabled && discovery.data.organizationId && entry?.state === 'requestable'
+      ? !discovery.data.enabled && discovery.data.organizationId && state === 'requestable'
         ? 'Access requests are paused for your organization.'
-        : (entry?.reason ?? 'Access requests are unavailable.')
+        : (choice?.reason ?? entry?.reason ?? 'Access requests are unavailable.')
       : null
 
   const submit = () => {
     if (!canRequest || createRequest.isPending) return
     createRequest.mutate(
-      { scope, target, reason: reason.trim() },
+      {
+        scope,
+        target,
+        reason: reason.trim(),
+        ...(choice ? { requestedFor: choice.requestedFor } : {}),
+      },
       {
         onSuccess: ({ request }) => {
           /** A workspace's budget request is shared: filing may return another admin's. */
@@ -217,13 +254,33 @@ export function RequestAccessModal({
         <ChipModalField type='custom' title='Access'>
           <p className='text-sm break-words text-[var(--text-body)]'>{label}</p>
         </ChipModalField>
+        {choice && choices.length > 0 && (
+          <RequestedForField
+            choices={choices}
+            value={choice.requestedFor}
+            onChange={setChosenFor}
+            workspaceName={workspaceName}
+            disabled={createRequest.isPending}
+          />
+        )}
+        {canRequest && openEntry && (
+          <ChipModalField type='custom' title='Already requested by'>
+            <div className='flex items-center gap-2 text-sm text-[var(--text-body)]'>
+              <Avatar size='xs' name={openEntry.requestedBy} aria-hidden />
+              <span className='min-w-0 break-words'>{openEntry.requestedBy}</span>
+              <span className='shrink-0 text-[var(--text-muted)]'>
+                {formatRelativeTime(openEntry.createdAt)}
+              </span>
+            </div>
+          </ChipModalField>
+        )}
         {alreadyAllowed && (
           <ChipModalDescription>Access is already available.</ChipModalDescription>
         )}
         {canRequest && (
           <ChipModalField
             type='textarea'
-            title='Reason (optional)'
+            title={openEntry ? 'Your reason (optional)' : 'Reason (optional)'}
             value={reason}
             onChange={setReason}
             maxLength={1000}
@@ -246,7 +303,9 @@ export function RequestAccessModal({
                 ? 'View request'
                 : createRequest.isPending
                   ? 'Sending...'
-                  : 'Send request',
+                  : openEntry
+                    ? 'Request too'
+                    : 'Send request',
           onClick: discovery.isError
             ? () => {
                 void discovery.refetch()

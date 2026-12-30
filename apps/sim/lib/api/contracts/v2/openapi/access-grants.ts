@@ -55,6 +55,7 @@ const GRANT_DETAIL = {
       createdAt: TIMESTAMP,
     },
   ],
+  requestedBy: [],
 }
 const AUTHORITY = (scope: 'read' | 'write') =>
   `Requires organization Admin or owner access and active Access Control, or an organization API key with \`access-grants:${scope}\`. ${WORKSPACE_API_KEY_DENIED}`

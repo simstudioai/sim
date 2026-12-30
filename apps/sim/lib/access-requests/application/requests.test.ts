@@ -130,6 +130,7 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     organizationId: 'organization',
     requesterId: 'requester',
     workspaceId: 'workspace',
+    requestedFor: 'requester',
     scopeKey: 'workspace:workspace',
     targetKey: 'feature:hideTablesTab',
     target,
@@ -174,6 +175,9 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
     filedBy: null,
     decidedBy: null,
+    requestedFor: row.requestedFor,
+    grantedFor: null,
+    requesters: [],
     context: null,
   }
 }
@@ -346,9 +350,10 @@ describe('discovery and request history', () => {
       config: { ...group.config, allowedIntegrations: [] },
     })
     const selected = { kind: 'integration', id: 'integration-124' } as const
-    queueTableRows(permissionAccessRequest, [
-      stored({ target: selected, targetKey: 'integration:integration-124' }),
-    ])
+    /** Read once as the caller's own pending requests and once as everyone else's open ones. */
+    const own = stored({ target: selected, targetKey: 'integration:integration-124' })
+    queueTableRows(permissionAccessRequest, [own])
+    queueTableRows(permissionAccessRequest, [own])
     const result = await discoverAccessRequests.execute({
       principal,
       input: {

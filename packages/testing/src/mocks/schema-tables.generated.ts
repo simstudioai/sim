@@ -2171,6 +2171,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'audience',
     'appliesEverywhere',
     'personalUserId',
+    'fromRequests',
     'endsAt',
     'createdBy',
     'createdAt',

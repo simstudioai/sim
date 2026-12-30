@@ -8945,6 +8945,12 @@ export const accessGrant = pgTable(
      * count toward the organization's grant cap.
      */
     personalUserId: text('personal_user_id').references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * Set on a workspace grant that access-request approval created, which it reuses for later
+     * approvals in that workspace with the same end date. A grant an administrator made never
+     * gains items from an approval.
+     */
+    fromRequests: boolean('from_requests').default(false).notNull(),
     /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
     endsAt: timestamp('ends_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),

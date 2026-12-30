@@ -15,6 +15,8 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/lib/access-requests/notification-events'
+import { storedGrantedFor } from '@/lib/access-requests/repository'
+import { isApprovedWithChange } from '@/lib/access-requests/requested-for'
 import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import { WORKSPACE_MEMBERSHIP_TARGET_KEY } from '@/lib/access-requests/targets'
 import { isAccountBlocked } from '@/lib/auth/ban'
@@ -48,6 +50,8 @@ async function loadRequest(requestId: string) {
       targetKey: permissionAccessRequest.targetKey,
       filedByUserId: permissionAccessRequest.filedByUserId,
       decidedBy: permissionAccessRequest.decidedBy,
+      requestedFor: permissionAccessRequest.requestedFor,
+      decision: permissionAccessRequest.decision,
     })
     .from(permissionAccessRequest)
     .where(eq(permissionAccessRequest.id, requestId))
@@ -77,7 +81,9 @@ async function requesterHasCurrentAccess(request: NotificationRequest): Promise<
   const membership = await loadAccessRequestMembership(
     db,
     request.requesterId,
-    request.workspaceId && !isMembershipRequest(request)
+    request.workspaceId &&
+      !isMembershipRequest(request) &&
+      request.requestedFor !== 'requester_everywhere'
       ? { kind: 'workspace', workspaceId: request.workspaceId }
       : { kind: 'organization', organizationId: request.organizationId },
     request.organizationId
@@ -258,7 +264,17 @@ export const permissionAccessRequestOutboxHandlers = {
         .onConflictDoNothing({ target: outboxEvent.id })
     }
     if (isMembershipRequest(request) || !(await requesterHasCurrentAccess(request))) return
-    await deliverNotification(request, 'decided', request.requesterId, 'requester', context)
+    const changed = isApprovedWithChange({
+      requestedFor: request.requestedFor,
+      grantedFor: storedGrantedFor(request),
+    })
+    await deliverNotification(
+      request,
+      changed ? 'approved-with-change' : 'decided',
+      request.requesterId,
+      'requester',
+      context
+    )
   },
   /** The person who filed a request for the requester hears it was decided while they still review. */
   [PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT]: async (rawPayload, context) => {

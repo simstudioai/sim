@@ -1,9 +1,25 @@
 import { permissionAccessRequest, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { escapeLikePattern } from '@sim/utils/string'
-import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  isNull,
+  not,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
+import { type AccessGrantedFor, workspaceEntryScopeKey } from '@/lib/access-requests/requested-for'
 import {
   storedAccessRequestContextSchema,
+  storedAccessRequestDecisionSchema,
   storedAccessRequestTargetSchema,
 } from '@/lib/access-requests/schemas'
 import type {
@@ -11,6 +27,7 @@ import type {
   AccessRequestPaging,
   AccessRequestParty,
   AccessRequestRecord,
+  AccessRequestRequester,
 } from '@/lib/access-requests/types'
 import {
   keysetColumns,
@@ -57,16 +74,94 @@ export function readAccessRequestTarget(row: Pick<StoredAccessRequest, 'id' | 't
   return target.data
 }
 
+/**
+ * The open requests decided together with one for this item: everyone asking for the workspace.
+ * An item only a workspace can use counts requests stored before they could say so.
+ */
+export function pendingEntryCondition(
+  entry: { organizationId: string; workspaceId: string; targetKey: string },
+  workspaceOnly: boolean
+): SQL {
+  return and(
+    eq(permissionAccessRequest.organizationId, entry.organizationId),
+    eq(permissionAccessRequest.status, 'pending'),
+    eq(permissionAccessRequest.targetKey, entry.targetKey),
+    workspaceOnly
+      ? eq(permissionAccessRequest.workspaceId, entry.workspaceId)
+      : eq(permissionAccessRequest.scopeKey, workspaceEntryScopeKey(entry.workspaceId))
+  )!
+}
+
+type EntryRow = Pick<
+  StoredAccessRequest,
+  'organizationId' | 'requestedFor' | 'scopeKey' | 'targetKey' | 'status' | 'decidedAt'
+>
+
+/** The rows of one entry: open ones, or ones a single decision ended. */
+function entryCondition(row: EntryRow): SQL {
+  return and(
+    eq(permissionAccessRequest.organizationId, row.organizationId),
+    eq(permissionAccessRequest.scopeKey, row.scopeKey),
+    eq(permissionAccessRequest.targetKey, row.targetKey),
+    eq(permissionAccessRequest.status, row.status),
+    row.decidedAt
+      ? eq(permissionAccessRequest.decidedAt, row.decidedAt)
+      : isNull(permissionAccessRequest.decidedAt)
+  )!
+}
+
+const entryKey = (row: EntryRow) =>
+  JSON.stringify([row.scopeKey, row.targetKey, row.status, row.decidedAt?.getTime() ?? null])
+
+/** Everyone asking in each workspace entry among `rows`, by {@link entryKey}, oldest first. */
+async function loadEntryRequesters(
+  executor: DbOrTx,
+  rows: readonly EntryRow[]
+): Promise<Map<string, AccessRequestRequester[]>> {
+  const requesters = new Map<string, AccessRequestRequester[]>()
+  const entries = rows.filter((row) => row.requestedFor === 'workspace')
+  if (entries.length === 0) return requesters
+  const people = await executor
+    .select({
+      requestId: permissionAccessRequest.id,
+      organizationId: permissionAccessRequest.organizationId,
+      requestedFor: permissionAccessRequest.requestedFor,
+      scopeKey: permissionAccessRequest.scopeKey,
+      targetKey: permissionAccessRequest.targetKey,
+      status: permissionAccessRequest.status,
+      decidedAt: permissionAccessRequest.decidedAt,
+      reason: permissionAccessRequest.reason,
+      createdAt: permissionAccessRequest.createdAt,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    })
+    .from(permissionAccessRequest)
+    .innerJoin(user, eq(user.id, permissionAccessRequest.requesterId))
+    .where(or(...entries.map(entryCondition)))
+    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
+  for (const { requestId, reason, createdAt, id, name, email, ...row } of people) {
+    const key = entryKey(row)
+    const entry = requesters.get(key) ?? []
+    entry.push({ requestId, id, name, email, reason, createdAt: createdAt.toISOString() })
+    requesters.set(key, entry)
+  }
+  return requesters
+}
+
+/** `wholeEntry` names everyone in a workspace entry, for whoever decides it. */
 export async function presentAccessRequest(
   executor: DbOrTx,
-  row: StoredAccessRequest
+  row: StoredAccessRequest,
+  wholeEntry = false
 ): Promise<AccessRequestRecord> {
   const [requester] = await executor
     .select({ id: user.id, name: user.name, email: user.email })
     .from(user)
     .where(eq(user.id, row.requesterId))
     .limit(1)
-  const record = requester ? projectAccessRequest(row, requester) : null
+  const entry = wholeEntry ? await loadEntryRequesters(executor, [row]) : undefined
+  const record = requester ? projectAccessRequest(row, requester, entry?.get(entryKey(row))) : null
   if (!record) throw new OrchestrationError('not_found', 'Access request not found')
   return record
 }
@@ -93,7 +188,25 @@ type AccessRequestPresentation = Pick<
   | 'decidedByApiKeyId'
   | 'decidedByName'
   | 'requestContext'
+  | 'requestedFor'
+  | 'scopeKey'
+  | 'targetKey'
+  | 'decision'
 >
+
+/** Whom a fulfilled permission request gave access to, from the decision it stored. */
+export function storedGrantedFor(
+  row: Pick<StoredAccessRequest, 'status' | 'decision' | 'workspaceId'>
+): AccessGrantedFor | null {
+  if (row.status !== 'fulfilled') return null
+  const decision = storedAccessRequestDecisionSchema.safeParse(row.decision).data
+  if (decision?.resolutionKind !== 'permission') return null
+  if (decision.outcome === 'workspace_grant') return 'workspace'
+  if (decision.outcome !== 'grant') return 'group'
+  return decision.appliesIn === 'everywhere' && row.workspaceId
+    ? 'requester_everywhere'
+    : 'requester'
+}
 
 function projectParty(
   kind: AccessRequestPresentation['filedByKind'],
@@ -111,7 +224,8 @@ function projectParty(
  */
 function projectAccessRequest(
   row: AccessRequestPresentation,
-  requester: AccessRequestRecord['requester']
+  requester: AccessRequestRecord['requester'],
+  requesters?: AccessRequestRequester[]
 ): AccessRequestRecord | null {
   const target = storedAccessRequestTargetSchema.safeParse(row.target)
   if (!target.success) {
@@ -131,6 +245,16 @@ function projectAccessRequest(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester,
+    requestedFor: row.requestedFor,
+    grantedFor: storedGrantedFor(row),
+    requesters: requesters ?? [
+      {
+        requestId: row.id,
+        ...requester,
+        reason: row.reason,
+        createdAt: row.createdAt.toISOString(),
+      },
+    ],
     filedBy: projectParty(row.filedByKind, row.filedByUserId, row.filedByApiKeyId, row.filedByName),
     decidedBy: projectParty(
       row.decidedByKind,
@@ -145,33 +269,91 @@ function projectAccessRequest(
   }
 }
 
-function presentable(
-  rows: { row: AccessRequestPresentation; requester: AccessRequestRecord['requester'] }[]
-): AccessRequestRecord[] {
-  return rows.flatMap(({ row, requester }) => projectAccessRequest(row, requester) ?? [])
+interface PageRow {
+  row: AccessRequestPresentation
+  requester: AccessRequestRecord['requester']
 }
 
+const sibling = alias(permissionAccessRequest, 'entry_sibling')
+const siblingUser = alias(user, 'entry_sibling_user')
+
+/** The other rows of a listed workspace request's entry, matched as {@link entryCondition} does. */
+function siblingCondition(): SQL {
+  return and(
+    eq(permissionAccessRequest.requestedFor, 'workspace'),
+    eq(sibling.organizationId, permissionAccessRequest.organizationId),
+    eq(sibling.scopeKey, permissionAccessRequest.scopeKey),
+    eq(sibling.targetKey, permissionAccessRequest.targetKey),
+    eq(sibling.status, permissionAccessRequest.status),
+    sql`${sibling.decidedAt} IS NOT DISTINCT FROM ${permissionAccessRequest.decidedAt}`
+  )!
+}
+
+/** Keeps one row of each entry, its oldest, so an entry is listed and counted once. */
+function oldestOfEntry(executor: DbOrTx): SQL {
+  return not(
+    exists(
+      executor
+        .select({ one: sql`1` })
+        .from(sibling)
+        .where(
+          and(
+            siblingCondition(),
+            sql`(${sibling.createdAt}, ${sibling.id}) < (${permissionAccessRequest.createdAt}, ${permissionAccessRequest.id})`
+          )
+        )
+    )
+  )
+}
+
+/**
+ * A page of requests. `entries` lists each workspace entry once, naming everyone in it and
+ * matching a search for any of them; otherwise every row stands alone.
+ */
 export async function listAccessRequestRecords(
   executor: DbOrTx,
   where: SQL,
-  limit: number,
-  offset: number,
-  search?: string,
-  paging?: AccessRequestPaging
+  {
+    limit,
+    offset,
+    search,
+    paging,
+    entries = false,
+  }: {
+    limit: number
+    offset: number
+    search?: string
+    paging?: AccessRequestPaging
+    entries?: boolean
+  }
 ): Promise<AccessRequestList> {
   const searchTerm = search?.trim()
   const pattern = searchTerm ? `%${escapeLikePattern(searchTerm)}%` : undefined
   const filteredWhere = and(
     where,
+    entries ? oldestOfEntry(executor) : undefined,
     pattern
       ? or(
           ilike(permissionAccessRequest.targetLabel, pattern),
           ilike(user.name, pattern),
-          ilike(user.email, pattern)
+          ilike(user.email, pattern),
+          entries
+            ? exists(
+                executor
+                  .select({ one: sql`1` })
+                  .from(sibling)
+                  .innerJoin(siblingUser, eq(siblingUser.id, sibling.requesterId))
+                  .where(
+                    and(
+                      siblingCondition(),
+                      or(ilike(siblingUser.name, pattern), ilike(siblingUser.email, pattern))
+                    )
+                  )
+              )
+            : undefined
         )
       : undefined
   )
-  type PageRow = { row: AccessRequestPresentation; requester: AccessRequestRecord['requester'] }
   const keys = [
     paging?.sortBy === 'targetLabel'
       ? textKey<PageRow>(permissionAccessRequest.targetLabel, ({ row }) => row.targetLabel)
@@ -201,6 +383,10 @@ export async function listAccessRequestRecords(
         decidedByApiKeyId: permissionAccessRequest.decidedByApiKeyId,
         decidedByName: permissionAccessRequest.decidedByName,
         requestContext: permissionAccessRequest.requestContext,
+        requestedFor: permissionAccessRequest.requestedFor,
+        scopeKey: permissionAccessRequest.scopeKey,
+        targetKey: permissionAccessRequest.targetKey,
+        decision: permissionAccessRequest.decision,
       },
       requester: { id: user.id, name: user.name, email: user.email },
     })
@@ -225,17 +411,30 @@ export async function listAccessRequestRecords(
     .innerJoin(user, eq(user.id, permissionAccessRequest.requesterId))
     .where(filteredWhere)
   const total = aggregate?.total ?? 0
+  /** Leaves out a request this version cannot read rather than failing the page. */
+  const present = async (page: PageRow[]): Promise<AccessRequestRecord[]> => {
+    const requesters = entries
+      ? await loadEntryRequesters(
+          executor,
+          page.map(({ row }) => row)
+        )
+      : undefined
+    return page.flatMap(
+      ({ row, requester }) =>
+        projectAccessRequest(row, requester, requesters?.get(entryKey(row))) ?? []
+    )
+  }
   if (paging) {
     const page = keysetPage(keys, rows, limit)
     return {
-      requests: presentable(page.data),
+      requests: await present(page.data),
       nextCursorKeys: page.nextCursorKeys,
       hasMore: page.nextCursorKeys !== null,
       total,
     }
   }
   return {
-    requests: presentable(rows),
+    requests: await present(rows),
     total,
     hasMore: offset + rows.length < total,
   }

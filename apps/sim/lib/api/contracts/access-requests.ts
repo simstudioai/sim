@@ -4,7 +4,9 @@ import {
   ACCESS_REQUEST_MAX_OFFSET,
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/lib/access-requests/constants'
+import { ACCESS_GRANTED_FOR, ACCESS_REQUESTED_FOR } from '@/lib/access-requests/requested-for'
 import {
+  ACCESS_REQUEST_GRANT_PLACES,
   ACCESS_REQUEST_OUTCOMES,
   requestableAccessRequestTargetSchema,
   storedAccessRequestContextSchema,
@@ -114,11 +116,22 @@ const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
     .strict(),
 ])
 
+const accessRequestedForSchema = z
+  .enum(ACCESS_REQUESTED_FOR)
+  .describe(
+    'Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs.'
+  )
+
 export const createAccessRequestBodySchema = z
   .object({
     scope: accessRequestScopeSchema,
     target: accessRequestTargetSchema,
     reason: reasonSchema.default(''),
+    requestedFor: accessRequestedForSchema
+      .optional()
+      .describe(
+        'Whom to request access for, one of the item’s `choices` from discovery. Defaults to `workspace` for an item only automated runs use, such as a trigger, and to `requester` otherwise. People asking for the same workspace and item share one entry, decided once.'
+      ),
   })
   .strict()
 export type CreateAccessRequestBody = z.input<typeof createAccessRequestBodySchema>
@@ -146,13 +159,20 @@ export const listOrganizationAccessRequestsQuerySchema = z
 const accessRequestOutcomeSchema = z
   .enum(ACCESS_REQUEST_OUTCOMES)
   .describe(
-    'For a permission request: `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
+    'For a permission request: `grant` gives only the people who asked the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `workspace_grant` gives them to everyone in the request’s workspace and its automated runs, and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
+  )
+
+const accessRequestAppliesInSchema = z
+  .enum(ACCESS_REQUEST_GRANT_PLACES)
+  .describe(
+    'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for.'
   )
 
 /** What a reviewer chooses before previewing a permission request; the fingerprint covers it. */
 export const previewAccessRequestQuerySchema = z
   .object({
     outcome: accessRequestOutcomeSchema.optional(),
+    appliesIn: accessRequestAppliesInSchema.optional(),
   })
   .strict()
 
@@ -178,14 +198,19 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
       outcome: accessRequestOutcomeSchema
         .optional()
         .describe(
-          'For a permission request: the outcome the preview was taken with. `grant` gives only the requester the item and its prerequisites; `policy` changes their governing group. Defaults to `policy`.'
+          'For a permission request: the outcome the preview was taken with. `grant` gives only the people who asked the item and its prerequisites; `workspace_grant` gives them to the workspace and its automated runs; `policy` changes the governing group. Defaults to `policy`.'
         ),
+      appliesIn: accessRequestAppliesInSchema.optional(),
       endsAt: z.iso
         .datetime({ offset: true })
         .optional()
         .describe(
-          'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.'
+          'For a `grant` or `workspace_grant` outcome: when access through the grant ends, in the future. Omit for access that does not end.'
         ),
+      note: reasonSchema
+        .min(1, 'Note cannot be empty')
+        .optional()
+        .describe('A note to everyone who asked, shown in Sim with the approval.'),
     })
     .strict(),
   z
@@ -228,7 +253,9 @@ export const accessRequestRecordSchema = z.object({
   status: z.enum(ACCESS_REQUEST_STATUSES).describe('Current request status.'),
   decisionReason: reasonSchema
     .nullable()
-    .describe('Explanation for a declined or closed request; null when none was recorded.'),
+    .describe(
+      'Explanation for a declined or closed request, or the approver’s note on a fulfilled one; null when none was recorded.'
+    ),
   createdAt: z.iso.datetime().describe('When the request was submitted.'),
   decidedAt: z.iso
     .datetime()
@@ -247,6 +274,27 @@ export const accessRequestRecordSchema = z.object({
       email: z.string().max(320).describe('Requester email address.'),
     })
     .describe('User the request is for.'),
+  requestedFor: accessRequestedForSchema,
+  grantedFor: z
+    .enum(ACCESS_GRANTED_FOR)
+    .nullable()
+    .describe(
+      'Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled.'
+    ),
+  requesters: z
+    .array(
+      z.object({
+        requestId: requestIdSchema.describe('Their own request.'),
+        id: z.string().min(1).max(128).describe('User identifier.'),
+        name: z.string().nullable().describe('Display name.'),
+        email: z.string().max(320).describe('Email address.'),
+        reason: reasonSchema.describe('Reason they gave.'),
+        createdAt: z.iso.datetime().describe('When they asked.'),
+      })
+    )
+    .describe(
+      'Everyone who asked for the same workspace and item, decided together, oldest first. Only the requester, except when an approver reads a `workspace` request.'
+    ),
   filedBy: accessRequestPartySchema(
     'Whether an organization owner or admin, or an organization API key, filed it.',
     'Name of the user or key when the request was filed.'
@@ -289,6 +337,33 @@ export const accessRequestDiscoveryEntrySchema = z.object({
     .describe(
       'Whether the pending request is another member’s. A workspace has one credit budget request at a time, shared by its admins; only its requester sees it among their requests.'
     ),
+  choices: z
+    .array(
+      z.object({
+        requestedFor: accessRequestedForSchema,
+        state: z
+          .enum(['allowed', 'requestable', 'unavailable'])
+          .describe('Whether they already have it, can request it, or cannot.'),
+        reason: z
+          .string()
+          .max(1000)
+          .nullable()
+          .describe('Why it is unavailable or restricted; null when no explanation is needed.'),
+        pendingRequestId: requestIdSchema
+          .nullable()
+          .describe('The person’s own pending request for this choice; null when none exists.'),
+        openEntry: z
+          .object({
+            requestedBy: z.string().describe('Who asked first.'),
+            createdAt: z.iso.datetime().describe('When they asked.'),
+          })
+          .nullable()
+          .describe(
+            'Someone else’s open request for the workspace, which requesting joins; null when none exists.'
+          ),
+      })
+    )
+    .describe('Whom the item can be requested for here, the default first. Empty for limits.'),
 })
 export type AccessRequestDiscoveryEntry = z.output<typeof accessRequestDiscoveryEntrySchema>
 
@@ -343,15 +418,22 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     resolutionKind: z
       .literal('permission')
       .describe(
-        'Approval gives the requester the item through an access grant, or changes the governing permission group, as `outcome` says.'
+        'Approval gives the requester or the workspace the item through an access grant, or changes the governing permission group, as `outcome` says.'
       ),
     group: storedAccessRequestDecisionSchema.shape.group,
     currentLimitCredits: z.null().describe('Not applicable to permission changes.'),
     outcome: z
       .enum(ACCESS_REQUEST_OUTCOMES)
       .describe(
-        'The outcome this preview and its fingerprint are for: `grant` (impact is the requester alone) or `policy` (impact is everyone the group governs).'
+        'The outcome this preview and its fingerprint are for: `grant` (impact is the people who asked), `workspace_grant` (impact is everyone in the workspace) or `policy` (impact is everyone the group governs).'
       ),
+    outcomes: z
+      .array(z.enum(ACCESS_REQUEST_OUTCOMES))
+      .describe('The outcomes this request can be approved with; empty once it is fulfilled.'),
+    appliesIn: z
+      .enum(ACCESS_REQUEST_GRANT_PLACES)
+      .nullable()
+      .describe('Where a `grant` outcome applies; null for other outcomes.'),
     grant: storedAccessRequestDecisionSchema.shape.grant,
     grantPlaces: z
       .object({
@@ -366,7 +448,7 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       })
       .nullable()
       .describe(
-        'Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request.'
+        'Where a `grant` or `workspace_grant` outcome gives the item; null for `policy` and for a fulfilled request.'
       ),
     grantItems: z
       .array(
@@ -383,12 +465,12 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       )
       .nullable()
       .describe(
-        'What a `grant` outcome gives the requester: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for the requester. Null for `policy` and for a fulfilled request.'
+        'What a `grant` or `workspace_grant` outcome gives: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for whoever it gives access to. Null for `policy` and for a fulfilled request.'
       ),
     alreadyAvailable: z
       .boolean()
       .describe(
-        'For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise.'
+        'For a `grant` or `workspace_grant` outcome: true when whoever it gives access to can already use the item and its prerequisites there, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise.'
       ),
   }),
   z.object({

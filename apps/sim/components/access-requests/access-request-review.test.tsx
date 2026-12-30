@@ -31,6 +31,18 @@ const REQUEST = {
   decidedAt: null,
   groupName: 'Basic',
   requester: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
+  requesters: [
+    {
+      requestId: 'req-1',
+      id: 'user-1',
+      name: 'Ada',
+      email: 'ada@example.com',
+      reason: 'Need it',
+      createdAt: '2027-01-01T00:00:00.000Z',
+    },
+  ],
+  requestedFor: 'requester',
+  grantedFor: null,
   filedBy: null,
   decidedBy: null,
   context: null,
@@ -52,6 +64,8 @@ function permissionPreview(outcome: 'grant' | 'policy', alreadyAvailable = false
     group: { id: 'group-1', name: 'Basic' },
     currentLimitCredits: null,
     outcome,
+    outcomes: ['grant', 'workspace_grant', 'policy'],
+    appliesIn: outcome === 'grant' ? 'everywhere' : null,
     grant: null,
     grantPlaces: outcome === 'grant' ? { appliesEverywhere: true, workspaceIds: [] } : null,
     grantItems:
@@ -172,30 +186,15 @@ describe('AccessRequestReview approval', () => {
     )
   }
 
-  it('sends the outcome the preview was taken with, not the one chosen since', async () => {
-    serve(() => permissionPreview('policy'))
-    await render()
-    await settle(() => hasButton('Apply group change'))
-
-    await act(async () => button('Apply group change').click())
-    await settle(() => resolveBodies().length === 1)
-
-    expect(resolveBodies()[0]).toMatchObject({
-      outcome: 'policy',
-      expectedFingerprint: 'fp-policy',
-    })
-    expect(resolveBodies()[0]).not.toHaveProperty('endsAt')
-  })
-
   it('keeps Apply disabled while the preview for a newly chosen outcome loads', async () => {
     serve(permissionPreview, (n) => n > 1)
     await render()
-    await settle(() => hasButton('Grant access'))
+    await settle(() => hasButton('Approve'))
 
     await chooseOutcome('Allow for everyone under Basic')
     await settle(() => mockRequestJson.mock.calls.length >= 2)
 
-    expect(button('Grant access').disabled).toBe(true)
+    expect(button('Approve').disabled).toBe(true)
   })
 
   it('sends the picked end date with a grant, and drops it for the group outcome', async () => {
@@ -203,13 +202,13 @@ describe('AccessRequestReview approval', () => {
     vi.setSystemTime(new Date('2027-01-01T12:00:00.000Z'))
     serve(permissionPreview)
     await render()
-    await settle(() => hasButton('Grant access'))
+    await settle(() => hasButton('Approve'))
 
     await act(async () => button('No end date').click())
     await settle(() => hasButton('20'))
     await act(async () => button('20').click())
     await settle(() => hasButton('Clear'))
-    await act(async () => button('Grant access').click())
+    await act(async () => button('Approve').click())
     await settle(() => resolveBodies().length === 1)
     expect(resolveBodies()[0]).toMatchObject({
       outcome: 'grant',

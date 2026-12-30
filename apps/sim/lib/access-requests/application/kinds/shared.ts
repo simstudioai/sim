@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { permissionAccessRequest } from '@sim/db/schema'
+import { and, eq } from 'drizzle-orm'
 import { type AccessRequestActor, actingUserId } from '@/lib/access-requests/application/principal'
 import type { StoredAccessRequest } from '@/lib/access-requests/repository'
 import {
@@ -45,7 +47,7 @@ export function decisionFromPreview(
     newLimitCredits: null,
     fingerprint: preview.fingerprint,
     ...(preview.resolutionKind === 'permission'
-      ? { outcome: preview.outcome, grant: preview.grant }
+      ? { outcome: preview.outcome, appliesIn: preview.appliesIn, grant: preview.grant }
       : {}),
     ...applied,
   })
@@ -57,18 +59,58 @@ export function decisionFromPreview(
  * of the workspace row (the role editor among them), so taking the workspace first deadlocks
  * against a role change for either of them.
  */
-export async function lockApproverAndRequester(
+export function lockApproverAndRequester(
   tx: DbTransaction,
   row: StoredAccessRequest,
   _target: StoredAccessRequestTarget,
   actor: AccessRequestActor
 ): Promise<undefined> {
-  await acquireOrganizationMutationLock(tx, row.organizationId)
+  return lockApproverAnd(tx, row.organizationId, [row.requesterId], actor)
+}
+
+/**
+ * {@link lockApproverAndRequester} for a request others may share: everyone in its workspace with
+ * an open request for the item, a superset of those the decision covers.
+ */
+export async function lockApproverAndRequesters(
+  tx: DbTransaction,
+  row: StoredAccessRequest,
+  _target: StoredAccessRequestTarget,
+  actor: AccessRequestActor
+): Promise<undefined> {
+  const joined = row.workspaceId
+    ? await tx
+        .select({ requesterId: permissionAccessRequest.requesterId })
+        .from(permissionAccessRequest)
+        .where(
+          and(
+            eq(permissionAccessRequest.organizationId, row.organizationId),
+            eq(permissionAccessRequest.status, 'pending'),
+            eq(permissionAccessRequest.workspaceId, row.workspaceId),
+            eq(permissionAccessRequest.targetKey, row.targetKey)
+          )
+        )
+    : []
+  return lockApproverAnd(
+    tx,
+    row.organizationId,
+    [...new Set([row.requesterId, ...joined.map(({ requesterId }) => requesterId)])],
+    actor
+  )
+}
+
+async function lockApproverAnd(
+  tx: DbTransaction,
+  organizationId: string,
+  requesterIds: readonly string[],
+  actor: AccessRequestActor
+): Promise<undefined> {
+  await acquireOrganizationMutationLock(tx, organizationId)
   const approverId = actingUserId(actor)
   await lockOrganizationMemberRows(
     tx,
-    row.organizationId,
-    approverId ? [approverId, row.requesterId] : [row.requesterId]
+    organizationId,
+    approverId ? [approverId, ...requesterIds] : requesterIds
   )
   return undefined
 }

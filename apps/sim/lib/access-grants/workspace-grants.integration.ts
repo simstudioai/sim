@@ -391,18 +391,22 @@ describe('workspace grants', () => {
         reason: 'Need schedules',
       },
     })
-    const preview = () =>
+    const preview = (outcome: 'grant' | 'workspace_grant') =>
       previewAccessRequest.execute({
         principal: admin,
-        input: { requestId: request.id, organizationId, outcome: 'grant' },
+        input: { requestId: request.id, organizationId, outcome },
       })
-    expect(await preview()).toMatchObject({
+    expect(await preview('grant')).toMatchObject({
       canApply: false,
-      unavailableReason: expect.stringContaining('workspace grant'),
+      unavailableReason: expect.stringContaining('Give it to the workspace instead'),
     })
 
     await workspaceGrant([SCHEDULE])
-    expect(await preview()).toMatchObject({ canApply: true, alreadyAvailable: true, changes: [] })
+    expect(await preview('workspace_grant')).toMatchObject({
+      canApply: true,
+      alreadyAvailable: true,
+      changes: [],
+    })
   })
 
   it('applies nowhere once its last workspace is gone', async () => {

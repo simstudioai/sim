@@ -5,6 +5,7 @@ COMMIT;--> statement-breakpoint
 -- A busy table fails fast for migrate.ts to retry rather than queue traffic behind the lock.
 SET lock_timeout = '100ms';--> statement-breakpoint
 ALTER TABLE "access_grant" ADD COLUMN IF NOT EXISTS "audience" text DEFAULT 'people' NOT NULL;--> statement-breakpoint
+ALTER TABLE "access_grant" ADD COLUMN IF NOT EXISTS "from_requests" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "permission_access_request" ADD COLUMN IF NOT EXISTS "requested_for" text DEFAULT 'requester' NOT NULL;--> statement-breakpoint
 DO $$ BEGIN
   IF NOT EXISTS (
