@@ -15,7 +15,7 @@ import { showShellDialog } from '@/main/dialogs'
 import { GlobalShortcut } from '@/main/global-shortcut'
 import type { HostedPanelHost } from '@/main/hosted-panel'
 import { watchAudioUse } from '@/main/meetings/audio-use'
-import { CalendarWatch } from '@/main/meetings/calendar-watch'
+import { CalendarWatch, eventKey } from '@/main/meetings/calendar-watch'
 import { CallWatcher } from '@/main/meetings/call-watcher'
 import {
   type CalendarEventReference,
@@ -174,6 +174,8 @@ export function createMeetings(deps: MeetingsDeps) {
     onCall: (name) => {
       if (config.get('meetingCallPrompt') === false) return
       if (config.get('meetingCallPromptMuted')?.includes(name)) return
+      // Not over a recording still being saved, which the pill is telling of.
+      if (isUnfinished(service.getRecording())) return
       // The calendar's offer stands for the meeting this call is of, answered or not, until it ends.
       if (calendar.isOffered()) return
       offerToRecord({ app: name })
@@ -193,13 +195,14 @@ export function createMeetings(deps: MeetingsDeps) {
       return access ? service.listUpcomingEvents(access.organizationId) : []
     },
     onStarting: (event) => {
-      // Not over a recording, nor one still being saved; looked at again once it is.
-      if (isUnfinished(service.getRecording())) return false
+      // Not over a recording, nor one still being saved, nor another meeting's offer; it is
+      // offered once those are gone. An offer for a call gives way to it.
+      if (isUnfinished(service.getRecording()) || (offer && 'event' in offer)) return false
       offerToRecord({ event })
       return true
     },
     onEnded: (event) => {
-      if (offer && 'event' in offer && offer.event === event) withdrawOffer()
+      if (offer && 'event' in offer && eventKey(offer.event) === eventKey(event)) withdrawOffer()
     },
   })
 
@@ -293,7 +296,7 @@ export function createMeetings(deps: MeetingsDeps) {
       offer = null
     }
     // A meeting that began during the recording may be offered now.
-    if (isUnfinished(before) && !isUnfinished(recording)) calendar.wake()
+    if (isUnfinished(before) && !isUnfinished(recording)) calendar.retry()
     if (!recording) meetingWindow.close()
     showPill()
     if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
@@ -335,9 +338,11 @@ export function createMeetings(deps: MeetingsDeps) {
     showPill()
   }
 
+  /** Takes the offer down, and offers a meeting it kept back, if there is one. */
   function withdrawOffer(): void {
     if (!offer) return
     offer = null
+    calendar.retry()
     showPill()
   }
 
@@ -541,8 +546,9 @@ export function createMeetings(deps: MeetingsDeps) {
 
   function setCallPrompt(on: boolean): void {
     config.set('meetingCallPrompt', on)
-    if (!on) withdrawOffer()
+    // Stopped first, so that taking the offer down brings no other.
     watchCalendar()
+    if (!on) withdrawOffer()
     deps.onMenuChanged()
   }
 
@@ -639,7 +645,7 @@ export function createMeetings(deps: MeetingsDeps) {
             ],
           },
           {
-            label: 'Ask to Record Calls',
+            label: 'Ask to Record Calls and Meetings',
             type: 'checkbox',
             checked: config.get('meetingCallPrompt') !== false,
             click: (menuItem) => setCallPrompt(menuItem.checked),

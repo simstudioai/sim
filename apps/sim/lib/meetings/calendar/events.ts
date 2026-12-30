@@ -3,11 +3,10 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { type CalendarReading, readCalendars } from '@/lib/meetings/calendar/accounts'
 import type { CalendarEvent, CalendarProvider } from '@/lib/meetings/calendar/source'
+import { MEETING_CALENDAR_EVENTS_MAX } from '@/lib/meetings/constants'
 
 /** How long before a meeting began and after it ended its event may lie. */
 const AROUND_MS = 12 * 3_600_000
-/** As many as someone will look through. */
-const EVENTS_SHOWN = 50
 /** How soon after a recording starts the event it is of may begin. */
 const STARTS_WITHIN_MS = 15 * 60_000
 /** How long after it began the recorder may still offer an event, as to a Mac that just woke. */
@@ -74,7 +73,7 @@ export async function listNearbyEvents(
     events: sortBy(events, [
       (event) => -overlap(event),
       ({ startsAt }) => Math.abs(startsAt.getTime() - startedAt),
-    ]).slice(0, EVENTS_SHOWN),
+    ]).slice(0, MEETING_CALENDAR_EVENTS_MAX),
   }
 }
 
@@ -152,5 +151,8 @@ export async function listUpcomingEvents(actor: MeetingActor, now: Date): Promis
     const startsAt = event.startsAt.getTime()
     return isMeeting(event) && startsAt >= from && startsAt <= to
   })
-  return sortBy(upcoming, [({ startsAt }) => startsAt.getTime()])
+  return sortBy(upcoming, [({ startsAt }) => startsAt.getTime()]).slice(
+    0,
+    MEETING_CALENDAR_EVENTS_MAX
+  )
 }

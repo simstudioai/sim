@@ -1,7 +1,7 @@
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import { createDeferred } from '@sim/testing/helpers/deferred'
-import { type MenuItemConstructorOptions, powerMonitor } from 'electron'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MenuItemConstructorOptions } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Electron's global shortcuts, where another app may already hold some. */
 const keys = vi.hoisted(() => ({ bound: new Map<string, () => void>(), taken: new Set<string>() }))
@@ -15,8 +15,16 @@ const notifications = vi.hoisted(
     }[]
 )
 
+/** What the app does as the Mac wakes. */
+const power = vi.hoisted(() => ({ wake: () => {} }))
+
 vi.mock('electron', async () => ({
   ...(await import('@/test/electron-mock')),
+  powerMonitor: {
+    on: (event: string, run: () => void) => {
+      if (event === 'resume') power.wake = run
+    },
+  },
   globalShortcut: {
     register: (key: string, run: () => void) => {
       if (keys.taken.has(key) || keys.bound.has(key)) return false
@@ -81,6 +89,7 @@ vi.mock('@/main/meetings/service', () => ({
       return { ok: true }
     }
     return {
+      start: () => {},
       getRecording: () => fake.recording,
       hearing: () => null,
       access: () => fake.access,
@@ -272,6 +281,12 @@ beforeEach(() => {
     preferences: () => ({ notificationsEnabled: true, notificationSounds: false }),
     panelHost: {},
   } as unknown as MeetingsDeps)
+})
+
+afterEach(() => {
+  // Each test's meetings keep timers of their own, which must not run into the next test.
+  meetings.quit()
+  vi.useRealTimers()
 })
 
 describe('for someone who may not record', () => {
@@ -624,7 +639,11 @@ describe('calls', () => {
       return buttons
     }
     const askToRecord = (checked: boolean) =>
-      meetingsItem('Ask to Record Calls')?.click?.({ checked } as never, undefined, {} as never)
+      meetingsItem('Ask to Record Calls and Meetings')?.click?.(
+        { checked } as never,
+        undefined,
+        {} as never
+      )
 
     it('is not made again for an app the person said not to ask about', () => {
       allow(true)
@@ -637,11 +656,11 @@ describe('calls', () => {
     it('is never made while turned off, and is made again once turned on', () => {
       allow(true)
       askToRecord(false)
-      expect(meetingsItem('Ask to Record Calls')?.checked).toBe(false)
+      expect(meetingsItem('Ask to Record Calls and Meetings')?.checked).toBe(false)
       expect(call(ZOOM)).toBeNull()
 
       askToRecord(true)
-      expect(meetingsItem('Ask to Record Calls')?.checked).toBe(true)
+      expect(meetingsItem('Ask to Record Calls and Meetings')?.checked).toBe(true)
       expect(call(ZOOM)).not.toBeNull()
     })
 
@@ -677,11 +696,11 @@ describe('calls', () => {
 describe('meetings on the calendar', () => {
   const MINUTE = 60_000
   /** A meeting with someone else that begins in this many minutes and lasts half an hour. */
-  const meetingIn = (minutes: number) => ({
+  const meetingIn = (minutes: number, eventId = 'weekly', title = 'Weekly sync') => ({
     provider: 'google',
     calendarId: 'me@example.test',
-    eventId: 'weekly',
-    title: 'Weekly sync',
+    eventId,
+    title,
     startsAt: Date.now() + minutes * MINUTE,
     endsAt: Date.now() + (minutes + 30) * MINUTE,
   })
@@ -706,13 +725,35 @@ describe('meetings on the calendar', () => {
     allow(true)
     await vi.advanceTimersByTimeAsync(0)
     expect(offered()).toEqual(OFFER)
+    meetings.start()
     // Timers stand still while the Mac sleeps; only the clock moves on.
     vi.setSystemTime(Date.now() + 4 * 60 * MINUTE)
     fake.upcoming = []
-    const resume = vi.mocked(powerMonitor.on).mock.calls.findLast(([event]) => event === 'resume')
-    if (!resume) throw new Error('Nothing listens for the Mac waking')
-    ;(resume[1] as () => void)()
+    power.wake()
     await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+  })
+
+  it('stays up for as long as the meeting is moved to go on', async () => {
+    const meeting = meetingIn(1)
+    fake.upcoming = [meeting]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    fake.upcoming = [{ ...meeting, endsAt: meeting.endsAt + 30 * MINUTE }]
+    await vi.advanceTimersByTimeAsync(40 * MINUTE)
+    expect(offered()).toEqual(OFFER)
+    await vi.advanceTimersByTimeAsync(22 * MINUTE)
+    expect(offered()).toBeNull()
+  })
+
+  it('offers two meetings that begin together one after the other', async () => {
+    fake.upcoming = [meetingIn(1, 'weekly'), meetingIn(1, 'standup', 'Standup')]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+    pill.press('not-now')
+    expect(offered()).toEqual(['Record Standup?', 'Record', 'Not now'])
+    pill.press('not-now')
     expect(offered()).toBeNull()
   })
 
@@ -748,7 +789,7 @@ describe('meetings on the calendar', () => {
     await vi.advanceTimersByTimeAsync(10 * MINUTE)
     expect(fake.calendarReads).toBeGreaterThan(reads)
     const before = fake.calendarReads
-    meetingsItem('Ask to Record Calls')?.click?.(
+    meetingsItem('Ask to Record Calls and Meetings')?.click?.(
       { checked: false } as never,
       undefined,
       {} as never
@@ -757,11 +798,13 @@ describe('meetings on the calendar', () => {
     expect(fake.calendarReads).toBe(before)
   })
 
-  it('is offered once a recording that ran into it is saved', async () => {
+  it('is offered once a recording that ran into it is saved, though Sim no longer lists it', async () => {
     fake.upcoming = [meetingIn(3)]
     allow(true)
     show({})
-    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    await vi.advanceTimersByTimeAsync(0)
+    fake.upcoming = []
+    await vi.advanceTimersByTimeAsync(15 * MINUTE)
     show({ phase: 'saving' })
     await vi.advanceTimersByTimeAsync(0)
     expect(offered()).toBeNull()

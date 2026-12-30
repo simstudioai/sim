@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http'
 import type { Page } from '@playwright/test'
-import { expect, test } from './harness'
+import { expect, ignorePageClosed, shellDialog, test } from './harness'
 import { serveSignedIn } from './session-fixture'
 
 /**
@@ -85,6 +85,9 @@ test('offers to record a meeting as it begins, and starts it linked only once as
     await pill.getByRole('button', { name: 'Record', exact: true }).click()
     await expect.poll(() => starts.length, { timeout: 15_000 }).toBe(1)
     expect(starts[0]).toMatchObject({ calendarEvent: EVENT, takeover: false })
+    // Answered, so that nothing is left open as the app quits.
+    const refusal = await shellDialog(app, 'Meeting notes are turned off for you.')
+    await refusal.getByRole('button', { name: 'OK', exact: true }).click().catch(ignorePageClosed)
     const pillShown = () =>
       app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows().some(

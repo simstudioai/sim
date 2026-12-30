@@ -6,6 +6,7 @@ import {
   meetingResponse,
   organizationMeetingsParams,
 } from '@/lib/api/contracts/meetings'
+import { MEETING_CALENDAR_EVENTS_MAX } from '@/lib/meetings/constants'
 
 const { provider } = calendarEventReferenceSchema.shape
 
@@ -37,7 +38,7 @@ export const listMeetingCalendarEventsContract = defineRouteContract({
         })
       ),
       /** The events around the meeting, the likeliest first. */
-      events: z.array(nearbyEventSchema),
+      events: z.array(nearbyEventSchema).max(MEETING_CALENDAR_EVENTS_MAX),
     }),
   },
 })
@@ -70,6 +71,8 @@ export const listUpcomingCalendarEventsContract = defineRouteContract({
   params: organizationMeetingsParams,
   response: {
     mode: 'json',
-    schema: z.object({ events: z.array(nearbyEventSchema.omit({ account: true })) }),
+    schema: z.object({
+      events: z.array(nearbyEventSchema.omit({ account: true })).max(MEETING_CALENDAR_EVENTS_MAX),
+    }),
   },
 })
