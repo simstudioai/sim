@@ -144,6 +144,11 @@ describe('joinPieces', () => {
       [{ startMs: 700, endMs: 900 }]
     )
     expect(texts(lines)).toEqual(['one', 'two', 'three'])
+    const unknown = (text: string, startMs: number) => ({
+      ...piece(text, startMs, startMs + 400),
+      track: 'others' as const,
+    })
+    expect(texts(joinPieces([unknown('one', 0), unknown('two', 900)], []))).toEqual(['one', 'two'])
     const underway = [{ startMs: 300, endMs: 800 }]
     expect(texts(joinPieces([piece('one', 0, 500), piece('two', 1_000, 1_500)], underway))).toEqual(
       ['one', 'two']

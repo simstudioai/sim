@@ -39,7 +39,7 @@ const LINE_PAUSE_MS = 2_500
 const SENTENCE_PAUSE_MS = 1_000
 /** ...or it would run longer than this. */
 const LINE_MAX_MS = 30_000
-const SENTENCE_END = /[.?!…。？！]["'’”)]*$/u
+const SENTENCE_END = /[.?!…。？！]["'’”)」』）]*$/u
 /** A voice and a live label must share at least this much speech to be taken for each other... */
 const MIN_SHARED_MS = 500
 /** ...and at least this share of the voice's speech. */
@@ -163,6 +163,8 @@ export function joinPieces(
     const endMs = Math.max(line.endMs, piece.endMs)
     if (
       line.voice === piece.voice &&
+      // A voice the provider could not tell apart is nobody in particular on the others' track.
+      (piece.track === 'me' || piece.voice !== null) &&
       pause < LINE_PAUSE_MS &&
       !(pause >= SENTENCE_PAUSE_MS && SENTENCE_END.test(line.text)) &&
       endMs - line.startMs <= LINE_MAX_MS &&
