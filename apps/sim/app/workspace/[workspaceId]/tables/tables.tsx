@@ -1486,7 +1486,7 @@ function TablesContent() {
           if (!open) setActiveFolder(null)
         }}
         title={`Delete ${activeFolder?.name ?? 'folder'}`}
-        text='Everything inside it is deleted too. Restore them from Recently deleted in Settings'
+        text='Everything inside it is deleted too. You can restore them from Recently deleted in Settings'
         confirm={{
           label: 'Delete',
           onClick: handleDeleteFolder,
@@ -1500,7 +1500,7 @@ function TablesContent() {
         title={bulkDeleteTitle}
         text={
           selectedFolderIds.length > 0
-            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder is' : 'folders are'} deleted too. Restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder is' : 'folders are'} deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
             : tableDeletionText(selectedTableRowCount, selectedTableIds.length)
         }
         confirm={{

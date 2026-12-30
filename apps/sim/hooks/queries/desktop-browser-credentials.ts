@@ -56,7 +56,8 @@ export function useBrowserNeverSaved() {
 /**
  * Writers for the lists above. Every shell call that changes a list answers with the new list, so
  * each writer stores that answer instead of reading again. Forgetting a password also drops its
- * agent sign-ins, so a new password list re-reads them.
+ * agent sign-ins, and forgetting every password clears the never-saved sites, so a new password
+ * list re-reads both.
  */
 export function useBrowserCredentialWriters() {
   const queryClient = useQueryClient()
@@ -65,6 +66,7 @@ export function useBrowserCredentialWriters() {
       setCredentials: (credentials: BrowserCredentialMetadata[]) => {
         queryClient.setQueryData(browserCredentialKeys.list(), credentials)
         void queryClient.invalidateQueries({ queryKey: browserCredentialKeys.agentSignIns() })
+        void queryClient.invalidateQueries({ queryKey: browserCredentialKeys.neverSaved() })
       },
       setAgentSignIns: (signIns: BrowserAgentSignIn[]) => {
         queryClient.setQueryData(browserCredentialKeys.agentSignIns(), signIns)

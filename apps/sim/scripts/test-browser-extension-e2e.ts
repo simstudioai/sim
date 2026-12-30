@@ -1015,7 +1015,7 @@ try {
           { message: `${scope}: the current composer resumes after capture` }
         )
         .toBe(false)
-      await expect(app.getByText(/Your draft changed/)).toHaveCount(0)
+      await expect(app.getByText(/Draft changed/)).toHaveCount(0)
       assert.equal(uploadAttempts, 0)
       await browserContext.unroute(uploadEndpoint, interceptUpload)
       const recoveryKey = await attachScreenshot(app.getByRole('main'), scope)

@@ -26,21 +26,25 @@ const ACTION_LABELS: Record<string, string> = {
 export function ComputerUseActivity() {
   const { activeAction: activity } = useComputerUseStatus()
   if (!activity) return null
+  const status = (
+    <span className='truncate'>
+      Computer use · {activity.appName ?? 'Mac app'} · {ACTION_LABELS[activity.action] ?? 'Working'}
+    </span>
+  )
   return (
     <div
       role='status'
       aria-live='polite'
       className='mb-2 flex cursor-default items-center justify-between gap-3 rounded-lg bg-[var(--surface-3)] px-3 py-2 text-sm'
     >
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <span className='truncate'>
-            Computer use · {activity.appName ?? 'Mac app'} ·{' '}
-            {ACTION_LABELS[activity.action] ?? 'Working'}
-          </span>
-        </Tooltip.Trigger>
-        <Tooltip.Content>{activity.bundleId}</Tooltip.Content>
-      </Tooltip.Root>
+      {activity.bundleId ? (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>{status}</Tooltip.Trigger>
+          <Tooltip.Content>{activity.bundleId}</Tooltip.Content>
+        </Tooltip.Root>
+      ) : (
+        status
+      )}
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <Chip

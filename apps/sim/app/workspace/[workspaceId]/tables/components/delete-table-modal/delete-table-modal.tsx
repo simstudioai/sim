@@ -19,7 +19,7 @@ interface DeleteTableModalProps {
  */
 export function tableDeletionText(rowCount: number, tableCount = 1): string {
   const one = tableCount === 1
-  const restore = `Restore ${one ? 'it' : 'them'} from Recently deleted in Settings`
+  const restore = `You can restore ${one ? 'it' : 'them'} from Recently deleted in Settings`
   if (rowCount === 0) return restore
   const rows = countLabel(rowCount, 'row')
   return `${one ? 'Its' : 'Their'} ${rows} ${rowCount === 1 ? 'is' : 'are'} deleted too. ${restore}`
