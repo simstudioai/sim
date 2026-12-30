@@ -544,12 +544,12 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
           <p className='text-caption text-[var(--text-muted)]'>
             Deleted in the source. Map it to an existing{' '}
             {FORK_RESOURCE_KIND_LABEL[entry.kind] ?? 'resource'} in {controller.targetWorkspaceName}
-            , or fix the reference in the source and redeploy.
+            , or fix the reference in the source and redeploy
           </p>
         ) : null}
         {entry.candidatesTruncated ? (
           <p className='text-caption text-[var(--text-muted)]'>
-            Too many targets to list. Search covers only the ones shown.
+            Too many targets to list. Search covers only the ones shown
           </p>
         ) : null}
       </div>

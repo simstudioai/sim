@@ -108,7 +108,7 @@ export function SimLinkModal({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {organizationName && (
-          <ChipModalDescription>Create this link in {organizationName}.</ChipModalDescription>
+          <ChipModalDescription>Create this link in {organizationName}</ChipModalDescription>
         )}
         <ChipModalField
           type='input'

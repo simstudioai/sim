@@ -74,7 +74,7 @@ export const PreviewPanel = memo(function PreviewPanel({
         <div className='flex min-h-0 flex-1 flex-col'>
           <PreviewNotice>
             Showing the source because the --- block that opens this file is not a valid Sim page
-            header: {headerError}.
+            header: {headerError}
           </PreviewNotice>
           <ReadOnlySource key={fileId} content={content} name={filename} type={mimeType ?? ''} />
         </div>

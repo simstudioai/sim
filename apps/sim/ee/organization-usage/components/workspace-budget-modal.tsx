@@ -171,7 +171,7 @@ function WorkspaceBudgetForm({
       <>
         <ChipModalBody>
           <ChipModalDescription>
-            This workspace can't have a budget. Remove it so member credit limits apply here.
+            This workspace can't have a budget. Remove it so member credit limits apply here
           </ChipModalDescription>
           <ChipModalError>{saveError ?? loadError}</ChipModalError>
         </ChipModalBody>

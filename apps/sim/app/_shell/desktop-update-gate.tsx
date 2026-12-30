@@ -113,7 +113,7 @@ export function DesktopUpdateGate() {
       <div className='flex max-w-sm flex-col gap-2'>
         <h1 className={pageHeadingClassName}>Update Sim to continue</h1>
         <p className='text-sm text-[var(--text-muted)]'>
-          This version of the Sim desktop app is no longer supported.
+          This version of the Sim desktop app is no longer supported
         </p>
       </div>
       {action ? (
@@ -127,7 +127,7 @@ export function DesktopUpdateGate() {
         </Chip>
       ) : (
         <p className='text-sm text-[var(--text-muted)]'>
-          Your organization manages Sim updates. Ask your IT team for the newest version.
+          Your organization manages Sim updates. Ask your IT team for the newest version
         </p>
       )}
       {updateState.status === 'error' && (
