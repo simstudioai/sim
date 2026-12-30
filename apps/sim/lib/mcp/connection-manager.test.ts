@@ -47,9 +47,23 @@ vi.mock('@/lib/mcp/domain-check', () => ({
 vi.mock('@/lib/mcp/oauth', () => mcpOauthMock)
 
 import { McpConnectionManager } from '@/lib/mcp/connection-manager'
-import type { McpClientOptions, McpServerConfig } from '@/lib/mcp/types'
+import type { McpClientOptions } from '@/lib/mcp/types'
 
 const mockGetOrCreateOauthRow = mcpOauthMockFns.mockGetOrCreateOauthRow
+
+/** Every client the manager opens connects and supports listChanged, except as `client` says. */
+function mockClients(client: (options: McpClientOptions) => Partial<MockMcpClient>): void {
+  function build(options: McpClientOptions): MockMcpClient {
+    return {
+      connect: vi.fn().mockResolvedValue(undefined),
+      disconnect: vi.fn().mockResolvedValue(undefined),
+      hasListChangedCapability: vi.fn().mockReturnValue(true),
+      onClose: vi.fn(),
+      ...client(options),
+    }
+  }
+  MockMcpClientConstructor.mockImplementation(build)
+}
 
 beforeAll(() => {
   setEnvFlags({ isTest: false })
@@ -387,18 +401,7 @@ describe('McpConnectionManager', () => {
     it('closes a connection that finishes opening after its server was disconnected', async () => {
       const connected = createDeferred<void>()
       const disconnect = vi.fn().mockResolvedValue(undefined)
-      MockMcpClientConstructor.mockImplementation(
-        class {
-          constructor() {
-            Object.assign(this, {
-              connect: vi.fn().mockReturnValue(connected.promise),
-              disconnect,
-              hasListChangedCapability: vi.fn().mockReturnValue(true),
-              onClose: vi.fn(),
-            })
-          }
-        }
-      )
+      mockClients(() => ({ connect: vi.fn().mockReturnValue(connected.promise), disconnect }))
 
       const mgr = createFreshManager()
       const connecting = mgr.connect(serverConfig('server-7'), 'user-1', 'ws-1', 'settings')
@@ -413,20 +416,11 @@ describe('McpConnectionManager', () => {
 
     it('replaces a connection opened with settings the server no longer has', async () => {
       const clients: { url: string; disconnect: ReturnType<typeof vi.fn> }[] = []
-      MockMcpClientConstructor.mockImplementation(
-        class {
-          constructor({ config }: { config: McpServerConfig }) {
-            const disconnect = vi.fn().mockResolvedValue(undefined)
-            clients.push({ url: config.url ?? '', disconnect })
-            Object.assign(this, {
-              connect: vi.fn().mockResolvedValue(undefined),
-              disconnect,
-              hasListChangedCapability: vi.fn().mockReturnValue(true),
-              onClose: vi.fn(),
-            })
-          }
-        }
-      )
+      mockClients(({ config }) => {
+        const disconnect = vi.fn().mockResolvedValue(undefined)
+        clients.push({ url: config.url ?? '', disconnect })
+        return { disconnect }
+      })
       const mgr = createFreshManager()
       const config = serverConfig('server-9')
       const moved = { ...config, url: 'https://moved.example.com/mcp' }
@@ -449,20 +443,12 @@ describe('McpConnectionManager', () => {
         .mockResolvedValueOnce(undefined)
         .mockReturnValueOnce(inFlight.promise)
         .mockResolvedValue(undefined)
-      MockMcpClientConstructor.mockImplementation(
-        class {
-          constructor() {
-            Object.assign(this, {
-              connect,
-              disconnect: vi.fn().mockResolvedValue(undefined),
-              hasListChangedCapability: vi.fn().mockReturnValue(true),
-              onClose: vi.fn().mockImplementation((handler: () => void) => {
-                closeHandler = handler
-              }),
-            })
-          }
-        }
-      )
+      mockClients(() => ({
+        connect,
+        onClose: vi.fn((handler: () => void) => {
+          closeHandler = handler
+        }),
+      }))
       const mgr = createFreshManager()
       const config = serverConfig('server-10')
       await mgr.connect(config, 'user-1', 'ws-1', 'settings')
@@ -483,20 +469,12 @@ describe('McpConnectionManager', () => {
       let closeHandler: (() => void) | undefined
       const reconnect = createDeferred<void>()
       const connect = vi.fn().mockResolvedValueOnce(undefined).mockReturnValue(reconnect.promise)
-      MockMcpClientConstructor.mockImplementation(
-        class {
-          constructor() {
-            Object.assign(this, {
-              connect,
-              disconnect: vi.fn().mockResolvedValue(undefined),
-              hasListChangedCapability: vi.fn().mockReturnValue(true),
-              onClose: vi.fn().mockImplementation((handler: () => void) => {
-                closeHandler = handler
-              }),
-            })
-          }
-        }
-      )
+      mockClients(() => ({
+        connect,
+        onClose: vi.fn((handler: () => void) => {
+          closeHandler = handler
+        }),
+      }))
 
       const mgr = createFreshManager()
       await mgr.connect(serverConfig('server-8'), 'user-1', 'ws-1', 'settings')
