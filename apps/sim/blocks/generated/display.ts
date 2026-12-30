@@ -295,6 +295,7 @@ import {
   SSMIcon,
   StagehandIcon,
   StartIcon,
+  StaticBoxIcon,
   StripeIcon,
   STSIcon,
   STTIcon,
@@ -3689,6 +3690,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#2FB3FF',
     icon: StartIcon,
     hideFromToolbar: true,
+  },
+  staticbox: {
+    type: 'staticbox',
+    name: 'StaticBox',
+    category: 'tools',
+    bgColor: '#0B1220',
+    icon: StaticBoxIcon,
   },
   stripe: {
     type: 'stripe',
