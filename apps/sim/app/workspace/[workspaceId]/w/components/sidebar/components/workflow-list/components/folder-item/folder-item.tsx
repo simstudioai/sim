@@ -613,15 +613,11 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showDelete={hasEditRole}
         disableDelete={effectiveLocked || !canDeleteSelection}
         deleteDisabledReason={
-          effectiveLocked
-            ? 'Unlock to delete'
-            : canDeleteSelection
-              ? undefined
-              : 'A workspace keeps at least one workflow'
+          canDeleteSelection ? undefined : 'A workspace keeps at least one workflow'
         }
         onToggleLock={handleToggleLock}
         showLock={hasAdminRole && !isMixedSelection && selectedFolders.size <= 1}
-        disableLock={inheritedFolderLocked}
+        lockedByFolder={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
       />

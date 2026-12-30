@@ -960,9 +960,10 @@ export function TableGrid({
   )
 
   const hasWorkflowColumns = columns.some((c) => !!c.workflowGroupId)
+  const showRowRunButton = hasWorkflowColumns && userPermissions.hasEditRole
   const { colWidth: checkboxColWidth, numRegionWidth } = checkboxColLayout(
     tableData?.rowCount ?? 0,
-    hasWorkflowColumns
+    showRowRunButton
   )
 
   const pinnedColumnSet = useMemo(() => new Set(pinnedColumns), [pinnedColumns])
@@ -5049,7 +5050,7 @@ export function TableGrid({
                                 onRowMouseDown={handleRowMouseDown}
                                 onRowMouseEnter={handleRowMouseEnter}
                                 runningCount={runningByRowId[row.id] ?? 0}
-                                hasWorkflowColumns={hasWorkflowColumns}
+                                showRunButton={showRowRunButton}
                                 numRegionWidth={numRegionWidth}
                                 onStopRow={onStopRow}
                                 onRunRow={onRunRow}

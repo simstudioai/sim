@@ -23,7 +23,11 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -338,7 +342,7 @@ export function AddConnectorModal({
     refetch: refetchCredentials,
   } = credentialsQuery
   const credentialsBlocked = isBlockingQueryError(credentialsQuery)
-  const rawCredentials = (credentialsBlocked ? undefined : credentialsQuery.data) ?? []
+  const rawCredentials = readableData(credentialsQuery) ?? []
 
   useCredentialRefreshTriggers(refetchCredentials, connectorProviderId ?? '', scope)
 

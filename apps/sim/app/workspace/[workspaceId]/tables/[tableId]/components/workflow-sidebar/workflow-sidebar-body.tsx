@@ -568,7 +568,7 @@ export function WorkflowSidebarBody({
               <div className='flex min-w-0 items-center justify-between gap-2 pl-0.5'>
                 <Label>Workflow preview</Label>
               </div>
-              <div className='relative h-40 overflow-hidden rounded-lg border border-[var(--border)]'>
+              <div className='relative h-40 overflow-hidden rounded-sm border border-[var(--border)]'>
                 {workflowState.isLoading ? (
                   <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
                     <Spinner />
@@ -588,7 +588,7 @@ export function WorkflowSidebarBody({
                     </div>
                     {!isEnrichment && (
                       <Chip
-                        aria-label='Open workflow'
+                        aria-label='Open in new tab'
                         type='button'
                         variant='border-shadow'
                         size='sm'

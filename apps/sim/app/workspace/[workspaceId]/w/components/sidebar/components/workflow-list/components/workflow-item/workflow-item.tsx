@@ -500,15 +500,11 @@ export const WorkflowItem = memo(function WorkflowItem({
         showDelete={hasEditRole}
         disableDelete={!canDeleteSelection || effectiveLocked}
         deleteDisabledReason={
-          effectiveLocked
-            ? 'Unlock to delete'
-            : canDeleteSelection
-              ? undefined
-              : 'A workspace keeps at least one workflow'
+          canDeleteSelection ? undefined : 'A workspace keeps at least one workflow'
         }
         onToggleLock={handleToggleLock}
         showLock={hasAdminRole && !isMixedSelection && selectedWorkflows.size <= 1}
-        disableLock={inheritedFolderLocked}
+        lockedByFolder={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
       />

@@ -5,6 +5,7 @@ import { formatRelativeTime } from '@sim/utils/formatting'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import {
   STATUS_TONE_COLOR,
+  StatusText,
   type StatusTone,
 } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
@@ -47,7 +48,7 @@ export function TestRunPicker({ workspaceId, name, detail }: TestRunPickerProps)
             <span className='min-w-0 flex-1'>{runLabel(run, run.id === latestId)}</span>
             <span className='text-caption text-[var(--text-muted)]'>{runResult(run)}</span>
             {run.version === 'draft' && <Badge>Draft</Badge>}
-            {!run.current && <Badge variant='amber'>Out of date</Badge>}
+            {!run.current && <StatusText tone='settled'>Out of date</StatusText>}
           </span>
         ),
       }))}

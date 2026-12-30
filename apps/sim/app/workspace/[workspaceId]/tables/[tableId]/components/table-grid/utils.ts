@@ -97,7 +97,7 @@ export function rowSelectionCoversAll(sel: RowSelection, rows: TableRowType[]): 
 /** Returns sticky row-number column dimensions sized to the digit count of `rowCount`. */
 export function checkboxColLayout(
   rowCount: number,
-  hasWorkflowCols: boolean
+  hasRunButton: boolean
 ): { colWidth: number; numRegionWidth: number } {
   const digits = rowCount > 0 ? Math.floor(Math.log10(rowCount)) + 1 : 1
   const numWidth = Math.max(20, digits * 8 + 4)
@@ -105,9 +105,9 @@ export function checkboxColLayout(
   // room, min 32). The select-all header checkbox centers in the same region so it
   // lines up with the per-row checkboxes.
   const numRegionWidth = Math.max(32, numWidth + 12)
-  // Workflow tables add a 20px run/stop button (+6px gap, +4px pad) to the right of
+  // A row run/stop button adds 20px (+6px gap, +4px pad) to the right of
   // the region; the checkbox stays centered in the space that remains.
-  const colWidth = numRegionWidth + (hasWorkflowCols ? 30 : 0)
+  const colWidth = numRegionWidth + (hasRunButton ? 30 : 0)
   return { colWidth, numRegionWidth }
 }
 

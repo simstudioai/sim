@@ -10,6 +10,9 @@ interface ConnectorDocumentsTabProps {
   knowledgeBaseId: string
   connectorId: string
   filter: ConnectorDocumentFilter
+}
+
+interface ConnectorDocumentsTabFilterProps extends ConnectorDocumentsTabProps {
   onFilterChange: (filter: ConnectorDocumentFilter) => void
 }
 
@@ -17,7 +20,7 @@ export function ConnectorDocumentsTab({
   knowledgeBaseId,
   connectorId,
   filter,
-}: Omit<ConnectorDocumentsTabProps, 'onFilterChange'>) {
+}: ConnectorDocumentsTabProps) {
   return (
     <div className='px-2'>
       <ConnectorDocuments
@@ -34,7 +37,7 @@ export function ConnectorDocumentsTabFilter({
   connectorId,
   filter,
   onFilterChange,
-}: ConnectorDocumentsTabProps) {
+}: ConnectorDocumentsTabFilterProps) {
   const query = useConnectorDocuments(knowledgeBaseId, connectorId, { filter })
   return (
     <ConnectorDocumentStatusFilter

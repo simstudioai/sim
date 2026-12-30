@@ -35,7 +35,7 @@ interface PreviewZoomControls {
 }
 
 interface PreviewToolbarProps {
-  /** Opens the file's find, as Cmd/Ctrl+F does. */
+  /** Opens the file's find, as Cmd/Ctrl+F does. Shown in the host's bar only, like every file's find chip. */
   onFind?: () => void
   navigation?: PreviewNavigationControls
   zoom?: PreviewZoomControls
@@ -45,7 +45,6 @@ interface PreviewToolbarProps {
 /** The file's find, page and zoom controls: in the host's bar when it has one, else a line of their own. */
 export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewToolbarProps) {
   const hosted = useFileControlsHosted()
-  const find = onFind && <FindChip onOpen={onFind} />
   /** A single page or slide has nowhere to go, so it draws no page controls. */
   const pageNavigation = navigation && navigation.total > 1 && (
     <PreviewNavigationControls {...navigation} />
@@ -53,7 +52,7 @@ export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewT
   if (hosted) {
     return (
       <FileControls>
-        {find}
+        {onFind && <FindChip onOpen={onFind} />}
         {pageNavigation}
         {zoom && <PreviewZoomMenu {...zoom} />}
       </FileControls>
@@ -66,10 +65,7 @@ export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewT
         className
       )}
     >
-      <div className='flex items-center gap-1'>
-        {find}
-        {pageNavigation}
-      </div>
+      <div className='flex items-center gap-1'>{pageNavigation}</div>
       <div className='flex items-center gap-1 max-md:ml-auto'>
         {zoom && <PreviewZoomMenu {...zoom} />}
       </div>

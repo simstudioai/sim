@@ -597,7 +597,12 @@ export default function Logs() {
         handleNavigateNextEvent()
       }
 
-      if (e.key === 'Enter' && selectedLogIdRef.current) {
+      // A focused control keeps its own Enter (Previous, Close, Run again…).
+      if (
+        e.key === 'Enter' &&
+        selectedLogIdRef.current &&
+        !target?.closest('button, a, [role="button"], [role="switch"]')
+      ) {
         e.preventDefault()
         const willOpen = !isSidebarOpenRef.current
         dispatch({ type: 'TOGGLE_SIDEBAR' })

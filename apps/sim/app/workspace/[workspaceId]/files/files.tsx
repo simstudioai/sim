@@ -1006,16 +1006,15 @@ function FilesContent() {
             .join('; ')
           const unlisted = failures.length - MAX_LISTED_UPLOAD_FAILURES
           const description = unlisted > 0 ? `${listed}; and ${unlisted} more` : listed
-          const title =
-            uploadedCount > 0
-              ? `${uploadedCount} of ${results.length} files uploaded`
-              : failures.length === 1
-                ? `Couldn't upload "${failures[0].name}"`
-                : `Couldn't upload ${failures.length} files`
-          toast.error(title, {
-            description:
-              uploadedCount === 0 && failures.length === 1 ? failures[0].message : description,
-          })
+          if (uploadedCount > 0) {
+            toast.warning(`${uploadedCount} of ${results.length} files uploaded`, { description })
+          } else if (failures.length === 1) {
+            toast.error(`Couldn't upload "${failures[0].name}"`, {
+              description: failures[0].message,
+            })
+          } else {
+            toast.error(`Couldn't upload ${failures.length} files`, { description })
+          }
         } else if (uploadedCount === results.length) {
           toast.success(
             uploadedCount === 1
@@ -1023,7 +1022,7 @@ function FilesContent() {
               : `${uploadedCount} files uploaded`
           )
         } else if (uploadedCount > 0) {
-          toast.success(`${uploadedCount} of ${results.length} files uploaded`)
+          toast.warning(`${uploadedCount} of ${results.length} files uploaded`)
         }
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })

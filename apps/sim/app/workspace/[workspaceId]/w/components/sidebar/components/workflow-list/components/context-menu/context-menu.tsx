@@ -66,13 +66,14 @@ interface ContextMenuProps {
   /** Why Duplicate is disabled: a locked folder, or nothing to duplicate. */
   duplicateDisabledReason?: string
   disableDelete?: boolean
-  /** Why Delete is disabled; give it whenever `disableDelete` is set. */
+  /** Why Delete is disabled when the item isn't locked (a lock gives its own reason). */
   deleteDisabledReason?: string
   disableCreate?: boolean
   disableCreateFolder?: boolean
   onToggleLock?: () => void
   showLock?: boolean
-  disableLock?: boolean
+  /** Locked through a parent folder, so it can't be unlocked here. */
+  lockedByFolder?: boolean
   isLocked?: boolean
   showDelete?: boolean
   selectedCount?: number
@@ -132,7 +133,7 @@ export function ContextMenu({
   disableCreateFolder = false,
   onToggleLock,
   showLock = false,
-  disableLock = false,
+  lockedByFolder = false,
   isLocked = false,
   showDelete = true,
   selectedCount = 1,
@@ -144,6 +145,9 @@ export function ContextMenu({
    */
   const justSelectedRenameRef = useRef(false)
   const hasCreateRows = Boolean((showCreate && onCreate) || (showCreateFolder && onCreateFolder))
+  /** A folder's lock can only be lifted on that folder, so it names the folder instead of "Unlock". */
+  const lockedReason = (verb: string) =>
+    lockedByFolder ? 'Locked by its folder' : isLocked ? `Unlock to ${verb}` : undefined
 
   return (
     <PositionedMenu
@@ -175,7 +179,7 @@ export function ContextMenu({
             label: 'New workflow',
             icon: Plus,
             disabled: disableCreate,
-            disabledReason: disableCreate && isLocked ? 'Unlock to add workflows' : undefined,
+            disabledReason: disableCreate ? lockedReason('add workflows') : undefined,
             onSelect: onCreate,
           },
         showCreateFolder &&
@@ -183,7 +187,7 @@ export function ContextMenu({
             label: 'New folder',
             icon: FolderPlus,
             disabled: disableCreateFolder,
-            disabledReason: disableCreateFolder && isLocked ? 'Unlock to add folders' : undefined,
+            disabledReason: disableCreateFolder ? lockedReason('add folders') : undefined,
             onSelect: onCreateFolder,
           },
         showPin && onTogglePin && pinAction(onTogglePin, isPinned),
@@ -225,26 +229,28 @@ export function ContextMenu({
             },
             {
               disabled: disableRename,
-              disabledReason: isLocked ? 'Unlock to rename' : undefined,
+              disabledReason: lockedReason('rename'),
             }
           ),
         moveToAction(moveOptions, onMove, {
           count: selectedCount,
           disabled: disableMove,
-          disabledReason: disableMove && isLocked ? 'Unlock to move' : undefined,
+          disabledReason: disableMove ? lockedReason('move') : undefined,
         }),
         showLock &&
           onToggleLock &&
           lockAction(onToggleLock, isLocked, {
-            disabled: disableLock,
-            disabledReason: disableLock ? 'Locked by its folder' : undefined,
+            disabled: lockedByFolder,
+            disabledReason: lockedByFolder ? 'Locked by its folder' : undefined,
           }),
         showDelete &&
           onDelete &&
           deleteAction(onDelete, {
             count: selectedCount,
             disabled: disableDelete,
-            disabledReason: disableDelete ? deleteDisabledReason : undefined,
+            disabledReason: disableDelete
+              ? (lockedReason('delete') ?? deleteDisabledReason)
+              : undefined,
           }),
       ]}
     />

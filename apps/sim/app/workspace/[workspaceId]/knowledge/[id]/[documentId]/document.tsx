@@ -21,6 +21,7 @@ import { ResourceLoadError, ResourceNoResults } from '@/components/resource-stat
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
   isBlockingQueryError,
@@ -781,7 +782,12 @@ export function Document({
     updateChunk(chunkId, { enabled: newEnabled })
     updateChunkMutation(
       { knowledgeBaseId, documentId, chunkId, enabled: newEnabled },
-      { onError: () => updateChunk(chunkId, { enabled: chunk.enabled }) }
+      {
+        onError: (error) => {
+          updateChunk(chunkId, { enabled: chunk.enabled })
+          toastError(newEnabled ? "Couldn't enable chunk" : "Couldn't disable chunk", error)
+        },
+      }
     )
   }
 

@@ -6,6 +6,7 @@ import { PlayOutline, Square } from '@sim/emcn/icons'
 import type { ActiveDispatch } from '@/lib/api/contracts/tables'
 import type { TableRow as TableRowType, WorkflowGroup } from '@/lib/table'
 import { getUnmetGroupDeps } from '@/lib/table/deps'
+import { stopRunningLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-selection-actions'
 import type { TimezoneState } from '@/hooks/queries/general-settings'
 import type { SaveReason } from '../../types'
 import { CellContent } from './cells'
@@ -53,8 +54,8 @@ export interface DataRowProps {
   onRowMouseEnter: (rowIndex: number) => void
   /** Number of workflow cells in this row currently in a running/queued state. */
   runningCount: number
-  /** Whether the table has at least one workflow column — controls whether a run/stop icon is rendered. */
-  hasWorkflowColumns: boolean
+  /** Whether the row shows its run/stop button: the table has a workflow column and the viewer can edit. */
+  showRunButton: boolean
   /** Width of the centered row-number/checkbox region in px, derived from the table's row-count digit count. */
   numRegionWidth: number
   onStopRow: (rowId: string) => void
@@ -137,7 +138,7 @@ function dataRowPropsAreEqual(prev: DataRowProps, next: DataRowProps): boolean {
     prev.onRowMouseDown !== next.onRowMouseDown ||
     prev.onRowMouseEnter !== next.onRowMouseEnter ||
     prev.runningCount !== next.runningCount ||
-    prev.hasWorkflowColumns !== next.hasWorkflowColumns ||
+    prev.showRunButton !== next.showRunButton ||
     prev.numRegionWidth !== next.numRegionWidth ||
     prev.onStopRow !== next.onStopRow ||
     prev.onRunRow !== next.onRunRow ||
@@ -188,7 +189,7 @@ export const DataRow = React.memo(function DataRow({
   onRowMouseDown,
   onRowMouseEnter,
   runningCount,
-  hasWorkflowColumns,
+  showRunButton,
   numRegionWidth,
   onStopRow,
   onRunRow,
@@ -252,7 +253,7 @@ export const DataRow = React.memo(function DataRow({
             )}
           />
         )}
-        <div className={cn('flex items-center justify-start', hasWorkflowColumns && 'gap-1.5')}>
+        <div className={cn('flex items-center justify-start', showRunButton && 'gap-1.5')}>
           <div
             role='checkbox'
             tabIndex={0}
@@ -285,13 +286,13 @@ export const DataRow = React.memo(function DataRow({
               <Checkbox size='sm' checked={isRowSelected} className='pointer-events-none' />
             </div>
           </div>
-          {hasWorkflowColumns && (
+          {showRunButton && (
             <Button
               type='button'
               variant='ghost'
               size='icon-sm'
               className='size-5'
-              aria-label={runningCount > 0 ? `Stop ${runningCount} running` : 'Run row'}
+              aria-label={runningCount > 0 ? stopRunningLabel(runningCount) : 'Run row'}
               onClick={() => {
                 if (runningCount > 0) {
                   onStopRow(row.id)

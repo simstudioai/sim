@@ -1421,7 +1421,7 @@ export function LoadedRichMarkdownEditor({
           role='status'
           className='flex items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'
         >
-          <p className='flex-1'>Edit this document as source because of its size or content.</p>
+          <p className='flex-1'>Edit this document as source because of its size or content</p>
           <Chip onClick={onEditSource}>Edit source</Chip>
         </div>
       )}

@@ -174,17 +174,6 @@ export function DocumentTagsModal({
     ]
   )
 
-  const handleRemoveTag = async (slot: string) => {
-    const updatedTags = documentTags.filter((tag) => tag.slot !== slot)
-    handleTagsChange(updatedTags)
-
-    try {
-      await handleSaveDocumentTags(updatedTags)
-    } catch (error) {
-      logger.error('Error removing tag:', error)
-    }
-  }
-
   const startEditingTag = (index: number) => {
     const tag = documentTags[index]
     setEditingTagIndex(index)
@@ -590,7 +579,9 @@ export function DocumentTagsModal({
         title={removingTag ? `Remove ${removingTag.displayName}` : 'Remove tag'}
         confirm={{
           label: 'Remove',
-          onClick: () => removingTag && handleRemoveTag(removingTag.slot),
+          onClick: () =>
+            removingTag &&
+            handleSaveDocumentTags(documentTags.filter((tag) => tag.slot !== removingTag.slot)),
           pending: isUpdatingTags,
           pendingLabel: 'Removing…',
         }}

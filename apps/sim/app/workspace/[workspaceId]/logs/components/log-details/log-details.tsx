@@ -20,7 +20,7 @@ import {
   Redo,
 } from '@sim/emcn'
 import { ChevronDown, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
-import { formatDuration } from '@sim/utils/formatting'
+import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -449,7 +449,8 @@ export function LogDetailsContent({
                     <div className='flex h-10 items-center justify-between px-3'>
                       <span className='text-caption text-[var(--text-muted)]'>Tokens</span>
                       <span className='text-caption text-[var(--text-muted)] tabular-nums'>
-                        {costBreakdown.tokens.input} in · {costBreakdown.tokens.output} out
+                        {formatCount(costBreakdown.tokens.input)} in ·{' '}
+                        {formatCount(costBreakdown.tokens.output)} out
                       </span>
                     </div>
                   )}

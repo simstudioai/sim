@@ -30,7 +30,7 @@ export default async function DocumentChunksPage({ params, searchParams }: Docum
           knowledgeBaseId={id}
           documentId={documentId}
           knowledgeBaseName={kbName}
-          documentName={docName || 'Document'}
+          documentName={docName}
         />
       </PermissionAccessBoundary>
     </Suspense>

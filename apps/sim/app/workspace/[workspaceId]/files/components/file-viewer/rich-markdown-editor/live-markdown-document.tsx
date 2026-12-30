@@ -49,8 +49,8 @@ const BODY_PORTAL: React.RefObject<HTMLDivElement | null> = { current: null }
 const NO_IMAGES: FileContentSource = { buildUrl: () => '', resolveImageSrc: () => undefined }
 
 const SIZE_PROBLEMS: Record<NonNullable<DocumentSizeProblem>, string> = {
-  full: 'This has reached its length limit. Delete some text to add more.',
-  unsavable: 'This is too long to save. Delete some text to save your changes.',
+  full: 'This has reached its length limit. Delete some text to add more',
+  unsavable: 'This is too long to save. Delete some text to save your changes',
 }
 
 const PROSE_CLASS = 'rich-markdown-nodes sim-prose sim-prose-document'

@@ -40,7 +40,7 @@ export const ArchivePreview = memo(function ArchivePreview({
     return (
       <UnsupportedPreview
         name={file.name}
-        reason={`${listing.error.message} Download it to see what it holds.`}
+        reason={`${listing.error.message} Download it to see what it holds`}
       />
     )
   }

@@ -20,7 +20,6 @@ import {
 } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { formatCount } from '@sim/utils/formatting'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import {
@@ -85,7 +84,7 @@ function DocumentList({ documents, totalCount }: DocumentListProps) {
         })}
         {hasMore && (
           <div className='p-2 text-caption text-[var(--text-muted)]'>
-            and {formatCount(totalCount - displayLimit)} more documents
+            and {countLabel(totalCount - displayLimit, 'more document')}
           </div>
         )}
       </div>

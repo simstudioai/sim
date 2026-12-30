@@ -37,7 +37,7 @@ export function ConnectorActions({ subject, state, triggerRef, history }: Connec
       <DropdownMenuContent align='end' width='menu'>
         <MenuActionItems
           actions={() => [
-            ...state.actions.map(({ variant, onPrefetch, ...action }) => action),
+            ...state.actions.map(({ variant, ...action }) => action),
             history && {
               id: 'history',
               label: history.expanded ? 'Hide history' : 'View history',

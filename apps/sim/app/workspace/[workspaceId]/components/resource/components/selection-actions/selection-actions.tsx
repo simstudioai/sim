@@ -9,12 +9,14 @@ import {
   DropdownMenuTrigger,
   MenuActionItems,
   type MenuCommand,
-  Trash,
 } from '@sim/emcn'
-import { Download, FolderInput } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
-import { moveDestinationActions } from '@/app/workspace/[workspaceId]/components/folders'
+import {
+  deleteAction,
+  downloadAction,
+  moveToAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface ResourceSelectionActionsProps {
   /** The group renders only while this is above zero. */
@@ -28,7 +30,7 @@ interface ResourceSelectionActionsProps {
   actions?: MenuCommand[]
   /** Omit on lists with nothing to download (tables, knowledge bases). */
   onDownload?: () => void
-  /** Both `onMove` and `moveOptions` are required for the move menu to appear. */
+  /** The move menu appears with `onMove` and at least one of `moveOptions`, as in the row menu. */
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
   onDelete?: () => void
@@ -67,6 +69,22 @@ export function ResourceSelectionActions({
   const limit = maxSelectable !== undefined && selectedCount > maxSelectable ? maxSelectable : null
   const exceedsLimit = limit !== null
   const actionsDisabled = isLoading || exceedsLimit
+  const commands = [...(actions ?? []), onDownload && downloadAction(onDownload)]
+  const move = moveToAction(moveOptions, onMove)
+  const commandChip = (action: MenuCommand | false | undefined) =>
+    action && (
+      <Chip
+        key={action.id ?? action.label}
+        leftIcon={action.icon}
+        mobileIconOnly
+        onClick={action.onSelect}
+        disabled={actionsDisabled || action.disabled}
+        disabledReason={action.disabledReason}
+        destructiveHover={action.destructive}
+      >
+        {action.label}
+      </Chip>
+    )
 
   return (
     <div role='group' aria-label='Selection actions' className='flex min-w-0 items-center gap-1'>
@@ -81,46 +99,20 @@ export function ResourceSelectionActions({
           ? `${formatCount(selectedCount)} selected · select ${formatCount(limit)} or fewer`
           : (label ?? `${formatCount(selectedCount)} selected`)}
       </span>
-      {actions?.map((action) => (
-        <Chip
-          key={action.id ?? action.label}
-          leftIcon={action.icon}
-          mobileIconOnly
-          onClick={action.onSelect}
-          disabled={actionsDisabled || action.disabled}
-          disabledReason={action.disabledReason}
-        >
-          {action.label}
-        </Chip>
-      ))}
-      {onDownload && (
-        <Chip leftIcon={Download} mobileIconOnly onClick={onDownload} disabled={actionsDisabled}>
-          Download
-        </Chip>
-      )}
-      {onMove && moveOptions && (
+      {commands.map(commandChip)}
+      {move?.children && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Chip leftIcon={FolderInput} mobileIconOnly disabled={actionsDisabled}>
-              Move to
+            <Chip leftIcon={move.icon} mobileIconOnly disabled={actionsDisabled}>
+              {move.label}
             </Chip>
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' width='menu' className='max-h-80 overflow-y-auto'>
-            <MenuActionItems actions={() => moveDestinationActions(moveOptions, onMove)} />
+            <MenuActionItems actions={move.children} />
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {onDelete && (
-        <Chip
-          leftIcon={Trash}
-          mobileIconOnly
-          onClick={onDelete}
-          disabled={actionsDisabled}
-          destructiveHover
-        >
-          Delete
-        </Chip>
-      )}
+      {commandChip(onDelete && deleteAction(onDelete))}
     </div>
   )
 }
