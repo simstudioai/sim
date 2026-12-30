@@ -335,7 +335,7 @@ export function useEditableFileContent({
       if (!expectedUpdatedAt) {
         conflictRef.current = true
         markConflict()
-        throw new Error('The file version is unavailable; reload before saving')
+        throw new Error('File version unavailable. Reload before saving')
       }
       try {
         const result = await updateContentRef.current.mutateAsync({
@@ -348,7 +348,7 @@ export function useEditableFileContent({
         if (!version) {
           conflictRef.current = true
           markConflict()
-          throw new Error('Saved file version is unavailable; reload before continuing')
+          throw new Error('Saved file version unavailable. Reload to continue')
         }
         const acknowledgedVersion = new Date(version).toISOString()
         if (
@@ -417,7 +417,7 @@ export function useEditableFileContent({
     if (streamActiveRef.current)
       throw new Error('An agent edit started while reloading. Retry after it finishes')
     if (contentRef.current !== draftAtStart)
-      throw new Error('Your draft changed while reloading. Download it or retry reload')
+      throw new Error('Draft changed while reloading. Download it or reload again')
     if (!result.file.contentUpdatedAt) throw new Error('The latest file version is unavailable')
     const latestContent =
       normalizeBaseline && !everStreamedRef.current

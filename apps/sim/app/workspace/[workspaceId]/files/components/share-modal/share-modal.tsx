@@ -169,8 +169,8 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (modeDisallowed) return 'This sharing method is disabled by an admin'
-    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin'
+    if (modeDisallowed) return 'An admin disabled this sharing method'
+    if (enableBlockedByPolicy) return 'An admin disabled public sharing for this workspace'
     if (effectiveMode === 'password')
       return 'Anyone with the link and the password can view and download this file'
     if (effectiveMode === 'email')

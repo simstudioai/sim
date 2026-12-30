@@ -969,7 +969,7 @@ function FilesContent() {
           oversized.length === 1
             ? `Couldn't upload "${oversized[0]}"`
             : `Couldn't upload ${oversized.length} files`,
-          { description: 'Files can be up to 5 GiB' }
+          { description: 'Max file size is 5 GiB' }
         )
       }
 

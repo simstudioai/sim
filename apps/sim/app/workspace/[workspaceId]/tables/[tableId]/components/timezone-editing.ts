@@ -20,7 +20,7 @@ export function toastTimezoneEditBlocked(state: TimezoneState): boolean {
   } else {
     const savedTimezone = sanitizeTimezoneForDisplay(state.savedTimezone ?? '')
     toast.error("Couldn't edit Date cells", {
-      description: `Your saved timezone “${savedTimezone}” is invalid. Update it in Settings → Preferences`,
+      description: `Saved timezone "${savedTimezone}" is invalid. Update it in Settings → Preferences`,
     })
   }
   return true

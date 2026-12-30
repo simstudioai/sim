@@ -41,9 +41,9 @@ function uploadDecoration({ id, from, label, side }: PendingImageUpload): Decora
         const cancel = document.createElement('button')
         cancel.type = 'button'
         cancel.className = cn('ml-2 rounded-sm underline', focusRingOutsetClass)
-        cancel.textContent = 'Cancel insertion'
-        cancel.setAttribute('aria-label', `Cancel insertion of ${label}`)
-        cancel.title = 'The file may still finish uploading to the workspace'
+        cancel.textContent = 'Cancel'
+        cancel.setAttribute('aria-label', `Cancel inserting ${label}`)
+        cancel.title = 'The upload may still finish in Files'
         cancel.addEventListener('mousedown', (event) => event.preventDefault())
         cancel.addEventListener('click', () => {
           const restoreFocus = document.activeElement === cancel

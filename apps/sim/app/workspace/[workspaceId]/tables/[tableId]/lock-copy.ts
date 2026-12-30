@@ -114,12 +114,12 @@ export function describeBlockedAction(
           }
         : {
             title: 'Deleting rows is disabled',
-            text: 'Removing a column clears its value from every row, so Deleting rows must be set to Allow in Table security',
+            text: 'Removing a column clears its values. Set Deleting rows to Allow in Table security',
           }
     case 'delete-table':
       return {
         title: 'Deleting rows is disabled',
-        text: 'Deleting the table removes every row, so Deleting rows must be set to Allow in Table security',
+        text: 'Deleting the table removes every row. Set Deleting rows to Allow in Table security',
       }
     case 'edit-cell':
       return {

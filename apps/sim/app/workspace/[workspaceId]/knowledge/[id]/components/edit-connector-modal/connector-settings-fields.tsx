@@ -58,11 +58,10 @@ import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-tri
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'
 
 const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
-  workspace: 'Every workspace member can read every synced document once the next sync completes',
+  workspace: 'All workspace members can read every synced document after the next sync',
   members:
-    'Teammates are invited to connect their accounts. Documents become available after their next sync. Item limits are removed',
-  admin:
-    'Documents become available after the next sync updates their permissions. Item limits are removed',
+    'Teammates are asked to connect their accounts. Each sees documents after their next sync. Item limits are removed',
+  admin: 'Documents appear after the next sync updates their permissions. Item limits are removed',
 }
 
 const SAVING_REASON = 'Wait for the current change to finish'
@@ -438,7 +437,7 @@ export function ConnectorSettingsFields({
             !credentialsLoading &&
             !credentialsError &&
             credentialOptions.length === 0
-              ? `Connect a ${connectorConfig.name} account in Integrations, then return here to select it`
+              ? `Connect a ${connectorConfig.name} account in Integrations first`
               : undefined
           }
         >
