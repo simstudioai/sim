@@ -8,6 +8,7 @@ import { parseSpeechSession, SPEECH_PROTOCOLS, type SpeechSession } from '@sim/s
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
+import type { CallSurface } from '@/main/meetings/speaker-apps'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -74,11 +75,24 @@ export type AudioReport = { capture: number; track: DesktopMeetingTrack } & (
   | { outcome: 'unavailable' }
 )
 
+/**
+ * What a recorder does before it starts, so the others in the call know: nothing, remind the person
+ * recording to tell them, or post a notice in the call's chat.
+ */
+type CallNotice = 'off' | 'remind' | 'post'
+
 /** What the organization says a recorder must do before it starts. */
 export interface RecordingPolicy {
-  consentReminder: boolean
+  callNotice: CallNotice
   /** Only a Sim that says so keeps audio after a meeting, to transcribe it again. */
   keepsAudio: boolean
+}
+
+/** The notice a policy asks for; a Sim from before `callNotice` says only whether to remind. */
+function readCallNotice(callNotice: unknown, consentReminder: unknown): CallNotice | null {
+  if (callNotice === 'off' || callNotice === 'remind' || callNotice === 'post') return callNotice
+  if (typeof consentReminder !== 'boolean') return null
+  return consentReminder ? 'remind' : 'off'
 }
 
 /**
@@ -311,13 +325,19 @@ export interface MeetingTarget {
 export const meetingRoute = ({ organizationId, id }: MeetingTarget) =>
   `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
 
+/** What a start and a resume both tell Sim. */
+interface StartBody {
+  deviceId: string
+  /** Where the organization's notice was posted before it began, if it was. */
+  callNoticePostedIn?: CallSurface
+}
+
 export interface MeetingClient {
   /** `calendarEvent`: the event it was offered as, for Sim to link it to. */
   start(
     meeting: MeetingTarget,
-    body: {
+    body: StartBody & {
       timeZone: string
-      deviceId: string
       takeover: boolean
       calendarEvent?: CalendarEventReference
     }
@@ -354,7 +374,7 @@ export interface MeetingClient {
   /** Sim's next free line and speaker numbers come back too, once it has given out its own. */
   resume(
     meeting: MeetingTarget,
-    body: { capture: number; deviceId: string }
+    body: StartBody & { capture: number }
   ): Promise<Recording & { nextSeq: number | null; nextSpeaker: number | null }>
   openSpeechSession(
     meeting: MeetingTarget,
@@ -457,9 +477,9 @@ export function createMeetingClient(options: {
       const { policy } = toRecord(
         await read(await send('GET', organizationId, '/recording-policy'))
       )
-      const { consentReminder, keepsAudio } = toRecord(policy)
+      const { callNotice, consentReminder, keepsAudio } = toRecord(policy)
       return {
-        consentReminder: understood(typeof consentReminder === 'boolean' ? consentReminder : null),
+        callNotice: understood(readCallNotice(callNotice, consentReminder)),
         keepsAudio: keepsAudio === true,
       }
     },
@@ -486,7 +506,7 @@ export function createMeetingClient(options: {
       }
     },
     async resume(meeting, body) {
-      const answer = await post(meeting.organizationId, path(meeting, 'resume'), body)
+      const answer = await post(meeting.organizationId, path(meeting, 'resume'), { ...body })
       const { nextSeq, nextSpeaker } = toRecord(answer)
       return {
         ...understood(parseRecording(answer)),

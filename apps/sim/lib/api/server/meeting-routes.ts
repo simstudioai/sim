@@ -171,6 +171,10 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
       transcriptRevision: row.transcriptRevision,
+      callNotice: row.callNotice && {
+        postedIn: row.callNotice.postedIn,
+        postedAt: row.callNotice.postedAt.toISOString(),
+      },
       recorder:
         row.isOwner && row.recorderDeviceId !== null
           ? { deviceId: row.recorderDeviceId, capture: row.capture }

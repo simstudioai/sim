@@ -32,6 +32,7 @@ import {
   MeetingRequestError,
   type MeetingStart,
   type MeetingTarget,
+  type RecordingPolicy,
   type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { Organization } from '@/main/meetings/organizations'
@@ -40,7 +41,8 @@ import {
   type MeetingOutbox,
   UNSENT_LINE_LIFETIME_MS,
 } from '@/main/meetings/outbox'
-import { MeetingRecorder } from '@/main/meetings/recorder'
+import { MeetingRecorder, type StartOptions } from '@/main/meetings/recorder'
+import type { CallSurface } from '@/main/meetings/speaker-apps'
 import { probeSession, readSessionAccount } from '@/main/session-lifecycle'
 import type { Microphone } from '@/shared/meeting-capture'
 
@@ -65,13 +67,20 @@ interface MeetingServiceDeps {
   /**
    * Reminds the person to tell the others; whether they chose to continue. Names the organization
    * the meeting will be kept in, when there is more than one it could be. `keepsAudio`: its audio
-   * is kept until it has been transcribed again.
+   * is kept until it has been transcribed again. `notPosted`: the organization has the notice
+   * posted in the call's chat, and it could not be.
    */
   askConsent(
     signal: AbortSignal,
     organization: string | null,
-    keepsAudio: boolean
+    keepsAudio: boolean,
+    notPosted: boolean
   ): Promise<boolean>
+  /**
+   * Posts the organization's notice in the call's chat, and says where, if it could. Once `signal`
+   * aborts it posts nowhere further, though a post under way cannot be taken back.
+   */
+  postNotice(keepsAudio: boolean, signal: AbortSignal): Promise<CallSurface | undefined>
   onRecording(recording: DesktopMeetingRecording | null): void
   /** Sim has all of a meeting that is over, so its summary is on the way. */
   onSettled(meeting: MeetingTarget): void
@@ -112,9 +121,10 @@ export function createMeetingService(deps: MeetingServiceDeps) {
   /** Goes up on sign-out, so an account being opened meanwhile is not. */
   let generation = 0
 
-  /** The reminder on screen now. */
+  /** The reminder on screen now, or the start it led to, while that is under way. */
   let asking: AbortController | null = null
-  let consent: { organizationId: string; until: number; keepsAudio: boolean } | null = null
+  /** The reminder the person answered, held for a start that did not go through. Never a post. */
+  let consent: { organizationId: string; until: number; options: StartOptions } | null = null
 
   const fetchInSession = (url: string, init: RequestInit) => deps.appSession().fetch(url, init)
   const client = createMeetingClient({ origin: deps.origin, fetch: fetchInSession })
@@ -285,56 +295,70 @@ export function createMeetingService(deps: MeetingServiceDeps) {
 
   async function readPolicy(
     organizationId: string
-  ): Promise<{ canRecord: boolean; consentReminder: boolean; keepsAudio: boolean }> {
+  ): Promise<{ canRecord: boolean } & RecordingPolicy> {
     try {
       return { canRecord: true, ...(await client.readRecordingPolicy(organizationId)) }
     } catch (error) {
       const refused = error instanceof MeetingRequestError && !error.transient
       // Unknown means reminding people and keeping no audio; whether they may record, Sim says
       // again when they start.
-      return { canRecord: !refused, consentReminder: true, keepsAudio: false }
+      return { canRecord: !refused, callNotice: 'remind', keepsAudio: false }
     }
   }
 
-  /** Runs `begin` once the person has answered the consent reminder, if there is one to answer. */
+  /**
+   * Runs `begin` once the others in the call were told as the organization says: by a notice Sim
+   * posted in the call's chat, or by the person, once they answered the consent reminder.
+   */
   async function withConsent(
     recorder: MeetingRecorder,
     organizationId: string,
-    begin: (options: { keepAudio: boolean }) => Promise<DesktopMeetingActionResult>
+    begin: (options: StartOptions) => Promise<DesktopMeetingActionResult>
   ): Promise<DesktopMeetingActionResult> {
     if (asking || recorder.isRecording()) return { ok: false, reason: 'already_recording' }
     const reminder = new AbortController()
+    // Held until the recording has begun or failed to, so a second Record meanwhile posts nothing.
     asking = reminder
-    let keepAudio = false
     try {
+      let options: StartOptions = {}
       const held = consent?.organizationId === organizationId && Date.now() < consent.until
       if (held && consent) {
-        keepAudio = consent.keepsAudio
+        options = consent.options
       } else {
-        const { canRecord, consentReminder, keepsAudio } = await readPolicy(organizationId)
-        // The audio is kept only as the people in the meeting were told.
-        keepAudio = keepsAudio
+        const { canRecord, callNotice, keepsAudio } = await readPolicy(organizationId)
         if (!canRecord) return { ok: false, reason: 'access_removed' }
-        if (consentReminder) {
+        // The audio is kept only as the people in the meeting were told.
+        options = { keepAudio: keepsAudio }
+        if (callNotice === 'post') {
+          options.callNoticePostedIn = await deps.postNotice(keepsAudio, reminder.signal)
+          // Signed out, or someone else in, while it was posted: their recording is not started.
+          if (account?.recorder !== recorder) return { ok: false, reason: 'cancelled' }
+        }
+        if (callNotice !== 'off' && !options.callNoticePostedIn) {
           const organizations = await deps.readOrganizations()
           const name =
             organizations.length > 1
               ? (organizations.find(({ id }) => id === organizationId)?.name ?? null)
               : null
-          if (!(await deps.askConsent(reminder.signal, name, keepsAudio))) {
+          const notPosted = callNotice === 'post'
+          if (!(await deps.askConsent(reminder.signal, name, keepsAudio, notPosted))) {
             return { ok: false, reason: 'cancelled' }
           }
         }
-        consent = { organizationId, until: Date.now() + CONSENT_HOLDS_MS, keepsAudio }
+        // A post was for one call only, so any later start, a takeover included, posts again: the
+        // call may have changed, and telling people twice beats not telling them.
+        consent = options.callNoticePostedIn
+          ? null
+          : { organizationId, until: Date.now() + CONSENT_HOLDS_MS, options }
       }
+      // Signed out, or someone else in, while it was being asked.
+      if (account?.recorder !== recorder) return { ok: false, reason: 'cancelled' }
+      const result = await begin(options)
+      if (result.ok) consent = null
+      return result
     } finally {
       if (asking === reminder) asking = null
     }
-    // Signed out, or someone else in, while it was being asked.
-    if (account?.recorder !== recorder) return { ok: false, reason: 'cancelled' }
-    const result = await begin({ keepAudio })
-    if (result.ok) consent = null
-    return result
   }
 
   return {

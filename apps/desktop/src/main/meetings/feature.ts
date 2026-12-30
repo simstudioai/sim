@@ -16,6 +16,7 @@ import { GlobalShortcut } from '@/main/global-shortcut'
 import type { HostedPanelHost } from '@/main/hosted-panel'
 import { watchAudioUse } from '@/main/meetings/audio-use'
 import { CalendarWatch, eventKey } from '@/main/meetings/calendar-watch'
+import { postCallNotice } from '@/main/meetings/call-notice'
 import { CallWatcher } from '@/main/meetings/call-watcher'
 import {
   type CalendarEventReference,
@@ -33,7 +34,7 @@ import { SpeakerNamesAsk } from '@/main/meetings/speaker-permission'
 import { loadSpeakerReader, SpeakerWatch } from '@/main/meetings/speaker-watch'
 import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
-import { type MeetingOffer, offerView, pillView } from '@/main/meetings/wording'
+import { CONSENT, type MeetingOffer, offerView, pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
 import type { Microphone } from '@/shared/meeting-capture'
 import type { PillCommand } from '@/shared/meeting-pill'
@@ -121,6 +122,8 @@ export function createMeetings(deps: MeetingsDeps) {
     readOrganizationId: deps.readOrganizationId,
     readOrganizations: deps.readOrganizations,
     askConsent,
+    postNotice: (keepsAudio, signal) =>
+      postCallNotice(calls.callApps(), CONSENT.notice(keepsAudio), signal),
     onRecording: showRecording,
     onSettled: (meeting) => summaries.start(meeting),
     onTranscript: (event: DesktopMeetingTranscriptEvent) => {

@@ -68,7 +68,7 @@ describe('callTargets', () => {
       { surface: 'zoom', bundleIds: ['us.zoom.xos'], hosts: [] },
       {
         surface: 'teams',
-        bundleIds: ['com.microsoft.teams2'],
+        bundleIds: ['com.microsoft.teams2', 'com.microsoft.teams'],
         hosts: ['teams.microsoft.com', 'teams.live.com', 'teams.cloud.microsoft'],
       },
       {

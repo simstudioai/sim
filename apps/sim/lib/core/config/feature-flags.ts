@@ -78,6 +78,12 @@ const FEATURE_FLAGS = {
       'Supports organization rollout; disabled by default.',
     fallback: 'MEETINGS',
   },
+  'meeting-call-notice': {
+    description:
+      'Let organizations choose to have Sim Desktop post the recording notice in the call chat ' +
+      '(Zoom, Teams, Google Meet). Supports organization rollout; disabled by default.',
+    fallback: 'MEETING_CALL_NOTICE',
+  },
   'meetings-included': {
     description:
       'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +

@@ -3,7 +3,7 @@ import {
   meetSpeakersAnswerSchema,
   meetSpeakersSchema,
 } from '@sim/browser-extension-protocol'
-import { IMPORT_SOURCES } from '@sim/db/constants'
+import { IMPORT_SOURCES, MEETING_CALL_SURFACES } from '@sim/db/constants'
 import { toWellFormed } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
@@ -58,6 +58,8 @@ export const calendarEventReferenceSchema = z.object({
   calendarId: calendarIdentifier,
   eventId: calendarIdentifier,
 })
+/** The app whose call chat the recorder posted the organization's notice in, before it started. */
+const callNoticePostedIn = z.enum(MEETING_CALL_SURFACES)
 
 /**
  * Someone the meeting app showed speaking (`speaking`), or in a call of two (`roster`), from
@@ -158,6 +160,7 @@ export const startMeetingContract = defineRouteContract({
     takeover: z.boolean().default(false),
     /** The event the recorder offered to record, linked in place of the one Sim would choose. */
     calendarEvent: calendarEventReferenceSchema.optional(),
+    callNoticePostedIn: callNoticePostedIn.optional(),
   }),
   response: recordingResponse,
   error: recorderError,
@@ -312,7 +315,7 @@ export const resumeMeetingContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/meetings/[meetingId]/resume',
   params: meetingParams,
-  body: z.object({ capture, deviceId }),
+  body: z.object({ capture, deviceId, callNoticePostedIn: callNoticePostedIn.optional() }),
   response: {
     mode: 'json',
     schema: z.object({
@@ -422,6 +425,14 @@ const meetingDetailSchema = z.object({
    * must be read again. Defaults for servers that predate it.
    */
   transcriptRevision: z.number().int().default(0),
+  /**
+   * Where the recorder first posted the organization's notice in the call's chat; null when it did
+   * not, and for everyone but the owner. Defaults for servers that predate it.
+   */
+  callNotice: z
+    .object({ postedIn: callNoticePostedIn, postedAt: z.iso.datetime() })
+    .nullable()
+    .default(null),
   /** For the owner's Mac to offer Resume; null for everyone else. */
   recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
 })

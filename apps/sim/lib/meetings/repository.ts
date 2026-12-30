@@ -153,6 +153,8 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
         editedByOwnerAt: meetingSummary.editedByOwnerAt,
         importSource: meeting.importSource,
         calendarEvent: meeting.calendarEvent,
+        callNoticePostedAt: meeting.callNoticePostedAt,
+        callNoticePostedIn: meeting.callNoticePostedIn,
         notes: meetingNote.content,
       })
       .from(meeting)
@@ -167,11 +169,15 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
     selectSpeakerNames(meetingId),
   ])
   if (!row) throw new MeetingNotFoundError()
-  const { calendarEvent: event, ...rest } = row
+  const { calendarEvent: event, callNoticePostedAt, callNoticePostedIn, ...rest } = row
   const isOwner = row.ownerUserId === reader.userId
   return {
     ...rest,
     isOwner,
+    callNotice:
+      isOwner && callNoticePostedAt && callNoticePostedIn
+        ? { postedIn: callNoticePostedIn, postedAt: callNoticePostedAt }
+        : null,
     attendees,
     /** Names come from what was said, so they go where the transcript goes. */
     speakers: row.transcriptUnavailable === null ? speakers : [],

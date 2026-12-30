@@ -45,6 +45,7 @@ function open({ origin, cookie, userDataPath, nowMs }: Init): void {
     readOrganizationId: async () => null,
     readOrganizations: async () => [],
     askConsent: async () => true,
+    postNotice: async () => undefined,
     onRecording: () => {},
     onAccess: () => {},
     onSettled: () => {},

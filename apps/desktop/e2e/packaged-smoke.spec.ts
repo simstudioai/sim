@@ -96,7 +96,15 @@ test('packaged app ships every native addon outside the asar', () => {
   const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
   if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
   const unpacked = join(dirname(executablePath), '..', 'Resources', 'app.asar.unpacked')
-  for (const addon of ['directory', 'help-search', 'keychain', 'audio-use', 'meeting-speakers']) {
+  const addons = [
+    'directory',
+    'help-search',
+    'keychain',
+    'audio-use',
+    'meeting-speakers',
+    'call-notice',
+  ]
+  for (const addon of addons) {
     expect(existsSync(join(unpacked, 'dist', 'native', `${addon}.node`)), addon).toBe(true)
   }
 })
