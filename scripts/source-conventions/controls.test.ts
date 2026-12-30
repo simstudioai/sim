@@ -208,6 +208,7 @@ describe('disabled-reason', () => {
       "const g = [{ label: busy ? 'Renaming…' : 'Rename', onSelect: rename, disabled: busy }]",
       "const h = <ChipModal primaryAction={{ label: 'Save', onSelect: save, disabled: !valid }} />",
       'const i = <Chip disabled={false}>Edit</Chip>',
+      "const j = [{ value: 'a', label: 'A', onSelect: pick, disabled: taken }]",
     ].join('\n')
     expect(hits(COMPONENT, source, 'disabled-reason')).toEqual([])
   })
