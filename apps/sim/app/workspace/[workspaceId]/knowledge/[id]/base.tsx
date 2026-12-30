@@ -1585,7 +1585,7 @@ export function KnowledgeBase({
  * animating.
  */
 function AutoWidthPanel({ children }: { children: ReactNode }) {
-  return <div className='flex w-max max-w-[420px] min-w-[280px] flex-col gap-3 p-3'>{children}</div>
+  return <div className='flex w-max max-w-105 min-w-70 flex-col gap-3 p-3'>{children}</div>
 }
 
 interface TagFilterEntry {

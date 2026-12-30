@@ -223,9 +223,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
               inert={isCollapsed}
               className={cn(
                 'flex h-7.5 items-center gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
-                isCollapsed
-                  ? 'w-0 opacity-0'
-                  : 'w-[66px] [[data-sim-desktop-title-bar=inset]_&]:w-8'
+                isCollapsed ? 'w-0 opacity-0' : 'w-16.5 [[data-sim-desktop-title-bar=inset]_&]:w-8'
               )}
             >
               <SidebarTooltip label='Search' enabled={!isCollapsed} shortcut={formatShortcut('K')}>
