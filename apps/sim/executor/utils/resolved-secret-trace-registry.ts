@@ -993,14 +993,24 @@ export class ResolvedSecretTraceRegistry {
    * exemption can only ever narrow across a fork, never widen.
    */
   private readonly inheritedProtectedPlaintexts: ReadonlySet<string>
+  /**
+   * Identity shared by a registry and every fork cut from it, so state that must last as long as
+   * the run, not one block or tool call's fork, can be held weakly against it. Holds nothing.
+   */
+  readonly lineage: object
 
   constructor(
     catalogEntries: Iterable<ResolvedSecretTraceCatalogEntry> = [],
     scope?: ResolvedSecretTraceScopeV1,
-    options: { staged?: boolean; inheritedProtectedPlaintexts?: ReadonlySet<string> } = {}
+    options: {
+      staged?: boolean
+      inheritedProtectedPlaintexts?: ReadonlySet<string>
+      lineage?: object
+    } = {}
   ) {
     this.staged = options.staged === true
     this.inheritedProtectedPlaintexts = options.inheritedProtectedPlaintexts ?? new Set()
+    this.lineage = options.lineage ?? {}
     this.scope = scope ? cloneProvenanceScope(scope) : undefined
     this.completeProvenanceEnvelopeBytes = serializedProvenanceEnvelopeByteSize(true, this.scope)
     if (this.completeProvenanceEnvelopeBytes > MAX_SERIALIZED_PROVENANCE_BYTES) {
@@ -1025,6 +1035,7 @@ export class ResolvedSecretTraceRegistry {
   forkForToolCall(): ResolvedSecretTraceRegistry {
     const fork = new ResolvedSecretTraceRegistry(this.catalog.values(), this.scope, {
       inheritedProtectedPlaintexts: this.collectProtectedPlaintexts(),
+      lineage: this.lineage,
     })
     for (const entry of this.activeEntries.values()) {
       fork.addActiveEntry(
@@ -1045,6 +1056,7 @@ export class ResolvedSecretTraceRegistry {
   ): ResolvedSecretTraceRegistry {
     const fork = new ResolvedSecretTraceRegistry(this.catalog.values(), this.scope, {
       inheritedProtectedPlaintexts: this.collectProtectedPlaintexts(),
+      lineage: this.lineage,
     })
     if (!this.complete) {
       fork.markIncomplete('inherited-incomplete-source', { source: this })
@@ -1072,6 +1084,7 @@ export class ResolvedSecretTraceRegistry {
   forkForPropagatedEntries(): ResolvedSecretTraceRegistry {
     const fork = new ResolvedSecretTraceRegistry(this.catalog.values(), this.scope, {
       inheritedProtectedPlaintexts: this.collectProtectedPlaintexts(),
+      lineage: this.lineage,
     })
     for (const entry of this.activeEntries.values()) {
       if (this.propagatedEntryKeys.has(activeEntryKey(entry))) {
@@ -1128,6 +1141,7 @@ export class ResolvedSecretTraceRegistry {
 
     const registry = new ResolvedSecretTraceRegistry(this.catalog.values(), this.scope, {
       inheritedProtectedPlaintexts: this.collectProtectedPlaintexts(),
+      lineage: this.lineage,
     })
     let matched = false
     const resolve = (candidate: unknown, path: string[]): unknown => {

@@ -431,22 +431,25 @@ describe('Workflow run connected-account secrets', () => {
     )
   })
 
-  it('masks tokens a provider echoes, keeping one entry per token across calls', async () => {
+  it('masks tokens a provider echoes, keeping one entry per token across block forks', async () => {
     const { ctx, registry } = runContext()
-    const run = () =>
-      executeTool(
+    /** Each block runs against its own fork of the run's registry and merges back, as the executor does. */
+    const runInBlock = async () => {
+      const block = registry.forkForInputPaths([])
+      const result = await executeTool(
         'google_drive_get_file',
         { credential: 'workspace-credential' },
-        {
-          executionContext: ctx,
-        }
+        { executionContext: { ...ctx, resolvedSecretTraceRegistry: block } }
       )
+      registry.mergeToolCallRegistry(block)
+      return { result, block }
+    }
 
-    await run()
-    const result = await run()
+    await runInBlock()
+    const { result, block } = await runInBlock()
 
     expect(result.success).toBe(true)
-    const projected = JSON.stringify(projectToolResultForCopilot(result, registry))
+    const projected = JSON.stringify(projectToolResultForCopilot(result, block))
     expect(projected).not.toContain('run-access-token')
     expect(projected).not.toContain('run-id-token')
     expect(projected).toContain('public content')
