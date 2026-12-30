@@ -90,6 +90,11 @@ export function validateRegex(inputStr: string, pattern: string): ValidationResu
     if (regex.test(inputStr)) return { passed: true }
   } catch (error) {
     if (!(error instanceof RegexTimeoutError || error instanceof RegexTooLongError)) throw error
+    logger.warn('Guardrail regex reached a safety limit; failing closed', {
+      reason: error.name,
+      patternLength: pattern.length,
+      inputLength: inputStr.length,
+    })
     return { passed: false, error: error.message }
   }
   return { passed: false, error: 'Input does not match regex pattern' }
