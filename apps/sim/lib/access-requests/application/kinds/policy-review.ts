@@ -490,7 +490,7 @@ export async function loadPolicyReview({
       ...(await presentAccessRequest(executor, row)),
       requestedFor,
       /** Everyone the decision covers, by the entry reviewed rather than how each row is stored. */
-      requesters: await loadRequesters(executor, entry),
+      ...(entry.length > 1 ? { requesters: await loadRequesters(executor, entry) } : {}),
     },
     /** A grant outcome changes no group, so it proposes and records no group changes. */
     changes: grantOutcome ? [] : (policy.delta?.changes ?? []),

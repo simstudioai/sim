@@ -5,7 +5,7 @@ import { ChipModalField, cn } from '@sim/emcn'
 import type { AccessRequestedFor } from '@/lib/access-requests/requested-for'
 import type { AccessRequestDiscoveryEntry } from '@/lib/api/contracts/access-requests'
 
-export type AccessRequestChoice = AccessRequestDiscoveryEntry['choices'][number]
+type AccessRequestChoice = AccessRequestDiscoveryEntry['choices'][number]
 
 /** Whom a request is for, as its requester reads it. */
 export function requestedForLabel(

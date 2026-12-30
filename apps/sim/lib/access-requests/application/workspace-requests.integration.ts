@@ -18,12 +18,14 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
+vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 vi.mock('@sim/audit', async (original) => ({
   ...(await original<typeof import('@sim/audit')>()),
   recordAudit: vi.fn(),
@@ -41,6 +43,11 @@ import {
   previewAccessRequest,
   resolveAccessRequest,
 } from '@/lib/access-requests/application/review'
+import {
+  PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+} from '@/lib/access-requests/notification-events'
+import { permissionAccessRequestOutboxHandlers } from '@/lib/access-requests/notifications'
 import type { AccessRequestedFor } from '@/lib/access-requests/requested-for'
 import type {
   AccessRequestApplyOutcome,
@@ -315,7 +322,7 @@ describe('requests for a workspace', () => {
       .from(outboxEvent)
       .where(
         and(
-          eq(outboxEvent.eventType, 'permission-access-request.created'),
+          eq(outboxEvent.eventType, PERMISSION_ACCESS_REQUEST_CREATED_EVENT),
           inArray(sql`${outboxEvent.payload}->>'requestId'`, [first.id, second.id])
         )
       )
@@ -367,6 +374,49 @@ describe('requests for a workspace', () => {
     ])
     await cancel(peerId, second.id)
     expect((await inbox()).total).toBe(0)
+  })
+
+  it('emails administrators about whoever joined when the first person withdraws before the email', async () => {
+    const first = await ask(memberId, SCHEDULE)
+    const second = await ask(peerId, SCHEDULE)
+    await cancelAccessRequest.execute({
+      principal: session(memberId),
+      input: { scope: at(workspaceId), requestId: first.id },
+    })
+    emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
+    emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
+    const context = {
+      eventId: generateId(),
+      eventType: PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
+      attempts: 0,
+      maxAttempts: 10,
+      signal: new AbortController().signal,
+      checkpointPayload: async () => {},
+    }
+    await permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_CREATED_EVENT](
+      { requestId: first.id },
+      context
+    )
+    const deliveries = await db
+      .select({ payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT),
+          eq(sql`${outboxEvent.payload}->>'requestId'`, first.id)
+        )
+      )
+    expect(deliveries).toEqual([{ payload: { requestId: first.id, recipientUserId: adminId } }])
+    await permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT](
+      deliveries[0].payload,
+      context
+    )
+    expect(emailMailerMockFns.mockSendEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        to: `${adminId}@workspace-requests.test`,
+        html: expect.stringContaining(second.id),
+      })
+    )
   })
 
   it('declines everyone who joined', async () => {

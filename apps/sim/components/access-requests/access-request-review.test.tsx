@@ -48,7 +48,10 @@ const REQUEST = {
   context: null,
 }
 
-function permissionPreview(outcome: 'grant' | 'policy', alreadyAvailable = false) {
+function permissionPreview(
+  outcome: 'grant' | 'workspace_grant' | 'policy',
+  alreadyAvailable = false
+) {
   return {
     resolutionKind: 'permission',
     request: { ...REQUEST, target: { kind: 'integration', id: 'slack' } },
@@ -100,14 +103,20 @@ const MEMBERSHIP_PREVIEW = {
 }
 
 /** Answers previews from `preview`, holding any read `hold` returns true for, and records resolves. */
-function serve(preview: (outcome: 'grant' | 'policy') => unknown, hold = (_n: number) => false) {
+function serve(
+  preview: (outcome: 'grant' | 'workspace_grant' | 'policy') => unknown,
+  hold = (_n: number) => false
+) {
   let previews = 0
   mockRequestJson.mockImplementation(
     (contract: unknown, args: { query?: { outcome?: string } }) => {
       if (contract === previewAccessRequestContract) {
         previews += 1
         if (hold(previews)) return new Promise(() => {})
-        return Promise.resolve(preview(args.query?.outcome === 'policy' ? 'policy' : 'grant'))
+        const outcome = args.query?.outcome
+        return Promise.resolve(
+          preview(outcome === 'policy' || outcome === 'workspace_grant' ? outcome : 'grant')
+        )
       }
       if (contract === resolveAccessRequestContract)
         return Promise.resolve({ request: { ...REQUEST, status: 'fulfilled' } })
@@ -185,6 +194,25 @@ describe('AccessRequestReview approval', () => {
       )
     )
   }
+
+  it('approves a workspace’s request for the workspace, with the preview taken for it', async () => {
+    serve((outcome) => {
+      const preview = permissionPreview(outcome)
+      return {
+        ...preview,
+        request: { ...preview.request, workspaceId: 'ws-1', requestedFor: 'workspace' },
+      }
+    })
+    await render()
+    await settle(() => hasButton('Approve'))
+    await act(async () => button('Approve').click())
+    await settle(() => resolveBodies().length === 1)
+    expect(resolveBodies()[0]).toMatchObject({
+      outcome: 'workspace_grant',
+      expectedFingerprint: 'fp-workspace_grant',
+    })
+    expect(resolveBodies()[0]).not.toHaveProperty('appliesIn')
+  })
 
   it('keeps Apply disabled while the preview for a newly chosen outcome loads', async () => {
     serve(permissionPreview, (n) => n > 1)

@@ -38458,7 +38458,7 @@
                 "type": "null"
               }
             ],
-            "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled."
+            "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
           },
           "requesters": {
             "type": "array",
@@ -40105,7 +40105,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled."
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
               },
               "requesters": {
                 "type": "array",
@@ -41027,7 +41027,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled."
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
               },
               "requesters": {
                 "type": "array",
@@ -41800,7 +41800,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled."
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
               },
               "requesters": {
                 "type": "array",
@@ -42625,7 +42625,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled."
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
               },
               "requesters": {
                 "type": "array",

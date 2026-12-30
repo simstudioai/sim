@@ -39,8 +39,12 @@ function permissionLabel(permission: PermissionType): string {
   return PERMISSION_OPTIONS.find((option) => option.value === permission)?.label ?? permission
 }
 
+interface RequesterListProps {
+  requesters: AccessRequestRecord['requesters']
+}
+
 /** Everyone in a shared request, with their reasons. */
-function RequesterList({ requesters }: { requesters: AccessRequestRecord['requesters'] }) {
+function RequesterList({ requesters }: RequesterListProps) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const edges = useScrollEdges(element)
   return (
