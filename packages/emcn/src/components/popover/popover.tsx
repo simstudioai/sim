@@ -275,7 +275,7 @@ const PopoverAnchor = PopoverPrimitive.Anchor
 
 interface PopoverContentProps extends Omit<
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>,
-  'side' | 'align' | 'sideOffset' | 'alignOffset' | 'collisionPadding'
+  'side' | 'align' | 'sideOffset' | 'collisionPadding'
 > {
   /**
    * Renders content inline instead of in a portal.
@@ -312,10 +312,13 @@ interface PopoverContentProps extends Omit<
    */
   border?: boolean
   /**
-   * Applies a semantic platform surface treatment.
+   * Applies a semantic platform surface treatment. `panel` is the menu surface sized by its
+   * content, for a form such as a list's filters: no inset, size props or scrolling, no menu-row
+   * arrow keys, and Radix's own focus handling (into the panel on open, back to the trigger on
+   * close) so its fields are reachable by Tab.
    * @default 'default'
    */
-  appearance?: 'default' | 'tooltip'
+  appearance?: 'default' | 'tooltip' | 'panel'
 }
 
 /**
@@ -340,6 +343,7 @@ const PopoverContent = React.forwardRef<
       collisionPadding = 8,
       border = true,
       appearance = 'default',
+      alignOffset,
       onOpenAutoFocus,
       onCloseAutoFocus,
       ...restProps
@@ -351,6 +355,7 @@ const PopoverContent = React.forwardRef<
     const colorScheme = context?.colorScheme || 'default'
 
     const effectiveSideOffset = sideOffset ?? (side === 'top' ? 20 : 14)
+    const isPanel = appearance === 'panel'
 
     const handleMouseMove = React.useCallback(() => {
       if (context?.isKeyboardNav) {
@@ -373,7 +378,7 @@ const PopoverContent = React.forwardRef<
     )
 
     React.useEffect(() => {
-      if (!context) return
+      if (!context || isPanel) return
 
       const handleKeyDown = (e: KeyboardEvent) => {
         const content = contentRef.current
@@ -433,7 +438,7 @@ const PopoverContent = React.forwardRef<
 
       window.addEventListener('keydown', handleKeyDown, true)
       return () => window.removeEventListener('keydown', handleKeyDown, true)
-    }, [context])
+    }, [context, isPanel])
 
     // Note: scrollIntoView for keyboard navigation is intentionally disabled here.
     // Components using Popover (like TagDropdown) should handle their own scroll
@@ -475,18 +480,18 @@ const PopoverContent = React.forwardRef<
 
     const handleOpenAutoFocus = React.useCallback(
       (e: Event) => {
-        e.preventDefault()
+        if (!isPanel) e.preventDefault()
         onOpenAutoFocus?.(e)
       },
-      [onOpenAutoFocus]
+      [isPanel, onOpenAutoFocus]
     )
 
     const handleCloseAutoFocus = React.useCallback(
       (e: Event) => {
-        e.preventDefault()
+        if (!isPanel) e.preventDefault()
         onCloseAutoFocus?.(e)
       },
-      [onCloseAutoFocus]
+      [isPanel, onCloseAutoFocus]
     )
 
     const content = (
@@ -494,6 +499,7 @@ const PopoverContent = React.forwardRef<
         ref={mergedRef}
         side={side}
         align={align}
+        alignOffset={alignOffset}
         sideOffset={effectiveSideOffset}
         collisionPadding={collisionPadding}
         sticky='partial'
@@ -505,9 +511,10 @@ const PopoverContent = React.forwardRef<
         {...restProps}
         data-native-surface-overlay=''
         className={cn(
-          'z-[var(--z-popover)] flex origin-[var(--radix-popover-content-transform-origin)] flex-col outline-hidden max-md:max-h-[min(var(--radix-popover-content-available-height),calc(100dvh-1rem))]! max-md:max-w-[calc(100vw-1rem)]!',
-          'overflow-auto',
-          STYLES.content,
+          isPanel
+            ? 'z-[var(--z-popover)] w-fit origin-[var(--radix-popover-content-transform-origin)] outline-hidden'
+            : 'z-[var(--z-popover)] flex origin-[var(--radix-popover-content-transform-origin)] flex-col overflow-auto outline-hidden max-md:max-h-[min(var(--radix-popover-content-available-height),calc(100dvh-1rem))]! max-md:max-w-[calc(100vw-1rem)]!',
+          isPanel ? MENU_STYLES.surface : STYLES.content,
           STYLES.colorScheme[colorScheme].content,
           appearance === 'tooltip' && cn(TOOLTIP_PANEL_SURFACE_CLASS, 'p-1.5'),
           hasUserWidthConstraint &&
@@ -515,19 +522,23 @@ const PopoverContent = React.forwardRef<
           !border && appearance !== 'tooltip' && 'border-0',
           className
         )}
-        style={{
-          maxHeight: `${maxHeight || 400}px`,
-          maxWidth: effectiveMaxWidth ?? 'calc(100vw - 16px)',
-          minWidth:
-            minWidth !== undefined
-              ? `${minWidth}px`
-              : hasUserWidthConstraint
-                ? undefined
-                : size === 'sm'
-                  ? '140px'
-                  : '160px',
-          ...style,
-        }}
+        style={
+          isPanel
+            ? style
+            : {
+                maxHeight: `${maxHeight || 400}px`,
+                maxWidth: effectiveMaxWidth ?? 'calc(100vw - 16px)',
+                minWidth:
+                  minWidth !== undefined
+                    ? `${minWidth}px`
+                    : hasUserWidthConstraint
+                      ? undefined
+                      : size === 'sm'
+                        ? '140px'
+                        : '160px',
+                ...style,
+              }
+        }
       >
         {appearance !== 'tooltip' && <OverlayPresence />}
         {children}

@@ -25,43 +25,45 @@ const DEFAULT_PANEL_WIDTH = 320
  */
 export function Preview({ workflowState }: PreviewProps) {
   const [panelWidth, setPanelWidth] = useState(DEFAULT_PANEL_WIDTH)
-  const panelWidthRef = useRef(DEFAULT_PANEL_WIDTH)
-  panelWidthRef.current = panelWidth
-  const isResizingRef = useRef(false)
-  const startXRef = useRef(0)
-  const startWidthRef = useRef(0)
+  const resizeTeardownRef = useRef<(() => void) | null>(null)
 
-  function handleResizeMouseDown(e: React.MouseEvent) {
-    isResizingRef.current = true
-    startXRef.current = e.clientX
-    startWidthRef.current = panelWidthRef.current
-    document.body.style.cursor = 'ew-resize'
-    document.body.style.userSelect = 'none'
-  }
+  function handleResizePointerDown(e: React.PointerEvent<HTMLElement>) {
+    if (e.button !== 0 || resizeTeardownRef.current) return
+    const handle = e.currentTarget
+    const { pointerId, clientX: startX } = e
+    const startWidth = panelWidth
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isResizingRef.current) return
-      const delta = startXRef.current - e.clientX
+    const onPointerMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
       setPanelWidth(
-        Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, startWidthRef.current + delta))
+        Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, startWidth + startX - ev.clientX))
       )
     }
-    const handleMouseUp = () => {
-      if (!isResizingRef.current) return
-      isResizingRef.current = false
+    const endDrag = () => {
+      if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId)
+      document.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('pointerup', onPointerEnd)
+      document.removeEventListener('pointercancel', onPointerEnd)
+      window.removeEventListener('blur', endDrag)
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
+      resizeTeardownRef.current = null
     }
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
+    function onPointerEnd(ev: PointerEvent) {
+      if (ev.pointerId === pointerId) endDrag()
     }
-  }, [])
+
+    handle.setPointerCapture?.(pointerId)
+    document.addEventListener('pointermove', onPointerMove)
+    document.addEventListener('pointerup', onPointerEnd)
+    document.addEventListener('pointercancel', onPointerEnd)
+    window.addEventListener('blur', endDrag)
+    document.body.style.cursor = 'ew-resize'
+    document.body.style.userSelect = 'none'
+    resizeTeardownRef.current = endDrag
+  }
+
+  useEffect(() => () => resizeTeardownRef.current?.(), [])
 
   const [pinnedBlockId, setPinnedBlockId] = useState<string | null>(() =>
     getLeftmostBlockId(workflowState)
@@ -108,7 +110,7 @@ export function Preview({ workflowState }: PreviewProps) {
                 })
               )
             }
-            onMouseDown={handleResizeMouseDown}
+            onPointerDown={handleResizePointerDown}
             className='absolute top-0 bottom-0 left-0 z-10 w-1 transition-colors hover-hover:bg-[var(--border)]'
           />
           <PreviewEditor

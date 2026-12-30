@@ -1,7 +1,6 @@
 'use client'
 
 import { memo, type ReactNode, useState } from 'react'
-import * as PopoverPrimitive from '@radix-ui/react-popover'
 import {
   ArrowDown,
   ArrowUp,
@@ -18,9 +17,11 @@ import {
   DropdownMenuTrigger,
   focusRingOutsetClass,
   ListFilter,
-  MENU_STYLES,
-  OverlayPresence,
+  Popover,
   POPOVER_ANIMATION_CLASSES,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
   Search,
   X,
 } from '@sim/emcn'
@@ -263,7 +264,7 @@ export const ResourceOptions = memo(function ResourceOptions({
                   Filter
                 </Chip>
               ) : popoverFilter ? (
-                <PopoverPrimitive.Root
+                <Popover
                   open={openMenu === 'filter'}
                   onOpenChange={(open) =>
                     setOpenMenu((current) =>
@@ -271,13 +272,13 @@ export const ResourceOptions = memo(function ResourceOptions({
                     )
                   }
                 >
-                  <PopoverPrimitive.Anchor asChild>
+                  <PopoverAnchor asChild>
                     <div className='flex shrink-0 items-center gap-1'>
-                      <PopoverPrimitive.Trigger asChild>
+                      <PopoverTrigger asChild>
                         <Chip active={popoverFilter.active} leftIcon={ListFilter} mobileIconOnly>
                           Filter
                         </Chip>
-                      </PopoverPrimitive.Trigger>
+                      </PopoverTrigger>
                       {sort && (
                         <SortDropdown
                           config={sort}
@@ -290,25 +291,18 @@ export const ResourceOptions = memo(function ResourceOptions({
                         />
                       )}
                     </div>
-                  </PopoverPrimitive.Anchor>
-                  <PopoverPrimitive.Portal>
-                    <PopoverPrimitive.Content
-                      align='end'
-                      alignOffset={RESOURCE_MENU_EDGE_OFFSET}
-                      collisionPadding={6}
-                      sideOffset={6}
-                      className={cn(
-                        POPOVER_ANIMATION_CLASSES,
-                        'z-[var(--z-popover)] w-fit origin-[var(--radix-popover-content-transform-origin)]',
-                        MENU_STYLES.surface
-                      )}
-                      data-native-surface-overlay=''
-                    >
-                      <OverlayPresence />
-                      {popoverFilter.content}
-                    </PopoverPrimitive.Content>
-                  </PopoverPrimitive.Portal>
-                </PopoverPrimitive.Root>
+                  </PopoverAnchor>
+                  <PopoverContent
+                    appearance='panel'
+                    align='end'
+                    alignOffset={RESOURCE_MENU_EDGE_OFFSET}
+                    collisionPadding={6}
+                    sideOffset={6}
+                    className={POPOVER_ANIMATION_CLASSES}
+                  >
+                    {popoverFilter.content}
+                  </PopoverContent>
+                </Popover>
               ) : null}
               {sort && (isToggleFilter || !popoverFilter) && <SortDropdown config={sort} />}
             </div>

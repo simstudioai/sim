@@ -34,7 +34,8 @@
       "types": "./src/components/code/syntax-theme.ts",
       "default": "./src/components/code/syntax-theme.ts"
     },
-    "./components/code/code.css": "./src/components/code/code.css"
+    "./components/code/code.css": "./src/components/code/code.css",
+    "./fonts/*": "./src/fonts/*"
   },
   "scripts": {
     "type-check": "bun check",
