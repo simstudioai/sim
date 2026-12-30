@@ -26,7 +26,10 @@ import {
   sourceLabel,
   sourceSiteName,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
-import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
+import {
+  useRecordSourceOpen,
+  useSourceNavigation,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import { useContextMenu } from '@/hooks/use-context-menu'
 
@@ -77,6 +80,7 @@ interface SourceCardProps {
 /** Source results share the same document identity and actions across search and cited evidence. */
 export function SourceCard({ source, query, onSummarize }: SourceCardProps) {
   const navigate = useSourceNavigation(source)
+  const recordSourceOpen = useRecordSourceOpen()
   const menu = useContextMenu()
   const [moreOpen, setMoreOpen] = useState(false)
   const simLinkAction = useSimLinkMenuAction(
@@ -85,7 +89,10 @@ export function SourceCard({ source, query, onSummarize }: SourceCardProps) {
     moreOpen || menu.isOpen
   )
   const actions: MenuActions = [
-    openInNewTabAction(() => window.open(source.url, '_blank', 'noopener,noreferrer')),
+    openInNewTabAction(() => {
+      recordSourceOpen(source)
+      window.open(source.url, '_blank', 'noopener,noreferrer')
+    }),
     copyLinkAction(() => void copyWithToast(source.url, 'link')),
     simLinkAction,
     onSummarize && {

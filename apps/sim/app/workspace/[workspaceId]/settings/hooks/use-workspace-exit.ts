@@ -43,17 +43,16 @@ export function useWorkspaceExit(workspaceId: string) {
       /**
        * A refused leave returns the user to where they were, unless they have moved on since.
        * This page unmounted with the navigation away, so where they are is read from the browser:
-       * still in the left workspace, or on the next one's landing page, means they haven't moved.
-       * It pushes the path itself, since the navigation away may still be in flight, and the
-       * rollback makes the left workspace active again.
+       * still in the left workspace, or anywhere in the one it sent them to (whose landing page may
+       * redirect on to a workflow), means they haven't moved on. It pushes the path itself, since
+       * the navigation away may still be in flight, and the rollback makes the left workspace
+       * active again.
        */
       if (nextWorkspaceId) {
         const here = window.location.pathname
-        const inLeft =
-          here === `/workspace/${workspaceId}` || here.startsWith(`/workspace/${workspaceId}/`)
-        const landed =
-          here === `/workspace/${nextWorkspaceId}` || here === `/workspace/${nextWorkspaceId}/home`
-        if (inLeft || landed) {
+        const within = (id: string) =>
+          here === `/workspace/${id}` || here.startsWith(`/workspace/${id}/`)
+        if (within(workspaceId) || within(nextWorkspaceId)) {
           switchToWorkspace(workspaceId)
           router.push(returnHref)
         }

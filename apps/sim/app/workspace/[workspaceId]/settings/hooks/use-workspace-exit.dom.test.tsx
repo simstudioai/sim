@@ -98,23 +98,29 @@ describe('leaving the open workspace', () => {
   const refusal = () =>
     new ApiClientError({ status: 400, message: 'Cannot remove the last admin', body: {} })
 
-  it('returns the user to where they were when the leave is refused', async () => {
-    const client = queryClient()
-    render(client, 'ws-a')
-    await flush()
+  it.each([
+    ['its landing page', '/workspace/ws-b/home'],
+    ['a workflow its landing page redirected to', '/workspace/ws-b/w/flow-1'],
+  ])(
+    'returns the user to where they were when the leave is refused from %s',
+    async (_, landedAt) => {
+      const client = queryClient()
+      render(client, 'ws-a')
+      await flush()
 
-    let leaving: Promise<void> | undefined
-    act(() => {
-      leaving = exit?.leaveWorkspace()
-    })
-    await flush()
-    expect(push).toHaveBeenLastCalledWith('/workspace/ws-b')
+      let leaving: Promise<void> | undefined
+      act(() => {
+        leaving = exit?.leaveWorkspace()
+      })
+      await flush()
+      expect(push).toHaveBeenLastCalledWith('/workspace/ws-b')
 
-    window.history.replaceState(null, '', '/workspace/ws-b/home')
-    refuseLeave(refusal())
-    await act(() => expect(leaving).rejects.toThrow('Cannot remove the last admin'))
-    expect(push).toHaveBeenLastCalledWith(LEFT_PATH)
-  })
+      window.history.replaceState(null, '', landedAt)
+      refuseLeave(refusal())
+      await act(() => expect(leaving).rejects.toThrow('Cannot remove the last admin'))
+      expect(push).toHaveBeenLastCalledWith(LEFT_PATH)
+    }
+  )
 
   it('leaves a user who has moved on to another workspace where they are', async () => {
     const client = queryClient()

@@ -1167,5 +1167,6 @@
   "popover-panel-focus": {},
   "clickable-badge": {},
   "stable-action-id": {},
-  "disabled-reason": {}
+  "disabled-reason": {},
+  "shortcut-literal": {}
 }

@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { CheckboxRow, cn, EmptyLine, OverflowText, SearchField } from '@sim/emcn'
-import { formatDay } from '@sim/utils/formatting'
-import { QueryLoadError } from '@/components/resource-states'
-import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { CheckboxRow, Chip, cn, EmptyLine, OverflowText, SearchField } from '@sim/emcn'
+import { formatCount, formatDay } from '@sim/utils/formatting'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { GleanImportItem } from '@/lib/api/contracts/glean-import'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -47,13 +47,14 @@ export function SectionItems({
   const list = useGleanImportItems(organizationId, { section, search: query || undefined, asOf })
   const items = list.data?.pages.flatMap((page) => page.items) ?? []
   const hasMore = items.length > shown || list.hasNextPage
+  // Not above zero once a run has listed more than when the count was read.
+  const remaining = found - Math.min(shown, items.length)
 
-  /** Reveals loaded items first and reads the next page only when they run out; a failed page is read again. */
-  const showMore = async () => {
-    if (list.isFetchNextPageError) return list.fetchNextPage()
+  /** Reveals loaded items first and reads the next page only when they run out. */
+  const showMore = () => {
     const next = shown + SHOWN_MORE
     setShown(next)
-    if (items.length < next && list.hasNextPage) await list.fetchNextPage()
+    if (items.length < next && list.hasNextPage) void list.fetchNextPage()
   }
 
   return (
@@ -117,15 +118,28 @@ export function SectionItems({
       {list.isError && !list.isFetchNextPageError && items.length > 0 && (
         <QueryLoadError query={list} fallback="Couldn't refresh these items" />
       )}
-      {items.length > 0 && (
-        <SettingsListPagination
-          hasNextPage={hasMore}
-          isFetchingNextPage={list.isFetchingNextPage}
-          isFetchNextPageError={list.isFetchNextPageError}
-          error={list.error}
-          fetchNextPage={showMore}
-          fallback="Couldn't load more items"
+      {list.isFetchNextPageError ? (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(list.error, "Couldn't load more items")}
+          isRetrying={list.isFetchingNextPage}
+          onRetry={() => void list.fetchNextPage()}
+          inline
         />
+      ) : (
+        items.length > 0 &&
+        hasMore && (
+          <Chip
+            className='self-start'
+            aria-busy={list.isFetchingNextPage}
+            onClick={list.isFetchingNextPage ? undefined : showMore}
+          >
+            {list.isFetchingNextPage
+              ? 'Loading more'
+              : query || remaining <= 0
+                ? 'Show more'
+                : `Show ${formatCount(Math.min(remaining, SHOWN_MORE))} more`}
+          </Chip>
+        )
       )}
       <p className='text-caption text-[var(--text-muted)]'>
         {[
