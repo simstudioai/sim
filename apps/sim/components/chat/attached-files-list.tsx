@@ -22,7 +22,7 @@ import { getDocumentIcon } from '@/components/icons/document-icons'
 import type { ChatQuoteContext } from '@/stores/panel'
 
 /** A file in a chat composer before it is sent. */
-interface ChatDraftAttachment {
+export interface ChatDraftAttachment {
   id: string
   name: string
   size: number

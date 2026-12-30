@@ -3,7 +3,7 @@ import type { FailedItem } from '@/lib/workflows/operations/import-export'
 
 /** Names every item a bulk action could not finish in one toast; shows nothing when none failed. */
 export function toastFailedItems(
-  action: 'duplicate' | 'export',
+  action: 'duplicate' | 'export' | 'import',
   failed: readonly FailedItem[],
   total: number
 ): void {

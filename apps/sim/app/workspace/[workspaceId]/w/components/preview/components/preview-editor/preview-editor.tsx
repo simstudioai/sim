@@ -47,7 +47,7 @@ import { BlockTile } from '@/blocks/block-tile'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import { normalizeName } from '@/executor/constants'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
+import { EDITOR_CONNECTIONS_HEIGHT, isConnectionsCollapsed } from '@/stores/constants'
 import type { BlockState, Loop, Parallel } from '@/stores/workflows/workflow/types'
 
 /**
@@ -507,11 +507,11 @@ function PreviewEditorContent({
 
   const toggleConnectionsCollapsed = useCallback(() => {
     setConnectionsHeight((prev) =>
-      prev <= MIN_CONNECTIONS_HEIGHT ? DEFAULT_CONNECTIONS_HEIGHT : MIN_CONNECTIONS_HEIGHT
+      isConnectionsCollapsed(prev) ? DEFAULT_CONNECTIONS_HEIGHT : MIN_CONNECTIONS_HEIGHT
     )
   }, [])
 
-  const isConnectionsAtMinHeight = connectionsHeight <= MIN_CONNECTIONS_HEIGHT + 5
+  const isConnectionsAtMinHeight = isConnectionsCollapsed(connectionsHeight)
 
   const extractedRefs = useMemo(
     () => extractAllReferencesFromSubBlocks(subBlockValues),

@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react'
-import { usePrefersReducedMotion } from '@sim/emcn'
+import { Button, usePrefersReducedMotion } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import {
   BaseEdge,
@@ -53,6 +53,8 @@ function getExecutionPulseMotion(length: number) {
 interface WorkflowEdgeData extends Record<string, unknown> {
   isSelected?: boolean
   onDelete?: (edgeId: string) => void
+  /** Why deleting is paused (offline): the delete control shows disabled with it. */
+  deletePausedReason?: string
   /** Stacks the delete control above a target container that would otherwise cover it. */
   labelZIndex?: number
   /** The source handle, for edges whose `sourceHandleId` prop is not set. */
@@ -140,6 +142,7 @@ export function WorkflowEdgeView({
 
   const isSelected = data?.isSelected ?? false
   const onDelete = data?.onDelete
+  const deletePausedReason = data?.deletePausedReason
   const labelZIndex = data?.labelZIndex ?? DEFAULT_EDGE_LABEL_Z_INDEX
   const isErrorEdge = (sourceHandleId ?? data?.sourceHandle) === 'error'
   const hasRunStatus = runStatus === 'success' || runStatus === 'error'
@@ -277,12 +280,14 @@ export function WorkflowEdgeView({
 
       {isSelected && onDelete && (
         <EdgeLabelRenderer>
-          <button
+          <Button
+            variant='ghost'
+            size='icon-sm'
             aria-label='Delete connection'
-            type='button'
-            className='nodrag nopan group flex size-[22px] cursor-pointer items-center justify-center transition-colors'
+            disabled={Boolean(deletePausedReason)}
+            disabledReason={deletePausedReason}
+            className='nodrag nopan group absolute'
             style={{
-              position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
               pointerEvents: 'all',
               zIndex: labelZIndex,
@@ -295,7 +300,7 @@ export function WorkflowEdgeView({
             }}
           >
             <X className='size-4 text-[var(--text-error)] transition-colors group-hover:text-[color-mix(in_srgb,var(--text-error)_80%,transparent)]' />
-          </button>
+          </Button>
         </EdgeLabelRenderer>
       )}
     </>

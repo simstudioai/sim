@@ -218,19 +218,6 @@ export function KnowledgeTagFilters({
     if (overlay) overlay.scrollLeft = scrollLeft
   }
 
-  if (isPreview) {
-    const appliedFilters = filters.filter((f) => f.tagName.trim() && f.tagValue.trim()).length
-
-    return (
-      <div className='space-y-1'>
-        <Label className='text-caption text-[var(--text-muted)]'>Tag filters</Label>
-        <div className='text-sm text-[var(--text-muted)]'>
-          {appliedFilters > 0 ? `${appliedFilters} filter(s) applied` : 'No filters'}
-        </div>
-      </div>
-    )
-  }
-
   /**
    * Renders the filter header with name, badge, and action buttons
    * Shows tag name only when collapsed (as summary), generic label when expanded

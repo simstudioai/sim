@@ -4883,7 +4883,8 @@ const WorkflowContent = React.memo(
             isInsideLoop: Boolean(parentLoopId),
             parentLoopId,
             sourceHandle: edge.sourceHandle,
-            onDelete: effectivePermissions.canEdit ? handleEdgeDelete : undefined,
+            onDelete: roleCanEdit ? handleEdgeDelete : undefined,
+            deletePausedReason: roleCanEdit ? userPermissions.editPausedReason : undefined,
             ...(targetContainerZIndex !== undefined ? { labelZIndex: zIndex } : {}),
           },
         }
@@ -4904,7 +4905,8 @@ const WorkflowContent = React.memo(
       selectedNodeIds,
       selectedEdges,
       handleEdgeDelete,
-      effectivePermissions.canEdit,
+      roleCanEdit,
+      userPermissions.editPausedReason,
       editorOpenBlockId,
       panelActiveTab,
     ])
@@ -5285,8 +5287,8 @@ const WorkflowContent = React.memo(
                 </>
               )}
 
-              {!embedded && isWorkflowReady && isWorkflowEmpty && effectivePermissions.canEdit && (
-                <CommandList />
+              {!embedded && isWorkflowReady && isWorkflowEmpty && roleCanEdit && (
+                <CommandList pausedReason={userPermissions.editPausedReason} />
               )}
 
               {!embedded && <DiffControls />}

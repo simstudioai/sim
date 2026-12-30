@@ -493,7 +493,7 @@ export function McpDynamicArgs({
   }
 
   if (!toolSchema?.properties || Object.keys(toolSchema.properties).length === 0) {
-    return <p className='text-sm text-[var(--text-muted)]'>This tool has no parameters</p>
+    return <EmptyLine>This tool has no parameters</EmptyLine>
   }
 
   return (

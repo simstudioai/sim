@@ -42,8 +42,6 @@ export interface SubflowNodeData extends Record<string, unknown> {
   isPreviewSelected?: boolean
   kind: 'loop' | 'parallel'
   name?: string
-  /** Execution status passed by preview/snapshot views. */
-  executionStatus?: 'success' | 'error' | 'not-executed'
   /** Whether the parent workflow is locked and should render read-only. */
   isWorkflowLocked?: boolean
 }
@@ -438,12 +436,7 @@ export function SubflowNodeView({
   const isSelected = !isPreview && selected
   const isNodeSelected = Boolean(isFocused || isSelected || isPreviewSelected)
   const usesSelectedVisuals = isNodeSelected || isExecutionHighlighted
-  const previewRunStatus = isPreview ? data.executionStatus : undefined
-  const hasStatusRing =
-    diffStatus === 'new' ||
-    diffStatus === 'edited' ||
-    previewRunStatus === 'success' ||
-    previewRunStatus === 'error'
+  const hasStatusRing = diffStatus === 'new' || diffStatus === 'edited'
   const hasRing = isNodeSelected || hasStatusRing
   const ringStyles = isNodeSelected
     ? 'ring-[1.5px] ring-[var(--text-secondary)]'
@@ -451,11 +444,7 @@ export function SubflowNodeView({
       ? 'ring-[1.5px] ring-[var(--brand-accent)]'
       : diffStatus === 'edited'
         ? 'ring-[1.5px] ring-[var(--warning)]'
-        : previewRunStatus === 'success'
-          ? 'ring-[1.5px] ring-[var(--brand-accent)]'
-          : previewRunStatus === 'error'
-            ? 'ring-[1.5px] ring-[var(--text-error)]'
-            : ''
+        : ''
 
   const showActionMenu = Boolean(actionBar) && !isPreview
   const {

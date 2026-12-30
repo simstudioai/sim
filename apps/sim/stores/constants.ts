@@ -57,6 +57,11 @@ export const EDITOR_CONNECTIONS_HEIGHT = {
   MAX: 300,
 } as const
 
+/** Whether the editor's Connections section is dragged down to (within a few px of) its minimum. */
+export function isConnectionsCollapsed(height: number): boolean {
+  return height <= EDITOR_CONNECTIONS_HEIGHT.MIN + 5
+}
+
 /** Output panel (terminal execution results) width constraints */
 export const OUTPUT_PANEL_WIDTH = {
   DEFAULT: 560,

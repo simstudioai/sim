@@ -212,18 +212,6 @@ export function DocumentTagEntry({
     if (overlay) overlay.scrollLeft = scrollLeft
   }
 
-  if (isPreview) {
-    const tagCount = tags.filter((t) => t.tagName?.trim()).length
-    return (
-      <div className='space-y-1'>
-        <Label className='text-caption text-[var(--text-muted)]'>Document tags</Label>
-        <div className='text-sm text-[var(--text-muted)]'>
-          {tagCount > 0 ? `${tagCount} tag(s) configured` : 'No tags'}
-        </div>
-      </div>
-    )
-  }
-
   if (!isLoading && tagDefinitions.length === 0 && knowledgeBaseId) {
     return <EmptyLine>No tags in this knowledge base yet</EmptyLine>
   }

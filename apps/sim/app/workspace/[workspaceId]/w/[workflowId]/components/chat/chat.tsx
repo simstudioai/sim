@@ -16,7 +16,7 @@ import { CircleAlert, Download, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
-import { AttachedFilesList } from '@/components/chat/attached-files-list'
+import { AttachedFilesList, type ChatDraftAttachment } from '@/components/chat/attached-files-list'
 import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 import { useSession } from '@/lib/auth/client'
 import {
@@ -38,7 +38,6 @@ import {
   MAX_CHAT_FILES,
   useChatFileUpload,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/hooks'
-import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import {
   usePreventZoom,
   useScrollManagement,
@@ -94,7 +93,7 @@ function toChatMessageAttachments(
  * reloads a thumbnail; a removed file's URL is revoked, and the rest when the chat unmounts.
  * Successful uploads replace them with storage-backed URLs in message history.
  */
-function useComposerAttachments(chatFiles: ChatFile[]): AttachedFile[] {
+function useComposerAttachments(chatFiles: ChatFile[]): ChatDraftAttachment[] {
   const [previewUrls] = useState(() => new Map<string, string>())
   const [previewVersion, setPreviewVersion] = useState(0)
 
@@ -131,8 +130,6 @@ function useComposerAttachments(chatFiles: ChatFile[]): AttachedFile[] {
         name: file.name,
         size: file.size,
         type: file.type,
-        path: '',
-        uploading: false,
         previewUrl: previewUrls.get(file.id),
       })),
     // previewVersion re-reads the URL map once the effect above has filled or pruned it.
@@ -968,6 +965,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
             <Button
               variant='quiet'
               size='icon-sm'
+              mobileCompact
               destructiveHover
               onClick={() => {
                 if (activeWorkflowId) clearChat(activeWorkflowId)
@@ -991,12 +989,11 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
             ]}
           />
 
-          {/* Close button */}
           <Button
             aria-label='Close chat'
-            variant='ghost'
-            iconPadding='md'
-            className='-m-1.5 max-md:m-0 max-md:size-11'
+            variant='quiet'
+            size='icon-sm'
+            mobileCompact
             onClick={handleClose}
           >
             <X className='size-3.5' />

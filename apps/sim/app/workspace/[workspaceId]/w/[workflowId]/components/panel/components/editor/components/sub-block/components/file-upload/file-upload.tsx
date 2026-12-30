@@ -1016,24 +1016,6 @@ export function FileUpload({
         </div>
       )}
 
-      {/* Add More dropdown for multiple files */}
-      {hasFiles && multiple && !isUploading && (
-        <Combobox
-          options={comboboxOptions}
-          value={inputValue}
-          onChange={handleComboboxChange}
-          onOpenChange={refreshPickerOnOpen}
-          hasMore={pickerList.hasNextPage}
-          isLoadingMore={pickerList.isFetchingNextPage}
-          onLoadMore={pickerList.loadMore}
-          placeholder='+ Add More'
-          disabled={disabled || loadingWorkspaceFiles}
-          editable={true}
-          filterOptions={true}
-          isLoading={loadingWorkspaceFiles}
-        />
-      )}
-
       {/* Single file mode with file selected: show combobox-style UI with X and chevron */}
       {hasFiles && !multiple && !isUploading && (
         <SingleFileSelector
@@ -1060,8 +1042,7 @@ export function FileUpload({
         />
       )}
 
-      {/* Show dropdown selector if no files and not uploading */}
-      {!hasFiles && !isUploading && (
+      {(!hasFiles || multiple) && !isUploading && (
         <Combobox
           options={comboboxOptions}
           value={inputValue}

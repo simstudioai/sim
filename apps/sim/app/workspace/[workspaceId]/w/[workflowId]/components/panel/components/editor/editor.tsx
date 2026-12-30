@@ -56,6 +56,7 @@ import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { usePostHog } from '@/hooks/use-posthog'
+import { isConnectionsCollapsed } from '@/stores/constants'
 import { usePanelEditorSearchStore, usePanelEditorStore } from '@/stores/panel'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -412,7 +413,7 @@ export function Editor() {
 
   const childWorkflowId = isWorkflowBlock ? blockSubBlockValues?.workflowId : null
 
-  const isConnectionsAtMinHeight = connectionsHeight <= 35
+  const isConnectionsAtMinHeight = isConnectionsCollapsed(connectionsHeight)
 
   if (isNoteBlock) return null
 
@@ -494,10 +495,7 @@ export function Editor() {
                 size='icon-sm'
                 onClick={isRenaming ? handleSaveRename : handleStartRename}
                 disabled={isLocked || !userPermissions.canEdit}
-                disabledReason={
-                  userPermissions.editPausedReason ??
-                  (isLocked ? 'Unlock the block to rename it' : undefined)
-                }
+                disabledReason={isLocked ? lockedReason : userPermissions.editPausedReason}
                 aria-label={isRenaming ? 'Save name' : 'Rename block'}
               >
                 {isRenaming ? <Check className='size-3.5' /> : <Pencil className='size-3.5' />}

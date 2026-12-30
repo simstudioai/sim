@@ -7,7 +7,7 @@ import type {
   WorkflowSearchTarget,
   WorkflowSearchValuePath,
 } from '@/lib/workflows/search-replace/types'
-import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
+import { EDITOR_CONNECTIONS_HEIGHT, isConnectionsCollapsed } from '@/stores/constants'
 import { usePanelStore } from '../store'
 
 let renameCallback: (() => void) | null = null
@@ -121,13 +121,11 @@ export const usePanelEditorStore = create<PanelEditorState>()(
         set({ connectionsHeight: clampedHeight })
       },
       toggleConnectionsCollapsed: () => {
-        const currentState = get()
-        const isAtMinHeight = currentState.connectionsHeight <= 35
-        const newHeight = isAtMinHeight
-          ? EDITOR_CONNECTIONS_HEIGHT.DEFAULT
-          : EDITOR_CONNECTIONS_HEIGHT.MIN
-
-        set({ connectionsHeight: newHeight })
+        set({
+          connectionsHeight: isConnectionsCollapsed(get().connectionsHeight)
+            ? EDITOR_CONNECTIONS_HEIGHT.DEFAULT
+            : EDITOR_CONNECTIONS_HEIGHT.MIN,
+        })
       },
     }),
     {

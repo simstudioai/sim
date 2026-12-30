@@ -84,7 +84,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
 
   if (!fileDiff)
     return (
-      <p className='text-caption text-[var(--text-tertiary)]'>
+      <p className='text-control text-[var(--text-muted)]'>
         Too long to compare line by line: {oldLines} lines before, {newLines} lines after
       </p>
     )

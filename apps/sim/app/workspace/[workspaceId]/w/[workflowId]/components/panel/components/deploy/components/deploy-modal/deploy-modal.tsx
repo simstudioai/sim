@@ -23,7 +23,6 @@ import type { DeploymentOperationSummary } from '@/lib/api/contracts/deployments
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { getInputFormatExample as getInputFormatExampleUtil } from '@/lib/workflows/operations/deployment-utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
@@ -140,8 +139,6 @@ export function DeployModal({
   const [isCreateKeyModalOpen, setIsCreateKeyModalOpen] = useState(false)
   const [isCreateMcpServerOpen, setIsCreateMcpServerOpen] = useState(false)
   const [isApiInfoModalOpen, setIsApiInfoModalOpen] = useState(false)
-  const userPermissions = useUserPermissionsContext()
-  const canManageWorkspaceKeys = userPermissions.hasAdminRole
   const { isCapabilityAllowed, isPublicApiDisabled } = usePermissionConfig()
   const visibleTabs = [
     { value: 'general', label: 'General' },
@@ -166,8 +163,6 @@ export function DeployModal({
     isCapabilityAllowed('personal_api_key.use')
   const defaultKeyType = allowPersonalApiKeys ? 'personal' : 'workspace'
   const isApiKeysLoading = isLoadingKeys || isLoadingSettings
-  const createButtonDisabled =
-    isApiKeysLoading || (!allowPersonalApiKeys && !canManageWorkspaceKeys)
 
   const deploymentInfoQuery = useDeploymentInfo(workflowId, { enabled: open })
   const { data: deploymentInfoData, isLoading: isLoadingDeploymentInfo } = deploymentInfoQuery
@@ -668,7 +663,7 @@ export function DeployModal({
             primaryAction={{
               label: 'New API key',
               onClick: () => setIsCreateKeyModalOpen(true),
-              disabled: createButtonDisabled,
+              disabled: isApiKeysLoading,
             }}
           />
         )}
@@ -762,7 +757,7 @@ export function DeployModal({
         workspaceId={workflowWorkspaceId || ''}
         existingKeyNames={[...apiKeyWorkspaceKeys, ...apiKeyPersonalKeys].map((k) => k.name)}
         allowPersonalApiKeys={allowPersonalApiKeys}
-        canManageWorkspaceKeys={canManageWorkspaceKeys}
+        canManageWorkspaceKeys
         defaultKeyType={defaultKeyType}
         source='deploy_modal'
         fullAccessOnly

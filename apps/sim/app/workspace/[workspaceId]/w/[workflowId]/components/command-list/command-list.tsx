@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { cn, focusRingClass, handleKeyboardActivation, Library } from '@sim/emcn'
+import { cn, focusRingClass, handleKeyboardActivation, Library, Tooltip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import Image from 'next/image'
@@ -24,19 +24,26 @@ interface CommandItem {
   shortcut: string
   /** Whether Shift is held too */
   shift?: boolean
+  /** Whether the command edits the workflow, so it pauses while edits are paused */
+  edits?: boolean
 }
 
 const commands: CommandItem[] = [
-  { id: 'new-agent', label: 'New agent', icon: AgentIcon, shortcut: 'A', shift: true },
+  { id: 'new-agent', label: 'New agent', icon: AgentIcon, shortcut: 'A', shift: true, edits: true },
   { id: 'logs', label: 'Logs', icon: Library, shortcut: 'L' },
   { id: 'search-blocks', label: 'Search blocks', icon: Search, shortcut: 'K' },
 ]
+
+interface CommandListProps {
+  /** Why edits are paused (offline): the editing command shows disabled with it and drops are refused. */
+  pausedReason?: string
+}
 
 /**
  * CommandList component that displays available commands with keyboard shortcuts
  * Centered on the screen for empty workflows
  */
-export function CommandList() {
+export function CommandList({ pausedReason }: CommandListProps) {
   const { workspaceId } = useWorkflowScope()
   const router = useResourceRouter()
   const openSearchModal = useSearchModalStore((s) => s.open)
@@ -63,13 +70,16 @@ export function CommandList() {
    *
    * @param event - Drag event from the browser.
    */
-  const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer?.types.includes('application/json')) {
-      return
-    }
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
-  }, [])
+  const handleDragOver = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (pausedReason || !event.dataTransfer?.types.includes('application/json')) {
+        return
+      }
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+    },
+    [pausedReason]
+  )
 
   /**
    * Handle drops of toolbar items onto the command list.
@@ -135,17 +145,21 @@ export function CommandList() {
           const Icon = command.icon
           const shortcut = formatShortcut(command.shortcut, { shift: command.shift })
           const keys = isMacPlatform() ? Array.from(shortcut) : shortcut.split('+')
-          return (
+          const disabledReason = command.edits ? pausedReason : undefined
+          const run = disabledReason ? undefined : runCommand[command.id]
+          const row = (
             <div
               key={command.id}
               role='button'
               tabIndex={0}
+              aria-disabled={disabledReason ? true : undefined}
               className={cn(
-                'group flex cursor-pointer items-center justify-between gap-16 rounded-md',
+                'flex items-center justify-between gap-16 rounded-md',
+                disabledReason ? 'cursor-not-allowed opacity-40' : 'group cursor-pointer',
                 focusRingClass
               )}
-              onClick={runCommand[command.id]}
-              onKeyDown={(event) => handleKeyboardActivation(event, runCommand[command.id])}
+              onClick={run}
+              onKeyDown={run ? (event) => handleKeyboardActivation(event, run) : undefined}
             >
               {/* Left side: Icon and Label */}
               <div className='flex items-center gap-2'>
@@ -167,6 +181,13 @@ export function CommandList() {
                 ))}
               </div>
             </div>
+          )
+          if (!disabledReason) return row
+          return (
+            <Tooltip.Root key={command.id}>
+              <Tooltip.Trigger asChild>{row}</Tooltip.Trigger>
+              <Tooltip.Content>{disabledReason}</Tooltip.Content>
+            </Tooltip.Root>
           )
         })}
       </div>

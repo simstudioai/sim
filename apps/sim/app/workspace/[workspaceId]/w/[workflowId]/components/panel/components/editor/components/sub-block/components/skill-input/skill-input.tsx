@@ -1,13 +1,15 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { cn, Combobox, type ComboboxOptionGroup, focusRingOutsetClass } from '@sim/emcn'
-import { Plus, X } from '@sim/emcn/icons'
+import { cn, Combobox, type ComboboxOptionGroup, handleKeyboardActivation } from '@sim/emcn'
+import { Plus, Trash } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { SkillModal } from '@/app/workspace/[workspaceId]/skills/components/skill-modal'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { type SkillDefinition, useSkills } from '@/hooks/queries/skills'
@@ -36,6 +38,7 @@ export function SkillInput({
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
 
+  const rowEditing = useCardRowEditing(Boolean(isPreview), Boolean(isPreview || disabled))
   const { isCapabilityAllowed } = usePermissionConfig()
   const { data: workspaceSkills = [] } = useSkills(workspaceId)
   const [value, setValue] = useSubBlockValue<StoredSkill[]>(blockId, subBlockId)
@@ -147,6 +150,13 @@ export function SkillInput({
           selectedSkills.map((stored, index) => {
             const fullSkill = skillsById.get(stored.skillId)
             const skillName = resolveSkillName(stored)
+            const openEdit =
+              fullSkill && !disabled && !isPreview
+                ? () => {
+                    setEditingSkillId(fullSkill.id)
+                    setEditingSkillSnapshot(fullSkill)
+                  }
+                : undefined
             const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
               activeSearchTarget,
               blockId,
@@ -160,13 +170,16 @@ export function SkillInput({
                 className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)] transition-all duration-200 ease-in-out'
               >
                 <div
-                  className='flex cursor-pointer items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5'
-                  onClick={() => {
-                    if (fullSkill && !disabled && !isPreview) {
-                      setEditingSkillId(fullSkill.id)
-                      setEditingSkillSnapshot(fullSkill)
-                    }
-                  }}
+                  className={cn(
+                    'flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',
+                    openEdit && 'cursor-pointer'
+                  )}
+                  role={openEdit ? 'button' : undefined}
+                  tabIndex={openEdit ? 0 : undefined}
+                  onClick={openEdit}
+                  onKeyDown={
+                    openEdit ? (event) => handleKeyboardActivation(event, openEdit) : undefined
+                  }
                 >
                   <div className='flex min-w-0 flex-1 items-center gap-2'>
                     <div className='flex size-4 shrink-0 items-center justify-center rounded-sm bg-[var(--border)]'>
@@ -176,24 +189,25 @@ export function SkillInput({
                       {formatDisplayText(skillName, { workflowSearchHighlight })}
                     </span>
                   </div>
-                  <div className='flex shrink-0 items-center gap-2'>
-                    {!disabled && !isPreview && (
-                      <button
-                        type='button'
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleRemove(stored.skillId)
-                        }}
-                        className={cn(
-                          'flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
-                          focusRingOutsetClass
-                        )}
-                        aria-label='Remove skill'
-                      >
-                        <X className='size-3.5' />
-                      </button>
-                    )}
-                  </div>
+                  {!rowEditing.hidden && (
+                    <div
+                      role='presentation'
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <CardRowActions
+                        blockedReason={rowEditing.blockedReason}
+                        actions={[
+                          {
+                            label: 'Remove skill',
+                            icon: Trash,
+                            onClick: () => handleRemove(stored.skillId),
+                            destructive: true,
+                          },
+                        ]}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             )

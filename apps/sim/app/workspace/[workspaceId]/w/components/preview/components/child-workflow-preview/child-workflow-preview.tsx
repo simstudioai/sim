@@ -2,6 +2,7 @@
 
 import { Chip, FieldDivider, Label, Spinner } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states/query-load-error'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow'
@@ -11,14 +12,21 @@ interface ChildWorkflowPreviewProps {
   workspaceId: string
   /** The workflow a Workflow block runs. */
   workflowId: string
+  /** Whether the thumbnail carries an Open in new tab button. Defaults to true. */
+  showOpen?: boolean
 }
 
 /**
- * The "Workflow preview" field a Workflow block shows above its settings: a
- * thumbnail of the child workflow with a button that opens it in a new tab.
+ * The "Workflow preview" field shown above a workflow's settings (a Workflow block, a table's
+ * workflow column): a thumbnail of the workflow with a button that opens it in a new tab.
  */
-export function ChildWorkflowPreview({ workspaceId, workflowId }: ChildWorkflowPreviewProps) {
-  const { data: workflowState, isLoading, error } = useWorkflowState(workflowId)
+export function ChildWorkflowPreview({
+  workspaceId,
+  workflowId,
+  showOpen = true,
+}: ChildWorkflowPreviewProps) {
+  const workflowStateQuery = useWorkflowState(workflowId)
+  const { data: workflowState, isLoading, error } = workflowStateQuery
   const isDeleted = isApiClientError(error) && error.status === 404
 
   return (
@@ -43,28 +51,34 @@ export function ChildWorkflowPreview({ workspaceId, workflowId }: ChildWorkflowP
                   lightweight
                 />
               </div>
-              <Chip
-                aria-label='Open in new tab'
-                type='button'
-                variant='border-shadow'
-                size='sm'
-                iconOnly
-                onClick={() =>
-                  window.open(
-                    `/workspace/${workspaceId}/w/${workflowId}`,
-                    '_blank',
-                    'noopener,noreferrer'
-                  )
-                }
-                className='absolute right-1.5 bottom-1.5 z-10'
-                leftIcon={ArrowUpRight}
-              />
+              {showOpen && (
+                <Chip
+                  aria-label='Open in new tab'
+                  type='button'
+                  variant='border-shadow'
+                  size='sm'
+                  iconOnly
+                  onClick={() =>
+                    window.open(
+                      `/workspace/${workspaceId}/w/${workflowId}`,
+                      '_blank',
+                      'noopener,noreferrer'
+                    )
+                  }
+                  className='absolute right-1.5 bottom-1.5 z-10'
+                  leftIcon={ArrowUpRight}
+                />
+              )}
             </>
-          ) : (
+          ) : isDeleted ? (
             <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
               <span className='text-control text-[var(--text-muted)]'>
-                {isDeleted ? DELETED_WORKFLOW_LABEL : "Couldn't load preview"}
+                {DELETED_WORKFLOW_LABEL}
               </span>
+            </div>
+          ) : (
+            <div className='flex h-full items-center justify-center bg-[var(--surface-3)] p-2'>
+              <QueryLoadError inline query={workflowStateQuery} fallback="Couldn't load preview" />
             </div>
           )}
         </div>
