@@ -382,6 +382,24 @@ describe('action-icon', () => {
       "'Security' with ShieldCheck → Lock",
     ])
   })
+
+  it('holds Actual size to its own mark, not the retry mark, and Fit to the Fit to view mark', () => {
+    const source = [
+      "import { RefreshCw, SelectAll, ZoomIn, ZoomOut, ZoomReset } from '@sim/emcn/icons'",
+      'const a = <DropdownMenuItem onSelect={reset}><RefreshCw />Actual size</DropdownMenuItem>',
+      'const b = <DropdownMenuItem onSelect={fit}><ZoomReset />Fit</DropdownMenuItem>',
+      'const c = <DropdownMenuItem onSelect={zoomIn}><ZoomOut />Zoom in</DropdownMenuItem>',
+      'const d = <DropdownMenuItem onSelect={reset}><ZoomReset />Actual size</DropdownMenuItem>',
+      'const e = <DropdownMenuItem onSelect={fit}><SelectAll />Fit</DropdownMenuItem>',
+      'const f = <DropdownMenuItem onSelect={zoomOut}><ZoomOut />Zoom out</DropdownMenuItem>',
+      'const g = <DropdownMenuItem onSelect={zoomIn}><ZoomIn />Zoom in</DropdownMenuItem>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'action-icon')).toEqual([
+      "'Actual size' with RefreshCw → ZoomReset",
+      "'Fit' with ZoomReset → SelectAll",
+      "'Zoom in' with ZoomOut → ZoomIn",
+    ])
+  })
 })
 
 describe('labelled-button', () => {

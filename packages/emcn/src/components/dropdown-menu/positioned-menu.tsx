@@ -35,7 +35,9 @@ interface PositionedMenuProps extends Omit<DropdownMenuContentProps, 'align' | '
  * and focus on close: a control the chosen item focused (a rename field) keeps it, and
  * otherwise focus goes back to the element that held it when the menu opened (the row a
  * keyboard user opened it from), never to the page body. A caller's `onCloseAutoFocus` runs
- * first. Callers supply `actions` (or, for a menu the data model cannot express, the items
+ * first. The release of the press that opened the menu (a right-click's button, a long
+ * press's finger) never selects the row the menu opened under it; a later press-and-release
+ * does. Callers supply `actions` (or, for a menu the data model cannot express, the items
  * as children).
  *
  * @example
@@ -50,6 +52,7 @@ export const PositionedMenu = React.forwardRef<HTMLDivElement, PositionedMenuPro
       modal = false,
       sideOffset = 4,
       onCloseAutoFocus,
+      onPointerUpCapture,
       actions,
       children,
       ...props
@@ -62,6 +65,30 @@ export const PositionedMenu = React.forwardRef<HTMLDivElement, PositionedMenuPro
       const active = document.activeElement
       openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
     }, [open])
+
+    const openingPressRef = React.useRef(false)
+    React.useLayoutEffect(() => {
+      if (!open) return
+      openingPressRef.current = true
+      const endOpeningPress = () => {
+        openingPressRef.current = false
+      }
+      window.addEventListener('pointerdown', endOpeningPress, true)
+      window.addEventListener('pointerup', endOpeningPress)
+      window.addEventListener('pointercancel', endOpeningPress)
+      return () => {
+        window.removeEventListener('pointerdown', endOpeningPress, true)
+        window.removeEventListener('pointerup', endOpeningPress)
+        window.removeEventListener('pointercancel', endOpeningPress)
+      }
+    }, [open])
+
+    const ignoreOpeningRelease = (event: React.PointerEvent<HTMLDivElement>) => {
+      onPointerUpCapture?.(event)
+      if (!openingPressRef.current) return
+      openingPressRef.current = false
+      event.stopPropagation()
+    }
 
     const restoreFocus = (event: Event) => {
       onCloseAutoFocus?.(event)
@@ -90,6 +117,7 @@ export const PositionedMenu = React.forwardRef<HTMLDivElement, PositionedMenuPro
           width='menu'
           sideOffset={sideOffset}
           onCloseAutoFocus={restoreFocus}
+          onPointerUpCapture={ignoreOpeningRelease}
           {...props}
         >
           {actions ? <MenuActionItems actions={actions} /> : children}

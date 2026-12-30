@@ -582,6 +582,10 @@ const VERB_ICONS: Array<{ label: RegExp; icons: readonly string[] }> = [
   { label: /^Disconnect\b/, icons: ['Unlink'] },
   { label: /^Security$/, icons: ['Lock'] },
   { label: /^(?:Upload|Import)\b/, icons: ['Upload', 'ImageUp'] },
+  { label: /^Zoom in$/, icons: ['ZoomIn'] },
+  { label: /^Zoom out$/, icons: ['ZoomOut'] },
+  { label: /^Actual size$/, icons: ['ZoomReset'] },
+  { label: /^Fit\b/, icons: ['SelectAll'] },
 ]
 
 /**

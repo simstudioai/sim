@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { ChevronDown, ChevronLeft, ChevronRight } from '@sim/emcn/icons'
+import { ChevronDown, ChevronLeft, ChevronRight, SelectAll, ZoomIn, ZoomOut } from '@sim/emcn/icons'
 import {
   FileControls,
   useFileControlsHosted,
@@ -132,6 +132,7 @@ function PreviewZoomMenu({
             onZoomIn()
           }}
         >
+          <ZoomIn />
           Zoom in
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -141,10 +142,14 @@ function PreviewZoomMenu({
             onZoomOut()
           }}
         >
+          <ZoomOut />
           Zoom out
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onFit}>Fit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onFit}>
+          <SelectAll />
+          Fit
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

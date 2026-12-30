@@ -1,7 +1,7 @@
 'use client'
 
 import { DropdownMenuItem, DropdownMenuShortcut } from '@sim/emcn'
-import { RefreshCw, ZoomIn, ZoomOut } from '@sim/emcn/icons'
+import { ZoomIn, ZoomOut, ZoomReset } from '@sim/emcn/icons'
 import { formatShortcut } from '@/lib/core/utils/platform'
 
 /** A surface's current zoom and its bounds, all in percent. */
@@ -43,7 +43,7 @@ export function ResourceZoomMenuItems({
         onSelect={onActualSize}
         disabled={zoom ? Math.round(zoom.level) === Math.round(zoom.actualSize) : false}
       >
-        <RefreshCw />
+        <ZoomReset />
         Actual size
         <DropdownMenuShortcut>{formatShortcut('0')}</DropdownMenuShortcut>
       </DropdownMenuItem>
