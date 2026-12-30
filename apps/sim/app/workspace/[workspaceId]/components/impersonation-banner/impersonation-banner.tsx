@@ -8,7 +8,7 @@ import { useStopImpersonating } from '@/hooks/queries/admin-users'
 import { clearUserData } from '@/stores'
 
 function getImpersonationBannerText(userLabel: string, userEmail?: string) {
-  return `Impersonating ${userLabel}${userEmail ? ` (${userEmail})` : ''}. Changes will apply to this account until you switch back.`
+  return `Impersonating ${userLabel}${userEmail ? ` (${userEmail})` : ''}. Changes will apply to this account until you switch back`
 }
 
 export function ImpersonationBanner() {

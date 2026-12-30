@@ -48,11 +48,11 @@ function outcomeText(
   if (!grantedFor) return null
   const forWorkspace =
     grantedFor === 'workspace' || (grantedFor === 'group' && requestedFor === 'workspace')
-  const now = `${forWorkspace ? (workspaceName ?? 'This workspace') : 'You'} can now use ${targetLabel}.`
+  const now = `${forWorkspace ? (workspaceName ?? 'This workspace') : 'You'} can now use ${targetLabel}`
   if (requestedFor === 'workspace' && !forWorkspace && runsStillBlocked)
-    return `${now} Automated runs in ${workspaceName ?? 'this workspace'} still can't.`
+    return `${now}. Automated runs in ${workspaceName ?? 'this workspace'} still can't`
   return startsRuns
-    ? `${now} If Sim turned your schedule or trigger off, redeploy the workflow to turn it back on.`
+    ? `${now}. If Sim turned your schedule or trigger off, redeploy the workflow to turn it back on`
     : now
 }
 

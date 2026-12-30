@@ -43,7 +43,7 @@ const SSO_LINK_REFUSED_ERROR =
 const SSO_ERROR_MESSAGES = {
   access_denied:
     'Your identity provider denied access. Try again, or ask your admin for access to Sim.',
-  account_not_found: 'No account found. Ask your admin to set up SSO access.',
+  account_not_found: 'Account not found. Ask your admin to set up SSO access.',
   sso_failed: "Couldn't sign in with SSO. Try again.",
   invalid_provider: "Couldn't complete SSO. Try again, or ask your admin to check the SSO setup.",
   sso_no_seats:

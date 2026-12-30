@@ -256,8 +256,8 @@ export function ReportView({
           {notSynced > 0 && !activity && state.enabled && (
             <p className='text-caption text-pretty text-[var(--text-primary)]' role='status'>
               {notSynced === 1
-                ? "1 selected item hasn't come over yet. Sync to bring it in."
-                : `${formatCount(notSynced)} selected items haven't come over yet. Sync to bring them in.`}
+                ? "1 selected item hasn't come over yet. Sync to bring it in"
+                : `${formatCount(notSynced)} selected items haven't come over yet. Sync to bring them in`}
             </p>
           )}
         </div>

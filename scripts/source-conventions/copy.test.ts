@@ -124,6 +124,17 @@ describe('user-facing-error', () => {
     expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([3, 4])
   })
 
+  it('flags toError(…).message, alone or as the left of a fallback, like getErrorMessage', () => {
+    const source = [
+      'try { run() } catch (error) { setError(toError(error).message) }',
+      'try { run() } catch (error) { setErrors([toError(error).message || "Couldn\'t send code"]) }',
+      'const a = <p>{toError(cause).message}</p>',
+      'const b = <p>{toError(cause).name}</p>',
+      'logger.error("Send failed", { error: toError(cause).message })',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([1, 2, 3])
+  })
+
   it("reads an onError handler's first parameter only, shorthand methods included", () => {
     const source = [
       'save.mutate(input, { onError(err) { setError(err.message) } })',
@@ -499,6 +510,59 @@ describe('copy-period', () => {
   })
 })
 
+describe('copy returned by a copy helper or held in a copy map', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('reads what a *Message/*Reason/*Label/… helper returns and each value of a *_MESSAGES/… map', () => {
+    const source = [
+      "function lockReason(admin) { if (admin) return 'Admins are fixed.'; return null }",
+      'const bannerText = (name) => `Impersonating ${name}. Changes apply.`',
+      "const IMPORT_ERROR_MESSAGES = { unknown: 'Couldn\\'t import.', other: (n) => `${n} failed.` }",
+      "const ITEM_REASONS = { stale: ok ? 'Fine' : 'Stale.' } as const",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-period')).toEqual([1, 2, 3, 3, 4])
+  })
+
+  it('leaves nested functions, other names, components and prop-keyed values to their own reading', () => {
+    const source = [
+      "function stepLabel() { const log = () => 'Not copy.'; return 'Step' }",
+      "function describe() { return 'A sentence.' }",
+      "function StatusText() { return 'Rendered.' }",
+      "const ROLE_OPTIONS = { admin: 'Admin.' }",
+      "const ROLE_LABELS = { description: 'Shown once.' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-period')).toEqual([5])
+  })
+
+  it('flags a returned No … found line as ui-copy, in UI modules and hooks', () => {
+    const source = [
+      "function emptyMessage(q) { return q ? `No ${q} found` : 'No tables yet' }",
+      "const LOOKUP_ERROR_MESSAGES = { missing: 'No site found at that domain' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2])
+    expect(lines('apps/sim/hooks/use-lookup.ts', source, 'ui-copy')).toEqual([1, 2])
+    expect(hits('apps/sim/lib/lookup/service.ts', source, 'ui-copy')).toEqual([])
+  })
+})
+
+describe('copy and page-description periods after a trailing interpolation', () => {
+  it('reads the value a template ends with, and the text before it when that value is empty', () => {
+    const copy = [
+      "const a = <Banner text={`Sent to ${email || 'your inbox.'}`} />",
+      "const b = <Banner text={`Saved ${name}.${more ? ' Undo' : ''}`} />",
+      'const c = <Banner text={`Saved. ${detail}`} />',
+    ].join('\n')
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', copy, 'copy-period')
+    ).toEqual([1, 2])
+    const page = [
+      "const a = <AuthHeader title='Check your email' description={`Sent to ${email || 'your email'}`} />",
+      "const b = <AuthHeader title='Connected' description={`Connected for ${org}.${more ? '' : ' Close this tab.'}`} />",
+    ].join('\n')
+    expect(lines('apps/sim/app/f/[token]/auth.tsx', page, 'page-description-period')).toEqual([1])
+  })
+})
+
 describe('page-description-period', () => {
   it('flags an auth, public or error page description that does not end in a period', () => {
     const source = [
@@ -689,10 +753,13 @@ describe('ui-copy failure articles', () => {
       "const c = <p>Couldn't load your workspaces</p>",
       'throw new Error("Couldn\'t show that password")',
       'const d = "Couldn\'t load this run"',
+      'const e = "Couldn\'t import from that browser"',
+      'setError({ title: "Couldn\'t reconnect to the response" })',
+      'const f = "Couldn\'t start syncing your files"',
     ].join('\n')
     expect(
       lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', source, 'ui-copy')
-    ).toEqual([1, 2, 3, 4, 5, 6])
+    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
     expect(
       lines(
         'apps/sim/lib/knowledge/service.ts',
@@ -704,13 +771,14 @@ describe('ui-copy failure articles', () => {
 
   it('leaves the bare noun, public pages and tests alone', () => {
     const copy = 'const a = "Couldn\'t load the changelog. Try again."'
-    expect(
-      hits(
-        'apps/sim/app/workspace/[workspaceId]/files/files.tsx',
-        'toastError("Couldn\'t load changelog", error)',
-        'ui-copy'
-      )
-    ).toEqual([])
+    const bare = [
+      'toastError("Couldn\'t load changelog", error)',
+      'const a = "Couldn\'t import from browser"',
+      'const b = "Couldn\'t connect to server in the background"',
+    ].join('\n')
+    expect(hits('apps/sim/app/workspace/[workspaceId]/files/files.tsx', bare, 'ui-copy')).toEqual(
+      []
+    )
     expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', copy, 'ui-copy')).toEqual([])
     expect(hits('apps/sim/app/workspace/files.test.tsx', copy, 'ui-copy')).toEqual([])
   })

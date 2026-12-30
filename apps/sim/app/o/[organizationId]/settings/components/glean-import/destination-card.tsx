@@ -46,8 +46,8 @@ export function DestinationCard({ state, report, stage }: DestinationCardProps) 
         }
         detail={
           isAfter
-            ? folder && 'Documents, chats and agents are in its “From Glean” folder.'
-            : 'Documents, chats and agents go in its “From Glean” folder.'
+            ? folder && 'Documents, chats and agents are in its “From Glean” folder'
+            : 'Documents, chats and agents go in its “From Glean” folder'
         }
         actions={
           <RowPrimaryAction

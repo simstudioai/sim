@@ -134,7 +134,7 @@ const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
     "Couldn't sign in with that API token. Check the token and that the service account has access to this site",
   site_not_found:
-    'No Atlassian site found at that domain. It should look like your-team.atlassian.net',
+    'Atlassian site not found at that domain. It should look like your-team.atlassian.net',
   duplicate_display_name: 'A credential with that name already exists in this workspace',
   atlassian_unavailable: "Couldn't reach Atlassian. Try again in a moment",
   provider_unavailable: "Couldn't reach Atlassian. Try again in a moment",

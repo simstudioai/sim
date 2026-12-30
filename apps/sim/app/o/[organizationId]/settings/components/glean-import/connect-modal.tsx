@@ -44,7 +44,7 @@ export function ConnectModal({
         <div className='flex flex-col gap-4 px-2 text-sm text-[var(--text-primary)]'>
           <p className='text-pretty'>
             Sim signs in to Glean as you and only reads. It imports only what you choose in the next
-            step.
+            step
           </p>
           <ul className='flex flex-col gap-2'>
             {sections.map((section) => (
@@ -56,7 +56,7 @@ export function ConnectModal({
           </ul>
           <p className='text-caption text-pretty text-[var(--text-muted)]'>
             Glean opens in a new window. Sim stays connected so it can keep what you import up to
-            date.
+            date
           </p>
         </div>
         <ChipModalError>{error}</ChipModalError>

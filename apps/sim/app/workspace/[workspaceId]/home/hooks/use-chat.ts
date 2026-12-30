@@ -354,7 +354,7 @@ export interface UseChatReturn {
 }
 
 const RECONNECT_TAIL_ERROR: ChatError = {
-  title: "Couldn't reconnect to the response",
+  title: "Couldn't resume response",
   description: 'The latest response may be incomplete',
 }
 /** A failed first read with nothing on screen shows the Retry screen instead. */
@@ -2479,7 +2479,7 @@ export function useChat(
           } catch {
             setTransportIdle()
             abortControllerRef.current = null
-            setError({ title: "Couldn't reconnect to the response" })
+            setError({ title: "Couldn't resume response" })
           }
         }
       }
