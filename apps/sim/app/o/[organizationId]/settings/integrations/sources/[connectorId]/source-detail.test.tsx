@@ -124,11 +124,21 @@ describe('organization source detail navigation', () => {
         {
           id: 'sync',
           label: 'Sync now',
-          disabled: options.disabled,
+          disabled: Boolean(options.disabledReason),
           onSelect: vi.fn(),
         },
-        { id: 'pause', label: 'Pause syncing', disabled: options.disabled, onSelect: vi.fn() },
-        { id: 'delete', label: 'Remove connection', disabled: options.disabled, onSelect: vi.fn() },
+        {
+          id: 'pause',
+          label: 'Pause syncing',
+          disabled: Boolean(options.disabledReason),
+          onSelect: vi.fn(),
+        },
+        {
+          id: 'delete',
+          label: 'Remove connection',
+          disabled: Boolean(options.disabledReason),
+          onSelect: vi.fn(),
+        },
       ],
     }))
     mocks.form.mockImplementation(() => ({
