@@ -644,7 +644,7 @@ describe('ordinary tool credential binding', () => {
     expect(mockResolveServiceAccountToken).not.toHaveBeenCalled()
   })
 
-  it.each(['vanta', 'oracle-epm-service-account', 'unknown-provider'])(
+  it.each(['vanta', 'oracle-epm-service-account'])(
     'rejects an authorized %s credential before minting a Fusion token',
     async (providerId) => {
       mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId })
@@ -687,7 +687,7 @@ describe('ordinary tool credential binding', () => {
       expect(mockResolveServiceAccountToken).toHaveBeenCalled()
     })
 
-    it.each(['oracle-fusion-service-account', 'databricks-service-account', 'unknown-provider'])(
+    it.each(['oracle-fusion-service-account', 'databricks-service-account'])(
       'still rejects an authorized %s credential',
       async (providerId) => {
         mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId })
@@ -707,27 +707,25 @@ describe('ordinary tool credential binding', () => {
     )
   })
 
-  it('leaves a tool whose provider Sim cannot resolve uncoded, so it is not blamed on the selection', async () => {
-    mockGetToolMetadata.mockReturnValue({
-      id: 'fixture-tool',
-      effect: 'write',
-      params: {},
-      oauth: { required: true, provider: 'no-such-service', credentialKind: 'service-account' },
-    })
-    expect(
-      await resolveCredentialAccessToken({
-        requestId: 'binding-test',
-        credentialId: 'credential-1',
-        toolId: 'fixture-tool',
-        userId: 'user-1',
+  it.each(['unknown-provider', ''])(
+    'leaves a credential whose provider %j Sim does not recognize uncoded, so it is not blamed on the selection',
+    async (providerId) => {
+      mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId })
+      expect(
+        await resolveCredentialAccessToken({
+          requestId: 'binding-test',
+          credentialId: 'credential-1',
+          toolId: 'oracle_fusion_financials_list_payables_invoices',
+          userId: 'user-1',
+        })
+      ).toEqual({
+        ok: false,
+        status: 400,
+        error: 'The selected credential does not belong to this tool provider',
       })
-    ).toEqual({
-      ok: false,
-      status: 400,
-      error: 'The selected credential does not belong to this tool provider',
-    })
-    expect(mockResolveServiceAccountToken).not.toHaveBeenCalled()
-  })
+      expect(mockResolveServiceAccountToken).not.toHaveBeenCalled()
+    }
+  )
 
   it('does not reveal provider mismatch to an unauthorized caller', async () => {
     mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId: 'vanta' })
@@ -830,7 +828,7 @@ describe('ordinary tool credential binding', () => {
   it.each([
     ['google-email', 'google-email', true],
     ['salesforce', 'salesforce-sandbox', true],
-    ['salesforce', 'google', false],
+    ['salesforce', 'google-email', false],
   ] as const)(
     'binds ordinary OAuth %s tokens to the provider (%s)',
     async (provider, providerId, allowed) => {

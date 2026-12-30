@@ -413,9 +413,11 @@ function validateToolCredentialBinding(
     return {
       ok: false,
       status: 400,
-      // Only a resolved pair that disagrees is the selection's fault; a tool or credential with no
-      // resolvable provider is Sim's registry or data, so it stays uncoded and loud.
-      ...(providerId && service ? { code: CREDENTIAL_PROVIDER_MISMATCH } : {}),
+      // Only two known services that disagree are the selection's fault. A tool or credential
+      // whose provider Sim does not recognize is its registry or data, so it stays uncoded and loud.
+      ...(service && providerId && getServiceConfigByProviderId(providerId)
+        ? { code: CREDENTIAL_PROVIDER_MISMATCH }
+        : {}),
       error: 'The selected credential does not belong to this tool provider',
     }
   }
