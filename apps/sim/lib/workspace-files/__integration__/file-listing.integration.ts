@@ -707,10 +707,11 @@ describe('bounded workspace file reads in PostgreSQL', () => {
      * Every extension the MIME table knows, stored three ways: declaring nothing (so the
      * extension decides), declaring the generic type (likewise), and declaring its own type (so
      * the declared type decides) — plus names the table does not know, with and without an
-     * extension. The SQL must agree with the JS rules for each.
+     * extension. The SQL must agree with the JS rules for each, and a case with an `expected`
+     * label must read as that on both sides.
      */
     it('labels and classifies a file of every known extension as the JS rules do', async () => {
-      const cases = [
+      const cases: { name: string; contentType: string; expected?: string }[] = [
         ...Object.keys(EXTENSION_TO_MIME).flatMap((extension) =>
           ['', 'application/octet-stream', EXTENSION_TO_MIME[extension]].map((contentType) => ({
             name: `file.${extension}`,
@@ -731,20 +732,33 @@ describe('bounded workspace file reads in PostgreSQL', () => {
         { name: 'noext', contentType: 'toString' },
         { name: 'file.foo', contentType: 'application/octet-stream' },
         { name: 'file.foo', contentType: '' },
-        { name: 'route.ts', contentType: 'text/plain' },
-        { name: 'route.ts', contentType: 'video/mp2t' },
-        { name: 'notes.mdx', contentType: 'text/plain' },
-        { name: 'bundle.sh', contentType: 'application/x-zip' },
+        { name: 'route.ts', contentType: 'text/plain', expected: 'TS' },
+        { name: 'route.ts', contentType: 'video/mp2t', expected: 'TS' },
+        { name: 'script.py', contentType: 'text/x-python', expected: 'PY' },
+        { name: 'query.sql', contentType: '', expected: 'SQL' },
+        { name: 'app.log', contentType: 'text/plain', expected: 'LOG' },
+        { name: 'Dockerfile', contentType: 'text/plain', expected: 'Dockerfile' },
+        { name: 'Makefile', contentType: 'application/octet-stream', expected: 'Makefile' },
+        { name: 'notes.mdx', contentType: 'text/plain', expected: 'MDX' },
+        { name: 'flow.chart', contentType: 'text/plain', expected: 'CHART' },
+        { name: 'notes.txt', contentType: 'text/plain', expected: 'Text' },
+        { name: 'shot.ts', contentType: 'image/png', expected: 'Image' },
+        { name: 'voice.ts', contentType: 'audio/mpeg', expected: 'Audio' },
+        { name: 'data.xml', contentType: 'application/json', expected: 'JSON' },
+        { name: 'bundle.sh', contentType: 'application/x-zip', expected: 'SH' },
       ]
-      const ids = new Map<string, { name: string; contentType: string }>()
-      for (const [index, fixture] of cases.entries()) {
+      const ids = new Map<string, (typeof cases)[number]>()
+      for (const fixture of cases) {
+        // Execution files have no one-name-per-folder rule, so each keeps its exact name and a
+        // whole-name match such as `Dockerfile` is exercised.
         const file = await insertFile({
           workspaceId: parityWorkspaceId,
-          name: `${index}-${fixture.name}`,
+          name: fixture.name,
+          context: 'execution',
           contentType: fixture.contentType,
           uploadedAt: '2026-06-01T00:00:00',
         })
-        ids.set(file.id, { name: file.name, contentType: fixture.contentType })
+        ids.set(file.id, fixture)
       }
       const rows = await db.execute<Record<string, string | boolean>>(sql`
         SELECT id, ${workspaceFileTypeLabelExpression} AS label,
@@ -757,6 +771,9 @@ describe('bounded workspace file reads in PostgreSQL', () => {
       for (const row of rows) {
         const fixture = ids.get(String(row.id))
         if (!fixture) throw new Error('Unexpected row')
+        if (fixture.expected) {
+          expect({ ...fixture, label: row.label }).toEqual({ ...fixture, label: fixture.expected })
+        }
         const kinds = fileBrowserKinds(fixture.contentType, fixture.name)
         expect({ id: row.id, label: row.label, ...pick(row) }).toEqual({
           id: row.id,

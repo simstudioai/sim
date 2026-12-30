@@ -234,6 +234,8 @@ describe('Slack file hits', () => {
     ['xlsm', 'XLSM', UNREADABLE],
     ['yaml', 'YAML', UNSURE],
     ['kotlin', 'KOTLIN', UNSURE],
+    ['xml', 'XML', UNSURE],
+    ['go', 'GO', READABLE],
     ['application/octet-stream', 'File', UNSURE],
     ['binary', 'File', UNSURE],
     ['auto', 'File', UNSURE],
