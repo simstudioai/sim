@@ -9,6 +9,7 @@ import {
   type ComboboxOptionGroup,
   FieldDivider,
   focusRingOutsetClass,
+  handleKeyboardActivation,
   Label,
   PositionedMenu,
   Tooltip,
@@ -1013,6 +1014,10 @@ export const ToolInput = memo(function ToolInput({
 
   const [localExpanded, setLocalExpanded] = useState<Record<number, boolean>>({})
 
+  /** A tool header opens its body when it has one, else the custom tool editor. */
+  const activateToolHeader = (toolIndex: number, hasToolBody: boolean) =>
+    hasToolBody ? toggleToolExpansion(toolIndex) : handleEditCustomTool(toolIndex)
+
   const toggleToolExpansion = (toolIndex: number) => {
     if (isPreview) return
 
@@ -1660,19 +1665,24 @@ export const ToolInput = memo(function ToolInput({
                 )}
               >
                 {isCustomTool || hasToolBody ? (
-                  <button
-                    type='button'
+                  // Not a <button>: Firefox won't start the card's drag from one.
+                  <div
+                    role='button'
+                    tabIndex={0}
                     aria-expanded={hasToolBody ? isExpandedForDisplay : undefined}
                     className={cn(
                       'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left',
                       focusRingOutsetClass
                     )}
-                    onClick={() =>
-                      hasToolBody ? toggleToolExpansion(toolIndex) : handleEditCustomTool(toolIndex)
+                    onClick={() => activateToolHeader(toolIndex, hasToolBody)}
+                    onKeyDown={(event) =>
+                      handleKeyboardActivation(event, () =>
+                        activateToolHeader(toolIndex, hasToolBody)
+                      )
                     }
                   >
                     {toolLabel}
-                  </button>
+                  </div>
                 ) : (
                   <div className='flex min-w-0 flex-1 items-center gap-2'>{toolLabel}</div>
                 )}

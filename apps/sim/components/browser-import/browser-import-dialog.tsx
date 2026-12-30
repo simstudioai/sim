@@ -18,7 +18,7 @@ const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
     "Sim needs your permission to read that browser's saved data. Allow the Keychain prompt and try again.",
   'keychain-item-missing': 'Open that browser once, then import again.',
   'profile-unreadable':
-    "Couldn't read browser's data. Try quitting the other browser, then import again.",
+    "Couldn't read browser data. Try quitting the other browser, then import again.",
   'unsupported-schema': "Sim can't read that browser's data format yet.",
   'nothing-imported': 'Nothing from that profile could be imported.',
   'vault-unavailable':

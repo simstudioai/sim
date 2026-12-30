@@ -81,7 +81,7 @@ function pendingMessage(
     return `Couldn't bring sign-in back from ${browserLabel}. Try again.`
   }
   if (outcome?.error === 'nothing-imported') {
-    return `Couldn't find working ${site} sign-in in ${browserLabel}.`
+    return `No working ${site} sign-in found in ${browserLabel}.`
   }
   if (outcome?.error) return importErrorMessage(outcome.error)
   if (outcome?.cookiesImported === 0) {

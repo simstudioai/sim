@@ -1073,10 +1073,6 @@ const WorkflowContent = React.memo(
       ]
     )
 
-    /**
-     * Applies auto-layout to the workflow canvas with the menus' guards: editors only, never while
-     * it runs, and locked blocks give the menus' reason.
-     */
     const autoLayoutBlockedReason = getAutoLayoutBlockedReason({
       hasBlocks,
       hasLockedBlocks,
@@ -1084,6 +1080,10 @@ const WorkflowContent = React.memo(
       editPausedReason: userPermissions.editPausedReason,
     })
 
+    /**
+     * Applies auto-layout to the workflow canvas with the menus' guards: editors only, never while
+     * it runs, and locked blocks give the menus' reason.
+     */
     const handleAutoLayout = useCallback(async () => {
       if (!roleCanEdit) return
       await autoLayoutWithFitView(autoLayoutBlockedReason)
