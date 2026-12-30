@@ -75,7 +75,7 @@ describe('offerSettingsRepair', () => {
 
     const options = optionsOf(0)
     expect(options.buttons?.[options.defaultId ?? -1]).toBe('Not now')
-    expect(options.detail).toContain('a self-hosted server must be entered again')
+    expect(options.detail).toContain('A self-hosted server must be entered again')
     expect(setOrigin).not.toHaveBeenCalled()
   })
 

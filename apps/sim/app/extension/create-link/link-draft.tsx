@@ -7,10 +7,10 @@ import { ExtensionNotice } from '@/app/extension/notice'
 import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
 
 interface LinkDraftProps {
-  organizationId: string
+  organization: { id: string; name: string }
 }
 
-export function LinkDraft({ organizationId }: LinkDraftProps) {
+export function LinkDraft({ organization }: LinkDraftProps) {
   const [url, setUrl] = useState<string>()
   const [closed, setClosed] = useState(false)
   useEffect(() => {
@@ -21,13 +21,14 @@ export function LinkDraft({ organizationId }: LinkDraftProps) {
   if (url === undefined) return null
   return (
     <SimLinkModal
-      organizationId={organizationId}
+      organizationId={organization.id}
+      organizationName={organization.name}
       initialUrl={url}
       onClose={() => {
         setClosed(true)
         window.close()
       }}
-      onSaved={() => window.location.replace(organizationRoutes(organizationId).simLinks)}
+      onSaved={() => window.location.replace(organizationRoutes(organization.id).simLinks)}
     />
   )
 }

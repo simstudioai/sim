@@ -6,6 +6,7 @@ import {
   CheckboxRow,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -33,6 +34,8 @@ interface SimLinkModalProps {
   initialName?: string
   /** Prefills the destination of a new link, such as a search result's address. */
   initialUrl?: string
+  /** Names the organization where no page chrome does, as in the extension's popup. */
+  organizationName?: string
   onSaved?: () => void
 }
 
@@ -54,6 +57,7 @@ export function SimLinkModal({
   link,
   initialName,
   initialUrl,
+  organizationName,
   onSaved,
 }: SimLinkModalProps) {
   const create = useCreateSimLink(organizationId)
@@ -103,6 +107,9 @@ export function SimLinkModal({
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
+        {organizationName && (
+          <ChipModalDescription>Create this link in {organizationName}.</ChipModalDescription>
+        )}
         <ChipModalField
           type='input'
           disabled={mutation.isPending}
@@ -134,6 +141,7 @@ export function SimLinkModal({
           required
           placeholder='handbook'
           maxLength={SIM_LINK_NAME_MAX_LENGTH}
+          hint={`Opens at sim/${draft.name || 'handbook'}`}
           value={draft.name}
           onChange={(value) => change('name', toSimLinkName(value))}
           error={

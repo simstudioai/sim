@@ -212,7 +212,7 @@ describe('ViewInvitationsModal', () => {
   it('blocks an internal invitation with no preview and offers refresh', async () => {
     invitation.joinPreview = null
     await renderModal()
-    expect(document.body.textContent).toContain("Couldn't load how this invitation affects")
+    expect(document.body.textContent).toContain("Couldn't load what this invitation changes")
     expect(button('Accept')?.getAttribute('aria-disabled')).toBe('true')
     await act(async () => button('Accept')?.click())
     expect(mocks.accept).not.toHaveBeenCalled()

@@ -93,7 +93,7 @@ export const ApiBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '500',
       description:
-        'Wait before the first request retry in milliseconds (default: 500); it doubles each retry, with jitter, up to the max request retry delay. Not the block retry wait between tries.',
+        "Wait before the first request retry in milliseconds (default: 500); it doubles each retry, with jitter, up to the max request retry delay. Not the block's Retry delay setting.",
       mode: 'advanced',
     },
     {

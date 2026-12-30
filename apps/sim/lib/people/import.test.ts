@@ -311,7 +311,7 @@ describe('planPeopleImport', () => {
       expect.objectContaining({
         row: 3,
         severity: 'warning',
-        message: expect.stringContaining('would make a reporting loop'),
+        message: expect.stringContaining('would create a reporting loop'),
       }),
     ])
   })
