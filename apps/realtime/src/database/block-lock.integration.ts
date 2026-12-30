@@ -262,11 +262,30 @@ describe('block locks against PostgreSQL', () => {
       expect(await change([ids.free, ids.locked])).toEqual({ reconcile: true })
       const after = await readBlocks()
       expect(after[ids.locked]).toEqual(before[ids.locked])
-      expect(after[ids.free]).not.toEqual(before[ids.free])
+      expect({ ...after[ids.free], updatedAt: before[ids.free].updatedAt }).not.toEqual(
+        before[ids.free]
+      )
 
       expect(await change([ids.unlockedParent])).toEqual({ reconcile: false })
     })
   }
+
+  check(
+    'batch-toggle-enabled re-syncs a sender who missed a lock inside the container',
+    async () => {
+      const toggle = (previousStates: Record<string, boolean>) =>
+        persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_TOGGLE_ENABLED, {
+          blockIds: [ids.unlockedParent],
+          previousStates,
+        })
+
+      expect(await toggle({ [ids.unlockedParent]: true, [ids.lockedChild]: true })).toEqual({
+        reconcile: true,
+      })
+      expect(await toggle({ [ids.unlockedParent]: false })).toEqual({ reconcile: false })
+      expect((await readBlocks())[ids.lockedChild]).toMatchObject({ enabled: true })
+    }
+  )
 
   check('removing an unlocked container with its locked child is not a refusal', async () => {
     const result = await persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_REMOVE_BLOCKS, {

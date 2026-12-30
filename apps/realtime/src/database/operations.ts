@@ -1324,7 +1324,10 @@ async function handleBlocksOperationTx(
       const blocksById: Record<string, BlockRecord> = Object.fromEntries(
         allBlocks.map((b: BlockRecord) => [b.id, b])
       )
-      const refused = blockIds.some((id) => isWorkflowBlockProtected(id, blocksById))
+      // `previousStates` also names the contained blocks the sender saw as unlocked and changed.
+      const refused = [...blockIds, ...Object.keys(payload.previousStates ?? {})].some((id) =>
+        isWorkflowBlockProtected(id, blocksById)
+      )
       const blocksToToggle = new Set<string>()
 
       for (const id of blockIds) {
