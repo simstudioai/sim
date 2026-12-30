@@ -229,8 +229,9 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               inputClassName='font-mono'
             />
           </SettingsField>
-          <SettingsField label='Value'>
+          <SettingsField label='Value' htmlFor='secret-value'>
             <SecretValueField
+              id='secret-value'
               value={valueField.value}
               onChange={valueField.setValue}
               canEdit={valueField.canEdit}
@@ -241,7 +242,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
             />
           </SettingsField>
           {!isPersonal && (
-            <SettingsField label='Description'>
+            <SettingsField label='Description' htmlFor='secret-description'>
               <ChipTextarea
                 id='secret-description'
                 rows={4}

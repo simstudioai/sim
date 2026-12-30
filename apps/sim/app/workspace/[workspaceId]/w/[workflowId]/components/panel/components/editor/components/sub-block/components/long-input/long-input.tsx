@@ -239,6 +239,7 @@ export function LongInput({
               className='allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
               rows={rows ?? DEFAULT_ROWS}
               placeholder={placeholder ?? ''}
+              aria-label={config.title || undefined}
               value={displayValue}
               onChange={handleChange as (e: React.ChangeEvent<HTMLTextAreaElement>) => void}
               onDrop={onDrop as (e: React.DragEvent<HTMLTextAreaElement>) => void}

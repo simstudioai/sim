@@ -147,6 +147,7 @@ export function FilterRuleRow({
       <Input
         ref={valueInputRef}
         value={rule.value}
+        aria-label={rule.column ? `Value for ${rule.column}` : 'Value'}
         onChange={handlers.onChange}
         onKeyDown={handlers.onKeyDown}
         onDrop={handlers.onDrop}

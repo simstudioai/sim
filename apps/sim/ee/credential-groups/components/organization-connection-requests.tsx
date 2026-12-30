@@ -39,6 +39,8 @@ const ALL_WORKSPACES = 'all'
 const ALL_WORKSPACES_LABEL = 'All allowed workspaces'
 const SECTION_LABEL = 'Workflow connection requests'
 const TOGGLE_LABEL = 'Allow workflow requests'
+const WORKSPACES_TRIGGER_ID = 'connection-request-workspaces-trigger'
+const INTEGRATIONS_TRIGGER_ID = 'connection-request-integrations-trigger'
 
 /** Whether the policy could be turned on as it stands, or still needs the admin to fill it in. */
 const canEnable = (policy: Policy) =>
@@ -249,7 +251,6 @@ function ConnectionRequestPolicyModal({
                 })
               }}
               allLabel='Select workspaces'
-              aria-label='Workspaces'
               showAllOption={false}
               searchable
               searchPlaceholder='Search workspaces…'
@@ -258,6 +259,8 @@ function ConnectionRequestPolicyModal({
               matchTriggerWidth
               align='start'
               {...aria}
+              id={WORKSPACES_TRIGGER_ID}
+              aria-labelledby={`${aria['aria-labelledby']} ${WORKSPACES_TRIGGER_ID}`}
             />
           )}
         </ChipModalField>
@@ -293,7 +296,6 @@ function ConnectionRequestPolicyModal({
               value={providers}
               onChange={setProviders}
               allLabel='Select integrations'
-              aria-label='Integrations'
               showAllOption={false}
               searchable
               searchPlaceholder='Search integrations…'
@@ -302,6 +304,8 @@ function ConnectionRequestPolicyModal({
               matchTriggerWidth
               align='start'
               {...aria}
+              id={INTEGRATIONS_TRIGGER_ID}
+              aria-labelledby={`${aria['aria-labelledby']} ${INTEGRATIONS_TRIGGER_ID}`}
             />
           )}
         </ChipModalField>

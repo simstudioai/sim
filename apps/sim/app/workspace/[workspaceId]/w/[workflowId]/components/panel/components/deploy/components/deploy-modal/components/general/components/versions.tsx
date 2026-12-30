@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { cn, EmptyLine, Label, OverflowText, RowActionsMenu } from '@sim/emcn'
 import { Columns2, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { VersionDescriptionModal } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/version-description-modal'
@@ -87,6 +88,7 @@ export function Versions({
         onSuccess: () => {
           setEditingVersion(null)
         },
+        onError: (error) => toastError("Couldn't rename version", error),
       }
     )
   }
