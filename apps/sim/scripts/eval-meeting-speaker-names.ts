@@ -13,8 +13,8 @@
  * given to a voice that `expected` names otherwise, or not at all, is wrong, and any wrong name
  * fails the run: a voice left as "Speaker 2" costs far less than one called by the wrong name.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
@@ -84,8 +84,12 @@ function isSamePerson(named: string, expected: string): boolean {
 const files = readdirSync(dataDir)
   .filter((file) => file.endsWith('.json'))
   .sort()
-// The report is never written among the transcripts, where it could replace one or be read as one.
-if (dirname(resolve(reportPath)) === resolve(dataDir)) {
+// The report is never written among the transcripts, where it could replace one or be read as one,
+// however a link points there.
+const reportFile = existsSync(reportPath)
+  ? realpathSync(reportPath)
+  : join(realpathSync(dirname(resolve(reportPath))), basename(reportPath))
+if (dirname(reportFile) === realpathSync(dataDir)) {
   process.stderr.write('Write the report outside MEETING_SPEAKER_NAMES_DATA.\n')
   process.exit(1)
 }
@@ -141,7 +145,7 @@ for (const file of files) {
     )
   } catch (error) {
     totals.failed += 1
-    report.push({ file, error: getErrorMessage(error), ms: Date.now() - started })
+    report.push({ file, error: getErrorMessage(error), cost, ms: Date.now() - started })
     process.stdout.write(`FAIL ${file}: ${getErrorMessage(error)}\n`)
   }
 }
