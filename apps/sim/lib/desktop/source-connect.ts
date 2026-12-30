@@ -76,8 +76,7 @@ export async function connectDesktopSource(
       .then(async () => {
         if (settled) return
         const opened = await bridge.beginSourceConnect!(requestId)
-        if (!opened)
-          finish(undefined, new Error("Couldn't open browser. Try connecting again"))
+        if (!opened) finish(undefined, new Error("Couldn't open browser. Try connecting again"))
       })
       .catch((error) => {
         void bridge.cancelSourceConnect?.(requestId).catch(() => undefined)
