@@ -727,7 +727,7 @@ async function run() {
           await cardShows(empty, 'Outsider')
           await empty.screenshot({ path: join(screenshotDir, 'empty-chart.png') })
           await empty.getByRole('button', { name: 'Import', exact: true }).click()
-          const picker = empty.getByRole('dialog', { name: 'Import people data' })
+          const picker = empty.getByRole('dialog', { name: 'Import people' })
           await picker.getByRole('button', { name: 'Okta', exact: true }).waitFor()
           await expect(picker.getByRole('button', { name: 'SCIM provisioning' })).toHaveCount(0)
           await empty.screenshot({ path: join(screenshotDir, 'import-sources.png') })

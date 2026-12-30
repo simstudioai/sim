@@ -80,7 +80,7 @@ describe('readPeopleSheet', () => {
   it('rejects a spreadsheet with more than 100 named columns', async () => {
     const headers = Array.from({ length: 101 }, (_, index) => `field-${index}`).join(',')
     const file = new File([`${headers}\nvalue`], 'wide.csv')
-    await expect(readPeopleSheet(file)).rejects.toThrow('100 named columns')
+    await expect(readPeopleSheet(file)).rejects.toThrow('100 columns per import')
   })
 
   it('refuses a header row that repeats a column name', async () => {
@@ -91,6 +91,6 @@ describe('readPeopleSheet', () => {
           ['ada@example.com', 'a', 'b'],
         ])
       )
-    ).rejects.toThrow('The title column appears more than once')
+    ).rejects.toThrow('Duplicate column: title')
   })
 })

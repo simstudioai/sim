@@ -148,8 +148,8 @@ function accountsState(accounts: readonly HomeWidgetAccount[]): AccountsState {
 const ACCOUNT_NOTES: Partial<Record<HomeWidgetAccount['state'], string>> = {
   needs_reauth: 'needs reconnecting',
   unavailable: "couldn't be reached",
-  not_offered: 'is not allowed here',
-  not_read: `isn't shown: Home reads up to ${HOME_WIDGET_ACCOUNT_LIMIT} accounts`,
+  not_offered: "isn't allowed here",
+  not_read: `isn't shown. Home shows up to ${HOME_WIDGET_ACCOUNT_LIMIT} accounts`,
 }
 
 interface ReconnectChipProps {
@@ -359,10 +359,10 @@ export function AccountWidgetFrame({
     pending: null,
     empty: `Connect ${appNames(connection.targets) || `your ${noun}`} to see your ${noun} here`,
     unavailable: null,
-    not_offered: `Your organization does not allow your ${noun} here`,
+    not_offered: `Your organization doesn't allow ${noun} here`,
     needs_reauth: lapsed.length
-      ? `Reconnect your ${noun} to keep it up to date here`
-      : `Ask an organization admin to turn your ${noun} back on`,
+      ? `Reconnect to keep your ${noun} up to date`
+      : `Ask an admin to turn your ${noun} back on`,
     ready: emptyLabel,
   }[state]
   const Mark =

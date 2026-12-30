@@ -313,7 +313,7 @@ function OrganizationConversationContent({
       if (host.hostOrganizationId !== organization.id) {
         destination?.close()
         toast.error("Couldn't open resource", {
-          description: 'It is outside this organization',
+          description: "It's in another organization",
         })
         return
       }
@@ -411,7 +411,7 @@ function OrganizationConversationContent({
     if (requestMode === 'assistant') {
       if (attachments.some((file) => !isAssistantImageType(file.media_type))) {
         toast.error("Couldn't send message", {
-          description: 'Remove unsupported files to use Assistant',
+          description: 'Assistant only accepts images',
           id: ASSISTANT_UNSUPPORTED_FILES_TOAST_ID,
         })
         return false

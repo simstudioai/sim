@@ -112,8 +112,8 @@ export function PeopleImportModal({ organizationId, onClose }: PeopleImportModal
   }
 
   return (
-    <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle='Import people data'>
-      <ChipModalHeader onClose={onClose}>Import people data</ChipModalHeader>
+    <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle='Import people'>
+      <ChipModalHeader onClose={onClose}>Import people</ChipModalHeader>
       <ChipModalBody>
         <ImportSourcePicker canProvision={canProvision} onChoose={setSource} />
       </ChipModalBody>
@@ -205,7 +205,7 @@ function SourceImportModal({
     } catch (cause) {
       if (source !== 'file' && apply && isApiClientError(cause) && cause.status === 409)
         setPreview(null)
-      setError(getUserFacingErrorMessage(cause, "Couldn't import people data"))
+      setError(getUserFacingErrorMessage(cause, "Couldn't import people"))
     } finally {
       busy.current = false
       setReading(false)
@@ -291,7 +291,7 @@ function SourceImportModal({
                 ? `${sheet.fileName} · Choose another file`
                 : 'Drop a file here or click to browse'
             }
-            description='CSV or Excel with an email column, plus any of title, department, location, start date, and manager email'
+            description='CSV or Excel with an email column. Optional: title, department, location, start date, manager email'
             onChange={([file]) => file && void submit(false, file)}
           />
         )}
@@ -302,7 +302,7 @@ function SourceImportModal({
         cancelLabel='Back'
         secondaryActions={
           source === 'file' && !preview
-            ? [{ label: 'Template', onClick: downloadTemplate }]
+            ? [{ label: 'Download template', onClick: downloadTemplate }]
             : undefined
         }
         primaryAction={{

@@ -102,7 +102,7 @@ function CardBody({ organizationId, memberId, personHref, pickInPlace }: CardBod
   const data = readableData(query)
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4'>
-      {query.error && <QueryLoadError query={query} fallback="Couldn't load their details" />}
+      {query.error && <QueryLoadError query={query} fallback="Couldn't load person" />}
       {!data ? (
         !query.error && <LoadingStatus>Loading person…</LoadingStatus>
       ) : (

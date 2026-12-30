@@ -33,11 +33,11 @@ export async function readPeopleSheet(file: File): Promise<PeopleSheet> {
   const sheet = workbook.Sheets[workbook.SheetNames[0] ?? '']
   // Workbooks saved in the 1904 date system count their date serials from a different epoch.
   const dateSystem = { date1904: Boolean(workbook.Workbook?.WBProps?.date1904) }
-  if (!sheet?.['!ref']) throw new Error('The file has no rows')
+  if (!sheet?.['!ref']) throw new Error('File has no rows')
   const range = XLSX.utils.decode_range(sheet['!ref'])
   const rowCount = range.e.r - range.s.r
   if (rowCount > PEOPLE_IMPORT_MAX_ROWS) {
-    throw new Error(`Import at most ${PEOPLE_IMPORT_MAX_ROWS} rows at a time`)
+    throw new Error(`Max ${PEOPLE_IMPORT_MAX_ROWS} rows per import`)
   }
   const grid = sheet['!data'] ?? []
   const text = (row: number, column: number): string => {
@@ -57,14 +57,14 @@ export async function readPeopleSheet(file: File): Promise<PeopleSheet> {
     const header = text(range.s.r, index)
     if (!header) continue
     if (columns.some((column) => column.header === header)) {
-      throw new Error(`The ${header} column appears more than once`)
+      throw new Error(`Duplicate column: ${header}`)
     }
     if (columns.length === PEOPLE_IMPORT_MAX_COLUMNS) {
-      throw new Error(`Import at most ${PEOPLE_IMPORT_MAX_COLUMNS} named columns at a time`)
+      throw new Error(`Max ${PEOPLE_IMPORT_MAX_COLUMNS} columns per import`)
     }
     columns.push({ header, index })
   }
-  if (!columns.length) throw new Error('The first row should name the columns')
+  if (!columns.length) throw new Error('First row must hold column names')
   return {
     fileName: file.name,
     headers: columns.map(({ header }) => header),

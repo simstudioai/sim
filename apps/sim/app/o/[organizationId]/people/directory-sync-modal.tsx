@@ -205,7 +205,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
         open
         onOpenChange={(open) => !open && goBack()}
         title='Disconnect directory'
-        text='Disconnecting removes the profile details and reporting lines supplied by this directory. Organization memberships and manually recorded profiles are kept'
+        text='Removes profile details and reporting lines from this directory. Members and manually entered profiles are kept'
         confirm={{
           label: 'Disconnect',
           pending: actions.pending,
@@ -257,8 +257,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
           <>
             {paused && (
               <ChipModalDescription>
-                SCIM provisioning is disabled. Re-enable it in organization settings to resume
-                updates
+                SCIM provisioning is off. Turn it on in Organization settings to resume syncing
               </ChipModalDescription>
             )}
             <SyncStatus sync={sync} onOpenWarnings={() => setMode('warnings')} />
@@ -288,7 +287,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
             </div>
             {actions.action === 'run' && !paused && (
               <ChipModalDescription>
-                Sync is running; you can close this window
+                Sync is running. You can close this window
               </ChipModalDescription>
             )}
             <ChipModalError>{actionError}</ChipModalError>

@@ -55,7 +55,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
             <p className='min-w-0 flex-1 break-words'>
               {status === 'reconnect'
                 ? `${account} needs to be reconnected`
-                : `${account} can't be reached right now`}
+                : `Couldn't reach ${account}`}
             </p>
             {status === 'reconnect' ? (
               <ChipLink variant='border-shadow' href={integrationsHref}>
@@ -97,7 +97,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
           </ul>
         ) : (
           !nearby.error &&
-          unread.length < calendars.length && <EmptyLine>No events around this meeting</EmptyLine>
+          unread.length < calendars.length && <EmptyLine>No nearby events</EmptyLine>
         )}
       </>
     )

@@ -21,7 +21,7 @@ export function MeetingUnavailable({ error, wasOpen, inset }: MeetingUnavailable
             ? 'Meeting not found'
             : 'This meeting is unavailable'
       }
-      description='It may have been deleted, or its owner stopped sharing it'
+      description='It may have been deleted or unshared'
     />
   )
 }

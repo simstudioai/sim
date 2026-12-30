@@ -91,7 +91,7 @@ export function SimLinkModal({
   }
 
   const missingRequired = !draft.url.trim() || !draft.name.trim()
-  const title = link ? `Edit ${link.name}` : 'New link'
+  const title = link ? `Edit ${link.name}` : 'Create link'
   const [actionLabel, pendingLabel] = link ? ['Save', 'Saving…'] : ['Create', 'Creating…']
 
   return (
@@ -124,7 +124,7 @@ export function SimLinkModal({
             value={draft.defaultUrl ?? ''}
             onChange={(value) => change('defaultUrl', value || null)}
             error={errors.defaultUrl}
-            hint={`Opens when no value fills ${SIM_LINK_VARIABLE}`}
+            hint={`Opens when ${SIM_LINK_VARIABLE} is empty`}
           />
         )}
         <ChipModalField
@@ -155,9 +155,7 @@ export function SimLinkModal({
         <ChipModalField
           type='custom'
           title='Access'
-          hint={
-            canManage ? undefined : 'Only the creator or an organization admin can change access'
-          }
+          hint={canManage ? undefined : 'Only the creator or an admin can change access'}
         >
           {(aria) => (
             <div className='flex flex-col'>
@@ -168,7 +166,7 @@ export function SimLinkModal({
                 disabled={!canManage || mutation.isPending}
                 onCheckedChange={(checked) => change('unlisted', checked === true)}
               >
-                <span className='text-sm text-[var(--text-primary)]'>Hide from the Links page</span>
+                <span className='text-sm text-[var(--text-primary)]'>Hide from Links</span>
               </CheckboxRow>
               <CheckboxRow
                 id={restrictEditId}
