@@ -44,9 +44,10 @@ export interface LinearRegexOptions {
 const MAX_PATTERN_LENGTH = 10_000
 
 /**
- * An ordinary pattern reads the largest request body in a quarter of this, and an
+ * An ordinary pattern reads a megabyte in under a tenth of this, and an
  * 8,000-instruction length check finishes in an eighth. The margin is for a busy
- * host, since the clock also counts time the process was not running.
+ * host, since the clock also counts time the process was not running. Tens of
+ * megabytes can run past it.
  */
 const DEFAULT_TIMEOUT_MS = 2_000
 
