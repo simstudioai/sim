@@ -66,7 +66,7 @@ interface SlackSlashCommandDraft extends SlackSlashCommand {
 
 function getSlashCommandsError(commands: readonly SlackSlashCommandDraft[]): string | null {
   if (commands.some((entry) => !entry.command.trim() || !entry.description.trim())) {
-    return 'Every slash command needs a command and description.'
+    return 'Every slash command needs a command and description'
   }
   if (
     commands.some((entry) => {
@@ -74,20 +74,20 @@ function getSlashCommandsError(commands: readonly SlackSlashCommandDraft[]): str
       return !command.startsWith('/') || command.length === 1 || /\s/.test(command)
     })
   ) {
-    return 'Slash commands must be one word beginning with /.'
+    return 'Slash commands must be one word beginning with /'
   }
   if (commands.some((entry) => entry.command.trim().length > 32)) {
-    return 'Slash commands must be 32 characters or fewer.'
+    return 'Slash commands must be 32 characters or fewer'
   }
   const normalizedCommands = commands.map((entry) => entry.command.trim())
   if (new Set(normalizedCommands).size !== normalizedCommands.length) {
-    return 'Each slash command must be unique.'
+    return 'Each slash command must be unique'
   }
   return null
 }
 
 function getAgentDescriptionError(description: string): string | null {
-  return description.trim().length > 300 ? 'Descriptions must be 300 characters or fewer.' : null
+  return description.trim().length > 300 ? 'Descriptions must be 300 characters or fewer' : null
 }
 
 interface ConnectSlackBotModalProps {
@@ -212,7 +212,7 @@ export function ConnectSlackBotModal({
   const createAppUrl = buildSlackAppCreationUrl(manifestJson)
   const creationUrlError =
     createAppUrl.length > SLACK_APP_CREATION_URL_MAX_LENGTH
-      ? 'This app configuration is too large to open in Slack. Shorten or remove slash commands.'
+      ? 'This app configuration is too large to open in Slack. Shorten or remove slash commands'
       : null
 
   const capabilityIds = [...selected]

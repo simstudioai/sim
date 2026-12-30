@@ -1,13 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, ChipInput, CopyButton, Spinner } from '@sim/emcn'
+import { Button, ChipInput, type ChipModalFieldAria, CopyButton, Spinner } from '@sim/emcn'
 import { Eye, EyeOff, RefreshCw } from '@sim/emcn/icons'
 import { generatePassword } from '@/lib/core/security/encryption'
 
 const MASKED_PASSWORD = '••••••••'
 
-interface GeneratedPasswordInputProps {
+/** Takes a custom `ChipModalField`'s aria props, which name the field and link its hint and error. */
+interface GeneratedPasswordInputProps extends ChipModalFieldAria {
+  'aria-labelledby'?: string
   value: string
   onChange: (value: string) => void
   disabled?: boolean
@@ -39,6 +41,7 @@ export function GeneratedPasswordInput({
   autoComplete = 'new-password',
   error = false,
   fetchCurrentPassword,
+  ...aria
 }: GeneratedPasswordInputProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [currentPassword, setCurrentPassword] = useState<string | null>(null)
@@ -87,6 +90,7 @@ export function GeneratedPasswordInput({
 
   return (
     <ChipInput
+      {...aria}
       type={showPassword ? 'text' : 'password'}
       placeholder={displayPlaceholder}
       value={displayValue}

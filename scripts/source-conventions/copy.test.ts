@@ -488,6 +488,23 @@ describe('copy-period', () => {
     expect(lines(COMPONENT, options, 'copy-period')).toEqual([1])
   })
 
+  it('reads inline error text: an error prop or key, an *Error local and an *Error helper', () => {
+    const source = [
+      "const a = <ChipModalField error={tooLong ? 'Descriptions must be shorter.' : undefined} />",
+      "const b = { status: 'failed', error: 'Connection canceled. You can try again.' }",
+      "const creationUrlError = tooLarge ? 'Shorten or remove slash commands.' : null",
+      "function getDescriptionError(text) { return text ? null : 'Add a description.' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-period')).toEqual([1, 2, 3, 4])
+    const errors = [
+      'const a = <ChipModalField error={loadError} />',
+      "const loadError = new Error('Request failed.')",
+      "function toConnectionError(cause) { return new Error('Connection lost.', { cause }) }",
+      "const b = { error: 'Add a description' }",
+    ].join('\n')
+    expect(hits(COMPONENT, errors, 'copy-period')).toEqual([])
+  })
+
   it('reads hooks and stores, and skips public pages, auth-ui modules, emails and the manifest', () => {
     const copy = "setLocalError('Allow pop-ups to connect.')"
     expect(hits('apps/sim/hooks/use-connect.ts', copy, 'copy-period')).toHaveLength(1)

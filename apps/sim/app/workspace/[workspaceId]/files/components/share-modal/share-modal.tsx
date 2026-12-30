@@ -226,12 +226,15 @@ export function ShareModal({
             title='Password'
             hint={saved?.hasPassword ? 'Leave blank to keep the current password' : undefined}
           >
-            <GeneratedPasswordInput
-              value={draftPassword}
-              onChange={setDraftPassword}
-              placeholder={saved?.hasPassword ? '••••••••' : undefined}
-              disabled={upsertShare.isPending}
-            />
+            {(aria) => (
+              <GeneratedPasswordInput
+                {...aria}
+                value={draftPassword}
+                onChange={setDraftPassword}
+                placeholder={saved?.hasPassword ? '••••••••' : undefined}
+                disabled={upsertShare.isPending}
+              />
+            )}
           </ChipModalField>
         ) : null}
         {effectiveMode === 'email' || effectiveMode === 'sso' ? (

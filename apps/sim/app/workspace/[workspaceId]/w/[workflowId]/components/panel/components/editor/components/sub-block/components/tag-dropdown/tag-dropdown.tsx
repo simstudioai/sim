@@ -1521,7 +1521,7 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
             <TagDropdownBackButton setSelectedIndex={setSelectedIndex} />
             {flatTagList.length === 0 ? (
               <div className='px-1.5 py-2 text-caption text-[color-mix(in_srgb,var(--white)_60%,transparent)]'>
-                No matching tags
+                {searchTerm ? 'No matching tags' : 'No tags'}
               </div>
             ) : (
               <>

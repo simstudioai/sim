@@ -217,7 +217,7 @@ export function useSearchIntegrationConnection({
       writeSearchConnectionAttempt(key, {
         ...attempt,
         status: 'failed',
-        error: 'Connection canceled. You can try again.',
+        error: 'Connection canceled. You can try again',
       })
   }, [attempt, key])
   const closeSavedConnection = useCallback(() => setSavedOpen(false), [])

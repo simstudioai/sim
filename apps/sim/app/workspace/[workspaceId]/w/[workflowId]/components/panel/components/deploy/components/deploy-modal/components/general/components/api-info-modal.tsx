@@ -255,6 +255,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                       <div className='flex flex-col gap-1.5'>
                         <Label className='text-control'>Description</Label>
                         <ChipInput
+                          aria-label={`Description for ${field.name}`}
                           value={paramDescriptions[field.name] || ''}
                           onChange={(e) => handleParamDescriptionChange(field.name, e.target.value)}
                         />
