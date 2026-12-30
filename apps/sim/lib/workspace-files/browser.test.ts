@@ -13,6 +13,16 @@ describe('fileBrowserTypeLabel', () => {
     )
   })
 
+  it.each([
+    ['text/plain', 'route.ts', 'TS'],
+    ['video/mp2t', 'route.ts', 'TS'],
+    ['text/plain', 'Dockerfile', 'Dockerfile'],
+    ['text/plain', 'notes.mdx', 'MDX'],
+    ['image/png', 'shot.ts', 'Image'],
+  ])('reads a %s %s as %s: a code extension outranks only a generic type', (type, name, label) => {
+    expect(fileBrowserTypeLabel(type, name)).toBe(label)
+  })
+
   it('falls back to the extension when the stored type is generic, however it is spelled', () => {
     expect(fileBrowserMimeType('Application/Octet-Stream; x=1', 'song.mp3')).toBe(
       fileBrowserMimeType('', 'song.mp3')
