@@ -91,18 +91,18 @@ CommandFadedList.displayName = 'CommandFadedList'
 interface BlocksGroupProps {
   items: SearchBlockItem[]
   onSelect: (block: SearchBlockItem) => void
-  heading?: string | null
+  heading: string
 }
 
 /** The selector's block group. */
 export const BlocksGroup = memo(function BlocksGroup({
   items,
   onSelect,
-  heading = 'Blocks',
+  heading,
 }: BlocksGroupProps) {
   if (items.length === 0) return null
   return (
-    <Command.Group heading={heading ?? undefined} className={CANVAS_GROUP_HEADING_CLASSNAME}>
+    <Command.Group heading={heading} className={CANVAS_GROUP_HEADING_CLASSNAME}>
       {items.map((block) => (
         <MemoizedCommandItem
           key={block.id}

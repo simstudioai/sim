@@ -160,14 +160,13 @@ function LoadedRichMarkdownField({
    */
   const [initialSplit] = useState(() => splitFrontmatter(value))
   const frontmatterRef = useRef(initialSplit.frontmatter)
-  /** The body last reflected into the editor — updated on local edits and on each streamed sync. */
+  /** The body last reflected into the editor — updated on each local edit. */
   const lastSyncedBodyRef = useRef(initialSplit.body)
   const onChangeRef = useRef(onChange)
   const onPasteTextRef = useRef(onPasteText)
   const uploadImageRef = useRef(uploadImage)
   const autoFocusAtRef = useRef(autoFocusAt)
   const editorInstanceRef = useRef<ReturnType<typeof useEditor>>(null)
-  const uploadGenerationRef = useRef(0)
 
   /**
    * The `/Image` slash command opens this hidden picker; `pendingImagePosRef` holds the caret
@@ -178,23 +177,18 @@ function LoadedRichMarkdownField({
 
   /**
    * Reuse the file editor's mapped anchors without adding upload chrome to embedded fields.
-   * A streamed replacement invalidates the batch even if editing resumes before upload completes.
    */
   async function insertImages(images: File[], range: Range, fallback?: ImageFileFallback | null) {
     const upload = uploadImageRef.current
     const owner = editorInstanceRef.current
     if (!upload || !owner || owner.isDestroyed || !owner.isEditable) return
-    const generation = uploadGenerationRef.current
     const anchors = beginImageUploads(
       owner,
       range,
       images.map(() => '')
     )
     const canInsert = () =>
-      editorInstanceRef.current === owner &&
-      !owner.isDestroyed &&
-      owner.isEditable &&
-      uploadGenerationRef.current === generation
+      editorInstanceRef.current === owner && !owner.isDestroyed && owner.isEditable
     try {
       for (const [index, image] of images.entries()) {
         if (!canInsert()) break
