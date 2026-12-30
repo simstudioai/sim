@@ -8,6 +8,7 @@ import type { PermissionAccessRequestEmailKind } from '@/components/emails/notif
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
 import { getEmailSubject } from '@/components/emails/subjects'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
+import { ACCESS_REQUEST_MAX_JOINED } from '@/lib/access-requests/constants'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
@@ -30,7 +31,6 @@ import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 
 const logger = createLogger('PermissionAccessRequestNotifications')
 const ADMIN_RECIPIENT_PAGE_SIZE = 50
-const MAX_JOINED_REQUESTS_CHECKED = 50
 const notificationPayloadSchema = z.object({ requestId: z.string().min(1).max(256) }).strict()
 const createdPayloadSchema = notificationPayloadSchema.extend({
   afterMemberId: z.string().min(1).max(256).optional(),
@@ -120,7 +120,7 @@ async function loadReviewableRequest(requestId: string): Promise<NotificationReq
       )
     )
     .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
-    .limit(MAX_JOINED_REQUESTS_CHECKED)
+    .limit(ACCESS_REQUEST_MAX_JOINED)
   for (const { id } of joined) {
     const other = await loadRequest(id)
     if (other?.status === 'pending' && (await requesterHasCurrentAccess(other))) return other

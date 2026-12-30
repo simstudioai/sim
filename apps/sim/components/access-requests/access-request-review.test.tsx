@@ -297,6 +297,26 @@ describe('AccessRequestReview approval', () => {
     expect(resolveBodies()[0]).not.toHaveProperty('endsAt')
   })
 
+  it('can mark a request fulfilled after a date picked earlier has passed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-01T12:00:00.000Z'))
+    serve((outcome) => permissionPreview(outcome, outcome === 'workspace_grant'))
+    await render()
+    await settle(() => hasButton('Approve'))
+    await act(async () => button('No end date').click())
+    await settle(() => hasButton('20'))
+    await act(async () => button('20').click())
+    await settle(() => hasButton('Clear'))
+
+    vi.setSystemTime(new Date('2027-02-01T12:00:00.000Z'))
+    await chooseOutcome('Grant to this workspace')
+    await settle(() => hasButton('Mark fulfilled') && !button('Mark fulfilled').disabled)
+    await act(async () => button('Mark fulfilled').click())
+    await settle(() => resolveBodies().length === 1)
+    expect(resolveBodies()[0]).not.toHaveProperty('endsAt')
+    vi.useRealTimers()
+  })
+
   it('sends no outcome or end date for a request that is not a permission', async () => {
     serve(() => MEMBERSHIP_PREVIEW)
     await render()

@@ -39,7 +39,7 @@ function grantActor(actor: AccessRequestActor): AccessGrantActor {
 /** `label` as a grant name, made unique by the request that created the grant. */
 function grantName(label: string, requestId: string): string {
   const suffix = ` (${requestId.slice(0, 8)})`
-  return truncateAtCodePoint(label, ACCESS_GRANT_NAME_MAX_LENGTH - suffix.length).concat(suffix)
+  return truncateAtCodePoint(label, ACCESS_GRANT_NAME_MAX_LENGTH - suffix.length, '').concat(suffix)
 }
 
 interface GrantApplication {

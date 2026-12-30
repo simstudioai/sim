@@ -361,7 +361,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.create,
       operationId: 'createOrganizationAccessRequest',
       summary: 'Create organization access request',
-      description: `Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. \`requestedFor\` says whom access is for: a trigger or the public API can only be requested for the workspace, by someone who can edit it, and people requesting the same item for a workspace share one entry, decided once. ${FOR_MEMBER_CREATE} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. \`requestedFor\` can only be \`requester\` here; to request an item for a workspace, or for every workspace, use Create workspace access request. ${FOR_MEMBER_CREATE} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {

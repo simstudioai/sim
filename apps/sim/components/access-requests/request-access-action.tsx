@@ -195,10 +195,13 @@ export function RequestAccessModal({
   const { data: session } = useSession()
   const entry = discovery.isSuccess ? discovery.data.entries[0] : undefined
   const requestedByAnother = Boolean(entry?.pendingRequestId && entry.pendingRequestByAnother)
-  /** Choices this person may make; when none is, the first one's reason explains why. */
+  /**
+   * Choices this person may make; when none is, the first one's reason explains why. One already
+   * asked for stays chosen when it stops being available, so nothing else is requested in its place.
+   */
   const choices = (entry?.choices ?? []).filter(({ state }) => state !== 'unavailable')
   const choice =
-    choices.find((option) => option.requestedFor === chosenFor) ??
+    entry?.choices.find((option) => option.requestedFor === chosenFor) ??
     choices.find((option) => option.state === 'requestable') ??
     choices[0] ??
     entry?.choices[0]

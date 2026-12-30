@@ -168,7 +168,9 @@ export function AccessRequestReview({
   const alreadyAvailable =
     permission?.canApply === true &&
     (grants ? permission.alreadyAvailable : permission.changes.length === 0)
-  const grantEndsAtPast = grants && grantEndsAt !== null && hasEnded(grantEndsAt)
+  /** The date picked for a grant about to be written; none is when access is already there. */
+  const endsAt = grants && !alreadyAvailable ? grantEndsAt : null
+  const endsAtPast = endsAt !== null && hasEnded(endsAt)
   const grantItems = permission?.grantItems
   const grantItemLabels = useMemo(
     () => new Map((grantItems ?? []).map((item) => [item.key, item.label])),
@@ -198,7 +200,7 @@ export function AccessRequestReview({
                 ? {
                     outcome: data.outcome,
                     ...(data.appliesIn ? { appliesIn: data.appliesIn } : {}),
-                    ...(grants && grantEndsAt ? { endsAt: grantEndsAt } : {}),
+                    ...(endsAt ? { endsAt } : {}),
                   }
                 : {}),
             },
@@ -362,7 +364,7 @@ export function AccessRequestReview({
                         <ChipModalField
                           type='custom'
                           title='Access ends'
-                          error={grantEndsAtPast ? 'Pick today or a later date.' : undefined}
+                          error={endsAtPast ? 'Pick today or a later date.' : undefined}
                         >
                           <EndDateField value={grantEndsAt} onChange={setGrantEndsAt} />
                         </ChipModalField>
@@ -602,7 +604,7 @@ export function AccessRequestReview({
                   preview.isFetching ||
                   (declining
                     ? !decisionReason.trim()
-                    : !data?.canApply || grantEndsAtPast || (raisesCreditLimit && !validLimit)),
+                    : !data?.canApply || endsAtPast || (raisesCreditLimit && !validLimit)),
               }
             : undefined
         }

@@ -69,7 +69,8 @@ export function lockApproverAndRequester(
 
 /**
  * {@link lockApproverAndRequester} for a request others may share: everyone in its workspace with
- * an open request for the item, a superset of those the decision covers.
+ * an open request for the item, a superset of those the decision covers. They are read under the
+ * organization lock filing takes too, so nobody joins between this and the decision.
  */
 export async function lockApproverAndRequesters(
   tx: DbTransaction,
@@ -77,6 +78,7 @@ export async function lockApproverAndRequesters(
   _target: StoredAccessRequestTarget,
   actor: AccessRequestActor
 ): Promise<undefined> {
+  await acquireOrganizationMutationLock(tx, row.organizationId)
   const joined = row.workspaceId
     ? await tx
         .select({ requesterId: permissionAccessRequest.requesterId })

@@ -32,6 +32,7 @@ vi.mock('@sim/audit', async (original) => ({
 }))
 
 import { createAccessGrant, getAccessGrant } from '@/lib/access-grants/application/use-cases'
+import { ACCESS_GRANT_NAME_MAX_LENGTH } from '@/lib/access-grants/constants'
 import {
   cancelAccessRequest,
   createAccessRequest,
@@ -156,6 +157,23 @@ const workspaceGrants = () =>
     .where(
       and(eq(accessGrant.organizationId, organizationId), eq(accessGrant.audience, 'workspaces'))
     )
+
+/** Sends the administrator the email a filed request queues. */
+async function notifyAdmin(requestId: string) {
+  emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
+  emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
+  await permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT](
+    { requestId, recipientUserId: adminId },
+    {
+      eventId: generateId(),
+      eventType: PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+      attempts: 0,
+      maxAttempts: 10,
+      signal: new AbortController().signal,
+      checkpointPayload: async () => {},
+    }
+  )
+}
 
 function run(blockType: string, inWorkspace = workspaceId) {
   const principal: WorkflowExecutionPrincipal = {
@@ -431,30 +449,18 @@ describe('requests for a workspace', () => {
     await withdraw(memberId, first.id)
     const third = await ask(outsiderId, SCHEDULE)
     await withdraw(peerId, second.id)
-    emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
-    emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
-    await permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT](
-      { requestId: first.id, recipientUserId: adminId },
-      {
-        eventId: generateId(),
-        eventType: PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
-        attempts: 0,
-        maxAttempts: 10,
-        signal: new AbortController().signal,
-        checkpointPayload: async () => {},
-      }
-    )
+    await notifyAdmin(first.id)
     expect(emailMailerMockFns.mockSendEmail).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ html: expect.stringContaining(third.id) })
     )
   })
 
-  it('refuses one more person than a single decision can settle', async () => {
-    const first = await ask(memberId, SCHEDULE)
-    const crowd = Array.from({ length: ACCESS_REQUEST_MAX_JOINED - 1 }, () => generateId())
+  /** Copies `requestId` for `count` new people, who hold nothing in the workspace. */
+  async function crowdInto(requestId: string, count: number) {
+    const people = Array.from({ length: count }, () => generateId())
     const now = new Date()
     await db.insert(user).values(
-      crowd.map((id) => ({
+      people.map((id) => ({
         id,
         name: 'Crowd',
         email: `${id}@workspace-requests.test`,
@@ -463,14 +469,25 @@ describe('requests for a workspace', () => {
         updatedAt: now,
       }))
     )
+    const [row] = await db
+      .select()
+      .from(permissionAccessRequest)
+      .where(eq(permissionAccessRequest.id, requestId))
+    await db.insert(permissionAccessRequest).values(
+      people.map((requesterId) => ({
+        ...row,
+        id: generateId(),
+        requesterId,
+        membershipId: `gone:${requesterId}`,
+      }))
+    )
+    return people
+  }
+
+  it('refuses one more person than a single decision can settle', async () => {
+    const first = await ask(memberId, SCHEDULE)
+    const crowd = await crowdInto(first.id, ACCESS_REQUEST_MAX_JOINED - 1)
     try {
-      const [row] = await db
-        .select()
-        .from(permissionAccessRequest)
-        .where(eq(permissionAccessRequest.id, first.id))
-      await db
-        .insert(permissionAccessRequest)
-        .values(crowd.map((requesterId) => ({ ...row, id: generateId(), requesterId })))
       await expect(ask(peerId, SCHEDULE)).rejects.toMatchObject({
         code: 'conflict',
         message: expect.stringContaining('already asking for this'),
@@ -478,6 +495,39 @@ describe('requests for a workspace', () => {
     } finally {
       await db.delete(user).where(inArray(user.id, crowd))
     }
+  })
+
+  it('emails about the one person left when everyone who joined before them lost access', async () => {
+    const first = await ask(memberId, SCHEDULE)
+    const crowd = await crowdInto(first.id, ACCESS_REQUEST_MAX_JOINED - 2)
+    try {
+      const last = await ask(peerId, SCHEDULE)
+      await cancelAccessRequest.execute({
+        principal: session(memberId),
+        input: { scope: at(workspaceId), requestId: first.id },
+      })
+      await notifyAdmin(first.id)
+      expect(emailMailerMockFns.mockSendEmail).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ html: expect.stringContaining(last.id) })
+      )
+    } finally {
+      await db.delete(user).where(inArray(user.id, crowd))
+    }
+  })
+
+  it('names the grant within the limit however long the workspace’s name is', async () => {
+    const request = await ask(memberId, SCHEDULE)
+    await db
+      .update(workspace)
+      .set({ name: 'F'.repeat(200) })
+      .where(eq(workspace.id, workspaceId))
+    try {
+      await approve(request.id, 'workspace_grant')
+    } finally {
+      await db.update(workspace).set({ name: 'Finance' }).where(eq(workspace.id, workspaceId))
+    }
+    const [grant] = await workspaceGrants()
+    expect(grant.name).toHaveLength(ACCESS_GRANT_NAME_MAX_LENGTH)
   })
 
   it('declines everyone who joined', async () => {
