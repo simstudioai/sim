@@ -7107,8 +7107,9 @@ export const ssoProvider = pgTable(
      * When an owner approved the identity provider this row trusts, or null while none
      * has. Admins manage providers, and one they control could assert the owner's
      * address, so the owner signs in only through a callback this approval covers from
-     * start to finish. Every save decides it, and a change of trust never keeps it; defaults to now so providers from before the
-     * rule, and operator-registered ones, keep signing owners in.
+     * start to finish. Every save decides it, and a change of trust never keeps it. Defaults
+     * to now so providers from before the rule, and operator-registered ones, keep signing
+     * owners in.
      */
     ownerApprovedAt: timestamp('owner_approved_at').defaultNow(),
   },

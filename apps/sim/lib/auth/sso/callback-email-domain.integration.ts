@@ -1,5 +1,11 @@
+import { execFileSync } from 'node:child_process'
+import { createHash, createSign } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { inflateRawSync } from 'node:zlib'
 import { db } from '@sim/db'
 import { account, member, organization, session, ssoProvider, user } from '@sim/db/schema'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
@@ -15,10 +21,50 @@ vi.mock('@/components/emails', () => emailTemplatesMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 
 const PROVIDER_DOMAIN = 'verified-tenant.test'
+const SP_ENTITY_ID = 'http://localhost:3000'
+
+/** A throwaway signing key and certificate, so no private key is committed. */
+function createSamlSigner() {
+  const directory = mkdtempSync(path.join(tmpdir(), 'sso-saml-'))
+  try {
+    const [key, cert] = ['key.pem', 'cert.pem'].map((name) => path.join(directory, name))
+    const options = '-x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=tenant-idp'.split(' ')
+    execFileSync('openssl', ['req', ...options, '-keyout', key, '-out', cert], { stdio: 'ignore' })
+    return { key: readFileSync(key, 'utf8'), cert: readFileSync(cert, 'utf8') }
+  } finally {
+    rmSync(directory, { recursive: true })
+  }
+}
 
 /**
- * Drives a real OIDC sign-in through Better Auth's SSO callback against PostgreSQL, with a local
- * IdP the tenant controls: whatever address its userinfo asserts is what the callback receives.
+ * A login response with a signed assertion. The signed parts are written in exclusive canonical
+ * form, so their text is exactly what the verifier hashes.
+ */
+function signedSamlResponse(input: {
+  signer: ReturnType<typeof createSamlSigner>
+  issuer: string
+  acsUrl: string
+  requestId: string
+  subject: string
+  email: string
+}) {
+  const now = Date.now()
+  const at = (offsetMs: number) => new Date(now + offsetMs).toISOString()
+  const id = `_${generateId()}`
+  const open = `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${id}" IssueInstant="${at(0)}" Version="2.0"><saml:Issuer>${input.issuer}</saml:Issuer>`
+  const rest = `<saml:Subject><saml:NameID>${input.subject}</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData InResponseTo="${input.requestId}" NotOnOrAfter="${at(60_000)}" Recipient="${input.acsUrl}"></saml:SubjectConfirmationData></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="${at(-60_000)}" NotOnOrAfter="${at(60_000)}"><saml:AudienceRestriction><saml:Audience>${SP_ENTITY_ID}</saml:Audience></saml:AudienceRestriction></saml:Conditions><saml:AuthnStatement AuthnInstant="${at(0)}" SessionIndex="${id}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:Password</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${input.email}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion>`
+  const digest = createHash('sha256').update(`${open}${rest}`).digest('base64')
+  const signedInfo = `<ds:SignedInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"></ds:SignatureMethod><ds:Reference URI="#${id}"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></ds:Transform><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"></ds:DigestMethod><ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>`
+  const signature = createSign('RSA-SHA256').update(signedInfo).sign(input.signer.key, 'base64')
+  const certificate = input.signer.cert.replace(/-----[^-]+-----|\s/g, '')
+  return Buffer.from(
+    `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" Destination="${input.acsUrl}" ID="_${generateId()}" InResponseTo="${input.requestId}" IssueInstant="${at(0)}" Version="2.0"><saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${input.issuer}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"></samlp:StatusCode></samlp:Status>${open}<ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">${signedInfo}<ds:SignatureValue>${signature}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certificate}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature>${rest}</samlp:Response>`
+  ).toString('base64')
+}
+
+/**
+ * Drives real OIDC and SAML sign-ins through Better Auth's SSO callbacks against PostgreSQL, with an
+ * IdP the tenant controls: whatever address it asserts is what the callback receives.
  */
 describe('SSO callback user writes in PostgreSQL', () => {
   let auth: typeof import('@/lib/auth/auth').auth
@@ -114,12 +160,8 @@ describe('SSO callback user writes in PostgreSQL', () => {
     })
   }
 
-  /** Starts the sign-in, then returns from the IdP to the callback as the browser would. */
-  async function signIn(
-    callbackUrl: string,
-    idpAnswer: Record<string, string>,
-    browserCookie?: string
-  ) {
+  /** Asks for the sign-in, answering where the browser is sent and the cookies it carries. */
+  async function startSignIn(callbackUrl: string) {
     const started = await auth.handler(
       new Request('http://localhost:3000/api/auth/sign-in/sso', {
         method: 'POST',
@@ -133,12 +175,22 @@ describe('SSO callback user writes in PostgreSQL', () => {
     )
     expect(started.status).toBe(200)
     const { url } = (await started.json()) as { url: string }
-    const state = new URL(url).searchParams.get('state') ?? ''
+    return {
+      idpParams: new URL(url).searchParams,
+      cookies: started.headers.getSetCookie().map((value) => value.split(';')[0]),
+    }
+  }
+
+  /** Starts the sign-in, then returns from the IdP to the callback as the browser would. */
+  async function signIn(
+    callbackUrl: string,
+    idpAnswer: Record<string, string>,
+    browserCookie?: string
+  ) {
+    const { idpParams, cookies } = await startSignIn(callbackUrl)
+    const state = idpParams.get('state') ?? ''
     expect(state).not.toBe('')
-    const cookie = [
-      ...started.headers.getSetCookie().map((value) => value.split(';')[0]),
-      ...(browserCookie ? [browserCookie] : []),
-    ].join('; ')
+    const cookie = [...cookies, ...(browserCookie ? [browserCookie] : [])].join('; ')
     const callback = new URL(`http://localhost:3000/api/auth/sso/callback/${providerId}`)
     callback.search = new URLSearchParams({ ...idpAnswer, state }).toString()
     return auth.handler(new Request(callback, { headers: { cookie } }))
@@ -391,5 +443,96 @@ describe('SSO callback user writes in PostgreSQL', () => {
         expect(await footholds(person.userId)).toEqual({ links: 1, sessions: 1 })
       }
     )
+
+    describe('over SAML', () => {
+      let signer: ReturnType<typeof createSamlSigner>
+      let acsUrl: string
+
+      beforeAll(() => {
+        signer = createSamlSigner()
+      })
+
+      async function registerSamlProvider(ownerApproved: boolean) {
+        acsUrl = `http://localhost:3000/api/auth/sso/saml2/callback/${providerId}`
+        await db.insert(ssoProvider).values({
+          id: generateId(),
+          providerId,
+          userId: ownerId,
+          organizationId: providerOrganizationId,
+          ownerApprovedAt: ownerApproved ? undefined : null,
+          jitProvisioningEnabled: false,
+          issuer: idpOrigin,
+          domain: PROVIDER_DOMAIN,
+          domainVerified: true,
+          samlConfig: JSON.stringify({
+            issuer: idpOrigin,
+            entryPoint: `${idpOrigin}/sso`,
+            cert: signer.cert,
+            callbackUrl: acsUrl,
+            wantAssertionsSigned: true,
+            idpMetadata: { metadata: '' },
+            spMetadata: {
+              metadata: `<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${SP_ENTITY_ID}"><md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"><md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${acsUrl}" index="1"/></md:SPSSODescriptor></md:EntityDescriptor>`,
+            },
+          }),
+        })
+      }
+
+      async function signInOverSaml(email: string) {
+        const { idpParams, cookies } = await startSignIn('/workspace')
+        const request = inflateRawSync(
+          Buffer.from(idpParams.get('SAMLRequest') ?? '', 'base64')
+        ).toString()
+        return auth.handler(
+          new Request(acsUrl, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/x-www-form-urlencoded',
+              origin: idpOrigin,
+              cookie: cookies.join('; '),
+            },
+            body: new URLSearchParams({
+              RelayState: idpParams.get('RelayState') ?? '',
+              SAMLResponse: signedSamlResponse({
+                signer,
+                issuer: idpOrigin,
+                acsUrl,
+                requestId: / ID="([^"]+)"/.exec(request)?.[1] ?? '',
+                subject: assertedSubject,
+                email,
+              }),
+            }),
+          })
+        )
+      }
+
+      it('signs in the owner through a provider an owner approved', async () => {
+        await registerSamlProvider(true)
+        const owner = await existingAccount(providerOrganizationId, 'owner')
+
+        const response = await signInOverSaml(owner.email)
+
+        const redirect = redirectOf(response)
+        expect(redirect.searchParams.get('error')).toBeNull()
+        expect(redirect.pathname).toBe('/workspace')
+        expect(await footholds(owner.userId)).toEqual({ links: 1, sessions: 1 })
+      })
+
+      it.each([
+        { account: 'the owner without approval', ownOrganization: true, role: 'owner' },
+        { account: 'a member of another organization', ownOrganization: false, role: 'member' },
+      ])('neither links nor signs in $account', async ({ ownOrganization, role }) => {
+        await registerSamlProvider(false)
+        const refused = await existingAccount(
+          ownOrganization ? providerOrganizationId : otherOrganizationId,
+          role
+        )
+
+        const response = await signInOverSaml(refused.email)
+
+        expect(readSsoErrorCode(redirectOf(response).searchParams)).toBe('unable_to_link_account')
+        expect(await footholds(refused.userId)).toEqual({ links: 0, sessions: 0 })
+      })
+    })
   })
 })
