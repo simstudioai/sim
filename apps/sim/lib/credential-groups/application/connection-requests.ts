@@ -124,7 +124,7 @@ function requireAllowedProviderOptions(
   if (!organizationAccountPolicyAllowsProvider(policy, context.workspaceId, first.provider))
     throw new OrchestrationError(
       'forbidden',
-      `The Access tab doesn’t give this workspace the ${integrationLabel(providerId)} integration`
+      `The Access tab doesn't give this workspace the ${integrationLabel(providerId)} integration`
     )
   return { options, label: first.label }
 }

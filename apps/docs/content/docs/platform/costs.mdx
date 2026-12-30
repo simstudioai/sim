@@ -102,7 +102,7 @@ Precedence is per provider: a workspace OpenAI key doesn't override the organiza
 2. Choose **Workspace**, or **Organization** if you are an organization **Admin**.
 3. Select **Add key** for the provider, enter the key, and save.
 
-You can store several keys per provider in each scope; requests rotate across them. Keys are encrypted at rest and shown masked.
+Each scope can hold several keys per provider, and requests rotate across them. Keys are encrypted at rest and shown masked.
 
 Deleting the last workspace key for a provider makes the workspace inherit the organization key, or the next source. Deletions apply from the next call.
 

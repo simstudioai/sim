@@ -26,8 +26,8 @@ export function DataDrainFailingEmail({
         may not be reaching its destination.
       </Text>
       <Text style={baseStyles.paragraph}>
-        Sim keeps trying on the drain's schedule and continues where it stopped once a run succeeds.
-        Records your retention settings delete before then are not exported.
+        Sim retries on the drain's schedule and resumes where it stopped once a run succeeds.
+        Records deleted by your retention settings before then aren't exported.
       </Text>
       <EmailButton href={drainLink}>Open data drain</EmailButton>
     </EmailLayout>

@@ -35,7 +35,7 @@ export async function sendInboxResponse(
 
   const text = result.success
     ? `${result.content}\n\n[View full conversation](${chatUrl})\n\nBest,\nSim`
-    : `I wasn't able to complete this task.\n\nError: ${result.error || 'Unknown error'}\n\n[View details](${chatUrl})\n\nBest,\nSim`
+    : `I couldn't complete this task.\n\nError: ${result.error || 'Unknown error'}\n\n[View details](${chatUrl})\n\nBest,\nSim`
 
   const html = result.success
     ? await renderInboxResponseEmail({

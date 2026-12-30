@@ -642,7 +642,7 @@ describe('access grants', () => {
           members: [{ userId: bystanderId, endsAt: null }],
         },
       })
-    ).rejects.toThrow('A personal grant names only the person it was made for')
+    ).rejects.toThrow('A personal grant covers only the person it was made for')
     await expect(
       updateAccessGrant.execute({
         principal: admin,

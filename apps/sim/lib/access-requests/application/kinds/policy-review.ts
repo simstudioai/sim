@@ -211,8 +211,8 @@ async function planGrantOutcome(
     return {
       ...plan,
       problem: toWorkspace
-        ? 'This request was not made in a workspace, so no workspace can be given it.'
-        : 'Only automated runs use this item, and they never use a person’s grant. Give it to the workspace instead.',
+        ? "This request wasn't made in a workspace, so it can't go to one."
+        : "Only automated runs use this item, and they don't use personal grants. Give it to the workspace instead.",
     }
   if (!row.workspaceId && !appliesEverywhere)
     return {

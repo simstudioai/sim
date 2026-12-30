@@ -32,7 +32,7 @@ function reasonToMessage(reason: McpOauthCallbackReason | undefined): string | u
     case 'unauthenticated':
       return 'Sign in and try again'
     case 'missing_params':
-      return 'The authorization callback was missing required parameters'
+      return 'Authorization response was incomplete'
     default:
       return undefined
   }
@@ -180,7 +180,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
       )
       if (!popup) {
         starting.delete(serverId)
-        toast.error("Couldn't open authorization", { description: 'Allow pop-ups for this site' })
+        toast.error("Couldn't open authorization", { description: 'Allow pop-ups for Sim' })
         return
       }
       popup.focus?.()
@@ -214,7 +214,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
             popup.close()
           } catch {}
           decConnecting(serverId)
-          toast.error("Couldn't open authorization", { description: 'Allow pop-ups for this site' })
+          toast.error("Couldn't open authorization", { description: 'Allow pop-ups for Sim' })
           return
         }
         // Track the in-flight flow by its `state` nonce for the BroadcastChannel gate, bounded by

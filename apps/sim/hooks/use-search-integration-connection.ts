@@ -160,7 +160,7 @@ export function useSearchIntegrationConnection({
     if (desktop && pending) return
     const tab = desktop ? null : window.open('about:blank', '_blank', 'width=600,height=700')
     if (!desktop && !tab) {
-      setLocalError('Allow pop-ups for this site to connect your account')
+      setLocalError('Allow pop-ups for Sim, then try again')
       return
     }
     if (tab) tab.opener = null
@@ -217,7 +217,7 @@ export function useSearchIntegrationConnection({
       writeSearchConnectionAttempt(key, {
         ...attempt,
         status: 'failed',
-        error: 'Connection canceled. You can try again',
+        error: 'Connection canceled',
       })
   }, [attempt, key])
   const closeSavedConnection = useCallback(() => setSavedOpen(false), [])

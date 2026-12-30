@@ -46,10 +46,9 @@ export function RetiredWorkspacesEmail({
       <Text style={baseStyles.paragraph}>
         {single ? 'A member left ' : `${formatCount(workspaces.length)} members left `}
         <EmailStrong>{organizationName}</EmailStrong>.{' '}
-        {single ? 'Their workspace is retired' : 'Their workspaces are retired'}: nothing in{' '}
-        {single ? 'it' : 'them'} runs, and {single ? 'it' : 'each'} is deleted on the date shown
-        unless you transfer it or the member rejoins first. Review what{' '}
-        {single ? 'it holds' : 'they hold'} and keep what your team needs.
+        {single
+          ? 'Their workspace no longer runs and is deleted on the date shown unless you transfer it or they rejoin. Review it and keep what your team needs.'
+          : 'Their workspaces no longer run, and each is deleted on the date shown unless you transfer it or its member rejoins. Review them and keep what your team needs.'}
       </Text>
       {workspaces.map((row) => (
         <Text key={row.reportLink} style={SECONDARY_TEXT}>

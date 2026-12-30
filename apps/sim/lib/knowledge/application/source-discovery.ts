@@ -143,7 +143,7 @@ export const startSourceDiscovery = defineAuthorizedOrganizationUseCase({
       { ...input, discoveryId },
       input.setup ? 'setup' : 'permissions'
     )
-    if (!reference) throw new OrchestrationError('internal', 'Could not start discovery.')
+    if (!reference) throw new OrchestrationError('internal', "Couldn't start discovery")
     const state = await startGroupDiscovery(reference, organizationId, userId, request)
     return progress(discoveryId, state)
   },

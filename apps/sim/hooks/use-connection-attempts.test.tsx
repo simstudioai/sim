@@ -218,7 +218,7 @@ describe('connecting an account in a sign-in window', () => {
     mockRequestJson.mockReturnValue(new Promise(() => {}))
     await start('account')
     await looksClosed(0)
-    expect(controls.account.error?.message).toBe('Connection canceled. You can try again')
+    expect(controls.account.error?.message).toBe('Connection canceled')
     expect(mockRequestJson.mock.calls[0][1].signal.aborted).toBe(true)
     expectNothingLeftBehind()
   })
@@ -231,7 +231,7 @@ describe('connecting an account in a sign-in window', () => {
         act(() => notice.action.onClick())
         await advance(1)
       },
-      error: 'Connection canceled. You can try again',
+      error: 'Connection canceled',
     },
     {
       ending: 'refused on the provider page',

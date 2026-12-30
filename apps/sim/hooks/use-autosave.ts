@@ -357,7 +357,7 @@ export function useAutosave({
     (target: string) => {
       savingRef.current = true
       const correction = pauseSavingRef.current
-        ? Promise.reject(new Error('Saving is paused; the discarded edit could not be reverted'))
+        ? Promise.reject(new Error("Couldn't revert discarded edit while saving is paused"))
         : onSaveRef.current(target)
       const correctionRun = correction
         .then(
