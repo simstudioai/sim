@@ -119,13 +119,12 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
         }),
       ]
     : undefined
-  const header = { backHref: skillsHref }
 
   // A delete is optimistic and settles before `router.replace` commits, so the row
   // is gone for a few frames while this surface is still mounted — hold the loading
   // frame through both phases instead of flashing "Skill not found" on the way out.
   if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
-    return <DetailsPage {...header} />
+    return <DetailsPage backHref={skillsHref} />
   }
 
   const loadError = skillsQuery.error && (
@@ -133,12 +132,12 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   )
 
   if (!skill && loadError) {
-    return <DetailsPage {...header}>{loadError}</DetailsPage>
+    return <DetailsPage backHref={skillsHref}>{loadError}</DetailsPage>
   }
 
   if (!skill) {
     return (
-      <DetailsPage {...header}>
+      <DetailsPage backHref={skillsHref}>
         <EmptyState inset='none' title='Skill not found' />
       </DetailsPage>
     )
@@ -147,7 +146,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   return (
     <>
       <DetailsPage
-        {...header}
+        backHref={skillsHref}
         subject={{
           title: skill.name,
           leading: <AgentSkillsIcon />,

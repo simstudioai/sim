@@ -186,7 +186,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     start.mutate(body, {
       onError: (error) =>
         toastError(
-          body.action === 'preview' ? "Couldn't look through your Glean" : "Couldn't start import",
+          body.action === 'preview' ? "Couldn't preview Glean import" : "Couldn't start import",
           error
         ),
     })

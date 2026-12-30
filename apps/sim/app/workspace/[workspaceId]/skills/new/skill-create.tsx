@@ -58,11 +58,9 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
     }
   }
 
-  const header = { backHref: skillsHref }
-
   if (!hasEditRole) {
     return (
-      <DetailsPage {...header}>
+      <DetailsPage backHref={skillsHref}>
         <EmptyState inset='none' title='Creating skills needs write access. Ask your admin' />
       </DetailsPage>
     )
@@ -70,7 +68,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
 
   return (
     <DetailsPage
-      {...header}
+      backHref={skillsHref}
       subject={{
         title: 'New skill',
         leading: <AgentSkillsIcon />,
