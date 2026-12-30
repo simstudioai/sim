@@ -678,7 +678,7 @@ export async function listForkCopyableResources(
       knowledgeBaseCandidatesQuery(executor, workspaceId),
       customToolCandidatesQuery(executor, workspaceId),
       skillCandidatesQuery(executor, workspaceId),
-      // External MCP servers copy as config rows (same filter as the mapping candidates).
+      // External MCP servers copy as config rows.
       mcpServerCandidatesQuery(executor, workspaceId, { copyableOnly: true }),
       executor
         .select({ id: workflowMcpServer.id, label: workflowMcpServer.name })
