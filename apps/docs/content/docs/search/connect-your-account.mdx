@@ -5,14 +5,14 @@ description: Authorize your provider accounts and manage their Search connection
 
 import { Image } from '@/components/ui/image'
 
-After your admin adds a source in **Settings → Search sources**, connect your own account in **Integrations**. This applies to admins too. A service source usually still requires your personal connection.
+After your admin adds a source in **Settings → Search sources**, connect your own account in **Connect**. This applies to admins too. A service source usually still requires your personal connection.
 
 ## Connect and verify
 
 1. Join the Sim organization through its invitation or SSO. Use the verified email required by the provider connection.
-2. Open **Integrations**. Apps you have connected are under **Connected** and the rest under **Available**; search or pick a category to narrow the list. Select the app and choose its **Connect** button, such as **Connect Coda**.
+2. Open **Connect** in the organization sidebar. Apps you have connected are under **Connected** and the rest under **Available**; search or pick a category to narrow the list. Select the app and choose **Connect**.
 3. If Sim lists the permissions the app asks for, review them and choose **Connect**. Complete authorization in the new tab. If the popup is blocked, allow it and select the button again.
-4. Return to **Search** or **Search → Assistant** and search for content your account can open. Read a result and follow its source link.
+4. Return to **Home**, choose **Search** or **Assistant**, and search for content your account can open. Read a result and follow its source link.
 
 <Image
   src="/static/search/connect-account-details.png"
@@ -46,7 +46,7 @@ You do not choose repositories, channels, or labels during personal authorizatio
 | Confluence service account | Connect Confluence. Both your account and the service connection must read the selected content. |
 | Coda | Connect personal Coda MCP. Service mode also verifies the parent document with its REST token. |
 | GitLab | No personal connection. Your verified Sim email must match current GitLab identity and permissions, or the admin's CSV mapping and project grant. |
-| [Generic secrets, Member mode](/search/generic-secrets) | Open **Generic secrets** in Integrations and save your own values for organization Home conversations. |
+| [Generic secrets, Member mode](/search/generic-secrets) | Open **Generic secrets** in **Connect** and save your own values for organization Home conversations. |
 
 Gmail, Calendar, and Drive have separate grants. Connecting one does not authorize the others. Except for GitLab's permission model, a service account restricts resources rather than replacing your personal connection.
 
@@ -54,7 +54,7 @@ Creating Jira sprints requires the Jira sprint permission. If creating a sprint 
 
 ## Tool permissions
 
-Open the app in **Integrations** and select an account. Apps with Assistant tools list a permission for each operation, with **Read-only tools** and **Write tools** controls to set a whole group:
+Open the app in **Connect** and select an account. Apps with Assistant tools list a permission for each operation, with **Read-only tools** and **Write tools** controls to set a whole group:
 
 | Preference | Behavior |
 | --- | --- |
