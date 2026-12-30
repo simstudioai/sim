@@ -185,6 +185,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
       created = await db.transaction(async (tx) => {
         const { workspace: createdWorkspace } = await createWorkspaceWithProjectInTransaction(tx, {
           userId: ownerUserId,
+          grants: false,
           observedOrganizationId: organizationId,
           organizationId,
           name,

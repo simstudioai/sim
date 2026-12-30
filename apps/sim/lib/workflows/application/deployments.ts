@@ -12,7 +12,9 @@ import { withinDeadline } from '@/lib/core/utils/deadline'
 import type { DbOrTx } from '@/lib/db/types'
 import { listLiveWorkflowMcpToolsForWorkflow } from '@/lib/mcp/queries'
 import { capabilityDeniedBy, capabilityRefusalError } from '@/lib/permission-groups/capabilities'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { isCapabilityRefused } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
@@ -23,7 +25,7 @@ import { requireMutableWorkflow } from '@/lib/workflows/application/mutability'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { draftSourceFingerprint } from '@/lib/workflows/application/read-workflow-source'
-import { isWebhookTriggerWithheld } from '@/lib/workflows/application/triggers'
+import { webhookTriggerAccess } from '@/lib/workflows/application/triggers'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
@@ -193,10 +195,21 @@ type LockedGate = (tx: DbOrTx) => Promise<OrchestrationError | null>
 /**
  * The refusal a publish of these Generic Webhook triggers gets on `tx` when
  * any of them is not already running, read once under the deployment lock.
+ * `null` when the publisher's group allows webhook triggers, even without an
+ * exemption: then what is already running does not matter.
  */
-function refuseNewWebhookTriggers(workflowId: string, blockIds: string[]): LockedGate {
+function refuseNewWebhookTriggers(
+  workflowId: string,
+  blockIds: string[],
+  access: PermissionAccess
+): LockedGate | null {
+  const withheld = [access.config, access.lifted?.config ?? null].some((config) =>
+    capabilityDeniedBy('triggers.webhook', config)
+  )
+  if (!withheld) return null
   return async (tx) =>
-    (await hasNewGenericWebhookTrigger(workflowId, blockIds, tx))
+    (await hasNewGenericWebhookTrigger(workflowId, blockIds, tx)) &&
+    isCapabilityRefused('triggers.webhook', access)
       ? capabilityRefusalError('triggers.webhook')
       : null
 }
@@ -206,7 +219,7 @@ function refuseNewWebhookTriggers(workflowId: string, blockIds: string[]): Locke
  * registers every trigger in the graph it publishes, so a Generic Webhook
  * trigger that is not already running makes the workflow reachable exactly as
  * enabling a paused one would, and is refused on the same terms
- * ({@link isWebhookTriggerWithheld}). Other triggers are not governed by it. A
+ * ({@link webhookTriggerAccess}). Other triggers are not governed by it. A
  * Generic Webhook the live deployment already runs, enabled, on the same block
  * is kept rather than created ({@link hasNewGenericWebhookTrigger}), so a
  * member the group restricts can still republish a workflow that has one. The
@@ -219,8 +232,9 @@ async function webhookTriggerGate(
   graph: WorkflowState
 ): Promise<LockedGate | null> {
   const blockIds = genericWebhookTriggerBlockIds(graph.blocks)
-  if (blockIds.length === 0 || !(await isWebhookTriggerWithheld(principal, target))) return null
-  return refuseNewWebhookTriggers(target.workflowId, blockIds)
+  if (blockIds.length === 0) return null
+  const access = await webhookTriggerAccess(principal, target)
+  return access && refuseNewWebhookTriggers(target.workflowId, blockIds, access)
 }
 
 /**
@@ -237,19 +251,13 @@ export function webhookTriggerAdmissionForUser(
   workspaceId: string,
   grants: boolean
 ): (workflowId: string) => GraphAdmission {
-  let withheld: Promise<boolean> | undefined
+  let access: Promise<PermissionAccess> | undefined
   return (workflowId) => async (graph, executor) => {
     const blockIds = genericWebhookTriggerBlockIds(graph.blocks)
     if (blockIds.length === 0) return null
-    withheld ??= resolvePermissionGroupConfig(
-      userId,
-      workspaceId,
-      undefined,
-      { grants },
-      executor
-    ).then((config) => capabilityDeniedBy('triggers.webhook', config))
-    if (!(await withheld)) return null
-    const refuse = refuseNewWebhookTriggers(workflowId, blockIds)
+    access ??= resolvePermissionGroupAccess(userId, workspaceId, undefined, { grants }, executor)
+    const refuse = refuseNewWebhookTriggers(workflowId, blockIds, await access)
+    if (!refuse) return null
     return async (tx) => {
       const refusal = await refuse(tx)
       return refusal ? { message: refusal.message, code: refusal.code } : null

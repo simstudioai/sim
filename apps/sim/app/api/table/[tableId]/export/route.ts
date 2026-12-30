@@ -48,6 +48,7 @@ export const GET = withRouteHandler(async (request: NextRequest, { params }: Rou
     table.workspaceId &&
     (await isWorkspaceCapabilityWithheld(userId, table.workspaceId, 'tables.export', {
       grants: capabilityGovernedAuthUserId(auth) === userId,
+      attempt: 'tables.export',
     }))
   ) {
     return capabilityRefusalResponse('tables.export')

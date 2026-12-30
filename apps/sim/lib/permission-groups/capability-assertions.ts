@@ -4,9 +4,11 @@ import {
   refuseCapability,
   type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
+import { isRefused, type PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import {
-  getEntitledOrganizationPermissionConfig,
+  getEntitledOrganizationPermissionAccess,
   getUserPermissionConfigForOrganization,
   type PermissionResolutionOptions,
 } from '@/lib/permission-groups/resolve.server'
@@ -20,6 +22,34 @@ export { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/c
 /** Whose grants count, and the workspace's organization when the caller already loaded it. */
 interface WorkspaceCapabilityOptions extends PermissionResolutionOptions {
   organizationId?: string | null
+}
+
+interface WorkspaceGateOptions extends WorkspaceCapabilityOptions {
+  /**
+   * What the person is doing, for a gate that refuses it outside any application operation. An
+   * exemption that lets them past is then recorded under this name; without it nothing is.
+   */
+  attempt?: string
+}
+
+/**
+ * Whether a gate that refuses must refuse `capability`. When only the person's exemption lets it
+ * through, that is noted ({@link isRefused}), so a check that merely decides what to show asks
+ * {@link capabilityDeniedBy} instead.
+ */
+export function isCapabilityRefused(
+  capability: StaticPermissionGroupCapability,
+  access: PermissionAccess
+): boolean {
+  return isRefused(access, capability, (config) => capabilityDeniedBy(capability, config))
+}
+
+/** {@link isCapabilityRefused} as the refusal itself. */
+export function requireCapabilityAllowed(
+  capability: StaticPermissionGroupCapability,
+  access: PermissionAccess
+): void {
+  if (isCapabilityRefused(capability, access)) refuseCapability(capability)
 }
 
 /**
@@ -38,14 +68,14 @@ export async function assertWorkspaceCapability(
   options: WorkspaceCapabilityOptions,
   executor?: DbOrTx
 ): Promise<void> {
-  const config = await resolvePermissionGroupConfig(
+  const access = await resolvePermissionGroupAccess(
     userId,
     workspaceId,
     options.organizationId,
     { grants: options.grants },
     executor
   )
-  if (capabilityDeniedBy(capability, config)) refuseCapability(capability)
+  requireCapabilityAllowed(capability, access)
 }
 
 /**
@@ -58,14 +88,13 @@ export async function isWorkspaceCapabilityWithheld(
   userId: string | null,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  options: WorkspaceCapabilityOptions
+  options: WorkspaceGateOptions
 ): Promise<boolean> {
-  return capabilityDeniedBy(
-    capability,
-    await resolvePermissionGroupConfig(userId, workspaceId, options.organizationId, {
-      grants: options.grants,
-    })
-  )
+  const access = await resolvePermissionGroupAccess(userId, workspaceId, options.organizationId, {
+    grants: options.grants,
+  })
+  if (options.attempt === undefined) return capabilityDeniedBy(capability, access.config)
+  return withNamedAttempt(options.attempt, () => isCapabilityRefused(capability, access))
 }
 
 /**
@@ -95,7 +124,8 @@ export async function isOrganizationCapabilityWithheld(
  * {@link isOrganizationCapabilityWithheld} for an organization whose regime the
  * caller has ALREADY established, reading the group on the given executor. That
  * establishment is the caller's obligation, not an optional one — see
- * {@link getEntitledOrganizationPermissionConfig}.
+ * {@link getEntitledOrganizationPermissionAccess}. Its answer refuses, so an exemption that lets
+ * the person through is noted.
  */
 export async function isEntitledOrganizationCapabilityWithheld(
   organizationId: string,
@@ -103,8 +133,8 @@ export async function isEntitledOrganizationCapabilityWithheld(
   capability: StaticPermissionGroupCapability,
   executor: DbOrTx
 ): Promise<boolean> {
-  return capabilityDeniedBy(
+  return isCapabilityRefused(
     capability,
-    await getEntitledOrganizationPermissionConfig(organizationId, userId, executor)
+    await getEntitledOrganizationPermissionAccess(organizationId, userId, executor)
   )
 }

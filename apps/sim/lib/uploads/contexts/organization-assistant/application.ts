@@ -129,6 +129,7 @@ export async function finalizeOrganizationAssistantAttachment(
 
 const organizationAttachmentReadOperation = defineOrganizationOperation({
   id: 'organization.chat.attachments.read',
+  pageRead: true,
   contentDelivery: 'none',
   minimumRole: 'member',
   capability: 'copilot.use',

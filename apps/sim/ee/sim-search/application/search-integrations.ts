@@ -43,8 +43,9 @@ import {
 } from '@/lib/knowledge/search/integration-policy'
 import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-catalog'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { requireCapabilityAllowed } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 import { getConnectorMeta } from '@/connectors/registry'
 import {
   addOrganizationSearchMcpProvider,
@@ -219,14 +220,14 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
     if (memberProvider || mcpProvider) {
       /** permission-group-enforced: integrations.manage — adding sign-in is part of this explicit source action. */
-      if (
-        await isOrganizationCapabilityWithheld(
+      const userId = resolvePrincipalSubjectUserId(principal)
+      requireCapabilityAllowed(
+        'integrations.manage',
+        await getUserPermissionAccessForOrganization(
           context.organizationId,
-          resolvePrincipalSubjectUserId(principal) ?? null,
-          'integrations.manage'
+          userId && principalHoldsGrants(principal, userId) ? userId : null
         )
       )
-        refuseCapability('integrations.manage')
       if (
         !(await isScopedCredentialGroupsAvailable({
           kind: 'organization',

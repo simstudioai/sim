@@ -3,9 +3,11 @@ import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/princip
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { requireCapabilityAllowed } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import { isRefused, type PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 import type {
   ProjectFileAuthorizationContext,
   ProjectFileTarget,
@@ -29,16 +31,17 @@ interface ProjectFileSharePolicy {
   allowedAuthTypes: NonNullable<FileShareUpdate['authType']>[]
 }
 
-async function resolveProjectFileSharePolicy(
+/** The caller's access in every environment that decides whether the file may be shared. */
+async function resolveShareAccess(
   principal: Principal,
   context: ProjectFileAuthorizationContext,
   tx: DbTransaction
-): Promise<ProjectFileSharePolicy> {
+): Promise<PermissionAccess[]> {
   const userId = requirePrincipalSubjectUserId(principal)
-  const configs: Awaited<ReturnType<typeof resolvePermissionGroupConfig>>[] = []
+  const accesses: PermissionAccess[] = []
   for (const workspaceId of context.visibleWorkspaceIds) {
-    configs.push(
-      await resolvePermissionGroupConfig(
+    accesses.push(
+      await resolvePermissionGroupAccess(
         userId,
         workspaceId,
         context.organizationId,
@@ -47,22 +50,26 @@ async function resolveProjectFileSharePolicy(
       )
     )
   }
-  if (configs.length === 0 && context.organizationId)
-    configs.push(
-      await getUserPermissionConfigForOrganization(
+  if (accesses.length === 0 && context.organizationId)
+    accesses.push(
+      await getUserPermissionAccessForOrganization(
         context.organizationId,
         principalHoldsGrants(principal, userId) ? userId : null,
         tx
       )
     )
+  return accesses
+}
+
+function projectSharePolicy(accesses: PermissionAccess[]): ProjectFileSharePolicy {
   const modes = ['public', 'password', 'email', 'sso'] as const
   return {
-    canPublish: configs.every(
-      (config) => !config || !CAPABILITY_RULES['file_share.publish'].deniedBy(config)
+    canPublish: accesses.every(
+      ({ config }) => !config || !CAPABILITY_RULES['file_share.publish'].deniedBy(config)
     ),
     allowedAuthTypes: modes.filter((mode) =>
-      configs.every(
-        (config) => !config || !CAPABILITY_RULES['file_share.auth_mode'].deniedBy(config, mode)
+      accesses.every(
+        ({ config }) => !config || !CAPABILITY_RULES['file_share.auth_mode'].deniedBy(config, mode)
       )
     ),
   }
@@ -91,7 +98,7 @@ export const getProjectFileShare = defineAuthorizedProjectFileUseCase<
   }) {
     return {
       share: await getOwnedFileShare(tx, context.owner, input.fileId),
-      policy: await resolveProjectFileSharePolicy(principal, context, tx),
+      policy: projectSharePolicy(await resolveShareAccess(principal, context, tx)),
       capabilities: { canRead: true, canWrite: context.canWrite },
     }
   },
@@ -118,12 +125,16 @@ export const updateProjectFileShare = defineAuthorizedProjectFileUseCase<
     const existing = await getOwnedFileShare(tx, context.owner, input.fileId)
     const effectiveAuthType = input.authType ?? existing?.authType ?? 'public'
     if (input.isActive) {
-      const policy = await resolveProjectFileSharePolicy(principal, context, tx)
+      const accesses = await resolveShareAccess(principal, context, tx)
       // permission-group-enforced: file_share.publish — the read projection and write gate share every applicable environment policy.
-      if (!policy.canPublish) refuseCapability('file_share.publish')
+      for (const access of accesses) requireCapabilityAllowed('file_share.publish', access)
       // permission-group-enforced: file_share.auth_mode — only the intersection of applicable modes may be published.
-      if (!policy.allowedAuthTypes.includes(effectiveAuthType))
-        refuseCapability('file_share.auth_mode')
+      for (const access of accesses) {
+        const refused = isRefused(access, 'file_share.auth_mode', (config) =>
+          CAPABILITY_RULES['file_share.auth_mode'].deniedBy(config, effectiveAuthType)
+        )
+        if (refused) refuseCapability('file_share.auth_mode')
+      }
     }
 
     try {

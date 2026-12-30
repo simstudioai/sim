@@ -20,7 +20,7 @@ import {
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
+import { loadGroupAndGrants } from '@/lib/permission-groups/resolve.server'
 
 /**
  * The requester's effective member credit cap, by {@link getOrgMemberUsageLimit}'s rules; null
@@ -59,8 +59,12 @@ export async function loadAccessRequestPolicy(
     entitled ? loadGroupAndGrants(userId, organizationId, context.workspaceId, executor) : null,
     isHosted ? loadMemberLimit(executor, organizationId, userId) : null,
   ])
-  const [group, grantItems] = governing ?? [null, []]
-  return { entitled, group, grantItems, limit }
+  return {
+    entitled,
+    group: governing?.group ?? null,
+    grantItems: governing?.grantItems ?? [],
+    limit,
+  }
 }
 
 /**

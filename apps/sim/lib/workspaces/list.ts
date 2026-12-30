@@ -4,6 +4,7 @@ import type { PermissionType } from '@sim/platform-authz/workspace'
 import { and, eq } from 'drizzle-orm'
 import type { WorkspaceSummary } from '@/lib/api/contracts/workspaces'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   evaluateWorkspaceInvitePolicy,
   getInvitePlanCategories,
@@ -120,7 +121,9 @@ export async function listWorkspacesForViewer(params: {
 
   /** Workspace pins ride along here; see `pinnedResourceTypeSchema` for why. */
   const [creationPolicy, workspaces, userSettings, workspacePins, recentIds] = await Promise.all([
-    getWorkspaceCreationPolicy({ userId, activeOrganizationId }),
+    withoutExemptionListener(() =>
+      getWorkspaceCreationPolicy({ userId, grants: true, activeOrganizationId })
+    ),
     listAccessibleWorkspaceRowsForUser(userId, scope, undefined, {
       omitDerivedMemberWorkspaces: true,
     }).then((rows) => buildWorkspacesWithInviteFlags(rows, userId)),

@@ -4,6 +4,7 @@ import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
   authorizeOrganizationAuthority,
@@ -15,6 +16,7 @@ import type { OrganizationOperation } from '@/lib/core/application/organization-
 import { recordOperationRefusal, type RefusalTarget } from '@/lib/core/application/refusal-audit'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 
 export interface OrganizationUseCaseContext<
   I,
@@ -78,43 +80,48 @@ export function defineAuthorizedOrganizationUseCase<
   return {
     operation: definition.operation,
     async authorize(args) {
-      await authorizePhase(args)
+      await withoutExemptionListener(() => authorizePhase(args))
     },
     async execute(args) {
-      const recordRefusal = (error: unknown, target?: RefusalTarget) =>
-        recordOperationRefusal({
-          error,
-          principal: args.principal,
-          operation: definition.operation,
-          target,
-        })
-      const executionContext = await authorizePhase(args, recordRefusal)
-      const { organizationId } = executionContext.context
-      try {
-        return await runWithOutboundOrganization(organizationId, async () => {
-          const result = await definition.execute(executionContext)
-          const resultContext = { ...executionContext, result }
-          const audit = definition.projectAudit?.(resultContext)
-          if (audit !== undefined) {
-            recordProjectedUseCaseAuditEntries(
-              definition.operation,
-              null,
-              args.principal,
-              args.request,
-              Array.isArray(audit) ? audit : [audit],
-              organizationId
-            )
+      return withExemptionAudit(
+        { principal: args.principal, operation: definition.operation },
+        async () => {
+          const recordRefusal = (error: unknown, target?: RefusalTarget) =>
+            recordOperationRefusal({
+              error,
+              principal: args.principal,
+              operation: definition.operation,
+              target,
+            })
+          const executionContext = await authorizePhase(args, recordRefusal)
+          const { organizationId } = executionContext.context
+          try {
+            return await runWithOutboundOrganization(organizationId, async () => {
+              const result = await definition.execute(executionContext)
+              const resultContext = { ...executionContext, result }
+              const audit = definition.projectAudit?.(resultContext)
+              if (audit !== undefined) {
+                recordProjectedUseCaseAuditEntries(
+                  definition.operation,
+                  null,
+                  args.principal,
+                  args.request,
+                  Array.isArray(audit) ? audit : [audit],
+                  organizationId
+                )
+              }
+              await definition.afterSuccess?.(resultContext)
+              return result
+            })
+          } catch (error) {
+            /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
+            if (error instanceof ForbiddenOperationError) {
+              recordRefusal(error, { workspaceId: null, organizationId })
+            }
+            throw error
           }
-          await definition.afterSuccess?.(resultContext)
-          return result
-        })
-      } catch (error) {
-        /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
-        if (error instanceof ForbiddenOperationError) {
-          recordRefusal(error, { workspaceId: null, organizationId })
         }
-        throw error
-      }
+      )
     },
   }
 }

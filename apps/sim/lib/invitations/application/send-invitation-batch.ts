@@ -32,6 +32,7 @@ import {
   authorizeOrganizationAttempt,
   withRefusalAudit,
 } from '@/lib/core/application/attempt-authorization'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
@@ -162,7 +163,18 @@ export const sendInvitationBatch: OperationUseCase<
   },
 }
 
-async function executeInvitationBatch(
+function executeInvitationBatch(
+  principal: Principal,
+  input: SendInvitationBatchInput,
+  operation: ApplicationOperation,
+  request?: OrchestrationRequestContext
+): Promise<SendInvitationBatchResult> {
+  return withExemptionAudit({ principal, operation }, () =>
+    inviteBatch(principal, input, operation, request)
+  )
+}
+
+async function inviteBatch(
   principal: Principal,
   input: SendInvitationBatchInput,
   operation: ApplicationOperation,

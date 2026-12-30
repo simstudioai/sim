@@ -363,6 +363,11 @@ export function ItemHolders({
                 </TableBody>
               </Table>
             )}
+            {data.groups.length > 0 && (
+              <p className='mt-3 text-small text-[var(--text-muted)]'>
+                Groups don't restrict organization owners and admins.
+              </p>
+            )}
           </SettingsSection>
           <SettingsSection label={`Grants (${data.grants.length})`}>
             <div className='flex flex-col gap-3'>

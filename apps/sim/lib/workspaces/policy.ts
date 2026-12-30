@@ -278,12 +278,15 @@ export async function lockWorkspaceCreationContext(
   tx: DbTransaction,
   {
     userId,
+    grants,
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
     grant,
   }: {
     userId: string
+    /** Whether `userId` is the person acting, so their access grants and admin exemption count. */
+    grants: boolean
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
@@ -359,7 +362,7 @@ export async function lockWorkspaceCreationContext(
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
-        userId,
+        grants ? userId : null,
         'workspace.create',
         tx
       )
@@ -373,6 +376,8 @@ export async function lockWorkspaceCreationContext(
 
 interface GetWorkspaceCreationPolicyParams {
   userId: string
+  /** Whether `userId` is the person acting, so their access grants and admin exemption count. */
+  grants: boolean
   activeOrganizationId?: string | null
   /**
    * When true, `activeOrganizationId` is authoritative: it is used exactly as given
@@ -587,6 +592,7 @@ export async function getInvitePlanCategories(input: {
 
 export async function getWorkspaceCreationPolicy({
   userId,
+  grants,
   activeOrganizationId,
   pinOrganization = false,
 }: GetWorkspaceCreationPolicyParams): Promise<WorkspaceCreationPolicy> {
@@ -641,7 +647,7 @@ export async function getWorkspaceCreationPolicy({
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
-        userId,
+        grants ? userId : null,
         'workspace.create',
         db
       )

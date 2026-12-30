@@ -15,7 +15,7 @@ Organization roles, workspace roles, and credential grants control different kin
 
 An organization **Owner** or **Admin** automatically has **Admin** access to every workspace in that organization. A workspace **Admin** automatically administers its shared credentials: OAuth connections, service accounts, and workspace secrets.
 
-Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. Inheritance adds a role but does not bypass a permission-group restriction on an action.
+Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. [Permission groups](/platform/enterprise/access-control) can still restrict what a workspace **Admin** does, but not what an organization **Owner** or **Admin** does.
 
 Personal secrets belong to their owner. Workspace and organization Admin roles do not grant access to them. The Secrets editor can't share a personal secret; see [Secrets](/platform/credentials#scope-and-access).
 

@@ -5,7 +5,7 @@ description: Limit models, blocks, tools, and platform actions for people in you
 
 import { Callout } from '@/components/ui/callout'
 
-Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people.
+Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people. Organization owners and **Admins** are exempt; see [Owners and Admins](#owners-and-admins).
 
 Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
@@ -34,7 +34,7 @@ Restricting a parent, such as a provider or an integration, restricts everything
 
 Groups govern workspaces, not people. Each workspace has one governing group:
 
-1. The group that lists the workspace. It governs everyone there, including organization owners, Admins, and external members.
+1. The group that lists the workspace. It governs everyone there, including external members, except organization owners and **Admins**.
 2. Otherwise, the organization's default group.
 3. Otherwise, no restrictions.
 
@@ -84,7 +84,7 @@ Restricted features are hidden from members and refused by the server, except wh
 | Logs | Trace Spans | Logs, run results, and API responses leave out run inputs, outputs, and trace spans. |
 | Logs | Log Export | Members can't download execution logs. |
 | Logs | Execution Cost | Logs and exports leave out cost and token usage. [Data drains](/platform/enterprise/data-drains) still include it. |
-| Collaboration | Invitations | Members can't invite people. With **Invites need approval** on, workspace Admins can instead ask an organization owner or Admin to add organization members. Owners and **Admins** still invite directly. |
+| Collaboration | Invitations | Members can't invite people. With **Invites need approval** on, workspace Admins can instead ask an organization owner or Admin to add organization members. Owners and **Admins** always invite directly. |
 | Collaboration | Workspace Creation | Members can't create workspaces. |
 | Collaboration | Member Directory | Members can't see the organization's member list. People still see others in workspaces they share, and owners and **Admins** see everyone. |
 | Credentials & Access | Integrations | Members can't view, add, or remove integration connections. |
@@ -117,9 +117,9 @@ Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pic
 
 #### Search API
 
-**Search API** gives access rather than restricting it. It lets people use organization Search and the Assistant with their own API keys, through the [Search API](/search/api) and [Search MCP](/search/mcp), even where **API Keys** and **Personal API Keys** are restricted. It is off by default, including for owners and **Admins**.
+**Search API** gives access rather than restricting it. It lets people use organization Search and the Assistant with their own API keys, through the [Search API](/search/api) and [Search MCP](/search/mcp), even where **API Keys** and **Personal API Keys** are restricted. It is off by default for everyone except organization owners and **Admins**.
 
-Turn it on in the default group for everyone, or give it to specific people with a [grant](#grants) that applies everywhere. The default group must still allow **Knowledge Base** for Search and **Chat** for the Assistant.
+Turn it on in the default group for all members, or give it to specific people with a [grant](#grants) that applies everywhere. The default group must still allow **Knowledge Base** for Search and **Chat** for the Assistant.
 
 #### Organization-level permissions
 
@@ -132,6 +132,15 @@ To let only a few people create personal API keys, restrict **API Keys** in the 
 A workspace's group applies to everything done there: in the app, through personal, workspace, and organization API keys, and through OAuth apps. Workspace and organization API keys never carry a person's grants. Workflow restrictions are checked when the workflow runs, whether from the editor, API, schedule, or webhook.
 
 Chat leaves restricted blocks out of what it builds. A step that uses a restricted tool still fails when it runs. If an existing workflow fails after a change, remove the restricted item or change the group.
+
+### Owners and Admins
+
+No permission group restricts an organization owner or **Admin** in their own organization. They can use every model, block, tool, and platform feature, including **Search API**, in the app, in Chat and Chat tasks they scheduled, through their own API keys and OAuth apps, and in workflows they run themselves.
+
+- Only the organization role counts. A workspace **Admin** who is an organization **Member** or an external member follows the workspace's group.
+- Workflow runs started by a schedule, webhook, workspace API key, or public chat follow the group, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
+- When an owner or Admin runs a workflow, steps and agent tools the group blocks for members do run, whoever built it. Don't rely on a group as a workflow's only safeguard: add a condition or an approval step.
+- `ALLOWED_INTEGRATIONS` and other instance-wide settings still apply to them.
 
 ## Grants
 

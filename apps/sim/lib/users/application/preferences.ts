@@ -11,9 +11,11 @@ import {
   type UserProfileApiUser,
 } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
+import { auditedUseCase } from '@/lib/core/application/exemption-audit'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { invalidateSuperUserGate } from '@/lib/mothership/server/agent-url'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { userAccountOperations } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
@@ -45,7 +47,7 @@ export const updateCurrentUserPreferences: OperationUseCase<
   typeof userAccountOperations.updateSettings,
   UpdateAccountPreferencesInput,
   { success: true }
-> = {
+> = auditedUseCase({
   operation: userAccountOperations.updateSettings,
   async execute({ principal, input }) {
     const userId = await authorizeAccountPreferences(
@@ -56,7 +58,9 @@ export const updateCurrentUserPreferences: OperationUseCase<
     if (
       changes.telemetryEnabled === true &&
       // permission-group-enforced: telemetry.browser — a member cannot turn back on what their organization turned off
-      (await isCapabilityWithheldForUser(userId, 'telemetry.browser', { grants: true }))
+      (await isCapabilityWithheldForUser(userId, 'telemetry.browser', {
+        grants: principalHoldsGrants(principal, userId),
+      }))
     ) {
       refuseCapability('telemetry.browser')
     }
@@ -77,7 +81,7 @@ export const updateCurrentUserPreferences: OperationUseCase<
     if ('superUserModeEnabled' in changes) invalidateSuperUserGate(userId)
     return { success: true }
   },
-}
+})
 
 export const updateCurrentUserProfile: OperationUseCase<
   typeof userAccountOperations.updateProfile,
