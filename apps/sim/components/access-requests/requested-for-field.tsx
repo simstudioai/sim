@@ -1,7 +1,6 @@
 'use client'
 
-import { useId } from 'react'
-import { ChipModalField, cn } from '@sim/emcn'
+import { ChipModalField, ChipSwitch } from '@sim/emcn'
 import type { AccessRequestedFor } from '@/lib/access-requests/requested-for'
 import type { AccessRequestDiscoveryEntry } from '@/lib/api/contracts/access-requests'
 
@@ -33,62 +32,52 @@ export function RequestedForField({
   workspaceName,
   disabled,
 }: RequestedForFieldProps) {
-  const name = useId()
   if (choices.length < 2)
     return (
       <ChipModalField type='custom' title='For'>
-        <p className='text-sm break-words text-[var(--text-body)]'>
+        <p className='text-sm break-words text-[var(--text-primary)]'>
           {requestedForLabel(value, workspaceName)}
         </p>
       </ChipModalField>
     )
+  const selected = choices.find((choice) => choice.requestedFor === value)
   return (
-    <ChipModalField type='custom' title='Who needs this?'>
+    <ChipModalField
+      type='custom'
+      title='Who needs this'
+      hint={
+        selected?.requestedFor === 'workspace'
+          ? requestedForLabel('workspace', workspaceName)
+          : "For Chat and workflows you run yourself. Automated runs can't use it"
+      }
+    >
       {(aria) => (
-        <div
+        <ChipSwitch
           {...aria}
-          role='radiogroup'
-          aria-label='Who needs this?'
-          className='flex flex-col gap-2'
-        >
-          {choices.map((choice) => {
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          options={choices.map((choice) => {
             const available = choice.state === 'allowed'
-            const forWorkspace = choice.requestedFor === 'workspace'
-            return (
-              <label
-                key={choice.requestedFor}
-                className={cn(
-                  'flex flex-col gap-0.5 rounded-lg border border-[var(--border)] px-3 py-2 has-focus-visible:border-[var(--text-muted)]',
-                  available ? 'cursor-default' : 'cursor-pointer',
-                  value === choice.requestedFor && 'bg-[var(--surface-active)]'
-                )}
-              >
-                <input
-                  type='radio'
-                  className='sr-only'
-                  name={name}
-                  value={choice.requestedFor}
-                  checked={value === choice.requestedFor}
-                  onChange={() => onChange(choice.requestedFor)}
-                  disabled={disabled || available}
-                />
-                <span className='flex items-center justify-between gap-2 text-sm text-[var(--text-body)]'>
-                  {forWorkspace ? 'This workspace' : 'Just me, in all my workspaces'}
-                  {(available || choice.pendingRequestId) && (
-                    <span className='text-caption text-[var(--text-muted)]'>
-                      {available ? 'Already available' : 'Requested'}
-                    </span>
-                  )}
-                </span>
-                <span className='text-caption text-[var(--text-muted)]'>
-                  {forWorkspace
-                    ? `${requestedForLabel('workspace', workspaceName)}.`
-                    : 'For Chat and workflows you run yourself. Automated runs can’t use it.'}
-                </span>
-              </label>
-            )
+            const status = available
+              ? 'Already available'
+              : choice.pendingRequestId
+                ? 'Requested'
+                : null
+            return {
+              value: choice.requestedFor,
+              disabled: available,
+              label: (
+                <>
+                  {choice.requestedFor === 'workspace'
+                    ? 'This workspace'
+                    : 'Just me, in all my workspaces'}
+                  {status && <span className='text-[var(--text-muted)]'>{` · ${status}`}</span>}
+                </>
+              ),
+            }
           })}
-        </div>
+        />
       )}
     </ChipModalField>
   )
