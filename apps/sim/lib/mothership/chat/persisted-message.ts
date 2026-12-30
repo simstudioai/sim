@@ -188,7 +188,9 @@ export function stripToolResultOutput<T extends Pick<PersistedMessage, 'contentB
     const result = toolCall?.result
     if (!toolCall || !result || typeof result !== 'object' || !('output' in result)) return block
     const output = result.output
-    const citations = result.success ? compactRetrievalCitations(toolCall.name, output) : undefined
+    const citations = result.success
+      ? compactRetrievalCitations(toolCall.name, output, toolCall.params)
+      : undefined
     const taskId =
       result.success && toolCall.name === 'watch' && isPlainRecord(output)
         ? output.taskId

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
-import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
+import { normalizeMessage, stripToolResultOutput } from '@/lib/mothership/chat/persisted-message'
 import { compactRetrievalCitations } from '@/lib/mothership/chat/retrieval-citations'
 import { collectCitedMessageSources } from '@/app/workspace/[workspaceId]/home/components/message-content/message-sources'
 import { resolveMessageCitations } from '@/app/workspace/[workspaceId]/home/components/message-content/resolve-citations'
@@ -170,5 +170,97 @@ describe('evidence-linked citations', () => {
     expect(
       resolveMessageCitations(webBlocks('error', false, webOutput), '', true).blocks[1].content
     ).toBe('Install it ')
+  })
+
+  describe('the CLI search command', () => {
+    const service = { kind: 'service', name: 'search_workspace', input: { query: 'roadmap' } }
+    const searchParams = { args: ['search', 'query', 'roadmap'], request: { invocation: service } }
+    const cliBlocks = (params: Record<string, unknown>, stdout = output): ContentBlock[] => [
+      {
+        type: 'tool_call',
+        toolCall: {
+          id: 'cli',
+          name: 'cli_search_query',
+          status: 'success',
+          params,
+          result: {
+            success: true,
+            output: { exitCode: 0, stdout: JSON.stringify(stdout), stderr: '' },
+          },
+        },
+      },
+      { type: 'text', content: 'Answer <source>{"id":"document:a"}</source>' },
+    ]
+
+    it('cites the results Sim returned, live and once saved', () => {
+      expect(
+        resolveMessageCitations(cliBlocks(searchParams), '', true).blocks[1].content
+      ).toContain('https://docs.example.test/a')
+      const saved = stripToolResultOutput({
+        id: 'answer',
+        role: 'assistant' as const,
+        content: 'Answer <source>{"id":"document:a"}</source>',
+        timestamp: '2026-12-29T00:00:00.000Z',
+        contentBlocks: [
+          {
+            type: 'tool',
+            phase: 'call',
+            toolCall: {
+              id: 'read',
+              name: 'cli_search_read',
+              state: 'success',
+              params: {
+                args: ['search', 'read', 'doc-a'],
+                request: {
+                  invocation: {
+                    kind: 'service',
+                    name: 'read_document',
+                    input: { documentId: 'a' },
+                  },
+                },
+              },
+              result: {
+                success: true,
+                output: {
+                  exitCode: 0,
+                  stdout: JSON.stringify({ success: true, data: output.data.results[0] }),
+                  stderr: '',
+                },
+              },
+            },
+          },
+        ],
+      } as Parameters<typeof stripToolResultOutput>[0])
+      expect(JSON.stringify(saved)).not.toContain('stdout')
+      const displayed = toDisplayMessage(normalizeMessage(saved as Record<string, unknown>))
+      expect(collectCitedMessageSources(displayed.contentBlocks ?? [], displayed.content)).toEqual([
+        expect.objectContaining({ url: 'https://docs.example.test/a', title: 'Actual title' }),
+      ])
+    })
+
+    it.each([
+      [
+        'a pipe stage shaped its output',
+        { ...searchParams, args: ['search', 'query', 'x', '|', 'jq', '.'] },
+      ],
+      [
+        'it wrote a file',
+        {
+          ...searchParams,
+          request: { invocation: service, sink: { kind: 'file', path: 'out.json' } },
+        },
+      ],
+      [
+        'the worker supplied its stdout',
+        { ...searchParams, request: { invocation: { ...service, kind: 'stdout', stdout: '' } } },
+      ],
+      [
+        'Sim ran another service',
+        { ...searchParams, request: { invocation: { ...service, name: 'search_people' } } },
+      ],
+      ['its argv is missing', { request: searchParams.request }],
+    ])('cites nothing when %s', (_case, params) => {
+      expect(resolveMessageCitations(cliBlocks(params), '', true).blocks[1].content).toBe('Answer ')
+    })
   })
 })
