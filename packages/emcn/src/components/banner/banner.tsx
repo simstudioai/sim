@@ -41,7 +41,7 @@ export function Banner({
   return (
     <div className={cn(bannerVariants({ variant }), className)} {...props}>
       {children ?? (
-        <div className='mx-auto flex max-w-[1400px] items-center justify-between gap-3'>
+        <div className='mx-auto flex max-w-350 items-center justify-between gap-3'>
           <p
             className={cn(
               'text-sm',

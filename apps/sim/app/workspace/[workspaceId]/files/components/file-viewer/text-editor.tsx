@@ -407,7 +407,7 @@ export const TextEditor = memo(function TextEditor({
               <div className='relative shrink-0'>
                 <div className='h-full w-px bg-[var(--border)]' />
                 <PanelResizer
-                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px]'
+                  className='absolute top-0 -left-0.75 z-10 h-full w-1.5'
                   onMouseDown={() => setIsResizing(true)}
                   onStep={handleSplitStep}
                   aria-label='Resize split'
@@ -418,7 +418,7 @@ export const TextEditor = memo(function TextEditor({
                   aria-valuetext={`${Math.round(splitPct)}% source, ${Math.round(100 - splitPct)}% preview`}
                 />
                 {isResizing && (
-                  <div className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[0.5px] bg-[var(--selection)]' />
+                  <div className='pointer-events-none absolute top-0 z-20 h-full w-0.5 -translate-x-[0.5px] bg-[var(--selection)]' />
                 )}
               </div>
             )}

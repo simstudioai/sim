@@ -45,7 +45,7 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
               <Chip
                 rightIcon={ChevronDown}
                 aria-label={label}
-                className='w-[76px] max-sm:h-10'
+                className='w-19 max-sm:h-10'
                 onPointerDown={(event) => event.currentTarget.focus()}
               >
                 {value}

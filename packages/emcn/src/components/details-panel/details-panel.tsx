@@ -60,7 +60,7 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
       <>
         {open && (
           <PanelResizer
-            className='absolute top-0 right-[calc(var(--details-panel-width)_-_4px)] bottom-0 z-[var(--z-dropdown)] hidden w-[8px] md:block'
+            className='absolute top-0 right-[calc(var(--details-panel-width)_-_4px)] bottom-0 z-[var(--z-dropdown)] hidden w-2 md:block'
             style={widthStyle}
             aria-label={resize.label}
             value={resize.value}

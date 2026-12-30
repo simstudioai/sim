@@ -25,7 +25,7 @@ function FieldDivider({ className, subblockMarker = false, ...props }: FieldDivi
   return (
     <div
       aria-hidden='true'
-      className={cn('shrink-0 pt-4 pb-[13px]', subblockMarker && 'subblock-divider', className)}
+      className={cn('shrink-0 pt-4 pb-3.25', subblockMarker && 'subblock-divider', className)}
       {...props}
     />
   )

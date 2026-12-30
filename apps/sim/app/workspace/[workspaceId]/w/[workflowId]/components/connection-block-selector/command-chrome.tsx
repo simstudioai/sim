@@ -31,7 +31,7 @@ export const CommandSearch = forwardRef<HTMLInputElement, CommandSearchProps>(
     return (
       <div
         className={cn(
-          'nodrag nopan absolute inset-x-[3px] top-[3px] z-20 flex h-12 cursor-text items-center gap-2 rounded-t-card px-2.5 pb-2',
+          'nodrag nopan absolute inset-x-0.75 top-0.75 z-20 flex h-12 cursor-text items-center gap-2 rounded-t-card px-2.5 pb-2',
           SEARCH_FOG_CLASSNAME
         )}
       >

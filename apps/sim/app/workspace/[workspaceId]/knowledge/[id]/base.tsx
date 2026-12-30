@@ -234,7 +234,7 @@ function DocumentTagsCell({ tags }: { tags: TagValue[] }) {
       >
         {tags.map((tag) => tag.value).join(', ')}
       </span>
-      <FloatingTooltip state={state} className='max-w-[240px]'>
+      <FloatingTooltip state={state} className='max-w-60'>
         <div className='flex flex-col gap-0.5'>
           {tags.map((tag) => (
             <div key={tag.slot} className='truncate text-caption'>
@@ -1107,7 +1107,7 @@ export function KnowledgeBase({
             <Chip
               key={connector.id}
               onClick={() => setShowConnectorsModal(true)}
-              className='max-w-[180px]'
+              className='max-w-45'
               leftAdornment={
                 <span className='relative flex size-3.5 shrink-0 items-center justify-center'>
                   {syncInFlight ? (
@@ -1793,8 +1793,8 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
                     placeholder='Tag'
                     align='start'
                     matchTriggerWidth={false}
-                    contentClassName='max-h-[240px] overflow-y-auto'
-                    className='max-w-[150px]'
+                    contentClassName='max-h-60 overflow-y-auto'
+                    className='max-w-37.5'
                   />
                   {entry.tagSlot && (
                     <ChipDropdown

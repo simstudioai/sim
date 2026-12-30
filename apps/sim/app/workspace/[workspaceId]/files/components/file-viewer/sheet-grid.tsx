@@ -9,10 +9,10 @@ import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/co
 const GRID_LINE = 'border-[var(--border)] border-r border-b'
 const GUTTER =
   'select-none bg-[var(--surface-4)] px-2 text-center align-middle text-[var(--text-muted)] text-caption'
-const CELL = cn(GRID_LINE, 'h-[28px] px-2 py-1 align-top')
+const CELL = cn(GRID_LINE, 'h-7 px-2 py-1 align-top')
 const NUMERIC_CELL = cn(CELL, 'text-right')
 const CELL_TEXT = 'inline-block whitespace-pre-wrap [overflow-wrap:anywhere]'
-const SINGLE_CELL_TEXT = cn(CELL_TEXT, 'max-w-[480px]')
+const SINGLE_CELL_TEXT = cn(CELL_TEXT, 'max-w-120')
 const MERGED_CELL_TEXT = cn(CELL_TEXT, 'w-0 min-w-full')
 
 interface SheetGridProps {
@@ -40,12 +40,12 @@ const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGrid
     <table className='w-max border-separate border-spacing-0 text-control text-[var(--text-primary)]'>
       <thead>
         <tr>
-          <td className={cn(GRID_LINE, GUTTER, 'sticky top-0 left-0 z-20 h-[24px] min-w-[44px]')} />
+          <td className={cn(GRID_LINE, GUTTER, 'sticky top-0 left-0 z-20 h-6 min-w-11')} />
           {columns.map((label) => (
             <th
               key={label}
               scope='col'
-              className={cn(GRID_LINE, GUTTER, 'sticky top-0 z-10 h-[24px] min-w-[80px]')}
+              className={cn(GRID_LINE, GUTTER, 'sticky top-0 z-10 h-6 min-w-20')}
             >
               {label}
             </th>
@@ -55,7 +55,7 @@ const SheetGrid = memo(function SheetGrid({ data: { columns, rows } }: SheetGrid
       <tbody>
         {rows.map((row) => (
           <tr key={row.number}>
-            <th scope='row' className={cn(GRID_LINE, GUTTER, 'sticky left-0 z-10 h-[28px]')}>
+            <th scope='row' className={cn(GRID_LINE, GUTTER, 'sticky left-0 z-10 h-7')}>
               {row.number}
             </th>
             {row.cells.map((cell) => (

@@ -218,7 +218,7 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
     <div
       ref={scrollRef}
       className={cn(
-        '-mt-0.5 mb-1.5 py-1.5 max-md:pointer-coarse:box-content max-md:pointer-coarse:max-h-[102px] max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
+        '-mt-0.5 mb-1.5 py-1.5 max-md:pointer-coarse:box-content max-md:pointer-coarse:max-h-25.5 max-md:pointer-coarse:overflow-y-auto max-md:pointer-coarse:overscroll-contain',
         (edges.top || edges.bottom) && scrollFadeClass
       )}
       {...scrollFadeAttributes(edges)}

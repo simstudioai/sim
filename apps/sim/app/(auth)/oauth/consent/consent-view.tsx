@@ -151,7 +151,7 @@ export function OAuthConsentView({
                 >
                   <AuthIcon
                     name='check'
-                    className='au:mt-[3px] au:size-4 au:shrink-0 au:text-[var(--auth-secondary)]'
+                    className='au:mt-0.75 au:size-4 au:shrink-0 au:text-[var(--auth-secondary)]'
                   />
                   <span>{OAUTH_SCOPE_DESCRIPTIONS[item]}</span>
                 </li>

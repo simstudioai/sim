@@ -888,7 +888,7 @@ const Combobox = memo(
                     {(overlayContent || SelectedIcon) && (
                       <div
                         className={cn(
-                          'pointer-events-none absolute top-0 right-[42px] bottom-0 left-0 flex items-center bg-transparent px-2 py-1.5 font-sans text-sm max-md:pointer-coarse:text-md',
+                          'pointer-events-none absolute top-0 right-10.5 bottom-0 left-0 flex items-center bg-transparent px-2 py-1.5 font-sans text-sm max-md:pointer-coarse:text-md',
                           disabled && 'opacity-40'
                         )}
                       >
@@ -915,7 +915,7 @@ const Combobox = memo(
                     <button
                       type='button'
                       aria-label={open ? 'Close options' : 'Open options'}
-                      className='absolute top-1/2 right-[4px] z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0'
+                      className='absolute top-1/2 right-1 z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0'
                       onMouseDown={handleChevronClick}
                     >
                       <ChevronDown
@@ -967,7 +967,7 @@ const Combobox = memo(
                       )}
                     />
                     {overlayContent && (
-                      <div className='pointer-events-none absolute inset-y-0 right-[24px] left-0 flex items-center px-2'>
+                      <div className='pointer-events-none absolute inset-y-0 right-6 left-0 flex items-center px-2'>
                         <OverflowText label={visualLabel} className='w-full' tooltipEnabled={false}>
                           {overlayContent}
                         </OverflowText>

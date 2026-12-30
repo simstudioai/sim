@@ -40,7 +40,7 @@ export function PdfPasswordForm({ isIncorrect, onSubmit }: PdfPasswordFormProps)
   }
 
   return (
-    <form onSubmit={handleSubmit} className='flex w-[280px] max-w-full flex-col gap-3'>
+    <form onSubmit={handleSubmit} className='flex w-70 max-w-full flex-col gap-3'>
       <label htmlFor={inputId} className='text-sm text-[var(--text-primary)]'>
         This PDF is password-protected
       </label>

@@ -302,7 +302,7 @@ const DropdownMenuContent = React.forwardRef<
         className={cn(
           POPOVER_ANIMATION_CLASSES,
           CONTENT_BASE_CLASSES,
-          width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
+          width === 'menu' ? MENU_STYLES.width : 'max-w-55',
           className
         )}
         onPointerDown={(event) => {
@@ -420,11 +420,11 @@ const DropdownMenuItem = React.forwardRef<
               dropdownMenuRowClass,
               stateClasses,
               actionIndicator || actionOpen
-                ? 'pr-[28px]'
-                : '[@media(hover:hover)]:group-focus-within/dropdownitem:pr-[28px] [@media(hover:hover)]:group-hover/dropdownitem:pr-[28px]',
+                ? 'pr-7'
+                : '[@media(hover:hover)]:group-focus-within/dropdownitem:pr-7 [@media(hover:hover)]:group-hover/dropdownitem:pr-7',
               actionIndicator
-                ? '[@media(any-pointer:coarse)]:pr-[52px] [@media(hover:none)]:pr-[52px]'
-                : '[@media(any-pointer:coarse)]:pr-[28px] [@media(hover:none)]:pr-[28px]',
+                ? '[@media(any-pointer:coarse)]:pr-13 [@media(hover:none)]:pr-13'
+                : '[@media(any-pointer:coarse)]:pr-7 [@media(hover:none)]:pr-7',
               className
             )}
             asChild={asChild}
@@ -524,7 +524,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   >
     <span className='absolute left-2 flex size-4 items-center justify-center'>
       <DropdownMenuPrimitive.ItemIndicator>
-        <Circle className='size-[6px] fill-current' />
+        <Circle className='size-1.5 fill-current' />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {withOverflowLabel(children)}

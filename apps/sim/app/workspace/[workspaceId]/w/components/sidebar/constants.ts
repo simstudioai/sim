@@ -39,7 +39,7 @@ export const SIDEBAR_EDGE_PAD_BELOW_CLASS = 'pt-2.5'
  * width commensurate (rail = chip + 2 × gutter) if either ever changes.
  * The width applies in one frame, in step with the rail itself.
  */
-export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-[32px]'
+export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-8'
 
 /** Disables sidebar motion, including flyouts that portal outside the sidebar shell. */
 export const SIDEBAR_NO_MOTION_CLASS =

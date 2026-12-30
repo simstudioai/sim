@@ -52,7 +52,7 @@ const InfoCardList = React.forwardRef<HTMLUListElement, InfoCardListProps>(
   ({ className, ...props }, ref) => (
     <ul
       ref={ref}
-      className={cn('flex max-h-[200px] flex-col gap-2 overflow-y-auto p-2', className)}
+      className={cn('flex max-h-50 flex-col gap-2 overflow-y-auto p-2', className)}
       {...props}
     />
   )
@@ -76,7 +76,7 @@ interface InfoCardItemProps extends React.LiHTMLAttributes<HTMLLIElement> {
 const InfoCardItem = React.forwardRef<HTMLLIElement, InfoCardItemProps>(
   ({ className, children, icon: Icon = Check, ...props }, ref) => (
     <li ref={ref} className={cn('flex items-center gap-2', className)} {...props}>
-      {Icon ? <Icon className='size-[12px] shrink-0 text-[var(--text-icon)]' /> : null}
+      {Icon ? <Icon className='size-3 shrink-0 text-[var(--text-icon)]' /> : null}
       <span className='text-sm text-[var(--text-body)]'>{children}</span>
     </li>
   )

@@ -67,10 +67,9 @@ interface SubBlockValueEntry {
  * Extracted to avoid recreating style objects on each render.
  */
 const HANDLE_STYLES = {
-  horizontal: 'border-none! bg-[var(--surface-7)]! h-5! w-[7px]! rounded-xs!',
-  right:
-    'z-10! border-none! bg-[var(--workflow-edge)]! h-5! w-[7px]! rounded-r-xs! rounded-l-none!',
-  error: 'z-10! border-none! bg-[var(--text-error)]! h-[7px]! w-6! rounded-b-xs! rounded-t-none!',
+  horizontal: 'border-none! bg-[var(--surface-7)]! h-5! w-1.75! rounded-xs!',
+  right: 'z-10! border-none! bg-[var(--workflow-edge)]! h-5! w-1.75! rounded-r-xs! rounded-l-none!',
+  error: 'z-10! border-none! bg-[var(--text-error)]! h-1.75! w-6! rounded-b-xs! rounded-t-none!',
 } as const
 
 /** Centres a side handle vertically, replacing React Flow's own two-axis translate. */
@@ -445,7 +444,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
     <div
       style={{ '--preview-border-width': `${PREVIEW_CARD_BORDER_WIDTH}px` } as CSSProperties}
       className={cn(
-        'relative w-[250px] rounded-2xl border-[length:var(--preview-border-width)] border-[var(--border)] bg-[var(--surface-2)] select-none',
+        'relative w-62.5 rounded-2xl border-[length:var(--preview-border-width)] border-[var(--border)] bg-[var(--surface-2)] select-none',
         /* Ghost: the same card, just faded, so the eye reads "used to be here" not "broken". */
         isRemoved &&
           'border-[var(--border)] bg-[var(--surface-1)] [&>[data-ghost-content]]:opacity-45'
@@ -478,7 +477,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
       )}
 
       {/* Header - matches WorkflowBlock structure */}
-      <div data-ghost-content='' className='flex h-[40px] items-center justify-between px-2'>
+      <div data-ghost-content='' className='flex h-10 items-center justify-between px-2'>
         <div className='relative z-10 flex min-w-0 flex-1 items-center'>
           <OverflowText
             label={humanizeBlockName(canvasPresentation.title)}

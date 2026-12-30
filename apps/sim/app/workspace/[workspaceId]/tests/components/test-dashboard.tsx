@@ -156,7 +156,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
             <TableBody>
               {cases.map((testCase) => (
                 <TableRow key={testCase.key}>
-                  <TableCell className='max-w-[420px] align-top'>
+                  <TableCell className='max-w-105 align-top'>
                     <span className='break-words whitespace-pre-wrap'>{testCase.name}</span>
                     {testCase.state === 'fail' && testCase.result && (
                       <p className='mt-1 text-caption break-words whitespace-pre-wrap text-[var(--text-error)]'>

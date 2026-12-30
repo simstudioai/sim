@@ -429,7 +429,7 @@ export function ImportCsvDialog({
                 </div>
               )}
               <div className='overflow-hidden rounded-lg border border-[var(--border)]'>
-                <div className='max-h-[320px] overflow-auto'>
+                <div className='max-h-80 overflow-auto'>
                   <Table>
                     <TableHeader>
                       <TableRow>

@@ -31,7 +31,7 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
       <div className='au:flex au:justify-center'>
         <TwoFactorQrCode
           uri={enrollment.totpURI}
-          className='au:size-[176px] au:rounded-lg au:border au:border-[var(--auth-border)]'
+          className='au:size-44 au:rounded-lg au:border au:border-[var(--auth-border)]'
         />
       </div>
 

@@ -500,7 +500,7 @@ export function WorkflowGroupMetaCell({
       onDragLeave={isDraggable ? handleDragLeave : undefined}
       onDrop={isDraggable ? handleDrop : undefined}
       className={cn(
-        'group relative cursor-pointer border-r border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px] text-left align-middle before:pointer-events-none before:absolute before:top-0 before:bottom-0 before:left-[-1px] before:w-px before:bg-[var(--border)] before:content-[""]',
+        'group relative cursor-pointer border-r border-b border-[var(--border)] bg-[var(--bg)] px-2 py-1.25 text-left align-middle before:pointer-events-none before:absolute before:top-0 before:bottom-0 before:left-[-1px] before:w-px before:bg-[var(--border)] before:content-[""]',
         stickyLeft !== undefined && 'z-11',
         isLastPinned && '[box-shadow:2px_0_0_0_var(--border)]'
       )}
@@ -514,7 +514,7 @@ export function WorkflowGroupMetaCell({
           aria-hidden='true'
         />
       )}
-      <div className='flex h-[18px] min-w-0 items-center gap-1.5'>
+      <div className='flex h-4.5 min-w-0 items-center gap-1.5'>
         {isEnrichment && EnrichmentIcon ? (
           <EnrichmentIcon className='size-3.5 shrink-0 text-[var(--text-icon)]' />
         ) : (

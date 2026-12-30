@@ -76,10 +76,7 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
   return (
     <div className='min-h-0 flex-1 overflow-auto p-6'>
       <div
-        className={cn(
-          'mx-auto w-full max-w-[1024px]',
-          barHeight === null && 'aspect-[16/10] min-h-[280px]'
-        )}
+        className={cn('mx-auto w-full max-w-256', barHeight === null && 'aspect-[16/10] min-h-70')}
         style={barHeight === null ? undefined : { height: barHeight + chromeHeight }}
       >
         <EChartsView

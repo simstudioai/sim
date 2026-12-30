@@ -12,9 +12,9 @@ const WORD_DIFF_MAX_CHARS = 1000
 const INLINE_MARKDOWN = /(\*\*[^*]+\*\*|`[^`]+`)/
 
 const ADD_ROW =
-  'relative bg-[color-mix(in_srgb,var(--badge-success-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-[var(--badge-success-text)]'
+  'relative bg-[color-mix(in_srgb,var(--badge-success-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[var(--badge-success-text)]'
 const DEL_ROW =
-  'relative bg-[color-mix(in_srgb,var(--badge-error-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-[var(--badge-error-text)]'
+  'relative bg-[color-mix(in_srgb,var(--badge-error-bg)_18%,transparent)] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[var(--badge-error-text)]'
 const ADD_WORD = 'rounded-sm bg-[color-mix(in_srgb,var(--badge-success-bg)_70%,transparent)]'
 const DEL_WORD = 'rounded-sm bg-[color-mix(in_srgb,var(--badge-error-bg)_70%,transparent)]'
 const MARKER = 'select-none py-0.5 text-center text-caption'

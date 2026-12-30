@@ -97,7 +97,7 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
 
   return (
     <div className='w-full overflow-x-auto rounded-card border border-[var(--border)]'>
-      <div className='grid min-w-[640px] grid-cols-[1fr_repeat(4,minmax(0,1fr))]'>
+      <div className='grid min-w-160 grid-cols-[1fr_repeat(4,minmax(0,1fr))]'>
         <div className='flex h-full border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-4'>
           <span className='text-sm text-[var(--text-primary)]'>Compare plans</span>
         </div>
