@@ -23,7 +23,7 @@ import { useOrganizationSearchRequests } from '@/hooks/queries/organization-usag
 const GROUPINGS: { value: SearchRequestGrouping; label: string }[] = [
   { value: 'member', label: 'Members' },
   { value: 'type', label: 'Request types' },
-  { value: 'surface', label: 'Where it was used' },
+  { value: 'surface', label: 'Channels' },
   { value: 'outcome', label: 'Outcomes' },
 ]
 

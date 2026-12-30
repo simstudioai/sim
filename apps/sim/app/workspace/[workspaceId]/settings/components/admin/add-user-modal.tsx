@@ -156,9 +156,7 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           }}
           options={PASSWORD_MODE_OPTIONS}
           align='start'
-          hint={
-            setsPassword ? undefined : 'They pick their own password from the emailed reset link'
-          }
+          hint={setsPassword ? undefined : 'They set a password from the emailed reset link'}
           disabled={isSubmissionPending}
           required
         />

@@ -167,8 +167,7 @@ export function TransferOwnershipDialog({
         )}
         {isLoadingMembers || !everyoneData ? null : !hasCandidates ? (
           <ChipModalDescription>
-            You're the only member of this organization; invite someone before transferring
-            ownership
+            You're the only member. Invite someone before transferring ownership
           </ChipModalDescription>
         ) : (
           <div className='space-y-3'>

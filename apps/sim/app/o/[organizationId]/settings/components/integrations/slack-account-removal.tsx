@@ -23,7 +23,7 @@ export function OrganizationSlackAccountRemoval({
         if (!open) onClose()
       }}
       title='Remove Slack app setup'
-      text="This disconnects your organization's Slack accounts and clears their saved app configuration. Remove any connections using these accounts first"
+      text="Your organization's Slack accounts are disconnected and their app configuration is cleared. Remove connections that use them first"
       confirm={{
         label: 'Remove',
         pendingLabel: 'Removing…',

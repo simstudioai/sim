@@ -64,7 +64,7 @@ const DATA_ROWS: DataRow[] = [
   {
     kind: 'cache',
     label: 'Cached images and files',
-    description: 'Free up space; sites load slower at first',
+    description: 'Frees up space. Sites load slower at first',
     action: 'Delete cached images and files',
     consequence: 'frees up space and makes sites load more slowly the first time',
   },
@@ -181,7 +181,7 @@ export function Browser() {
             <SettingsRow
               htmlFor='browser-search-suggestions'
               label='Search suggestions'
-              description='Send address-bar typing to Google for live completions'
+              description='Sends what you type in the address bar to Google'
             >
               <Switch
                 id='browser-search-suggestions'

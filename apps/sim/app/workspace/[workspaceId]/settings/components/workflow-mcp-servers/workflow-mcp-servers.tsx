@@ -393,7 +393,7 @@ function ServerDetailView({
                     : !loadedWorkflows
                       ? "Workflows haven't loaded"
                       : deployedWorkflows.length > 0
-                        ? 'All deployed workflows have been added to this server'
+                        ? 'All deployed workflows are on this server'
                         : 'Deploy a workflow first',
                 },
                 ...(onDelete ? [deleteAction(onDelete)] : []),
@@ -586,7 +586,7 @@ function ServerDetailView({
           open={!!toolToDelete}
           onOpenChange={(open) => !open && setToolToDelete(null)}
           title={`Remove ${toolToDelete?.toolName ?? 'workflow'}`}
-          text='It leaves this server but stays deployed, and you can add it back later'
+          text='It stays deployed and can be added back later'
           confirm={{
             label: 'Remove',
             onClick: handleDeleteTool,

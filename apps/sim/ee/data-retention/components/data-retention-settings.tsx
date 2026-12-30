@@ -588,8 +588,8 @@ function PolicyDetail({
               description={
                 draft.unusedDocumentReviewDays !== 'never' &&
                 draft.unusedDocumentReviewDays !== INHERIT
-                  ? 'Uploads nobody uses are sent for review weekly, then archived after 30 days without an answer'
-                  : 'Ask uploaders to review documents nobody uses'
+                  ? 'Unused uploads are sent for review weekly, then archived after 30 days without a response'
+                  : 'Ask uploaders to review unused documents'
               }
             >
               <RetentionSelect

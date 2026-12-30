@@ -67,7 +67,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
     if (adding) {
       const progress = `${formatCount(adding.done)} of ${formatCount(adding.total)}`
       return adding.status === 'paused'
-        ? `Stopped at ${progress}. It carries on when importing is turned on again`
+        ? `Stopped at ${progress}. Resumes when importing is turned back on`
         : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page`
     }
     if (blocked) return BLOCKED_TEXT[blocked]

@@ -592,10 +592,7 @@ export function BYOK() {
     >
       {scopeNotice && <EmptyLine>{scopeNotice}</EmptyLine>}
       {!isOrganizationScope && inheritedStatus.isError && (
-        <QueryLoadError
-          query={inheritedStatus}
-          fallback="Couldn't load which keys come from your organization"
-        />
+        <QueryLoadError query={inheritedStatus} fallback="Couldn't load organization keys" />
       )}
       {activeQuery.error && (
         <QueryLoadError query={activeQuery} fallback="Couldn't load provider keys" />

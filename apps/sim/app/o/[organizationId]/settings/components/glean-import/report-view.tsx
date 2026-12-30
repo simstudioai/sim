@@ -262,8 +262,8 @@ export function ReportView({
           {notSynced > 0 && !activity && state.enabled && (
             <p className='text-caption text-pretty text-[var(--text-primary)]' role='status'>
               {notSynced === 1
-                ? "1 selected item hasn't come over yet. Sync to bring it in"
-                : `${formatCount(notSynced)} selected items haven't come over yet. Sync to bring them in`}
+                ? "1 selected item isn't imported yet. Sync to import it"
+                : `${formatCount(notSynced)} selected items aren't imported yet. Sync to import them`}
             </p>
           )}
         </div>
@@ -297,7 +297,7 @@ export function ReportView({
       ))}
 
       {problems.length > 0 && (
-        <SettingsList title="Didn't come over" actions={retryAllOn === 'problems' && retryAll}>
+        <SettingsList title='Not imported' actions={retryAllOn === 'problems' && retryAll}>
           {problems.map(({ section, problem }) => (
             <ProblemItems
               key={`${section}-${problem.filter}`}
@@ -316,7 +316,7 @@ export function ReportView({
       <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
         <p className='min-w-0 flex-1 basis-55 text-caption text-pretty text-[var(--text-muted)]'>
           {report.whatsLeft.some(({ action }) => action === 'share_again') &&
-            `Share again anything others need. ${describePrivacy(shown)}`}
+            `Reshare anything others need. ${describePrivacy(shown)}`}
         </p>
         {account}
       </div>

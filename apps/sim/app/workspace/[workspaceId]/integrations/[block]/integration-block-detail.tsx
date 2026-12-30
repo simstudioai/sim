@@ -119,7 +119,7 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
       >
         <EmptyLine>
           {requestable
-            ? 'Access required. Ask an admin for access'
+            ? 'Ask an admin for access'
             : access === 'requestable' && accessRequestsData?.enabled === false
               ? 'Access requests are paused for your organization'
               : 'Your organization restricts this integration'}

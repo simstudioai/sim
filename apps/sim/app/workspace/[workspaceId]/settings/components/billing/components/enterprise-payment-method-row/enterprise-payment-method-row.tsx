@@ -46,7 +46,7 @@ export function EnterprisePaymentMethodRow({
     if (isPending) return undefined
     if (autoPay) return `Auto-pay · ${data?.paymentMethod?.label ?? 'payment method on file'}`
     if (isConfirmingAutoPay) return 'Confirming payment method…'
-    return 'Paid by invoice; add a card or US bank account to pay automatically'
+    return 'Paid by invoice. Add a card or US bank account to pay automatically'
   }
 
   const handleSetUp = () => {

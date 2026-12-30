@@ -285,7 +285,7 @@ export function KeepImporting({ organizationId, state, report }: KeepImportingPr
       <SettingsRow
         label='Keep importing'
         htmlFor='glean-keep-importing'
-        description={`New and changed items sync ${describeInterval(state.syncIntervalMinutes).toLowerCase()}${someDeselected ? '. Anything you deselect stays out' : ''}`}
+        description={`New and changed items sync ${describeInterval(state.syncIntervalMinutes).toLowerCase()}${someDeselected ? ". Deselected items aren't imported" : ''}`}
       >
         <Switch
           id='glean-keep-importing'

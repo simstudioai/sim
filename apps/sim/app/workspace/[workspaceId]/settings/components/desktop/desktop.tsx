@@ -151,7 +151,6 @@ export function Desktop() {
           <SettingsRow
             label='Prevent sleep while a chat is running'
             htmlFor='desktop-prevent-sleep'
-            description='Keep this computer awake until a chat finishes'
           >
             <Switch
               id='desktop-prevent-sleep'
@@ -287,7 +286,6 @@ export function Desktop() {
         <SettingsRow
           label="Notify only when Sim isn't focused"
           htmlFor='desktop-notifications-unfocused'
-          description='Stay quiet while you are using Sim'
         >
           <Switch
             id='desktop-notifications-unfocused'

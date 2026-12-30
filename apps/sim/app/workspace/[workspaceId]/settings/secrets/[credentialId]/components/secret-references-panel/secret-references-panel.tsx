@@ -34,7 +34,7 @@ interface SecretReferencesPanelProps {
  * stopped early, so silence here is absence of evidence, and saying otherwise would invite
  * deleting a key that four blocks past the cap still depend on.
  */
-const TRUNCATED_NOTE = 'This secret is referenced in more places than can be listed here'
+const TRUNCATED_NOTE = "Some references aren't shown"
 
 /** A custom tool and an MCP server can each carry the key more than once, so `id` alone is not a key. */
 function resourceKey(resource: SecretReferenceResourcePayload): string {

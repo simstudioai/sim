@@ -43,13 +43,13 @@ export function byProblem(a: GleanOrganizationItem, b: GleanOrganizationItem): n
 }
 
 const REASONS: Record<Exclude<GleanOrganizationOutcome, 'imported' | 'rejected'>, string> = {
-  name_conflict: 'Sim has a different link with this name. Rename one, then look again',
+  name_conflict: 'Another link in Sim has this name. Rename one, then look again',
   already_in_sim: 'Sim already has this link',
-  edited_in_sim: "Someone changed it in Sim, so Glean's newer version is left out",
-  deleted_in_sim: 'Someone deleted it in Sim, so it stays deleted',
+  edited_in_sim: "Changed in Sim, so Glean's newer version wasn't added",
+  deleted_in_sim: 'Deleted in Sim, so it stays deleted',
   gone: "Glean doesn't list it anymore",
-  failed: "Sim couldn't add it. Look again to try once more",
-  waiting: "Glean didn't answer for this one. Look again to try once more",
+  failed: "Couldn't add link. Look again to retry",
+  waiting: "Glean didn't respond. Look again to retry",
 }
 
 /** Null where there is nothing to explain. */
@@ -64,9 +64,9 @@ export function describeLinkReason(
 
 /** What a link lost on the way, or will. The other notes are only ever of documents. */
 const LINK_NOTES: Partial<Record<GleanOrganizationResult['notes'][number], string>> = {
-  default_left_out: "Sim couldn't keep where it led without a value",
-  description_cut: 'Its description was too long, so the end is cut off',
-  glean_links: 'It leads to a page in Glean',
+  default_left_out: "Its destination without a value wasn't kept",
+  description_cut: 'Description truncated',
+  glean_links: 'Points to a page in Glean',
 }
 
 /** Whose an imported link is, and what to know about it. Null with nothing to say. */
@@ -82,42 +82,39 @@ export function describeImported(
 
 export const BLOCKED_TEXT: Record<GleanOrganizationBlock, string> = {
   imports_off: 'Turn on Import into Sim first',
-  links_off: 'Sim Links is turned off for your organization, so there is nowhere to put them',
+  links_off: 'Sim Links is turned off for your organization',
   not_registered: 'Set up Glean first',
-  not_signed_in: 'Connect your own Glean first. Sim finds the links with your sign-in',
-  needs_reauth: 'Your Glean sign-in ended. Reconnect first, so Sim can find the links with it',
+  not_signed_in: 'Connect your Glean account first',
+  needs_reauth: 'Your Glean sign-in expired. Reconnect first',
 }
 
 const RUN_ERROR_TEXT: Record<GleanRunError, string> = {
-  not_registered: 'Glean was no longer set up. Look again to bring the rest',
-  not_signed_in: 'The Glean sign-in it used was disconnected. Look again to bring the rest',
-  needs_reauth: 'The Glean sign-in it used ended. Look again to bring the rest',
-  different_glean_host:
-    'This is a different Glean than the one the links came from before, so nothing was added',
-  different_glean_person:
-    'This is a different Glean account than the one used before, so nothing was added',
-  not_an_admin: 'Whoever started it is no longer an admin. Look again to bring the rest',
+  not_registered: 'Glean was no longer set up. Look again to add the rest',
+  not_signed_in: 'The Glean account it used was disconnected. Look again to add the rest',
+  needs_reauth: 'The Glean sign-in it used expired. Look again to add the rest',
+  different_glean_host: 'This is a different Glean instance than before. Nothing was added',
+  different_glean_person: 'This is a different Glean account than before. Nothing was added',
+  not_an_admin: 'Whoever started it is no longer an admin. Look again to add the rest',
   missing_permission:
-    "The Glean sign-in it used doesn't let Sim read go links. Ask your Glean admin to allow it and to turn on Glean's memory tools, then look again to bring the rest",
-  search_off: 'Sim Search was turned off for your organization. Look again to bring the rest',
-  glean_unavailable: "Glean didn't answer. Look again to bring the rest",
-  stalled: 'It stopped partway. Look again to bring the rest',
+    "The Glean sign-in it used can't read go links. Ask your Glean admin to allow it and turn on Glean's memory tools, then look again",
+  search_off: 'Sim Search was turned off for your organization. Look again to add the rest',
+  glean_unavailable: "Glean didn't respond. Look again to add the rest",
+  stalled: 'Stopped partway. Look again to add the rest',
 }
 
 /** Why looking for links ended early. Nothing is added by looking. */
 export const LISTING_ERROR_TEXT: Record<GleanRunError, string> = {
   not_registered: 'Glean is no longer set up. Set it up again first',
-  not_signed_in: 'Your Glean was disconnected while Sim looked. Connect it again first',
-  needs_reauth: 'Your Glean sign-in ended while Sim looked. Reconnect first',
-  different_glean_host:
-    'You are signed in to a different Glean than the one your organization brought links from before',
-  different_glean_person: 'You are signed in to a different Glean account than the one used before',
-  not_an_admin: 'Whoever started looking is no longer an admin. Look again to see the links',
+  not_signed_in: 'Glean was disconnected during the search. Reconnect first',
+  needs_reauth: 'Your Glean sign-in expired during the search. Reconnect first',
+  different_glean_host: "You're signed in to a different Glean instance than before",
+  different_glean_person: "You're signed in to a different Glean account than before",
+  not_an_admin: 'Whoever started the search is no longer an admin. Look again',
   missing_permission:
-    "Your Glean sign-in doesn't let Sim read go links. Ask your Glean admin to allow it and to turn on Glean's memory tools, then disconnect Glean in My import and connect it again",
-  search_off: 'Sim Search was turned off while Sim looked. Look again to see the links',
-  glean_unavailable: "Glean didn't answer. Look again in a few minutes",
-  stalled: 'Sim stopped before it had looked through every link. Look again',
+    "Your Glean sign-in can't read go links. Ask your Glean admin to allow it and turn on Glean's memory tools, then reconnect Glean in My import",
+  search_off: 'Sim Search was turned off during the search. Look again',
+  glean_unavailable: "Glean didn't respond. Look again in a few minutes",
+  stalled: 'Stopped before checking every link. Look again',
 }
 
 /** `Grace Admin imported 199 links today at 5:12 PM` */

@@ -152,7 +152,7 @@ export function MemberAccess({
                 {`${data.group.groupName} · ${RESOLUTION_LABELS[data.group.resolution]}`}
               </p>
             ) : (
-              <EmptyLine>No permission group governs them here</EmptyLine>
+              <EmptyLine>No permission group applies here</EmptyLine>
             )}
           </SettingsSection>
           <SettingsList title='Grants' empty='No grants apply here'>
@@ -301,7 +301,7 @@ export function ItemHolders({
   return (
     <SettingsPanel
       back={{ onSelect: onBack }}
-      title={blacklistedProviders.isPending ? 'Who has this' : `Who has ${label}`}
+      title={blacklistedProviders.isPending ? 'Access' : `Access to ${label}`}
     >
       <div className='flex flex-wrap items-center gap-2'>
         <PlacePicker
@@ -315,7 +315,7 @@ export function ItemHolders({
         <>
           <SettingsSection label='Permission groups'>
             {data.groups.length === 0 ? (
-              <EmptyLine>No permission group decides it here</EmptyLine>
+              <EmptyLine>No permission group applies here</EmptyLine>
             ) : (
               <div className={activityListClass}>
                 <Table variant='list'>
@@ -349,7 +349,7 @@ export function ItemHolders({
             )}
           </SettingsSection>
           {data.grants.length === 0 ? (
-            <SettingsList title='Grants' empty='No grant gives it here' />
+            <SettingsList title='Grants' empty='No grants apply here' />
           ) : (
             data.grants.map((grant) => (
               <Fragment key={grant.grantId}>
@@ -405,7 +405,7 @@ export function ItemHolders({
                 </SettingsList>
                 {grant.members.length > LISTED_PEOPLE && (
                   <p className='text-caption text-[var(--text-muted)]'>
-                    More people are on this grant
+                    Some people on this grant aren't shown
                   </p>
                 )}
               </Fragment>
@@ -413,7 +413,7 @@ export function ItemHolders({
           )}
           {data.personalGrantsTruncated && (
             <p className='text-caption text-[var(--text-muted)]'>
-              More personal grants hold this than are shown
+              Some personal grants aren't shown
             </p>
           )}
         </>

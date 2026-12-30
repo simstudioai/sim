@@ -275,7 +275,7 @@ function ConnectionRequestPolicyModal({
           hint={
             freeMailDomains.length
               ? `Anyone with a ${freeMailDomains.join(', ')} address could be asked`
-              : "Comma-separated. Exact domains only; subdomains aren't included"
+              : 'Comma-separated. Exact domains only, not subdomains'
           }
           error={domainsError}
           disabled={disabled}

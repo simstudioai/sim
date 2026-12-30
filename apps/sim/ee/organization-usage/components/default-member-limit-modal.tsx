@@ -158,7 +158,7 @@ function DefaultMemberLimitForm({
           value={draft}
           onChange={setDraft}
           placeholder='No limit'
-          hint={`Most credits per billing period for each member without their own limit, except the owner; ${CREDIT_RATE_LABEL}. Leave blank for no default`}
+          hint={`Max credits per billing period for members without their own limit, except the owner. ${CREDIT_RATE_LABEL}. Leave blank for no default`}
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error ?? loadError}</ChipModalError>

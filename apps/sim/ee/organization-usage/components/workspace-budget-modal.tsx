@@ -206,7 +206,7 @@ function WorkspaceBudgetForm({
           hint={
             changedUnderneath
               ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this`
-              : `Most credits per month for all runs in this workspace; member credit limits don't apply. ${CREDIT_RATE_LABEL}. Leave blank for no budget`
+              : `Max credits per month for all runs in this workspace. Member credit limits don't apply. ${CREDIT_RATE_LABEL}. Leave blank for no budget`
           }
           disabled={isLoading || isSaving}
         />

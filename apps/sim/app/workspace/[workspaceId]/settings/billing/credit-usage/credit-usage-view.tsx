@@ -69,7 +69,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
         toast.warning('Export cut short', {
-          description: 'Narrow the date range to get everything',
+          description: 'Narrow the date range to export everything',
         })
       }
 

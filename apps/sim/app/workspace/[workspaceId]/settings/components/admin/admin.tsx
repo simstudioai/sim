@@ -472,7 +472,7 @@ export function Admin() {
         }}
         title={`Ban ${pendingUser?.email ?? 'user'}`}
         defaultAction='none'
-        text='They are signed out everywhere and blocked from signing back in. You can unban them later'
+        text="They're signed out everywhere and can't sign in until unbanned"
         confirm={{
           label: 'Ban',
           onClick: handleConfirmBan,
@@ -513,7 +513,7 @@ export function Admin() {
           if (!open) closePendingAction()
         }}
         title={`Reset two-factor for ${pendingUser?.email ?? 'user'}`}
-        text='Their two-factor authentication is removed and they are signed out everywhere. If their organization requires it, they set it up again on their next sign-in'
+        text="They're signed out everywhere. If their organization requires two-factor authentication, they set it up again on next sign-in"
         confirm={{
           label: 'Reset',
           onClick: handleConfirmResetTwoFactor,

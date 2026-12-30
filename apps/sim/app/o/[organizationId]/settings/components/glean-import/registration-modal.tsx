@@ -124,7 +124,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               title='Scopes'
               value={GLEAN_SIGN_IN_SCOPES.join(' ')}
               copyLabel='Copy scopes'
-              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client"
+              hint="Your Glean admin needs these to create Sim's OAuth client"
             />
             <ChipModalField
               type='input'
