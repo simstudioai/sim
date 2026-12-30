@@ -36,21 +36,29 @@ function punctuated(text: string, inFullWidthScript: boolean): string {
 
 function parseWords(value: unknown, inFullWidthScript: boolean): SpokenWord[] | null {
   if (!Array.isArray(value)) return null
-  return value.flatMap((word) =>
-    isRecordLike(word) &&
-    typeof word.text === 'string' &&
-    typeof word.start === 'number' &&
-    typeof word.end === 'number'
-      ? [
-          {
-            text: punctuated(word.text, inFullWidthScript),
-            startMs: word.start * 1_000,
-            endMs: word.end * 1_000,
-            spoken: word.type !== 'spacing',
-          },
-        ]
-      : []
+  const words = value.filter(
+    (word): word is Record<string, unknown> & { text: string; start: number; end: number } =>
+      isRecordLike(word) &&
+      typeof word.text === 'string' &&
+      typeof word.start === 'number' &&
+      typeof word.end === 'number'
   )
+  return words.map((word, index) => {
+    const next = words[index + 1]
+    // A mark that became the usual one keeps a space before the word right after it.
+    const spaceAfter =
+      !inFullWidthScript &&
+      /[，。？！：；]$/u.test(word.text) &&
+      next !== undefined &&
+      next.type !== 'spacing' &&
+      /^\p{L}/u.test(next.text)
+    return {
+      text: `${punctuated(word.text, inFullWidthScript)}${spaceAfter ? ' ' : ''}`,
+      startMs: word.start * 1_000,
+      endMs: word.end * 1_000,
+      spoken: word.type !== 'spacing',
+    }
+  })
 }
 
 /**

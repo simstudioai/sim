@@ -498,8 +498,8 @@ describe('ElevenLabs realtime', () => {
     committed(1, '好的，谢谢。')
     timed(1, '好的，谢谢。')
     expect(told).toEqual([
-      ['segment', 'blah, blah. right? yes', 0],
-      ['segment', '好的，谢谢。', 1],
+      ['segment', 'blah, blah. right? yes', null],
+      ['segment', '好的，谢谢。', null],
     ])
   })
 

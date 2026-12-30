@@ -15,6 +15,7 @@ import {
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { MEETING_SPEAKER_NAME_MAX_LENGTH } from '@/lib/meetings/constants'
+import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { useNameMeetingSpeaker } from '@/hooks/queries/meetings'
 
 type SpeakerMeeting = Pick<Meeting, 'id' | 'attendees' | 'speakers'>
@@ -26,10 +27,18 @@ interface SpeakerNameMenuProps {
   label: string
   /** What the transcript calls it now. */
   name: string
+  /** A search to highlight in the name. */
+  search?: string
 }
 
 /** A voice's name, which the meeting's owner can change to someone invited or to any name. */
-export function SpeakerNameMenu({ organizationId, meeting, label, name }: SpeakerNameMenuProps) {
+export function SpeakerNameMenu({
+  organizationId,
+  meeting,
+  label,
+  name,
+  search,
+}: SpeakerNameMenuProps) {
   const [open, setOpen] = useState(false)
   const nameSpeaker = useNameMeetingSpeaker(organizationId, meeting.id)
   const save = (next: string | null) => {
@@ -46,7 +55,7 @@ export function SpeakerNameMenu({ organizationId, meeting, label, name }: Speake
           variant='ghost-secondary'
           className='max-w-full justify-start p-0 text-left text-caption leading-5 break-words focus-visible:underline'
         >
-          {name}
+          {search ? <SearchHighlight text={name} searchQuery={search} /> : name}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start'>
