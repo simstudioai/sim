@@ -577,13 +577,7 @@ function PreviewEditorContent({
         <div className='-mx-px flex shrink-0 items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <BlockTile blockType={block.type} size='lg' />
           <OverflowText label={subflowName} className='flex-1 text-sm text-[var(--text-primary)]' />
-          <Button
-            aria-label='Close preview'
-            variant='ghost'
-            iconPadding='sm'
-            className='shrink-0'
-            onClick={onClose}
-          >
+          <Button aria-label='Close preview' variant='quiet' size='icon-sm' onClick={onClose}>
             <X className='size-3.5' />
           </Button>
         </div>
@@ -654,13 +648,7 @@ function PreviewEditorContent({
           label={block.name || blockConfig.name}
           className='flex-1 text-sm text-[var(--text-primary)]'
         />
-        <Button
-          aria-label='Close preview'
-          variant='ghost'
-          iconPadding='sm'
-          className='shrink-0'
-          onClick={onClose}
-        >
+        <Button aria-label='Close preview' variant='quiet' size='icon-sm' onClick={onClose}>
           <X className='size-3.5' />
         </Button>
       </div>

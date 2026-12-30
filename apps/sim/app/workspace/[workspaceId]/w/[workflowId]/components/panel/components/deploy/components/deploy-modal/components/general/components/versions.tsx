@@ -7,6 +7,10 @@ import { formatRelativeTime } from '@sim/utils/formatting'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { VersionDescriptionModal } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/version-description-modal'
 import { formatVersionLabel } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/format-version-label'
 import { useUpdateDeploymentVersion } from '@/hooks/queries/deployments'
@@ -16,11 +20,24 @@ const ROW_TEXT_CLASS = 'text-[var(--text-primary)] text-caption'
 const COLUMN_BASE_CLASS = 'shrink-0'
 
 const COLUMN_WIDTHS = {
-  VERSION: 'w-45',
+  VERSION: 'w-40',
+  STATUS: 'w-20',
   DEPLOYED_BY: 'w-35',
   TIMESTAMP: 'flex-1',
   ACTIONS: 'w-6',
 } as const
+
+/** The one state a row shows: live, or the latest attempt of a version that is not. */
+function versionStatus(
+  version: WorkflowDeploymentVersionResponse
+): { label: string; tone: StatusTone } | null {
+  if (version.isActive) return { label: 'Live', tone: 'settled' }
+  const operation = version.latestOperationStatus
+  if (operation === 'preparing' || operation === 'activating')
+    return { label: 'Pending', tone: 'active' }
+  if (operation === 'failed') return { label: 'Failed', tone: 'failed' }
+  return null
+}
 
 interface VersionsProps {
   workflowId: string | null
@@ -136,6 +153,9 @@ export function Versions({
           <div className={cn(COLUMN_WIDTHS.VERSION, COLUMN_BASE_CLASS)}>
             <span className={HEADER_TEXT_CLASS}>Version</span>
           </div>
+          <div className={cn(COLUMN_WIDTHS.STATUS, COLUMN_BASE_CLASS)}>
+            <span className={HEADER_TEXT_CLASS}>Status</span>
+          </div>
           <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS)}>
             <span className={HEADER_TEXT_CLASS}>Deployed by</span>
           </div>
@@ -148,26 +168,14 @@ export function Versions({
         <div className='bg-[var(--surface-2)]'>
           {versions.map((v) => {
             const isSelected = selectedVersion === v.version
-            const operationStatus =
-              !v.isActive && v.latestOperationStatus !== 'active' ? v.latestOperationStatus : null
-            const isOperationPending =
-              operationStatus === 'preparing' || operationStatus === 'activating'
-            /** Exactly one parenthetical per row; selection already highlights the row. */
-            const rowLabel = v.isActive
-              ? 'live'
-              : isOperationPending
-                ? 'pending'
-                : operationStatus === 'failed'
-                  ? 'failed'
-                  : isSelected
-                    ? 'selected'
-                    : null
+            const status = versionStatus(v)
 
             return (
               <div
                 key={v.id}
                 role='button'
                 tabIndex={0}
+                aria-pressed={isSelected}
                 className={cn(
                   'flex h-9 cursor-pointer items-center px-4 transition-colors duration-100',
                   isSelected
@@ -184,41 +192,29 @@ export function Versions({
                 }}
               >
                 <div className={cn(COLUMN_WIDTHS.VERSION, COLUMN_BASE_CLASS, 'min-w-0 pr-2')}>
-                  <div className='flex items-center gap-4'>
-                    <div
-                      aria-hidden
-                      className={cn(
-                        'size-1.5 shrink-0 rounded-xs',
-                        v.isActive
-                          ? 'bg-[var(--indicator-active)]'
-                          : isOperationPending
-                            ? 'bg-[var(--warning)]'
-                            : operationStatus === 'failed'
-                              ? 'bg-[var(--text-error)]'
-                              : 'bg-[var(--indicator-inactive)]'
-                      )}
+                  {editingVersion === v.version ? (
+                    <InlineRenameInput
+                      value={editValue}
+                      onChange={setEditValue}
+                      onSubmit={() => handleSaveRename(v.version)}
+                      onCancel={handleCancelRename}
+                      disabled={renameMutation.isPending}
+                      className='text-caption'
                     />
-                    {editingVersion === v.version ? (
-                      <InlineRenameInput
-                        value={editValue}
-                        onChange={setEditValue}
-                        onSubmit={() => handleSaveRename(v.version)}
-                        onCancel={handleCancelRename}
-                        disabled={renameMutation.isPending}
-                        className='text-caption'
-                      />
-                    ) : (
-                      <span className={cn('flex min-w-0 items-center gap-1.5', ROW_TEXT_CLASS)}>
-                        <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
-                          v{v.version}
-                        </span>
-                        {v.name && <OverflowText label={v.name} />}
-                        {rowLabel && (
-                          <span className='shrink-0 text-[var(--text-muted)]'>({rowLabel})</span>
-                        )}
+                  ) : (
+                    <span className={cn('flex min-w-0 items-center gap-1.5', ROW_TEXT_CLASS)}>
+                      <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
+                        v{v.version}
                       </span>
-                    )}
-                  </div>
+                      {v.name && <OverflowText label={v.name} />}
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  className={cn(COLUMN_WIDTHS.STATUS, COLUMN_BASE_CLASS, 'min-w-0 text-caption')}
+                >
+                  {status && <StatusText tone={status.tone}>{status.label}</StatusText>}
                 </div>
 
                 <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS, 'min-w-0')}>
