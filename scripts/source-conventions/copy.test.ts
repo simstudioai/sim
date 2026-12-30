@@ -27,7 +27,7 @@ describe('ascii-ellipsis', () => {
     expect(hits(COMPONENT, source, 'ascii-ellipsis')).toEqual([])
   })
 
-  it('covers UI modules only: not app/api, lib, ee server folders or tests', () => {
+  it('covers UI modules, emcn and the shells: not app/api, lib, ee server folders or tests', () => {
     const copy = "const label = 'Loading...'"
     expect(hits('apps/sim/app/api/files/route.ts', copy, 'ascii-ellipsis')).toEqual([])
     expect(hits('apps/sim/lib/files/upload.ts', copy, 'ascii-ellipsis')).toEqual([])
@@ -38,6 +38,12 @@ describe('ascii-ellipsis', () => {
     expect(hits('apps/sim/ee/sim-search/application/search.ts', copy, 'ascii-ellipsis')).toEqual([])
     expect(hits('apps/sim/ee/sso/components/form.tsx', copy, 'ascii-ellipsis')).toHaveLength(1)
     expect(hits('apps/sim/components/ui/field.tsx', copy, 'ascii-ellipsis')).toHaveLength(1)
+    expect(
+      hits('packages/emcn/src/components/input/input.tsx', copy, 'ascii-ellipsis')
+    ).toHaveLength(1)
+    expect(hits('apps/desktop/src/renderer/shell.ts', copy, 'ascii-ellipsis')).toHaveLength(1)
+    expect(hits('apps/extension/src/popup/popup.tsx', copy, 'ascii-ellipsis')).toHaveLength(1)
+    expect(hits('apps/desktop/src/renderer/shell.test.ts', copy, 'ascii-ellipsis')).toEqual([])
   })
 })
 
