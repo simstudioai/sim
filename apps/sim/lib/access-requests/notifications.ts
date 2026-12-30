@@ -145,7 +145,8 @@ function requestLink(request: NotificationRequest, recipient: NotificationRecipi
   if (recipient === 'requester') {
     return new URL(
       getMyAccessRequestHref(
-        request.workspaceId
+        /** One for every workspace outlives the requester's place in the one it was filed from. */
+        request.workspaceId && request.requestedFor !== 'requester_everywhere'
           ? { kind: 'workspace', workspaceId: request.workspaceId }
           : { kind: 'organization', organizationId: request.organizationId },
         request.id

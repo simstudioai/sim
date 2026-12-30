@@ -47,6 +47,7 @@ import {
 import { ACCESS_REQUEST_MAX_JOINED } from '@/lib/access-requests/constants'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
+  PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
 } from '@/lib/access-requests/notification-events'
 import { permissionAccessRequestOutboxHandlers } from '@/lib/access-requests/notifications'
@@ -458,6 +459,33 @@ describe('requests for a workspace', () => {
     expect(emailMailerMockFns.mockSendEmail).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ html: expect.stringContaining(third.id) })
     )
+  })
+
+  it('links the email about an “every workspace” request where someone who left its workspace can open it', async () => {
+    const request = await ask(memberId, SLACK, { requestedFor: 'requester_everywhere' })
+    await approve(request.id, 'grant')
+    const access = and(eq(permissions.userId, memberId), eq(permissions.entityId, workspaceId))
+    const [permission] = await db.delete(permissions).where(access).returning()
+    try {
+      emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
+      emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
+      await permissionAccessRequestOutboxHandlers[PERMISSION_ACCESS_REQUEST_DECIDED_EVENT](
+        { requestId: request.id },
+        {
+          eventId: generateId(),
+          eventType: PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+          attempts: 0,
+          maxAttempts: 10,
+          signal: new AbortController().signal,
+          checkpointPayload: async () => {},
+        }
+      )
+      const [[{ html }]] = emailMailerMockFns.mockSendEmail.mock.calls
+      expect(html).toContain('/access-requests?')
+      expect(html).not.toContain(`/workspace/${workspaceId}`)
+    } finally {
+      await db.insert(permissions).values(permission)
+    }
   })
 
   /** Copies `requestId` for `count` new people, who hold nothing in the workspace. */
