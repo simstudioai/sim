@@ -44,7 +44,7 @@ import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import {
   getUserPermissionAccess,
   getUserPermissionAccessForOrganization,
-  mergeEnvAllowlist,
+  ungoverned,
 } from '@/lib/permission-groups/resolve.server'
 import type { ExecutionContext } from '@/executor/types'
 import { getModelSuccessor, isAutoModel } from '@/providers/models'
@@ -251,11 +251,6 @@ async function loadPermissionAccess(
       await sleep(delayMs)
     }
   }
-}
-
-/** The access of a call no group governs, which the server's own allowlist still limits. */
-function ungoverned(): PermissionAccess {
-  return { config: mergeEnvAllowlist(null), lifted: null }
 }
 
 /**

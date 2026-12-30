@@ -76,7 +76,7 @@ export async function personalKeyScopesRefusal(
 function noteExemptScopes(access: PermissionAccess, scopes: readonly PersonalApiKeyScope[]): void {
   if (scopes.some(isGeneralApiScope)) isCapabilityRefused('api_keys.manage', access)
   if (scopes.every(isGeneralApiScope)) return
-  if (access.lifted) noteSearchApiExemption(access.lifted)
+  noteSearchApiExemption(access.lifted)
   isCapabilityRefused('knowledge.use', access)
   if (scopes.includes('assistant:use')) isCapabilityRefused('copilot.use', access)
 }

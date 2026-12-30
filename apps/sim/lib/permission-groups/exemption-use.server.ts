@@ -81,8 +81,8 @@ export function noteExemptionUse(use: ExemptionUse): void {
 }
 
 /** Notes the use of Search API by someone whose group does not give it. */
-export function noteSearchApiExemption(group: LiftedPermissionGroup): void {
-  if (group.config && !group.config.allowSearchApi)
+export function noteSearchApiExemption(group: LiftedPermissionGroup | null): void {
+  if (group?.config && !group.config.allowSearchApi)
     noteExemptionUse({ group, restriction: 'search_api' })
 }
 

@@ -172,7 +172,7 @@ export async function requireOrganizationSubjectMembership(
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
       if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
-      if (searchApi.lifted) noteSearchApiExemption(searchApi.lifted)
+      noteSearchApiExemption(searchApi.lifted)
     } else {
       requireCapabilityAllowed('personal_api_key.use', access)
     }

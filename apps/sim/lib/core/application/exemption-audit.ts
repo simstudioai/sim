@@ -1,6 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { isPageRead, namedCaller } from '@/lib/core/application/audited-caller'
-import type { ApplicationOperation } from '@/lib/core/application/operation'
+import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import { recordExemptionUse } from '@/lib/permission-groups/exemption-audit'
 import { withExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 
@@ -21,4 +21,17 @@ export function withExemptionAudit<T>(
     run,
     JSON.stringify(attempt)
   )
+}
+
+/** `useCase`, with its `execute` run as {@link withExemptionAudit}'s attempt at its operation. */
+export function auditedUseCase<O extends ApplicationOperation, I, R>(
+  useCase: OperationUseCase<O, I, R>
+): OperationUseCase<O, I, R> {
+  return {
+    ...useCase,
+    execute: (args) =>
+      withExemptionAudit({ principal: args.principal, operation: useCase.operation }, () =>
+        useCase.execute(args)
+      ),
+  }
 }

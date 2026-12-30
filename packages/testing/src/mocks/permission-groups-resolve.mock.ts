@@ -115,6 +115,10 @@ export const permissionGroupsResolveMockFns = {
  */
 export const permissionGroupsResolveMock = {
   mergeEnvAllowlist: permissionGroupsResolveMockFns.mockMergeEnvAllowlist,
+  ungoverned: () => ({
+    config: permissionGroupsResolveMockFns.mockMergeEnvAllowlist(null),
+    lifted: null,
+  }),
   resolveDefaultGroup: permissionGroupsResolveMockFns.mockResolveDefaultGroup,
   resolveWorkspaceGroup: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
   resolveVerifiedUserAccessControlContext:

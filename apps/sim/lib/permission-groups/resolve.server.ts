@@ -75,6 +75,11 @@ export function mergeEnvAllowlist(
   }
 }
 
+/** The access of a call no group governs, which the server's own allowlist still limits. */
+export function ungoverned(): PermissionAccess {
+  return { config: mergeEnvAllowlist(null), lifted: null }
+}
+
 /** What a person acting for themselves has at a place beyond the group governing it. */
 interface PersonalAccess {
   /** No group governs them: they are an owner or admin of the organization. */
@@ -222,8 +227,7 @@ function inactiveUserAccessControlContext(organizationId: string | null): UserAc
     organizationId,
     entitled: false,
     permissionGroup: null,
-    config: mergeEnvAllowlist(null),
-    lifted: null,
+    ...ungoverned(),
   }
 }
 
@@ -490,7 +494,7 @@ export async function getUserPermissionAccess(
   executor?: DbOrTx
 ): Promise<PermissionAccess> {
   if (!isHosted && !isAccessControlEnabled) {
-    return { config: mergeEnvAllowlist(null), lifted: null }
+    return ungoverned()
   }
 
   const workspace = await getWorkspaceWithOwner(workspaceId, {
@@ -532,7 +536,7 @@ export async function getUserPermissionAccessForOrganization(
   executor?: DbOrTx
 ): Promise<PermissionAccess> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
-    return { config: mergeEnvAllowlist(null), lifted: null }
+    return ungoverned()
   }
   return getEntitledOrganizationPermissionAccess(organizationId, userId, executor ?? db)
 }
