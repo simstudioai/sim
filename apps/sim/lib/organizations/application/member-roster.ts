@@ -121,8 +121,22 @@ function liveOrganizationWorkspace(organizationId: string) {
 /** A team workspace: neither a member's own nor retired when its member left. */
 const isTeamWorkspace = sql<boolean>`(${workspace.memberUserId} is null and ${workspace.retiredAt} is null)`
 
-function readAfter(cursorKeys: CursorKey[] | undefined): RosterCursor | undefined {
+async function readAfter(cursorKeys: CursorKey[] | undefined): Promise<RosterCursor | undefined> {
   if (!cursorKeys) return undefined
+  const [legacyEmail] = cursorKeys
+  /**
+   * A cursor from a tab opened when the roster was ordered by email alone: it resumes after that
+   * person's place in the name-then-email order instead of failing. Emails are unique, so one
+   * lookup finds the name. Remove after the next release.
+   */
+  if (cursorKeys.length === 1 && typeof legacyEmail === 'string') {
+    const [person] = await db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.email, legacyEmail))
+      .limit(1)
+    return { name: person?.name || legacyEmail, email: legacyEmail }
+  }
   const [name, email] = cursorKeys
   if (cursorKeys.length !== 2 || typeof name !== 'string' || typeof email !== 'string')
     throw new OrchestrationError('validation', 'cursor does not match the roster order')
@@ -529,7 +543,7 @@ async function readRoster(
 
   const window: PageWindow = {
     limit: input.limit,
-    after: readAfter(input.cursorKeys),
+    after: await readAfter(input.cursorKeys),
     search: input.search,
     userId: input.userId,
     workspace: scopedWorkspace,

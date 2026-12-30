@@ -13,6 +13,13 @@ import {
 } from '@/lib/organizations/application/member-roster'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
+/**
+ * The cursor's sort label. The roster is ordered by name then email, but the label stays
+ * `'email'` so cursors from tabs opened before that change still resume (`readAfter` maps
+ * them). Remove after the next release, together with that mapping, and rename it to `'name'`.
+ */
+const ROSTER_CURSOR_SORT = 'email'
+
 /** A cursor resumes only the roster, search and workspace it was minted for. */
 function cursorScope(
   organizationId: string,
@@ -58,7 +65,7 @@ export const GET = defineInternalJsonRoute({
           ? undefined
           : readSortedCursor(
               query.cursor,
-              'email',
+              ROSTER_CURSOR_SORT,
               'asc',
               cursorScope(params.id, search, query.workspaceId)
             ),
@@ -73,7 +80,7 @@ export const GET = defineInternalJsonRoute({
       : {
           nextCursor: writeSortedCursor(
             nextCursorKeys,
-            'email',
+            ROSTER_CURSOR_SORT,
             'asc',
             cursorScope(input.organizationId, input.search, input.workspaceId)
           ),
