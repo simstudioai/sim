@@ -177,6 +177,7 @@ export function useCreateAccessRequest() {
       requestJson(createAccessRequestContract, { body }),
     onSuccess: ({ request }) => {
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: accessRequestKeys.details() })
       void queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       invalidateBudgetOfRequest(queryClient, request)
     },

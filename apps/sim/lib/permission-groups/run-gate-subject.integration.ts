@@ -32,6 +32,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -365,7 +366,7 @@ describe('a run gate subject', () => {
       const error = await failureOf(
         assertPermissionsAllowed({ userId: billedId, workspaceId, ctx: scheduleRun(), ...call })
       )
-      const message = error instanceof Error ? error.message : ''
+      const message = getErrorMessage(error, '')
       expect(message).toContain('not allowed based on your permission group settings')
       return message.endsWith('Ask an admin to grant this to the workspace.') ? 'advised' : 'plain'
     }

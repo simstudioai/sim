@@ -4,6 +4,8 @@ export const ACCESS_REQUEST_MAX_SEARCH_LENGTH = 200
 export const ACCESS_REQUEST_MAX_ID_LENGTH = 128
 export const ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS = 100
 export const ACCESS_REQUEST_MAX_PENDING = 100
+/** How many people one workspace's request for an item can hold, since a decision settles them all. */
+export const ACCESS_REQUEST_MAX_JOINED = 100
 export const ACCESS_REQUEST_SUBMISSION_WINDOW_MS = 24 * 60 * 60 * 1000
 /** How long a workspace membership request waits for review before it expires. */
 export const WORKSPACE_MEMBERSHIP_REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000

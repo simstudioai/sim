@@ -153,8 +153,11 @@ function hasButton(label: string) {
   return [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === label)
 }
 
-async function chooseOutcome(label: string) {
-  const trigger = button('Grant to this person')
+const chooseOutcome = (label: string) => choose('Grant to this person', label)
+
+/** Opens the dropdown now showing `current` and picks `label`. */
+async function choose(current: string, label: string) {
+  const trigger = button(current)
   await act(async () => {
     trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
     trigger.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
@@ -212,6 +215,36 @@ describe('AccessRequestReview approval', () => {
       expectedFingerprint: 'fp-workspace_grant',
     })
     expect(resolveBodies()[0]).not.toHaveProperty('appliesIn')
+  })
+
+  it('lets a reviewer choose another place after one where the person already has access', async () => {
+    mockRequestJson.mockImplementation(
+      (contract: unknown, args: { query?: { appliesIn?: string } }) => {
+        if (contract === resolveAccessRequestContract)
+          return Promise.resolve({ request: { ...REQUEST, status: 'fulfilled' } })
+        if (contract !== previewAccessRequestContract) return Promise.resolve({ workspaces: [] })
+        const here = args.query?.appliesIn === 'workspace'
+        const preview = permissionPreview('grant', here)
+        return Promise.resolve({
+          ...preview,
+          request: { ...preview.request, workspaceId: 'ws-1' },
+          appliesIn: here ? 'workspace' : 'everywhere',
+          fingerprint: here ? 'fp-here' : 'fp-everywhere',
+        })
+      }
+    )
+    await render()
+    await settle(() => hasButton('All their workspaces'))
+    await choose('All their workspaces', 'Only this workspace')
+    await settle(() => hasButton('Mark fulfilled'))
+    await choose('Only this workspace', 'All their workspaces')
+    await settle(() => hasButton('Approve') && !button('Approve').disabled)
+    await act(async () => button('Approve').click())
+    await settle(() => resolveBodies().length === 1)
+    expect(resolveBodies()[0]).toMatchObject({
+      appliesIn: 'everywhere',
+      expectedFingerprint: 'fp-everywhere',
+    })
   })
 
   it('keeps Apply disabled while the preview for a newly chosen outcome loads', async () => {

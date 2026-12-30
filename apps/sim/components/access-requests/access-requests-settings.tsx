@@ -214,7 +214,9 @@ export function AccessRequestsSettings({
                         )}
                         {(entry.pendingRequestId ||
                           (catalog.data.enabled &&
-                            (entry.state === 'requestable' || forWorkspace))) && (
+                            (entry.choices.length > 0
+                              ? open.length > 0
+                              : entry.state === 'requestable'))) && (
                           <RequestAccessAction
                             scope={scope}
                             target={entry.target}

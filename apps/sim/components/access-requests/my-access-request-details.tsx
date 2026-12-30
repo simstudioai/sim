@@ -37,18 +37,19 @@ function grantedForLabel(grantedFor: AccessGrantedFor, workspaceName: string | u
 /** What a fulfilled request for an item changed, and what it still leaves out. */
 function outcomeText(
   request: AccessRequestRecord,
-  workspaceName: string,
-  startsRuns: boolean
+  workspaceName: string | undefined,
+  startsRuns: boolean,
+  runsStillBlocked: boolean
 ): string | null {
   const { grantedFor, requestedFor, targetLabel } = request
   if (!grantedFor) return null
   const forWorkspace =
     grantedFor === 'workspace' || (grantedFor === 'group' && requestedFor === 'workspace')
-  const now = `${forWorkspace ? workspaceName : 'You'} can now use ${targetLabel}.`
-  if (requestedFor === 'workspace' && !forWorkspace)
-    return `${now} Automated runs in ${workspaceName} still can’t.`
+  const now = `${forWorkspace ? (workspaceName ?? 'This workspace') : 'You'} can now use ${targetLabel}.`
+  if (requestedFor === 'workspace' && !forWorkspace && runsStillBlocked)
+    return `${now} Automated runs in ${workspaceName ?? 'this workspace'} still can’t.`
   return startsRuns
-    ? `${now} If Sim turned your schedule off, redeploy the workflow to turn it back on.`
+    ? `${now} If Sim turned your schedule or trigger off, redeploy the workflow to turn it back on.`
     : now
 }
 
@@ -84,10 +85,13 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
     request && fulfilled
       ? outcomeText(
           request,
-          workspaceName ?? 'This workspace',
+          workspaceName,
           request.target.kind === 'integration' &&
             entry?.choices.length === 1 &&
-            entry.choices[0].requestedFor === 'workspace'
+            entry.choices[0].requestedFor === 'workspace',
+          entry?.choices.some(
+            (choice) => choice.requestedFor === 'workspace' && choice.state !== 'allowed'
+          ) ?? false
         )
       : null
   const changed = Boolean(request && isApprovedWithChange(request))

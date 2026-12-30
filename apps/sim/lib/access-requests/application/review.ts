@@ -186,6 +186,18 @@ async function isWorkspaceOnlyRequest(row: StoredAccessRequest): Promise<boolean
   return isWorkspaceOnlyTarget(target, catalog)
 }
 
+/**
+ * The request a reviewer reads back: the one they opened, or, when its person no longer qualifies
+ * and it closed, one the same approval fulfilled for someone who joined it.
+ */
+export function reviewedOutcome({
+  request,
+  decided,
+}: Pick<ResolveOutcome, 'request' | 'decided'>): AccessRequestRecord {
+  if (request.status !== 'closed') return request
+  return decided.find((other) => other.request.status === 'fulfilled')?.request ?? request
+}
+
 export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.resolve,
   scope: (input: ResolveInput) => organizationScope(input),

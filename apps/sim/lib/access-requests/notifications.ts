@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { member, outboxEvent, permissionAccessRequest, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
-import { and, asc, eq, gt, inArray, isNull, lt, ne } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import type { PermissionAccessRequestEmailKind } from '@/components/emails/notifications'
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
@@ -116,9 +116,7 @@ async function loadReviewableRequest(requestId: string): Promise<NotificationReq
           },
           false
         ),
-        ne(permissionAccessRequest.id, request.id),
-        /** One filed after this one ended joined nothing, so it was announced itself. */
-        request.decidedAt ? lt(permissionAccessRequest.createdAt, request.decidedAt) : undefined
+        ne(permissionAccessRequest.id, request.id)
       )
     )
     .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))

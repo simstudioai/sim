@@ -83,7 +83,7 @@ export function readAccessRequestTarget(row: Pick<StoredAccessRequest, 'id' | 't
 export function pendingEntryCondition(
   entry: { organizationId: string; workspaceId: string; targetKey: string },
   workspaceOnly: boolean
-): SQL {
+): SQL | undefined {
   return and(
     eq(permissionAccessRequest.organizationId, entry.organizationId),
     eq(permissionAccessRequest.status, 'pending'),
@@ -91,7 +91,7 @@ export function pendingEntryCondition(
     workspaceOnly
       ? eq(permissionAccessRequest.workspaceId, entry.workspaceId)
       : eq(permissionAccessRequest.scopeKey, workspaceEntryScopeKey(entry.workspaceId))
-  )!
+  )
 }
 
 /** Everyone's open request in the entry, oldest first, locked when the caller decides them. */
@@ -115,7 +115,7 @@ type EntryRow = Pick<
 >
 
 /** The rows of one entry: open ones, or ones a single decision ended. */
-function entryCondition(row: EntryRow): SQL {
+function entryCondition(row: EntryRow): SQL | undefined {
   return and(
     eq(permissionAccessRequest.organizationId, row.organizationId),
     eq(permissionAccessRequest.requestedFor, 'workspace'),
@@ -125,7 +125,7 @@ function entryCondition(row: EntryRow): SQL {
     row.decidedAt
       ? eq(permissionAccessRequest.decidedAt, row.decidedAt)
       : isNull(permissionAccessRequest.decidedAt)
-  )!
+  )
 }
 
 const entryKey = (row: EntryRow) =>
@@ -325,7 +325,7 @@ const sibling = alias(permissionAccessRequest, 'entry_sibling')
 const siblingUser = alias(user, 'entry_sibling_user')
 
 /** The other rows of a listed workspace request's entry, matched as {@link entryCondition} does. */
-function siblingCondition(): SQL {
+function siblingCondition(): SQL | undefined {
   return and(
     eq(permissionAccessRequest.requestedFor, 'workspace'),
     eq(sibling.requestedFor, 'workspace'),
@@ -334,7 +334,7 @@ function siblingCondition(): SQL {
     eq(sibling.targetKey, permissionAccessRequest.targetKey),
     eq(sibling.status, permissionAccessRequest.status),
     sql`${sibling.decidedAt} IS NOT DISTINCT FROM ${permissionAccessRequest.decidedAt}`
-  )!
+  )
 }
 
 /** Keeps one row of each entry, its oldest, so an entry is listed and counted once. */

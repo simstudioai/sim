@@ -7,7 +7,7 @@ import {
 } from '@sim/db/schema'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, eq, inArray, isNull, ne, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, type SQL } from 'drizzle-orm'
 import {
   type AccessRequestContext,
   isFiledMembership,
@@ -26,7 +26,10 @@ import {
 import { prepareAccessRequestPolicy } from '@/lib/access-requests/application/prepare'
 import { type AccessRequestActor, actingUserId } from '@/lib/access-requests/application/principal'
 import { listAccessRequestTargets, loadAccessRequestCatalog } from '@/lib/access-requests/catalog'
-import { ACCESS_REQUEST_MAX_PENDING } from '@/lib/access-requests/constants'
+import {
+  ACCESS_REQUEST_MAX_JOINED,
+  ACCESS_REQUEST_MAX_PENDING,
+} from '@/lib/access-requests/constants'
 import {
   accessRequestFilingColumns,
   accessRequestScopeKey,
@@ -42,6 +45,7 @@ import { evaluateAccessRequestTarget, loadAccessRequestPolicy } from '@/lib/acce
 import {
   listAccessRequestRecords,
   loadStoredAccessRequest,
+  pendingEntryCondition,
   presentAccessRequest,
   type StoredAccessRequest,
 } from '@/lib/access-requests/repository'
@@ -588,10 +592,18 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     const budgetWorkspace = budgetWorkspaceId
       ? await loadWorkspaceScope(executor, budgetWorkspaceId, organizationId)
       : null
-    const joins = Boolean(
-      workspaceEntry &&
-      (await findPendingAccessRequest(executor, { organizationId, scopeKey, targetKey }))
-    )
+    const [asking] = workspaceEntry
+      ? await executor
+          .select({ total: count() })
+          .from(permissionAccessRequest)
+          .where(pendingEntryCondition(workspaceEntry, false))
+      : []
+    const alreadyAsking = asking?.total ?? 0
+    if (alreadyAsking >= ACCESS_REQUEST_MAX_JOINED)
+      throw new OrchestrationError(
+        'conflict',
+        `${ACCESS_REQUEST_MAX_JOINED} people are already asking for this in the workspace`
+      )
     const row = await insertAccessRequest(
       executor,
       {
@@ -614,7 +626,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         requestContext: input.context ?? null,
       },
       forMember ? 'other' : 'self',
-      joins
+      alreadyAsking > 0
     )
     return { request: await presentAccessRequest(executor, row), changed: true, closedRequest }
   },

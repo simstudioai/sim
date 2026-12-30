@@ -147,7 +147,9 @@ export function AccessRequestReview({
   const everyoneThere = permission
     ? `${permission.impact.memberCount === 1 ? '1 person' : `all ${permission.impact.memberCount} people`} in ${workspaceName} and its automated runs`
     : ''
-  const outcomeDiffers = permission !== null && forWorkspace !== (outcome === 'workspace_grant')
+  const outcomeDiffers =
+    permission !== null &&
+    (outcome === 'policy' || forWorkspace !== (outcome === 'workspace_grant'))
   /** What the chosen outcome gives, worded as a warning when it is not what was asked for. */
   const outcomeHint =
     permission?.outcome === 'workspace_grant'
@@ -306,14 +308,15 @@ export function AccessRequestReview({
                       </p>
                     </ChipModalField>
                   )}
-                  {pending && grants && !alreadyAvailable && data.grantPlaces && (
+                  {pending && grants && data.grantPlaces && (
                     <>
+                      {/* Kept while nothing would be given there, so another place can be chosen. */}
                       {data.outcome === 'grant' &&
                         (requestWorkspaceId && !declining ? (
                           <ChipModalField
                             type='dropdown'
                             title='Applies in'
-                            value={data.appliesIn ?? undefined}
+                            value={appliesIn ?? data.appliesIn ?? undefined}
                             onChange={(value) =>
                               setAppliesIn(value === 'everywhere' ? 'everywhere' : 'workspace')
                             }
@@ -323,7 +326,7 @@ export function AccessRequestReview({
                             ]}
                             align='start'
                           />
-                        ) : (
+                        ) : alreadyAvailable ? null : (
                           <ChipModalField type='custom' title='Applies in'>
                             <p className='text-sm break-words text-[var(--text-body)]'>
                               {data.appliesIn === 'everywhere'
@@ -332,7 +335,7 @@ export function AccessRequestReview({
                             </p>
                           </ChipModalField>
                         ))}
-                      {data.grantItems && data.grantItems.length > 0 && (
+                      {!alreadyAvailable && data.grantItems && data.grantItems.length > 0 && (
                         <ChipModalField type='custom' title='Turns on'>
                           <ul className='flex flex-col gap-1'>
                             {data.grantItems.map((item) => {
@@ -355,7 +358,7 @@ export function AccessRequestReview({
                           </ul>
                         </ChipModalField>
                       )}
-                      {!declining && (
+                      {!alreadyAvailable && !declining && (
                         <ChipModalField
                           type='custom'
                           title='Access ends'

@@ -132,7 +132,12 @@ function RequestableAccessAction({
       <Chip
         variant={variant}
         onClick={() => setOpen(true)}
-        aria-label={creditRequest?.title ?? `Request access to ${label}`}
+        aria-label={
+          creditRequest?.title ??
+          (requestedFor === 'workspace'
+            ? `Request for this workspace: ${label}`
+            : `Request access to ${label}`)
+        }
       >
         {creditRequest
           ? 'Request increase'
@@ -258,7 +263,10 @@ export function RequestAccessModal({
           <RequestedForField
             choices={choices}
             value={choice.requestedFor}
-            onChange={setChosenFor}
+            onChange={(next) => {
+              setChosenFor(next)
+              createRequest.reset()
+            }}
             workspaceName={workspaceName}
             disabled={createRequest.isPending}
           />

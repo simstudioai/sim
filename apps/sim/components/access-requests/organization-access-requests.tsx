@@ -161,7 +161,7 @@ export function OrganizationAccessRequests({
               <SettingsResourceRow
                 key={request.id}
                 title={request.targetLabel}
-                description={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${requestersLabel(request)} · ${new Date(request.createdAt).toLocaleDateString()}`}
+                description={`${request.filedBy && request.requesters.length === 1 ? `Filed by ${request.filedBy.name} for ` : ''}${requestersLabel(request)} · ${new Date(request.createdAt).toLocaleDateString()}`}
                 badge={
                   <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
                 }
