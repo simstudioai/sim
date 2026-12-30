@@ -36,6 +36,27 @@ export const AUGMENTATION_ENGINES: Readonly<Record<string, AgentCliEngine>> = {
   'workflows tools': workflowToolsCommand,
 }
 
+export type WorkspaceFreeEngine = NonNullable<AgentCliEngine['withoutWorkspace']>
+
+/**
+ * The engine an organization chat may run without naming a workspace, if `name` is one; like
+ * {@link runEngine}, it yields a failed result instead of throwing.
+ */
+export function workspaceFreeEngine(name: string): WorkspaceFreeEngine | undefined {
+  const engine = Object.hasOwn(AUGMENTATION_ENGINES, name) ? AUGMENTATION_ENGINES[name] : undefined
+  const run = engine?.withoutWorkspace
+  return run && ((positionals, flags, caller) => settle(() => run(positionals, flags, caller)))
+}
+
+/** A throw becomes a failed result whose stderr never carries a database query. */
+async function settle(run: () => Promise<AgentCliResult>): Promise<AgentCliResult> {
+  try {
+    return await run()
+  } catch (error) {
+    return agentCliFail(getUserFacingErrorMessage(error))
+  }
+}
+
 /**
  * Runs one engine by the worker's name; an engine that throws yields a failed result, never a
  * throw. Its stderr reaches the model, so a database failure never carries its query there.
@@ -48,9 +69,5 @@ export async function runEngine(
 ): Promise<AgentCliResult> {
   const engine = AUGMENTATION_ENGINES[name]
   if (!engine) return agentCliFail(`No engine for agent command "${name}".`)
-  try {
-    return await engine.execute(positionals, runtime, flags)
-  } catch (error) {
-    return agentCliFail(getUserFacingErrorMessage(error))
-  }
+  return settle(() => engine.execute(positionals, runtime, flags))
 }
