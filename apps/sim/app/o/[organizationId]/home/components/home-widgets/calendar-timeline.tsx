@@ -104,16 +104,15 @@ function EventName({ event, time, inline = false }: EventNameProps) {
   const content = (
     <>
       <OverflowText label={event.title} className='text-sm text-[var(--text-primary)]' />
-      {time && (
-        <span
-          className={cn(
-            'text-caption text-[var(--text-muted)] tabular-nums',
-            inline && 'min-w-0 shrink-[999] truncate'
-          )}
-        >
-          {time}
-        </span>
-      )}
+      {time &&
+        (inline ? (
+          <OverflowText
+            label={time}
+            className='shrink-[999] text-caption text-[var(--text-muted)] tabular-nums'
+          />
+        ) : (
+          <span className='text-caption text-[var(--text-muted)] tabular-nums'>{time}</span>
+        ))}
     </>
   )
   const className = inline
