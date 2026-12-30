@@ -157,6 +157,7 @@ export function TranscriptPanel({
             meeting={meeting}
             label={speakerLabel}
             name={speaker}
+            search={query}
           />
         ) : null
     : undefined
@@ -230,6 +231,7 @@ export function TranscriptPanel({
               onLineSelect={goToLine}
               loadMoreRef={loadMoreRef}
               isLoadingMore={transcript.isFetchingNextPage}
+              complete={!hasNextPage}
               follow={live && query === ''}
               renderSpeaker={renderSpeaker}
             >

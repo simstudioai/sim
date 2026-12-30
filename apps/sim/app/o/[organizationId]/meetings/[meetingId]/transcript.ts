@@ -92,7 +92,7 @@ export function transcriptRows(
   return rows
 }
 
-/** Only the lines with every word of the search. */
+/** Only the lines with every word of the search, in what was said or who said it. */
 export function matchingRows(
   lines: readonly TranscriptLine[],
   voices: Voices,
@@ -100,31 +100,33 @@ export function matchingRows(
 ): TranscriptRow[] {
   const terms = search.toLowerCase().split(/\s+/)
   return lines.flatMap((line) => {
-    const text = line.text.toLowerCase()
-    return line.kind === 'speech' && terms.every((term) => text.includes(term))
-      ? [
-          {
-            kind: 'speech' as const,
-            key: lineKey(line.seq),
-            line,
-            speaker: speakerName(line, voices),
-          },
-        ]
+    if (line.kind !== 'speech') return []
+    const speaker = speakerName(line, voices)
+    const text = `${speaker} ${line.text}`.toLowerCase()
+    return terms.every((term) => text.includes(term))
+      ? [{ kind: 'speech' as const, key: lineKey(line.seq), line, speaker }]
       : []
   })
 }
 
-/** The transcript as plain text, for copying. */
+/** The transcript as plain text, for copying: the rows as they are read, each line with its voice. */
 export function transcriptText(
   lines: readonly TranscriptLine[],
   voices: Voices,
   fullAtMs: number | null
 ): string {
-  const text = lines.map((line) =>
-    line.kind === 'gap'
-      ? `[${formatElapsed(line.startMs)}] (not transcribed)`
-      : `[${formatElapsed(line.startMs)}] ${speakerName(line, voices)}: ${line.text}`
-  )
-  if (fullAtMs !== null) text.push(`[${formatElapsed(fullAtMs)}] (transcript full)`)
-  return text.join('\n')
+  return transcriptRows(lines, voices, fullAtMs)
+    .map((row) => {
+      switch (row.kind) {
+        case 'resumed':
+          return '(resumed)'
+        case 'gap':
+          return `[${formatElapsed(row.line.startMs)}] (not transcribed)`
+        case 'full':
+          return `[${formatElapsed(row.atMs)}] (transcript full)`
+        case 'speech':
+          return `[${formatElapsed(row.line.startMs)}] ${speakerName(row.line, voices)}: ${row.line.text}`
+      }
+    })
+    .join('\n')
 }

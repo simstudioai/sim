@@ -491,6 +491,18 @@ describe('ElevenLabs realtime', () => {
     return { told, names, rejected, connection, socket, committed, timed, diarized, conversation }
   }
 
+  it('gives English the usual punctuation where speech-to-text wrote Chinese marks', () => {
+    const { told, committed, timed } = openMeeting('include_timestamps=true')
+    committed(0, 'blah, blah。right？yes')
+    timed(0, 'blah, blah。right？yes')
+    committed(1, '好的，谢谢。')
+    timed(1, '好的，谢谢。')
+    expect(told).toEqual([
+      ['segment', 'blah, blah. right? yes', null],
+      ['segment', '好的，谢谢。', null],
+    ])
+  })
+
   it('names the speaker of a segment after it, though who spoke it comes before its times', () => {
     const { told, connection, committed, timed, diarized } = openMeeting()
     committed(0, 'Hello.')
