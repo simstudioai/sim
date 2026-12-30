@@ -183,7 +183,6 @@ export function ConnectedCredentialDetail({
   const form = useCredentialDetailForm({
     credential,
     isAdmin,
-    backHref,
     workspaceId,
   })
 
@@ -303,11 +302,10 @@ export function ConnectedCredentialDetail({
           }),
         ]
       : undefined
-  const header = { backHref, onBack: form.handleBackClick }
 
   if (credentialsLoading && !credential) {
     return (
-      <DetailsPage {...header}>
+      <DetailsPage backHref={backHref}>
         <LoadingStatus>Loading account…</LoadingStatus>
       </DetailsPage>
     )
@@ -318,12 +316,12 @@ export function ConnectedCredentialDetail({
   )
 
   if (!credential && loadError) {
-    return <DetailsPage {...header}>{loadError}</DetailsPage>
+    return <DetailsPage backHref={backHref}>{loadError}</DetailsPage>
   }
 
   if (!credential) {
     return (
-      <DetailsPage {...header}>
+      <DetailsPage backHref={backHref}>
         <EmptyState inset='none' title='Account not found' />
       </DetailsPage>
     )
@@ -335,7 +333,7 @@ export function ConnectedCredentialDetail({
   return (
     <>
       <DetailsPage
-        {...header}
+        backHref={backHref}
         subject={{
           title: credential.displayName,
           leading: display?.icon ? <BrandIcon icon={display.icon} /> : undefined,

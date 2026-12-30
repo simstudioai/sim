@@ -38,7 +38,7 @@ export function CardRowActions({ blockedReason, actions }: CardRowActionsProps) 
             size='icon-sm'
             aria-label={label}
             onClick={onClick}
-            onContextMenu={onContextMenu}
+            onContextMenu={blockedReason || disabled ? undefined : onContextMenu}
             disabled={Boolean(blockedReason) || Boolean(disabled)}
             disabledReason={blockedReason ?? (disabled ? disabledReason : undefined)}
             destructiveHover={destructive}

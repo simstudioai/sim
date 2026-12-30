@@ -81,7 +81,6 @@ function CredentialEditor() {
   const form = useCredentialDetailForm({
     credential: data ?? null,
     isAdmin: true,
-    backHref: '/settings',
   })
   return (
     <>

@@ -12,18 +12,18 @@ import { getDesktopBridge } from '@/lib/desktop'
 import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
 const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
-  'unsupported-platform': 'Importing from another browser is only supported on macOS.',
-  'chrome-not-found': "Couldn't find browser profile.",
+  'unsupported-platform': 'Importing from another browser is only supported on macOS',
+  'chrome-not-found': "Couldn't find browser profile",
   'keychain-unavailable':
-    "Sim needs your permission to read that browser's saved data. Allow the Keychain prompt and try again.",
-  'keychain-item-missing': 'Open that browser once, then import again.',
+    "Sim needs your permission to read that browser's saved data. Allow the Keychain prompt and try again",
+  'keychain-item-missing': 'Open that browser once, then import again',
   'profile-unreadable':
-    "Couldn't read browser data. Try quitting the other browser, then import again.",
-  'unsupported-schema': "Sim can't read that browser's data format yet.",
-  'nothing-imported': 'Nothing from that profile could be imported.',
+    "Couldn't read browser data. Try quitting the other browser, then import again",
+  'unsupported-schema': "Sim can't read that browser's data format yet",
+  'nothing-imported': 'Nothing from that profile could be imported',
   'vault-unavailable':
-    'This device cannot store passwords securely, so saved passwords were not imported.',
-  unknown: "Couldn't import from that browser.",
+    'This device cannot store passwords securely, so saved passwords were not imported',
+  unknown: "Couldn't import from that browser",
 }
 
 /** A newer desktop shell can report an error this page does not know yet; it reads as unknown. */
@@ -79,7 +79,7 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
         failures.push(`Passwords: ${importErrorMessage(result.passwords.error)}`)
       }
       if (failures.length > 0) {
-        const description = failures.join(' ')
+        const description = failures.join('. ')
         if (summary) toast.warning(`${summary} from ${profile.label}`, { description })
         else toast.error(`Couldn't import from ${profile.label}`, { description })
       } else {

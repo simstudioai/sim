@@ -19,9 +19,9 @@ import {
   RowActionsMenu,
 } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { TagUsageData } from '@/lib/api/contracts/knowledge'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -44,8 +44,6 @@ import {
 
 /** The Type dropdown's trigger id, so its name keeps the selected type after the title. */
 const TAG_TYPE_TRIGGER_ID = 'base-tag-type-trigger'
-
-const logger = createLogger('BaseTagsModal')
 
 interface DocumentListProps {
   documents: Array<{ id: string; name: string; tagValue: string }>
@@ -215,7 +213,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
       })
       setIsCreatingTag(false)
     } catch (error) {
-      logger.error('Error creating tag definition:', error)
+      toastError("Couldn't create tag", error)
     }
   }
 

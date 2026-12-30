@@ -1094,10 +1094,6 @@ export function SecretsEditor({
         <AutofillDecoy />
         <DetailsPage
           backHref={backHref}
-          onBack={(event) => {
-            event.preventDefault()
-            guard.guardBack(() => router.push(backHref))
-          }}
           subject={{ title: 'Generic secrets', ...details, actions }}
         >
           <SearchField

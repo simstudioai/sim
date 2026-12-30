@@ -126,19 +126,14 @@ async function fetchOAuthConnections(signal?: AbortSignal): Promise<ServiceInfo[
   }
 }
 
-interface UseOAuthConnectionsOptions {
-  enabled?: boolean
-}
-
 /**
  * Fetches all OAuth service connections with their status.
  * Returns service definitions merged with connection data.
  */
-export function useOAuthConnections({ enabled = true }: UseOAuthConnectionsOptions = {}) {
+export function useOAuthConnections() {
   return useQuery({
     queryKey: oauthConnectionsKeys.connections(),
     queryFn: ({ signal }) => fetchOAuthConnections(signal),
-    enabled,
     staleTime: OAUTH_CONNECTIONS_STALE_TIME,
     retry: false,
   })
@@ -224,7 +219,7 @@ export function useConnectOAuthService() {
       })
       if (error) {
         logger.warn('OAuth link refused', { providerId, reason: error.message })
-        throw new Error("Couldn't start connecting this account")
+        throw new Error("Couldn't start connecting account")
       }
 
       return { success: true }

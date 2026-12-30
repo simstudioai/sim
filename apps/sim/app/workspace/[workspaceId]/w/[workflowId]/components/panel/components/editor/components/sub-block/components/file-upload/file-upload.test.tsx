@@ -27,7 +27,6 @@ vi.mock('@sim/emcn', () => ({
   OverflowText: ({ label, children }: { label: string; children?: ReactNode }) => (
     <span>{children ?? label}</span>
   ),
-  Spinner: () => null,
 }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)

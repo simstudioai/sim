@@ -123,8 +123,8 @@ const COLUMN_DRAG_SCROLL_MAX_VELOCITY_PX = 14
 export interface SelectionSnapshot {
   /** Total running/queued workflow runs across the selected rows. */
   runningInSelection: number
-  /** Total running/queued workflow runs across ALL rows. Drives the page-header
-   *  RunStatusControl ("N running, Stop all"). */
+  /** Total running/queued workflow runs across ALL rows. Drives the control bar's
+   *  trailing RunStatusControl ("N running, Stop all"). */
   totalRunning: number
   /** Whether any LOADED cell has actually been claimed by a worker
    *  (`status === 'running'`). False while the in-flight set is all
@@ -3339,12 +3339,12 @@ export function TableGrid({
       estimatedCount: number
       afterCopy?: (copiedRows: TableRowType[]) => Promise<void> | void
     }) => {
-      if (typeof ClipboardItem === 'undefined' || !navigator.clipboard) {
-        toast.error("Couldn't copy cells", { description: 'Clipboard access is unavailable' })
-        return
-      }
       const isCopy = opts.verb === 'copied'
       const baseVerb = isCopy ? 'copy' : 'cut'
+      if (typeof ClipboardItem === 'undefined' || !navigator.clipboard) {
+        toast.error(`Couldn't ${baseVerb} rows`, { description: 'Clipboard access is unavailable' })
+        return
+      }
       const estimate = opts.estimatedCount
       // duration:0 keeps the in-progress toast up through long page loads; it is
       // dismissed explicitly on every settle path below.

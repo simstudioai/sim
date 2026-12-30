@@ -1,6 +1,6 @@
 'use client'
 
-import type { MouseEvent, ReactNode, Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { ActivityRow, ChipLink, cn } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { PAGE_HEADER_BAR } from '@/components/page-header-bar'
@@ -29,8 +29,6 @@ interface DetailsSubject {
 interface DetailsHeaderProps {
   /** The list the page opened from. */
   backHref: string
-  /** Runs before Back navigates; `event.preventDefault()` keeps the page (an unsaved-changes guard). */
-  onBack?: (event: MouseEvent<HTMLAnchorElement>) => void
   /** Absent while the subject loads, so Back and the tabs paint first. */
   subject?: DetailsSubject
   /** The page's view switch, under the subject. */
@@ -42,13 +40,13 @@ interface DetailsHeaderProps {
  * the right, then its tabs. Every details page (a meeting, a person, a skill, an integration, a
  * connected account) wears it.
  */
-export function DetailsHeader({ backHref, onBack, subject, tabs }: DetailsHeaderProps) {
+export function DetailsHeader({ backHref, subject, tabs }: DetailsHeaderProps) {
   const hasActions = subject && (subject.controls != null || (subject.actions?.length ?? 0) > 0)
   return (
     <div className='flex shrink-0 flex-col pb-2'>
       {/* The content's edges, with the chip pulled out by its padding so its icon lands on them. */}
       <div className={cn(PAGE_HEADER_BAR, 'md:px-page-inline')}>
-        <ChipLink href={backHref} onClick={onBack} leftIcon={ArrowLeft} edge='start'>
+        <ChipLink href={backHref} leftIcon={ArrowLeft} edge='start'>
           Back
         </ChipLink>
       </div>
