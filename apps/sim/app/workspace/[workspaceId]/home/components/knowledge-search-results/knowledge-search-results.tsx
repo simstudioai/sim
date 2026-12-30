@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ChipLink, cn, EmptyLine, focusRingOutsetClass } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -100,7 +100,7 @@ function LiveSearchResults({
       reuseFreshResult,
     }
   )
-  const { isPending, isFetching, isError, refetch } = search
+  const { isPending, isFetching, isError } = search
   const data = readableData(search)
   const showFilters = hasShownFilters || data !== undefined || awaitingRange || isError
   if (showFilters && !hasShownFilters) setHasShownFilters(true)
@@ -145,13 +145,7 @@ function LiveSearchResults({
         </div>
       )}
       {awaitingRange && <EmptyLine>Choose the days to search</EmptyLine>}
-      {isError && (
-        <ResourceLoadError
-          message="Couldn't run search"
-          onRetry={() => void refetch()}
-          isRetrying={isFetching}
-        />
-      )}
+      {isError && <QueryLoadError query={search} fallback="Couldn't run search" />}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
       {foundNothing && (
         <div role='status' className='py-2 text-sm text-[var(--text-muted)]'>

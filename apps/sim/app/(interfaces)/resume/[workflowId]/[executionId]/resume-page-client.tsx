@@ -29,7 +29,7 @@ import { RefreshCw } from '@sim/emcn/icons'
 import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { LoadingStatus } from '@/components/ui'
@@ -204,12 +204,7 @@ export default function ResumeExecutionPage({
     executionId,
     selectedContextId ?? undefined
   )
-  const {
-    error: detailLoadError,
-    isLoading: loadingDetail,
-    isFetching: fetchingDetail,
-    refetch: refetchDetail,
-  } = pauseDetailQuery
+  const { error: detailLoadError, isLoading: loadingDetail } = pauseDetailQuery
   const selectedDetail = readableData(pauseDetailQuery)
   const selectedStatus: PausePointWithQueue['resumeStatus'] =
     selectedDetail?.pausePoint.resumeStatus ?? 'paused'
@@ -745,11 +740,7 @@ export default function ResumeExecutionPage({
   const latestResumeEntry = selectedDetail?.pausePoint.latestResumeEntry
   const submittedInput = latestResumeEntry?.resumeInput
   const detailLoadNotice = detailLoadError && (
-    <ResourceLoadError
-      message="Couldn't load details"
-      onRetry={() => void refetchDetail()}
-      isRetrying={fetchingDetail}
-    />
+    <QueryLoadError query={pauseDetailQuery} fallback="Couldn't load details." />
   )
 
   return (
@@ -757,11 +748,7 @@ export default function ResumeExecutionPage({
       <div className='mx-auto w-full max-w-page px-page-inline py-page-block'>
         {executionLoadError != null && (
           <div className='mb-6'>
-            <ResourceLoadError
-              message="Couldn't load execution"
-              onRetry={() => void refetchExecutionDetail()}
-              isRetrying={refreshingExecution}
-            />
+            <QueryLoadError query={executionQuery} fallback="Couldn't load execution." />
           </div>
         )}
         <div className='mb-8 flex items-center justify-between gap-4'>

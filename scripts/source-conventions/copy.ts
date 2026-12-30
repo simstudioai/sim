@@ -1289,21 +1289,40 @@ function findToastShapes(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** A query hook's destructured fields (`const { refetch, isFetching } = useThing()`), by local name. */
-type QueryFields = Map<string, { query: Node; key: string }>
+/**
+ * A query hook's destructured fields by local name, from the hook call (`const { refetch, isFetching }
+ * = useThing()`) or from a variable bound to one (`const q = useThing(); const { refetch } = q`).
+ * `source` is the query's identity (the call node, or the variable's name) and `label` how a finding
+ * names it.
+ */
+type QueryFields = Map<string, { source: Node | string; label: string; key: string }>
 
 function destructuredQueryFields(program: Node): QueryFields {
+  const callBound = new Set<string>()
+  walk(program, (node) => {
+    if (node.type !== 'VariableDeclarator') return
+    const id = node.id as Node
+    const init = unwrap(node.init as Node)
+    if (id.type === 'Identifier' && init && isCallExpression(init)) callBound.add(id.name as string)
+  })
   const fields: QueryFields = new Map()
   walk(program, (node) => {
     if (node.type !== 'VariableDeclarator') return
     const pattern = node.id as Node
     const init = unwrap(node.init as Node)
-    if (pattern.type !== 'ObjectPattern' || !init || !isCallExpression(init)) return
+    if (pattern.type !== 'ObjectPattern' || !init) return
+    let query: { source: Node | string; label: string }
+    if (isCallExpression(init)) {
+      query = { source: init, label: `${pathOf(init.callee as Node) ?? 'the query'}()` }
+    } else if (init.type === 'Identifier' && callBound.has(init.name as string)) {
+      query = { source: init.name as string, label: init.name as string }
+    } else {
+      return
+    }
     for (const property of pattern.properties as Node[]) {
       const key = property.type === 'ObjectProperty' ? propertyKeyName(property) : undefined
       const local = unwrap(property.value as Node)
-      if (key && local?.type === 'Identifier')
-        fields.set(local.name as string, { query: init, key })
+      if (key && local?.type === 'Identifier') fields.set(local.name as string, { ...query, key })
     }
   })
   return fields
@@ -1311,8 +1330,8 @@ function destructuredQueryFields(program: Node): QueryFields {
 
 /**
  * The query a `ResourceLoadError` rebuilds: its `onRetry` only refetches one query (`q.refetch`,
- * `() => void q.refetch()`, or a `refetch` destructured from the query hook) and its `isRetrying`
- * is that query's `isFetching`. Returns the query as written (`q`, `useThing()`).
+ * `() => void q.refetch()`, or a `refetch` destructured from the query hook or a variable holding it)
+ * and its `isRetrying` is that query's `isFetching`. Returns the query as written (`q`, `useThing()`).
  */
 function rebuiltQuery(element: Node, fields: QueryFields): string | undefined {
   const value = (name: string) => {
@@ -1334,8 +1353,8 @@ function rebuiltQuery(element: Node, fields: QueryFields): string | undefined {
     const refetch = fields.get(retry.name as string)
     const fetching = fields.get(retrying.name as string)
     if (refetch?.key !== 'refetch' || fetching?.key !== 'isFetching') return
-    if (refetch.query !== fetching.query) return
-    return `${pathOf(refetch.query.callee as Node) ?? 'the query'}()`
+    if (refetch.source !== fetching.source) return
+    return refetch.label
   }
   const retryPath = pathOf(retry)
   const fetchingPath = pathOf(retrying)
@@ -1498,7 +1517,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      f.inSim && !f.test && /Couldn\\?'t /.test(f.source) && !isPublicPage(f.path, f.source),
+      f.inSim &&
+      !f.test &&
+      /Couldn(?:\\?'|&apos;|&#0*39;|&#x0*27;)t /i.test(f.source) &&
+      !isPublicPage(f.path, f.source),
     find: (f, program) => findFailureArticles(f.path, program),
   },
   {
