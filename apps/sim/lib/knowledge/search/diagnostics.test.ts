@@ -20,6 +20,7 @@ import {
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
+import { AbortReason } from '@/lib/mothership/request/session/abort-reason'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 
@@ -324,7 +325,7 @@ describe('search pipeline diagnostics', () => {
     expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private')
   })
 
-  it('tells a caller disconnect, a cancellation, a timeout, and an egress refusal apart', async () => {
+  it('tells a caller disconnect, a stop, a cancellation, a timeout, and an egress refusal apart', async () => {
     /** A real MCP request to a server that never answers, ended by `end`. */
     const mcpFailure = async (end: { reason?: unknown; timeout?: number }) => {
       const server = new Server({ name: 'stalled', version: '1' }, { capabilities: { tools: {} } })
@@ -353,6 +354,9 @@ describe('search pipeline diagnostics', () => {
     const failures = [
       new ResponseAborted(),
       await mcpFailure({ reason: new ResponseAborted() }),
+      AbortReason.UserStop,
+      await mcpFailure({ reason: AbortReason.UserStop }),
+      await mcpFailure({ reason: AbortReason.RedisPoller }),
       await mcpFailure({ reason: new DOMException('private', 'AbortError') }),
       await mcpFailure({ reason: new DOMException('private', 'TimeoutError') }),
       await mcpFailure({ timeout: 1 }),
@@ -372,6 +376,9 @@ describe('search pipeline diagnostics', () => {
       .map(([, fields]) => fields?.failure)
     expect(summaries).toEqual([
       { reason: 'cancelled' },
+      { reason: 'cancelled', code: -32001 },
+      { reason: 'cancelled' },
+      { reason: 'cancelled', code: -32001 },
       { reason: 'cancelled', code: -32001 },
       { reason: 'aborted', code: -32001 },
       { reason: 'timeout', code: -32001 },

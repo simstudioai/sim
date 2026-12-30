@@ -9,11 +9,10 @@ import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const PRODUCTS = ['lucidchart', 'lucidspark'] as const
+/** Candidates whose metadata a search reads, all at once; the connection paces them to Lucid's rate. */
 const MAX_CANDIDATES = 10
 const MAX_REGIONS = 8
 const MAX_CONTENT_BYTES = 512 * 1024
-/** Ten candidates' metadata reads finish in two rounds. */
-const METADATA_CONCURRENCY = 5
 const INTERRUPTED_MESSAGE =
   ' Lucid stopped answering before every document was checked, so only the documents read in time are listed. Search again for the rest.'
 
@@ -81,7 +80,7 @@ async function candidateMetadata(
   client: ManagedSearchMcpClient,
   candidates: { id: string; kind: string }[]
 ) {
-  const read = await readSearchCandidates(candidates, METADATA_CONCURRENCY, async (candidate) => {
+  const read = await readSearchCandidates(candidates, MAX_CANDIDATES, async (candidate) => {
     const document = await metadata(client, candidate.id)
     return document?.kind === candidate.kind ? document : undefined
   })

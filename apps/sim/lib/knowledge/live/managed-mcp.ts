@@ -1,13 +1,16 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import { LRUCache } from 'lru-cache'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import {
   MANAGED_SEARCH_MCP_READ_TOOLS,
+  MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND,
   type ManagedSearchMcpProvider,
 } from '@/lib/knowledge/live/managed-mcp-config'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 import { loadOwnManagedMcpRuntime } from '@/lib/knowledge/live/mcp-accounts'
+import { createRequestPacer } from '@/lib/knowledge/live/pacing'
 import { withSearchRequestDiagnostics } from '@/lib/knowledge/search/diagnostics'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { mcpService } from '@/lib/mcp/service'
@@ -33,6 +36,25 @@ interface ManagedSearchMcpClientOptions {
    * answers are still used only once the list confirms the tool and its schema.
    */
   callWhileListing?: boolean
+}
+
+/**
+ * One pace per connected account in this process, shared by every search and read on it, since
+ * the provider limits the user rather than one connection. An evicted pace only restarts the
+ * rolling second.
+ */
+const accountPacers = new LRUCache<string, ReturnType<typeof createRequestPacer>>({ max: 1000 })
+
+function accountPacer(provider: ManagedSearchMcpProvider, credentialId: string) {
+  const perSecond = MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND[provider]
+  if (perSecond === undefined) return undefined
+  const key = `${provider}:${credentialId}`
+  let pace = accountPacers.get(key)
+  if (!pace) {
+    pace = createRequestPacer(perSecond)
+    accountPacers.set(key, pace)
+  }
+  return pace
 }
 
 /** Fixed provider, member grant, read allowlist, current schemas, and bounded calls share one owner. */
@@ -74,7 +96,12 @@ export async function createManagedSearchMcpClient(
   const requestSignal = AbortSignal.any([signal, closed.signal])
   const allowed: readonly string[] = MANAGED_SEARCH_MCP_READ_TOOLS[provider]
   let byName: Map<string, McpTool> | undefined
-  const listing = session.listTools(requestSignal, { requireComplete: true }).then((tools) => {
+  /** The list and every call take a slot; only the connect itself is unpaced. */
+  const pace = accountPacer(provider, credentialId)
+  const listing = (async () => {
+    await pace?.(requestSignal)
+    return session.listTools(requestSignal, { requireComplete: true })
+  })().then((tools) => {
     byName = new Map(
       tools.filter((tool) => allowed.includes(tool.name)).map((tool) => [tool.name, tool])
     )
@@ -123,6 +150,8 @@ export async function createManagedSearchMcpClient(
    */
   const checkBeforeSend = () => checking ?? check()
   const send = async (name: string, args: Record<string, unknown>) => {
+    // The grant is checked after any wait for a slot, so a revocation meanwhile is still caught.
+    await pace?.(requestSignal)
     await checkBeforeSend()
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
