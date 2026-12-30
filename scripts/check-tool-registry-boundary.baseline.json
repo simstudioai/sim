@@ -407,6 +407,10 @@
         "apps/sim/lib/auth/index.ts": 409
       }
     },
+    "app/workspace/[workspaceId]/settings/billing/credit-usage/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/settings/billing/credit-usage/layout.tsx": {
       "modules": 4,
       "gateways": {}
@@ -495,6 +499,10 @@
     },
     "app/workspace/[workspaceId]/skills/loading.tsx": {
       "modules": 28,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/skills/new/error.tsx": {
+      "modules": 8,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/skills/new/loading.tsx": {

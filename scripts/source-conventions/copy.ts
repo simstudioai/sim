@@ -5,14 +5,21 @@
  * "UI module" is `UI_MODULE` in `core.ts`: `apps/sim` `app/` outside `app/api/`, `components/`,
  * and `ee/` outside a feature's server folders. Tests are not read.
  *
- * - `ui-copy` (`sim-ui-copy.md`): an error toast's title (`toastError`, `toast.error`; each branch
- *   of a conditional, a template's head) that does not open `Couldn't `, anywhere in `apps/sim`;
+ * Every toast rule reads every toast form the same way ({@link toastCall}): `toastError(title, e)`,
+ * `toast.<kind>(title, options)` and a plain `toast({ message, variant, … })`, whose `message` is
+ * its title and whose literal `variant` is its kind (`default` when omitted).
+ *
+ * - `ui-copy` (`sim-ui-copy.md`): an error toast's title (`toastError`, `toast.error`,
+ *   `toast({ variant: 'error' })`; each branch of a conditional, a template's head) that does not
+ *   open `Couldn't `, anywhere in `apps/sim` outside `app/api/`; and, anywhere in `apps/sim` outside
+ *   tests and public pages, a string, template chunk or JSX text that reads `Couldn't <verb> the|a|
+ *   an|that|this|your …` (a failure reads `Couldn't <verb> <noun>`);
  *   and in UI modules, a copy prop (`title`, `label`, `description`, `fallback`, `disabledReason`,
  *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
  *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter `, `Select a `,
  *   `Select an `, `Select the ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
- *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`. Also in UI modules: a toast title
- *   (`toast…(`, `toastError(`) that ends in `.`; JSX text that opens `Select a/an/the ` (a
+ *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`. A toast title that ends in `.`,
+ *   in any module the error-toast rule reads. Also in UI modules: JSX text that opens `Select a/an/the ` (a
  *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`);
  *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense). Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
@@ -38,7 +45,8 @@
  *   hook returns, alone or inside `??`/`||`, a conditional's branch, a template, an array or an
  *   object's value: `getErrorMessage(…)`, the `.message` of an error of unknown origin (a `catch`
  *   error, an `onError` handler's first parameter, a query's `const { error } = useThing()`, a
- *   value narrowed by `instanceof Error`, `TypeError`, `DOMException` or `ApiClientError` in an
+ *   value narrowed by `instanceof Error`, `TypeError`, `SyntaxError`, `RangeError`, `DOMException`
+ *   or `ApiClientError` in an
  *   `if`, a conditional or the left of `&&`), a
  *   query's or mutation's `save.error?.message`, or a local that holds one of these. That text can
  *   be a 5xx's, a dropped connection's or a contract failure's; `getUserFacingErrorMessage(error,
@@ -86,21 +94,26 @@
  *   `Failed to`, `Could not` or `Unable to`, or (outside a public page) ends in a period.
  *   `getUserFacingErrorMessage` shows a plain error's message as written, so it is copy.
  * - `count-label` (`sim-ui-copy.md` "Wording"): a function named `plural`/`pluralize` anywhere in
- *   `apps/sim`; and in a UI module, hook or store, a `n === 1 ? '' : 's'` suffix (either order,
+ *   `apps/sim` outside tests and the email templates; and in a UI module, hook or store, a `n === 1 ? '' : 's'` suffix (either order,
  *   `es` too) or a `noun(s)` in a string outside a log line. `countLabel` writes counted nouns.
- * - `toast-shape` (`sim-ui-copy.md` "Toast"), anywhere in `apps/sim`: a toast other than
- *   `toast.warning` whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
+ * - `toast-shape` (`sim-ui-copy.md` "Toast"), anywhere in `apps/sim`: a toast other than a
+ *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
  *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`). A toast's `duration` is
  *   not read.
- * - `hand-rolled-state` (`sim-ui-copy.md` "Empty line", "Inline error"): in a UI module, a `<p>` or
- *   `<div>` whose own text opens `No ` and whose class holds `text-[var(--text-muted)]` (an
- *   `EmptyLine`), and a `ResourceLoadError` whose `onRetry` only refetches a query `q` and whose
- *   `isRetrying` is `q.isFetching` (a `QueryLoadError`). A load error rebuilt from a query's
- *   destructured fields is not read.
+ * - `hand-rolled-state` (`sim-ui-copy.md` "Empty line", "Inline error", "Loading"): in a UI module,
+ *   a `<p>` or `<div>` whose own text opens `No ` and whose class holds `text-[var(--text-muted)]`
+ *   (an `EmptyLine`); a `ResourceLoadError` whose `onRetry` only refetches one query and whose
+ *   `isRetrying` is that query's `isFetching`, read as `q.refetch`/`q.isFetching` or as fields
+ *   destructured from one hook call (`const { refetch, isFetching } = useThing()`) (a
+ *   `QueryLoadError`); and an element with a literal `role='status'` whose only children are a
+ *   `Spinner` and an `sr-only` label (a `LoadingStatus`, `inline` inside a line or row).
  */
 import {
+  attributeExpression,
+  attributeNamed,
   boundName,
   type Check,
+  classNameText,
   FUNCTION_NODES,
   isCallExpression,
   isMemberExpression,
@@ -189,18 +202,72 @@ const COPY_PROPS = new Set([
 
 const FAILURE_WORDING = /^(?:Failed to|Could not|Unable to) /
 
-/** `toast.error(…)` or `toastError(…)`. */
-function isErrorToastCall(node: Node): boolean {
-  if (node.type !== 'CallExpression') return false
-  const callee = node.callee as Node
-  if (callee.type === 'Identifier') return callee.name === 'toastError'
-  return (
-    callee.type === 'MemberExpression' &&
-    !callee.computed &&
-    (callee.object as Node).type === 'Identifier' &&
-    (callee.object as Node).name === 'toast' &&
-    (callee.property as Node).name === 'error'
+/** The `toast.<kind>(title, options?)` methods emcn's `toast` has. */
+const TOAST_METHODS = new Set(['success', 'error', 'info', 'warning'])
+
+/** One toast call, however it is written. */
+interface ToastCall {
+  /** As written, for a finding's detail: `toastError`, `toast.success`, `toast`. */
+  callee: string
+  /**
+   * The variant it shows: `error` for `toastError` and `toast.error`, the method's for
+   * `toast.<kind>`, and a plain `toast({…})`'s literal `variant` (`default` when omitted,
+   * `undefined` when it is not a literal).
+   */
+  variant: string | undefined
+  /** The title: the first argument, or a plain `toast({…})`'s `message`. */
+  title: Node | undefined
+  /** The options object, when written in place (a plain `toast({…})`'s only argument). */
+  options: Node | undefined
+}
+
+function hasProperty(options: Node, name: string): Node | undefined {
+  return (options.properties as Node[]).find(
+    (property) => property.type === 'ObjectProperty' && propertyKeyName(property) === name
   )
+}
+
+/**
+ * `toastError(title, error)`, `toast.<kind>(title, options?)` or a plain `toast({ message, … })`,
+ * read the same way so every toast rule covers every form.
+ */
+function toastCall(node: Node): ToastCall | undefined {
+  if (node.type !== 'CallExpression') return
+  const callee = node.callee as Node
+  const args = node.arguments as Node[]
+  if (callee.type === 'Identifier' && callee.name === 'toastError') {
+    return { callee: 'toastError', variant: 'error', title: args[0], options: undefined }
+  }
+  if (callee.type === 'Identifier' && callee.name === 'toast') {
+    const options = unwrap(args[0])
+    if (options?.type !== 'ObjectExpression') {
+      return { callee: 'toast', variant: undefined, title: undefined, options: undefined }
+    }
+    const variant = hasProperty(options, 'variant')
+    return {
+      callee: 'toast',
+      variant: variant ? stringValue(unwrap(variant.value as Node)) : 'default',
+      title: hasProperty(options, 'message')?.value as Node | undefined,
+      options,
+    }
+  }
+  if (
+    callee.type !== 'MemberExpression' ||
+    callee.computed ||
+    (callee.object as Node).type !== 'Identifier' ||
+    (callee.object as Node).name !== 'toast'
+  ) {
+    return
+  }
+  const method = (callee.property as Node).name as string
+  if (!TOAST_METHODS.has(method)) return
+  const options = unwrap(args[1])
+  return {
+    callee: `toast.${method}`,
+    variant: method,
+    title: args[0],
+    options: options?.type === 'ObjectExpression' ? options : undefined,
+  }
 }
 
 /** A caught error's raw text: `error.message`, `err.message`, `saveError.message`. */
@@ -243,72 +310,27 @@ function isToastErrorDescription(value: Node | undefined): boolean {
 function findHandRolledErrorToasts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
-    if (!isErrorToastCall(node) || (node.callee as Node).type === 'Identifier') return
-    const options = unwrap((node.arguments as Node[])[1])
-    if (options?.type !== 'ObjectExpression') return
-    for (const property of options.properties as Node[]) {
-      if (property.type !== 'ObjectProperty' || propertyKeyName(property) !== 'description')
-        continue
-      if (isToastErrorDescription(property.value as Node)) {
-        violations.push({
-          rule: 'toast-error-helper',
-          file,
-          line: lineOf(node),
-          detail: 'toast.error',
-        })
-      }
+    const call = toastCall(node)
+    if (call?.variant !== 'error' || !call.options) return
+    const description = hasProperty(call.options, 'description')
+    if (description && isToastErrorDescription(description.value as Node)) {
+      violations.push({ rule: 'toast-error-helper', file, line: lineOf(node), detail: call.callee })
     }
   })
   return violations
 }
 
-/** Toast kinds that are title-only: only an error or warning toast carries a description. */
-const TITLE_ONLY_TOASTS = new Set(['info', 'success'])
-
-/** Variants of a plain `toast({…})` that may carry a description. */
+/** Variants that may carry a description; a variant that is not a literal counts as neither. */
 const DESCRIBED_VARIANTS = new Set(['error', 'warning'])
 
-function hasProperty(options: Node, name: string): Node | undefined {
-  return (options.properties as Node[]).find(
-    (property) => property.type === 'ObjectProperty' && propertyKeyName(property) === name
-  )
-}
-
-/**
- * The toast kind a described call shows when it is title-only, or `undefined` when it may carry a
- * description: `toast.info`/`toast.success` with options, or a plain `toast({…})` whose `variant`
- * is not the literal `'error'` or `'warning'` (omitted, it is the default toast).
- */
-function titleOnlyToastKind(node: Node): string | undefined {
-  const callee = node.callee as Node
-  const args = node.arguments as Node[]
-  if (callee.type === 'Identifier' && callee.name === 'toast') {
-    const options = unwrap(args[0])
-    if (options?.type !== 'ObjectExpression' || !hasProperty(options, 'description')) return
-    const variant = hasProperty(options, 'variant')
-    const value = variant ? stringValue(unwrap(variant.value as Node)) : 'default'
-    return value !== undefined && DESCRIBED_VARIANTS.has(value) ? undefined : 'toast'
-  }
-  if (
-    callee.type !== 'MemberExpression' ||
-    callee.computed ||
-    (callee.object as Node).type !== 'Identifier' ||
-    (callee.object as Node).name !== 'toast' ||
-    !TITLE_ONLY_TOASTS.has((callee.property as Node).name as string)
-  ) {
-    return
-  }
-  const options = unwrap(args[1])
-  if (options?.type !== 'ObjectExpression' || !hasProperty(options, 'description')) return
-  return `toast.${(callee.property as Node).name as string}`
-}
-
+/** A toast with a `description` whose variant is title-only (info, success or the default). */
 function findDescribedPlainToasts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
-    if (node.type !== 'CallExpression') return
-    const kind = titleOnlyToastKind(node)
-    if (kind) violations.push({ rule: 'toast-title-only', file, line: lineOf(node), detail: kind })
+    const call = toastCall(node)
+    if (!call?.options || !hasProperty(call.options, 'description')) return
+    if (call.variant !== undefined && DESCRIBED_VARIANTS.has(call.variant)) return
+    violations.push({ rule: 'toast-title-only', file, line: lineOf(node), detail: call.callee })
   })
   return violations
 }
@@ -655,7 +677,7 @@ function findRawErrorText(file: string, program: Node): Violation[] {
       flag(current.expression as Node, 'JSX', scope)
     } else if (current.type === 'CallExpression' && isSetterCall(current)) {
       for (const argument of current.arguments as Node[]) flag(argument, 'a state setter', scope)
-    } else if (isToastCall(current)) {
+    } else if (toastCall(current)) {
       for (const argument of current.arguments as Node[]) flag(argument, 'a toast', scope)
     } else if (current.type === 'ReturnStatement' && scope.hook) {
       flagErrorFields(current.argument as Node, scope)
@@ -681,22 +703,6 @@ const COMMAND_ELEMENTS = new Set([
 
 /** Transactional email templates: their copy follows `constitution.md`, not the product rules. */
 const EMAIL_TEMPLATES = 'apps/sim/components/emails/'
-
-const TOAST_METHODS = new Set(['success', 'error', 'info', 'warning', 'message', 'loading'])
-
-/** `toast(…)`, `toast.success(…)` and the other `toast.<kind>(…)`, or `toastError(…)`. */
-function isToastCall(node: Node): boolean {
-  if (node.type !== 'CallExpression') return false
-  const callee = node.callee as Node
-  if (callee.type === 'Identifier') return callee.name === 'toast' || callee.name === 'toastError'
-  return (
-    callee.type === 'MemberExpression' &&
-    !callee.computed &&
-    (callee.object as Node).type === 'Identifier' &&
-    (callee.object as Node).name === 'toast' &&
-    TOAST_METHODS.has((callee.property as Node).name as string)
-  )
-}
 
 /** The fixed text a toast's title ends with, per branch: `'Saved.'`, `` `${n} rows copied.` ``. */
 function titleEnds(node: Node | undefined): string[] {
@@ -761,28 +767,26 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     }
   }
   walk(program, (node) => {
-    if (isToastCall(node)) {
-      const title = (node.arguments as Node[])[0]
-      for (const end of titleEnds(title)) {
+    const toast = toastCall(node)
+    if (toast) {
+      for (const end of titleEnds(toast.title)) {
         if (end.endsWith('.')) flag(node, `toast '${end}' → no trailing period`)
       }
       if (productCopy) {
-        for (const text of new Set([...titleStarts(title), ...titleEnds(title)])) {
+        for (const text of new Set([...titleStarts(toast.title), ...titleEnds(toast.title)])) {
           checkWording(node, text)
         }
       }
-    }
-    if (isErrorToastCall(node)) {
-      for (const start of titleStarts((node.arguments as Node[])[0])) {
-        if (!start.startsWith("Couldn't ")) flag(node, `error toast '${start}' → Couldn't …`)
+      if (toast.variant === 'error') {
+        for (const start of titleStarts(toast.title)) {
+          if (!start.startsWith("Couldn't ")) flag(node, `error toast '${start}' → Couldn't …`)
+        }
       }
       return
     }
     if (!uiModule) return
     if (node.type === 'JSXElement' && jsxElementName(node) === 'ChipConfirmModal') {
-      const text = ((node.openingElement as Node).attributes as Node[]).find(
-        (attribute) => jsxAttributeName(attribute) === 'text'
-      )
+      const text = attributeNamed(node, 'text')
       walk(text, (part) => {
         const literal =
           part.type === 'StringLiteral'
@@ -820,7 +824,7 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     } else if (node.type === 'StringLiteral' && /^Copied!$/.test(node.value as string)) {
       flag(node, "'Copied!' → Copied")
     }
-    // A missing item is `<Noun> not found` or `This <noun> is unavailable` (sim-styling.md).
+    // A missing item is `<Noun> not found` or `This <noun> is unavailable` (sim-ui-copy.md "Missing items").
     const literal =
       node.type === 'StringLiteral' || node.type === 'JSXText'
         ? (node.value as string)
@@ -863,6 +867,35 @@ function findOrchestrationMissingWording(
     }
   })
   return violations
+}
+
+/** A failure that puts an article or determiner before its noun: `Couldn't load the changelog`. */
+const FAILURE_ARTICLE = /\bCouldn't [a-z]+ (?:the|an?|that|this|your) /
+
+/**
+ * `Couldn't <verb> the|a|an|that|this|your <noun>` in any string, template chunk or JSX text: a
+ * failure reads `Couldn't <verb> <noun>` (`Couldn't load changelog`). A string that opens
+ * `Couldn't` is copy wherever it sits (a toast, a fallback, a prop, an `Error` the UI shows, a
+ * server message), so every one is read; public pages write full sentences and are not.
+ */
+function findFailureArticles(file: string, program: Node): Violation[] {
+  const texts = stringChunks(program)
+  walk(program, (node) => {
+    if (node.type === 'JSXText') texts.push({ text: node.value as string, line: lineOf(node) })
+  })
+  const violations: Violation[] = []
+  for (const { text, line } of texts) {
+    const match = FAILURE_ARTICLE.exec(text)
+    if (match) {
+      violations.push({
+        rule: 'ui-copy',
+        file,
+        line,
+        detail: `'${match[0].trim()} …' → Couldn't <verb> <noun>`,
+      })
+    }
+  }
+  return violations.sort((a, b) => a.line - b.line)
 }
 
 const LOCALE_METHODS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
@@ -1223,25 +1256,21 @@ const SENTENCE_SUCCESS = /\b(?:is now|are now|has been|have been|was|were|is off
 function findToastShapes(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
-    if (!isToastCall(node)) return
-    const callee = node.callee as Node
-    const kind =
-      callee.type === 'Identifier'
-        ? (callee.name as string)
-        : `toast.${(callee.property as Node).name as string}`
-    const title = unwrap((node.arguments as Node[])[0])
-    if (kind !== 'toast.warning' && title?.type === 'TemplateLiteral') {
+    const call = toastCall(node)
+    if (!call) return
+    const title = unwrap(call.title)
+    if (call.variant !== 'warning' && title?.type === 'TemplateLiteral') {
       const quasis = (title.quasis as Node[]).slice(1, -1)
       if (quasis.some((quasi) => /^\s*of\s*$/.test((quasi.value as { cooked: string }).cooked))) {
         violations.push({
           rule: 'toast-shape',
           file,
           line: lineOf(node),
-          detail: `${kind} 'N of M' → toast.warning`,
+          detail: `${call.callee} 'N of M' → toast.warning`,
         })
       }
     }
-    if (kind !== 'toast.success') return
+    if (call.variant !== 'success') return
     const texts =
       title?.type === 'TemplateLiteral'
         ? (title.quasis as Node[]).map((quasi) => (quasi.value as { cooked: string }).cooked)
@@ -1252,7 +1281,7 @@ function findToastShapes(file: string, program: Node): Violation[] {
           rule: 'toast-shape',
           file,
           line: lineOf(node),
-          detail: `toast.success '${text.trim()}' → <Noun> <past participle>`,
+          detail: `${call.callee} '${text.trim()}' → <Noun> <past participle>`,
         })
       }
     }
@@ -1260,30 +1289,36 @@ function findToastShapes(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** Every string a `className` attribute holds, through `cn(…)` and conditionals. */
-function classNameText(element: Node): string {
-  const attribute = ((element.openingElement as Node).attributes as Node[]).find(
-    (candidate) => jsxAttributeName(candidate) === 'className'
-  )
-  const parts: string[] = []
-  walk(attribute, (node) => {
-    if (node.type === 'StringLiteral') parts.push(node.value as string)
-    else if (node.type === 'TemplateElement') parts.push((node.value as { cooked: string }).cooked)
+/** A query hook's destructured fields (`const { refetch, isFetching } = useThing()`), by local name. */
+type QueryFields = Map<string, { query: Node; key: string }>
+
+function destructuredQueryFields(program: Node): QueryFields {
+  const fields: QueryFields = new Map()
+  walk(program, (node) => {
+    if (node.type !== 'VariableDeclarator') return
+    const pattern = node.id as Node
+    const init = unwrap(node.init as Node)
+    if (pattern.type !== 'ObjectPattern' || !init || !isCallExpression(init)) return
+    for (const property of pattern.properties as Node[]) {
+      const key = property.type === 'ObjectProperty' ? propertyKeyName(property) : undefined
+      const local = unwrap(property.value as Node)
+      if (key && local?.type === 'Identifier')
+        fields.set(local.name as string, { query: init, key })
+    }
   })
-  return parts.join(' ')
+  return fields
 }
 
 /**
  * The query a `ResourceLoadError` rebuilds: its `onRetry` only refetches one query (`q.refetch`,
- * `() => void q.refetch()`) and its `isRetrying` is that query's `q.isFetching`. Returns `q`.
+ * `() => void q.refetch()`, or a `refetch` destructured from the query hook) and its `isRetrying`
+ * is that query's `isFetching`. Returns the query as written (`q`, `useThing()`).
  */
-function rebuiltQuery(element: Node): string | undefined {
-  const attributes = (element.openingElement as Node).attributes as Node[]
+function rebuiltQuery(element: Node, fields: QueryFields): string | undefined {
   const value = (name: string) => {
-    const attribute = attributes.find((candidate) => jsxAttributeName(candidate) === name)
-    const container = attribute?.value as Node | undefined
-    return container?.type === 'JSXExpressionContainer'
-      ? unwrap(container.expression as Node)
+    const attribute = attributeNamed(element, name)
+    return (attribute?.value as Node | null | undefined)?.type === 'JSXExpressionContainer'
+      ? attributeExpression(attribute)
       : undefined
   }
   let retry = value('onRetry')
@@ -1294,22 +1329,52 @@ function rebuiltQuery(element: Node): string | undefined {
     if (body?.type !== 'CallExpression' || (body.arguments as Node[]).length > 0) return
     retry = unwrap(body.callee as Node)
   }
+  const retrying = value('isRetrying')
+  if (retry?.type === 'Identifier' && retrying?.type === 'Identifier') {
+    const refetch = fields.get(retry.name as string)
+    const fetching = fields.get(retrying.name as string)
+    if (refetch?.key !== 'refetch' || fetching?.key !== 'isFetching') return
+    if (refetch.query !== fetching.query) return
+    return `${pathOf(refetch.query.callee as Node) ?? 'the query'}()`
+  }
   const retryPath = pathOf(retry)
-  const fetchingPath = pathOf(value('isRetrying'))
+  const fetchingPath = pathOf(retrying)
   if (!retryPath?.endsWith('.refetch') || !fetchingPath?.endsWith('.isFetching')) return
   const owner = retryPath.slice(0, -'.refetch'.length)
   return fetchingPath === `${owner}.isFetching` ? owner : undefined
 }
 
+/**
+ * A spinner announced as a status with a screen-reader label and nothing else: an element with a
+ * literal `role='status'` whose children are a `Spinner` and an `sr-only` element (`LoadingStatus`).
+ */
+function isHandRolledLoadingStatus(element: Node): boolean {
+  const role = attributeNamed(element, 'role')
+  if (!role || jsxAttributeText(role) !== 'status') return false
+  const children = (element.children as Node[]).filter(
+    (child) => !(child.type === 'JSXText' && !(child.value as string).trim())
+  )
+  if (children.length !== 2 || children.some((child) => child.type !== 'JSXElement')) return false
+  return (
+    children.some((child) => jsxElementName(child) === 'Spinner') &&
+    children.some((child) => /(?:^|\s)sr-only(?:\s|$)/.test(classNameText(child)))
+  )
+}
+
 /** The component `hand-rolled-state` points to, which builds its `ResourceLoadError` from the query. */
 const QUERY_LOAD_ERROR = 'apps/sim/components/resource-states/query-load-error.tsx'
 
+/** The component `hand-rolled-state` points to for a spinner announced as a status. */
+const LOADING_STATUS = 'apps/sim/components/ui/loading-status.tsx'
+
 /**
- * A hand-built empty line (`<p className='… text-[var(--text-muted)]'>No …</p>`) and a
- * `ResourceLoadError` that rebuilds one query's load error by hand ({@link rebuiltQuery}).
+ * A hand-built empty line (`<p className='… text-[var(--text-muted)]'>No …</p>`), a
+ * `ResourceLoadError` that rebuilds one query's load error by hand ({@link rebuiltQuery}), and a
+ * hand-built `LoadingStatus` ({@link isHandRolledLoadingStatus}).
  */
 function findHandRolledStates(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
+  const fields = destructuredQueryFields(program)
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
     const name = jsxElementName(node)
@@ -1325,15 +1390,22 @@ function findHandRolledStates(file: string, program: Node): Violation[] {
         detail: `<${name}>${ownText(node)}</${name}> → EmptyLine`,
       })
     } else if (name === 'ResourceLoadError') {
-      const query = rebuiltQuery(node)
+      const query = rebuiltQuery(node, fields)
       if (query) {
         violations.push({
           rule: 'hand-rolled-state',
           file,
           line: lineOf(node),
-          detail: `ResourceLoadError for ${query} → <QueryLoadError query={${query}}>`,
+          detail: `ResourceLoadError rebuilt from ${query} → <QueryLoadError query={…}>`,
         })
       }
+    } else if (file !== LOADING_STATUS && isHandRolledLoadingStatus(node)) {
+      violations.push({
+        rule: 'hand-rolled-state',
+        file,
+        line: lineOf(node),
+        detail: "role='status' Spinner + sr-only label → <LoadingStatus inline>",
+      })
     }
   })
   return violations
@@ -1403,16 +1475,17 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       f.ui &&
       f.path !== QUERY_LOAD_ERROR &&
-      /ResourceLoadError|text-\[var\(--text-muted\)\]/.test(f.source),
+      /ResourceLoadError|text-\[var\(--text-muted\)\]|sr-only/.test(f.source),
     find: (f, program) => findHandRolledStates(f.path, program),
   },
   {
     wants: (f) =>
       (f.inSim && !f.test && !f.api && /\btoast(?:Error)?\b/.test(f.source)) ||
       (f.ui &&
-        /Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new|[Nn]o longer (?:available|exists)/.test(
+        (/Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new/.test(
           f.source
-        )),
+        ) ||
+          /successfully|no longer (?:available|exists)/i.test(f.source))),
     find: (f, program) => findUiCopy(f.path, program, f.ui),
   },
   {
@@ -1422,6 +1495,11 @@ const CHECKS: Array<Check<CopyRule>> = [
       f.source.includes('OrchestrationError') &&
       MISSING_ITEM_WORDING.test(f.source),
     find: (f, program) => findOrchestrationMissingWording(f.path, program, f.ui),
+  },
+  {
+    wants: (f) =>
+      f.inSim && !f.test && /Couldn\\?'t /.test(f.source) && !isPublicPage(f.path, f.source),
+    find: (f, program) => findFailureArticles(f.path, program),
   },
   {
     wants: (f) =>

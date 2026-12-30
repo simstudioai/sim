@@ -46,8 +46,12 @@
  *   is a menu action object, where the key exists.
  */
 import {
+  attributeExpression,
+  attributeNamed,
   type Check,
   FUNCTION_NODES,
+  hasSpreadAttribute,
+  importBindings,
   isCallExpression,
   isMemberExpression,
   jsxAttributeName,
@@ -82,44 +86,6 @@ const FIXES = {
 
 type ControlsRule = keyof typeof FIXES
 type Violation = SourceViolation<ControlsRule>
-
-/** Each local name an `import` binds, mapped to the name it was exported under (a default or namespace import to its own name). */
-function importedNames(program: Node): Map<string, string> {
-  const names = new Map<string, string>()
-  for (const statement of program.body as Node[]) {
-    if (statement.type !== 'ImportDeclaration') continue
-    for (const specifier of statement.specifiers as Node[]) {
-      const imported =
-        specifier.type === 'ImportSpecifier'
-          ? (((specifier.imported as Node).name as string | undefined) ??
-            stringValue(specifier.imported))
-          : undefined
-      const local = (specifier.local as Node).name as string
-      names.set(local, imported ?? local)
-    }
-  }
-  return names
-}
-
-function attributesOf(element: Node): Node[] {
-  return (element.openingElement as Node).attributes as Node[]
-}
-
-function attributeNamed(element: Node, name: string): Node | undefined {
-  return attributesOf(element).find((attribute) => jsxAttributeName(attribute) === name)
-}
-
-function hasSpreadAttribute(element: Node): boolean {
-  return attributesOf(element).some((attribute) => attribute.type === 'JSXSpreadAttribute')
-}
-
-/** The expression a JSX attribute holds: `a={x}` → `x`, `a='x'` → the string, `a` → undefined. */
-function attributeExpression(attribute: Node): Node | undefined {
-  const value = attribute.value as Node | null
-  if (!value) return undefined
-  if (value.type === 'JSXExpressionContainer') return unwrap(value.expression as Node)
-  return value
-}
 
 /** `disabled={false}` and `disabled: false`: present, but never disabled. */
 function isLiteralFalse(node: Node | undefined): boolean {
@@ -378,13 +344,13 @@ const FOCUSABLE_ELEMENTS = new Set([
 ])
 
 function findPopoverFocus(file: string, program: Node): Violation[] {
-  const imports = importedNames(program)
+  const imports = importBindings(program)
   if (imports.has('PopoverAnchor')) return []
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
     const name = jsxElementName(node)
-    if (!name || imports.get(name) !== 'PopoverContent') return
+    if (!name || imports.get(name)?.imported !== 'PopoverContent') return
     if (hasSpreadAttribute(node) || attributeNamed(node, 'onOpenAutoFocus')) return
     const appearance = attributeNamed(node, 'appearance')
     if (
@@ -397,7 +363,7 @@ function findPopoverFocus(file: string, program: Node): Violation[] {
     walk(node.children, (child) => {
       if (focusable || child.type !== 'JSXElement') return
       const childName = jsxElementName(child)
-      const resolved = childName && (imports.get(childName) ?? childName)
+      const resolved = childName && (imports.get(childName)?.imported ?? childName)
       if (resolved && FOCUSABLE_ELEMENTS.has(resolved)) focusable = childName
     })
     if (focusable) {
@@ -413,12 +379,12 @@ function findPopoverFocus(file: string, program: Node): Violation[] {
 }
 
 function findClickableBadges(file: string, program: Node): Violation[] {
-  const imports = importedNames(program)
+  const imports = importBindings(program)
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
     const name = jsxElementName(node)
-    if (!name || (imports.get(name) ?? name) !== 'Badge') return
+    if (!name || (imports.get(name)?.imported ?? name) !== 'Badge') return
     if (attributeNamed(node, 'onClick')) {
       violations.push({ rule: 'clickable-badge', file, line: lineOf(node), detail: `<${name}>` })
     }
@@ -482,13 +448,13 @@ function formActionObjects(program: Node): Set<Node> {
 }
 
 function findMissingDisabledReasons(file: string, program: Node): Violation[] {
-  const imports = importedNames(program)
+  const imports = importBindings(program)
   const formActions = formActionObjects(program)
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type === 'JSXElement') {
       const name = jsxElementName(node)
-      if (!name || !REASON_COMPONENTS.has(imports.get(name) ?? name)) return
+      if (!name || !REASON_COMPONENTS.has(imports.get(name)?.imported ?? name)) return
       const disabled = attributeNamed(node, 'disabled')
       if (!disabled || isLiteralFalse(attributeExpression(disabled))) return
       if (hasSpreadAttribute(node) || attributeNamed(node, 'disabledReason')) return

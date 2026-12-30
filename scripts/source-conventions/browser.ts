@@ -183,7 +183,7 @@ const CHECKS: Array<Check<BrowserRule>> = [
       f.inSim &&
       !f.test &&
       !f.path.startsWith('apps/sim/scripts/') &&
-      f.source.includes('navigator.clipboard'),
+      /navigator\??\.clipboard/.test(f.source),
     find: (f, program) => findDirectClipboardWrites(f.path, program),
   },
   {

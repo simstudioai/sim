@@ -23,6 +23,9 @@
  * 5. `loading-placeholder`: a `loading.tsx` under a root passes `searchPlaceholder` and
  *    `placeholder` as identifiers imported from the page's module, never literals, so the loader
  *    and the page cannot drift apart.
+ * 6. `loading-back`: a `loading.tsx` under a root that paints a Back (a `backHref` prop, or a
+ *    `ChipLink leftIcon={ArrowLeft}`) has an `error.tsx` in its own folder that renders the same
+ *    Back `ChipLink`, so a failure keeps the way back the loader showed.
  *
  * Fix the route, never this list: add the `error.tsx` (`ErrorState` from
  * `@/app/workspace/[workspaceId]/components/error`), render a `LoadingStatus` or the route's
@@ -33,7 +36,14 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parse } from '@babel/parser'
+import {
+  attributeNamed,
+  jsxAttributeText,
+  jsxElementName,
+  type Node,
+  parseSource,
+  walk,
+} from './source-conventions/core'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = 'apps/sim/app'
@@ -58,7 +68,12 @@ const ERROR_TITLE = /^Couldn't load [a-z]/
 const REDIRECTS = new Set(['redirect', 'permanentRedirect', 'notFound'])
 
 export type RouteRule =
-  'missing-error' | 'error-back' | 'error-title' | 'loading-null' | 'loading-placeholder'
+  | 'missing-error'
+  | 'error-back'
+  | 'error-title'
+  | 'loading-null'
+  | 'loading-placeholder'
+  | 'loading-back'
 
 export interface RouteViolation {
   rule: RouteRule
@@ -67,33 +82,10 @@ export interface RouteViolation {
   detail: string
 }
 
-type Node = { type: string; [key: string]: unknown }
-
-function walk(node: unknown, visit: (node: Node) => void): void {
-  if (!node || typeof node !== 'object') return
-  if (Array.isArray(node)) {
-    for (const child of node) walk(child, visit)
-    return
-  }
-  const current = node as Node
-  if (typeof current.type === 'string') visit(current)
-  for (const [key, value] of Object.entries(current)) {
-    if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
-    walk(value, visit)
-  }
-}
-
-function program(source: string): Node {
-  return parse(source, {
-    sourceType: 'module',
-    plugins: ['typescript', 'jsx'],
-    errorRecovery: true,
-  }).program as unknown as Node
-}
-
-function collect(source: string, test: (node: Node) => boolean): Node[] {
+/** Every node of a parsed file that passes `test`. */
+function collect(program: Node, test: (node: Node) => boolean): Node[] {
   const found: Node[] = []
-  walk(program(source), (node) => {
+  walk(program, (node) => {
     if (test(node)) found.push(node)
   })
   return found
@@ -104,10 +96,10 @@ function isJsx(node: Node): boolean {
 }
 
 /** A page that renders nothing of its own: it only redirects or 404s. */
-export function isRedirectOnly(source: string): boolean {
+export function isRedirectOnly(program: Node): boolean {
   let redirects = false
   let renders = false
-  walk(program(source), (node) => {
+  walk(program, (node) => {
     if (isJsx(node)) renders = true
     if (node.type === 'CallExpression') {
       const callee = node.callee as Node
@@ -115,31 +107,6 @@ export function isRedirectOnly(source: string): boolean {
     }
   })
   return redirects && !renders
-}
-
-function jsxName(element: Node): string | undefined {
-  const name = (element.openingElement as Node).name as Node
-  return name.type === 'JSXIdentifier' ? (name.name as string) : undefined
-}
-
-function attribute(element: Node, name: string): Node | undefined {
-  return ((element.openingElement as Node).attributes as Node[]).find(
-    (attr) => attr.type === 'JSXAttribute' && (attr.name as Node).name === name
-  )
-}
-
-function attributeText(attr: Node | undefined): string | undefined {
-  const value = attr?.value as Node | null | undefined
-  if (!value) return undefined
-  if (value.type === 'StringLiteral') return value.value as string
-  if (value.type === 'JSXExpressionContainer') {
-    const expression = value.expression as Node
-    if (expression.type === 'StringLiteral') return expression.value as string
-    if (expression.type === 'TemplateLiteral' && (expression.expressions as Node[]).length === 0) {
-      return ((expression.quasis as Node[])[0].value as { cooked: string }).cooked
-    }
-  }
-  return undefined
 }
 
 function isLiteral(attr: Node): boolean {
@@ -160,12 +127,33 @@ function ancestors(dir: string): string[] {
   return parts.map((_, index) => parts.slice(0, parts.length - index).join('/'))
 }
 
+/** A Back `ChipLink leftIcon={ArrowLeft}` among a file's elements. */
+function hasBackLink(elements: Node[]): boolean {
+  return elements.some((element) => {
+    if (jsxElementName(element) !== 'ChipLink') return false
+    const icon = (attributeNamed(element, 'leftIcon')?.value as Node | null)?.expression as
+      Node | undefined
+    return icon?.type === 'Identifier' && icon.name === 'ArrowLeft'
+  })
+}
+
 /**
  * Every boundary violation among `files`, a map of paths relative to `apps/sim/app` to their
- * source. Only `page.tsx`, `error.tsx` and `loading.tsx` are read.
+ * source. Only `page.tsx`, `error.tsx` and `loading.tsx` are read, each parsed once.
  */
 export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>): RouteViolation[] {
   const violations: RouteViolation[] = []
+  const programs = new Map<string, Node>()
+  const programOf = (file: string) => {
+    let program = programs.get(file)
+    if (!program) {
+      program = parseSource(file, files.get(file) as string)
+      programs.set(file, program)
+    }
+    return program
+  }
+  const elementsOf = (file: string) =>
+    collect(programOf(file), (node) => node.type === 'JSXElement')
   const dirsWith = (name: string) =>
     new Set(
       [...files.keys()]
@@ -180,8 +168,7 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
   for (const dir of [...pageDirs].sort()) {
     const root = rootOf(dir)
     if (!root || dir in OWN_BOUNDARY) continue
-    const source = files.get(`${dir}/page.tsx`) as string
-    if (isRedirectOnly(source)) continue
+    if (isRedirectOnly(programOf(`${dir}/page.tsx`))) continue
     const covered = ancestors(dir).some(
       (candidate) => candidate !== root && candidate.startsWith(root) && errorDirs.has(candidate)
     )
@@ -198,9 +185,10 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
     const root = rootOf(dir)
     if (!root || !(pageDirs.has(dir) || hasPageBelow(dir))) continue
     const file = `${dir}/error.tsx`
-    const elements = collect(files.get(file) as string, (node) => node.type === 'JSXElement')
-    const state = elements.find((element) => jsxName(element) === 'ErrorState')
-    const title = state ? attributeText(attribute(state, 'title')) : undefined
+    const elements = elementsOf(file)
+    const state = elements.find((element) => jsxElementName(element) === 'ErrorState')
+    const titleAttribute = state ? attributeNamed(state, 'title') : undefined
+    const title = titleAttribute ? jsxAttributeText(titleAttribute) : undefined
     const expected = dir === root ? ROOT_TITLE : undefined
     if (expected ? title !== expected : !title || !ERROR_TITLE.test(title)) {
       violations.push({
@@ -211,13 +199,7 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
     }
     const segment = path.posix.basename(dir)
     if (dir === root || !/^\[[^.]/.test(segment) || NO_LIST.has(segment)) continue
-    const back = elements.some((element) => {
-      if (jsxName(element) !== 'ChipLink') return false
-      const icon = (attribute(element, 'leftIcon')?.value as Node | null)?.expression as
-        Node | undefined
-      return icon?.type === 'Identifier' && icon.name === 'ArrowLeft'
-    })
-    if (!back) {
+    if (!hasBackLink(elements)) {
       violations.push({
         rule: 'error-back',
         file,
@@ -229,9 +211,9 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
   for (const file of [...files.keys()].sort()) {
     if (path.posix.basename(file) !== 'loading.tsx') continue
     const dir = path.posix.dirname(file)
-    const source = files.get(file) as string
+    const program = programOf(file)
     const returnsNull = collect(
-      source,
+      program,
       (node) =>
         (node.type === 'ReturnStatement' &&
           (node.argument as Node | null)?.type === 'NullLiteral') ||
@@ -245,9 +227,10 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
       })
     }
     if (!rootOf(dir)) continue
-    for (const element of collect(source, (node) => node.type === 'JSXElement')) {
+    const elements = collect(program, (node) => node.type === 'JSXElement')
+    for (const element of elements) {
       for (const name of ['searchPlaceholder', 'placeholder']) {
-        const attr = attribute(element, name)
+        const attr = attributeNamed(element, name)
         if (attr && isLiteral(attr)) {
           violations.push({
             rule: 'loading-placeholder',
@@ -256,6 +239,18 @@ export function findRouteBoundaryViolations(files: ReadonlyMap<string, string>):
           })
         }
       }
+    }
+    const paintsBack =
+      hasBackLink(elements) || elements.some((element) => attributeNamed(element, 'backHref'))
+    if (!paintsBack || dir in OWN_BOUNDARY) continue
+    if (!errorDirs.has(dir) || !hasBackLink(elementsOf(`${dir}/error.tsx`))) {
+      violations.push({
+        rule: 'loading-back',
+        file,
+        detail: errorDirs.has(dir)
+          ? 'the loader paints a Back, but its error.tsx has no Back `ChipLink leftIcon={ArrowLeft}`'
+          : 'the loader paints a Back, but the route has no error.tsx of its own, so a failure drops it',
+      })
     }
   }
 
