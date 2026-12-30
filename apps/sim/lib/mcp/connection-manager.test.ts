@@ -434,6 +434,23 @@ describe('McpConnectionManager', () => {
       expect(clients[1].disconnect).not.toHaveBeenCalled()
     })
 
+    it('drops a connect still in flight with settings the server no longer has', async () => {
+      const connected = createDeferred<void>()
+      const disconnect = vi.fn().mockResolvedValue(undefined)
+      mockClients(() => ({ connect: vi.fn().mockReturnValue(connected.promise), disconnect }))
+      const mgr = createFreshManager()
+      const config = serverConfig('server-11')
+
+      const outdated = mgr.connect(config, 'user-1', 'ws-1', 'before')
+      await vi.waitFor(() => expect(MockMcpClientConstructor).toHaveBeenCalled())
+      await mgr.connect(config, 'user-1', 'ws-1', 'after')
+      connected.resolve()
+      await outdated
+
+      expect(disconnect).toHaveBeenCalledOnce()
+      expect(mgr.hasConnection('server-11')).toBe(false)
+    })
+
     it('keeps retrying when its attempt finds another connect in flight that then fails', async () => {
       vi.useFakeTimers()
       let closeHandler: (() => void) | undefined

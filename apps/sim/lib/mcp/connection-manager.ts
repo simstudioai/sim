@@ -78,7 +78,7 @@ export class McpConnectionManager {
   private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private listeners = new Set<ToolsChangedListener>()
   /** Connects in flight, marked `stale` when the server's settings change before they finish. */
-  private connectingServers = new Map<string, { stale: boolean }>()
+  private connectingServers = new Map<string, { settings: string; stale: boolean }>()
   private idleCheckTimer: ReturnType<typeof setInterval> | null = null
   private disposed = false
   private unsubscribePubSub?: () => void
@@ -145,8 +145,8 @@ export class McpConnectionManager {
     }
 
     const key = connectionKey(config)
-    const previous = this.states.get(key)
-    if (previous && previous.settings !== settings) await this.disconnectByKey(key)
+    const previous = this.connectingServers.get(key) ?? this.states.get(key)
+    if (previous && previous.settings !== settings) await this.disconnectServer(config.id)
 
     if (this.connections.has(key) || this.connectingServers.has(key)) {
       logger.info('Already has a managed connection or is connecting, skipping', {
@@ -161,7 +161,7 @@ export class McpConnectionManager {
       return { supportsListChanged: false }
     }
 
-    const connecting = { stale: false }
+    const connecting = { settings, stale: false }
     this.connectingServers.set(key, connecting)
 
     try {
