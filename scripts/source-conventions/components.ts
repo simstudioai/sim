@@ -427,7 +427,8 @@ function findChipChrome(file: string, program: Node): Violation[] {
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
     const name = jsxElementName(node)
-    if (!name || !CHIP_COMPONENTS.has(imports.get(name)?.imported ?? '')) return
+    const binding = name ? imports.get(name) : undefined
+    if (binding?.source !== '@sim/emcn' || !CHIP_COMPONENTS.has(binding.imported)) return
     const attribute = attributeNamed(node, 'className')
     if (!attribute) return
     for (const { text, line } of stringChunks(attribute)) {
@@ -579,14 +580,6 @@ function expectedIcons(label: string): readonly string[] | undefined {
   return VERB_ICONS.find((entry) => entry.label.test(label))?.icons
 }
 
-/**
- * A command whose visible label and icon are both written out where the label's verb has one
- * mark: a menu action object (`label` and `icon` beside `onSelect`, `href` or `children`), or an
- * element whose own text is the label and whose `icon`/`leftIcon` prop or single emcn icon child
- * is the mark. An icon-only control (a toolbar button whose `label` is its tooltip) is not read:
- * there the mark tells apart commands that share a verb (`Delete row`, `Delete column`). The icon
- * is compared by the name it was imported under, so an alias does not hide it.
- */
 /** A retry command's label: `Try again` or `Retry`. */
 const RETRY_LABEL = /^(?:Try again|Retry)$/
 
@@ -624,6 +617,14 @@ function isUnmarkedRetry(element: Node, imports: Map<string, ImportBinding>): bo
   return !(element.children as Node[]).some((child) => child.type === 'JSXElement')
 }
 
+/**
+ * A command whose visible label and icon are both written out where the label's verb has one
+ * mark: a menu action object (`label` and `icon` beside `onSelect`, `href` or `children`), or an
+ * element whose own text is the label and whose `icon`/`leftIcon` prop or single emcn icon child
+ * is the mark. An icon-only control (a toolbar button whose `label` is its tooltip) is not read:
+ * there the mark tells apart commands that share a verb (`Delete row`, `Delete column`). The icon
+ * is compared by the name it was imported under, so an alias does not hide it.
+ */
 function findActionIcons(file: string, program: Node): Violation[] {
   const imports = importBindings(program)
   const violations: Violation[] = []
@@ -665,7 +666,11 @@ function findActionIcons(file: string, program: Node): Violation[] {
         rule: 'action-icon',
         file,
         line: lineOf(node),
-        detail: `'${retryLabel(node)}' with no icon → leftIcon={RefreshCw}`,
+        detail: `'${retryLabel(node)}' with no icon → ${
+          imports.get(jsxElementName(node) ?? '')?.imported === 'Button'
+            ? '<RefreshCw /> child'
+            : 'leftIcon={RefreshCw}'
+        }`,
       })
       return
     }

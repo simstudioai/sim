@@ -1046,9 +1046,6 @@
   "apps/sim/lib/credential-groups/application/public-enrollment.test.ts": {
     "TS2741": 2
   },
-  "apps/sim/lib/credential-groups/application/slack-managed-users.test.ts": {
-    "TS2739": 1
-  },
   "apps/sim/lib/credential-groups/oauth.test.ts": {
     "TS2345": 8
   },

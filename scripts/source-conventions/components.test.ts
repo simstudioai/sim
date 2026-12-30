@@ -263,6 +263,8 @@ describe('chip-chrome', () => {
     ].join('\n')
     expect(hits(COMPONENT, IMPORT + source, 'chip-chrome')).toEqual([])
     expect(hits(COMPONENT, "const a = <Chip className='mt-2' />", 'chip-chrome')).toEqual([])
+    const other = "import Chip from './chip'\nconst a = <Chip className='mt-2' />"
+    expect(hits(COMPONENT, other, 'chip-chrome')).toEqual([])
   })
 })
 
@@ -668,6 +670,12 @@ describe('action-icon retry chips', () => {
       "const d = <Button variant='ghost' onClick={retry}>Retry</Button>",
     ].join('\n')
     expect(lines(COMPONENT, IMPORT + source, 'action-icon')).toEqual([2, 3, 4, 5])
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Try again' with no icon → leftIcon={RefreshCw}",
+      "'Try again' with no icon → leftIcon={RefreshCw}",
+      "'Retry' with no icon → leftIcon={RefreshCw}",
+      "'Retry' with no icon → <RefreshCw /> child",
+    ])
   })
 
   it('leaves a marked, spread or non-emcn retry and other labels alone', () => {

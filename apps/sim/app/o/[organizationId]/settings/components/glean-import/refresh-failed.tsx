@@ -20,7 +20,7 @@ export function RefreshFailed({ queries }: RefreshFailedProps) {
   if (!failed.some((query) => readableData(query) != null)) return null
   return (
     <ResourceLoadError
-      message="Couldn't refresh page, so it may be out of date"
+      message="Couldn't refresh, so what is shown may be out of date"
       isRetrying={failed.some(({ isFetching }) => isFetching)}
       onRetry={() => {
         for (const query of failed) void query.refetch()

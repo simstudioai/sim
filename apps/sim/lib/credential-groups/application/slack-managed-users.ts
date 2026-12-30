@@ -72,6 +72,7 @@ export const startSlackCredentialGroupConfiguration: OperationUseCase<
 > = {
   operation: credentialGroupOperations.startSlackConfiguration,
   async execute({ principal, input }) {
+    assertOperationPrincipal(principal, credentialGroupOperations.startSlackConfiguration)
     const { organizationId, credentialGroupId } = input
     await authorizeSlackConfiguration(
       principal,

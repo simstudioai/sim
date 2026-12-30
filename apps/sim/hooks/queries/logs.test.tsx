@@ -345,7 +345,7 @@ describe('useCancelExecution', () => {
         executionId: 'execution-1',
       })
       const assertion = expect(mutation).rejects.toThrow(
-        "Couldn't confirm run stopped: network unavailable"
+        "Couldn't confirm stop: network unavailable"
       )
       await vi.runAllTimersAsync()
       await assertion
