@@ -734,7 +734,7 @@ export function SecretsEditor({
     if (countPasteRows(text, MAX_ENV_PASTE_ROWS) > MAX_ENV_PASTE_ROWS) {
       e.preventDefault()
       toast.warning('Paste has too many secrets', {
-        description: `Keep this under ${formatCount(MAX_ENV_PASTE_ROWS)} rows`,
+        description: `Max ${formatCount(MAX_ENV_PASTE_ROWS)} rows`,
       })
       return
     }
@@ -777,7 +777,7 @@ export function SecretsEditor({
     if (countPasteRows(text, MAX_ENV_PASTE_ROWS) > MAX_ENV_PASTE_ROWS) {
       e.preventDefault()
       toast.warning('Paste has too many secrets', {
-        description: `Keep this under ${formatCount(MAX_ENV_PASTE_ROWS)} rows`,
+        description: `Max ${formatCount(MAX_ENV_PASTE_ROWS)} rows`,
       })
       return
     }
