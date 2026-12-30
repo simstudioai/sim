@@ -267,6 +267,7 @@ function giveRowMouseFocus(event: React.PointerEvent<HTMLDivElement>) {
   const row = event.currentTarget.ownerDocument.activeElement
   if (
     event.pointerType === 'mouse' &&
+    event.button === 0 &&
     row instanceof HTMLElement &&
     row.getAttribute('role')?.startsWith('menuitem') &&
     event.target instanceof Node &&
