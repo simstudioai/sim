@@ -58,7 +58,12 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
       title={reason}
       actions={
         waiting ? (
-          <Chip variant='primary' disabled={answered} onClick={() => void finish()}>
+          <Chip
+            variant='primary'
+            disabled={answered}
+            disabledReason='Waiting for Sim to continue'
+            onClick={() => void finish()}
+          >
             Done
           </Chip>
         ) : settled ? (

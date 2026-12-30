@@ -120,6 +120,8 @@ const prefetchChunkEditor = () => {
  */
 const CHUNK_SEARCH_DEBOUNCE_MS = 200 as const
 
+const NO_CHANGES_REASON = 'No changes to save'
+
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface DocumentProps {
@@ -1128,6 +1130,7 @@ export function Document({
         label: saveLabel,
         onSelect: handleSaveClick,
         disabled: !isDirty || saveStatus === 'saving',
+        disabledReason: saveStatus === 'saving' ? undefined : NO_CHANGES_REASON,
       },
     ],
     [saveLabel, handleSaveClick, isDirty, saveStatus]
@@ -1150,6 +1153,7 @@ export function Document({
             icon: ChevronUp,
             onSelect: handleNavigatePrev,
             disabled: !canNavigatePrev,
+            disabledReason: 'Already first',
           }}
           mobileIconOnly
         />
@@ -1159,6 +1163,7 @@ export function Document({
             icon: ChevronDown,
             onSelect: handleNavigateNextChunk,
             disabled: !canNavigateNext,
+            disabledReason: 'Already last',
           }}
           mobileIconOnly
         />
@@ -1176,6 +1181,7 @@ export function Document({
               label: saveLabel,
               onSelect: handleSaveClick,
               disabled: !isDirty || saveStatus === 'saving',
+              disabledReason: saveStatus === 'saving' ? undefined : NO_CHANGES_REASON,
             },
           ]
         : [],

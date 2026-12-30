@@ -53,6 +53,9 @@ export function useConnectorActions({
     connector.status === 'syncing' ||
     (state.syncsPerMember && connector.memberSyncStatus === 'running')
   const pauseDisabled = actionsDisabled || syncRunning
+  const actionsDisabledReason = disabled
+    ? 'Save or discard changes first'
+    : 'Wait for the current change to finish'
 
   function triggerSync() {
     if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return
@@ -90,6 +93,7 @@ export function useConnectorActions({
                 label: 'Settings',
                 icon: Settings,
                 disabled: actionsDisabled,
+                disabledReason: actionsDisabledReason,
                 onSelect: onEdit,
               },
             ]

@@ -576,14 +576,19 @@ function RangeCalendarView({
       )}
 
       <div className='mt-3 flex items-center justify-between gap-2'>
-        <Chip onClick={clear} disabled={!rangeStart && !rangeEnd}>
+        <Chip onClick={clear} disabled={!rangeStart && !rangeEnd} disabledReason='Nothing to clear'>
           Clear
         </Chip>
         <div className='flex items-center gap-2'>
           <Chip variant='border-shadow' onClick={() => onCancel?.()}>
             Cancel
           </Chip>
-          <Chip variant='primary' onClick={apply} disabled={!rangeStart}>
+          <Chip
+            variant='primary'
+            onClick={apply}
+            disabled={!rangeStart}
+            disabledReason='No start date selected'
+          >
             Apply
           </Chip>
         </div>

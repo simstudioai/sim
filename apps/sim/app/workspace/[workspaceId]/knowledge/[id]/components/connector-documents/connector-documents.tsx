@@ -17,6 +17,8 @@ import {
 } from '@/hooks/queries/kb/connectors'
 import { useUpdateDocument } from '@/hooks/queries/kb/knowledge'
 
+const BUSY_REASON = 'Wait for the current change to finish'
+
 interface ConnectorDocumentsProps {
   knowledgeBaseId: string
   connectorId: string
@@ -95,6 +97,7 @@ export function ConnectorDocuments({
                             icon: RefreshCw,
                             primary: true,
                             disabled: isRecoveryPending,
+                            disabledReason: BUSY_REASON,
                             onSelect: () =>
                               retryMutation.mutate(
                                 {
@@ -116,6 +119,7 @@ export function ConnectorDocuments({
                       icon: doc.userExcluded ? Undo : Ban,
                       primary: doc.userExcluded,
                       disabled: isRecoveryPending,
+                      disabledReason: BUSY_REASON,
                       onSelect: () => {
                         const mutation = doc.userExcluded ? restoreMutation : excludeMutation
                         mutation.mutate(

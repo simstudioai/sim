@@ -24,6 +24,8 @@ import {
 } from '@/hooks/queries/computer-use'
 import { useComputerUseStatus } from '@/hooks/use-computer-use-status'
 
+const SAVING_REASON = 'Another change is saving'
+
 /** Shells without app commands report no app-data permissions, so their rows stay hidden. */
 const PERMISSION_LABELS: Record<ComputerUsePermission, string> = {
   accessibility: 'Accessibility',
@@ -135,6 +137,7 @@ function ComputerUseSettingsControls() {
                       variant='border-shadow'
                       aria-label={`Allow ${label} in System Settings`}
                       disabled={pending}
+                      disabledReason={SAVING_REASON}
                       onClick={() =>
                         void update(async () =>
                           setStatus(await bridge.requestPermission(permission))
@@ -184,7 +187,7 @@ function ComputerUseSettingsControls() {
                   actions={[
                     deleteAction(() => setRevoking(app), {
                       label: 'Revoke',
-                      ...disabledBy(pending ? 'Another change is saving' : undefined),
+                      ...disabledBy(pending ? SAVING_REASON : undefined),
                     }),
                   ]}
                 />

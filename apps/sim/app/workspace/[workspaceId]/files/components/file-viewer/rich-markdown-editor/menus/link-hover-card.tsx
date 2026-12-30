@@ -212,7 +212,13 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
               editor.commands.focus()
             }}
           />
-          <ToolbarButton icon={Check} label='Apply link' disabled={!canEdit} onClick={commitEdit} />
+          <ToolbarButton
+            icon={Check}
+            label='Apply link'
+            disabled={!canEdit}
+            disabledReason='File is read-only'
+            onClick={commitEdit}
+          />
         </>
       ) : (
         <>

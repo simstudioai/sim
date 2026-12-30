@@ -154,6 +154,7 @@ export function Lightbox({ children, src, alt }: LightboxProps) {
             leftIcon={Minus}
             aria-label='Zoom out'
             disabled={zoom <= ZOOM_MIN}
+            disabledReason='Already at minimum zoom'
             onClick={() => handleControlZoom(zoom - ZOOM_STEP)}
           />
           <Chip
@@ -167,6 +168,7 @@ export function Lightbox({ children, src, alt }: LightboxProps) {
             leftIcon={Plus}
             aria-label='Zoom in'
             disabled={zoom >= ZOOM_MAX}
+            disabledReason='Already at maximum zoom'
             onClick={() => handleControlZoom(zoom + ZOOM_STEP)}
           />
         </div>

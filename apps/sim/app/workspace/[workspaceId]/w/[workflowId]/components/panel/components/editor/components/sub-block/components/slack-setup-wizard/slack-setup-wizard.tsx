@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
 import { LoadingStatus } from '@/components/ui'
 import { buildSlackAppCreationUrl, getSlackAppNameError } from '@/lib/integrations/slack-manifest'
+import { useReadOnlyReason } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -52,6 +53,7 @@ export function SlackSetupWizard({
 }: SlackSetupWizardProps) {
   const [open, setOpen] = useState<boolean>(false)
   const launcherDisabled = isPreview || disabled
+  const readOnlyReason = useReadOnlyReason()
 
   return (
     <>
@@ -59,6 +61,7 @@ export function SlackSetupWizard({
         fullWidth
         onClick={() => setOpen(true)}
         disabled={launcherDisabled}
+        disabledReason={isPreview ? 'Read-only preview' : readOnlyReason}
         rightIcon={ChevronRight}
       >
         Set up Slack app

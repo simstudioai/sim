@@ -181,6 +181,13 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )
   const own = accountsData?.viewerMcpAccounts?.find(({ mcpServerId }) => mcpServerId === server?.id)
+  const connectBlockedReason = server
+    ? undefined
+    : isConnectingWithheld
+      ? "Your organization doesn't let you connect accounts"
+      : accountsData
+        ? 'Ask your admin to set up Glean'
+        : "Accounts haven't loaded"
 
   const startRun = (body: StartGleanImportRunBody) =>
     start.mutate(body, {
@@ -305,6 +312,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           actionLabel={reconnects ? 'Reconnect Glean' : 'Connect Glean'}
           onAction={openConnect}
           actionDisabled={!server}
+          actionDisabledReason={connectBlockedReason}
         />
       )}
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
@@ -365,13 +373,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
             variant: 'primary' as const,
             onSelect: openConnect,
             disabled: !server,
-            disabledReason: server
-              ? undefined
-              : isConnectingWithheld
-                ? "Your organization doesn't let you connect accounts"
-                : accountsData
-                  ? 'Ask your admin to set up Glean'
-                  : "Accounts haven't loaded",
+            disabledReason: connectBlockedReason,
           },
         ]
       : screen === 'start'
@@ -463,7 +465,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         asOf={asOf}
         account={account}
         onRetry={canReadGlean ? (ids) => startRun({ action: 'retry', itemIds: ids }) : null}
-        canRetry={canStart}
+        retryBlockedReason={startBlockedReason}
       />
     )
   }

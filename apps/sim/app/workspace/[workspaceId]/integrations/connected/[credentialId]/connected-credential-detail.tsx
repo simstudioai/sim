@@ -259,6 +259,10 @@ export function ConnectedCredentialDetail({
     router.push(backHref)
   }
 
+  const reconnecting =
+    connectOAuthService.isPending ||
+    connectMicrosoftDataverseOAuthService.isPending ||
+    dataverseBinding.isPending
   const reconnectable =
     credential?.type === 'oauth' ||
     credential?.type === 'service_account' ||
@@ -270,16 +274,13 @@ export function ConnectedCredentialDetail({
             ? [
                 {
                   id: 'reconnect',
-                  label: 'Reconnect',
+                  label: reconnecting ? 'Reconnecting…' : 'Reconnect',
                   icon: RefreshCw,
                   onSelect:
                     credential.type === 'oauth' && credential.providerId !== 'quickbooks'
                       ? () => void handleReconnectOAuth()
                       : () => setReconnectOpen(true),
-                  disabled:
-                    connectOAuthService.isPending ||
-                    connectMicrosoftDataverseOAuthService.isPending ||
-                    dataverseBinding.isPending,
+                  disabled: reconnecting,
                 },
               ]
             : []),
@@ -288,7 +289,7 @@ export function ConnectedCredentialDetail({
             : []),
           {
             id: 'delete',
-            label: 'Disconnect',
+            label: deleteCredential.isPending ? 'Disconnecting…' : 'Disconnect',
             icon: Unlink,
             destructive: true,
             onSelect: () => setShowDeleteConfirmDialog(true),

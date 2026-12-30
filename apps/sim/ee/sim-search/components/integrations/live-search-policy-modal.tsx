@@ -255,7 +255,12 @@ function ServiceAccountSource({
                 Edit connection
               </ChipLink>
             )}
-            <Chip leftIcon={Plus} disabled={disabled} onClick={onAdd}>
+            <Chip
+              leftIcon={Plus}
+              disabled={disabled}
+              disabledReason='Saving changes'
+              onClick={onAdd}
+            >
               Add connection
             </Chip>
           </div>

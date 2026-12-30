@@ -74,6 +74,7 @@ export function EnterprisePaymentMethodRow({
         <Chip
           variant='border-shadow'
           disabled={!loaded || startAutoPay.isPending}
+          disabledReason={loaded ? 'Opening payment setup' : 'Loading payment method'}
           onClick={handleSetUp}
         >
           {autoPay ? 'Update' : 'Set up auto-pay'}

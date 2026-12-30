@@ -97,6 +97,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
       <Chip
         variant='border-shadow'
         disabled={blocked !== null || adding !== null}
+        disabledReason={blocked ? BLOCKED_TEXT[blocked] : 'Import is paused'}
         onClick={() => {
           look.mutate({ action: 'preview' })
           setIsAddOpen(true)

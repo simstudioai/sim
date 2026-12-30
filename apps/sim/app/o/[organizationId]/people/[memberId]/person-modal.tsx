@@ -106,7 +106,11 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
                 fullWidth
               />
               {draft.startDate && (
-                <Chip disabled={update.isPending} onClick={() => change('startDate', null)}>
+                <Chip
+                  disabled={update.isPending}
+                  disabledReason='Saving changes'
+                  onClick={() => change('startDate', null)}
+                >
                   Clear
                 </Chip>
               )}

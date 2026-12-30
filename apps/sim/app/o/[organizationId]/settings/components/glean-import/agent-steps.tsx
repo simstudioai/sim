@@ -81,6 +81,7 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
             data-finish-step
             aria-label={`Done for ${title}`}
             disabled={finish.isPending || isFinished}
+            disabledReason={isFinished ? 'Already done' : 'Saving your choice'}
             onClick={(event) => {
               if (!item.version) return
               const wasLast = onPress(event.currentTarget)

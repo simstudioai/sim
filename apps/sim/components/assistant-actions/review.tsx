@@ -545,6 +545,7 @@ export function AssistantActionReviewMessage({
             <div className='pb-3'>
               <Chip
                 disabled={receiptQuery.isFetchingNextPage}
+                disabledReason='Loading more action history'
                 onClick={() => void receiptQuery.fetchNextPage()}
               >
                 More action history
@@ -617,6 +618,15 @@ function ReviewAvailability({ label }: ReviewAvailabilityProps) {
   )
 }
 
+const ACCOUNT_UNAVAILABLE_REASON = 'Account is unavailable'
+
+/** Why the review's controls are paused: a decision is saving, or the review couldn't refresh. */
+function reviewBlockedReason(review: ReviewContextValue): string | undefined {
+  if (review.submitting) return 'Saving review'
+  if (review.query.isError) return "Couldn't refresh action review"
+  return undefined
+}
+
 interface ActionReviewProps {
   action: ReviewAction
   review: ReviewContextValue
@@ -632,6 +642,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
   const error =
     review.drafts.runId === action.runId ? review.drafts.errors[action.toolCallId] : undefined
   const disabled = review.submitting || review.query.isError
+  const blockedReason = reviewBlockedReason(review)
   const pendingDecision =
     review.pendingDecision?.toolCallId === action.toolCallId
       ? review.pendingDecision.decision
@@ -655,7 +666,11 @@ function ActionReview({ action, review }: ActionReviewProps) {
         }
         actions={
           action.fields.some((field) => field.editable) ? (
-            <Chip disabled={disabled} onClick={() => setEditing(!editing)}>
+            <Chip
+              disabled={disabled}
+              disabledReason={blockedReason}
+              onClick={() => setEditing(!editing)}
+            >
               {editing ? 'Done' : 'Edit'}
             </Chip>
           ) : undefined
@@ -708,6 +723,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
             <Chip
               variant='primary'
               disabled={disabled || !action.account?.active}
+              disabledReason={blockedReason ?? ACCOUNT_UNAVAILABLE_REASON}
               onClick={(event) => message?.submit([action], 'allow', event.currentTarget)}
             >
               {pendingDecision === 'allow' ? 'Saving…' : 'Allow'}
@@ -715,6 +731,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
             <Chip
               size='md'
               disabled={disabled}
+              disabledReason={blockedReason}
               onClick={(event) => message?.submit([action], 'skip', event.currentTarget)}
             >
               {pendingDecision === 'skip' ? 'Saving…' : 'Cancel'}
@@ -733,6 +750,7 @@ interface ReviewBatchActionsProps {
 function ReviewBatchActions({ review }: ReviewBatchActionsProps) {
   const message = useContext(reviewMessageContext)
   const disabled = review.submitting || review.query.isError
+  const blockedReason = reviewBlockedReason(review)
   const hasMore = review.query.data?.nextCursor != null
   if (review.actions.length < 2 && !review.submitting && !hasMore) return null
   return (
@@ -741,12 +759,14 @@ function ReviewBatchActions({ review }: ReviewBatchActionsProps) {
         <div aria-busy={review.submitting} className='flex flex-wrap items-center gap-2'>
           <Chip
             disabled={disabled || review.actions.some((action) => !action.account?.active)}
+            disabledReason={blockedReason ?? ACCOUNT_UNAVAILABLE_REASON}
             onClick={(event) => message?.submit(review.actions, 'allow', event.currentTarget)}
           >
             Allow {review.actions.length} shown
           </Chip>
           <Chip
             disabled={disabled}
+            disabledReason={blockedReason}
             onClick={(event) => message?.submit(review.actions, 'skip', event.currentTarget)}
           >
             Cancel {review.actions.length} shown

@@ -677,6 +677,7 @@ function PolicyDetail({
                     })
                   }
                   disabled={draft.piiStages[activeStage].entityTypes.length === 0}
+                  disabledReason='Nothing selected'
                 >
                   Deselect all
                 </Chip>

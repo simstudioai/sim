@@ -10,6 +10,8 @@ interface ToolbarButtonProps {
   shortcut?: string
   isActive?: boolean
   disabled?: boolean
+  /** Why the button is disabled, shown in its tooltip in place of the label. */
+  disabledReason?: string
   onClick: () => void
 }
 
@@ -21,6 +23,7 @@ export function ToolbarButton({
   shortcut,
   isActive,
   disabled,
+  disabledReason,
   onClick,
 }: ToolbarButtonProps) {
   return (
@@ -33,6 +36,7 @@ export function ToolbarButton({
           aria-label={label}
           aria-pressed={isActive}
           disabled={disabled}
+          disabledReason={disabledReason}
           onPointerDown={(event) => event.preventDefault()}
           onClick={onClick}
           className={cn(
@@ -44,7 +48,13 @@ export function ToolbarButton({
         </Button>
       </Tooltip.Trigger>
       <Tooltip.Content>
-        {shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label}
+        {disabled && disabledReason ? (
+          disabledReason
+        ) : shortcut ? (
+          <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut>
+        ) : (
+          label
+        )}
       </Tooltip.Content>
     </Tooltip.Root>
   )

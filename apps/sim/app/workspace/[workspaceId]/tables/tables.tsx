@@ -129,6 +129,8 @@ import { useImportTrayStore } from '@/stores/table/import-tray/store'
 
 const logger = createLogger('Tables')
 
+const IMPORTING_CSV_REASON = 'Importing CSV'
+
 const SEARCH_COLUMNS: ResourceColumn[] = [...TABLE_COLUMNS, FOLDER_LOCATION_COLUMN]
 
 /** This list's private drag MIME, so a drag started on another list is never mistaken for one
@@ -1251,6 +1253,7 @@ function TablesContent() {
               icon: Upload,
               onSelect: () => csvInputRef.current?.click(),
               disabled: uploading,
+              disabledReason: IMPORTING_CSV_REASON,
             },
           ]
         : []),
@@ -1261,6 +1264,7 @@ function TablesContent() {
               icon: FolderPlus,
               onSelect: handleCreateFolder,
               disabled: createFolder.isPending,
+              disabledReason: 'Creating folder',
             },
           ]
         : []),
@@ -1271,6 +1275,7 @@ function TablesContent() {
               icon: Plus,
               onSelect: handleCreateTable,
               disabled: uploading || createTable.isPending,
+              disabledReason: uploading ? IMPORTING_CSV_REASON : 'Creating table',
             },
           ]
         : []),

@@ -259,6 +259,16 @@ export const ActionBar = memo(
      * this reason. Run posts over HTTP, so it never pauses.
      */
     const pausedReason = userPermissions.editPausedReason
+    /** Why Duplicate, Remove from subflow and Delete are disabled, matching their `disabled`. */
+    const editBlockedReason =
+      pausedReason ??
+      (isWorkflowRunning
+        ? 'Workflow is running'
+        : isLocked || isParentLocked
+          ? 'Block is locked'
+          : undefined)
+    const noteColorBlockedReason =
+      editBlockedReason ?? (onNoteColorChange ? undefined : "Color can't be changed here")
     const firstActionId: ActionId = isNoteBlock
       ? 'color'
       : !isInsideSubflow || isWorkflowRunning
@@ -426,6 +436,7 @@ export const ActionBar = memo(
                     }}
                     className={cn(getActionButtonStyles('run'), isWorkflowRunning && 'group/run')}
                     disabled={!canStopWorkflow && !canRunFromBlock}
+                    disabledReason='Run previous blocks first'
                   >
                     {isWorkflowRunning ? (
                       isRunning ? (
@@ -443,13 +454,9 @@ export const ActionBar = memo(
                   </Button>
                 </span>
               </Tooltip.Trigger>
-              <Tooltip.Content>
-                {(() => {
-                  if (isWorkflowRunning) return 'Stop'
-                  if (!dependenciesSatisfied) return 'Run previous blocks first'
-                  return 'Run from block'
-                })()}
-              </Tooltip.Content>
+              {(canStopWorkflow || canRunFromBlock) && (
+                <Tooltip.Content>{isWorkflowRunning ? 'Stop' : 'Run from block'}</Tooltip.Content>
+              )}
             </Tooltip.Root>
           )}
 
@@ -515,6 +522,7 @@ export const ActionBar = memo(
                         Boolean(pausedReason) ||
                         !onNoteColorChange
                       }
+                      disabledReason={noteColorBlockedReason}
                       aria-label='Note color'
                       onClick={(event) => event.stopPropagation()}
                     >
@@ -522,7 +530,7 @@ export const ActionBar = memo(
                     </Button>
                   </DropdownMenuTrigger>
                 </Tooltip.Trigger>
-                {!isWorkflowRunning && <Tooltip.Content>{pausedReason ?? 'Color'}</Tooltip.Content>}
+                <Tooltip.Content>{noteColorBlockedReason ?? 'Color'}</Tooltip.Content>
               </Tooltip.Root>
               <DropdownMenuContent
                 align='center'
@@ -611,16 +619,13 @@ export const ActionBar = memo(
                     disabled={
                       isWorkflowRunning || isLocked || isParentLocked || Boolean(pausedReason)
                     }
+                    disabledReason={editBlockedReason}
                   >
                     <Duplicate className={ICON_SIZE} />
                   </Button>
                 </span>
               </Tooltip.Trigger>
-              {!isWorkflowRunning && (
-                <Tooltip.Content>
-                  {pausedReason ?? (isLocked || isParentLocked ? 'Block is locked' : 'Duplicate')}
-                </Tooltip.Content>
-              )}
+              {!editBlockedReason && <Tooltip.Content>Duplicate</Tooltip.Content>}
             </Tooltip.Root>
           )}
 
@@ -645,17 +650,13 @@ export const ActionBar = memo(
                     disabled={
                       isWorkflowRunning || isLocked || isParentLocked || Boolean(pausedReason)
                     }
+                    disabledReason={editBlockedReason}
                   >
                     <LogOut className={ICON_SIZE} />
                   </Button>
                 </span>
               </Tooltip.Trigger>
-              {!isWorkflowRunning && (
-                <Tooltip.Content>
-                  {pausedReason ??
-                    (isLocked || isParentLocked ? 'Block is locked' : 'Remove from subflow')}
-                </Tooltip.Content>
-              )}
+              {!editBlockedReason && <Tooltip.Content>Remove from subflow</Tooltip.Content>}
             </Tooltip.Root>
           )}
 
@@ -675,16 +676,13 @@ export const ActionBar = memo(
                   disabled={
                     isWorkflowRunning || isLocked || isParentLocked || Boolean(pausedReason)
                   }
+                  disabledReason={editBlockedReason}
                 >
                   <Trash className={ICON_SIZE} />
                 </Button>
               </span>
             </Tooltip.Trigger>
-            {!isWorkflowRunning && (
-              <Tooltip.Content>
-                {pausedReason ?? (isLocked || isParentLocked ? 'Block is locked' : 'Delete')}
-              </Tooltip.Content>
-            )}
+            {!editBlockedReason && <Tooltip.Content>Delete</Tooltip.Content>}
           </Tooltip.Root>
         </div>
       </div>

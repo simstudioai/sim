@@ -42,7 +42,11 @@ export function WorkspaceBudgetSection({
       <BudgetSection
         label={teamWorkspace ? 'Workspace budget' : 'Member workspace budget'}
         action={
-          <Chip onClick={() => setModalOpen(true)} disabled={!data}>
+          <Chip
+            onClick={() => setModalOpen(true)}
+            disabled={!data}
+            disabledReason={isError ? "Couldn't load budget" : 'Loading budget'}
+          >
             {actionLabel}
           </Chip>
         }

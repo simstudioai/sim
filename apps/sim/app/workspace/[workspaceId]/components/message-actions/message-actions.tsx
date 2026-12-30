@@ -193,6 +193,7 @@ export const MessageActions = memo(function MessageActions({
             aria-label='Fork in new chat'
             onClick={handleFork}
             disabled={forkChat.isPending}
+            disabledReason='Forking chat'
             className={BUTTON_CLASS}
           >
             <Split className={cn(ICON_CLASS, 'rotate-90')} />

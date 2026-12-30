@@ -30,8 +30,7 @@ interface ToolbarButtonProps {
   icon: ComponentType<{ className?: string }>
   onClick: () => void
   shortcut?: string
-  disabled?: boolean
-  /** Why the button is disabled; shown as its tooltip in place of the label. */
+  /** Why the button is disabled, shown as its tooltip in place of the label; enabled when unset. */
   disabledReason?: string
 }
 
@@ -39,11 +38,10 @@ function ToolbarButton({
   label,
   icon: Icon,
   shortcut,
-  disabled,
   disabledReason,
   onClick,
 }: ToolbarButtonProps) {
-  if (disabled && disabledReason) {
+  if (disabledReason) {
     return (
       <Button
         aria-label={label}
@@ -66,7 +64,6 @@ function ToolbarButton({
           variant='quiet'
           size='icon'
           className='pointer-coarse:size-11'
-          disabled={disabled}
           onClick={onClick}
         >
           <Icon className='size-3.5' />
@@ -165,16 +162,14 @@ export const WorkflowControls = memo(function WorkflowControls({
             icon={Undo}
             shortcut={formatShortcut('Z')}
             onClick={undo}
-            disabled={!canUndo || Boolean(pausedReason)}
-            disabledReason={pausedReason}
+            disabledReason={pausedReason ?? (canUndo ? undefined : 'Nothing to undo')}
           />
           <ToolbarButton
             label='Redo'
             icon={Redo}
             shortcut={formatShortcut('Z', { shift: true })}
             onClick={redo}
-            disabled={!canRedo || Boolean(pausedReason)}
-            disabledReason={pausedReason}
+            disabledReason={pausedReason ?? (canRedo ? undefined : 'Nothing to redo')}
           />
         </>
       )}

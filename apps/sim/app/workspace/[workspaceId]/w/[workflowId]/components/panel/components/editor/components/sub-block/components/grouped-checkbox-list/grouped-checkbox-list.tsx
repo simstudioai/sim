@@ -13,6 +13,7 @@ import {
 import { ManageWorkspace } from '@sim/emcn/icons'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useReadOnlyReason } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 
@@ -50,6 +51,7 @@ export function GroupedCheckboxList({
   disabled = false,
 }: GroupedCheckboxListProps) {
   const activeSearchTarget = useActiveSearchTarget()
+  const readOnlyReason = useReadOnlyReason()
   const [open, setOpen] = useState(false)
   const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
   const optionRefs = useRef<Record<number, HTMLDivElement | null>>({})
@@ -116,6 +118,7 @@ export function GroupedCheckboxList({
       <Button
         variant='ghost'
         disabled={disabled}
+        disabledReason={readOnlyReason}
         onClick={() => setOpen(true)}
         className={cn(
           'flex w-full cursor-pointer justify-between rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0',

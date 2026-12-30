@@ -130,6 +130,7 @@ export function OrganizationConnectionRequests({
           <Chip
             variant='border-shadow'
             disabled={update.isPending}
+            disabledReason='Wait for the current change to finish'
             onClick={() => openEditor(policy.enabled)}
           >
             Edit

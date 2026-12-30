@@ -233,6 +233,8 @@ const FILES_SEARCH_DEBOUNCE_MS = 200 as const
 /** Failed uploads a batch's error toast names before summing up the rest. */
 const MAX_LISTED_UPLOAD_FAILURES = 3
 
+const UPLOADING_REASON = 'Wait for the upload to finish'
+
 /**
  * Deliberately absent from {@link filesSortParams}, so the location column is not offered in
  * the sort menu — those columns are a URL contract, and ordering by path is not worth
@@ -1721,12 +1723,14 @@ function FilesContent() {
               icon: Upload,
               onSelect: handleUploadClick,
               disabled: uploading,
+              disabledReason: UPLOADING_REASON,
             },
             {
               label: 'New folder',
               icon: FolderPlus,
               onSelect: handleCreateFolder,
               disabled: createFolder.isPending,
+              disabledReason: 'Creating folder',
             },
             {
               label: 'New file',
@@ -1734,6 +1738,7 @@ function FilesContent() {
               onSelect: handleCreateFile,
               onPrefetch: prefetchFileViewer,
               disabled: uploading || creatingFile,
+              disabledReason: uploading ? UPLOADING_REASON : 'Creating file',
             },
           ]
         : [],

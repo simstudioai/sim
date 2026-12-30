@@ -311,7 +311,7 @@ export function SponsorshipSubscriptionRows({
               disabled={actions.isWithdrawing}
               onClick={() => setConfirmingStop(true)}
             >
-              Stop paid continuation
+              {actions.isWithdrawing ? 'Stopping paid continuation…' : 'Stop paid continuation'}
             </Chip>
           ) : null}
         </SettingsRow>

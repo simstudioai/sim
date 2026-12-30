@@ -426,10 +426,10 @@ describe('custom block unsaved changes', () => {
     })
     expect(useSettingsDirtyStore.getState().pendingLeave).toBeNull()
     const discard = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
-      (element) => element.textContent?.trim() === 'Discard'
+      (element) => element.textContent?.startsWith('Discard')
     )
     if (!discard) throw new Error('Missing discard action')
-    expect(discard.disabled).toBe(true)
+    expect(discard.getAttribute('aria-disabled')).toBe('true')
     act(() => {
       discard.click()
     })

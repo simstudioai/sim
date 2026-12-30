@@ -120,6 +120,7 @@ export function ExtensionHeader({
         leftIcon={Plus}
         aria-label='New chat'
         disabled={!chatId}
+        disabledReason='Already in a new chat'
         onClick={() => onSelectChat(null)}
       />
       <ChipLink
