@@ -95,7 +95,7 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
       const text =
         others === 'silent'
           ? "Sim hasn't heard anything for a while"
-          : "Sim can't hear your microphone"
+          : "Sim can't hear your microphone. Check it isn't muted."
       return { text, settings: 'microphone' }
     }
   }

@@ -11,11 +11,17 @@ let sent: CaptureEvent[]
 let watch: SilenceWatch
 let nowMs: number
 
-/** Lets the meeting go on, each track's loudest sample at a steady level, out of 32,768. */
-function hear(levels: Record<DesktopMeetingTrack, number>, ms: number): void {
+/**
+ * Lets the meeting go on, each track's loudest sample at a steady level, out of 32,768; a track
+ * left out hears nothing at all.
+ */
+function hear(levels: Partial<Record<DesktopMeetingTrack, number>>, ms: number): void {
   for (let left = ms; left > 0; left -= CHUNK_MS) {
     nowMs += CHUNK_MS
-    for (const track of MEETING_TRACKS) watch.hear(track, levels[track], nowMs)
+    for (const track of MEETING_TRACKS) {
+      const level = levels[track]
+      if (level !== undefined) watch.hear(track, level, nowMs)
+    }
   }
 }
 
@@ -56,9 +62,19 @@ it('takes a quiet microphone for silence only once the call is quiet too', () =>
   ])
 })
 
-it('leaves a track that is not live as it says, and silent once it is live again', () => {
+it('leaves a track that is not live as it says', () => {
   hear({ me: 0, others: 5_000 }, MINUTE)
   watch.report({ type: 'track', track: 'me', status: 'reconnecting' })
+  expect(statuses('me')).toEqual(['live', 'silent', 'reconnecting'])
+})
+
+it('gives a microphone opened again a fresh 30 seconds, however long it was gone', () => {
+  hear({ me: 5_000, others: 5_000 }, SECOND)
+  watch.report({ type: 'track', track: 'me', status: 'starting' })
+  hear({ others: 5_000 }, MINUTE)
   watch.report({ type: 'track', track: 'me', status: 'live' })
-  expect(statuses('me')).toEqual(['live', 'silent', 'reconnecting', 'silent'])
+  hear({ me: 0, others: 5_000 }, 29 * SECOND)
+  expect(statuses('me')).toEqual(['live', 'starting', 'live'])
+  hear({ me: 0, others: 5_000 }, 2 * SECOND)
+  expect(statuses('me').at(-1)).toBe('silent')
 })
