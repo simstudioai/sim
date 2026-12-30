@@ -82,7 +82,10 @@ export function InvitationDisclosure({
         </p>
       )}
       {outcome === 'blocked' && (
-        <p>You can't join this organization yet. Ask the person who invited you.</p>
+        <p>
+          You can't join this organization yet. Accept to see why, or ask the person who invited
+          you.
+        </p>
       )}
       {outcome === null && (
         <p>Couldn't load what this invitation changes. Refresh to review it before accepting.</p>

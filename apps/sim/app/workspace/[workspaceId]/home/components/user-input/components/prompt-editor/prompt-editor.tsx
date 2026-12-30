@@ -109,12 +109,9 @@ export function PromptEditor({
   )
 
   const overlayContent = useMemo(() => {
-    if (usePlainTextMode) return null
+    // Forced colors backs any glyph here with a Canvas plate, which would cover the placeholder.
+    if (usePlainTextMode || !value) return null
     const contexts = editor.contexts
-
-    if (!value) {
-      return <span>{'\u00A0'}</span>
-    }
 
     if (contexts.length === 0) {
       const displayText = value.endsWith('\n') ? `${value}\u200B` : value

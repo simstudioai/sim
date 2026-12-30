@@ -14,11 +14,11 @@ interface DashboardFeatureGateProps {
 export function DashboardFeatureGate({ pageTitle, children }: DashboardFeatureGateProps) {
   const enabled = useFeatureFlag('dashboards')
   if (enabled) return children
-  if (!pageTitle) return <EmptyState title="Dashboard isn't available" />
+  if (!pageTitle) return <EmptyState title='This dashboard is unavailable' />
   return (
     <Resource>
       <Resource.Header title={pageTitle} />
-      <EmptyState inset='page' title="Dashboard isn't available" />
+      <EmptyState inset='page' title='This page is unavailable' />
     </Resource>
   )
 }

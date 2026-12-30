@@ -1,7 +1,7 @@
 'use client'
 
 import { ActivityRow, Badge } from '@sim/emcn'
-import { Database, Plus } from '@sim/emcn/icons'
+import { Plus, Upload } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -120,7 +120,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
         {filteredDrains.map((drain) => (
           <ActivityRow
             key={drain.id}
-            leading={<Database />}
+            leading={<Upload />}
             title={drain.name}
             detail={
               <>
