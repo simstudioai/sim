@@ -5,7 +5,6 @@ import {
   Button,
   ChipModal,
   ChipModalBody,
-  ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -206,14 +205,7 @@ export const MessageActions = memo(function MessageActions({
         onOpenChange={handleModalClose}
         srTitle='Share feedback'
       >
-        <ChipModalHeader
-          onClose={() => handleModalClose(false)}
-          description={
-            <ChipModalDescription>What could Sim have done better?</ChipModalDescription>
-          }
-        >
-          Share feedback
-        </ChipModalHeader>
+        <ChipModalHeader onClose={() => handleModalClose(false)}>Share feedback</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField type='custom' title='Response quality'>
             {(aria) => (

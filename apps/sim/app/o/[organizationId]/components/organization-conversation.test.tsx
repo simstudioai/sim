@@ -209,7 +209,10 @@ it('keeps the shown mode and its query in the URL when a hidden conversation adm
   )
   const show = (requestMode: 'agent' | 'assistant', active: boolean) =>
     act(async () =>
-      renderHome(<OrganizationConversation requestMode={requestMode} active={active} />)
+      renderHome(
+        <OrganizationConversation requestMode={requestMode} active={active} />,
+        window.location.search
+      )
     )
   const location = () => `${window.location.pathname}${window.location.search}`
 
