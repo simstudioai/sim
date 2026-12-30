@@ -17,8 +17,8 @@ import {
   CHART_TICK_FILL,
   CHART_TICK_FONT_SIZE,
   formatTimeTick,
-  resolveBarTickValues,
   resolveChartPadding,
+  resolveScaleTicks,
   resolveSpanMs,
   resolveTimeTickIndices,
 } from './geometry'
@@ -130,7 +130,7 @@ function BarChartComponent(props: BarChartProps) {
     [buckets, layers]
   )
 
-  const tickValues = resolveBarTickValues(Math.max(...totals, 0))
+  const tickValues = resolveScaleTicks(Math.max(...totals, 0))
   const maxValue = tickValues[tickValues.length - 1]
   const tickLabels = tickValues.map((value) =>
     value === 0 ? '0' : unit ? formatBarValue(value, unit) : formatChartCompactNumber(value)

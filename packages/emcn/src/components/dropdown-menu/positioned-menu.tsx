@@ -2,7 +2,12 @@
 
 import * as React from 'react'
 import { MenuActionItems, type MenuActions } from './actions'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  menuFocusWasLost,
+} from './dropdown-menu'
 
 type DropdownMenuContentProps = React.ComponentPropsWithoutRef<typeof DropdownMenuContent>
 
@@ -93,11 +98,9 @@ export const PositionedMenu = React.forwardRef<HTMLDivElement, PositionedMenuPro
     const restoreFocus = (event: Event) => {
       onCloseAutoFocus?.(event)
       event.preventDefault()
-      const active = document.activeElement
-      const focusWasLost = !active || active === document.body || active.closest('[role="menu"]')
       const opener = openerRef.current
       openerRef.current = null
-      if (focusWasLost && opener?.isConnected) opener.focus({ preventScroll: true })
+      if (menuFocusWasLost() && opener?.isConnected) opener.focus({ preventScroll: true })
     }
 
     return (

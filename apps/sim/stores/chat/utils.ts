@@ -2,9 +2,10 @@ import { getPanelWidth, getTerminalHeight } from '@/lib/workflows/layout'
 import type { ChatPosition } from '@/stores/chat/types'
 
 /**
- * Floating chat dimensions
+ * Floating chat dimensions. The width fits the header's Chat, Add inputs and Outputs labels and
+ * its two buttons without truncating.
  */
-const DEFAULT_WIDTH = 305
+const DEFAULT_WIDTH = 328
 const DEFAULT_HEIGHT = 286
 
 /**

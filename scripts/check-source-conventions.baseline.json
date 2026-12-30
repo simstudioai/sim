@@ -1302,7 +1302,6 @@
     "apps/sim/app/workspace/[workspaceId]/upgrade/components/comparison-table/comparison-table.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/upgrade/components/plan-card/plan-card.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar.tsx": 5,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/chat/chat.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/grouped-checkbox-list/grouped-checkbox-list.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/selector-combobox/selector-combobox.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/skill-input/skill-input.tsx": 1,
