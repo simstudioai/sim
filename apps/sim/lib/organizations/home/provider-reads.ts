@@ -42,7 +42,8 @@ const RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 const GMAIL_THREAD_CONCURRENCY = 5
 /** The Outlook read tool's own ceiling for a folder listing. */
 const OUTLOOK_MESSAGE_LIMIT = 10
-/** Asks only for the headers a widget shows, so no mail body is ever fetched. */
+// Each read asks only for what its widget shows, so no mail body, event description, or
+// attendee list is ever fetched.
 const GMAIL_THREAD_FIELDS = [
   ['metadataHeaders', 'From'],
   ['metadataHeaders', 'Subject'],
@@ -53,6 +54,9 @@ const OUTLOOK_MESSAGE_FIELDS = [
 ] as const
 const OUTLOOK_EVENT_FIELDS = [
   ['$select', 'id,subject,start,end,isAllDay,isCancelled,webLink'],
+] as const
+const GOOGLE_EVENT_FIELDS = [
+  ['fields', 'items(id,status,summary,start,end,htmlLink),nextPageToken,nextSyncToken,timeZone'],
 ] as const
 const UNKNOWN_SENDER = 'Unknown sender'
 const NO_SUBJECT = '(No subject)'
@@ -437,7 +441,8 @@ export async function readGoogleCalendarDay({
       maxResults: HOME_CALENDAR_EVENT_LIMIT,
       orderBy: 'startTime',
     },
-    signal
+    signal,
+    GOOGLE_EVENT_FIELDS
   )
   return output.events.flatMap((event) => {
     if (event.status === 'cancelled' || !usableId(event.id, HOME_ITEM_ID_LIMITS.event)) return []
