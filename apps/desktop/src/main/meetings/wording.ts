@@ -3,7 +3,8 @@ import {
   type DesktopMeetingRecording,
   type MeetingRemedy,
 } from '@sim/desktop-bridge'
-import type { PillCommand, PillView } from '@/shared/meeting-pill'
+import type { UpcomingEvent } from '@/main/meetings/client'
+import type { PillCommand, PillMessage, PillView } from '@/shared/meeting-pill'
 
 /** What people are told before a recording; change it here only. */
 export const CONSENT = {
@@ -40,7 +41,7 @@ function remedyAction(remedy: MeetingRemedy): { command: PillCommand; label: str
   }
 }
 
-function message(recording: DesktopMeetingRecording): PillView['message'] {
+function message(recording: DesktopMeetingRecording): PillMessage | null {
   const told = describeRecording(recording)
   if (told) {
     const { text, remedy, settings } = told
@@ -58,10 +59,36 @@ function message(recording: DesktopMeetingRecording): PillView['message'] {
 /** The pill for a meeting. */
 export function pillView(recording: DesktopMeetingRecording, hasAnswer: boolean): PillView {
   return {
+    kind: 'recording',
     phase: recording.phase,
     elapsedMs: recording.elapsedMs,
     canResume: recording.resumableUntil !== null,
     message: message(recording),
     hasAnswer,
+  }
+}
+
+/** What Sim offers to record: a call under way in an app, or a meeting on the calendar beginning. */
+export type MeetingOffer = { app: string } | { event: UpcomingEvent }
+
+/** The pill offering to record, which stays until the person answers it. */
+export function offerView(offer: MeetingOffer): PillView {
+  const record = { command: 'record', label: 'Record' } as const
+  const notNow = { command: 'not-now', label: 'Not now' } as const
+  if ('app' in offer) {
+    return {
+      kind: 'offer',
+      message: {
+        text: "Looks like you're in a call. Record?",
+        actions: [record, notNow, { command: 'mute-app', label: `Don't ask for ${offer.app}` }],
+      },
+    }
+  }
+  return {
+    kind: 'offer',
+    message: {
+      text: offer.event.title ? `Record ${offer.event.title}?` : 'Record this meeting?',
+      actions: [record, notNow],
+    },
   }
 }

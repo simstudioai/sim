@@ -113,6 +113,13 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  /** What is about to begin on the person's own calendar, for the recorder to offer to record. */
+  listUpcomingCalendarEvents: defineOrganizationOperation({
+    id: 'organization.meetings.upcoming_events.list',
+    pageRead: true,
+    capability: 'meetings.record',
+    ...member,
+  }),
   // permission-group-exempt: people change only meetings they recorded.
   linkCalendarEvent: defineOrganizationOperation({
     id: 'organization.meetings.calendar_event.link',

@@ -8,15 +8,20 @@ import {
 } from '@sim/desktop-bridge'
 import { isRecordLike } from '@sim/utils/object'
 import type { MenuItemConstructorOptions, Session, WebContents } from 'electron'
-import { app, systemPreferences } from 'electron'
+import { app, powerMonitor, systemPreferences } from 'electron'
 import type { ConfigStore } from '@/main/config'
 import { readMeetingShortcut } from '@/main/desktop-settings'
 import { showShellDialog } from '@/main/dialogs'
 import { GlobalShortcut } from '@/main/global-shortcut'
 import type { HostedPanelHost } from '@/main/hosted-panel'
 import { watchAudioUse } from '@/main/meetings/audio-use'
+import { CalendarWatch, eventKey } from '@/main/meetings/calendar-watch'
 import { CallWatcher } from '@/main/meetings/call-watcher'
-import { meetingRoute, type MeetingTarget } from '@/main/meetings/client'
+import {
+  type CalendarEventReference,
+  meetingRoute,
+  type MeetingTarget,
+} from '@/main/meetings/client'
 import { askConsent } from '@/main/meetings/consent'
 import { MeetingNotifier } from '@/main/meetings/notifier'
 import type { Organization } from '@/main/meetings/organizations'
@@ -28,7 +33,7 @@ import { SpeakerNamesAsk } from '@/main/meetings/speaker-permission'
 import { loadSpeakerReader, SpeakerWatch } from '@/main/meetings/speaker-watch'
 import { SummaryWatch } from '@/main/meetings/summary-watch'
 import { MeetingWindow } from '@/main/meetings/window'
-import { pillView } from '@/main/meetings/wording'
+import { type MeetingOffer, offerView, pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
 import type { Microphone } from '@/shared/meeting-capture'
 import type { PillCommand } from '@/shared/meeting-pill'
@@ -38,6 +43,17 @@ const RED_DOT = '\u001b[31m●\u001b[0m'
 const PAUSED_DOT = '○'
 /** The least time the pill tells of a recording that stopped by itself. */
 const NOTICE_MS = 60_000
+
+/** Only what names the event, for Sim to find it again on the person's own calendar. */
+const eventReference = ({ provider, calendarId, eventId }: CalendarEventReference) => ({
+  provider,
+  calendarId,
+  eventId,
+})
+
+/** Under way, or still being saved. */
+const isUnfinished = (recording: DesktopMeetingRecording | null) =>
+  recording !== null && recording.phase !== 'stopped'
 
 /** Whether a process is still there. */
 function isRunning(pid: number): boolean {
@@ -88,9 +104,13 @@ export function createMeetings(deps: MeetingsDeps) {
   let notified: DesktopMeetingRecording['prompt'] = null
   /** The microphones the recorder last saw; none until it has been open. */
   let microphones: Microphone[] = []
+  /** What the pill offers to record, until the person answers, it is over, or a recording starts. */
+  let offer: MeetingOffer | null = null
+  /** Recordings asked for that have yet to start, or fail to. */
+  let starting = 0
 
   const notifier = new MeetingNotifier({ preferences: deps.preferences })
-  /** Apart from what is asked about a call or a recording, which comes and goes while one waits. */
+  /** Apart from what is asked about a recording, which comes and goes while one waits. */
   const summaryNotifier = new MeetingNotifier({ preferences: deps.preferences })
 
   const service = createMeetingService({
@@ -129,6 +149,9 @@ export function createMeetings(deps: MeetingsDeps) {
       calls.reset()
       stopWatchingCalls = access ? watchAudioUse((users) => calls.update(users)) : null
       calls.recordingChanged()
+      calendar.stop()
+      withdrawOffer()
+      watchCalendar()
       if (!access) {
         closeNotification()
         summaryNotifier.close()
@@ -153,20 +176,40 @@ export function createMeetings(deps: MeetingsDeps) {
     onCall: (name) => {
       if (config.get('meetingCallPrompt') === false) return
       if (config.get('meetingCallPromptMuted')?.includes(name)) return
-      notified = null
-      notifier.show({
-        title: "Looks like you're in a call. Record?",
-        body: name,
-        actions: [
-          { label: 'Record', run: () => void record() },
-          { label: `Don't ask for ${name}`, run: () => muteCallPrompt(name) },
-        ],
-      })
+      // Not over a recording still being saved, which the pill is telling of.
+      if (isUnfinished(service.getRecording())) return
+      // The calendar's offer stands for the meeting this call is of, answered or not, until it ends.
+      if (calendar.isOffered()) return
+      offerToRecord({ app: name })
+    },
+    onCallOver: (name) => {
+      if (offer && 'app' in offer && offer.app === name) withdrawOffer()
     },
     onCallEnded: () => void service.stop('call_ended'),
     onCallQuiet: () => service.askStillRecording(),
     onCallBack: () => service.callWentOn(),
     isRunning,
+  })
+
+  const calendar = new CalendarWatch({
+    read: async () => {
+      const access = service.access()
+      return access
+        ? service.listUpcomingEvents(access.organizationId)
+        : { events: [], complete: true }
+    },
+    onStarting: (event) => {
+      // Not over a recording, one starting or one still being saved, nor another meeting's offer;
+      // it is offered once those are gone. An offer for a call gives way to it.
+      if (starting > 0 || isUnfinished(service.getRecording()) || (offer && 'event' in offer)) {
+        return false
+      }
+      offerToRecord({ event })
+      return true
+    },
+    onEnded: (event) => {
+      if (offer && 'event' in offer && eventKey(offer.event) === eventKey(event)) withdrawOffer()
+    },
   })
 
   const speakerReader = loadSpeakerReader()
@@ -254,7 +297,12 @@ export function createMeetings(deps: MeetingsDeps) {
     if (isNew || told) pillHidden = false
     if (recording?.prompt === 'still_recording') pillHidden = false
     if (isNew) hasAnswer = false
-    if (isNew && recording?.phase === 'recording') closeNotification()
+    if (isNew && recording?.phase === 'recording') {
+      closeNotification()
+      offer = null
+    }
+    // A meeting that began during the recording may be offered now.
+    if (isUnfinished(before) && !isUnfinished(recording)) calendar.retry()
     if (!recording) meetingWindow.close()
     showPill()
     if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
@@ -290,6 +338,26 @@ export function createMeetings(deps: MeetingsDeps) {
     }
   }
 
+  /** Offers to record by the pill, which stays until the person answers. Never records by itself. */
+  function offerToRecord(next: MeetingOffer): void {
+    offer = next
+    showPill()
+  }
+
+  /** Takes the offer down, and offers a meeting it kept back, if there is one. */
+  function withdrawOffer(): void {
+    if (!offer) return
+    offer = null
+    calendar.retry()
+    showPill()
+  }
+
+  /** Looks for meetings about to begin while Sim may offer to record them. */
+  function watchCalendar(): void {
+    if (service.access() && config.get('meetingCallPrompt') !== false) calendar.start()
+    else calendar.stop()
+  }
+
   /** The pill again, in place of a meeting window that has gone. */
   function restorePill(): void {
     pillHidden = false
@@ -307,7 +375,11 @@ export function createMeetings(deps: MeetingsDeps) {
     // Something must always show that a recording is under way; the meeting window does too.
     const hidden =
       meetingWindow.visible || (pillHidden && (deps.isTrayShown() || !service.isRecording()))
-    const shown = recording && !over && !hidden ? pillView(recording, hasAnswer) : null
+    const shown = offer
+      ? offerView(offer)
+      : recording && !over && !hidden
+        ? pillView(recording, hasAnswer)
+        : null
     // The pill asks "Still recording?" itself while it shows the question; nothing else does.
     const pillAsks = shown?.message?.actions.some(({ command }) => command === 'keep-recording')
     notifyPrompt(pillAsks ? null : (recording?.prompt ?? null))
@@ -355,6 +427,21 @@ export function createMeetings(deps: MeetingsDeps) {
       case 'call-audio-settings':
         void openCallAudioSettings()
         break
+      case 'record': {
+        const answered = offer
+        if (!answered) break
+        // Started first, so that no meeting held back is offered over it.
+        void record('event' in answered ? eventReference(answered.event) : undefined)
+        withdrawOffer()
+        break
+      }
+      case 'not-now':
+        withdrawOffer()
+        break
+      case 'mute-app':
+        if (offer && 'app' in offer) muteCallPrompt(offer.app)
+        withdrawOffer()
+        break
     }
   }
 
@@ -369,7 +456,24 @@ export function createMeetings(deps: MeetingsDeps) {
     meetingWindow.open({ organizationId: recording.organizationId, id: recording.meetingId })
   }
 
-  async function record(takeover = false): Promise<void> {
+  /**
+   * `calendarEvent`: the meeting it was offered as, for Sim to link the recording to. No meeting is
+   * offered while it starts; once it has, or has not, one held back may be.
+   */
+  async function record(calendarEvent?: CalendarEventReference): Promise<void> {
+    starting += 1
+    try {
+      await startRecording(calendarEvent)
+    } finally {
+      starting -= 1
+      calendar.retry()
+    }
+  }
+
+  async function startRecording(
+    calendarEvent?: CalendarEventReference,
+    takeover = false
+  ): Promise<void> {
     const access = service.access()
     if (!access) return
     let organizationId: string
@@ -379,7 +483,7 @@ export function createMeetings(deps: MeetingsDeps) {
       // Which organization is on screen cannot be told, and no other may be taken for it.
       return explain({ ok: false, reason: 'offline' })
     }
-    const result = await service.record({ organizationId, takeover })
+    const result = await service.record({ organizationId, takeover, calendarEvent })
     if (result.ok) return
     if (result.reason !== 'recording_elsewhere') return explain(result)
     const { response } = await showShellDialog({
@@ -390,7 +494,7 @@ export function createMeetings(deps: MeetingsDeps) {
       cancelId: 1,
       floating: true,
     })
-    if (response === 0) await record(true)
+    if (response === 0) await startRecording(calendarEvent, true)
   }
 
   async function resume(): Promise<void> {
@@ -465,6 +569,9 @@ export function createMeetings(deps: MeetingsDeps) {
 
   function setCallPrompt(on: boolean): void {
     config.set('meetingCallPrompt', on)
+    // Stopped first, so that taking the offer down brings no other.
+    watchCalendar()
+    if (!on) withdrawOffer()
     deps.onMenuChanged()
   }
 
@@ -476,6 +583,10 @@ export function createMeetings(deps: MeetingsDeps) {
 
   return {
     ...service,
+    start(): void {
+      service.start()
+      powerMonitor.on('resume', () => calendar.wake())
+    },
     openWindow,
     keepRecording,
     /** Sim's icon was put in the menu bar, or taken out of it. */
@@ -557,7 +668,7 @@ export function createMeetings(deps: MeetingsDeps) {
             ],
           },
           {
-            label: 'Ask to Record Calls',
+            label: 'Ask to Record Calls and Meetings',
             type: 'checkbox',
             checked: config.get('meetingCallPrompt') !== false,
             click: (menuItem) => setCallPrompt(menuItem.checked),
@@ -582,6 +693,7 @@ export function createMeetings(deps: MeetingsDeps) {
     /** Lets go of what belongs to the app rather than to a recording, as it quits. */
     quit(): void {
       stopWatchingCalls?.()
+      calendar.stop()
       speakerWatch.dispose()
       speakerNamesAsk.dispose()
       summaries.clear()

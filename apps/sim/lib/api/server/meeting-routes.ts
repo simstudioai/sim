@@ -5,6 +5,7 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
+import type { CalendarEvent, CalendarProvider } from '@/lib/meetings/calendar/source'
 import {
   MeetingConflictError,
   MeetingGoneError,
@@ -96,6 +97,25 @@ export const meetSpeakersRoutePolicy = {
     bucketName: 'meetings-meet-speakers',
     config: BUSY_BUCKET,
   }),
+}
+
+/** An event on one of the person's calendars. */
+export function presentCalendarEvent({
+  provider,
+  calendarId,
+  eventId,
+  title,
+  startsAt,
+  endsAt,
+}: CalendarEvent & { provider: CalendarProvider }) {
+  return {
+    provider,
+    calendarId,
+    eventId,
+    title: title ?? null,
+    startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
+  }
 }
 
 export function presentRecording(row: Recording & { keyterms?: string[] }) {

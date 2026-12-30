@@ -3,7 +3,7 @@
  * contracts are the source of truth; answers are parsed defensively here, because `apps/desktop`
  * cannot import them.
  */
-import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import type { DesktopMeetingStart, DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { parseSpeechSession, SPEECH_PROTOCOLS, type SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
@@ -261,6 +261,47 @@ function parseSummaryState(body: unknown): MeetingSummaryState | null {
   }
 }
 
+/** Names an event on one of the person's calendars. */
+export interface CalendarEventReference {
+  provider: 'google' | 'microsoft'
+  calendarId: string
+  eventId: string
+}
+
+/** A start, with the calendar event it was offered as, if it was. */
+export type MeetingStart = DesktopMeetingStart & { calendarEvent?: CalendarEventReference }
+
+/** A meeting on the person's calendar, with someone else in it, about to begin. */
+export interface UpcomingEvent extends CalendarEventReference {
+  title: string | null
+  /** Milliseconds since the epoch. */
+  startsAt: number
+  endsAt: number
+}
+
+export interface UpcomingEvents {
+  events: UpcomingEvent[]
+  /** False while one of the person's calendars cannot be read, whose meetings are then missing. */
+  complete: boolean
+}
+
+function parseUpcomingEvent(value: unknown): UpcomingEvent | null {
+  const { provider, calendarId, eventId, title, startsAt, endsAt } = toRecord(value)
+  const starts = typeof startsAt === 'string' ? Date.parse(startsAt) : Number.NaN
+  const ends = typeof endsAt === 'string' ? Date.parse(endsAt) : Number.NaN
+  if (
+    (provider !== 'google' && provider !== 'microsoft') ||
+    typeof calendarId !== 'string' ||
+    typeof eventId !== 'string' ||
+    (title !== null && typeof title !== 'string') ||
+    !Number.isFinite(starts) ||
+    !Number.isFinite(ends)
+  ) {
+    return null
+  }
+  return { provider, calendarId, eventId, title, startsAt: starts, endsAt: ends }
+}
+
 export interface MeetingTarget {
   organizationId: string
   id: string
@@ -271,9 +312,15 @@ export const meetingRoute = ({ organizationId, id }: MeetingTarget) =>
   `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
 
 export interface MeetingClient {
+  /** `calendarEvent`: the event it was offered as, for Sim to link it to. */
   start(
     meeting: MeetingTarget,
-    body: { timeZone: string; deviceId: string; takeover: boolean }
+    body: {
+      timeZone: string
+      deviceId: string
+      takeover: boolean
+      calendarEvent?: CalendarEventReference
+    }
   ): Promise<Recording & { active: boolean; ageMs: number }>
   append(
     meeting: MeetingTarget,
@@ -302,6 +349,8 @@ export interface MeetingClient {
   reportAudio(meeting: MeetingTarget, body: AudioReport): Promise<void>
   /** How the summary of a meeting that stopped is coming along. */
   readSummaryState(meeting: MeetingTarget): Promise<MeetingSummaryState>
+  /** The meetings on the person's calendar about to begin, soonest first. */
+  listUpcomingEvents(organizationId: string): Promise<UpcomingEvents>
   /** Sim's next free line and speaker numbers come back too, once it has given out its own. */
   resume(
     meeting: MeetingTarget,
@@ -423,6 +472,18 @@ export function createMeetingClient(options: {
           await read(await send('GET', organizationId, `/${encodeURIComponent(id)}`))
         )
       )
+    },
+    async listUpcomingEvents(organizationId) {
+      const { events, complete } = toRecord(
+        await read(await send('GET', organizationId, '/upcoming-events'))
+      )
+      return {
+        events: understood(Array.isArray(events) ? events : null).flatMap((event) => {
+          const parsed = parseUpcomingEvent(event)
+          return parsed ? [parsed] : []
+        }),
+        complete: complete !== false,
+      }
     },
     async resume(meeting, body) {
       const answer = await post(meeting.organizationId, path(meeting, 'resume'), body)

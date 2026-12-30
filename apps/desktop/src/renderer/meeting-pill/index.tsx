@@ -5,7 +5,7 @@ import { X } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
 import { createRoot } from 'react-dom/client'
 import { cardDrawsShadow, cardRoom, initializeShellPage, mountCard } from '@/renderer/shell'
-import type { PillApi, PillView } from '@/shared/meeting-pill'
+import type { PillApi, PillMessage, PillView } from '@/shared/meeting-pill'
 import '@/renderer/shell.css'
 
 const pill = (window as Window & { simPill?: PillApi }).simPill
@@ -30,50 +30,50 @@ function Elapsed({ fromMs }: ElapsedProps) {
   )
 }
 
-const LABELS: Record<Exclude<PillView['phase'], 'recording'>, string> = {
+type RecordingView = Extract<PillView, { kind: 'recording' }>
+
+const LABELS: Record<Exclude<RecordingView['phase'], 'recording'>, string> = {
   paused: 'Paused',
   saving: 'Saving transcript',
   stopped: 'Stopped',
 }
 
-interface PillProps {
+interface OfferProps {
   api: PillApi
-  initialView: PillView | null
+  message: PillMessage
 }
 
-function Pill({ api, initialView }: PillProps) {
-  const [view, setView] = useState(initialView)
-  const root = useRef<HTMLDivElement>(null)
+/** Asks whether to record, and stays until the person answers. */
+function Offer({ api, message }: OfferProps) {
+  return (
+    <div className='flex flex-col gap-1.5'>
+      <span role='status' className='max-w-[320px] px-2 pt-1 text-[var(--text-body)]'>
+        {message.text}
+      </span>
+      <div className='flex gap-1'>
+        {message.actions.map(({ command, label }) => (
+          <Chip
+            key={command}
+            variant={command === 'record' ? 'primary' : undefined}
+            onClick={() => api.send(command)}
+          >
+            {label}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  )
+}
 
-  useEffect(() => api.onView(setView), [api])
-  useEffect(() => {
-    const element = root.current
-    if (!element) return
-    const measure = () => {
-      const { width, height } = element.getBoundingClientRect()
-      api.resize(Math.ceil(width + cardRoom.width), Math.ceil(height + cardRoom.height))
-    }
-    // The window stays hidden until it is measured, and hidden pages observe nothing.
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    const stopCard = mountCard(element)
-    return () => {
-      observer.disconnect()
-      stopCard?.()
-    }
-  }, [api])
+interface RecordingProps {
+  api: PillApi
+  view: RecordingView
+}
 
-  if (!view) return null
+function Recording({ api, view }: RecordingProps) {
   const { phase, canResume, message, hasAnswer } = view
   return (
-    <div
-      ref={root}
-      className={cn(
-        'w-max max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
-        cardDrawsShadow && 'shadow-medium'
-      )}
-    >
+    <>
       <div className='flex items-center gap-1'>
         <div className='flex items-center gap-2 px-2'>
           <span
@@ -130,6 +130,52 @@ function Pill({ api, initialView }: PillProps) {
             </div>
           )}
         </div>
+      )}
+    </>
+  )
+}
+
+interface PillProps {
+  api: PillApi
+  initialView: PillView | null
+}
+
+function Pill({ api, initialView }: PillProps) {
+  const [view, setView] = useState(initialView)
+  const root = useRef<HTMLDivElement>(null)
+
+  useEffect(() => api.onView(setView), [api])
+  useEffect(() => {
+    const element = root.current
+    if (!element) return
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect()
+      api.resize(Math.ceil(width + cardRoom.width), Math.ceil(height + cardRoom.height))
+    }
+    // The window stays hidden until it is measured, and hidden pages observe nothing.
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    const stopCard = mountCard(element)
+    return () => {
+      observer.disconnect()
+      stopCard?.()
+    }
+  }, [api])
+
+  if (!view) return null
+  return (
+    <div
+      ref={root}
+      className={cn(
+        'w-max max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]',
+        cardDrawsShadow && 'shadow-medium'
+      )}
+    >
+      {view.kind === 'offer' ? (
+        <Offer api={api} message={view.message} />
+      ) : (
+        <Recording api={api} view={view} />
       )}
     </div>
   )

@@ -23,6 +23,7 @@ import {
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
+import type { CalendarEventReference } from '@/lib/meetings/calendar/events'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
@@ -55,6 +56,7 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
         timeZone: string
         deviceId: string
         takeover: boolean
+        calendarEvent?: CalendarEventReference
       }
     >
   ) {
@@ -64,7 +66,9 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
     }
     const started = await recording.startRecording(call.context, call.input)
     if (started.isNew)
-      runDetached('meeting-calendar-link', () => linkStartingEvent(call, started.recording))
+      runDetached('meeting-calendar-link', () =>
+        linkStartingEvent(call, started.recording, call.input.calendarEvent)
+      )
     return started.recording
   },
 })

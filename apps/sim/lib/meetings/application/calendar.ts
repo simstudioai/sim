@@ -16,6 +16,7 @@ import {
   type CalendarEventReference,
   findStartingEvent,
   listNearbyEvents,
+  listUpcomingEvents,
   readNearbyEvent,
 } from '@/lib/meetings/calendar/events'
 import { linkEvent, readLinkableMeeting, unlinkEvent } from '@/lib/meetings/calendar/link'
@@ -71,6 +72,14 @@ export const listMeetingCalendarEvents = defineAuthorizedOrganizationUseCase({
   },
 })
 
+export const listUpcomingCalendarEvents = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.listUpcomingCalendarEvents,
+  authorizeResource: requireEnabled,
+  async execute({ context }: OrganizationUseCaseContext<OrganizationInput>) {
+    return listUpcomingEvents(context, new Date())
+  },
+})
+
 export const linkMeetingCalendarEvent = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.linkCalendarEvent,
   authorizeResource: requireEnabled,
@@ -100,13 +109,15 @@ export const unlinkMeetingCalendarEvent = defineAuthorizedOrganizationUseCase({
 
 /**
  * Links a recording just started to the event it is of, as its owner would have, unless they
- * linked one first. Runs once the start has committed, so it never holds the start up.
+ * linked one first: the one `offered` names, where the recorder offered to record it. Runs once the
+ * start has committed, so it never holds the start up.
  */
 export async function linkStartingEvent(
   call: OrganizationUseCaseContext<OrganizationInput>,
-  started: Pick<Recording, 'id' | 'startedAt'>
+  started: Pick<Recording, 'id' | 'startedAt'>,
+  offered?: CalendarEventReference
 ): Promise<void> {
-  const event = await findStartingEvent(call.context, started.startedAt)
+  const event = await findStartingEvent(call.context, started.startedAt, offered)
   if (!event) return
   try {
     await linkEvent(

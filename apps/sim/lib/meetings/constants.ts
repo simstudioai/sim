@@ -35,6 +35,8 @@ export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
 export const MEETING_TITLE_MAX_LENGTH = 300
 /** The most people of one meeting that are taken from a calendar, or shown. */
 export const MEETING_ATTENDEES_MAX = 200
+/** The most calendar events listed at once, as many as someone will look through. */
+export const MEETING_CALENDAR_EVENTS_MAX = 50
 /** Characters of a calendar invite that are kept and shown. */
 export const MEETING_INVITE_MAX_LENGTH = 20_000
 /** The highest a transcript line may be numbered: more lines than any three-hour meeting has. */

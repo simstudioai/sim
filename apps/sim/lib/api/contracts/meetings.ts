@@ -25,8 +25,8 @@ import {
 
 const MAX_CAPTURE = 1_000
 
-const params = z.object({ id: organizationIdSchema })
-export const meetingParams = params.extend({ meetingId: z.uuid() })
+export const organizationMeetingsParams = z.object({ id: organizationIdSchema })
+export const meetingParams = organizationMeetingsParams.extend({ meetingId: z.uuid() })
 
 export const capture = z.number().int().min(1).max(MAX_CAPTURE)
 const seq = z.number().int().min(0).max(MEETING_SEQ_MAX)
@@ -50,6 +50,14 @@ const speakerName = z
   .transform(withoutNul)
   .pipe(z.string().trim().min(1).max(MEETING_SPEAKER_NAME_MAX_LENGTH))
 const timeZone = z.string().max(100).refine(isValidTimezone, 'Unknown time zone')
+const calendarIdentifier = z.string().min(1).max(1024)
+
+/** Names an event on one of the person's calendars. */
+export const calendarEventReferenceSchema = z.object({
+  provider: z.enum(['google', 'microsoft']),
+  calendarId: calendarIdentifier,
+  eventId: calendarIdentifier,
+})
 
 /**
  * Someone the meeting app showed speaking (`speaking`), or in a call of two (`roster`), from
@@ -141,13 +149,15 @@ export const recorderError = z.union([meetingConflictSchema, z.object({ error: z
 export const startMeetingContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/meetings',
-  params,
+  params: organizationMeetingsParams,
   body: z.object({
     id: z.uuid(),
     title: title.optional(),
     timeZone,
     deviceId,
     takeover: z.boolean().default(false),
+    /** The event the recorder offered to record, linked in place of the one Sim would choose. */
+    calendarEvent: calendarEventReferenceSchema.optional(),
   }),
   response: recordingResponse,
   error: recorderError,
@@ -335,7 +345,7 @@ export type MeetingListItem = z.output<typeof meetingListItemSchema>
 export const listMeetingsContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/meetings',
-  params,
+  params: organizationMeetingsParams,
   query: z.object({
     view: z.enum(['mine', 'shared', 'deleted']).default('mine'),
     cursor: z.string().min(1).max(1024).optional(),

@@ -10,7 +10,6 @@ import type {
   DesktopMeetingNotice,
   DesktopMeetingPolicy,
   DesktopMeetingRecording,
-  DesktopMeetingStart,
   DesktopMeetingTrack,
   DesktopMeetingTranscriptEvent,
 } from '@sim/desktop-bridge'
@@ -31,6 +30,7 @@ import { createMeetingCapture } from '@/main/meetings/capture-window'
 import {
   createMeetingClient,
   MeetingRequestError,
+  type MeetingStart,
   type MeetingTarget,
   type SpeakerTurn,
 } from '@/main/meetings/client'
@@ -358,7 +358,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     getRecording: () => account?.recorder.state() ?? null,
     /** The meeting being heard now, and how far in it is. */
     hearing: () => account?.recorder.hearing() ?? null,
-    async record(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
+    async record(input: MeetingStart): Promise<DesktopMeetingActionResult> {
       await refreshAccount()
       if (account && !account.recorder.isSignedOut()) {
         const { recorder } = account
@@ -380,6 +380,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     pause: () => account?.recorder.pause(),
     stop: (notice: DesktopMeetingNotice | null = null) => account?.recorder.stop(notice),
     readSummaryState: client.readSummaryState,
+    listUpcomingEvents: client.listUpcomingEvents,
     flush: () => account?.recorder.flush(),
     keepRecording: () => account?.recorder.keepRecording(),
     askStillRecording: () => account?.recorder.askStillRecording(),
