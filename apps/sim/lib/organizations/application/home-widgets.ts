@@ -53,6 +53,7 @@ import {
   readOutlookMessages,
 } from '@/lib/organizations/home/provider-reads'
 import { canConnectSearchIntegrations } from '@/lib/organizations/surface'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 
 const logger = createLogger('OrganizationHomeWidgets')
@@ -143,8 +144,18 @@ async function readViewerAccounts<T>(
 ): Promise<WidgetReadResult<T>> {
   const { organizationId, userId } = context
   const attribution = resolvePrincipalAuditAttribution(principal)
-  const [{ providers: allowed, config }, memberScoped] = await Promise.all([
-    loadAssistantIntegrationTools({ organizationId, userId }),
+  const [
+    {
+      providers: allowed,
+      access: { config },
+    },
+    memberScoped,
+  ] = await Promise.all([
+    loadAssistantIntegrationTools({
+      organizationId,
+      userId,
+      grants: principalHoldsGrants(principal, userId),
+    }),
     isKnowledgeMemberAccessAvailable({ organizationId }),
   ])
   // The member Integrations page's rule, less what the use case established before running this.
