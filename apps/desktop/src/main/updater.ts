@@ -482,7 +482,7 @@ async function offerMoveToApplications(
         conflict === 'existsAndRunning' ||
         dialog.showMessageBoxSync({
           type: 'question',
-          message: 'Replace the Sim in your Applications folder',
+          message: 'Replace Sim in your Applications folder',
           buttons: ['Replace', 'Cancel'],
           defaultId: 0,
           cancelId: 1,
@@ -678,7 +678,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
             title: version ? `Restart to install Sim ${version}` : 'Restart to update Sim',
             message: work.join(' '),
             detail:
-              'Restarting now interrupts this work. Choose Not now to finish first; the update also installs the next time you quit Sim.',
+              'Restarting now interrupts this work. The update also installs the next time you quit Sim.',
             buttons: ['Restart and update', 'Not now'],
             defaultId: 0,
             cancelId: 1,
@@ -1318,9 +1318,9 @@ function manualUpdateDetail(capability: SelfUpdateCapability | null): string {
     case 'outside-applications':
       return 'The download opens in your browser. Move Sim to your Applications folder for automatic updates.'
     case 'read-only':
-      return 'The download opens in your browser. Your account cannot change this copy of Sim, so an administrator needs to install the update.'
+      return 'The download opens in your browser. An administrator needs to install it.'
     default:
-      return 'This build updates manually: the download opens in your browser.'
+      return 'The download opens in your browser.'
   }
 }
 
@@ -1410,7 +1410,7 @@ export function checkForUpdatesInteractive(
         void showDialog({
           type: 'error',
           message: "Couldn't check for updates",
-          detail: 'Something went wrong reaching the update server. Try again later.',
+          detail: "Couldn't reach the update server. Try again later.",
         })
         return
       default:
@@ -1419,7 +1419,7 @@ export function checkForUpdatesInteractive(
           buttons: ['OK'],
           defaultId: 0,
           message: "You're up to date",
-          detail: `Sim ${app.getVersion()} is currently the newest version available.`,
+          detail: `Sim ${app.getVersion()} is the latest version.`,
         })
     }
   }

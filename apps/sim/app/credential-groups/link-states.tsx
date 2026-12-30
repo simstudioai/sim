@@ -110,7 +110,7 @@ export function UnavailableInvitation({
             : (message ??
               (rateLimited
                 ? 'Wait a few minutes, then try again.'
-                : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
+                : 'Sign in with the account this invitation was sent to. If it expired, ask an organization admin for a new one.'))
         }
       />
       <CredentialGroupLinkActions
@@ -229,7 +229,7 @@ export function RequestExpired({ organizationName, slackHref }: RequestExpiredPr
   return (
     <UnavailableInvitation
       title='Request expired'
-      message={`Ask an admin of ${organizationName} for a new request, or ask again where you got this link.`}
+      message={`Ask an admin of ${organizationName} for a new request, or start again from where you got this link.`}
       slackHref={slackHref}
     />
   )
@@ -285,7 +285,7 @@ export function VerifyEmail({ token, callbackUrl, verification, slackHref }: Ver
         <UnavailableInvitation
           token={token}
           title='Email not verified'
-          message="Your email address can't be confirmed here. Ask an admin of your organization for help."
+          message="Your email can't be verified here. Ask an organization admin for help."
           slackHref={slackHref}
         />
       )
@@ -294,7 +294,7 @@ export function VerifyEmail({ token, callbackUrl, verification, slackHref }: Ver
         <UnavailableInvitation
           token={token}
           title='Verify your email'
-          message='Verify your Sim email address before connecting your account.'
+          message='Verify your Sim email before connecting.'
           recovery={{ href: buildVerifyEmailPath(callbackUrl), label: 'Verify email' }}
           slackHref={slackHref}
         />

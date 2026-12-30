@@ -38,12 +38,11 @@ interface SubscriptionOfferClaimProps {
 }
 
 const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
-  'already-in-organization':
-    'This account already belongs to an organization, so it cannot own a new one.',
+  'already-in-organization': "This account is already in an organization, so it can't own another.",
   'already-claimed': 'This offer has already been claimed.',
   'email-mismatch': 'This offer was sent to a different email address.',
-  'insufficient-seats': 'The plan does not have enough seats for the workspaces you chose.',
-  'invalid-workspace-selection': 'Some of the workspaces you chose are no longer yours to bring.',
+  'insufficient-seats': "The plan doesn't have enough seats for the workspaces you chose.",
+  'invalid-workspace-selection': 'You no longer own some of the workspaces you chose.',
   revoked: 'This offer has been revoked.',
   expired: 'This offer has expired.',
   'workspace-invitation-limit': "Bring fewer workspaces to send this offer's teammate invitations.",
@@ -227,7 +226,7 @@ export default function SubscriptionOfferClaim({
       <InviteLayout>
         <InviteStatusCard
           title='Sign in again'
-          description='Applying your plan signed you out. Sign in with the same account to open your workspace.'
+          description='Applying your plan signed you out. Sign in with the same account to continue.'
           actions={[{ label: 'Sign in', onClick: () => switchAccount('/login') }]}
         />
       </InviteLayout>
@@ -238,7 +237,7 @@ export default function SubscriptionOfferClaim({
     return (
       <InviteLayout>
         <InviteStatusCard
-          title='You have a plan waiting on Sim'
+          title='Claim your plan'
           description={
             registrationDisabled
               ? 'Sign in with the email this offer was sent to.'

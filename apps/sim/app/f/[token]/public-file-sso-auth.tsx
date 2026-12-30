@@ -40,7 +40,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         body: { email: normalizedEmail },
       })
       if (!eligible) {
-        setError('Email not authorized for this file.')
+        setError("This email can't access this file.")
         setIsLoading(false)
         return
       }

@@ -337,7 +337,7 @@ export default function LoginPage({
         ) {
           setResetStatus({
             type: 'success',
-            message: 'If an account exists for this email, you will receive a password reset link.',
+            message: "If an account exists for this email, you'll get a reset link.",
           })
           return
         }
@@ -347,7 +347,7 @@ export default function LoginPage({
 
       setResetStatus({
         type: 'success',
-        message: 'If an account exists for this email, you will receive a password reset link.',
+        message: "If an account exists for this email, you'll get a reset link.",
       })
     } catch (error) {
       logger.error('Error requesting password reset:', { error })
