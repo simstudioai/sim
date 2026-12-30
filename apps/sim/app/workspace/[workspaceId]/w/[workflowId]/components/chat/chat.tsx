@@ -950,17 +950,20 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
               </Tooltip.Root>
             ))}
 
-          <OutputSelect
-            workflowId={activeWorkflowId}
-            selectedOutputs={selectedOutputs}
-            onOutputSelect={handleOutputSelection}
-            disabled={!activeWorkflowId}
-            placeholder='Outputs'
-            align='end'
-            maxHeight={180}
-            variant='chip'
-            className='w-fit max-md:pointer-coarse:min-h-11'
-          />
+          {/* Shrinks and truncates before the header's buttons lose their gap. */}
+          <div className='min-w-0'>
+            <OutputSelect
+              workflowId={activeWorkflowId}
+              selectedOutputs={selectedOutputs}
+              onOutputSelect={handleOutputSelection}
+              disabled={!activeWorkflowId}
+              placeholder='Outputs'
+              align='end'
+              maxHeight={180}
+              variant='chip'
+              className='w-full min-w-0 max-md:pointer-coarse:min-h-11'
+            />
+          </div>
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
