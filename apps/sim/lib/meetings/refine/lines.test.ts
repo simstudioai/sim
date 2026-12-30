@@ -104,6 +104,17 @@ describe('isClearlyWorse', () => {
   })
 })
 
+describe('a piece of unbroken speech', () => {
+  it('ends before it runs longer than a line may', () => {
+    const words = Array.from({ length: 100 }, (_, index) =>
+      word('go', index * 0.4, index * 0.4 + 0.3)
+    )
+    const lines = buildLines(words, 'me', [])
+    expect(lines.map(({ startMs }) => startMs)).toEqual([0, 30_000])
+    expect(lines.every(({ startMs, endMs }) => endMs - startMs <= 30_000)).toBe(true)
+  })
+})
+
 describe('joinPieces', () => {
   const piece = (text: string, startMs: number, endMs: number, voice: string | null = null) =>
     ({ track: 'me', text, startMs, endMs, voice, spaced: true }) satisfies HeardLine

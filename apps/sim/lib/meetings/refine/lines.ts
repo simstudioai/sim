@@ -84,7 +84,8 @@ export function toMeetingTime(
 
 /**
  * Pieces of speech of one track from the words the provider timed: a piece ends where the voice
- * changes, at a short pause, where the audio was cut, or before it grows past what a line may hold.
+ * changes, at a short pause, where the audio was cut, or before it grows longer or larger than a
+ * line may be.
  */
 export function buildLines(
   words: readonly BatchWord[],
@@ -105,6 +106,7 @@ export function buildLines(
       current.line.voice === voice &&
       current.span === span &&
       fileStartMs - current.fileEndMs < PIECE_PAUSE_MS &&
+      endMs - current.line.startMs <= LINE_MAX_MS &&
       current.line.text.length + 1 + word.text.length <= MEETING_SEGMENT_TEXT_MAX_LENGTH
     ) {
       current.line.text += word.spaced ? ` ${word.text}` : word.text
