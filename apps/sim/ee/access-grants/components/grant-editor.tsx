@@ -634,6 +634,7 @@ function GrantForm({
               <Chip
                 leftIcon={Plus}
                 disabled={forWorkspaces && !groups.data}
+                disabledReason="Permission groups haven't loaded yet"
                 onClick={() => setPickerOpen(true)}
               >
                 Add
@@ -677,7 +678,7 @@ function GrantForm({
                                       { label: 'Remove' }
                                     ),
                                   ]),
-                              ...(viewable
+                              ...(grant && viewable
                                 ? [
                                     {
                                       label: 'Who has this',

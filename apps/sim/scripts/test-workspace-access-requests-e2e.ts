@@ -379,7 +379,7 @@ async function run() {
     })
 
     await check('an administrator edits that grant and saves it', pages.admin, async () => {
-      await pages.admin.getByPlaceholder(/^e\.g\., Quarter-end/).fill('Runs the nightly close')
+      await pages.admin.getByLabel('Reason', { exact: true }).fill('Runs the nightly close')
       await pages.admin.getByRole('button', { name: 'Save', exact: true }).click()
       await expect
         .poll(async () => {
@@ -402,7 +402,7 @@ async function run() {
       const dialog = await openReview(pages.admin, 'Slack for Finance')
       await dialog.getByRole('button', { name: /Grant to this workspace/ }).click()
       await pages.admin.getByRole('menuitem', { name: 'Grant to this person' }).click()
-      await expect(dialog.getByText(/won’t make automated runs work/)).toBeVisible()
+      await expect(dialog.getByText(/won't make automated runs work/)).toBeVisible()
       await dialog.getByRole('textbox').last().fill('Start with yourself')
       await capture(pages.admin, '8-changed-choice')
       await dialog.getByRole('button', { name: 'Approve', exact: true }).click()
