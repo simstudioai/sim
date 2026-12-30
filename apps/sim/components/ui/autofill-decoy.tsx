@@ -1,4 +1,4 @@
-const DECOY_CLASS = 'pointer-events-none absolute -left-2499.75 opacity-0'
+const DECOY_CLASS = 'pointer-events-none absolute -left-[100vw] opacity-0'
 
 /**
  * Off-screen username, password and email inputs that absorb a browser password
