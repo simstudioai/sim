@@ -1,9 +1,13 @@
 'use client'
 
-import { Label, Switch, toast } from '@sim/emcn'
+import { ChipSelect, Label, Switch, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
+import {
+  type CallNotice,
+  callNoticeSchema,
+  type UpdateMeetingSettingsBody,
+} from '@/lib/api/contracts/meeting-settings'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -11,12 +15,18 @@ import {
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useMeetingSettings, useUpdateMeetingSettings } from '@/hooks/queries/meeting-settings'
 
+const CALL_NOTICE_LABELS: Record<CallNotice, string> = {
+  off: 'Off',
+  remind: 'Remind the person recording',
+  post: 'Post a notice in the call chat',
+}
+
 interface OrganizationMeetingsProps {
   organizationId: string
 }
 
 export function OrganizationMeetings({ organizationId }: OrganizationMeetingsProps) {
-  const { data: settings, error, isFetching, refetch } = useMeetingSettings(organizationId)
+  const { data, error, isFetching, refetch } = useMeetingSettings(organizationId)
   const update = useUpdateMeetingSettings()
 
   const save = async (patch: UpdateMeetingSettingsBody) => {
@@ -27,7 +37,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
     }
   }
 
-  if (!settings) {
+  if (!data) {
     return (
       <SettingsPanel>
         {error ? (
@@ -45,6 +55,11 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
     )
   }
 
+  const { settings, canPostNotice } = data
+  const callNotices = callNoticeSchema.options
+    .filter((notice) => notice !== 'post' || canPostNotice)
+    .map((notice) => ({ label: CALL_NOTICE_LABELS[notice], value: notice }))
+
   return (
     <SettingsPanel>
       <SettingsSection label='Sharing'>
@@ -61,15 +76,22 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
       <SettingsSection label='Recording'>
         <div className='flex flex-col gap-4'>
           <div className='flex items-center justify-between gap-3'>
-            <Label htmlFor='meeting-consent-reminder'>
-              Remind people to let others know before recording
-            </Label>
-            <Switch
-              id='meeting-consent-reminder'
-              checked={settings.consentReminder}
-              onCheckedChange={(consentReminder) => void save({ consentReminder })}
-              disabled={update.isPending}
-            />
+            <Label>Let others in the call know before recording</Label>
+            <div className='w-[240px] max-w-[55%] shrink-0 md:max-w-none'>
+              <ChipSelect
+                aria-label='Let others in the call know before recording'
+                align='start'
+                fullWidth
+                dropdownWidth='trigger'
+                value={settings.callNotice}
+                onChange={(next) => {
+                  const callNotice = callNoticeSchema.safeParse(next)
+                  if (callNotice.success) void save({ callNotice: callNotice.data })
+                }}
+                disabled={update.isPending}
+                options={callNotices}
+              />
+            </div>
           </div>
           <div className='flex items-center justify-between gap-3'>
             <Label htmlFor='meeting-transcript-refinement'>

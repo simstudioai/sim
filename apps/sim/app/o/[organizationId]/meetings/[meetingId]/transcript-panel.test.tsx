@@ -48,6 +48,7 @@ const MEETING: Meeting = {
   outOfUsage: false,
   transcriptFullAtMs: null,
   transcriptRevision: 0,
+  callNotice: null,
   recorder: null,
 }
 

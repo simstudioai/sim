@@ -23,6 +23,7 @@ import {
   type SpeakerTurn,
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
+import type { CallSurface } from '@/main/meetings/speaker-apps'
 import { cleanName } from '@/main/meetings/speaker-turns'
 import { MeetingUploader } from '@/main/meetings/uploader'
 import { type CaptureEvent, MEETING_TRACKS, type NoSpeechSession } from '@/shared/meeting-capture'
@@ -61,6 +62,14 @@ const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
   forbidden: 'access_removed',
   gone: 'failed',
   conflict: 'failed',
+}
+
+/** How a recording begins, as the organization says and as the person was asked. */
+export interface StartOptions {
+  /** The organization has its meetings transcribed again after Stop. */
+  keepAudio?: boolean
+  /** Where the organization's notice was posted, just before. */
+  callNoticePostedIn?: CallSurface
 }
 
 /** Hears the meeting. The way it captures sound is its own business. */
@@ -265,12 +274,11 @@ export class MeetingRecorder {
       : null
   }
 
-  /** `keepAudio`: the organization has its meetings transcribed again after Stop. */
   async start(
     input: MeetingStart,
-    { keepAudio = false }: { keepAudio?: boolean } = {}
+    options: StartOptions = {}
   ): Promise<DesktopMeetingActionResult> {
-    return this.begin(() => this.startMeeting(input, keepAudio))
+    return this.begin(() => this.startMeeting(input, options))
   }
 
   pause(notice: DesktopMeetingNotice | null = null): void {
@@ -284,12 +292,10 @@ export class MeetingRecorder {
   }
 
   /**
-   * Goes on after a pause, or after a Stop if that is still allowed; `keepAudio` is for the
-   * capture a Stop's resume begins, as the organization says now.
+   * Goes on after a pause, or after a Stop if that is still allowed; `options` are for the capture
+   * a Stop's resume begins, as the organization says now.
    */
-  async resume({
-    keepAudio = false,
-  }: { keepAudio?: boolean } = {}): Promise<DesktopMeetingActionResult> {
+  async resume(options: StartOptions = {}): Promise<DesktopMeetingActionResult> {
     const { meeting } = this
     if (meeting?.phase === 'paused') {
       meeting.phase = 'recording'
@@ -302,7 +308,7 @@ export class MeetingRecorder {
     if (meeting?.phase !== 'stopped' || !meeting.resumable) {
       return { ok: false, reason: 'not_resumable' }
     }
-    return this.begin(() => this.resumeMeeting(meeting, keepAudio))
+    return this.begin(() => this.resumeMeeting(meeting, options))
   }
 
   /** Ends the recording; its lines, and then the Stop itself, follow as Sim can be reached. */
@@ -565,7 +571,7 @@ export class MeetingRecorder {
 
   private async startMeeting(
     input: MeetingStart,
-    keepsAudio: boolean
+    options: StartOptions
   ): Promise<DesktopMeetingActionResult> {
     const { organizationId } = input
     const unanswered =
@@ -573,7 +579,7 @@ export class MeetingRecorder {
     const attempt = unanswered ?? { organizationId, id: generateId(), at: Date.now() }
     let started: Awaited<ReturnType<MeetingClient['start']>>
     try {
-      started = await this.requestStart(attempt, input)
+      started = await this.requestStart(attempt, input, options.callNoticePostedIn)
     } catch (error) {
       const lost =
         error instanceof MeetingRequestError &&
@@ -585,7 +591,7 @@ export class MeetingRecorder {
     if (this.disposed) return { ok: false, reason: 'signed_out' }
     if (!started.active) {
       // The earlier start went through, and Sim has since given up on that meeting.
-      return unanswered ? this.startMeeting(input, keepsAudio) : { ok: false, reason: 'failed' }
+      return unanswered ? this.startMeeting(input, options) : { ok: false, reason: 'failed' }
     }
     const { title, startedAt, capture, ageMs } = started
     const { id, at } = attempt
@@ -594,13 +600,15 @@ export class MeetingRecorder {
     const zeroAt = Date.now() - elapsedMs
     this.deps.outbox.add({ organizationId, id, title, startedAt, capture, zeroAt })
     const clock = new MeetingClock(elapsedMs)
+    const keepsAudio = options.keepAudio ?? false
     this.record({ organizationId, id, title, startedAt, capture, clock, keepsAudio })
     return { ok: true }
   }
 
   private async requestStart(
     attempt: { organizationId: string; id: string },
-    input: MeetingStart
+    input: MeetingStart,
+    callNoticePostedIn: CallSurface | undefined
   ): ReturnType<MeetingClient['start']> {
     let takeover = input.takeover ?? false
     for (let tries = 1; ; tries += 1) {
@@ -610,6 +618,7 @@ export class MeetingRecorder {
           deviceId: this.deps.deviceId,
           takeover,
           calendarEvent: input.calendarEvent,
+          callNoticePostedIn,
         })
       } catch (error) {
         if (!(error instanceof MeetingRequestError) || this.disposed) throw error
@@ -623,13 +632,17 @@ export class MeetingRecorder {
 
   private async resumeMeeting(
     meeting: Meeting,
-    keepsAudio: boolean
+    { keepAudio: keepsAudio = false, callNoticePostedIn }: StartOptions
   ): Promise<DesktopMeetingActionResult> {
     const { deviceId, client, outbox } = this.deps
     const { resumable } = meeting
     if (!resumable) return { ok: false, reason: 'not_resumable' }
     try {
-      const resumed = await client.resume(meeting, { capture: meeting.capture + 1, deviceId })
+      const resumed = await client.resume(meeting, {
+        capture: meeting.capture + 1,
+        deviceId,
+        callNoticePostedIn,
+      })
       if (this.disposed) return { ok: false, reason: 'signed_out' }
       const { organizationId, id, startedAt, clock } = meeting
       const { title, capture } = resumed

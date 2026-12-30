@@ -1,19 +1,41 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
+import type { CallNotice, UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { type OrganizationInput, requireEnabled } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
+import { canPostCallNotice } from '@/lib/meetings/feature-flag'
 import { mayRefine } from '@/lib/meetings/refine/gate'
-import { loadMeetingSettings, updateMeetingSettings } from '@/lib/meetings/settings'
+import {
+  loadMeetingSettings,
+  type MeetingSettingsRead,
+  updateMeetingSettings,
+} from '@/lib/meetings/settings'
+
+/** The notice as it applies: where posting it may not be chosen, a saved `post` reminds. */
+const noticeInEffect = (callNotice: CallNotice, canPostNotice: boolean): CallNotice =>
+  callNotice === 'post' && !canPostNotice ? 'remind' : callNotice
+
+function presentable(settings: MeetingSettingsRead, canPostNotice: boolean) {
+  const callNotice = noticeInEffect(settings.callNotice, canPostNotice)
+  return {
+    settings: { ...settings, callNotice, consentReminder: callNotice !== 'off' },
+    canPostNotice,
+  }
+}
 
 export const getMeetingSettings = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.readSettings,
   authorizeResource: requireEnabled,
   async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
-    return loadMeetingSettings(input.organizationId)
+    const [settings, canPostNotice] = await Promise.all([
+      loadMeetingSettings(input.organizationId),
+      canPostCallNotice(input.organizationId),
+    ])
+    return presentable(settings, canPostNotice)
   },
 })
 
@@ -23,7 +45,13 @@ export const saveMeetingSettings = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
   }: OrganizationUseCaseContext<OrganizationInput & { patch: UpdateMeetingSettingsBody }>) {
-    return updateMeetingSettings(input.organizationId, input.patch)
+    const { organizationId, patch } = input
+    const canPostNotice = await canPostCallNotice(organizationId)
+    if (patch.callNotice === 'post' && !canPostNotice) {
+      throw new OrchestrationError('validation', 'Posting the notice is not available')
+    }
+    const { organizationName, settings } = await updateMeetingSettings(organizationId, patch)
+    return { organizationName, ...presentable(settings, canPostNotice) }
   },
   projectAudit: ({ input, result }) => ({
     action: AuditAction.ORGANIZATION_UPDATED,
@@ -40,10 +68,14 @@ export const getMeetingRecordingPolicy = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.readRecordingPolicy,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<OrganizationInput>) {
-    const [{ consentReminder }, keepsAudio] = await Promise.all([
+    const [settings, keepsAudio] = await Promise.all([
       loadMeetingSettings(input.organizationId),
       mayRefine(context),
     ])
-    return { consentReminder, keepsAudio }
+    const callNotice = noticeInEffect(
+      settings.callNotice,
+      settings.callNotice === 'post' && (await canPostCallNotice(input.organizationId))
+    )
+    return { callNotice, consentReminder: callNotice !== 'off', keepsAudio }
   },
 })

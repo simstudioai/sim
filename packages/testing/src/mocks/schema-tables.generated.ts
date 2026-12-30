@@ -2692,6 +2692,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'endedAt',
     'endedBy',
     'lastHeartbeatAt',
+    'callNoticePostedAt',
+    'callNoticePostedIn',
     'recordedMs',
     'billedMs',
     'recorderDeviceId',

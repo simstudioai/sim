@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
+import type { MeetingCallSurface } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
@@ -57,6 +58,7 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
         deviceId: string
         takeover: boolean
         calendarEvent?: CalendarEventReference
+        callNoticePostedIn?: MeetingCallSurface
       }
     >
   ) {
@@ -220,7 +222,9 @@ export const resumeMeeting = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { capture: number; deviceId: string }>) {
+  }: OrganizationUseCaseContext<
+    MeetingInput & { capture: number; deviceId: string; callNoticePostedIn?: MeetingCallSurface }
+  >) {
     const resumed = await recording.resumeRecording(await loadMeetingReader(context), input)
     return { ...resumed, ...(await recording.freeNumbers(resumed.id)) }
   },

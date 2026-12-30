@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   meeting,
+  type MeetingCallSurface,
   meetingPassage,
   meetingSegment,
   meetingShare,
@@ -77,6 +78,7 @@ const recordingColumns = {
   recorderDeviceId: meeting.recorderDeviceId,
   sttModel: meeting.sttModel,
   deletedAt: meeting.deletedAt,
+  callNoticePostedAt: meeting.callNoticePostedAt,
 } as const
 
 export type Recording = Pick<typeof meeting.$inferSelect, keyof typeof recordingColumns>
@@ -415,6 +417,8 @@ interface StartInput {
   timeZone: string
   deviceId: string
   takeover: boolean
+  /** Where the recorder posted the organization's notice before it started, if it did. */
+  callNoticePostedIn?: MeetingCallSurface
 }
 
 interface Started {
@@ -456,6 +460,10 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Started
         status: 'recording',
         startedAt: now,
         lastHeartbeatAt: now,
+        ...(input.callNoticePostedIn && {
+          callNoticePostedAt: now,
+          callNoticePostedIn: input.callNoticePostedIn,
+        }),
       })
       .returning(recordingColumns)
     return { recording: started, isNew: true }
@@ -1006,7 +1014,12 @@ export async function freeNumbers(
 /** Continues a meeting just ended, on the Mac that recorded it, as its next capture. */
 export async function resumeRecording(
   reader: MeetingReader,
-  input: { meetingId: string; capture: number; deviceId: string }
+  input: {
+    meetingId: string
+    capture: number
+    deviceId: string
+    callNoticePostedIn?: MeetingCallSurface
+  }
 ): Promise<Recording> {
   try {
     return await db.transaction(async (tx) => {
@@ -1039,6 +1052,11 @@ export async function resumeRecording(
           statusReason: null,
           lastHeartbeatAt: now,
           updatedAt: now,
+          ...(input.callNoticePostedIn &&
+            row.callNoticePostedAt === null && {
+              callNoticePostedAt: now,
+              callNoticePostedIn: input.callNoticePostedIn,
+            }),
         })
         .where(eq(meeting.id, row.id))
         .returning(recordingColumns)

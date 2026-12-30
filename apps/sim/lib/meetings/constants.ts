@@ -2,7 +2,7 @@ import {
   MEET_SPEAKER_NAME_MAX_LENGTH,
   MEET_SPEAKER_TURNS_MAX,
 } from '@sim/browser-extension-protocol'
-import type { ImportSource } from '@sim/db/schema'
+import type { ImportSource, MeetingCallSurface } from '@sim/db/schema'
 
 const MINUTE_MS = 60_000
 
@@ -94,6 +94,13 @@ export const MEETING_SHARE_BATCH_MAX = 50
 /** What people call each product meetings are imported from. */
 export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
   glean: 'Glean',
+}
+
+/** What people call each app whose call chat the recorder can post its notice in. */
+export const MEETING_CALL_SURFACE_NAMES: Record<MeetingCallSurface, string> = {
+  zoom: 'Zoom',
+  meet: 'Google Meet',
+  teams: 'Microsoft Teams',
 }
 
 /** The most audio one track of one capture may upload: about 3 hours at the recorder's bitrate, doubled. */

@@ -30,6 +30,8 @@ import {
 import {
   DEFAULT_FREE_CREDITS,
   type IMPORT_SOURCES,
+  type MEETING_CALL_NOTICES,
+  type MEETING_CALL_SURFACES,
   SOURCE_IMPORT_CHOICE_MODES,
   SOURCE_IMPORT_ITEM_STATUSES,
   type SOURCE_IMPORT_OBJECT_TYPES,
@@ -2602,10 +2604,22 @@ export interface DataRetentionSettings {
   retentionOverrides?: RetentionOverride[] | null
 }
 
-/** Organization policy for meeting notes. An absent key takes its default, which is `true`. */
+/** Where a recorder posted its notice: the call's chat in this app. */
+export type MeetingCallSurface = (typeof MEETING_CALL_SURFACES)[number]
+
+/** Organization policy for meeting notes. An absent key takes its default. */
 export interface MeetingSettings {
+  /** Defaults to `true`. */
   transcriptSharing?: boolean
+  /** Absent where it was never saved: `consentReminder` then says, `false` as `off`, else `remind`. */
+  callNotice?: (typeof MEETING_CALL_NOTICES)[number]
+  /**
+   * contract-pending(after the release that adds `callNotice` is fully deployed): stop writing it,
+   * and drop it from the stored settings — the server before that release reads only this key.
+   * @deprecated Read `callNotice`; still written beside it, as `callNotice !== 'off'`.
+   */
   consentReminder?: boolean
+  /** Defaults to `true`. */
   transcriptRefinement?: boolean
 }
 
@@ -11244,6 +11258,10 @@ export const meeting = pgTable(
     endedBy: meetingEndedByEnum('ended_by'),
     /** Null for an imported meeting, which no recorder ever kept alive. */
     lastHeartbeatAt: timestamp('last_heartbeat_at'),
+    /** When the recorder posted the organization's notice in the call's chat; null when it did not. */
+    callNoticePostedAt: timestamp('call_notice_posted_at'),
+    /** Which app's call chat it was posted in, set with `callNoticePostedAt`. */
+    callNoticePostedIn: text('call_notice_posted_in').$type<MeetingCallSurface>(),
     /** Time spent recording, all captures together, as the server counted it from heartbeats. */
     recordedMs: integer('recorded_ms').notNull().default(0),
     /** How much of `recordedMs` has been handed to billing. */

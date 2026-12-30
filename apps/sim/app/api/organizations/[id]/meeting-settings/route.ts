@@ -12,7 +12,6 @@ export const GET = defineInternalJsonRoute({
   operation: getMeetingSettings.operation,
   useCase: getMeetingSettings,
   mapInput: ({ params }) => ({ organizationId: params.id }),
-  present: (settings) => ({ settings }),
 })
 
 export const PATCH = defineInternalJsonRoute({
@@ -21,5 +20,5 @@ export const PATCH = defineInternalJsonRoute({
   operation: saveMeetingSettings.operation,
   useCase: saveMeetingSettings,
   mapInput: ({ params, body }) => ({ organizationId: params.id, patch: body }),
-  present: ({ settings }) => ({ settings }),
+  present: ({ settings, canPostNotice }) => ({ settings, canPostNotice }),
 })

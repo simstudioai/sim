@@ -11,6 +11,9 @@ export const CONSENT = {
   title: 'Record this meeting?',
   reminder:
     'This meeting will be transcribed. Let everyone in the meeting know before you continue.',
+  /** Where the organization has the notice posted in the call's chat, and it could not be. */
+  notPosted:
+    "Sim couldn't post the notice in the call chat. Let everyone in the meeting know before you continue.",
   organization: (name: string) => `It will be kept in ${name}.`,
   /** `keepsAudio`: its audio is kept until it has been transcribed again, so it is not said. */
   notice: (keepsAudio: boolean) =>
