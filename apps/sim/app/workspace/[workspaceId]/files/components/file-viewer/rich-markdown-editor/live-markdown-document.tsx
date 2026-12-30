@@ -128,7 +128,7 @@ export function LiveMarkdownDocument(props: LiveMarkdownDocumentProps) {
     return (
       <>
         <p role='status' className='mb-4 text-sm text-[var(--text-muted)]'>
-          This can't be edited here because of its length or formatting.
+          This can't be edited here because of its length or formatting
         </p>
         {props.readOnlyView}
       </>

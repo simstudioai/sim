@@ -39,12 +39,28 @@ export interface FindController {
   close: () => void
 }
 
-/** A rendered document's text: find searches each root apart, so a match never spans two. */
-export interface DocumentFindText extends FindTextShape {
-  root: string
-  /** The CSS highlight its matches paint under; the active one adds `-active`. */
-  highlight: string
+/**
+ * A paged document's text (a PDF's text layers, a Word document's pages). Find searches each page,
+ * marked `data-page`, apart, so a match never spans two.
+ */
+const DOCUMENT_TEXT: FindTextShape & { root: string } = {
+  root: '[data-page]',
+  excluded: '[aria-hidden="true"], canvas, style, script, .annotationLayer',
+  block: 'p, h1, h2, h3, h4, h5, h6, pre, li, td, th, [data-page]',
+  boundary: 'img, svg',
 }
+
+/** The CSS highlight a document's matches paint under; the active one adds `-active`. */
+const DOCUMENT_HIGHLIGHT = 'document-find'
+const DOCUMENT_ACTIVE_HIGHLIGHT = `${DOCUMENT_HIGHLIGHT}-active`
+
+/**
+ * Paints a document's matches. Background only: a PDF's text layer is transparent over its drawing,
+ * so coloring the text would print it twice. Set on each descendant, so the tints resolve on the
+ * page, which keeps the light theme's (`globals.css`).
+ */
+export const DOCUMENT_FIND_HIGHLIGHT_CLASS =
+  '[&_::highlight(document-find)]:bg-[var(--highlight-search)] [&_::highlight(document-find-active)]:bg-[var(--highlight-search-active)]'
 
 /** A match by its root and its occurrence there, which a re-render of the root keeps stable. */
 interface TextMatch {
@@ -66,18 +82,13 @@ const EMPTY_TALLY: FindTally = { count: 0, index: 0, truncated: false }
  * kept in `searchedRoots` until its text changes, so a page rendering its text layer re-searches
  * that page alone.
  */
-function findMatches(
-  content: Element,
-  text: DocumentFindText,
-  term: string,
-  searchedRoots: WeakMap<Element, Range[]>
-) {
+function findMatches(content: Element, term: string, searchedRoots: WeakMap<Element, Range[]>) {
   const matches: TextMatch[] = []
   let truncated = false
-  for (const root of content.querySelectorAll(text.root)) {
+  for (const root of content.querySelectorAll(DOCUMENT_TEXT.root)) {
     let ranges = searchedRoots.get(root)
     if (!ranges) {
-      ranges = findTextRanges(root, term, text, MATCH_LIMIT + 1)
+      ranges = findTextRanges(root, term, DOCUMENT_TEXT, MATCH_LIMIT + 1)
       searchedRoots.set(root, ranges)
     }
     const remaining = MATCH_LIMIT - matches.length
@@ -91,10 +102,10 @@ function findMatches(
 }
 
 /** Whether a change can move a match, as a drawn canvas or anything find skips cannot. */
-function changesText(record: MutationRecord, text: DocumentFindText): boolean {
+function changesText(record: MutationRecord): boolean {
   if (record.type === 'characterData') return true
   return [...record.addedNodes, ...record.removedNodes].some(
-    (node) => !(node instanceof Element && node.matches(text.excluded))
+    (node) => !(node instanceof Element && node.matches(DOCUMENT_TEXT.excluded))
   )
 }
 
@@ -102,13 +113,14 @@ function changesText(record: MutationRecord, text: DocumentFindText): boolean {
  * The roots a change may have rewritten: the one it happened inside, or any it removed, whose text
  * could change while detached before it returns.
  */
-function changedRoots(record: MutationRecord, text: DocumentFindText): Element[] {
+function changedRoots(record: MutationRecord): Element[] {
+  const { root } = DOCUMENT_TEXT
   const target = record.target instanceof Element ? record.target : record.target.parentElement
-  const inside = target?.closest(text.root)
+  const inside = target?.closest(root)
   if (inside) return [inside]
   return [...record.removedNodes].flatMap((node) =>
     node instanceof Element
-      ? [...(node.matches(text.root) ? [node] : []), ...node.querySelectorAll(text.root)]
+      ? [...(node.matches(root) ? [node] : []), ...node.querySelectorAll(root)]
       : []
   )
 }
@@ -127,29 +139,19 @@ function screenRect(range: Range): DOMRect {
   return new DOMRect(x * zoom, y * zoom, width * zoom, height * zoom)
 }
 
-interface UseTextFindOptions {
-  /** One constant per kind of document. */
-  text: DocumentFindText
-  /** Whether this document claims Cmd/Ctrl+F. */
-  enabled: boolean
-  /** Holds the rendered document find reads. */
-  contentRef: RefObject<HTMLElement | null>
-  /** The document's scroll viewport: matches are revealed in it, and a press while it is hidden is not its own. */
-  viewportRef: RefObject<HTMLElement | null>
-}
-
 /**
- * Find in a rendered document (a PDF's text layers, a Word document's pages). Matches paint through
- * the CSS Custom Highlight API without touching the markup, and the active one scrolls to the middle
- * of the viewport. Text that renders while find is open, as a PDF page's text layer does when it
- * scrolls near, joins the results and keeps the active match where it was.
+ * Find in a rendered document (a PDF's text layers, a Word document's pages): `enabled` claims
+ * Cmd/Ctrl+F, `contentRef` holds the rendered pages, and `viewportRef` is the scroll viewport the
+ * matches are revealed in (a press while it is hidden is not its own). Matches paint through the CSS
+ * Custom Highlight API without touching the markup, and the active one scrolls to the middle of the
+ * viewport. Text that renders while find is open, as a PDF page's text layer does when it scrolls
+ * near, joins the results and keeps the active match where it was.
  */
-export function useTextFind({
-  text,
-  enabled,
-  contentRef,
-  viewportRef,
-}: UseTextFindOptions): FindController {
+export function useDocumentFind(
+  enabled: boolean,
+  contentRef: RefObject<HTMLElement | null>,
+  viewportRef: RefObject<HTMLElement | null>
+): FindController {
   const inputRef = useRef<HTMLInputElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const [isOpen, setIsOpen] = useState(false)
@@ -211,10 +213,9 @@ export function useTextFind({
     const supported = typeof Highlight !== 'undefined'
     const all = supported ? new Highlight() : null
     const current = supported ? new Highlight() : null
-    const activeName = `${text.highlight}-active`
     if (all && current) {
-      CSS.highlights.set(text.highlight, all)
-      CSS.highlights.set(activeName, current)
+      CSS.highlights.set(DOCUMENT_HIGHLIGHT, all)
+      CSS.highlights.set(DOCUMENT_ACTIVE_HIGHLIGHT, current)
     }
 
     const reveal = (target: TextMatch) => {
@@ -254,7 +255,7 @@ export function useTextFind({
     const search = () => {
       /** A match whose text was redrawn, as a page's stand-in text giving way to its text layer, lands again. */
       if (active && !active.range.startContainer.isConnected) revealed = false
-      ;({ matches, truncated } = findMatches(content, text, searched, searchedRoots))
+      ;({ matches, truncated } = findMatches(content, searched, searchedRoots))
       all?.clear()
       for (const match of matches) all?.add(match.range)
       const kept = matches.findIndex(
@@ -270,9 +271,9 @@ export function useTextFind({
     const observer = new MutationObserver((records) => {
       let changed = false
       for (const record of records) {
-        if (!changesText(record, text)) continue
+        if (!changesText(record)) continue
         changed = true
-        for (const root of changedRoots(record, text)) searchedRoots.delete(root)
+        for (const root of changedRoots(record)) searchedRoots.delete(root)
       }
       if (changed) schedule()
     })
@@ -282,10 +283,11 @@ export function useTextFind({
       observer.disconnect()
       cancelAnimationFrame(frame)
       stepRef.current = null
-      if (CSS.highlights?.get(text.highlight) === all) CSS.highlights.delete(text.highlight)
-      if (CSS.highlights?.get(activeName) === current) CSS.highlights.delete(activeName)
+      if (CSS.highlights?.get(DOCUMENT_HIGHLIGHT) === all) CSS.highlights.delete(DOCUMENT_HIGHLIGHT)
+      if (CSS.highlights?.get(DOCUMENT_ACTIVE_HIGHLIGHT) === current)
+        CSS.highlights.delete(DOCUMENT_ACTIVE_HIGHLIGHT)
     }
-  }, [text, searched, contentRef, viewportRef])
+  }, [searched, contentRef, viewportRef])
 
   return {
     isOpen,

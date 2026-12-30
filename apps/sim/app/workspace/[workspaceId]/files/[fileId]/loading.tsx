@@ -13,8 +13,8 @@ const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
 
 /**
  * Transcribes the trail the loaded page shows while its record resolves (`loadingBreadcrumbs` in
- * `files.tsx`): the root crumb plus a trailing `…`, with no icon on the leaf — so the fallback and
- * the page paint the same two crumbs and only the label changes.
+ * `files.tsx`): the root crumb plus a trailing `…`, so the fallback and the page paint the same
+ * two crumbs and only the label changes.
  */
 const BREADCRUMBS: BreadcrumbItem[] = [
   { label: FILES_HEADER.rootLabel, onClick: noop },
@@ -27,10 +27,9 @@ const BREADCRUMBS: BreadcrumbItem[] = [
  * has to be torn down a frame later. It paints what the page paints while its record loads: the
  * header and an options bar holding only the disabled Download chip.
  *
- * Header actions are deliberately omitted: they are a function of the open file (a previewable
- * non-markdown file gets a mode toggle, an editable one gets Share/Delete), which is exactly what is
- * not yet known here. Chips appearing beside the title reads as content arriving; chips appearing
- * and then changing reads as a glitch.
+ * The file's view switch and its Rename/Share/Delete commands are left out: they depend on which
+ * file is open, which is exactly what is not yet known here. Chips appearing reads as content
+ * arriving; chips appearing and then changing reads as a glitch.
  */
 export default function FilesFileLoading() {
   return (

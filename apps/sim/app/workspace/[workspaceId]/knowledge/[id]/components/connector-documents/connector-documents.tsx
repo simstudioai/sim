@@ -124,8 +124,8 @@ export function ConnectorDocuments({
                             onError: (error) =>
                               toastError(
                                 doc.userExcluded
-                                  ? "Couldn't restore the document"
-                                  : "Couldn't exclude the document",
+                                  ? "Couldn't restore document"
+                                  : "Couldn't exclude document",
                                 error
                               ),
                           }

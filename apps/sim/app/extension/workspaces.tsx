@@ -10,7 +10,7 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionSessionExpired } from '@/app/extension/providers'
@@ -24,7 +24,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
   const scrollEdges = useScrollEdges(scrollElement)
   const workspacesQuery = useWorkspacesQuery()
-  const { isPending, isFetching, error, refetch } = workspacesQuery
+  const { isPending, error } = workspacesQuery
   if (isApiClientError(error) && error.status === 401) return <ExtensionSessionExpired />
   if (isPending) return <ExtensionLoading />
   const workspaces = readableData(workspacesQuery)
@@ -73,11 +73,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
           </ChipLink>
         )}
         {error && (
-          <ResourceLoadError
-            message="Couldn't load your workspaces"
-            onRetry={() => void refetch()}
-            isRetrying={isFetching}
-          />
+          <QueryLoadError query={workspacesQuery} fallback="Couldn't load your workspaces" />
         )}
       </div>
     </main>

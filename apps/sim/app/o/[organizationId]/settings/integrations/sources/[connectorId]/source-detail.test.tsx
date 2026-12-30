@@ -124,7 +124,6 @@ describe('organization source detail navigation', () => {
         {
           id: 'sync',
           label: 'Sync now',
-          variant: options.primarySync ? 'primary' : undefined,
           disabled: options.disabled,
           onSelect: vi.fn(),
         },

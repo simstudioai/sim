@@ -205,7 +205,6 @@ function SourcePanel({
     knowledgeBaseId: connector.knowledgeBaseId,
     canEdit: true,
     disabled: lifecycleDisabled,
-    primarySync: !actions,
     onRemoved,
   })
   return (

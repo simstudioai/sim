@@ -57,7 +57,7 @@ export const ArchivePreview = memo(function ArchivePreview({
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
       {(truncated || files.length > shown.length) && (
         <PreviewNotice>
-          Showing the first {formatCount(shown.length)} files. Download the archive to see the rest.
+          Showing the first {formatCount(shown.length)} files. Download the archive to see the rest
         </PreviewNotice>
       )}
       {!truncated && (

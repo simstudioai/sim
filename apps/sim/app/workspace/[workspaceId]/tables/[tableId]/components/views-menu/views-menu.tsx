@@ -205,7 +205,7 @@ interface ViewRowProps {
  */
 function ViewRow({ label, isActive, isDefault = false, onSelect, actions }: ViewRowProps) {
   const pin = isDefault ? (
-    <Pin className='size-3.5 fill-current text-[var(--text-icon)]' aria-label='Default view' />
+    <Pin className='size-3.5 fill-current text-[var(--text-icon)]' />
   ) : undefined
   return (
     <div className={cn(rowActionsGroupClass, 'relative flex items-center')}>
@@ -214,6 +214,7 @@ function ViewRow({ label, isActive, isDefault = false, onSelect, actions }: View
           {isActive && <Check className='size-3.5 text-[var(--text-icon)]' />}
         </span>
         <OverflowText label={label} className='flex-1 text-left' />
+        {isDefault && <span className='sr-only'>(default)</span>}
       </PopoverItem>
       {actions ? (
         <RowActions indicator={pin} className='pointer-events-auto absolute right-1'>

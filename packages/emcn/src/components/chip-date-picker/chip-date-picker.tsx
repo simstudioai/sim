@@ -38,6 +38,11 @@ interface ChipDatePickerBaseProps {
   /** Controls the calendar popover, such as to open it when a filter's "Custom range" is chosen. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /**
+   * Today's calendar day (`YYYY-MM-DD`) in the caller's effective timezone;
+   * defaults to the runtime's local day (mirrors `Calendar`'s `today`).
+   */
+  today?: string
 }
 
 interface ChipDatePickerSingleProps extends ChipDatePickerBaseProps {
@@ -46,11 +51,6 @@ interface ChipDatePickerSingleProps extends ChipDatePickerBaseProps {
   value?: string
   /** Called with the picked date in `YYYY-MM-DD` format. */
   onChange?: (value: string) => void
-  /**
-   * Today's calendar day (`YYYY-MM-DD`) in the caller's effective timezone;
-   * defaults to the runtime's local day (mirrors `Calendar`'s `today`).
-   */
-  today?: string
   /** Adds a time-of-day field, emitting `YYYY-MM-DDTHH:mm`; the popover stays open while it is set. */
   showTime?: boolean
   /** Label beside the time field when `showTime` is set. Defaults to `Time`. */
@@ -174,6 +174,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
                 mode='range'
                 startDate={props.startDate}
                 endDate={props.endDate}
+                today={props.today}
                 showTime={props.showTime}
                 onRangeChange={(start, end) => {
                   props.onRangeChange(start, end)

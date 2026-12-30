@@ -239,10 +239,12 @@ export function RowModal({
     <ChipModal
       open={isOpen}
       onOpenChange={handleClose}
-      srTitle={isAddMode ? 'New row' : 'Edit row'}
+      srTitle={isAddMode ? 'Create row' : 'Edit row'}
       size='lg'
     >
-      <ChipModalHeader onClose={handleClose}>{isAddMode ? 'New row' : 'Edit row'}</ChipModalHeader>
+      <ChipModalHeader onClose={handleClose}>
+        {isAddMode ? 'Create row' : 'Edit row'}
+      </ChipModalHeader>
       <ChipModalBody>
         <form onSubmit={handleFormSubmit} className='contents'>
           <button type='submit' hidden disabled={isSubmitting || !canSubmit} />
@@ -274,7 +276,13 @@ export function RowModal({
         onCancel={handleClose}
         cancelDisabled={isSubmitting}
         primaryAction={{
-          label: isAddMode ? (isSubmitting ? 'Adding…' : 'Add') : isSubmitting ? 'Saving…' : 'Save',
+          label: isAddMode
+            ? isSubmitting
+              ? 'Creating…'
+              : 'Create'
+            : isSubmitting
+              ? 'Saving…'
+              : 'Save',
           onClick: () => void handleFormSubmit(),
           disabled: isSubmitting || !canSubmit,
         }}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Badge, Button, ChipSwitch, cn, DetailsPanel, EmptyLine, X } from '@sim/emcn'
+import { Button, ChipSwitch, cn, DetailsPanel, EmptyLine, X } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -10,6 +10,10 @@ import { countLabel } from '@/lib/core/utils/count-label'
 import { formatDayTime } from '@/lib/core/utils/date-display'
 import type { EnrichmentProviderOutcome, EnrichmentRunDetail } from '@/lib/table'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import {
   adjustBgForContrast,
   getBlockIconAndColor,
@@ -22,16 +26,13 @@ type EnrichmentDetailsTab = 'result' | 'cascade'
 
 type ResultStatus = 'matched' | 'unconfirmed' | 'no_match' | 'error' | 'not_run' | 'cancelled'
 
-const RESULT_STATUS_CONFIG: Record<
-  ResultStatus,
-  { variant: React.ComponentProps<typeof Badge>['variant']; label: string }
-> = {
-  matched: { variant: 'green', label: 'Matched' },
-  unconfirmed: { variant: 'amber', label: 'Unconfirmed' },
-  no_match: { variant: 'gray', label: 'No match' },
-  error: { variant: 'red', label: 'Error' },
-  not_run: { variant: 'gray', label: 'Not run' },
-  cancelled: { variant: 'orange', label: 'Cancelled' },
+const RESULT_STATUS_CONFIG: Record<ResultStatus, { label: string; tone: StatusTone }> = {
+  matched: { label: 'Matched', tone: 'settled' },
+  unconfirmed: { label: 'Unconfirmed', tone: 'settled' },
+  no_match: { label: 'No match', tone: 'settled' },
+  error: { label: 'Error', tone: 'failed' },
+  not_run: { label: 'Not run', tone: 'settled' },
+  cancelled: { label: 'Cancelled', tone: 'settled' },
 }
 
 /** Minimum bar width so a sub-millisecond provider still shows on the timeline. */
@@ -91,6 +92,20 @@ function deriveResultStatus(detail: EnrichmentRunDetail): ResultStatus {
   if (ran.length === 0) return 'not_run'
   if (ran.every((p) => p.status === 'error')) return 'error'
   return 'no_match'
+}
+
+interface ResultStatusTextProps {
+  detail: EnrichmentRunDetail
+  className?: string
+}
+
+function ResultStatusText({ detail, className }: ResultStatusTextProps) {
+  const config = RESULT_STATUS_CONFIG[deriveResultStatus(detail)]
+  return (
+    <StatusText tone={config.tone} className={className}>
+      {config.label}
+    </StatusText>
+  )
 }
 
 interface DetailRowProps {
@@ -190,9 +205,7 @@ function EnrichmentDetailsContent({
 
             <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
               <DetailRow label='Status'>
-                <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot>
-                  {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
-                </Badge>
+                <ResultStatusText detail={detail} />
               </DetailRow>
               <DetailRow label='Duration'>
                 {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
@@ -214,9 +227,7 @@ function EnrichmentDetailsContent({
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
           {/* Summary strip — mirrors the trace header */}
           <div className='mb-2 flex items-center gap-2 px-0.5'>
-            <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot>
-              {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
-            </Badge>
+            <ResultStatusText detail={detail} className='shrink-0 text-caption' />
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
               {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
             </span>

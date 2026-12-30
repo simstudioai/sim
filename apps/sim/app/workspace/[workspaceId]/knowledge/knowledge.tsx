@@ -512,17 +512,6 @@ function KnowledgeContent() {
     setIsCreateModalOpen(true)
   }, [])
 
-  const handleDeleteKnowledgeBase = useCallback(
-    async (id: string) => {
-      const knowledgeBase = knowledgeBases.find((base) => base.id === id)
-      if (!canDeleteKnowledgeBase(knowledgeBase, rolePermissions)) return
-      await deleteKnowledgeBase.mutateAsync({ knowledgeBaseId: id })
-      logger.info(`Knowledge base deleted: ${id}`)
-    },
-    // mutation objects are unstable; mutateAsync is stable in v5
-    [knowledgeBases, rolePermissions]
-  )
-
   /**
    * Folders in the open folder, sorted independently of the bases below them.
    *
@@ -866,8 +855,10 @@ function KnowledgeContent() {
   const handleConfirmDelete = useCallback(async () => {
     const kb = activeKnowledgeBaseRef.current
     if (!kb || !canDeleteKnowledgeBase(kb, rolePermissions)) return
-    await handleDeleteKnowledgeBase(kb.id)
-  }, [handleDeleteKnowledgeBase, rolePermissions])
+    await deleteKnowledgeBase.mutateAsync({ knowledgeBaseId: kb.id })
+    logger.info('Knowledge base deleted', { knowledgeBaseId: kb.id })
+    // mutation objects are unstable; mutateAsync is stable in v5
+  }, [rolePermissions])
 
   const handleCloseDeleteModal = useCallback(() => {
     setIsDeleteModalOpen(false)
@@ -957,18 +948,16 @@ function KnowledgeContent() {
   }, [])
 
   const handleRequestFolderDelete = useCallback(() => {
-    if (!hasEditRole || !activeFolderRef.current || !canDeleteFolder(activeFolderRef.current.id)) {
-      return
-    }
+    if (!activeFolderRef.current || !canDeleteFolder(activeFolderRef.current.id)) return
     setFolderPendingDelete(activeFolderRef.current)
-  }, [hasEditRole, canDeleteFolder])
+  }, [canDeleteFolder])
 
   const folderPendingDeleteRef = useRef(folderPendingDelete)
   folderPendingDeleteRef.current = folderPendingDelete
 
   const handleConfirmFolderDelete = useCallback(async () => {
     const folder = folderPendingDeleteRef.current
-    if (!hasEditRole || !folder || !canDeleteFolder(folder.id)) return
+    if (!folder || !canDeleteFolder(folder.id)) return
     await deleteFolder.mutateAsync({
       workspaceId,
       resourceType: FOLDER_RESOURCE_TYPE,
@@ -982,7 +971,7 @@ function KnowledgeContent() {
     if (currentFolderIdRef.current === folder.id) {
       setCurrentFolderId(folder.parentId, { history: 'replace' })
     }
-  }, [workspaceId, deleteFolder.mutateAsync, setCurrentFolderId, hasEditRole, canDeleteFolder])
+  }, [workspaceId, deleteFolder.mutateAsync, setCurrentFolderId, canDeleteFolder])
 
   const descendantsByFolderId = useMemo(() => buildDescendantIndex(folders), [folders])
 
@@ -1130,7 +1119,7 @@ function KnowledgeContent() {
     selectedKnowledgeBaseIds.length + selectedFolderIds.length > MAX_KNOWLEDGE_BATCH_ITEMS
 
   const handleBulkDelete = useCallback(() => {
-    if (!hasEditRole || !canDeleteSelection) return
+    if (!canDeleteSelection) return
     if (selectedKnowledgeBaseIds.length === 0 && selectedFolderIds.length === 0) return
     if (exceedsBatchCap) {
       toast.error("Couldn't delete items", {
@@ -1139,16 +1128,10 @@ function KnowledgeContent() {
       return
     }
     setIsBulkDeleteModalOpen(true)
-  }, [
-    selectedKnowledgeBaseIds,
-    selectedFolderIds,
-    exceedsBatchCap,
-    hasEditRole,
-    canDeleteSelection,
-  ])
+  }, [selectedKnowledgeBaseIds, selectedFolderIds, exceedsBatchCap, canDeleteSelection])
 
   const confirmBulkDelete = useCallback(async () => {
-    if (!hasEditRole || !canDeleteSelection) return
+    if (!canDeleteSelection) return
     const result = await bulkDeleteKnowledgeBases.mutateAsync({
       knowledgeBaseIds: selectedKnowledgeBaseIds,
       folderIds: selectedFolderIds,
@@ -1156,7 +1139,7 @@ function KnowledgeContent() {
     clearSelection()
     reportBulkOutcome(result, 'delete')
     // mutation objects are unstable; mutateAsync is stable in v5
-  }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, hasEditRole, canDeleteSelection])
+  }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, canDeleteSelection])
 
   /**
    * Destinations for the selection's move menu. Every selected folder — and everything beneath
@@ -1544,11 +1527,11 @@ function KnowledgeContent() {
           pinned={pinnedBaseIds.has(activeKnowledgeBase.id)}
           onRename={hasEditRole ? handleRename : undefined}
           onDelete={
-            hasEditRole &&
-            (hasMultiSelection
-              ? canDeleteSelection
-              : !activeKnowledgeBase.isSearchIndex ||
-                canDeleteKnowledgeBase(activeKnowledgeBase, rolePermissions))
+            (
+              hasMultiSelection
+                ? canDeleteSelection
+                : canDeleteKnowledgeBase(activeKnowledgeBase, rolePermissions)
+            )
               ? handleDeleteFromMenu
               : undefined
           }
@@ -1602,7 +1585,7 @@ function KnowledgeContent() {
         title={bulkDeleteTitle}
         text={
           selectedFolderIds.length > 0
-            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder is' : 'folders are'} deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder' : 'folders'} is deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
             : `${bulkDeleteCount === 1 ? 'Its' : 'Their'} documents are deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
         }
         confirm={{

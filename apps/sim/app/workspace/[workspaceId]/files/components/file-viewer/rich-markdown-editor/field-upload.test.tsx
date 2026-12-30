@@ -37,19 +37,13 @@ afterEach(async () => {
   host.remove()
   vi.useRealTimers()
 })
-async function render(
-  value = 'before TARGET after',
-  disabled = false,
-  streaming = false,
-  identity = 'initial'
-) {
+async function render(value = 'before TARGET after', disabled = false, identity = 'initial') {
   await act(async () =>
     root.render(
       <RichMarkdownField
         key={identity}
         value={value}
         disabled={disabled}
-        isStreaming={streaming}
         onChange={onChange}
         uploadImage={upload}
       />
@@ -188,7 +182,7 @@ describe('field upload completion boundary', () => {
 
   it.each(
     (['paste', 'drop'] as const).flatMap((method) =>
-      (['disabled', 'streaming', 'unmount', 'identity', 'rejection'] as const).map((action) => ({
+      (['disabled', 'unmount', 'identity', 'rejection'] as const).map((action) => ({
         method,
         action,
       }))
@@ -202,11 +196,10 @@ describe('field upload completion boundary', () => {
       const original = editor()
       await submit(method, original)
       if (action === 'disabled') await render('before TARGET after', true)
-      else if (action === 'streaming') await render('replacement streamed content', false, true)
       else if (action === 'unmount') {
         await act(async () => root.render(null))
         await act(async () => vi.advanceTimersByTimeAsync(10))
-      } else if (action === 'identity') await render('new identity content', false, false, 'next')
+      } else if (action === 'identity') await render('new identity content', false, 'next')
       const current = action === 'unmount' ? original : editor()
       const before = current.getJSON()
       onChange.mockClear()
@@ -216,7 +209,7 @@ describe('field upload completion boundary', () => {
       })
       expect(current.getJSON()).toEqual(before)
       expect(onChange).not.toHaveBeenCalled()
-      if (action === 'disabled' || action === 'streaming') expect(current.isEditable).toBe(false)
+      if (action === 'disabled') expect(current.isEditable).toBe(false)
       if (action === 'unmount') expect(original.isDestroyed).toBe(true)
       if (action === 'identity') expect(current).not.toBe(original)
     }

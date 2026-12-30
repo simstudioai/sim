@@ -26,6 +26,7 @@ import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
+import { QueryLoadError } from '@/components/resource-states'
 import { ACTIVITY_ROW_CLASS, ActivityStatus } from '@/components/ui/activity-status'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
@@ -494,7 +495,11 @@ export function AssistantActionReviewMessage({
             review.recoveryActions.length === 0 &&
             review.query.isError && (
               <div className='pt-4'>
-                <ReviewAvailability label="Couldn't load action review" query={review.query} />
+                <QueryLoadError
+                  inline
+                  query={review.query}
+                  fallback="Couldn't load action review"
+                />
               </div>
             )}
           {recoveryItems.length > 0 && (
@@ -536,11 +541,8 @@ export function AssistantActionReviewMessage({
             </div>
           )}
           {ownsReceipts && receiptQuery.isError && (
-            <div className='flex items-center gap-2 pb-3'>
-              <ActivityStatus label="Couldn't load action history" isActive={false} />
-              <Chip disabled={receiptQuery.isFetching} onClick={() => void receiptQuery.refetch()}>
-                Try again
-              </Chip>
+            <div className='pb-3'>
+              <QueryLoadError inline query={receiptQuery} fallback="Couldn't load action history" />
             </div>
           )}
           {ownsReceipts && receiptQuery.hasNextPage && (
@@ -593,18 +595,15 @@ export function AssistantActionReviewStatus({
   )
     return <ReviewAvailability label='Review the current batch first' />
   if (review.query.isError)
-    return <ReviewAvailability label="Couldn't load action review" query={review.query} />
+    return <QueryLoadError inline query={review.query} fallback="Couldn't load action review" />
   if (batch?.isError)
-    return <ReviewAvailability label="Couldn't load action history" query={batch} />
+    return <QueryLoadError inline query={batch} fallback="Couldn't load action history" />
   if (message?.receiptQuery.isError && !batch?.isSuccess)
-    return <ReviewAvailability label="Couldn't load action history" query={message.receiptQuery} />
+    return (
+      <QueryLoadError inline query={message.receiptQuery} fallback="Couldn't load action history" />
+    )
   if (!awaitingApproval) return fallback
   return <ActivityStatus label={`${title} · No longer waiting for review`} isActive={false} />
-}
-
-interface ReviewAvailabilityProps {
-  label: string
-  query?: { isFetching: boolean; refetch: () => Promise<unknown> }
 }
 
 interface ReviewLoadingProps {
@@ -621,16 +620,14 @@ function ReviewLoading({ label }: ReviewLoadingProps) {
   )
 }
 
-function ReviewAvailability({ label, query }: ReviewAvailabilityProps) {
+interface ReviewAvailabilityProps {
+  label: string
+}
+
+/** Why a review can't be taken yet, such as an earlier batch still waiting. */
+function ReviewAvailability({ label }: ReviewAvailabilityProps) {
   return (
-    <div className='flex flex-wrap items-center gap-2'>
-      <ActivityStatus label={label} isActive={false} icon={<ShieldCheck className='size-full' />} />
-      {query && (
-        <Chip disabled={query.isFetching} onClick={() => void query.refetch()}>
-          Try again
-        </Chip>
-      )}
-    </div>
+    <ActivityStatus label={label} isActive={false} icon={<ShieldCheck className='size-full' />} />
   )
 }
 
@@ -716,7 +713,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
             <p className='text-sm text-[var(--text-muted)]'>This account is unavailable</p>
           )}
           {review.query.isError && (
-            <ReviewAvailability label="Couldn't refresh action review" query={review.query} />
+            <QueryLoadError inline query={review.query} fallback="Couldn't refresh action review" />
           )}
           {error?.proposalVersion === action.proposalVersion && (
             <FieldError>{error.message}</FieldError>

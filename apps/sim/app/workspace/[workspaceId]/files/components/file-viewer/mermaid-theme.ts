@@ -1,5 +1,5 @@
 /** Reads a `#rgb` or `#rrggbb` token as channels; `null` for any other form. */
-function hexChannels(value: string): [number, number, number] | null {
+function hexChannels(value: string): number[] | null {
   const hex = value.startsWith('#') ? value.slice(1) : ''
   const full =
     hex.length === 3
@@ -9,11 +9,7 @@ function hexChannels(value: string): [number, number, number] | null {
           .join('')
       : hex
   if (!/^[0-9a-f]{6}$/i.test(full)) return null
-  return [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16)) as [
-    number,
-    number,
-    number,
-  ]
+  return [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16))
 }
 
 /** `from` moved `amount` (0 to 1) of the way to `to`; `from` itself when either isn't hex. */

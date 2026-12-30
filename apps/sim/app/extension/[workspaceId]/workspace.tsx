@@ -2,7 +2,7 @@
 
 import { ChipLink } from '@sim/emcn'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { ExtensionChat } from '@/app/extension/[workspaceId]/chat'
 import ExtensionLoading from '@/app/extension/loading'
@@ -27,23 +27,17 @@ interface ExtensionWorkspaceProps {
 }
 
 export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
-  const { data, isPending, isFetching, error, refetch } = useWorkspaceHostContextQuery(
-    workspaceId,
-    {
-      refetchInterval: WORKSPACE_HOST_CONTEXT_STALE_TIME,
-      refetchOnWindowFocus: true,
-    }
-  )
+  const hostContext = useWorkspaceHostContextQuery(workspaceId, {
+    refetchInterval: WORKSPACE_HOST_CONTEXT_STALE_TIME,
+    refetchOnWindowFocus: true,
+  })
+  const { data, isPending, error, refetch } = hostContext
   if (isApiClientError(error) && error.status === 401) return <ExtensionSessionExpired />
   if (isPending) return <ExtensionLoading />
   const accessDenied = isApiClientError(error) && (error.status === 403 || error.status === 404)
   if (accessDenied) return <ExtensionUnavailable scope='workspace' onRetry={() => void refetch()} />
   const loadError = error && (
-    <ResourceLoadError
-      message="Couldn't load this workspace"
-      onRetry={() => void refetch()}
-      isRetrying={isFetching}
-    />
+    <QueryLoadError query={hostContext} fallback="Couldn't load this workspace" />
   )
   if (!data) {
     return (
