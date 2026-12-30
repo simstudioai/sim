@@ -518,8 +518,9 @@ export function MessagesInput({
                     ref={(el) => {
                       textareaRefs.current[fieldId] = el
                     }}
-                    className='relative z-2 m-0 box-border h-auto min-h-20 w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
+                    className='relative z-2 m-0 box-border h-auto min-h-20 w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
                     value={message.content}
+                    aria-label={`${formatRole(message.role)} message ${index + 1}`}
                     onChange={fieldHandlers.onChange}
                     onKeyDown={(e) => {
                       if (e.key === 'Tab' && !isPreview && !disabled) {

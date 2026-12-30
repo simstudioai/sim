@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { EmptyLine } from '@sim/emcn'
+import { EmptyLine, Label } from '@sim/emcn'
 import { LoadingStatus } from '@/components/ui'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
@@ -100,19 +100,22 @@ export function WorkflowInputMapper({
             : null
         return (
           <ActiveSearchTargetProvider key={field.name} value={fieldActiveSearchTarget}>
-            <ShortInput
-              blockId={blockId}
-              subBlockId={syntheticId}
-              placeholder={field.type !== 'string' ? field.type : undefined}
-              value={String(parsedValue[field.name] ?? '')}
-              onChange={(newValue: string) => handleFieldChange(field.name, newValue)}
-              disabled={disabled || isPreview}
-              config={{
-                id: syntheticId,
-                type: 'short-input',
-                title: field.name,
-              }}
-            />
+            <div className='flex flex-col gap-2'>
+              <Label className='pl-0.5'>{field.name}</Label>
+              <ShortInput
+                blockId={blockId}
+                subBlockId={syntheticId}
+                placeholder={field.type !== 'string' ? field.type : undefined}
+                value={String(parsedValue[field.name] ?? '')}
+                onChange={(newValue: string) => handleFieldChange(field.name, newValue)}
+                disabled={disabled || isPreview}
+                config={{
+                  id: syntheticId,
+                  type: 'short-input',
+                  title: field.name,
+                }}
+              />
+            </div>
           </ActiveSearchTargetProvider>
         )
       })}

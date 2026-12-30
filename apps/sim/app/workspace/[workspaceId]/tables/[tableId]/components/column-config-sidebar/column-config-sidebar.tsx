@@ -308,6 +308,7 @@ function ColumnConfigBody({
                   )}
                   value={typeInput}
                   onChange={setTypeInput}
+                  aria-label='Type'
                   align='start'
                   fullWidth
                 />
@@ -325,6 +326,7 @@ function ColumnConfigBody({
                   value={currencyInput}
                   onChange={setCurrencyInput}
                   placeholder='Select currency'
+                  aria-label='Currency'
                   searchable
                   searchPlaceholder='Search currencies…'
                   align='start'

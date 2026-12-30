@@ -226,6 +226,7 @@ function InputMappingField({
             }}
             name='value'
             value={value}
+            aria-label={`Value for ${fieldName}`}
             onChange={handlers.onChange}
             onKeyDown={handlers.onKeyDown}
             onDrop={handlers.onDrop}
@@ -240,9 +241,7 @@ function InputMappingField({
             }
             disabled={disabled}
             autoComplete='off'
-            className={cn(
-              'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
-            )}
+            className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
           />
           <div
             ref={(el) => {

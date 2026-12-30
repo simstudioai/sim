@@ -286,6 +286,7 @@ export const ShortInput = memo(function ShortInput({
                 className='allow-scroll w-full [scrollbar-width:none] overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] [&::-webkit-scrollbar]:hidden'
                 readOnly={readOnly}
                 placeholder={placeholder ?? ''}
+                aria-label={config.title || undefined}
                 type='text'
                 value={displayValue}
                 onChange={handleChange as (e: React.ChangeEvent<HTMLInputElement>) => void}

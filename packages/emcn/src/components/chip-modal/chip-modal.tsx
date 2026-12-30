@@ -904,6 +904,8 @@ function renderChipModalControl<T extends string>(
           align={props.align}
           disabled={props.disabled}
           fullWidth
+          id={id}
+          aria-labelledby={`${labelId} ${id}`}
           {...aria}
         />
       )

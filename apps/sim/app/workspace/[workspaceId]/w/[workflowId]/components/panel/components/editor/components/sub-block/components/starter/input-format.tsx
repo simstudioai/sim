@@ -598,6 +598,7 @@ function FieldFormat({
             if (el) valueInputRefs.current[field.id] = el
           }}
           name='value'
+          aria-label={field.name ? `Value for ${field.name}` : 'Value'}
           value={fieldValue}
           onChange={handlers.onChange}
           onKeyDown={handlers.onKeyDown}
@@ -676,6 +677,7 @@ function FieldFormat({
                           if (el) descriptionInputRefs.current[field.id] = el
                         }}
                         value={field.description ?? ''}
+                        aria-label={`Description for ${field.name || `${title} ${index + 1}`}`}
                         onChange={(e) => updateField(field.id, 'description', e.target.value)}
                         onScroll={(e) =>
                           syncDescriptionOverlayScroll(field.id, e.currentTarget.scrollLeft)
@@ -689,7 +691,7 @@ function FieldFormat({
                         disabled={isReadOnly}
                         autoComplete='off'
                         className={cn(
-                          'allow-scroll w-full overflow-x-auto overflow-y-hidden placeholder:text-[var(--text-muted)]',
+                          'allow-scroll w-full overflow-x-auto overflow-y-hidden',
                           OVERLAY_INPUT_CLASS
                         )}
                       />
