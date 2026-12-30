@@ -266,6 +266,7 @@ export function WorkspaceChrome({
   const isSearchModalOpen = useSearchModalStore((s) => s.isOpen)
 
   const storeIsCollapsed = useSidebarStore((s) => s.isCollapsed)
+  const panelFolded = useSidebarStore((s) => s.panelFolded)
   const hasHydrated = useSidebarStore((s) => s._hasHydrated)
   const syncSidebarWidth = useSidebarStore((s) => s.syncWidth)
   const toggleSidebar = useSidebarStore((s) => s.toggleCollapsed)
@@ -293,8 +294,11 @@ export function WorkspaceChrome({
    * client render identical to the server), then the store takes over.
    */
   const savedCollapsed = hasHydrated ? storeIsCollapsed : initialSidebarCollapsed
-  /** Collapsed as the rail renders it: a tablet's opened sidebar is expanded. */
-  const isCollapsed = savedCollapsed && !tabletDocked
+  /**
+   * Collapsed as the rail renders it: folded for an open resource panel, while a tablet's opened
+   * sidebar is expanded.
+   */
+  const isCollapsed = (savedCollapsed || panelFolded) && !tabletDocked
   /** Nothing of the sidebar shows: collapsed to zero, or docked off at a tablet width. */
   const sidebarDockedOff = isTablet && !tabletSidebarOpen
   const sidebarAway = isCollapsed || sidebarDockedOff

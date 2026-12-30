@@ -219,9 +219,11 @@
     background: var(--code-bg);
   }
 
+  /* The header row spaces the code from the top, so the label-to-code gap matches the bottom. */
   .sim-prose .sim-prose-code-block pre {
     border-radius: 0;
     background: none;
+    padding-top: 4px;
   }
 
   .sim-prose hr {

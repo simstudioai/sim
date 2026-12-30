@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { isTabletViewport } from '@/hooks/use-is-mobile'
+import { isMobileViewport, isTabletViewport } from '@/hooks/use-is-mobile'
 import { SIDEBAR_WIDTH } from '@/stores/constants'
 import type { SidebarState } from '@/stores/sidebar/types'
 
@@ -76,6 +76,17 @@ export function readCollapsedCookie(): boolean {
   return document.cookie.match(/(?:^|;\s*)sidebar_collapsed=([^;]*)/)?.[1] === '1'
 }
 
+/**
+ * How much wider the page gets if the expanded desktop sidebar folds to its rail: 0 when it is
+ * already folded or a phone or tablet width already keeps it out of the page.
+ */
+export function getSidebarFoldWidth(): number {
+  if (isMobileViewport() || isTabletViewport()) return 0
+  const { isCollapsed, panelFolded, sidebarWidth } = useSidebarStore.getState()
+  if (isCollapsed || panelFolded) return 0
+  return Math.max(0, clampSidebarWidth(sidebarWidth) - getCollapsedSidebarWidth())
+}
+
 export const useSidebarStore = create<SidebarState>()(
   persist(
     (set, get) => ({
@@ -84,10 +95,11 @@ export const useSidebarStore = create<SidebarState>()(
       renderedSidebarWidth: SIDEBAR_WIDTH.DEFAULT,
       isCollapsed: readCollapsedCookie(),
       tabletSidebarOpen: false,
+      panelFolded: false,
       _hasHydrated: false,
       setWorkspaceDropdownOpen: (isOpen) => set({ workspaceDropdownOpen: isOpen }),
       setSidebarWidth: (width) => {
-        if (get().isCollapsed) return
+        if (get().isCollapsed || get().panelFolded) return
         const clampedWidth = clampSidebarWidth(width)
         set({ sidebarWidth: clampedWidth })
         get().syncWidth()
@@ -96,14 +108,23 @@ export const useSidebarStore = create<SidebarState>()(
         set({ tabletSidebarOpen: !get().tabletSidebarOpen })
         get().syncWidth()
       },
+      setPanelFolded: (folded) => {
+        if (get().panelFolded === folded) return
+        set({ panelFolded: folded })
+        get().syncWidth()
+      },
       toggleCollapsed: () => {
+        if (get().panelFolded) {
+          get().setPanelFolded(false)
+          return
+        }
         const nextCollapsed = !get().isCollapsed
         set({ isCollapsed: nextCollapsed })
         applyCollapsedCookie(nextCollapsed)
         get().syncWidth()
       },
       syncWidth: () => {
-        const { isCollapsed, sidebarWidth, tabletSidebarOpen } = get()
+        const { isCollapsed, panelFolded, sidebarWidth, tabletSidebarOpen } = get()
         const clampedWidth = clampSidebarWidth(sidebarWidth)
         set({
           renderedSidebarWidth:
@@ -111,7 +132,7 @@ export const useSidebarStore = create<SidebarState>()(
               ? window.innerWidth
               : clampedWidth,
         })
-        applySidebarWidths(clampedWidth, isCollapsed, tabletSidebarOpen)
+        applySidebarWidths(clampedWidth, isCollapsed || panelFolded, tabletSidebarOpen)
       },
       setHasHydrated: (hasHydrated) => set({ _hasHydrated: hasHydrated }),
     }),
