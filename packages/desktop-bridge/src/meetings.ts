@@ -69,13 +69,6 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
   }
   const { me, others } = recording.tracks
   if (phase === 'recording') {
-    // Both failing goes on only while something is still heard, which is then not transcribed.
-    if (me === 'failed' && others === 'failed') {
-      return {
-        text: "Sim can't transcribe this meeting right now",
-        remedy: { type: 'retry', track: 'me' },
-      }
-    }
     if (others === 'failed') {
       return {
         text: 'Only your microphone is being transcribed',
@@ -88,6 +81,14 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
         text: 'Only the call is being transcribed',
         remedy: { type: 'retry', track: 'me' },
         settings: 'microphone',
+      }
+    }
+    const untranscribed =
+      me === 'untranscribed' ? 'me' : others === 'untranscribed' ? 'others' : null
+    if (untranscribed) {
+      return {
+        text: "Sim can't transcribe this right now",
+        remedy: { type: 'retry', track: untranscribed },
       }
     }
     if (me === 'silent') {

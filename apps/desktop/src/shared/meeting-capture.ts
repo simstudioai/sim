@@ -49,13 +49,7 @@ export interface HeardLine {
 }
 
 export type CaptureEvent =
-  | {
-      type: 'track'
-      track: DesktopMeetingTrack
-      status: DesktopMeetingTrackStatus
-      /** A `failed` track whose sound still comes, though none of it could be transcribed. */
-      stillHeard?: true
-    }
+  | { type: 'track'; track: DesktopMeetingTrack; status: DesktopMeetingTrackStatus }
   | { type: 'line'; line: HeardLine }
   | { type: 'partial'; track: DesktopMeetingTrack; text: string }
   /** Who spoke a line, as its session names them; another session's names are other people's. */

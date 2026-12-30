@@ -48,11 +48,11 @@ describe('describeRecording', () => {
     expect(message).toMatchObject({ text: expect.stringMatching(text), settings: 'microphone' })
   })
 
-  it('offers a retry, not the settings of either track, when neither is transcribed', () => {
-    const tracks = { me: 'failed', others: 'failed' } as const
+  it('offers a retry, not privacy settings, for a track heard but never transcribed', () => {
+    const tracks = { me: 'live', others: 'untranscribed' } as const
     expect(describeRecording({ ...RECORDING, tracks })).toEqual({
       text: expect.stringMatching(/can't transcribe/),
-      remedy: { type: 'retry', track: 'me' },
+      remedy: { type: 'retry', track: 'others' },
     })
   })
 

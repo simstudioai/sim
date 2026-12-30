@@ -50,7 +50,7 @@ const SILENT_LEAD = 2
 const ROTATE_AFTER_SHARE = 0.75
 /**
  * Sessions Sim gives that never become ready for this long, with sound to send, are not going to:
- * the track is said to have failed, though it goes on trying.
+ * the track is said to be untranscribed, though it goes on trying.
  */
 const NEVER_READY_MS = 2 * MINUTE_MS
 const ROTATE_RETRY_MS = MINUTE_MS
@@ -218,7 +218,7 @@ export class SpeechTrack {
   private pumping = false
   /** Said to be reconnecting. */
   private troubled = false
-  /** Said to have failed: sessions given have not become ready for {@link NEVER_READY_MS}. */
+  /** Said to be untranscribed: sessions given have not become ready for {@link NEVER_READY_MS}. */
   private stuck = false
   /** The meeting time since which it has wanted a ready session and had none; null while it has one. */
   private unreadySinceMs: number | null = null
@@ -310,14 +310,11 @@ export class SpeechTrack {
 
   /** Says whether what is heard is being transcribed. */
   report(): void {
-    const { track } = this.deps
-    if (!this.troubled) this.deps.emit({ type: 'track', track, status: 'live' })
-    else if (this.stuck)
-      this.deps.emit({ type: 'track', track, status: 'failed', stillHeard: true })
-    else this.deps.emit({ type: 'track', track, status: 'reconnecting' })
+    const status = !this.troubled ? 'live' : this.stuck ? 'untranscribed' : 'reconnecting'
+    this.deps.emit({ type: 'track', track: this.deps.track, status })
   }
 
-  /** Tries for a session at once, after it was said to have failed; nothing otherwise. */
+  /** Tries for a session at once, after it was said to be untranscribed; nothing otherwise. */
   retry(): void {
     if (this.over || !this.stuck) return
     this.stuck = false

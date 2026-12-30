@@ -110,8 +110,6 @@ interface Meeting {
   /** How long it had gone on when it was stopped. */
   stoppedAtMs: number | null
   tracks: DesktopMeetingRecording['tracks']
-  /** Failed tracks whose sound still comes, only none of it is transcribed: those do not end it. */
-  stillHeard: Set<DesktopMeetingTrack>
   notice: DesktopMeetingNotice | null
   prompt: DesktopMeetingRecording['prompt']
   /** The "Still recording?" nobody has answered yet. */
@@ -338,7 +336,9 @@ export class MeetingRecorder {
 
   retryTrack(track: DesktopMeetingTrack): void {
     const { meeting } = this
-    if (meeting?.phase !== 'recording' || meeting.tracks[track] !== 'failed') return
+    const status = meeting?.tracks[track]
+    if (meeting?.phase !== 'recording' || (status !== 'failed' && status !== 'untranscribed'))
+      return
     meeting.tracks[track] = 'starting'
     this.deps.capture.retry(track)
     this.changed()
@@ -464,12 +464,9 @@ export class MeetingRecorder {
           logger.info('A meeting track changed status', { meetingId, track, status })
         }
         meeting.tracks[track] = status
-        if (event.stillHeard) meeting.stillHeard.add(track)
-        else meeting.stillHeard.delete(track)
-        const unheard = MEETING_TRACKS.every(
-          (name) => meeting.tracks[name] === 'failed' && !meeting.stillHeard.has(name)
-        )
-        if (unheard) void this.stop('capture_failed')
+        if (Object.values(meeting.tracks).every((each) => each === 'failed')) {
+          void this.stop('capture_failed')
+        }
         this.changed()
         break
       }
@@ -664,7 +661,6 @@ export class MeetingRecorder {
       phase: 'stopped',
       stoppedAtMs: meeting.clock.now(),
       tracks: { ...OPENING },
-      stillHeard: new Set(),
       notice: null,
       prompt: null,
       asking: null,

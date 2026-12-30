@@ -325,26 +325,25 @@ describe('saying whether it transcribes', () => {
     expect(statuses().at(-1)).toBe('live')
   })
 
-  it('says it failed once no session Sim gives has become ready for two minutes', async () => {
+  it('says it is untranscribed once no session Sim gives has become ready for two minutes', async () => {
     connects = false
     await listen(2 * MINUTE - 15 * SECOND)
     expect(statuses().at(-1)).toBe('reconnecting')
     await listen(90 * SECOND)
-    const failed = { type: 'track', track: 'me', status: 'failed', stillHeard: true }
-    expect(events.filter(({ type }) => type === 'track').at(-1)).toEqual(failed)
+    expect(statuses().at(-1)).toBe('untranscribed')
     // It goes on trying all the same.
     connects = true
     await listen(MINUTE)
     expect(statuses().at(-1)).toBe('live')
   })
 
-  it('is reconnecting, never failed, however long Sim has no session to give', async () => {
+  it('is reconnecting, never untranscribed, however long Sim has no session to give', async () => {
     available = false
     await listen(5 * MINUTE)
-    expect(statuses()).not.toContain('failed')
+    expect(statuses()).not.toContain('untranscribed')
   })
 
-  it('tries again at once when asked to, after it failed', async () => {
+  it('tries again at once when asked to, after it was untranscribed', async () => {
     connects = false
     for (let i = 0; i < 180; i += 1) {
       await listen(SECOND)
@@ -352,7 +351,7 @@ describe('saying whether it transcribes', () => {
       for (const session of sessions) if (!session.closed) session.die()
     }
     await vi.advanceTimersByTimeAsync(0)
-    expect(statuses().at(-1)).toBe('failed')
+    expect(statuses().at(-1)).toBe('untranscribed')
     connects = true
     const asking = asked
     track.retry()
