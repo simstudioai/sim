@@ -162,29 +162,29 @@ interface TriggerValidationResult {
 /**
  * Validates that pasting/duplicating blocks won't violate constraints.
  * Checks both trigger constraints and single-instance block constraints.
- * Returns validation result with error message if invalid.
+ * Returns the reason when invalid; the caller's toast title names the action.
  */
 export function validateTriggerPaste(
   blocksToAdd: Array<{ type: string }>,
   existingBlocks: Record<string, BlockState>,
   action: 'paste' | 'duplicate'
 ): TriggerValidationResult {
+  const removeHint = action === 'paste' ? '; remove the existing one first' : ''
   for (const block of blocksToAdd) {
     if (TriggerUtils.isAnyTriggerType(block.type)) {
       const issue = TriggerUtils.getTriggerAdditionIssue(existingBlocks, block.type)
       if (issue) {
-        const actionText = action === 'paste' ? 'paste' : 'duplicate'
         const message =
           issue.issue === 'legacy'
-            ? `Cannot ${actionText} trigger blocks when a legacy Start block exists`
-            : `A workflow can only have one ${issue.triggerName} trigger block. ${action === 'paste' ? 'Remove the existing one before pasting.' : 'Cannot duplicate.'}`
+            ? "Triggers can't be added while a legacy Start block exists"
+            : `A workflow can only have one ${issue.triggerName} trigger block${removeHint}`
         return { isValid: false, message }
       }
     }
 
     const singleInstanceIssue = TriggerUtils.getSingleInstanceBlockIssue(existingBlocks, block.type)
     if (singleInstanceIssue) {
-      const message = `A workflow can only have one ${singleInstanceIssue.blockName} block. ${action === 'paste' ? 'Remove the existing one before pasting.' : 'Cannot duplicate.'}`
+      const message = `A workflow can only have one ${singleInstanceIssue.blockName} block${removeHint}`
       return { isValid: false, message }
     }
   }

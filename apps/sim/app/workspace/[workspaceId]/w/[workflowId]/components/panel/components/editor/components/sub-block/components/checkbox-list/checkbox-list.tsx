@@ -97,7 +97,9 @@ export function CheckboxList({
             >
               {formatDisplayText(option.label, { workflowSearchHighlight })}
             </Label>
-            {option.description && <Info label={option.label}>{option.description}</Info>}
+            {option.description && (
+              <Info label={`About ${option.label}`}>{option.description}</Info>
+            )}
           </div>
         )
       })}

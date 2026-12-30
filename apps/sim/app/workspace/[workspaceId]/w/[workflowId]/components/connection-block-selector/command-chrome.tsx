@@ -1,9 +1,11 @@
 'use client'
 
-import { type ComponentPropsWithoutRef, forwardRef, useCallback, useRef } from 'react'
+import { type ComponentPropsWithoutRef, forwardRef, memo, useCallback, useRef } from 'react'
 import { cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
+import { MemoizedCommandItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
+import type { SearchBlockItem } from '@/stores/modals/search/types'
 
 type CommandInputProps = ComponentPropsWithoutRef<typeof Command.Input>
 type CommandListProps = ComponentPropsWithoutRef<typeof Command.List>
@@ -13,6 +15,10 @@ type CommandSearchProps = Omit<CommandInputProps, 'className'>
 /** The fog repaints the selector card's own `--surface-2`, or it reads as a tinted band under the input. */
 const SEARCH_FOG_CLASSNAME =
   'bg-[linear-gradient(to_bottom,var(--surface-2)_0%,color-mix(in_srgb,var(--surface-2)_88%,transparent)_68%,transparent_100%)]'
+
+/** The canvas block selector's group label, sized for its narrow card: an 18px label 8px above its rows. */
+export const CANVAS_GROUP_HEADING_CLASSNAME =
+  '[&_[cmdk-group-heading]]:mb-2 [&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-4.5 [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-caption [&_[cmdk-group-heading]]:text-[var(--text-muted)]'
 
 /**
  * The canvas block selector's borderless search field, layered over its fading result list.
@@ -81,3 +87,60 @@ export const CommandFadedList = forwardRef<HTMLDivElement, CommandListProps>(
 )
 
 CommandFadedList.displayName = 'CommandFadedList'
+
+interface BlocksGroupProps {
+  items: SearchBlockItem[]
+  onSelect: (block: SearchBlockItem) => void
+  heading?: string | null
+}
+
+/** The selector's block group. */
+export const BlocksGroup = memo(function BlocksGroup({
+  items,
+  onSelect,
+  heading = 'Blocks',
+}: BlocksGroupProps) {
+  if (items.length === 0) return null
+  return (
+    <Command.Group heading={heading ?? undefined} className={CANVAS_GROUP_HEADING_CLASSNAME}>
+      {items.map((block) => (
+        <MemoizedCommandItem
+          key={block.id}
+          value={`${block.name} block-${block.id}`}
+          onSelect={() => onSelect(block)}
+          icon={block.icon}
+          bgColor={block.bgColor}
+          blockType={block.type}
+          label={block.name}
+          size='canvas'
+        />
+      ))}
+    </Command.Group>
+  )
+})
+
+interface ToolsGroupProps {
+  items: SearchBlockItem[]
+  onSelect: (tool: SearchBlockItem) => void
+}
+
+/** The selector's tool group. */
+export const ToolsGroup = memo(function ToolsGroup({ items, onSelect }: ToolsGroupProps) {
+  if (items.length === 0) return null
+  return (
+    <Command.Group heading='Tools' className={CANVAS_GROUP_HEADING_CLASSNAME}>
+      {items.map((tool) => (
+        <MemoizedCommandItem
+          key={tool.id}
+          value={`${tool.name} tool-${tool.id}`}
+          onSelect={() => onSelect(tool)}
+          icon={tool.icon}
+          bgColor={tool.bgColor}
+          blockType={tool.type}
+          label={tool.name}
+          size='canvas'
+        />
+      ))}
+    </Command.Group>
+  )
+})

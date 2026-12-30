@@ -281,13 +281,7 @@ export const GROUP_HEADING_CLASSNAME =
 export const COMMAND_ITEM_CLASSNAME =
   'group flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm aria-selected:bg-[var(--surface-hover)] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40'
 
-/**
- * The canvas block selector's group label and row, sized for its narrow card: an 18px label 8px
- * above its rows, and 30px rows with the icon 8px from the text.
- */
-export const CANVAS_GROUP_HEADING_CLASSNAME =
-  '[&_[cmdk-group-heading]]:mb-2 [&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-[18px] [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-caption [&_[cmdk-group-heading]]:text-[var(--text-muted)]'
-
+/** The canvas block selector's row, sized for its narrow card: 30px rows with the icon 8px from the text. */
 export const CANVAS_COMMAND_ITEM_CLASSNAME =
   'group flex h-7.5 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm aria-selected:bg-[var(--surface-hover)] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40'
 

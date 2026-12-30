@@ -180,7 +180,7 @@ export function Deploy({ activeWorkflowId, disabled = false, pausedReason }: Dep
         onMouseEnter={prefetchDeployModal}
         onFocus={prefetchDeployModal}
         disabled={isChipDisabled}
-        disabledReason={isChipDisabled ? (getDisabledReason() ?? undefined) : undefined}
+        disabledReason={getDisabledReason() ?? undefined}
       >
         {getButtonLabel()}
       </Chip>

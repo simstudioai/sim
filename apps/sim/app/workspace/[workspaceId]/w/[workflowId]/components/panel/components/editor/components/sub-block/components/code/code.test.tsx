@@ -22,13 +22,6 @@ const { SECRET, searchTargetRef } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  Chip: ({
-    onClick,
-    disabled,
-    'aria-label': label,
-  }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button type='button' onClick={onClick} disabled={disabled} aria-label={label} />
-  ),
   CODE_LINE_HEIGHT_PX: 21,
   Code: {
     Container: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -45,7 +38,6 @@ vi.mock('@sim/emcn', () => ({
   },
   calculateGutterWidth: () => 24,
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
-  Duplicate: () => null,
   getCodeEditorProps: () => ({}),
 }))
 

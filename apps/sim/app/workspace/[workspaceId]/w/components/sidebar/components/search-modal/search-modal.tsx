@@ -927,18 +927,14 @@ function SearchModalContent({
       window.location.pathname === homeHref && sendMothershipMessage({ content: query })
 
     if (!sentToMountedHome) {
-      /* One-shot auto-send handoff: Home's mount consumer sends it on arrival,
-         so both routes deliver the raw query identically. use-chat's queued
-         send dispatch now survives the mount-settling effect cycle that used
-         to silently abort programmatic sends (the old reason this was a
-         prefill). */
-      if (!MothershipHandoffStorage.store({ message: query }, workspaceId)) {
-        logger.warn('Failed to persist command palette query for a new chat', {
-          workspaceId,
-        })
-        return
-      }
-      navigateAfterLeave(routerRef.current, homeHref)
+      // Stored only once the leave is confirmed, so a cancelled leave never auto-sends later.
+      useSettingsDirtyStore.getState().requestLeave(() => {
+        if (!MothershipHandoffStorage.store({ message: query }, workspaceId)) {
+          logger.warn('Failed to persist command palette query for a new chat', { workspaceId })
+          return
+        }
+        routerRef.current.push(homeHref)
+      })
     }
 
     onOpenChangeRef.current(false)
@@ -1506,8 +1502,8 @@ export function SearchDialog({
 
   return createPortal(
     <>
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the scrim closes the modal; Escape closes it from the keyboard */}
       <div
+        role='presentation'
         className={cn(
           modalScrimClass,
           'transition-opacity duration-100',

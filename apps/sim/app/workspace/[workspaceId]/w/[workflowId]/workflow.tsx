@@ -907,7 +907,9 @@ const WorkflowContent = React.memo(
       ) => {
         if (type === 'agent' && !isAgentDefaultReady) {
           void refetchModelSettings({ cancelRefetch: false })
-          toast.error("Couldn't load model settings")
+          toast.error("Couldn't add block", {
+            description: 'Model settings are still loading. Try again',
+          })
           return
         }
         setPendingSelection([id])
@@ -1075,24 +1077,17 @@ const WorkflowContent = React.memo(
      * Applies auto-layout to the workflow canvas with the menus' guards: editors only, never while
      * it runs, and locked blocks give the menus' reason.
      */
-    const handleAutoLayout = useCallback(async () => {
-      if (!roleCanEdit) return
-      await autoLayoutWithFitView(
-        getAutoLayoutBlockedReason({
-          hasBlocks,
-          hasLockedBlocks,
-          isExecuting,
-          editPausedReason: userPermissions.editPausedReason,
-        })
-      )
-    }, [
-      roleCanEdit,
-      isExecuting,
+    const autoLayoutBlockedReason = getAutoLayoutBlockedReason({
       hasBlocks,
       hasLockedBlocks,
-      userPermissions.editPausedReason,
-      autoLayoutWithFitView,
-    ])
+      isExecuting,
+      editPausedReason: userPermissions.editPausedReason,
+    })
+
+    const handleAutoLayout = useCallback(async () => {
+      if (!roleCanEdit) return
+      await autoLayoutWithFitView(autoLayoutBlockedReason)
+    }, [roleCanEdit, autoLayoutBlockedReason, autoLayoutWithFitView])
 
     const debouncedAutoLayout = useCallback(() => {
       const debounceTimer = setTimeout(() => {
@@ -1296,7 +1291,9 @@ const WorkflowContent = React.memo(
 
         const validation = validateTriggerPaste(pastedBlocksArray, blocks, operation)
         if (!validation.isValid) {
-          toast.error("Couldn't paste", { description: validation.message })
+          toast.error(operation === 'paste' ? "Couldn't paste" : "Couldn't duplicate", {
+            description: validation.message,
+          })
           return
         }
 
@@ -5272,12 +5269,7 @@ const WorkflowContent = React.memo(
                         canRun={userPermissions.hasEditRole}
                         canUndo={canUndo}
                         canRedo={canRedo}
-                        autoLayoutBlockedReason={getAutoLayoutBlockedReason({
-                          hasBlocks,
-                          hasLockedBlocks,
-                          isExecuting,
-                          editPausedReason: userPermissions.editPausedReason,
-                        })}
+                        autoLayoutBlockedReason={autoLayoutBlockedReason}
                         onToggleWorkflowLock={handleToggleWorkflowLock}
                         allBlocksLocked={allBlocksLocked}
                         canAdmin={roleCanAdmin}

@@ -768,15 +768,14 @@ export const Panel = memo(function Panel() {
                 <DropdownMenuContent align='start' side='bottom' sideOffset={8} width='menu'>
                   <MenuActionItems
                     actions={() => [
-                      userPermissions.hasEditRole &&
-                        !workflowLocked && {
-                          label: 'Auto layout',
-                          icon: Layout,
-                          shortcut: formatShortcut('L', { shift: true, primary: false }),
-                          onSelect: handleAutoLayout,
-                          disabled: Boolean(autoLayoutBlockedReason) || isAutoLayouting,
-                          disabledReason: autoLayoutBlockedReason,
-                        },
+                      canEditWorkflow && {
+                        label: 'Auto layout',
+                        icon: Layout,
+                        shortcut: formatShortcut('L', { shift: true, primary: false }),
+                        onSelect: handleAutoLayout,
+                        disabled: Boolean(autoLayoutBlockedReason) || isAutoLayouting,
+                        disabledReason: autoLayoutBlockedReason,
+                      },
                       {
                         label: 'Export',
                         icon: Download,

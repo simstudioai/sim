@@ -587,7 +587,6 @@ export function DeployModal({
               deployReadiness={deployReadiness}
               onPromoteToLive={handlePromoteToLive}
               onLoadDeploymentComplete={handleCloseModal}
-              onLoadDeploymentError={setDeployError}
             />
           )}
           {activeTab === 'api' && (
@@ -733,11 +732,7 @@ export function DeployModal({
           if (!nextOpen) setUndeployTargetWorkflowId(null)
         }}
         title='Undeploy workflow'
-        text={[
-          {
-            text: 'Its API endpoint is removed and external users lose access',
-          },
-        ]}
+        text='Its API endpoint is removed and external users lose access'
         confirm={{
           label: 'Undeploy',
           onClick: handleUndeploy,

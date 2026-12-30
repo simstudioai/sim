@@ -33,7 +33,7 @@ import {
   type SidebarNavItemData,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import {
-  MemoizedPageItem,
+  MemoizedActionItem,
   MemoizedTaskItem,
   MemoizedWorkspaceItem,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
@@ -288,7 +288,7 @@ export function OrganizationSearchResults({
   const navigationGroup = navigation.length > 0 && (
     <Command.Group heading='Navigation' className={GROUP_HEADING_CLASSNAME}>
       {navigation.map(({ item }) => (
-        <MemoizedPageItem
+        <MemoizedActionItem
           key={item.id}
           value={`page-${item.id}`}
           name={item.label}
@@ -350,7 +350,7 @@ export function OrganizationSearchResults({
           <div role='status' className='px-3 py-2 text-sm text-[var(--text-muted)]'>
             Couldn't load some results
           </div>
-          <MemoizedPageItem value='retry' name='Retry' icon={RefreshCw} onSelect={selectRow} />
+          <MemoizedActionItem value='retry' name='Retry' icon={RefreshCw} onSelect={selectRow} />
         </>
       ) : (
         waiting &&
