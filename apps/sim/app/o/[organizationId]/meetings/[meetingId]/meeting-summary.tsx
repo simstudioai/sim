@@ -111,7 +111,7 @@ function NoSummary({ organizationId, meeting, onTranscriptOpen }: MissingSummary
     <EmptyState
       inset='none'
       title='Nothing was transcribed'
-      description='The microphone may have been blocked, muted or the wrong one'
+      description='The microphone may be blocked, muted or not the right one'
     />
   ) : (
     <EmptyState inset='none' title='No summary' />

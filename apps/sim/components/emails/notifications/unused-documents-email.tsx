@@ -49,7 +49,7 @@ export function UnusedDocumentsEmail({
         <Text key={`${row.knowledgeBaseName}-${row.filename}`} style={SECONDARY_TEXT}>
           <EmailStrong>{row.filename}</EmailStrong> · {row.knowledgeBaseName}
           <br />
-          Archives on {row.archiveOn} without an answer
+          Archives on {row.archiveOn} if unanswered
         </Text>
       ))}
       {total > documents.length ? (

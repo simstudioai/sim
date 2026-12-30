@@ -1590,7 +1590,7 @@ function KnowledgeContent() {
           if (!open) setFolderPendingDelete(null)
         }}
         title={`Delete ${folderPendingDelete?.name ?? 'folder'}`}
-        text='Everything inside it is deleted too. Restore them from Recently deleted in Settings'
+        text='Everything inside it is deleted too. You can restore them from Recently deleted in Settings'
         confirm={{
           label: 'Delete',
           onClick: handleConfirmFolderDelete,
@@ -1604,8 +1604,8 @@ function KnowledgeContent() {
         title={bulkDeleteTitle}
         text={
           bulkDeleteTarget.folderIds.length > 0
-            ? `Everything inside the selected ${bulkDeleteTarget.folderIds.length === 1 ? 'folder' : 'folders'} is deleted too. Restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
-            : `${bulkDeleteCount === 1 ? 'Its' : 'Their'} documents are deleted too. Restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            ? `Everything inside the selected ${bulkDeleteTarget.folderIds.length === 1 ? 'folder' : 'folders'} is deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            : `${bulkDeleteCount === 1 ? 'Its' : 'Their'} documents are deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
         }
         confirm={{
           label: 'Delete',
