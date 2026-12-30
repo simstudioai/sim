@@ -128,10 +128,14 @@ export function SectionItems({
         />
       )}
       <p className='text-caption text-[var(--text-muted)]'>
-        {newComeOver ? 'New items come over too.' : 'Only the items you select come over.'}{' '}
-        {hasImported
-          ? 'Deselecting stops updates from Glean. A copy already in Sim stays.'
-          : newComeOver && items.some((item) => !item.selected) && 'Items you deselect stay out.'}
+        {[
+          newComeOver ? 'New items come over too' : 'Only the items you select come over',
+          hasImported
+            ? 'Deselecting stops updates from Glean. A copy already in Sim stays'
+            : newComeOver && items.some((item) => !item.selected) && 'Items you deselect stay out',
+        ]
+          .filter(Boolean)
+          .join('. ')}
       </p>
     </div>
   )

@@ -67,8 +67,8 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
     if (adding) {
       const progress = `${formatCount(adding.done)} of ${formatCount(adding.total)}`
       return adding.status === 'paused'
-        ? `Stopped at ${progress}. It carries on when importing is turned on again.`
-        : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page.`
+        ? `Stopped at ${progress}. It carries on when importing is turned on again`
+        : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page`
     }
     if (blocked) return BLOCKED_TEXT[blocked]
     return last ? describeLast(last) : undefined
@@ -116,7 +116,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
         <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
           <p className='text-caption text-pretty text-[var(--text-primary)]'>
             {/* Otherwise the row above says it. */}
-            {blocked && `${describeLastRun(last)} `}
+            {blocked && `${describeLastRun(last)}. `}
             {describeOutcomes(last)}
           </p>
           <div className='flex items-center gap-1'>

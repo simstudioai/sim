@@ -23,7 +23,7 @@ const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'nothing-imported': 'Nothing from that profile could be imported',
   'vault-unavailable':
     'This device cannot store passwords securely, so saved passwords were not imported',
-  unknown: "Couldn't import from that browser",
+  unknown: "Couldn't import from browser",
 }
 
 /** A newer desktop shell can report an error this page does not know yet; it reads as unknown. */
@@ -93,7 +93,7 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
         })
       })
     } catch {
-      toast.error("Couldn't import from that browser")
+      toast.error("Couldn't import from browser")
     } finally {
       importInFlight.current = false
       setPending(false)

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { AuthCodeEntry, AuthEmailInput, AuthField, AuthHeader, AuthStack } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { AuthShell, AuthSubmitButton } from '@/app/(auth)/components'
 import { useChatEmailOtpRequest, useChatEmailOtpVerify } from '@/hooks/queries/chats'
@@ -71,7 +71,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
       setShowOtpVerification(true)
     } catch (error) {
       logger.error('Error sending OTP:', error)
-      setEmailErrors([toError(error).message || "Couldn't send verification code"])
+      setEmailErrors([getUserFacingErrorMessage(error, "Couldn't send verification code.")])
     }
   }
 
@@ -89,7 +89,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
       await verifyOtp.mutateAsync({ email, otp: codeToVerify })
     } catch (error) {
       logger.error('Error verifying OTP:', error)
-      setAuthError(toError(error).message || 'Invalid verification code')
+      setAuthError(getUserFacingErrorMessage(error, "Couldn't verify the code. Try again."))
     }
   }
 
@@ -103,7 +103,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
       setOtpValue('')
     } catch (error) {
       logger.error('Error resending OTP:', error)
-      setAuthError(toError(error).message || "Couldn't resend verification code")
+      setAuthError(getUserFacingErrorMessage(error, "Couldn't resend verification code."))
       setCountdown(0)
     }
   }

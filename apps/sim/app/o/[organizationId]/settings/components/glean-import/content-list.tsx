@@ -167,15 +167,17 @@ function SectionRow({
               )}
             </span>
             <span className='text-caption text-pretty text-[var(--text-muted)] max-sm:col-span-2'>
-              {blocked ?? detail}
-              {blocked === null &&
-                notImportable > 0 &&
-                ` ${describeNotImportable(section, notImportable)}`}
-              {blocked === null && unopened > 0 && ` ${describeUnopened(section, unopened)}`}
-              {blocked === null &&
-                found > 0 &&
-                counts.ownersUnknown &&
-                ` ${describeOwnersUnknown(selected)}`}
+              {(blocked !== null
+                ? [blocked]
+                : [
+                    detail,
+                    notImportable > 0 && describeNotImportable(section, notImportable),
+                    unopened > 0 && describeUnopened(section, unopened),
+                    found > 0 && counts.ownersUnknown && describeOwnersUnknown(selected),
+                  ]
+              )
+                .filter(Boolean)
+                .join('. ')}
             </span>
           </button>
           <span

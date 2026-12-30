@@ -13,14 +13,17 @@
  *   `toast({ variant: 'error' })`; each branch of a conditional, a template's head) that does not
  *   open `Couldn't `, anywhere in `apps/sim` outside `app/api/`; and, anywhere in `apps/sim` outside
  *   tests and public pages, a string, template chunk or JSX text that reads `Couldn't <verb> the|a|
- *   an|that|this|your …` (a failure reads `Couldn't <verb> <noun>`);
+ *   an|that|this|your …`, the determiner straight after the verb or past one preposition or `-ing`
+ *   word (`Couldn't import from that browser`; a failure reads `Couldn't <verb> <noun>`);
  *   and in UI modules, a copy prop (`title`, `label`, `description`, `fallback`, `disabledReason`,
  *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
  *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter `, `Select a `,
  *   `Select an `, `Select the ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
  *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`. A toast title that ends in `.`,
  *   in any module the error-toast rule reads. Also in UI modules: JSX text that opens `Select a/an/the ` (a
- *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`);
+ *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`),
+ *   which is read too in what a copy helper returns or a copy map holds (see `copy-period`), in UI
+ *   modules, hooks and stores;
  *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense). Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
  *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`), labels a command `See …` (a copy prop, or the text of a chip, button, link or menu row; it is `View …`), or titles a
@@ -43,14 +46,14 @@
  *   `apps/sim/hooks/` or a connector's `'use client'` module, raw error text shown as JSX (a child
  *   or a prop), to a state setter (`setError(…)`), in a toast or as an error field of what a `use…`
  *   hook returns, alone or inside `??`/`||`, a conditional's branch, a template, an array or an
- *   object's value: `getErrorMessage(…)`, the `.message` of an error of unknown origin (a `catch`
- *   error, an `onError` handler's first parameter, a query's `const { error } = useThing()`, a
- *   value narrowed by `instanceof Error`, `TypeError`, `SyntaxError`, `RangeError`, `DOMException`
- *   or `ApiClientError` in an
- *   `if`, a conditional or the left of `&&`), a
- *   query's or mutation's `save.error?.message`, or a local that holds one of these. That text can
- *   be a 5xx's, a dropped connection's or a contract failure's; `getUserFacingErrorMessage(error,
- *   "Couldn't …")` shows only a 4xx body's message or the caller's copy. An error narrowed to a
+ *   object's value: `getErrorMessage(…)`, `toError(…).message`, the `.message` of an error of
+ *   unknown origin (a `catch` error, an `onError` handler's first parameter, a query's
+ *   `const { error } = useThing()`, a value narrowed by `instanceof Error`, `TypeError`,
+ *   `SyntaxError`, `RangeError`, `DOMException` or `ApiClientError` in an `if`, a conditional or
+ *   the left of `&&`), a query's or mutation's `save.error?.message`, or a local that holds one
+ *   of these. That text can be a 5xx's, a dropped connection's or a contract failure's;
+ *   `getUserFacingErrorMessage(error, "Couldn't …")` shows only a 4xx body's message or the
+ *   caller's copy. An error narrowed to a
  *   class of ours (`if (listing.error instanceof ZipListingError)`, `listing.error instanceof
  *   ZipListingError && listing.error.message`) and react-hook-form's
  *   `fieldState.error` carry our own copy, and the auth pages (`app/(auth)/`) word their own
@@ -73,9 +76,13 @@
  * - `copy-period` (`sim-ui-copy.md` "Wording"): one-line copy that ends in a period, in a UI module,
  *   a hook or a store: a copy prop or key (`description`, `disabledReason`, `emptyLabel`,
  *   `fallback`, `hint`, `label`, `message`, `placeholder`, `reason`, `text`, `title`; each
- *   outcome of a conditional or `??`/`||`, a template's tail, a segmented body's last segment), a
- *   local named for its copy (`seatLimitReason`, `emptyLabel`: a camelCase name ending in `Hint`,
- *   `Reason`, `Description`, `Placeholder`, `Fallback`, `Label` or `Title`), the fallback of
+ *   outcome of a conditional or `??`/`||`, a template's tail or, when it ends in an interpolation,
+ *   that value's end, a segmented body's last segment), a local named for its copy
+ *   (`seatLimitReason`, `emptyLabel`: a camelCase name ending in `Hint`, `Reason`, `Description`,
+ *   `Placeholder`, `Fallback`, `Label` or `Title`), what a copy helper returns (a camelCase
+ *   function named for its copy: `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`,
+ *   `…Title` or `…Description`), each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`,
+ *   `…_TEXT`, `…_HINTS`, `…_NOTICES`, `…_TITLES`, `…_DESCRIPTIONS`, singular too), the fallback of
  *   `getUserFacingErrorMessage`/`getErrorMessage`, a `set…Error(…)` argument, and the own text of
  *   `ChipModalError`, `EmptyLine`, `EmptyState`, `FieldError` and `LoadingStatus`. An ellipsis and
  *   `e.g.`/`i.e.`/`etc.`/`Inc.`/`vs.` are not periods, and in a segmented body (a `text` value, or
@@ -379,9 +386,17 @@ function pathOf(node: Node | undefined): string | undefined {
 /** A name that holds an error: `error`, `saveError`, `inventoryError`. */
 const ERROR_KEY = /^(?:error|[a-z][A-Za-z0-9]*Error)$/
 
+/** `toError(x)`, which wraps any value as an `Error` and keeps whatever text it carried. */
+function isToErrorCall(node: Node | undefined): boolean {
+  const current = unwrap(node)
+  if (!current || !isCallExpression(current)) return false
+  const callee = current.callee as Node
+  return callee.type === 'Identifier' && callee.name === 'toError'
+}
+
 /**
- * Raw error text: `getErrorMessage(…)`, a caught error's `.message`, a query's or mutation's
- * `save.error.message`, or a local that holds one of these.
+ * Raw error text: `getErrorMessage(…)`, `toError(…).message`, a caught error's `.message`, a
+ * query's or mutation's `save.error.message`, or a local that holds one of these.
  */
 function isRawErrorText(node: Node, scope: ErrorScope): boolean {
   if (node.type === 'Identifier') return scope.raw.has(node.name as string)
@@ -389,7 +404,8 @@ function isRawErrorText(node: Node, scope: ErrorScope): boolean {
     const callee = node.callee as Node
     return callee.type === 'Identifier' && callee.name === 'getErrorMessage'
   }
-  return isMessageRead(node) && isUnknownError(node.object as Node, scope)
+  if (!isMessageRead(node)) return false
+  return isToErrorCall(node.object as Node) || isUnknownError(node.object as Node, scope)
 }
 
 /**
@@ -587,7 +603,9 @@ function findRawErrorText(file: string, program: Node): Violation[] {
         raw.type === 'Identifier'
           ? (raw.name as string)
           : isMessageRead(raw)
-            ? '.message'
+            ? isToErrorCall(raw.object as Node)
+              ? 'toError(…).message'
+              : '.message'
             : 'getErrorMessage'
       violations.push({
         rule: 'user-facing-error',
@@ -705,7 +723,12 @@ const COMMAND_ELEMENTS = new Set([
 /** Transactional email templates: their copy follows `constitution.md`, not the product rules. */
 const EMAIL_TEMPLATES = 'apps/sim/components/emails/'
 
-/** The fixed text a toast's title ends with, per branch: `'Saved.'`, `` `${n} rows copied.` ``. */
+/**
+ * The fixed text a toast's title ends with, per branch: `'Saved.'`, `` `${n} rows copied.` ``. A
+ * template that ends in an interpolation ends with that value, read as {@link copyEnds} reads it
+ * (`` `Sent to ${email || 'your email'}` `` ends `your email` when there is no address), and with
+ * the text before it where that value is empty.
+ */
 function titleEnds(node: Node | undefined): string[] {
   const current = unwrap(node)
   if (!current) return []
@@ -716,7 +739,12 @@ function titleEnds(node: Node | undefined): string[] {
   if (current.type === 'TemplateLiteral') {
     const quasis = current.quasis as Node[]
     const tail = (quasis[quasis.length - 1].value as { cooked: string }).cooked
-    return tail ? [tail] : []
+    if (tail) return [tail]
+    // An empty outcome (`${more ? ' Close this tab.' : ''}`) leaves the text before it as the end.
+    const before = (quasis.at(-2)?.value as { cooked: string } | undefined)?.cooked ?? ''
+    return copyEnds((current.expressions as Node[]).at(-1))
+      .map((end) => end || before)
+      .filter(Boolean)
   }
   return []
 }
@@ -870,14 +898,21 @@ function findOrchestrationMissingWording(
   return violations
 }
 
-/** A failure that puts an article or determiner before its noun: `Couldn't load the changelog`. */
-const FAILURE_ARTICLE = /\bCouldn't [a-z]+ (?:the|an?|that|this|your) /
+/**
+ * A failure that puts an article or determiner before its noun, straight after the verb or past
+ * one preposition or `-ing` word: `Couldn't load the changelog`, `Couldn't import from that
+ * browser`, `Couldn't start syncing your files`.
+ */
+const FAILURE_ARTICLE =
+  /\bCouldn't [a-z]+ (?:(?:to|from|with|in|on|into|for|of) |[a-z]+ing )?(?:the|an?|that|this|your) /
 
 /**
- * `Couldn't <verb> the|a|an|that|this|your <noun>` in any string, template chunk or JSX text: a
- * failure reads `Couldn't <verb> <noun>` (`Couldn't load changelog`). A string that opens
- * `Couldn't` is copy wherever it sits (a toast, a fallback, a prop, an `Error` the UI shows, a
- * server message), so every one is read; public pages write full sentences and are not.
+ * `Couldn't <verb> the|a|an|that|this|your <noun>` in any string, template chunk or JSX text, the
+ * determiner straight after the verb or past one preposition or `-ing` word ({@link
+ * FAILURE_ARTICLE}): a failure reads `Couldn't <verb> <noun>` (`Couldn't load changelog`,
+ * `Couldn't import from browser`). A string that opens `Couldn't` is copy wherever it sits (a
+ * toast, a fallback, a prop, an `Error` the UI shows, a server message), so every one is read;
+ * public pages write full sentences and are not.
  */
 function findFailureArticles(file: string, program: Node): Violation[] {
   const texts = stringChunks(program)
@@ -1056,6 +1091,79 @@ function copyStarts(node: Node | undefined): string[] {
   return titleStarts(current)
 }
 
+/**
+ * A function named for the copy it returns: `importErrorMessage`,
+ * `workspaceMemberRemovalLockReason`, `statusLabel`. Components (PascalCase) return JSX and are not read.
+ */
+const COPY_HELPER = /^[a-z][A-Za-z0-9]*(?:Message|Reason|Label|Text|Hint|Notice|Title|Description)$/
+
+/** A constant map named for the copy its values hold: `IMPORT_ERROR_MESSAGES`, `ROLE_LABELS`. */
+const COPY_MAP =
+  /^[A-Z][A-Z0-9_]*_(?:MESSAGES?|REASONS?|LABELS?|TEXTS?|HINTS?|NOTICES?|TITLES?|DESCRIPTIONS?)$/
+
+/** The values a function returns: its expression body, or each `return` outside nested functions. */
+function returnedValues(fn: Node): Node[] {
+  const body = fn.body as Node
+  if (body.type !== 'BlockStatement') return [body]
+  const values: Node[] = []
+  const visit = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child)
+      return
+    }
+    const current = node as Node
+    if (FUNCTION_NODES.has(current.type)) return
+    if (current.type === 'ReturnStatement' && current.argument)
+      values.push(current.argument as Node)
+    for (const [key, value] of Object.entries(current)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
+      visit(value)
+    }
+  }
+  visit(body.body)
+  return values
+}
+
+/**
+ * Copy written once and shown through a name ({@link COPY_HELPER}, {@link COPY_MAP}): what a copy
+ * helper returns, and each value of a copy map (an arrow value's expression body included). A
+ * value keyed by a one-line copy prop is already read as that prop and is left out. `where` names
+ * the helper or the map's key for a finding.
+ */
+function namedCopy(program: Node): Array<{ where: string; value: Node }> {
+  const found: Array<{ where: string; value: Node }> = []
+  walk(program, (node) => {
+    let name: string | undefined
+    let target: Node | undefined
+    if (node.type === 'FunctionDeclaration') {
+      name = (node.id as Node | null)?.name as string | undefined
+      target = node
+    } else if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier') {
+      name = (node.id as Node).name as string
+      target = unwrap(node.init as Node)
+    }
+    if (!name || !target) return
+    if (COPY_HELPER.test(name) && FUNCTION_NODES.has(target.type)) {
+      for (const value of returnedValues(target)) found.push({ where: `${name}()`, value })
+    } else if (COPY_MAP.test(name) && target.type === 'ObjectExpression') {
+      for (const property of target.properties as Node[]) {
+        if (property.type !== 'ObjectProperty') continue
+        const key = propertyKeyName(property)
+        if (key && ONE_LINE_PROPS.has(key)) continue
+        const value = unwrap(property.value as Node)
+        if (!value) continue
+        const shown =
+          value.type === 'ArrowFunctionExpression' && (value.body as Node).type !== 'BlockStatement'
+            ? (value.body as Node)
+            : value
+        found.push({ where: `${name}.${key ?? '[…]'}`, value: shown })
+      }
+    }
+  })
+  return found
+}
+
 function calleeName(node: Node): string | undefined {
   const callee = node.callee as Node
   return callee.type === 'Identifier' ? (callee.name as string) : undefined
@@ -1101,6 +1209,9 @@ function findCopyPeriods(file: string, program: Node, oneLine: boolean): Violati
         detail: `${where} '${text.trim()}'`,
       })
     }
+  }
+  if (oneLine) {
+    for (const { where, value } of namedCopy(program)) flag(value, where, copyEnds(value))
   }
   walk(program, (node) => {
     if (node.type === 'JSXElement') {
@@ -1152,6 +1263,46 @@ function findCopyPeriods(file: string, program: Node, oneLine: boolean): Violati
     }
   })
   return violations.sort((a, b) => a.line - b.line)
+}
+
+/**
+ * A `No … found` line returned by a copy helper or held in a copy map ({@link namedCopy}), the
+ * same wording `ui-copy` reads in JSX text: a search that matched nothing is `No matching {noun}`.
+ */
+function findNamedNotFound(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  /** Each outcome's whole text, an interpolation read as `…`: `` `No ${q} found` `` is `No … found`. */
+  const texts = (node: Node | undefined): string[] => {
+    const current = unwrap(node)
+    if (!current) return []
+    if (current.type === 'ConditionalExpression') {
+      return [...texts(current.consequent as Node), ...texts(current.alternate as Node)]
+    }
+    if (current.type === 'LogicalExpression') {
+      return current.operator === '&&'
+        ? texts(current.right as Node)
+        : [...texts(current.left as Node), ...texts(current.right as Node)]
+    }
+    if (current.type === 'StringLiteral') return [current.value as string]
+    if (current.type !== 'TemplateLiteral') return []
+    return [
+      (current.quasis as Node[])
+        .map((quasi) => (quasi.value as { cooked: string }).cooked)
+        .join('…'),
+    ]
+  }
+  for (const { where, value } of namedCopy(program)) {
+    for (const text of texts(value)) {
+      if (!/^No .+ found\b/.test(text)) continue
+      violations.push({
+        rule: 'ui-copy',
+        file,
+        line: lineOf(value),
+        detail: `${where} '${text.trim()}' → No matching {noun}`,
+      })
+    }
+  }
+  return violations
 }
 
 /** An `Error` class a client module throws: `Error`, `TypeError`, `ApiClientError`, ours. */
@@ -1462,7 +1613,7 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) =>
       (f.ui || isClientState(f.path, f.test)) &&
-      /\.(?:['"`]|\s*<\/)|description|subtitle/.test(f.source),
+      /\.(?:['"`]|\s*<\/|\$\{)|description|subtitle/.test(f.source),
     find: (f, program) =>
       findCopyPeriods(
         f.path,
@@ -1507,6 +1658,10 @@ const CHECKS: Array<Check<CopyRule>> = [
         ) ||
           /successfully|no longer (?:available|exists)/i.test(f.source))),
     find: (f, program) => findUiCopy(f.path, program, f.ui),
+  },
+  {
+    wants: (f) => (f.ui || isClientState(f.path, f.test)) && /No .+ found/.test(f.source),
+    find: (f, program) => findNamedNotFound(f.path, program),
   },
   {
     wants: (f) =>
