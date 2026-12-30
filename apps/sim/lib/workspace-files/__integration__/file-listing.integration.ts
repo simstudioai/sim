@@ -731,6 +731,10 @@ describe('bounded workspace file reads in PostgreSQL', () => {
         { name: 'noext', contentType: 'toString' },
         { name: 'file.foo', contentType: 'application/octet-stream' },
         { name: 'file.foo', contentType: '' },
+        { name: 'route.ts', contentType: 'text/plain' },
+        { name: 'route.ts', contentType: 'video/mp2t' },
+        { name: 'notes.mdx', contentType: 'text/plain' },
+        { name: 'bundle.sh', contentType: 'application/x-zip' },
       ]
       const ids = new Map<string, { name: string; contentType: string }>()
       for (const [index, fixture] of cases.entries()) {

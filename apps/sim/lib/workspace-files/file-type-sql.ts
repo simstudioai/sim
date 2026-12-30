@@ -6,10 +6,12 @@ import {
 } from '@/lib/uploads/utils/file'
 import { SUPPORTED_DOCUMENT_EXTENSIONS } from '@/lib/uploads/utils/validation'
 import {
+  CODE_MARK_EXTENSIONS,
   FILE_BROWSER_MIME_LABELS,
   FILE_BROWSER_SIZE_BOUNDARIES,
   type FileBrowserSize,
   type FileBrowserType,
+  NON_CODE_MIME_TYPES,
 } from '@/lib/workspace-files/browser'
 
 /**
@@ -56,12 +58,24 @@ export function effectiveMimeSql(declared: SQL, extension: SQL): SQL<string> {
     else coalesce(${EFFECTIVE_EXTENSION_MIMES}::jsonb ->> ${extension}, ${GENERIC_MIME}) end)`
 }
 
+/** Whether a file of effective MIME type `mime` reads as code (see `readsAsCode`). */
+function readsAsCodeSql(mime: SQL, extension: SQL, name: SQLWrapper): SQL {
+  return sql`(case when ${extension} <> '' then ${extension} else lower(${name}) end in (${list(CODE_MARK_EXTENSIONS)}) and (${mime} = 'text/plain' or ${mime} like 'video/%'
+    or (${LABELS}::jsonb ->> ${mime} is null and ${mime} not like 'audio/%' and ${mime} not like 'image/%'
+      and ${mime} not in (${list(NON_CODE_MIME_TYPES)}))))`
+}
+
 /** The Type column label for a file of effective MIME type `mime` (see `fileBrowserTypeLabel`). */
-export function fileTypeLabelSql(mime: SQL, extension: SQL, contentType: SQLWrapper): SQL<string> {
-  return sql<string>`coalesce(${LABELS}::jsonb ->> ${mime},
+export function fileTypeLabelSql(
+  mime: SQL,
+  extension: SQL,
+  contentType: SQLWrapper,
+  name: SQLWrapper
+): SQL<string> {
+  return sql<string>`case when ${readsAsCodeSql(mime, extension, name)} then 'Code' else coalesce(${LABELS}::jsonb ->> ${mime},
     case when ${mime} like 'audio/%' then 'Audio' when ${mime} like 'video/%' then 'Video'
       when ${mime} like 'image/%' then 'Image' when ${extension} <> '' then upper(${extension})
-      else coalesce(${contentType}, 'File') end)`
+      else coalesce(${contentType}, 'File') end) end`
 }
 
 /** Whether a file of effective MIME type `mime` is of `kind` (see `fileBrowserKinds`). */

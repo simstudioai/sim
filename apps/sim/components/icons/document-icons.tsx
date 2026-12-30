@@ -21,10 +21,10 @@ import {
   SUPPORTED_ARCHIVE_EXTENSIONS,
   SUPPORTED_ARCHIVE_MIME_TYPES,
   SUPPORTED_AUDIO_EXTENSIONS,
-  SUPPORTED_CODE_EXTENSIONS,
   SUPPORTED_IMAGE_EXTENSIONS,
   SUPPORTED_VIDEO_EXTENSIONS,
 } from '@/lib/uploads/utils/validation'
+import { fileBrowserMimeType, readsAsCode } from '@/lib/workspace-files/browser'
 
 export function getDocumentIcon(
   rawMimeType: string,
@@ -32,11 +32,8 @@ export function getDocumentIcon(
 ): (props: SVGProps<SVGSVGElement>) => React.JSX.Element {
   const mimeType = rawMimeType.split(';')[0].trim().toLowerCase()
   const extension = filename.split('.').pop()?.toLowerCase()
-  // A code file's extension outranks the generic type a browser guesses for it (`.ts` uploads as
-  // `video/mp2t` or `text/plain`), so it shows the same mark wherever only its name is known.
-  const isCode =
-    extension !== undefined &&
-    SUPPORTED_CODE_EXTENSIONS.includes(extension as (typeof SUPPORTED_CODE_EXTENSIONS)[number])
+  // The rule the Files list's Type column reads too, so a file's mark and its label agree.
+  const isCode = readsAsCode(fileBrowserMimeType(mimeType, filename), filename)
 
   if (
     mimeType.startsWith('audio/') ||
