@@ -1,10 +1,14 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { ActivityRow, Badge, ChipConfirmModal } from '@sim/emcn'
 import { SettingsList } from '@/components/settings/settings-list'
-import { KeyRow } from '@/app/workspace/[workspaceId]/settings/components/keys/key-row'
-import { RevokeKeyModal } from '@/app/workspace/[workspaceId]/settings/components/keys/revoke-key-modal'
-import type { KeyDates } from '@/app/workspace/[workspaceId]/settings/components/keys/utils'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  formatKeyCaption,
+  type KeyDates,
+} from '@/app/workspace/[workspaceId]/settings/components/keys/utils'
 
 interface KeyListItem extends KeyDates {
   id: string
@@ -40,9 +44,9 @@ interface KeysListProps<T extends KeyListItem> {
 }
 
 /**
- * The one list of keys: name, masked key, dates and tags, with Revoke in each row's ⋯, and the one
- * revoke confirmation. API keys, organization keys, Chat keys and SCIM tokens all render through
- * it; create with `CreateKeyModal`.
+ * The one list of keys: each row shows the name over its masked key and dates, then tags, then
+ * Revoke in a ⋯; plus the one revoke confirmation. API keys, organization keys, Chat keys and SCIM
+ * tokens all render through it; create with `CreateKeyModal`.
  */
 export function KeysList<T extends KeyListItem>({
   title,
@@ -51,7 +55,7 @@ export function KeysList<T extends KeyListItem>({
   search = '',
   empty,
   actions,
-  revokeConsequence,
+  revokeConsequence = 'Anything using it loses access immediately.',
   onRevoke,
 }: KeysListProps<T>) {
   const [revoking, setRevoking] = useState<T | null>(null)
@@ -71,25 +75,47 @@ export function KeysList<T extends KeyListItem>({
         empty={keys.length > 0 ? `No matching ${noun}s` : empty}
         actions={actions}
       >
-        {shown.map((key) => (
-          <KeyRow
-            key={key.id}
-            name={key.name}
-            displayKey={key.displayKey}
-            tags={key.tags}
-            createdAt={key.createdAt}
-            lastUsed={key.lastUsed}
-            expiresAt={key.expiresAt}
-            onRevoke={key.canRevoke === false ? undefined : () => setRevoking(key)}
-          />
-        ))}
+        {shown.map((key) => {
+          const caption = formatKeyCaption(key)
+          return (
+            <ActivityRow
+              key={key.id}
+              readOnly
+              title={key.name}
+              detail={key.displayKey ? `${key.displayKey} \u00b7 ${caption}` : caption}
+              textMetadata={
+                key.tags && key.tags.length > 0 ? (
+                  <span className='flex items-center gap-2'>
+                    {key.tags.map((tag) => (
+                      <Badge key={tag}>{tag}</Badge>
+                    ))}
+                  </span>
+                ) : undefined
+              }
+              actions={
+                key.canRevoke === false ? undefined : (
+                  <SettingsRowActions
+                    subject={key.name}
+                    actions={[deleteAction(() => setRevoking(key), { label: 'Revoke' })]}
+                  />
+                )
+              }
+            />
+          )
+        })}
       </SettingsList>
-      <RevokeKeyModal
-        noun={noun}
-        name={revoking?.name ?? null}
-        consequence={revokeConsequence}
-        onClose={() => setRevoking(null)}
-        onConfirm={() => (revoking ? onRevoke(revoking) : undefined)}
+      <ChipConfirmModal
+        open={revoking !== null}
+        onOpenChange={(open) => {
+          if (!open) setRevoking(null)
+        }}
+        title={`Revoke ${revoking?.name ?? noun}`}
+        text={`It stops working. ${revokeConsequence} This cannot be undone`}
+        confirm={{
+          label: 'Revoke',
+          onClick: () => (revoking ? onRevoke(revoking) : undefined),
+          pendingLabel: 'Revoking…',
+        }}
       />
     </>
   )

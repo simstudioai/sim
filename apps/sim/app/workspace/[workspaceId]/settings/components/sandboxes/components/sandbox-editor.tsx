@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Chip, ChipDropdown, ChipInput, ChipTextarea, EmptyLine } from '@sim/emcn'
 import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsRow } from '@/components/settings/settings-row'
@@ -36,6 +36,7 @@ export function SandboxEditor({
   disabled = false,
   status,
 }: SandboxEditorProps) {
+  const nameId = useId()
   const dependencyIssuesByLine = useMemo(() => {
     const byLine = new Map<number, SandboxDependencyIssue>()
     for (const issue of dependencyIssues) {
@@ -55,8 +56,9 @@ export function SandboxEditor({
   return (
     <>
       <SettingsSection label='Details'>
-        <SettingsField label='Name'>
+        <SettingsField label='Name' htmlFor={nameId}>
           <ChipInput
+            id={nameId}
             value={draft.name}
             onChange={(event) => onChange({ ...draft, name: event.target.value })}
             placeholder='bigquery-etl'

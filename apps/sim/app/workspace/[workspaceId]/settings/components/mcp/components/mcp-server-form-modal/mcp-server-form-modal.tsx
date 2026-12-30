@@ -7,6 +7,7 @@ import {
   ChipModalBody,
   ChipModalError,
   ChipModalField,
+  type ChipModalFieldAria,
   ChipModalFooter,
   type ChipModalFooterAction,
   ChipModalHeader,
@@ -39,7 +40,6 @@ interface McpServerFormData {
   headers?: HeaderEntry[]
   oauthClientId?: string
   oauthClientSecret?: string
-  hasOauthClientSecret?: boolean
 }
 
 interface McpServerFormConfig {
@@ -122,9 +122,10 @@ function getTestButtonLabel(
   return 'Test connection'
 }
 
-interface FormattedInputProps {
+interface FormattedInputProps extends ChipModalFieldAria {
   ref?: React.RefObject<HTMLInputElement | null>
   'aria-label'?: string
+  'aria-labelledby'?: string
   placeholder: string
   value: string
   scrollLeft: number
@@ -139,7 +140,6 @@ interface FormattedInputProps {
 
 function FormattedInput({
   ref,
-  'aria-label': ariaLabel,
   placeholder,
   value,
   scrollLeft,
@@ -150,6 +150,7 @@ function FormattedInput({
   disabled,
   onChange,
   onScroll,
+  ...aria
 }: FormattedInputProps) {
   const handleScroll = (e: { currentTarget: HTMLInputElement }) => {
     onScroll(e.currentTarget.scrollLeft)
@@ -162,7 +163,7 @@ function FormattedInput({
     >
       <ChipInput
         ref={ref}
-        aria-label={ariaLabel}
+        {...aria}
         placeholder={placeholder}
         value={value}
         disabled={disabled}
@@ -710,24 +711,27 @@ export function McpServerFormModal({
                 canChangeDestination ? undefined : 'Only workspace admins can change the server URL'
               }
             >
-              <FormattedInput
-                ref={urlInputRef}
-                placeholder='https://mcp.server.dev/{{YOUR_API_KEY}}/sse'
-                value={formData.url || ''}
-                scrollLeft={urlScrollLeft}
-                showEnvVars={showEnvVars && activeInputField === 'url'}
-                envVarProps={{
-                  searchTerm: envSearchTerm,
-                  cursorPosition,
-                  workspaceId,
-                  onSelect: handleEnvVarSelect,
-                  onClose: resetEnvVarState,
-                }}
-                availableEnvVars={availableEnvVars}
-                disabled={!canChangeDestination}
-                onChange={(e) => handleInputChange('url', e.target.value)}
-                onScroll={setUrlScrollLeft}
-              />
+              {(aria) => (
+                <FormattedInput
+                  {...aria}
+                  ref={urlInputRef}
+                  placeholder='https://mcp.server.dev/{{YOUR_API_KEY}}/sse'
+                  value={formData.url || ''}
+                  scrollLeft={urlScrollLeft}
+                  showEnvVars={showEnvVars && activeInputField === 'url'}
+                  envVarProps={{
+                    searchTerm: envSearchTerm,
+                    cursorPosition,
+                    workspaceId,
+                    onSelect: handleEnvVarSelect,
+                    onClose: resetEnvVarState,
+                  }}
+                  availableEnvVars={availableEnvVars}
+                  disabled={!canChangeDestination}
+                  onChange={(e) => handleInputChange('url', e.target.value)}
+                  onScroll={setUrlScrollLeft}
+                />
+              )}
             </ChipModalField>
 
             <ChipModalField type='custom' title='Headers'>

@@ -253,7 +253,8 @@ interface Previewing {
 
 /**
  * Each workflow the run executed and the version it ran, marked when that version is no longer
- * live. A deployed version opens on a read-only canvas; a draft opens the workflow's editor.
+ * live. A deployed version opens on a read-only canvas; a draft opens the run's log, which shows
+ * the workflow as it ran, or the workflow's editor when the run has no log.
  */
 function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
   const router = useRouter()
@@ -269,7 +270,12 @@ function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
               workflow.name === null
                 ? undefined
                 : workflow.draft
-                  ? () => router.push(workflowEditorPath(workspaceId, workflow.workflowId))
+                  ? () =>
+                      router.push(
+                        workflow.executionId
+                          ? `/workspace/${workspaceId}/logs?executionId=${workflow.executionId}`
+                          : workflowEditorPath(workspaceId, workflow.workflowId)
+                      )
                   : version !== null
                     ? () =>
                         setPreviewing({

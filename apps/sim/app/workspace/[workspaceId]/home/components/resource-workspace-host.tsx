@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Spinner } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { LoadingStatus } from '@/components/ui'
+import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { BlockVisibilityLoader } from '@/app/workspace/[workspaceId]/providers/block-visibility-loader'
 import { CustomBlocksLoader } from '@/app/workspace/[workspaceId]/providers/custom-blocks-loader'
 import { ProviderModelsLoader } from '@/app/workspace/[workspaceId]/providers/provider-models-loader'
@@ -59,6 +60,24 @@ export function ResourceUnavailable({ noun }: ResourceUnavailableProps) {
   )
 }
 
+/**
+ * The host context the viewer can open the resource in: the read succeeded for this workspace
+ * and, in an organization chat, the workspace belongs to that organization. A failed refetch keeps
+ * its old data, so the error check is what turns a revoked host away.
+ */
+export function reachableHost(
+  query: { data?: WorkspaceHostContext; error: unknown },
+  workspaceId: string,
+  organizationId?: string
+): WorkspaceHostContext | null {
+  const { data, error } = query
+  return !error &&
+    data?.workspace.id === workspaceId &&
+    (!organizationId || data.hostOrganizationId === organizationId)
+    ? data
+    : null
+}
+
 /** Loads the selected resource's real host; organization chat never supplies a default workspace. */
 export function ResourceWorkspaceHost(props: ResourceWorkspaceHostProps) {
   const current = useOptionalWorkspaceHostContext()
@@ -79,13 +98,9 @@ function LoadedResourceWorkspaceHost({
   noun,
   children,
 }: ResourceWorkspaceHostProps) {
-  const { data, isPending, error } = useWorkspaceHostContextQuery(workspaceId)
-  const host =
-    !error &&
-    data?.workspace.id === workspaceId &&
-    (!organizationId || data.hostOrganizationId === organizationId)
-      ? data
-      : null
+  const hostQuery = useWorkspaceHostContextQuery(workspaceId)
+  const { isPending } = hostQuery
+  const host = reachableHost(hostQuery, workspaceId, organizationId)
   if (isPending)
     return inline ? (
       <span role='status' className='inline-flex'>

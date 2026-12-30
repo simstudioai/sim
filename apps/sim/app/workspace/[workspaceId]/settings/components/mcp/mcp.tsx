@@ -34,6 +34,7 @@ import type { McpTransport } from '@/lib/mcp/types'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { mcpServerIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import { McpServerFormModal } from '@/app/workspace/[workspaceId]/settings/components/mcp/components'
 import { getServerToolsLabel } from '@/app/workspace/[workspaceId]/settings/components/mcp/server-tools-label'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useMcpOauthPopup } from '@/hooks/mcp/use-mcp-oauth-popup'
@@ -54,7 +55,6 @@ import { useAvailableEnvVarKeys } from '@/hooks/use-available-env-vars'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import type { BlockState } from '@/stores/workflows/workflow/types'
-import { McpServerFormModal } from './components'
 
 const logger = createLogger('McpSettings')
 
@@ -164,7 +164,6 @@ function buildEditInitialData(server: McpServer) {
     timeout: 30000,
     headers: entries,
     oauthClientId: server.oauthClientId || undefined,
-    hasOauthClientSecret: server.hasOauthClientSecret === true,
   }
 }
 
@@ -294,7 +293,9 @@ export function MCP() {
 
       const activeWorkflowId = useWorkflowRegistry.getState().activeWorkflowId
       if (activeWorkflowId && result.updatedWorkflowIds?.includes(activeWorkflowId)) {
-        logger.info(`Active workflow ${activeWorkflowId} was updated, reloading subblock values`)
+        logger.info('Active workflow updated, reloading subblock values', {
+          workflowId: activeWorkflowId,
+        })
         try {
           const { data: workflowData } = await requestJson(getWorkflowStateContract, {
             params: { id: activeWorkflowId },
@@ -444,7 +445,7 @@ export function MCP() {
               </SettingsField>
             )}
 
-          {server.connectionStatus !== 'connected' && (
+          {(server.connectionStatus === 'error' || server.connectionStatus === 'disconnected') && (
             <SettingsField label='Status'>
               <p className='text-sm text-[var(--text-error)]'>
                 {getServerToolsLabel(

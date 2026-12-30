@@ -14,20 +14,9 @@ interface SegmentedMeterProps {
   className?: string
 }
 
-/**
- * The settings allowance meter.
- *
- * Extracted so the seat meter and the usage meter cannot drift — they are the same
- * affordance answering the same question, and previously only one existed.
- */
+/** The settings allowance meter, shared by the seats section and the workspace budget. */
 export function SegmentedMeter({ used, total, segments, className }: SegmentedMeterProps) {
-  /**
-   * Both counts are measured against the larger of the two, so an overage has
-   * somewhere to render. Scaling the fill by `total` and clamping it meant
-   * `filledSegments` and the allowance were both `segments` whenever usage exceeded
-   * the limit, and the overage tone below could never be reached — the meter simply
-   * showed full.
-   */
+  /** Both counts are measured against the larger of the two, so an overage has somewhere to render. */
   const scale = Math.max(total, used)
   const filledSegments = scale > 0 ? Math.min(segments, Math.round((used / scale) * segments)) : 0
   const allowedSegments = scale > 0 ? Math.round((total / scale) * segments) : 0

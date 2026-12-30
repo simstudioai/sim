@@ -3,7 +3,7 @@ import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/type
 
 interface ContextMentionIconProps {
   context: ChatMessageContext
-  /** Applied to every icon element. Include sizing and positional classes (e.g. h-[12px] w-[12px]). */
+  /** Applied to every icon element. Include sizing and positional classes (e.g. size-3). */
   className: string
 }
 

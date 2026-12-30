@@ -2,13 +2,23 @@
 
 import type { ReactNode } from 'react'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 
 interface TestsFeatureGateProps {
+  /** The page title when the gate is a whole page, so its notice sits under the page header. */
+  pageTitle?: string
   children: ReactNode
 }
 
-export function TestsFeatureGate({ children }: TestsFeatureGateProps) {
+export function TestsFeatureGate({ pageTitle, children }: TestsFeatureGateProps) {
   const enabled = useFeatureFlag('workflow-tests')
-  return enabled ? children : <EmptyState title="Tests aren't available" />
+  if (enabled) return children
+  if (!pageTitle) return <EmptyState title="Tests aren't available" />
+  return (
+    <Resource>
+      <Resource.Header title={pageTitle} />
+      <EmptyState inset='page' title="Tests aren't available" />
+    </Resource>
+  )
 }

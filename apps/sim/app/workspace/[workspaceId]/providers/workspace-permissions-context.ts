@@ -43,18 +43,10 @@ export const WorkspacePermissionsContext = createContext<WorkspacePermissionsCon
 })
 
 /**
- * Accesses workspace permissions from context. Outside a WorkspacePermissionsProvider it returns
- * the all-false default, so a surface that also renders outside a workspace reads no access.
- */
-export function useWorkspacePermissionsContext(): WorkspacePermissionsContextType {
-  return useContext(WorkspacePermissionsContext)
-}
-
-/**
- * Accesses the current user's computed permissions including offline mode status.
- * Convenience hook that extracts userPermissions from the context.
+ * The current user's permissions, including offline mode status. Outside a
+ * WorkspacePermissionsProvider it returns the all-false default, so a surface that also renders
+ * outside a workspace reads no access.
  */
 export function useUserPermissionsContext(): ConnectedUserPermissions {
-  const { userPermissions } = useWorkspacePermissionsContext()
-  return userPermissions
+  return useContext(WorkspacePermissionsContext).userPermissions
 }

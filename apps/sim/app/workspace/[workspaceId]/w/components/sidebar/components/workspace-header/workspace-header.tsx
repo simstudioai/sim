@@ -30,7 +30,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { WORKSPACE_SEARCH_THRESHOLD } from '@/lib/workspaces/constants'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { SidebarExpandChip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-expand-chip'
 import { CreateWorkspaceModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/create-workspace-modal/create-workspace-modal'
 import { ViewInvitationsMenuItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/pending-invitations/view-invitations-menu-item'
@@ -246,7 +246,7 @@ function WorkspaceHeaderImpl({
    * and omitting it here left the form fully enabled for non-admins until the
    * server refused the send.
    */
-  const { userPermissions } = useWorkspacePermissionsContext()
+  const userPermissions = useUserPermissionsContext()
   /**
    * Derived from the `workspaces` prop rather than {@link useWorkspaceInvitePolicy}:
    * this component is already handed the list it would otherwise re-read, and the

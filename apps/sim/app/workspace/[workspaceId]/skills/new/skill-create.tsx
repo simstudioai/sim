@@ -8,14 +8,13 @@ import { EmptyState } from '@/components/empty-state/empty-state'
 import { AgentSkillsIcon } from '@/components/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   SkillFields,
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { SkillImportButton } from '@/app/workspace/[workspaceId]/skills/components/skill-import'
-import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/skills/hooks/use-unsaved-changes-guard'
 import { useCreateSkill } from '@/hooks/queries/skills'
 
 const logger = createLogger('SkillCreate')
@@ -41,16 +40,17 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
 
   const isDirty = !!draft.name.trim() || !!draft.description.trim() || !!draft.content.trim()
 
-  const guard = useUnsavedChangesGuard({ isDirty, backHref: skillsHref })
+  useSettingsUnsavedGuard({
+    isDirty,
+    navigationBlocked: createSkill.isPending,
+    onDiscard: () => skill.seed(),
+  })
 
   const handleCreate = async () => {
     if (createSkill.isPending || !skill.validate()) return
     try {
       const { created } = await createSkill.mutateAsync({ workspaceId, skill: draft })
       toast.success(`"${draft.name}" created`)
-      // Detach the guard so its Back trap can't fire mid-navigation; `replace` then
-      // consumes the seeded entry rather than stacking another.
-      guard.release()
       router.replace(created ? `${skillsHref}/${created.id}` : skillsHref)
     } catch (error) {
       skill.failSave(error, "Couldn't create skill")
@@ -58,7 +58,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
     }
   }
 
-  const header = { backHref: skillsHref, onBack: guard.handleBackClick }
+  const header = { backHref: skillsHref }
 
   if (!hasEditRole) {
     return (
@@ -69,32 +69,24 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
   }
 
   return (
-    <>
-      <DetailsPage
-        {...header}
-        subject={{
-          title: 'New skill',
-          leading: <AgentSkillsIcon />,
-          controls: <SkillImportButton onImport={skill.seed} disabled={createSkill.isPending} />,
-          actions: saveDiscardActions({
-            dirty: isDirty,
-            saving: createSkill.isPending,
-            onSave: handleCreate,
-            onDiscard: () => skill.seed(),
-            creating: true,
-          }),
-        }}
-      >
-        <SettingsSection>
-          <SkillFields skill={skill} workspaceId={workspaceId} disabled={createSkill.isPending} />
-        </SettingsSection>
-      </DetailsPage>
-
-      <UnsavedChangesModal
-        open={guard.showUnsavedAlert}
-        onOpenChange={guard.setShowUnsavedAlert}
-        onDiscard={guard.confirmDiscard}
-      />
-    </>
+    <DetailsPage
+      {...header}
+      subject={{
+        title: 'New skill',
+        leading: <AgentSkillsIcon />,
+        controls: <SkillImportButton onImport={skill.seed} disabled={createSkill.isPending} />,
+        actions: saveDiscardActions({
+          dirty: isDirty,
+          saving: createSkill.isPending,
+          onSave: handleCreate,
+          onDiscard: () => skill.seed(),
+          creating: true,
+        }),
+      }}
+    >
+      <SettingsSection>
+        <SkillFields skill={skill} workspaceId={workspaceId} disabled={createSkill.isPending} />
+      </SettingsSection>
+    </DetailsPage>
   )
 }

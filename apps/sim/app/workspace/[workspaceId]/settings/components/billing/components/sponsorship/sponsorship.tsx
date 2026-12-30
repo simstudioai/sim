@@ -193,8 +193,8 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
           </p>
           <p className='text-caption text-[var(--text-muted)]'>
             {isOwner
-              ? `On ${end}, the workspaces move to your personal account on Free. Workflows, files, history and members' access are kept.`
-              : `On ${end}, the workspaces move to the owner's personal account. Ask the owner about continuing.`}
+              ? `On ${end}, the workspaces move to your personal account on Free. Workflows, files, history and members' access are kept`
+              : `On ${end}, the workspaces move to the owner's personal account. Ask the owner about continuing`}
           </p>
         </div>
         {isOwner && (
@@ -342,9 +342,7 @@ export function SponsorshipSubscriptionRows({
       )}
       <ChipConfirmModal
         open={confirmingStop}
-        onOpenChange={(open) => {
-          if (!open) setConfirmingStop(false)
-        }}
+        onOpenChange={setConfirmingStop}
         title='Stop paid continuation'
         text={[
           'The organization does not continue on ',
@@ -391,7 +389,11 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Continue on paid'>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      srTitle={`Continue on ${sponsorship.planName}`}
+    >
       <ChipModalHeader onClose={() => onOpenChange(false)}>
         {`Continue on ${sponsorship.planName}`}
       </ChipModalHeader>

@@ -33,7 +33,7 @@ function projectUpdateAudit(
   patch: WorkspaceUpdatePatch,
   { previous, updated }: WorkspaceUpdateResult
 ): WorkspaceUseCaseAuditEntry {
-  const { name, logoUrl } = patch
+  const { name, logoUrl, allowPersonalApiKeys } = patch
   return {
     action: AuditAction.WORKSPACE_UPDATED,
     resourceType: AuditResourceType.WORKSPACE,
@@ -44,13 +44,16 @@ function projectUpdateAudit(
       changes: {
         ...(name !== undefined && { name: { from: previous.name, to: name } }),
         ...(logoUrl !== undefined && { logoUrl: { from: previous.logoUrl, to: logoUrl } }),
+        ...(allowPersonalApiKeys !== undefined && {
+          allowPersonalApiKeys: { from: previous.allowPersonalApiKeys, to: allowPersonalApiKeys },
+        }),
       },
     },
   }
 }
 
 /**
- * The full workspace settings update: name and logo.
+ * The full workspace settings update: name, logo, and re-allowing personal API keys.
  * An inactive or unreachable workspace is refused the same way as a
  * non-admin, so the caller cannot tell the two apart.
  */

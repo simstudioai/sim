@@ -42,6 +42,7 @@ import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/compo
 import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
 import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
+import { reachableHost } from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
 import { hasRenderableFilePreviewContent } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import type { MothershipResource } from '@/app/workspace/[workspaceId]/home/types'
 import { KnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/[id]/base'
@@ -486,9 +487,7 @@ export function ResourceOpenAction({
   const openInternalLink = useOpenInternalLink()
   const host = useWorkspaceHostContextQuery(organizationId ? workspaceId : '')
   // In an organization chat, only a workspace the viewer can reach is read: the others refuse.
-  const reachable =
-    !organizationId ||
-    (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
+  const reachable = !organizationId || reachableHost(host, workspaceId, organizationId) !== null
   const dashboardsEnabled = useFeatureFlag('dashboards')
   const testsEnabled = useFeatureFlag('workflow-tests')
   const { file } = useEmbeddedWorkspaceFile(

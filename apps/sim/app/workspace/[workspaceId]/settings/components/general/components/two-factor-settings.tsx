@@ -335,7 +335,7 @@ function EnrollmentDetails({ enrollment }: { enrollment: TwoFactorEnrollment }) 
     <>
       <div className='flex flex-col gap-3'>
         <ChipModalDescription>
-          Scan this QR code with your authenticator app, then enter the 6-digit code it shows.
+          Scan this QR code with your authenticator app, then enter the 6-digit code it shows
         </ChipModalDescription>
         <TwoFactorQrCode
           uri={enrollment.totpURI}
@@ -376,8 +376,8 @@ const STEP_UP_TITLES: Record<StepUpAction, string> = {
 }
 
 const STEP_UP_NOTICES: Record<StepUpAction, string | null> = {
-  regenerate: 'Your current backup codes will stop working.',
-  replace: 'Your current authenticator app and backup codes stop working when you continue.',
+  regenerate: 'Your current backup codes stop working',
+  replace: 'Your current authenticator app and backup codes stop working when you continue',
   disable: null,
 }
 
@@ -465,7 +465,7 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
           enrollment={replacement}
           confirmSetup={confirmSetup}
           codeFieldRef={codeFieldRef}
-          notice='Your old authenticator stops working now. Finish this step to use the new one. Until then, only the backup codes below sign you in.'
+          notice='Your old authenticator stops working now. Finish this step to use the new one. Until then, only the backup codes below sign you in'
           confirmLabel='Finish'
           successMessage='Your new authenticator app is set up'
           cancellable={false}

@@ -31,7 +31,7 @@ interface DataRow {
   kind: BrowserDataKind
   label: string
   description: string
-  /** The confirmation's title and button; the row's own button reads `Delete`. */
+  /** The confirmation's title and the row button's accessible name; the button reads `Delete`. */
   action: string
   /**
    * What the user actually loses. Not shown in the row, but spelled out in the
@@ -229,7 +229,7 @@ export function Browser() {
                 destructiveHover
                 leftIcon={Trash}
                 onClick={() => setConfirming(row)}
-                aria-label={`Delete ${row.label}`}
+                aria-label={row.action}
               >
                 Delete
               </Chip>
@@ -254,7 +254,7 @@ export function Browser() {
           '. Your Sim account and saved passwords are not affected',
         ]}
         confirm={{
-          label: target ? target.action : 'Delete all',
+          label: 'Delete',
           pendingLabel: 'Deleting…',
           onClick: () => clear(target ? [target.kind] : BROWSER_DATA_KINDS),
         }}

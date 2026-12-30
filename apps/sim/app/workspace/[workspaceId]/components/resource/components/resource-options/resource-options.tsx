@@ -152,7 +152,6 @@ export const ResourceOptions = memo(function ResourceOptions({
    */
   const [openMenu, setOpenMenu] = useState<'filter' | 'sort' | null>(null)
 
-  const isToggleFilter = filter?.mode === 'toggle'
   const popoverFilter = filter && filter.mode !== 'toggle' ? filter : null
 
   const sortChip =
@@ -304,7 +303,7 @@ export const ResourceOptions = memo(function ResourceOptions({
                   </PopoverContent>
                 </Popover>
               ) : null}
-              {sort && (isToggleFilter || !popoverFilter) && <SortDropdown config={sort} />}
+              {sort && !popoverFilter && <SortDropdown config={sort} />}
             </div>
             {asideEnd}
           </div>

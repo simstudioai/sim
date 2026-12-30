@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type MouseEventHandler, type Reac
 import { ArrowRight, cn, focusRingClass, focusRingOutsetClass, Tooltip } from '@sim/emcn'
 
 export const INTERACTION_CARD_ROW_CLASSES = cn(
-  'flex min-h-7.5 items-center gap-2 rounded-lg px-2 py-[5px] text-left transition-colors',
+  'flex min-h-7.5 items-center gap-2 rounded-lg px-2 py-1.25 text-left transition-colors',
   focusRingClass
 )
 

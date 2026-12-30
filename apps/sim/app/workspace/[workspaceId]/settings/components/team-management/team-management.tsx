@@ -34,14 +34,13 @@ import {
 } from '@/hooks/queries/organization'
 import { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 import { useOpenBillingPortal } from '@/hooks/queries/subscription'
-import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('TeamManagement')
 
 interface TeamManagementProps {
   organizationId: string
-  canInviteMembers?: boolean
+  canInviteMembers: boolean
   billingHref: string
   /** Where a person's page opens, for an organization admin; without it the rows are read-only. */
   memberHref?: (userId: string) => string
@@ -55,9 +54,7 @@ export function TeamManagement({
 }: TeamManagementProps) {
   const { data: session } = useSession()
   const { billingEnabled } = useDeploymentShape()
-  const { isInvitationsDisabled } = usePermissionConfig()
-  const invitationsDisabled =
-    canInviteMembers === undefined ? isInvitationsDisabled : !canInviteMembers
+  const invitationsDisabled = !canInviteMembers
   const [memberQuery, setMemberQuery] = useSettingsSearch()
 
   const organizationQuery = useOrganization(organizationId)
@@ -134,12 +131,7 @@ export function TeamManagement({
    */
   const orgBilling = billingEnabled ? (organizationBillingData?.data ?? null) : null
   const orgSubscription = orgBilling?.subscriptionPlan
-    ? {
-        id: orgBilling.organizationId,
-        plan: orgBilling.subscriptionPlan,
-        status: orgBilling.subscriptionStatus ?? 'active',
-        referenceId: orgBilling.organizationId,
-      }
+    ? { plan: orgBilling.subscriptionPlan, status: orgBilling.subscriptionStatus ?? 'active' }
     : null
 
   const handleLeave = () => {
@@ -152,16 +144,7 @@ export function TeamManagement({
 
   const handleTransferDialogOpenChange = (next: boolean) => {
     setTransferDialogOpen(next)
-    if (!next) {
-      transferOwnershipMutation.reset()
-      setTransferPortalError(null)
-    }
-  }
-
-  const handleOpenTransferDialog = () => {
-    transferOwnershipMutation.reset()
-    setTransferPortalError(null)
-    setTransferDialogOpen(true)
+    if (!next) setTransferPortalError(null)
   }
 
   const handleConfirmTransfer = async (newOwnerUserId: string) => {
@@ -232,7 +215,7 @@ export function TeamManagement({
                   id: 'transfer-ownership',
                   label: 'Transfer ownership',
                   icon: ArrowLeftRight,
-                  onSelect: handleOpenTransferDialog,
+                  onSelect: () => setTransferDialogOpen(true),
                 },
               ]
             : []),
