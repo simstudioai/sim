@@ -47,6 +47,9 @@ import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingRecording')
 
+/** A recording this long that heard nothing is likely one whose Mac could not hear the meeting. */
+const SILENT_RECORDING_MS = 60_000
+
 const ACTIVE_STATUSES = ['recording', 'paused'] as const
 /** Far more recordings than go silent in the minute between sweeps. */
 const WATCHDOG_BATCH_SIZE = 100
@@ -319,6 +322,23 @@ async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
   await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
 }
 
+/** Tells of a long recording that ends without any speech transcribed, in any of its captures. */
+async function warnIfNothingSaid(tx: DbTransaction, closed: Recording): Promise<void> {
+  const { id, capture, recordedMs, endedBy } = closed
+  const [line] = await tx
+    .select({ seq: meetingSegment.seq })
+    .from(meetingSegment)
+    .where(and(eq(meetingSegment.meetingId, id), eq(meetingSegment.kind, 'speech')))
+    .limit(1)
+  if (line) return
+  logger.warn('A recording ended without a single line of speech', {
+    meetingId: id,
+    capture,
+    recordedMs,
+    endedBy,
+  })
+}
+
 /**
  * Ends the current capture of a meeting the caller has locked, and leaves it waiting for its
  * summary. Recorded time not yet billed is billed now, so a capture that ends, reopens and ends
@@ -346,6 +366,7 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
+  if (closed.recordedMs > SILENT_RECORDING_MS) await warnIfNothingSaid(tx, closed)
   await assignAppNames(tx, row.id)
   // Only the owner's Stop takes no later lines, so only then can the capture's lines be replaced.
   const refines = endedBy === 'owner' && audio.length > 0 && row.transcriptFullAtMs === null

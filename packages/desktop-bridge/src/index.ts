@@ -1417,10 +1417,14 @@ export type DesktopMeetingTrack = 'me' | 'others'
 /**
  * - `starting`: being opened.
  * - `live`: being transcribed.
+ * - `silent`: being transcribed, but what it hears is nothing: a microphone giving only zeros, or
+ *   a meeting where neither track has heard anything to transcribe for a while.
  * - `reconnecting`: heard, but speech-to-text is out of reach.
+ * - `untranscribed`: heard, but no speech-to-text session Sim gave has become ready for minutes.
  * - `failed`: not heard at all; the recording goes on with the other track.
  */
-export type DesktopMeetingTrackStatus = 'starting' | 'live' | 'reconnecting' | 'failed'
+export type DesktopMeetingTrackStatus =
+  'starting' | 'live' | 'silent' | 'reconnecting' | 'untranscribed' | 'failed'
 
 /** Why a recording ended or paused by itself. */
 export type DesktopMeetingNotice =

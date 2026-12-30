@@ -169,6 +169,8 @@ export class MeetingRecorder {
   private tickTimer: NodeJS.Timeout | null = null
   /** A start Sim may have accepted without this Mac hearing so; sent again under the same id. */
   private unansweredStart: { organizationId: string; id: string; at: number } | null = null
+  /** Why each track was last refused a speech-to-text session, until it is given one. */
+  private readonly sessionRefusals = new Map<DesktopMeetingTrack, string>()
   /** When who the meeting app showed speaking was last kept to send. */
   private turnsTakenAt = 0
   private readonly uploader: MeetingUploader
@@ -336,7 +338,9 @@ export class MeetingRecorder {
 
   retryTrack(track: DesktopMeetingTrack): void {
     const { meeting } = this
-    if (meeting?.phase !== 'recording' || meeting.tracks[track] !== 'failed') return
+    const status = meeting?.tracks[track]
+    if (meeting?.phase !== 'recording' || (status !== 'failed' && status !== 'untranscribed'))
+      return
     meeting.tracks[track] = 'starting'
     this.deps.capture.retry(track)
     this.changed()
@@ -443,14 +447,31 @@ export class MeetingRecorder {
           reason: event.reason,
         })
         break
-      case 'track':
+      case 'session-failed':
+        logger.warn('A speech-to-text session never became ready', {
+          meetingId,
+          track: event.track,
+          reason: event.reason,
+        })
+        break
+      case 'speech-summary': {
+        const { type: _type, ...summary } = event
+        logger.info('A meeting track was transcribed', { meetingId, ...summary })
+        break
+      }
+      case 'track': {
         if (meeting.phase !== 'recording') return
-        meeting.tracks[event.track] = event.status
-        if (Object.values(meeting.tracks).every((status) => status === 'failed')) {
+        const { track, status } = event
+        if (meeting.tracks[track] !== status) {
+          logger.info('A meeting track changed status', { meetingId, track, status })
+        }
+        meeting.tracks[track] = status
+        if (Object.values(meeting.tracks).every((each) => each === 'failed')) {
           void this.stop('capture_failed')
         }
         this.changed()
         break
+      }
     }
   }
 
@@ -479,15 +500,38 @@ export class MeetingRecorder {
     if (meeting?.phase !== 'recording') return { retryAfterMs: null }
     const { capture, id } = meeting
     try {
-      return await this.deps.client.openSpeechSession(meeting, { track, capture })
+      const session = await this.deps.client.openSpeechSession(meeting, { track, capture })
+      this.sessionRefusals.delete(track)
+      return session
     } catch (error) {
-      if (!(error instanceof MeetingRequestError) || this.disposed) return { retryAfterMs: null }
+      if (this.disposed) return { retryAfterMs: null }
+      if (!(error instanceof MeetingRequestError)) {
+        this.tellSessionRefused(id, track, { error: getErrorMessage(error) })
+        return { retryAfterMs: null }
+      }
+      // Being offline is told by the heartbeat.
       if (error.failure === 'unreachable') this.connection = 'offline'
+      else {
+        const { failure, detail } = error
+        this.tellSessionRefused(id, track, { failure, reason: detail.reason })
+      }
       // Sim has it as paused, or gave it up while this Mac was offline; a heartbeat corrects that.
       if (error.detail.reason === 'not_recording') this.beat()
       else if (!error.transient) await this.handleRefusal(error, id, 'speech')
       return { retryAfterMs: error.detail.retryAfterMs ?? null }
     }
+  }
+
+  /** Logs why a track got no session, once for each reason in a row: it asks every few seconds. */
+  private tellSessionRefused(
+    meetingId: string,
+    track: DesktopMeetingTrack,
+    why: { error: string } | { failure: string; reason?: string }
+  ): void {
+    const key = JSON.stringify(why)
+    if (this.sessionRefusals.get(track) === key) return
+    this.sessionRefusals.set(track, key)
+    logger.warn('Sim gave no speech-to-text session', { meetingId, track, ...why })
   }
 
   private get disposed(): boolean {
@@ -646,6 +690,7 @@ export class MeetingRecorder {
   private hear(meeting: Meeting): void {
     const elapsedMs = meeting.clock.now()
     meeting.tracks = { ...OPENING }
+    this.sessionRefusals.clear()
     meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
     this.deps.capture.start(elapsedMs, meeting.keepsAudio)
     this.changed()
