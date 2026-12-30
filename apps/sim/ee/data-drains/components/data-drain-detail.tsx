@@ -108,7 +108,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       await testDrain.mutateAsync({ organizationId, drainId: drain.id })
       toast.success('Connection test passed')
     } catch (error) {
-      toastError("Couldn't connect to the destination", error)
+      toastError("Couldn't connect to destination", error)
     }
   }
 

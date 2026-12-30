@@ -15,13 +15,13 @@ import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
@@ -503,16 +503,6 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     <SettingsPanel>
       {billingQuery.error && (
         <QueryLoadError query={billingQuery} fallback="Couldn't load billing information" />
-      )}
-      {marketplaceBilling.error && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(
-            marketplaceBilling.error,
-            "Couldn't check AWS Marketplace billing"
-          )}
-          isRetrying={marketplaceBilling.isRetrying}
-          onRetry={marketplaceBilling.retry}
-        />
       )}
       <SettingsSection label='Plan'>
         <SettingsRow

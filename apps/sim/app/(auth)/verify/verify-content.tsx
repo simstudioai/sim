@@ -42,7 +42,7 @@ export function VerifyContent({
             : !isEmailVerificationEnabled
               ? 'Email verification is disabled. Redirecting…'
               : hasEmailService
-                ? `We sent a verification code to ${email || 'your email'}`
+                ? `We sent a verification code to ${email || 'your email'}.`
                 : !isProduction
                   ? 'Email delivery is not configured on this development deployment.'
                   : 'Email verification is enabled, but no email service is configured.'

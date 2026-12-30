@@ -87,7 +87,6 @@ export function useAwsMarketplaceBilling(organizationId: string | null) {
   return {
     isResolved: licenseList !== undefined,
     isError: licenses.isError,
-    error: licenses.error,
     isRetrying: licenses.isFetching,
     retry,
     billedThroughMarketplace:

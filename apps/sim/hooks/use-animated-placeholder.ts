@@ -12,7 +12,7 @@ const PLACEHOLDER = {
 } as const
 
 /** An empty chat's composer where the typing animation doesn't run: Home's prompt, held still. */
-export const COMPOSER_PROMPT_PLACEHOLDER = `${PLACEHOLDER.prefix}…`
+export const COMPOSER_PROMPT_PLACEHOLDER = `${PLACEHOLDER.prefix.trimEnd()}…`
 
 const TYPE_SPEED_MS = 60
 const DELETE_SPEED_MS = 35

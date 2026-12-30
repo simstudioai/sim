@@ -49,6 +49,7 @@ import { createLogger } from '@sim/logger'
 import { Command, useCommandState } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -176,6 +177,7 @@ function SearchModalContent({
     isCapabilityAllowed,
     isWorkspaceInvitationsDisabled: isInvitationsDisabled,
   } = usePermissionConfig()
+  const { requestableFeatureKeys } = useWorkspaceAccessRequestFeatures()
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
     enabled: hasEditRole && pageContext === 'knowledgeBase',
@@ -280,7 +282,7 @@ function SearchModalContent({
           name: 'Secrets',
           icon: Key,
           href: `/workspace/${workspaceId}/settings/secrets`,
-          hidden: permissionConfig.hideSecretsTab,
+          hidden: permissionConfig.hideSecretsTab && !requestableFeatureKeys.has('hideSecretsTab'),
         },
         { id: 'help', name: 'Contact support', icon: HelpCircle, onClick: openHelpModal },
         { id: 'settings', name: 'Settings', icon: Settings, onClick: navigateToSettings },
@@ -293,6 +295,7 @@ function SearchModalContent({
       navigateToSettings,
       permissionConfig.hideIntegrationsTab,
       permissionConfig.hideSecretsTab,
+      requestableFeatureKeys,
     ]
   )
 

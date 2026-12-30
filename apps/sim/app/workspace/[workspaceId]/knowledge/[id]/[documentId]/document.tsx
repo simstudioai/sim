@@ -355,6 +355,8 @@ export function Document({
   const [chunkToDelete, setChunkToDelete] = useState<ChunkData | null>(null)
   const [showDeleteDocumentDialog, setShowDeleteDocumentDialog] = useState(false)
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
+  const [chunksToDelete, setChunksToDelete] = useState<ChunkData[]>([])
   const [contextMenuChunkId, setContextMenuChunkId] = useState<string | null>(null)
   /**
    * The id, not the row: the chunk list polls while a document processes, and a menu that
@@ -885,10 +887,10 @@ export function Document({
     performBulkChunkOperation('disable', chunksToDisable)
   }
 
-  const chunksToDelete = displayChunks.filter((chunk) => selectedChunks.has(chunk.id))
-
   const handleBulkDelete = () => {
-    if (chunksToDelete.length === 0) return
+    const selected = displayChunks.filter((chunk) => selectedChunks.has(chunk.id))
+    if (selected.length === 0) return
+    setChunksToDelete(selected)
     setShowBulkDeleteModal(true)
   }
 
