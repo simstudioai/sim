@@ -45,7 +45,11 @@ export function runHasNoCaller(run: {
   return run.secretActorUserId === null && !run.userIsActing
 }
 
-/** {@link runHasNoCaller} for the run a principal was admitted for; false for any other principal. */
+/**
+ * {@link runHasNoCaller} for the run a principal was admitted for. False for any other principal,
+ * including the one a Chat tool mints for itself: {@link runMayUseTool} refuses those tools instead,
+ * so a tool added to its list must not read anything on the user's behalf through its own principal.
+ */
 export function principalHasNoCaller(principal: Principal): boolean {
   const authority = copilotInvocationSecretAuthority(principal)
   return authority !== undefined && runHasNoCaller(authority)
