@@ -43,7 +43,7 @@ import { useUrlSort } from '@/hooks/use-url-sort'
 
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name' },
-  { id: 'popular', label: 'Opens' },
+  { id: 'popular', label: 'Most opened' },
 ] as const
 
 /** How the link is shared beyond the default: open to everyone and editable by any member. */

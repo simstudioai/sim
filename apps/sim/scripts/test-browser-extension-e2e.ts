@@ -1715,7 +1715,7 @@ try {
           url: `${destination}?private=QUERY_SECRET#FRAGMENT_SECRET`,
         })
         await draft.goto(`${base.origin}/extension/create-link#${hash}`)
-        const dialog = draft.getByRole('dialog', { name: 'New link', exact: true })
+        const dialog = draft.getByRole('dialog', { name: 'Create link', exact: true })
         await expect(
           dialog.getByRole('textbox', { name: 'Destination URL', exact: true })
         ).toHaveValue(destination)
@@ -3258,12 +3258,12 @@ try {
       await expect(input).toHaveValue('Keep this draft when Build access changes.')
       await expect(attachments()).toHaveCount(1)
       await input.press('Enter')
-      await expect(frame().getByText(/Remove unsupported files/)).toBeVisible()
+      await expect(frame().getByText(/Assistant only accepts images/)).toBeVisible()
       await expect(input).toHaveValue('Keep this draft when Build access changes.')
       await expect(attachments()).toHaveCount(1)
       await screenshot('organization-mode-file-recovery')
       await frame().getByRole('button', { name: 'Remove extension-notes.txt', exact: true }).click()
-      await expect(frame().getByText(/Remove unsupported files/)).not.toBeVisible()
+      await expect(frame().getByText(/Assistant only accepts images/)).not.toBeVisible()
       await attachments().first().getByRole('button', { name: 'Remove page context' }).click()
       await capture('shortcut')
       await expect(attachments()).toHaveCount(1)

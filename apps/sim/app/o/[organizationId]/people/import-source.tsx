@@ -36,7 +36,7 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
   return (
     <>
       <ChipModalDescription>
-        This one-time import updates members' job titles, departments, and reporting lines
+        A one-time update of members' titles, departments and reporting lines
       </ChipModalDescription>
       <ChipModalField type='custom' title='Source'>
         {() => (
@@ -84,9 +84,9 @@ export function ProviderFields({
     <>
       <ChipModalDescription>
         {okta
-          ? 'Use an Okta API token that can read users in your organization.'
-          : 'In Graph Explorer, sign in with your work or school account, grant delegated User.Read.All permission, and copy your access token. Microsoft commercial cloud is supported.'}{' '}
-        Sim uses the token for this import only
+          ? 'Use an Okta API token that can read users.'
+          : 'In Graph Explorer, sign in with your work account, grant delegated User.Read.All permission and copy the access token. Microsoft commercial cloud only.'}{' '}
+        The token is used for this import only
       </ChipModalDescription>
       {okta && (
         <ChipModalField
@@ -143,14 +143,14 @@ export function ProvisioningSource({
     <>
       <ChipModalDescription>
         {connection.isLoading
-          ? 'Checking your provisioning connection…'
+          ? 'Checking provisioning…'
           : connection.isError
             ? "Couldn't load provisioning connection"
             : !active
-              ? 'Enable SCIM provisioning and assign accounts in your provider to import their profiles'
+              ? 'Turn on SCIM provisioning and assign accounts to Sim in your identity provider'
               : directory.userCount === 0
                 ? 'Assign accounts to Sim in your identity provider, then refresh'
-                : `Your connection has ${countLabel(directory.userCount, 'provisioned account')}`}
+                : countLabel(directory.userCount, 'provisioned account')}
       </ChipModalDescription>
       <div className='flex flex-wrap gap-1 px-2'>
         {canOpenSettings && !connection.isLoading && !connection.error && (

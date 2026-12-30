@@ -266,7 +266,7 @@ export function People({ organizationId }: PeopleProps) {
       {data?.truncated && (
         <Banner
           role='status'
-          text={`The chart shows the top ${formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level; search finds everyone`}
+          text={`Showing the top ${formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level. Search finds everyone`}
         />
       )}
       {missingFocus && !searchesServer && (

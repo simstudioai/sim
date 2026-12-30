@@ -83,9 +83,7 @@ function SharedPersonRow({
     >
       {emailFailed && (
         <div role='status' className='flex flex-wrap items-center gap-1 pl-6'>
-          <p className='mr-auto text-caption text-[var(--text-error)]'>
-            Shared, but the email didn't send
-          </p>
+          <p className='mr-auto text-caption text-[var(--text-error)]'>Shared. Email didn't send</p>
           <div className='flex gap-1'>
             <Chip disabled={resend.isPending} onClick={resendEmail}>
               {resend.isPending ? 'Sending…' : 'Resend email'}
@@ -203,8 +201,8 @@ export function ShareMeetingModal({
       <ShareDialogAddPeople
         type='custom'
         submitOnEnter={false}
-        error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time`}
-        hint='The summary may include points from your private notes'
+        error={tooMany && `Add up to ${MEETING_SHARE_BATCH_MAX} people at a time`}
+        hint='The summary may draw on your private notes'
       >
         {() => (
           <ChipCombobox

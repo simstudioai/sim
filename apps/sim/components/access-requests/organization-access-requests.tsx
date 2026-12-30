@@ -112,7 +112,7 @@ export function OrganizationAccessRequests({
                 htmlFor='allow-access-requests'
                 description={
                   settings.data.allowRequests === false
-                    ? 'New requests and approvals are paused; pending requests can still be declined'
+                    ? 'New requests and approvals are paused. Pending requests can still be declined'
                     : undefined
                 }
               >

@@ -90,7 +90,7 @@ Open **People → Import** and choose a source. Sim matches people to existing a
 | **Okta** | Your Okta organization domain, such as `example.okta.com`, and an API token with permission to read users. Sim reads the same people as Directory sync and finds managers from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | A Microsoft Graph access token for a work or school account in the Microsoft commercial cloud, with delegated `User.Read.All` permission. Sim reads enabled users and their managers. |
 | **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
-| **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Template** for the supported column names. |
+| **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Download template** for the supported column names. |
 
 Sim shows a preview with counts and warnings before you select **Import**. Skipped rows make no changes. If a provider supplies the same email for two accounts, Sim skips both. Sim also skips a row that assigns someone as their own manager. If another manager cannot be matched or a proposed reporting line would create a loop, Sim keeps the current manager and can still update other fields.
 

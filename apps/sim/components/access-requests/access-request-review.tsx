@@ -166,8 +166,8 @@ export function AccessRequestReview({
         : `${requesterName} asked only for themselves. This gives it to ${everyoneThere}`
       : permission?.outcome === 'grant' && forWorkspace
         ? shared
-          ? "They asked for this workspace. Granting it to them won't make automated runs work"
-          : `${requesterName} asked for this workspace. Granting it to ${requesterName} won't make automated runs work`
+          ? "They asked for the whole workspace. A personal grant won't cover automated runs"
+          : `${requesterName} asked for the whole workspace. A personal grant won't cover automated runs`
         : undefined
   /**
    * Nothing to give: a grant preview says so itself, a group preview by changing nothing. Approving
@@ -220,7 +220,7 @@ export function AccessRequestReview({
               request.status === 'fulfilled'
                 ? 'approved'
                 : ACCESS_REQUEST_STATUS_LABELS[request.status].toLowerCase()
-            toast.info(`This request was already ${status}, so your decision wasn't applied`)
+            toast.info(`Request already ${status}`)
             onClose()
             return
           }
