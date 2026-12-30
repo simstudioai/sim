@@ -22,7 +22,7 @@ const PREVIEWS: Record<PermissionAccessRequestEmailKind, string> = {
 const BODIES: Record<PermissionAccessRequestEmailKind, string> = {
   created: 'An access request is waiting for review in an organization you administer on Sim.',
   decided: 'Your access request on Sim was updated. Sign in to see its status.',
-  'approved-with-change': 'Your request was approved with a change. Sign in to see what you got.',
+  'approved-with-change': 'Your request was approved with a change. Sign in to see what changed.',
   'filed-decided':
     'An access request you filed for a member on Sim was updated. Sign in to see its status.',
   'invitation-decided': 'An organization admin reviewed someone you invited to a workspace on Sim.',

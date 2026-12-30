@@ -89,7 +89,7 @@ export function CredentialGroupInvitationEmail({
       </Text>
       {searchProviderName && (
         <Text style={baseStyles.paragraph}>
-          This requests an account connection. It does not add you as an organization member.
+          This only connects your account. It doesn&apos;t add you to the organization.
         </Text>
       )}
 

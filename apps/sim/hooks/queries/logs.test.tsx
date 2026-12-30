@@ -313,7 +313,7 @@ describe('useCancelExecution', () => {
             workflowId: 'workflow-1',
             executionId: 'execution-1',
           })
-        ).rejects.toThrow(`Run ${status} before it could be stopped`)
+        ).rejects.toThrow(`Run already ${status}`)
       })
       expect(queryClient.getQueryData(key)).toMatchObject({
         pages: [{ logs: [{ id: 'log-1', status }], snapshotAt: SNAPSHOT_AT }],

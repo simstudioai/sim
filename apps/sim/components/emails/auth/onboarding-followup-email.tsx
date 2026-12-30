@@ -14,14 +14,12 @@ export function OnboardingFollowupEmail({ userName }: OnboardingFollowupEmailPro
         <div style={styles.container}>
           <Text style={styles.p}>{userName ? `Hey ${userName},` : 'Hey,'}</Text>
           <Text style={styles.p}>
-            It&apos;s been a few days since you signed up. I hope you&apos;re enjoying Sim!
+            It&apos;s been a few days since you signed up. I hope you&apos;re enjoying Sim.
           </Text>
           <Text style={styles.p}>
-            I&apos;d love to know — what did you expect when you signed up vs. what did you get?
+            What did you expect when you signed up, and what did you get?
           </Text>
-          <Text style={styles.p}>
-            A reply with your thoughts would really help us improve the product for everyone.
-          </Text>
+          <Text style={styles.p}>Reply and let me know. It helps us improve Sim.</Text>
           <Text style={styles.p}>
             Thanks,
             <br />

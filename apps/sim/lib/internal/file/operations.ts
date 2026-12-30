@@ -1635,7 +1635,7 @@ export async function executeFileManageOperation(
         const acquired = await acquireLock(lockKey, lockValue, 30)
         if (!acquired) {
           return Response.json(
-            { success: false, error: 'File is busy, please retry' },
+            { success: false, error: 'File is busy. Try again' },
             { status: 409 }
           )
         }

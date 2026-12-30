@@ -109,7 +109,7 @@ export function useExportPeopleSyncIssues(organizationId: string) {
       }
     },
     onSuccess: ({ blob, fileName, truncated }) => {
-      if (truncated) toast.info('Only the first 100,000 warnings were exported')
+      if (truncated) toast.info('First 100,000 warnings exported')
       saveBlob(blob, fileName)
     },
     onError: (error) => toastError("Couldn't export sync warnings", error),
@@ -135,7 +135,7 @@ export function usePeopleSyncActions(organizationId: string) {
       if (action === 'disconnect') return requestJson(disconnectPeopleSyncContract, { params })
       const body = nextConfig.current
       nextConfig.current = null
-      if (!body) throw new Error('Choose a directory connection')
+      if (!body) throw new Error('Select directory connection')
       return requestJson(configurePeopleSyncContract, { params, body })
     },
     onSuccess: async (result, action) => {

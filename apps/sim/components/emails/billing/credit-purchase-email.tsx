@@ -26,7 +26,7 @@ export function CreditPurchaseEmail({ userName, amount, newBalance }: CreditPurc
         {formatCount(dollarsToCredits(newBalance))} credits.
       </Text>
       <Text style={baseStyles.paragraph}>
-        Credits apply automatically to your workflow runs. You can see your balance in Settings →
+        Credits apply automatically to your workflow runs. Your balance is in Settings →
         Subscription.
       </Text>
       <EmailButton href={`${getBaseUrl()}${APP_ENTRY_PATH}`}>Open Sim</EmailButton>

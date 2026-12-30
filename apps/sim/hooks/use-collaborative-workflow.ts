@@ -1109,7 +1109,7 @@ export function useCollaborativeWorkflow() {
       if (block) {
         if (isWorkflowBlockProtected(id, blocks)) {
           logger.error('Cannot rename locked block')
-          toast({ message: 'Cannot rename locked blocks' })
+          toast({ message: "Locked blocks can't be renamed" })
           return { success: false, error: 'Block is locked' }
         }
       }
@@ -2180,7 +2180,7 @@ export function useCollaborativeWorkflow() {
         validEdges.length > MAX_WORKFLOW_EDGES
       ) {
         toast.error("Couldn't paste", {
-          description: `A workflow can hold up to ${formatCount(MAX_WORKFLOW_BLOCKS)} blocks, and one paste up to ${formatCount(MAX_WORKFLOW_EDGES)} connections`,
+          description: `Max ${formatCount(MAX_WORKFLOW_BLOCKS)} blocks per workflow and ${formatCount(MAX_WORKFLOW_EDGES)} connections per paste`,
         })
         return false
       }

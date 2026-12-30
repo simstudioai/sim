@@ -38,7 +38,7 @@ export function emailProblem(
 ): string {
   if (issue.kind === 'duplicate_email')
     return `Shares ${issue.email ?? 'an email'} with another account`
-  return issue.email ? `Email not valid: ${issue.email}` : `No email in ${sourceText}`
+  return issue.email ? `Invalid email: ${issue.email}` : `No email in ${sourceText}`
 }
 
 /** What is wrong with the account in the source, and what the sync did about it. */
@@ -52,14 +52,14 @@ export function describeIssue(
       return {
         problem: `Shares ${issue.email ?? 'an email'}`,
         outcome: issue.chosenName
-          ? `Left out; ${issue.chosenName} uses the email`
-          : 'Left out; the account named by the email uses it',
+          ? `Skipped. ${issue.chosenName} uses this email`
+          : 'Skipped. Another account uses this email',
       }
     case 'kept':
     case 'skipped':
       return {
         problem: emailProblem(issue, DIRECTORY_SOURCE_TEXT[source]),
-        outcome: category === 'kept' ? 'Kept with details from the last sync' : 'Left out',
+        outcome: category === 'kept' ? 'Kept with details from the last sync' : 'Skipped',
       }
     case 'changed':
       switch (issue.kind) {

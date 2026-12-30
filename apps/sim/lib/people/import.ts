@@ -93,13 +93,13 @@ export function matchPeopleColumns(
   if (repeated) {
     return {
       ok: false,
-      message: `The ${repeated[0]} and ${repeated[1]} columns name the same field; keep one`,
+      message: `The ${repeated[0]} and ${repeated[1]} columns map to the same field. Keep one`,
     }
   }
   const login = findColumn(headers, COLUMN_ALIASES.login)
   const email = findColumn(headers, COLUMN_ALIASES.email) ?? login
   if (!email) {
-    return { ok: false, message: 'Add an email column so each row can be matched to a member' }
+    return { ok: false, message: 'Add an email column to match rows to members' }
   }
   const locationHeader = findColumn(headers, COLUMN_ALIASES.location)
   const locationParts = LOCATION_PARTS.flatMap((part) => findColumn(headers, [part]) ?? [])
@@ -361,7 +361,7 @@ export function planPeopleImport({
       row: proposal.row,
       email: proposal.email,
       severity: 'warning',
-      message: 'This reporting path contains a loop, so the manager was left as it was',
+      message: 'Manager unchanged because it would create a reporting loop',
     })
     profile.managerMemberId = proposal.previous.managerMemberId
     if (!profilesEqual(profile, proposal.previous)) return true

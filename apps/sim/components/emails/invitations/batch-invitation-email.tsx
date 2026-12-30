@@ -3,6 +3,7 @@ import { Text } from '@react-email/components'
 import { formatDateTime } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 interface WorkspaceInvitation {
   workspaceId: string
@@ -46,7 +47,7 @@ export function BatchInvitationEmail({
 
   return (
     <EmailLayout
-      preview={`You've been invited to join ${organizationName}${hasWorkspaces ? ` and ${workspaceInvitations.length} workspace(s)` : ''}`}
+      preview={`You've been invited to join ${organizationName}${hasWorkspaces ? ` and ${countLabel(workspaceInvitations.length, 'workspace')}` : ''}`}
       showUnsubscribe={false}
     >
       <Text style={baseStyles.paragraph}>

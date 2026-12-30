@@ -951,7 +951,7 @@ async function fetchNextAvailableSlotData(
 async function fetchNextAvailableSlot(knowledgeBaseId: string, fieldType: string): Promise<string> {
   const data = await fetchNextAvailableSlotData(knowledgeBaseId, fieldType)
   if (!data.nextAvailableSlot) {
-    throw new Error('No available tag slots for this field type')
+    throw new Error('No tag slots left for this field type')
   }
   return data.nextAvailableSlot
 }

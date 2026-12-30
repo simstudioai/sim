@@ -241,7 +241,7 @@ export const setWorkflowTriggerEnabled = defineAuthorizedWorkflowUseCase({
       const latest = await readLive()
       if (latest.length === 0) throw new OrchestrationError('not_found', context.notFoundMessage)
       if (latest.some((record) => !isInRequestedState(record, input.enabled))) {
-        throw new OrchestrationError('conflict', 'Trigger changed during the update; retry')
+        throw new OrchestrationError('conflict', 'Trigger changed during the update. Try again')
       }
       return { trigger: toWorkflowTriggerHealth(latest[0]), record: latest[0], changes: [] }
     }

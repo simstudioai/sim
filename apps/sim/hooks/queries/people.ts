@@ -99,7 +99,7 @@ export function useImportPeople(organizationId: string) {
     mutationFn: () => {
       const body = nextRequest.current
       nextRequest.current = null
-      if (!body) throw new Error('Choose an import source')
+      if (!body) throw new Error('Select import source')
       return requestJson(importPeopleContract, { params: { id: organizationId }, body })
     },
     onSuccess: (result) => {

@@ -785,10 +785,7 @@ export async function prepareInvitationResend(params: {
       current.token !== params.currentToken ||
       current.updatedAt.getTime() !== params.expectedUpdatedAt.getTime()
     )
-      throw new OrchestrationError(
-        'conflict',
-        'The invitation changed before it could be resent. Refresh before resending.'
-      )
+      throw new OrchestrationError('conflict', 'Invitation changed. Refresh and resend')
     await lockInvitationResendPolicy(
       tx,
       current,
@@ -817,11 +814,7 @@ export async function prepareInvitationResend(params: {
         )
       )
       .returning({ id: invitation.id })
-    if (!row)
-      throw new OrchestrationError(
-        'conflict',
-        'The invitation changed before it could be resent. Refresh before resending.'
-      )
+    if (!row) throw new OrchestrationError('conflict', 'Invitation changed. Refresh and resend')
     return {
       invitationId: current.id,
       organizationId: current.organizationId,

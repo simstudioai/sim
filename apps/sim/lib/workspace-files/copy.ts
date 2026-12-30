@@ -152,7 +152,7 @@ function snapshotIdentity(snapshot: FileCopySnapshot) {
 /** Refuses changed bytes, metadata, classification, or recursive membership after external staging. */
 export function requireUnchangedFileCopy(prepared: FileCopySnapshot, current: FileCopySnapshot) {
   if (snapshotIdentity(prepared) !== snapshotIdentity(current)) {
-    throw new OrchestrationError('conflict', 'Source selection changed during copy; retry')
+    throw new OrchestrationError('conflict', 'Selection changed during copy. Try again')
   }
 }
 
