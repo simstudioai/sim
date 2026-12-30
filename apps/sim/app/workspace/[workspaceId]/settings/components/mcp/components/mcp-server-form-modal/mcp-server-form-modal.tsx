@@ -14,8 +14,8 @@ import {
   SecretInput,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { AutofillDecoy } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { McpAuthType, McpTransport } from '@/lib/mcp/types'
 import {
   checkEnvVarTrigger,
@@ -564,7 +564,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again"))
+      setSubmitError(getUserFacingErrorMessage(error, "Couldn't save server. Try again"))
       logger.error('Failed to save MCP server:', error)
     } finally {
       setIsSubmitting(false)
@@ -614,7 +614,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again"))
+      setSubmitError(getUserFacingErrorMessage(error, "Couldn't save server. Try again"))
       logger.error('Failed to save MCP server from JSON:', error)
     } finally {
       setIsSubmitting(false)

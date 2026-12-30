@@ -98,7 +98,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
     onSave: () => void handleSubmit(),
     onDiscard: resetDraft,
     saveDisabled: !canSubmit,
-    saveTooltip: canSubmit ? undefined : 'Name the drain and complete its destination',
+    saveDisabledReason: canSubmit ? undefined : 'Name the drain and complete its destination',
   })
 
   return (

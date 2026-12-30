@@ -804,7 +804,7 @@ function TriggerMappingRow({ controller, mapping }: TriggerMappingRowProps) {
         {resultingPath ? (
           <span className='font-mono text-caption'>{buildWebhookTriggerUrl(resultingPath)}</span>
         ) : (
-          'Gets a new URL on sync. Register it with the calling service afterwards.'
+          'Gets a new URL on sync. Register it with the calling service afterwards'
         )}
       </p>
     </div>

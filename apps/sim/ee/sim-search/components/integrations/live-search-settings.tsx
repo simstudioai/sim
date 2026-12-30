@@ -78,6 +78,7 @@ export function LiveSearchSettings() {
       : []
   })
   const secretSource = secretsData?.source
+  const removingName = LIVE_SEARCH_SOURCE_TYPES.find(([type]) => type === removing)?.[1].name
   const sourcesLoaded = Boolean(policiesData && secretsData)
   /** Any failed read raises the notice; a failed refetch that was not refused keeps the rows. */
   const sourcesError = policies.error ?? secrets.error
@@ -317,10 +318,10 @@ export function LiveSearchSettings() {
         onOpenChange={(open) => {
           if (!open) setRemoving(null)
         }}
-        title={`Remove ${removing ? LIVE_SEARCH_SOURCE_TYPES.find(([type]) => type === removing)?.[1].name : ''} source`}
+        title={removingName ? `Remove ${removingName} source` : 'Remove source'}
         text='Members can no longer search this source'
         confirm={{
-          label: 'Remove source',
+          label: 'Remove',
           variant: 'destructive',
           pendingLabel: 'Removing…',
           onClick: async () => {

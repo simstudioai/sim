@@ -81,7 +81,7 @@ const THEME_OPTIONS = [
   { label: 'Light', value: 'light' },
   { label: 'Dark', value: 'dark' },
   { label: 'System', value: 'system' },
-]
+] as const
 
 const SNAP_OPTIONS = [
   { label: 'Off', value: '0' },
@@ -176,9 +176,9 @@ export function General() {
     )
   }
 
-  const handleThemeChange = (value: string) => {
+  const handleThemeChange = (value: (typeof THEME_OPTIONS)[number]['value']) => {
     updateSetting.mutate(
-      { key: 'theme', value: value as 'system' | 'light' | 'dark' },
+      { key: 'theme', value },
       { onError: (error) => toastError("Couldn't save your theme", error) }
     )
   }

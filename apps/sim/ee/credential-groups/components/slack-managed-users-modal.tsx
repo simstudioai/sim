@@ -5,13 +5,11 @@ import {
   Chip,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { SlackIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
@@ -44,10 +42,8 @@ const AUTHORIZATION_TIMEOUT_MS = 10 * 60 * 1000
 interface SlackManagedUsersModalProps {
   bots: Array<WorkspaceCredential | OrganizationCredential>
   credentialGroupId: string
-  error: Error | null
   initialCredentialId?: string
   initialRequiredScopes?: readonly string[]
-  isLoading: boolean
   onOpenChange: (open: boolean) => void
   open: boolean
   workspaceId?: string
@@ -97,10 +93,8 @@ function isSlackManagedUsersMessage(value: unknown): value is SlackManagedUsersM
 export function SlackManagedUsersModal({
   bots,
   credentialGroupId,
-  error,
   initialCredentialId,
   initialRequiredScopes,
-  isLoading,
   onOpenChange,
   open,
   workspaceId,
@@ -423,7 +417,7 @@ export function SlackManagedUsersModal({
 
   if (sharedAppReady && !appSetupOpen) return null
 
-  const noBots = !organizationSetup && !isLoading && bots.length === 0
+  const noBots = !organizationSetup && bots.length === 0
   const needsApp = noInstalledApp && !sharedAppWithoutBot
   const checkingSetup =
     apps.isPending ||
@@ -447,7 +441,6 @@ export function SlackManagedUsersModal({
       ? 'Update member access'
       : 'Verify and add'
   const primaryDisabled =
-    isLoading ||
     noBots ||
     (!organizationSetup && !selectedBot) ||
     pending ||
@@ -535,7 +528,7 @@ export function SlackManagedUsersModal({
                 </ChipModalField>
               </>
             )
-          ) : isLoading ? null : noBots ? (
+          ) : noBots ? (
             <ChipModalField type='custom' title='Slack app'>
               <Chip onClick={() => setAppSetupOpen(true)}>Set up Slack app</Chip>
             </ChipModalField>
@@ -600,7 +593,6 @@ export function SlackManagedUsersModal({
               ) : null}
             </>
           )}
-          <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => handleOpenChange(false)}

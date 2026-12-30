@@ -304,8 +304,6 @@ export function OrganizationAccountProviders({
           organizationId={organizationId}
           credentialGroupId={group.id}
           bots={[]}
-          isLoading={false}
-          error={null}
           onOpenChange={setSlackOpen}
           initialRequiredScopes={
             group.options.find((option) => option.provider === 'slack')?.requiredScopes

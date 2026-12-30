@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import { Plus } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import { CreateKeyModal, KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -15,8 +13,6 @@ import {
   useDeleteCopilotKey,
   useGenerateCopilotKey,
 } from '@/hooks/queries/copilot-keys'
-
-const logger = createLogger('CopilotSettings')
 
 /**
  * Chat keys: keys for using Sim Chat from outside the app. Lists, creates and revokes them
@@ -69,14 +65,7 @@ export function Copilot() {
             empty='No Chat keys yet'
             keys={keys}
             search={searchTerm}
-            onRevoke={async (key) => {
-              try {
-                await deleteKeyMutation.mutateAsync({ keyId: key.id })
-              } catch (deleteError) {
-                logger.error('Failed to delete copilot API key', { error: deleteError })
-                toastError("Couldn't revoke Chat key", deleteError)
-              }
-            }}
+            onRevoke={(key) => deleteKeyMutation.mutateAsync({ keyId: key.id })}
           />
         )}
       </SettingsPanel>

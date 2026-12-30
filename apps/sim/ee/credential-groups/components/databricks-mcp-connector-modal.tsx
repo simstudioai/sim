@@ -4,16 +4,14 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { DatabricksIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { toastError } from '@/lib/api/client/error-toast'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import {
   useAddOrganizationAccountMcpProvider,
@@ -50,48 +48,26 @@ export function DatabricksMcpConnectorModal({
   const clientId = clientIdInput ?? server?.oauthClientId ?? ''
   const pending = configure.isPending || add.isPending
   const setupError = existingServer ? setup.error : null
-  const error = add.error ?? configure.error ?? setupError
   const fieldsAvailable = !existingServer || Boolean(server && !setupError)
   const canSave = fieldsAvailable && Boolean(name.trim() && url.trim() && clientId.trim())
   const title = adding ? 'Add Databricks' : 'Configure Databricks'
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (pending && !nextOpen) return
-    onOpenChange(nextOpen)
-  }
-
   const handleSubmit = async () => {
-    if (!canSave || pending) return
-    try {
-      const configuration = {
-        organizationId,
-        name: name.trim(),
-        url: url.trim(),
-        oauthClientId: clientId.trim(),
-        ...(clientSecret.trim() ? { oauthClientSecret: clientSecret.trim() } : {}),
-      }
-      if (existingServer) await configure.mutateAsync(configuration)
-      else await add.mutateAsync({ ...configuration, connectorId: 'databricks' })
-      toast.success(adding ? 'Databricks added' : 'Databricks configuration saved')
-      onOpenChange(false)
-    } catch (submitError) {
-      toastError("Couldn't save Databricks", submitError)
+    const configuration = {
+      organizationId,
+      name: name.trim(),
+      url: url.trim(),
+      oauthClientId: clientId.trim(),
+      ...(clientSecret.trim() ? { oauthClientSecret: clientSecret.trim() } : {}),
     }
+    if (existingServer) await configure.mutateAsync(configuration)
+    else await add.mutateAsync({ ...configuration, connectorId: 'databricks' })
+    toast.success(adding ? 'Databricks added' : 'Databricks configuration saved')
   }
 
   return (
-    <ChipModal
-      open={open}
-      onOpenChange={handleOpenChange}
-      dismissDisabled={pending}
-      srTitle={title}
-      size='md'
-    >
-      <ChipModalHeader
-        icon={DatabricksIcon}
-        onClose={() => handleOpenChange(false)}
-        closeDisabled={pending}
-      >
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title} size='md'>
+      <ChipModalHeader icon={DatabricksIcon} onClose={() => onOpenChange(false)}>
         {title}
       </ChipModalHeader>
       <ChipModalBody>
@@ -153,15 +129,18 @@ export function DatabricksMcpConnectorModal({
             />
           </>
         )}
-        <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
+        {setupError && (
+          <QueryLoadError query={setup} fallback="Couldn't load Databricks configuration" />
+        )}
       </ChipModalBody>
       <ChipModalFooter
-        onCancel={() => handleOpenChange(false)}
-        cancelDisabled={pending}
+        onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: pending ? (adding ? 'Adding…' : 'Saving…') : adding ? 'Add' : 'Save',
-          onClick: () => void handleSubmit(),
-          disabled: pending || !canSave,
+          label: adding ? 'Add' : 'Save',
+          pendingLabel: adding ? 'Adding…' : 'Saving…',
+          onClick: handleSubmit,
+          errorFallback: "Couldn't save Databricks. Try again",
+          disabled: !canSave,
         }}
       />
     </ChipModal>

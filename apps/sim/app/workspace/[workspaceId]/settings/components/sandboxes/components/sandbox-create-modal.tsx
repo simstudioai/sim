@@ -11,12 +11,12 @@ import {
   ChipModalHeader,
   EmptyLine,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/managed-cli-select'
@@ -121,7 +121,7 @@ export function SandboxCreateModal({
         setSystemPackageIssues(lineIssues.field === 'systemPackages' ? lineIssues.issues : [])
         return
       }
-      setError(getErrorMessage(caught, "Couldn't create sandbox. Try again"))
+      setError(getUserFacingErrorMessage(caught, "Couldn't create sandbox. Try again"))
     }
   }
 

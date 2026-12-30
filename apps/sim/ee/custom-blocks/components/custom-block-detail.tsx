@@ -277,14 +277,26 @@ export function CustomBlockDetail({
     navigationBlocked: saving,
     onDiscard: handleDiscard,
   })
-  // Outputs are required — there is no "expose the whole result" option.
+  const exposedOutputs = visibleOutputs.map((o) => ({ ...o, name: o.name.trim() }))
+  const reservedOutput = exposedOutputs.find((o) => isReservedOutputName(o.name))
+  /** Outputs are required: there is no "expose the whole result" option. */
+  const outputsInvalidReason =
+    exposedOutputs.length === 0
+      ? 'Pick at least one output to expose'
+      : exposedOutputs.some((o) => !o.name)
+        ? 'Every exposed output needs a name'
+        : new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length
+          ? 'Output names must be unique'
+          : reservedOutput
+            ? `"${reservedOutput.name}" is a reserved output name (success, error, cost)`
+            : null
   const saveDisabled =
     !name.trim() ||
     !workflowId ||
     notDeployed ||
     iconUpload.isUploading ||
     deployed.isLoading ||
-    (deployedLoaded && visibleOutputs.length === 0)
+    outputsInvalidReason !== null
 
   function updateForm(change: (current: CustomBlockFormValues) => CustomBlockFormValues) {
     if (publish.isPending || update.isPending || remove.isPending) return
@@ -348,24 +360,7 @@ export function CustomBlockDetail({
   }
 
   async function handleSave() {
-    const exposedOutputs = visibleOutputs.map((o) => ({ ...o, name: o.name.trim() }))
-    const reserved = exposedOutputs.find((o) => isReservedOutputName(o.name))
-    const invalidReason =
-      exposedOutputs.length === 0
-        ? 'Pick at least one output to expose'
-        : exposedOutputs.some((o) => !o.name)
-          ? 'Every exposed output needs a name'
-          : new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length
-            ? 'Output names must be unique'
-            : reserved
-              ? `"${reserved.name}" is a reserved output name (success, error, cost)`
-              : null
-    if (invalidReason) {
-      toast.error(isCreate ? "Couldn't create block" : "Couldn't save block", {
-        description: invalidReason,
-      })
-      return
-    }
+    if (outputsInvalidReason) return
     const inputPlaceholders = normalizeInputOverrides(visibleInputs)
 
     try {
@@ -424,6 +419,9 @@ export function CustomBlockDetail({
                 onSave: handleSave,
                 onDiscard: handleDiscard,
                 saveDisabled,
+                saveDisabledReason: deployedLoaded
+                  ? (outputsInvalidReason ?? undefined)
+                  : undefined,
                 creating: isCreate,
               })
             : []),

@@ -41,8 +41,6 @@ export function SettingsSectionHeader({ id, label, actions }: SettingsSectionHea
 interface SettingsSectionProps {
   /** Omit on a page's only section, where a title would name nothing the page does not. */
   label?: ReactNode
-  /** Optional node rendered immediately to the right of the label (e.g. a field error). */
-  headerAccessory?: ReactNode
   /** Controls pinned to the far right of the header row (e.g. a Select All chip). */
   actions?: ReactNode
   children: ReactNode
@@ -53,32 +51,14 @@ interface SettingsSectionProps {
  * holds the rows 24px apart; in a dialog or side panel it is flat, the body 8px under a muted
  * header (see `@/components/settings/settings-frame`).
  */
-export function SettingsSection({
-  label,
-  headerAccessory,
-  actions,
-  children,
-}: SettingsSectionProps) {
+export function SettingsSection({ label, actions, children }: SettingsSectionProps) {
   const headingId = useId()
   return (
     <section
       aria-labelledby={label == null ? undefined : headingId}
       className={SETTINGS_SECTION_CLASS}
     >
-      <SettingsSectionHeader
-        id={headingId}
-        label={
-          headerAccessory == null ? (
-            label
-          ) : (
-            <span className='flex items-center gap-2'>
-              {label}
-              {headerAccessory}
-            </span>
-          )
-        }
-        actions={actions}
-      />
+      <SettingsSectionHeader id={headingId} label={label} actions={actions} />
       <div className={SETTINGS_ROWS_BODY_CLASS}>{children}</div>
     </section>
   )

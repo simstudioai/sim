@@ -40,6 +40,7 @@ import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 interface ScimSectionProps {
   organizationId: string
   active: boolean
+  onOpenDomains: () => void
 }
 
 /** {@link formatRelativeTime}, or `never` for a time that hasn't happened. */
@@ -133,15 +134,6 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
     }
   }
 
-  async function handleRevoke(credentialId: string) {
-    try {
-      await revokeCredential.mutateAsync({ organizationId, credentialId })
-      toast.success('Token revoked')
-    } catch (error) {
-      toastError("Couldn't revoke token", error)
-    }
-  }
-
   async function handleReconcile() {
     try {
       const report = await reconcile.mutateAsync(organizationId)
@@ -189,7 +181,9 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           lastUsed: credential.lastUsedAt,
           expiresAt: credential.expiresAt,
         }))}
-        onRevoke={(credential) => handleRevoke(credential.id)}
+        onRevoke={(credential) =>
+          revokeCredential.mutateAsync({ organizationId, credentialId: credential.id })
+        }
         actions={
           <>
             <ChipDropdown
@@ -268,7 +262,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
 /**
  * Manages the SCIM connection in the Provisioning tab of organization sign-in settings.
  */
-export function ScimSection({ organizationId, active }: ScimSectionProps) {
+export function ScimSection({ organizationId, active, onOpenDomains }: ScimSectionProps) {
   const { features } = useDeploymentShape()
   /** The deployment flag also allows activation to wait until older app instances are drained. */
   const available = features.scim
@@ -305,7 +299,14 @@ export function ScimSection({ organizationId, active }: ScimSectionProps) {
   return (
     <div className='flex flex-col gap-6'>
       {errorState}
-      <SettingsSection label='Directory provisioning'>
+      <SettingsSection
+        label='Directory provisioning'
+        actions={
+          !enabled && hasNoVerifiedDomain ? (
+            <Chip onClick={onOpenDomains}>Manage domains</Chip>
+          ) : undefined
+        }
+      >
         <SettingsRow
           label='Enable directory provisioning'
           htmlFor='scim-enabled'

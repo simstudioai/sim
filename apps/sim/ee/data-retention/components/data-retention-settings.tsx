@@ -520,7 +520,7 @@ function PolicyDetail({
           ...(canRemove
             ? [
                 deleteAction(() => setShowRemoveConfirm(true), {
-                  label: 'Remove override',
+                  label: 'Remove',
                   disabled: isSaving,
                 }),
               ]
@@ -736,7 +736,7 @@ function PolicyDetail({
           ' instead',
         ]}
         confirm={{
-          label: 'Remove override',
+          label: 'Remove',
           onClick: onRemove,
           pendingLabel: 'Removing…',
         }}

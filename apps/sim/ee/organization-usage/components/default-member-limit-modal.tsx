@@ -9,7 +9,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { CREDIT_RATE_LABEL } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationDefaultMemberUsageLimit,
@@ -89,7 +89,9 @@ function DefaultMemberLimitContent({
       updateLimit={updateLimit}
       savedLimit={seeded ? data.creditLimit : undefined}
       loadError={
-        isError && !isFetching ? getErrorMessage(error, "Couldn't load the default limit") : null
+        isError && !isFetching
+          ? getUserFacingErrorMessage(error, "Couldn't load the default limit")
+          : null
       }
       onRetry={() => void refetch()}
       onClose={onClose}
@@ -140,7 +142,7 @@ function DefaultMemberLimitForm({
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(getErrorMessage(err, "Couldn't update default limit. Try again")),
+          setError(getUserFacingErrorMessage(err, "Couldn't update default limit. Try again")),
       }
     )
   }

@@ -66,8 +66,6 @@ export function OrganizationSlackAccountSetup() {
           organizationId={organization.id}
           credentialGroupId={group.id}
           bots={[]}
-          isLoading={false}
-          error={null}
           initialCredentialId={slack?.slackBotCredentialId ?? undefined}
           initialRequiredScopes={slack?.requiredScopes}
           onOpenChange={(next) => {

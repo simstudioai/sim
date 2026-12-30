@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import {
   CreateOrganizationApiKeyModal,
@@ -54,11 +53,7 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
                 ...apiKey,
                 tags: apiKey.scopes.map((scope) => ORGANIZATION_API_KEY_SCOPE_LABELS[scope]),
               }))}
-              onRevoke={(apiKey) =>
-                deleteKey
-                  .mutateAsync({ organizationId, keyId: apiKey.id })
-                  .catch((error) => toastError("Couldn't revoke API key", error))
-              }
+              onRevoke={(apiKey) => deleteKey.mutateAsync({ organizationId, keyId: apiKey.id })}
             />
           </>
         )}

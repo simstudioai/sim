@@ -9,10 +9,13 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
 import { CREDIT_RATE_LABEL } from '@/lib/billing/credits/conversion'
 import {
@@ -112,7 +115,8 @@ export function ManageCreditsModal({
       { orgId: organizationId, userId, creditLimit },
       {
         onSuccess: () => onOpenChange(false),
-        onError: (err) => setError(getErrorMessage(err, "Couldn't update credit limit. Try again")),
+        onError: (err) =>
+          setError(getUserFacingErrorMessage(err, "Couldn't update credit limit. Try again")),
       }
     )
   }

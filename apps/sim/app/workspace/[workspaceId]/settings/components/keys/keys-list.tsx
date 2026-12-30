@@ -32,8 +32,11 @@ interface KeysListProps<T extends KeyListItem> {
   actions?: ReactNode
   /** What revoking breaks, when it is more specific than losing access. */
   revokeConsequence?: string
-  /** Revokes the confirmed key. Handle its errors; the confirmation closes when it resolves. */
-  onRevoke: (key: T) => Promise<unknown> | undefined
+  /**
+   * Revokes the confirmed key. Return the mutation's promise: the confirmation closes when it
+   * resolves and stays open with the error when it rejects.
+   */
+  onRevoke: (key: T) => Promise<unknown>
 }
 
 /**

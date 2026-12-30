@@ -9,7 +9,7 @@ export interface SaveDiscardActionsConfig {
   /** Labels the primary action `Create` / `Creating…` instead of `Save` / `Saving…`. */
   creating?: boolean
   /** Explains a `saveDisabled` Save on hover — Save is always visible, so a blocked one should say why. */
-  saveTooltip?: string
+  saveDisabledReason?: string
 }
 
 /**
@@ -27,7 +27,7 @@ export function saveDiscardActions({
   onDiscard,
   saveDisabled = false,
   creating = false,
-  saveTooltip,
+  saveDisabledReason,
 }: SaveDiscardActionsConfig): SettingsAction[] {
   return [
     ...(dirty
@@ -39,7 +39,7 @@ export function saveDiscardActions({
       variant: 'primary',
       onSelect: onSave,
       disabled: saving || saveDisabled || !dirty,
-      disabledReason: saveTooltip,
+      disabledReason: saveDisabledReason,
     },
   ]
 }

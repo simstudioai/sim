@@ -19,7 +19,7 @@ export const SETTING_TOGGLES = [
   {
     key: 'disableJit',
     label: 'Disable just-in-time provisioning',
-    description: 'Prevent SSO from adding new members. Existing members can still sign in.',
+    description: 'Prevent SSO from adding new members. Existing members can still sign in',
   },
 ] as const
 

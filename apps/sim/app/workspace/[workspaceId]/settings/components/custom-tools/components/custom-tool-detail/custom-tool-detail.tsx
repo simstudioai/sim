@@ -3,11 +3,11 @@
 import { useMemo, useState } from 'react'
 import { ChipConfirmModal, FieldError } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   CUSTOM_TOOL_DELETE_CONFIRM_TEXT,
   CustomToolCodeField,
@@ -145,7 +145,7 @@ export function CustomToolDetail({
       }
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      const message = getErrorMessage(error, "Couldn't save tool. Try again")
+      const message = getUserFacingErrorMessage(error, "Couldn't save tool. Try again")
       setSchemaError(
         message.includes('Cannot change function name') ? FUNCTION_NAME_LOCKED : message
       )
@@ -185,24 +185,20 @@ export function CustomToolDetail({
             : []),
         ]}
       >
-        <SettingsSection
-          label='Schema'
-          headerAccessory={
-            schemaError ? (
-              <FieldError className='min-w-0 truncate'>{schemaError}</FieldError>
-            ) : undefined
-          }
-        >
-          <CustomToolSchemaField
-            value={jsonSchema}
-            onChange={(value) => {
-              if (controlsDisabled) return
-              setJsonSchema(value)
-              setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
-            }}
-            error={!!schemaError}
-            disabled={controlsDisabled}
-          />
+        <SettingsSection label='Schema'>
+          <div className='flex flex-col gap-2'>
+            <CustomToolSchemaField
+              value={jsonSchema}
+              onChange={(value) => {
+                if (controlsDisabled) return
+                setJsonSchema(value)
+                setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
+              }}
+              error={!!schemaError}
+              disabled={controlsDisabled}
+            />
+            {schemaError && <FieldError>{schemaError}</FieldError>}
+          </div>
         </SettingsSection>
 
         <SettingsSection label='Code'>

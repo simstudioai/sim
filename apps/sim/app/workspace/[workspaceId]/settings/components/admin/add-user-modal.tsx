@@ -9,8 +9,8 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { isValidEmailSyntax } from '@sim/utils/string'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { type AdminUser, useAddUser } from '@/hooks/queries/admin-users'
 
 const EMAIL_STATUS_OPTIONS = [
@@ -194,7 +194,9 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           required
         />
         <ChipModalError>
-          {addUser.error ? getErrorMessage(addUser.error, "Couldn't add user. Try again") : null}
+          {addUser.error
+            ? getUserFacingErrorMessage(addUser.error, "Couldn't add user. Try again")
+            : null}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { isGeneralApiScope } from '@sim/db/personal-api-key-scopes'
 import { ChipLink, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import {
@@ -16,9 +15,7 @@ import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
-import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -29,8 +26,6 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { useApiKeys, useDeleteApiKey } from '@/hooks/queries/api-keys'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { CreateApiKeyModal } from './components'
-
-const logger = createLogger('ApiKeys')
 
 interface ApiKeysProps {
   /**
@@ -66,7 +61,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const apiKeysQuery = useApiKeys(workspaceId, scope, {
     enabled: !isWorkspaceScope || (!permissionConfigQuery.isLoading && !workspaceKeysDenied),
   })
-  const { isLoading: isLoadingKeys, error: apiKeysError, refetch: refetchApiKeys } = apiKeysQuery
+  const { isLoading: isLoadingKeys, error: apiKeysError } = apiKeysQuery
   const keysFailed = isBlockingQueryError(apiKeysQuery)
   const apiKeysData = keysFailed ? undefined : apiKeysQuery.data
   const deleteApiKeyMutation = useDeleteApiKey()
@@ -104,16 +99,6 @@ export function ApiKeys({ scope }: ApiKeysProps) {
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-
-  const revokeKey = async (key: ApiKey) => {
-    try {
-      await deleteApiKeyMutation.mutateAsync({ workspaceId, keyId: key.id, keyType: scope })
-    } catch (error) {
-      logger.error('Error deleting API key:', { error })
-      toastError("Couldn't revoke API key", error)
-      refetchApiKeys()
-    }
-  }
 
   const actions: SettingsAction[] = canCreate
     ? [
@@ -157,7 +142,9 @@ export function ApiKeys({ scope }: ApiKeysProps) {
               tags: apiKeyTags(key),
               canRevoke: !isWorkspaceScope || canManageWorkspaceKeys,
             }))}
-            onRevoke={revokeKey}
+            onRevoke={(key) =>
+              deleteApiKeyMutation.mutateAsync({ workspaceId, keyId: key.id, keyType: scope })
+            }
           />
         )}
 

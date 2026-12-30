@@ -459,7 +459,7 @@ function GrantForm({
             onSave: () => void handleSave(),
             onDiscard: discard,
             saveDisabled: blocker !== null,
-            saveTooltip: blocker ?? undefined,
+            saveDisabledReason: blocker ?? undefined,
           }),
           ...(grant ? [deleteAction(() => setConfirmDelete(true))] : []),
         ]}

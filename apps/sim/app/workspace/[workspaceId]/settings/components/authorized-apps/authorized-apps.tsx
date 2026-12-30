@@ -14,7 +14,7 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface AuthorizedAppsProps {
   onBack: () => void
@@ -27,7 +27,7 @@ interface AuthorizedAppsProps {
  */
 export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const search = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const search = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
   const apps = useAuthorizedApps(search)
   const revoke = useRevokeAuthorizedApp()
   const [pendingRevokeClientId, setPendingRevokeClientId] = useState<string | null>(null)

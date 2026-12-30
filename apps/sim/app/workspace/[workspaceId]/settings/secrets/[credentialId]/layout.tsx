@@ -9,7 +9,7 @@ interface SecretDetailLayoutProps {
 export default function SecretDetailLayout({ children }: SecretDetailLayoutProps) {
   return (
     <SettingsHeaderProvider>
-      <SettingsHeaderShell>{children}</SettingsHeaderShell>
+      <SettingsHeaderShell meta={{ title: 'Secret' }}>{children}</SettingsHeaderShell>
     </SettingsHeaderProvider>
   )
 }

@@ -1008,7 +1008,7 @@ export function SecretsEditor({
     onSave: handleSave,
     onDiscard: resetToSaved,
     saveDisabled: !isLoaded || hasConflicts || hasInvalidKeys || hasIncompleteRows,
-    saveTooltip: hasConflicts
+    saveDisabledReason: hasConflicts
       ? 'Resolve all conflicts before saving'
       : hasInvalidKeys
         ? 'Fix invalid secret names before saving'

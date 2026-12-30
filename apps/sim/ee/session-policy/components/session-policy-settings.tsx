@@ -146,7 +146,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
       setSavedIdleTimeoutHours(savedIdle)
       toast.success('Session policy updated')
     } catch (error) {
-      toastError("Couldn't update session policy", error)
+      toastError("Couldn't save session policy", error)
     }
   }
 
@@ -228,7 +228,7 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
           dirty: false,
           saving: false,
           saveDisabled: true,
-          saveTooltip: POLICY_NOT_LOADED,
+          saveDisabledReason: POLICY_NOT_LOADED,
           onSave: () => undefined,
           onDiscard: () => undefined,
         })}

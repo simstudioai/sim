@@ -12,7 +12,9 @@ import {
 } from '@sim/emcn'
 import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { isDesktopApp } from '@/lib/desktop'
 import {
   useConnectCustomSlackSearch,
@@ -59,6 +61,7 @@ export function SlackSearchSetupWizard({
   const [signingSecret, setSigningSecret] = useState('')
   const [botToken, setBotToken] = useState('')
   const error = prepare.error ?? oauth.error ?? connect.error
+  const errorMessage = error ? getUserFacingErrorMessage(error, "Couldn't connect Slack") : null
   const busy = oauth.isPending || connect.isPending
   const configuredAppId = appId ?? prepare.data?.existingApp?.appId
 
@@ -128,26 +131,12 @@ export function SlackSearchSetupWizard({
         </ChipModalHeader>
         <ChipModalBody>
           {prepare.error ? (
-            <ChipModalError>{prepare.error.message}</ChipModalError>
+            <QueryLoadError query={prepare} fallback="Couldn't load Slack setup" />
           ) : (
             <LoadingStatus>Loading Slack setup…</LoadingStatus>
           )}
         </ChipModalBody>
-        <ChipModalFooter
-          onCancel={close}
-          defaultAction='dismiss'
-          secondaryActions={
-            prepare.error
-              ? [
-                  {
-                    label: 'Try again',
-                    onClick: () => void prepare.refetch(),
-                    disabled: prepare.isFetching,
-                  },
-                ]
-              : undefined
-          }
-        />
+        <ChipModalFooter onCancel={close} defaultAction='dismiss' />
       </ChipModal>
     )
 
@@ -167,9 +156,9 @@ export function SlackSearchSetupWizard({
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalError>
-            {error?.message ??
+            {errorMessage ??
               (!prepare.data.sharedAppId
-                ? 'Sim Search installation is unavailable. Try again.'
+                ? 'Sim Search installation is unavailable. Try again'
                 : null)}
           </ChipModalError>
         </ChipModalBody>
@@ -227,8 +216,8 @@ export function SlackSearchSetupWizard({
             />
             <p className='text-sm text-[var(--text-muted)]'>
               {configuredAppId
-                ? 'In your Slack app, open App Manifest, replace the JSON, and save changes.'
-                : 'In Slack, select your workspace, review the configuration, and click Create.'}
+                ? 'In your Slack app, open App Manifest, replace the JSON, and save changes'
+                : 'In Slack, select your workspace, review the configuration, and click Create'}
             </p>
             {configuredAppId && (
               <ChipLink
@@ -293,7 +282,7 @@ export function SlackSearchSetupWizard({
             />
           </>
         )}
-        <ChipModalError>{error?.message}</ChipModalError>
+        <ChipModalError>{errorMessage}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={close}

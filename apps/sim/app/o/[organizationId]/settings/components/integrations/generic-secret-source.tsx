@@ -132,7 +132,7 @@ export function GenericSecretSourceRow({ organizationId, source }: GenericSecret
         title='Remove Generic secrets source'
         text='This deletes its organization and member secrets'
         confirm={{
-          label: 'Remove source',
+          label: 'Remove',
           pendingLabel: 'Removing…',
           variant: 'destructive',
           onClick: () => remove.mutateAsync(source.id),

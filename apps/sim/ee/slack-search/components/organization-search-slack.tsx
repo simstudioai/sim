@@ -96,7 +96,7 @@ export function OrganizationSearchSlack() {
                 : ['delivery_failed', 'assistant_or_delivery_failed'].includes(
                       installation.lastOutcome ?? ''
                     )
-                  ? 'The last reply failed. Check the Slack connection.'
+                  ? 'The last reply failed. Check the Slack connection'
                   : installation.lastOutcome === 'missing_history_permission'
                     ? "Reconnect to update the app's permissions and answer channel mentions"
                     : null

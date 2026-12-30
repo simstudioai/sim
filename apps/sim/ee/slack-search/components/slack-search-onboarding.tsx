@@ -2,6 +2,7 @@
 
 import { AuthButton, AuthLinkButton } from '@sim/auth-ui'
 import { redirect } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { useSlackSearchOnboarding } from '@/ee/slack-search/hooks/slack-search-onboarding'
 import {
@@ -41,7 +42,9 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
     return (
       <div className='au:flex au:flex-col au:gap-4'>
         <h1 className='au:text-2xl'>{"Couldn't open this question"}</h1>
-        <p className='au:text-[var(--auth-error)] au:text-body'>{status.error.message}</p>
+        <p className='au:text-[var(--auth-error)] au:text-body'>
+          {getUserFacingErrorMessage(status.error, "Couldn't check your connection. Try again.")}
+        </p>
         {refresh}
       </div>
     )
@@ -75,7 +78,9 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
           {refresh}
         </div>
         {switchAccount.isError && (
-          <p className='au:text-[var(--auth-error)] au:text-body'>{switchAccount.error.message}</p>
+          <p className='au:text-[var(--auth-error)] au:text-body'>
+            {getUserFacingErrorMessage(switchAccount.error, "Couldn't sign out. Try again.")}
+          </p>
         )}
       </div>
     )

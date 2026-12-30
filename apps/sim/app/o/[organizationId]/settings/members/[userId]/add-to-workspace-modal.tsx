@@ -10,7 +10,7 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { PermissionType } from '@/lib/workspaces/permissions/utils'
 import { WORKSPACE_ROLE_OPTIONS } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSendWorkspaceInvitations } from '@/hooks/queries/invitations'
@@ -49,7 +49,7 @@ export function AddToWorkspaceModal({
           if (result.requested.length > 0) toast.success('Request sent to an admin for approval')
           onClose()
         },
-        onError: (err) => setError(getErrorMessage(err, "Couldn't add to workspace")),
+        onError: (err) => setError(getUserFacingErrorMessage(err, "Couldn't add to workspace")),
       }
     )
   }

@@ -4,7 +4,6 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { ActivityRow, Badge, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
 import { Eye, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { McpIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
@@ -20,7 +19,7 @@ import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getWorkflowStateContract } from '@/lib/api/contracts/workflows'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -635,7 +634,9 @@ export function MCP() {
                     refreshServerMutation.variables?.serverId === server.id
                   }
                   discoveryError={
-                    serverToolsState?.error ? getErrorMessage(serverToolsState.error) : null
+                    serverToolsState?.error
+                      ? getUserFacingErrorMessage(serverToolsState.error, "Couldn't load tools")
+                      : null
                   }
                   onViewDetails={() => handleViewDetails(server.id)}
                 />

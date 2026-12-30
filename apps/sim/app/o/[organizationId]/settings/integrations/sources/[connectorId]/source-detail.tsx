@@ -310,7 +310,7 @@ function SourceSettingsForm({
         dirty: form.dirty,
         saving: form.saving,
         saveDisabled: !form.canSave,
-        saveTooltip: form.saveBlockedReason,
+        saveDisabledReason: form.saveBlockedReason,
         onSave: form.save,
         onDiscard,
       })}

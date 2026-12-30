@@ -10,7 +10,7 @@ import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settin
 export default function CreditUsageLayout({ children }: { children: React.ReactNode }) {
   return (
     <SettingsHeaderProvider>
-      <SettingsHeaderShell>{children}</SettingsHeaderShell>
+      <SettingsHeaderShell meta={{ title: 'Credit usage' }}>{children}</SettingsHeaderShell>
     </SettingsHeaderProvider>
   )
 }

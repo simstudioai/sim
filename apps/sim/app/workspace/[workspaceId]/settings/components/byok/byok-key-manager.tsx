@@ -22,6 +22,7 @@ import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { AutofillDecoy } from '@/components/ui'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { BYOKProviderId } from '@/lib/api/contracts/byok-keys'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
 
 const logger = createLogger('BYOKKeyManager')
@@ -248,9 +249,7 @@ export function BYOKKeyManager({
     return (
       <>
         {provider.badge}
-        <span className='whitespace-nowrap'>
-          {keyCount} {keyCount === 1 ? 'key' : 'keys'}
-        </span>
+        <span className='whitespace-nowrap'>{countLabel(keyCount, 'key')}</span>
       </>
     )
   }

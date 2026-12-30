@@ -10,7 +10,6 @@ import {
   ChipInput,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -23,7 +22,6 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import { Check, Plus, Server } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -40,7 +38,7 @@ import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -70,8 +68,6 @@ import {
   type WorkflowMcpTool,
 } from '@/hooks/queries/workflow-mcp-servers'
 
-const logger = createLogger('WorkflowMcpServers')
-
 /** A server name as an MCP client config key: lowercase, hyphens for spaces, nothing else. */
 function mcpServerSlug(name: string): string {
   return name
@@ -87,7 +83,6 @@ const SERVER_TABS = [
 
 interface ServerDetailViewProps {
   canManage: boolean
-  canChangeVisibility: boolean
   workspaceId: string
   serverId: string
   onBack: () => void
@@ -109,7 +104,6 @@ const MCP_CLIENT_OPTIONS: { value: McpClientType; label: string }[] = [
 
 function ServerDetailView({
   canManage,
-  canChangeVisibility,
   workspaceId,
   serverId,
   onBack,
@@ -194,60 +188,40 @@ function ServerDetailView({
 
   const handleAddWorkflow = async () => {
     if (!selectedWorkflowId) return
-    try {
-      await addToolMutation.mutateAsync({
-        workspaceId,
-        serverId,
-        workflowId: selectedWorkflowId,
-      })
-      setShowAddWorkflow(false)
-      setSelectedWorkflowId(null)
-      setActiveServerTab('workflows')
-    } catch (err) {
-      logger.error('Failed to add workflow:', err)
-    }
+    await addToolMutation.mutateAsync({
+      workspaceId,
+      serverId,
+      workflowId: selectedWorkflowId,
+    })
+    void setActiveServerTab('workflows')
   }
 
   const handleSaveToolEdit = async () => {
     if (!toolToView) return
-    try {
-      const currentSchema = toolToView.parameterSchema as Record<string, unknown>
-      const currentProperties = (currentSchema?.properties || {}) as Record<
-        string,
-        { type?: string; description?: string }
-      >
-      const updatedProperties: Record<string, { type?: string; description?: string }> = {}
+    const currentSchema = toolToView.parameterSchema as Record<string, unknown>
+    const currentProperties = (currentSchema?.properties || {}) as Record<
+      string,
+      { type?: string; description?: string }
+    >
+    const updatedProperties: Record<string, { type?: string; description?: string }> = {}
 
-      for (const [name, prop] of Object.entries(currentProperties)) {
-        updatedProperties[name] = {
-          ...prop,
-          description: editingParameterDescriptions[name]?.trim() || undefined,
-        }
+    for (const [name, prop] of Object.entries(currentProperties)) {
+      updatedProperties[name] = {
+        ...prop,
+        description: editingParameterDescriptions[name]?.trim() || undefined,
       }
-
-      const updatedSchema = {
-        ...currentSchema,
-        properties: updatedProperties,
-      }
-
-      await updateToolMutation.mutateAsync({
-        workspaceId,
-        serverId,
-        toolId: toolToView.id,
-        toolDescription: editingDescription.trim(),
-        parameterSchema: updatedSchema,
-      })
-      setToolToView(null)
-      setEditingDescription('')
-      setEditingParameterDescriptions({})
-    } catch (err) {
-      logger.error('Failed to update tool:', err)
-      toastError("Couldn't save workflow", err)
     }
+
+    await updateToolMutation.mutateAsync({
+      workspaceId,
+      serverId,
+      toolId: toolToView.id,
+      toolDescription: editingDescription.trim(),
+      parameterSchema: { ...currentSchema, properties: updatedProperties },
+    })
   }
 
   const isSaveToolDisabled = (() => {
-    if (updateToolMutation.isPending) return true
     if (!toolToView) return true
 
     const descriptionChanged = editingDescription.trim() !== (toolToView.toolDescription || '')
@@ -357,22 +331,14 @@ function ServerDetailView({
     }
   }, [data?.server])
 
-  const handleSaveServerEdit = async () => {
-    if (!editServerName.trim()) return
-    try {
-      await updateServerMutation.mutateAsync({
-        workspaceId,
-        serverId,
-        name: editServerName.trim(),
-        description: editServerDescription.trim() || undefined,
-        isPublic: editServerIsPublic,
-      })
-      setShowEditServer(false)
-    } catch (err) {
-      logger.error('Failed to update server:', err)
-      toastError("Couldn't save server", err)
-    }
-  }
+  const saveServerEdit = () =>
+    updateServerMutation.mutateAsync({
+      workspaceId,
+      serverId,
+      name: editServerName.trim(),
+      description: editServerDescription.trim() || undefined,
+      isPublic: editServerIsPublic,
+    })
 
   const getCursorInstallUrl = (isPublic: boolean, serverName: string): string => {
     const safeName = mcpServerSlug(serverName)
@@ -604,7 +570,7 @@ function ServerDetailView({
                               3000
                             )
                           } catch (err) {
-                            logger.error('Failed to add server to workspace:', err)
+                            toastError("Couldn't add server", err)
                           }
                         }}
                       >
@@ -615,14 +581,6 @@ function ServerDetailView({
                             : 'Add to workspace'}
                       </Chip>
                     </SettingsRow>
-                    {addToWorkspaceMutation.isError && (
-                      <p className='text-caption text-[var(--text-error)]'>
-                        {getUserFacingErrorMessage(
-                          addToWorkspaceMutation.error,
-                          "Couldn't add server. Try again"
-                        )}
-                      </p>
-                    )}
                   </div>
                 )}
               </ConnectClientSection>
@@ -708,8 +666,10 @@ function ServerDetailView({
           <ChipModalFooter
             onCancel={() => setToolToView(null)}
             primaryAction={{
-              label: updateToolMutation.isPending ? 'Saving…' : 'Save',
-              onClick: () => void handleSaveToolEdit(),
+              label: 'Save',
+              pendingLabel: 'Saving…',
+              onClick: handleSaveToolEdit,
+              errorFallback: "Couldn't save workflow. Try again",
               disabled: isSaveToolDisabled,
             }}
           />
@@ -748,14 +708,6 @@ function ServerDetailView({
                 align='start'
               />
             </ChipModalField>
-            <ChipModalError>
-              {addToolMutation.isError
-                ? getUserFacingErrorMessage(
-                    addToolMutation.error,
-                    "Couldn't add workflow. Try again"
-                  )
-                : null}
-            </ChipModalError>
           </ChipModalBody>
           <ChipModalFooter
             onCancel={() => {
@@ -763,9 +715,11 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
             primaryAction={{
-              label: addToolMutation.isPending ? 'Adding…' : 'Add workflow',
-              onClick: () => void handleAddWorkflow(),
-              disabled: !selectedWorkflowId || addToolMutation.isPending,
+              label: 'Add workflow',
+              pendingLabel: 'Adding…',
+              onClick: handleAddWorkflow,
+              errorFallback: "Couldn't add workflow. Try again",
+              disabled: !selectedWorkflowId,
             }}
           />
         </ChipModal>
@@ -806,7 +760,6 @@ function ServerDetailView({
                   {...aria}
                   value={editServerIsPublic ? 'public' : 'private'}
                   onChange={(value) => setEditServerIsPublic(value === 'public')}
-                  disabled={!canChangeVisibility}
                   options={[
                     { value: 'private', label: 'Private' },
                     { value: 'public', label: 'Public' },
@@ -818,11 +771,12 @@ function ServerDetailView({
           <ChipModalFooter
             onCancel={() => setShowEditServer(false)}
             primaryAction={{
-              label: updateServerMutation.isPending ? 'Saving…' : 'Save',
-              onClick: () => void handleSaveServerEdit(),
+              label: 'Save',
+              pendingLabel: 'Saving…',
+              onClick: saveServerEdit,
+              errorFallback: "Couldn't save server. Try again",
               disabled:
                 !editServerName.trim() ||
-                updateServerMutation.isPending ||
                 (editServerName === server.name &&
                   editServerDescription === (server.description || '') &&
                   editServerIsPublic === server.isPublic),
@@ -937,7 +891,6 @@ export function WorkflowMcpServers() {
       <>
         <ServerDetailView
           canManage={canAdmin}
-          canChangeVisibility={workspacePermissions.hasAdminRole}
           workspaceId={workspaceId}
           serverId={selectedServerId}
           onBack={() => {
@@ -1002,7 +955,6 @@ export function WorkflowMcpServers() {
           onOpenChange={setShowAddModal}
           workspaceId={workspaceId}
           workflowOptions={workflowOptions}
-          canChangeVisibility={workspacePermissions.hasAdminRole}
         />
       )}
     </>

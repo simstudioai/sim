@@ -52,7 +52,7 @@ export function WorkspaceGeneral() {
         onOpenChange={setIsLeaveOpen}
         title={`Leave ${exitName}`}
         text='You lose access to its workflows and data'
-        confirm={{ label: 'Leave workspace', onClick: leaveWorkspace, pendingLabel: 'Leaving…' }}
+        confirm={{ label: 'Leave', onClick: leaveWorkspace, pendingLabel: 'Leaving…' }}
       />
 
       <ChipConfirmModal

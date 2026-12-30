@@ -10,7 +10,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { CREDIT_RATE_LABEL, formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationWorkspaceBudget,
@@ -110,7 +110,7 @@ function WorkspaceBudgetContent({
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         !seeded && isError && !isFetching
-          ? getErrorMessage(error, "Couldn't load the budget")
+          ? getUserFacingErrorMessage(error, "Couldn't load the budget")
           : null
       }
       onRetry={() => void refetch()}
@@ -160,7 +160,7 @@ function WorkspaceBudgetForm({
     ? null
     : 'Enter a whole number of credits, or leave blank for no budget'
   const saveError = updateBudget.error
-    ? getErrorMessage(updateBudget.error, "Couldn't update the budget. Try again")
+    ? getUserFacingErrorMessage(updateBudget.error, "Couldn't update the budget. Try again")
     : null
 
   const save = (creditLimit: number | null) =>

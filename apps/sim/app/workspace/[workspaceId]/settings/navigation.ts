@@ -25,11 +25,9 @@ export const sectionConfig: { key: NavigationSection; title: string }[] = [
 export const allNavigationItems: NavigationItem[] = buildUnifiedSettingsCatalog()
 
 /**
- * Catalog entries indexed by id. Every routed navigation resolves a section, so the
- * lookup runs on each settings request rather than only on the ones that render a list.
- * Built first-wins to match the `find` it replaces.
+ * Catalog entries indexed by id, first-wins; every settings request resolves a section through
+ * it. Keyed by `string` so a raw route segment looks up without a cast.
  */
-/** Keyed by `string` so a raw route segment looks up without a cast; only section ids go in. */
 const navigationItemsById = new Map<string, NavigationItem>()
 for (const item of allNavigationItems) {
   if (!navigationItemsById.has(item.id)) navigationItemsById.set(item.id, item)
@@ -71,9 +69,8 @@ export function resolveSettingsSection(section: string): ResolvedSettingsSection
 }
 
 /**
- * Title for a settings section, the single source of truth used by
- * `SettingsPanel` to render the page header. Falls back to `null` for sections
- * that are gated off (callers render no title in that case).
+ * Title for a settings section, the single source of truth used by `SettingsPanel` to render the
+ * page header, or `null` for an id the catalog does not hold (callers render no title then).
  */
 export function getSettingsSectionMeta(section: SettingsSection): { label: string } | null {
   const item = navigationItemsById.get(section)

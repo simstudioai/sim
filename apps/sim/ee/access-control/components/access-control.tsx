@@ -257,7 +257,9 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
                 if (isDefault) setNewGroupWorkspaces([])
               }}
             >
-              <span className='text-sm'>Make this the organization default group</span>
+              <span className='text-sm text-[var(--text-primary)]'>
+                Make this the organization default group
+              </span>
             </CheckboxRow>
           </ChipModalField>
           <ChipModalField

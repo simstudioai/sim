@@ -748,7 +748,6 @@ export function DeployModal({
         open={isCreateMcpServerOpen}
         onOpenChange={setIsCreateMcpServerOpen}
         workspaceId={workflowWorkspaceId || ''}
-        canChangeVisibility
       />
 
       <CreateApiKeyModal

@@ -101,6 +101,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       actions={[
         {
+          id: 'export',
           label: exporting ? 'Exporting…' : 'Export',
           icon: Download,
           onSelect: () => void handleExport(),

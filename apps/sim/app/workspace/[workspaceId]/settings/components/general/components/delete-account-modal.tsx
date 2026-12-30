@@ -145,14 +145,14 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           {toDelete.length > 0 && (
             <p className='text-sm text-[var(--text-primary)]'>
               {toDelete.length === 1 ? 'The workspace ' : 'The workspaces '}
-              <span className='text-[var(--text-primary)]'>{names(toDelete)}</span> and everything
-              in {toDelete.length === 1 ? 'it' : 'them'} are deleted
+              <span className='font-medium'>{names(toDelete)}</span> and everything in{' '}
+              {toDelete.length === 1 ? 'it' : 'them'} are deleted
             </p>
           )}
           {toTransfer.length > 0 && (
             <p className='text-sm text-[var(--text-primary)]'>
-              Billing for <span className='text-[var(--text-primary)]'>{names(toTransfer)}</span>{' '}
-              moves to another admin. Nothing in {toTransfer.length === 1 ? 'it' : 'them'} changes
+              Billing for <span className='font-medium'>{names(toTransfer)}</span> moves to another
+              admin. Nothing in {toTransfer.length === 1 ? 'it' : 'them'} changes
             </p>
           )}
         </div>

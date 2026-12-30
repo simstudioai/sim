@@ -4,6 +4,7 @@ import type {
   SandboxDependencyIssue,
   SandboxValidationError,
 } from '@/lib/api/contracts/sandboxes'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   SANDBOX_CLI_TOOL_CATEGORIES,
   SANDBOX_CLI_TOOL_IDS,
@@ -28,14 +29,14 @@ export const SANDBOX_DELETE_CONFIRM_TEXT = [
 export function sandboxContentsSummary(
   sandbox: Pick<Sandbox, 'dependencies' | 'systemPackages' | 'cliTools'>
 ) {
-  const parts: Array<[number, string, string]> = [
+  const parts: Array<[number, string, string?]> = [
     [sandbox.dependencies.length, 'dependency', 'dependencies'],
-    [sandbox.systemPackages.length, 'system package', 'system packages'],
-    [sandbox.cliTools.length, 'managed CLI', 'managed CLIs'],
+    [sandbox.systemPackages.length, 'system package'],
+    [sandbox.cliTools.length, 'managed CLI'],
   ]
   return parts
     .filter(([count]) => count > 0)
-    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`)
+    .map(([count, one, many]) => countLabel(count, one, many))
     .join(' · ')
 }
 

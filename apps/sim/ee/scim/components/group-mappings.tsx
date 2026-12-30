@@ -170,13 +170,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
                   <SettingsRowActions
                     subject={`${describeMapping(mapping)} mapping`}
                     actions={[
-                      deleteAction(() => setPendingRemoveId(mapping.id), {
-                        label: 'Remove',
-                        disabled: deleteMapping.isPending,
-                        disabledReason: deleteMapping.isPending
-                          ? 'Wait for the current change to finish'
-                          : undefined,
-                      }),
+                      deleteAction(() => setPendingRemoveId(mapping.id), { label: 'Remove' }),
                     ]}
                   />
                 }

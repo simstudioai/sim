@@ -25,7 +25,6 @@ interface CreateWorkflowMcpServerModalProps {
   onOpenChange: (open: boolean) => void
   workspaceId: string
   workflowOptions?: ComboboxOption[]
-  canChangeVisibility: boolean
 }
 
 export function CreateWorkflowMcpServerModal({
@@ -33,7 +32,6 @@ export function CreateWorkflowMcpServerModal({
   onOpenChange,
   workspaceId,
   workflowOptions,
-  canChangeVisibility,
 }: CreateWorkflowMcpServerModalProps) {
   const createServerMutation = useCreateWorkflowMcpServer()
 
@@ -106,7 +104,6 @@ export function CreateWorkflowMcpServerModal({
               {...aria}
               value={formData.isPublic ? 'public' : 'private'}
               onChange={(value) => setFormData({ ...formData, isPublic: value === 'public' })}
-              disabled={!canChangeVisibility}
               options={[
                 { value: 'private', label: 'Private' },
                 { value: 'public', label: 'Public' },

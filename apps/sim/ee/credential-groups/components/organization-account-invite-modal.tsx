@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { InviteDialog } from '@/app/workspace/[workspaceId]/components/invite-modal/invite-dialog'
 import { useInviteOrganizationAccountPeople } from '@/hooks/queries/organization-accounts'
 
@@ -69,7 +69,9 @@ export function OrganizationAccountInviteModal({
       onEmailsChange={handleEmailsChange}
       error={
         deliveryError ??
-        (invite.error ? getErrorMessage(invite.error, "Couldn't send requests. Try again") : null)
+        (invite.error
+          ? getUserFacingErrorMessage(invite.error, "Couldn't send requests. Try again")
+          : null)
       }
       pending={invite.isPending}
       canSubmit={canSubmit}
