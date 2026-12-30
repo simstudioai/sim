@@ -218,7 +218,7 @@ function getInviteError(code: string): InviteError {
     'search-only-member': {
       code: 'search-only-member',
       message:
-        "You have Search-only access in this organization, so you can't join its workspaces. Ask an organization admin for Platform access, then accept again.",
+        "You have Search-only access here, so you can't join its workspaces. Ask an admin for Platform access, then accept again.",
       canRetry: true,
       canOpenApp: true,
     },

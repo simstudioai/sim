@@ -136,8 +136,8 @@ const KNOWLEDGE_BASE_ICON = <Database className='size-3.5' />
 
 const CONNECTOR_FILTER_OPTIONS: ChipDropdownOption[] = [
   { value: 'all', label: 'All' },
-  { value: 'connected', label: 'With connectors' },
-  { value: 'unconnected', label: 'Without connectors' },
+  { value: 'connected', label: 'With sources' },
+  { value: 'unconnected', label: 'Without sources' },
 ]
 
 const CONTENT_FILTER_OPTIONS: ChipDropdownOption[] = [
@@ -1314,7 +1314,7 @@ function KnowledgeContent() {
         { id: 'name', label: 'Name' },
         { id: 'documents', label: 'Documents' },
         { id: 'tokens', label: 'Tokens' },
-        { id: 'connectors', label: 'Connectors' },
+        { id: 'connectors', label: 'Sources' },
         { id: 'created', label: 'Created' },
         { id: 'owner', label: 'Owner' },
         { id: 'updated', label: 'Last updated' },
@@ -1342,9 +1342,9 @@ function KnowledgeContent() {
   const filterContent = useMemo(
     () => (
       <ResourceFilterPanel>
-        <ResourceFilterSection label='Connectors'>
+        <ResourceFilterSection label='Sources'>
           <ChipDropdown
-            aria-label='Connectors'
+            aria-label='Sources'
             options={CONNECTOR_FILTER_OPTIONS}
             value={connectorFilter[0] ?? 'all'}
             onChange={(value) => setConnectorFilter(value === 'all' ? [] : [value])}
@@ -1434,8 +1434,8 @@ function KnowledgeContent() {
     if (connectorFilter.length > 0) {
       const label =
         connectorFilter.length === 1
-          ? `Connectors: ${connectorFilter[0] === 'connected' ? 'With connectors' : 'Without connectors'}`
-          : `Connectors: ${connectorFilter.length} selected`
+          ? `Sources: ${connectorFilter[0] === 'connected' ? 'With sources' : 'Without sources'}`
+          : `Sources: ${connectorFilter.length} selected`
       tags.push({ label, onRemove: () => setConnectorFilter([]) })
     }
     if (contentFilter.length > 0) {

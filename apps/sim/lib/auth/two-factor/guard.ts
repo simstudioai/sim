@@ -621,7 +621,7 @@ export function twoFactorGuardPlugin() {
               if (!hasPassword && age > PASSWORDLESS_ENROLLMENT_MAX_SESSION_AGE_MS) {
                 throw new APIError('FORBIDDEN', {
                   code: 'SESSION_NOT_FRESH',
-                  message: 'For your security, sign out and sign back in, then try again.',
+                  message: 'Sign out and back in, then try again.',
                 })
               }
               return

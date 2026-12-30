@@ -29,7 +29,7 @@ export function CreditUsageSection({
   return (
     <SettingsSection label='Credit usage'>
       {summary.isError && <QueryLoadError query={summary} fallback="Couldn't load credit usage" />}
-      <SettingsRow label='Last 30 days'>
+      <SettingsRow label='Past 30 days'>
         {totalCredits !== undefined && (
           <span className='text-sm text-[var(--text-primary)]'>
             {formatCreditsLabel(totalCredits)}
