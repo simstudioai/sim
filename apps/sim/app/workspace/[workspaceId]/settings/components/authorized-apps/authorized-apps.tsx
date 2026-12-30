@@ -96,7 +96,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
           if (!open) setPendingRevokeClientId(null)
         }}
         title={`Revoke ${pendingRevoke?.name ?? 'app'}`}
-        text='It is signed out everywhere. You have to authorize it again to reconnect'
+        text="It's signed out everywhere and must be authorized again to reconnect"
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,

@@ -149,7 +149,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
         open={isConfirming}
         onOpenChange={setIsConfirming}
         title={`Remind ${countPeople(toRemind)}`}
-        text='Everyone who has not imported yet gets an email with a link. Anyone reminded in the last 3 days is left out'
+        text="Everyone who hasn't imported gets an email with a link, except anyone reminded in the last 3 days"
         confirm={{
           label: 'Send reminders',
           pendingLabel: 'Sending…',

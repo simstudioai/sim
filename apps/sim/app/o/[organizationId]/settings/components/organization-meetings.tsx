@@ -58,7 +58,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
         <SettingsRow
           label='Share transcripts'
           htmlFor='meeting-transcript-sharing'
-          description='Include the transcript when someone shares a meeting'
+          description='Include transcripts in shared meetings'
         >
           <Switch
             id='meeting-transcript-sharing'
@@ -71,7 +71,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
       <SettingsSection label='Recording'>
         <SettingsRow
           label='Recording notice'
-          description='Let others in the call know before recording'
+          description='Tell participants before recording starts'
         >
           <div className='w-60'>
             <ChipDropdown
@@ -91,7 +91,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
         <SettingsRow
           label='Re-transcribe'
           htmlFor='meeting-transcript-refinement'
-          description='Transcribe again after the meeting ends for accuracy'
+          description='Transcribe again after the meeting for better accuracy'
         >
           <Switch
             id='meeting-transcript-refinement'

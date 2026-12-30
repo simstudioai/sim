@@ -32,7 +32,7 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
         <SettingsRow
           label='Email this list'
           htmlFor='inactive-workspace-report'
-          description='Send it to owners and admins every month'
+          description='Sent monthly to owners and admins'
         >
           <Switch
             id='inactive-workspace-report'

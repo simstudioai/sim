@@ -273,7 +273,7 @@ export function OrganizationAccountPeople({
             if (!open) setRevokingPerson(null)
           }}
           title={`Revoke ${revokingPerson.email}`}
-          text='This removes all accounts contributed by this person from organization workflows and Search. It does not remove their organization membership'
+          text='Their accounts are removed from organization workflows and Search. They stay in the organization'
           defaultAction='none'
           confirm={{
             label: 'Revoke',

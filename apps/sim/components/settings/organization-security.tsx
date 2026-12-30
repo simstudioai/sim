@@ -61,7 +61,7 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
       : 'Requires an Enterprise plan'
   }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
-    return 'Set up two-factor authentication on your own account in Preferences first'
+    return 'Set up two-factor authentication in Preferences first'
   }
   const missing = policy.membersWithoutTwoFactor
   if (missing === null) {

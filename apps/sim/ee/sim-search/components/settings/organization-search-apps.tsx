@@ -123,7 +123,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
         }}
         defaultAction='none'
         title={`Revoke ${pending?.label ?? 'app'}`}
-        text='It is signed out for every member who connected it, everywhere in Sim, not only Sim Search. Members can reconnect it unless OAuth App Access in the default permission group blocks it and none of their grants allows it'
+        text="It's signed out for every member, across all of Sim. Members can reconnect unless OAuth App Access in the default permission group blocks it and no grant allows it"
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,

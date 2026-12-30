@@ -26,10 +26,10 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      srTitle='What happened to each link'
+      srTitle='Link results'
       size='lg'
     >
-      <ChipModalHeader onClose={onClose}>What happened to each link</ChipModalHeader>
+      <ChipModalHeader onClose={onClose}>Link results</ChipModalHeader>
       <ChipModalBody>
         <div className='flex flex-col gap-3 px-2'>
           {results.data ? (
@@ -50,8 +50,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
             />
           ) : results.data === null ? (
             <p className='py-4 text-sm text-pretty text-[var(--text-primary)]'>
-              Another admin started adding links since. Close this, and look at the results when
-              that finishes
+              Another admin started adding links. Check the results when that finishes
             </p>
           ) : results.isError ? (
             <QueryLoadError query={results} fallback="Couldn't load links" />

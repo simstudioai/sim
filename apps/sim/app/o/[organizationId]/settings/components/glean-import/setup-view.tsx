@@ -142,7 +142,7 @@ function LoadedSetup({
               }}
             />
           </SettingsRow>
-          <SettingsRow label='How often'>
+          <SettingsRow label='Schedule'>
             <div className='w-45'>
               <ChipDropdown
                 align='start'
@@ -158,7 +158,7 @@ function LoadedSetup({
                 value={interval}
                 disabled={update.isPending}
                 onChange={(value) => save({ syncIntervalMinutes: Number(value) })}
-                aria-label='How often to import'
+                aria-label='Import schedule'
               />
             </div>
           </SettingsRow>
@@ -166,7 +166,7 @@ function LoadedSetup({
         {enabled && !personalWorkspacesEnabled && (
           <Banner
             role='status'
-            text='Personal workspaces are turned off for your organization, so documents, project files, agents, chats and projects only come over for members who already have one. Contact support to turn them on. Everything else comes over for everyone'
+            text='Personal workspaces are turned off for your organization, so documents, project files, agents, chats and projects are only imported for members who already have one. Contact support to turn them on'
           />
         )}
         {/* Otherwise the notice above already says that the page did not load. */}
@@ -185,7 +185,7 @@ function LoadedSetup({
         open={dialog === 'remove'}
         onOpenChange={closeDialog}
         title='Remove Glean connection'
-        text='Everyone is signed out of Glean, and importing stops until you set it up again and they reconnect. What they imported stays'
+        text='Everyone is signed out of Glean, and importing stops until you set it up again and members reconnect. Imported content is kept'
         confirm={{
           label: 'Remove',
           pendingLabel: 'Removing…',
@@ -196,7 +196,7 @@ function LoadedSetup({
         open={dialog === 'off'}
         onOpenChange={closeDialog}
         title='Turn off importing'
-        text='Every import stops, and nobody can start one. What came over stays in Sim, and imports resume when you turn it back on. Members stay signed in to Glean; remove the Glean connection to sign them out'
+        text='All imports stop until you turn it back on. Imported content is kept and members stay signed in to Glean'
         confirm={{
           label: 'Turn off',
           pendingLabel: 'Turning off…',

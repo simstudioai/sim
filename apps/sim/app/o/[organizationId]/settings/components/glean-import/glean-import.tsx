@@ -294,8 +294,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           role='status'
           text={
             isGoing
-              ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on'
-              : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim'
+              ? 'Importing from Glean is turned off for your organization. Yours resumes if an admin turns it back on'
+              : 'Importing from Glean is turned off for your organization. Imported content is kept'
           }
         />
       )}
@@ -304,10 +304,10 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           role='status'
           text={
             isRefused
-              ? "Glean didn't accept your sign-in last time, so nothing new came over. Reconnect Glean if you haven't since"
+              ? "Glean rejected your sign-in on the last import. Reconnect Glean if you haven't since"
               : reconnects
-                ? 'Your Glean sign-in ended, so nothing new is coming over'
-                : 'Glean is disconnected, so nothing new is coming over'
+                ? 'Your Glean sign-in expired. Reconnect to keep importing'
+                : 'Glean is disconnected. Connect it to keep importing'
           }
           actionLabel={reconnects ? 'Reconnect Glean' : 'Connect Glean'}
           onAction={openConnect}
@@ -318,13 +318,13 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
         <Banner
           role='status'
-          text="Glean isn't set up for your organization right now, so nothing new is coming over"
+          text="Glean isn't set up for your organization, so importing is paused"
         />
       )}
       {isConnectingWithheld && canConnect && (
         <Banner
           role='status'
-          text="Your organization doesn't let you connect accounts, so you can't connect or disconnect Glean. An admin can change this in Permission groups"
+          text="Your organization doesn't allow connecting accounts. An admin can change this in Permission groups"
         />
       )}
       {accounts.isError &&
@@ -380,7 +380,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         ? [
             {
               id: 'look-through',
-              label: 'Look through my Glean',
+              label: 'Scan my Glean',
               icon: Search,
               variant: 'primary' as const,
               onSelect: lookThrough,

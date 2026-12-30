@@ -159,7 +159,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
         placeholder='sim-pool'
         required
         autoComplete='off'
-        hint="4–32 lowercase letters, digits, or hyphens; can't start with gcp-"
+        hint="4–32 lowercase letters, digits, or hyphens. Can't start with gcp-"
       />
       <ChipModalField
         type='input'
@@ -169,7 +169,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
         placeholder='sim-oidc'
         required
         autoComplete='off'
-        hint="4–32 lowercase letters, digits, or hyphens; can't start with gcp-"
+        hint="4–32 lowercase letters, digits, or hyphens. Can't start with gcp-"
       />
       <ChipModalField
         type='input'
@@ -225,7 +225,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
       <KeylessTrustFields
         setup={setup}
         defaultAudience={providerAudience}
-        audienceHint="The default is the provider's resource name; a custom value must be in the provider's allowed audiences"
+        audienceHint="The default is the provider's resource name. A custom value must be in the provider's allowed audiences"
       />
       {commands && (
         <ChipModalField

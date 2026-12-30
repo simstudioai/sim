@@ -104,9 +104,7 @@ export function OrganizationAccountProviderCatalog({
         </div>
         <div className='-mx-2 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-2'>
           <SettingsList
-            empty={
-              query ? 'No matching integrations' : 'All available integrations have been added'
-            }
+            empty={query ? 'No matching integrations' : 'All available integrations are added'}
           >
             {providers.map(({ name, icon: Icon, choice }) => (
               <ActivityRow

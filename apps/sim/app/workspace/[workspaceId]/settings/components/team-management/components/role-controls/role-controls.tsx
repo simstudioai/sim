@@ -145,7 +145,7 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
           if (!updateMember.isPending) setIsConfirming(open)
         }}
         title={`Make ${member.name || member.email} Search-only`}
-        text='They lose access to every workspace and to Meetings, and their seat is freed. Shared work they own goes to the organization owner. Their member workspace is kept and comes back with Platform access'
+        text='They lose access to every workspace and Meetings, and their seat is freed. Shared work they own moves to the organization owner. Their member workspace is kept and restored if they regain Platform access'
         confirm={{
           label: 'Make Search-only',
           pendingLabel: 'Saving…',
@@ -167,7 +167,7 @@ export function workspaceAccessRemovalLockReason(
   isTeamWorkspaceAdmin: boolean | undefined
 ): string | null {
   if (access.isOwnMemberWorkspace) {
-    return 'Their own member workspace: remove them from the organization instead'
+    return 'This is their member workspace. Remove them from the organization instead'
   }
   return workspaceMemberRemovalLockReason({
     isOrgAdmin: isTeamWorkspaceAdmin === true,
