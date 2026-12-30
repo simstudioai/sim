@@ -37,8 +37,8 @@ type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']
 
 const MEMBERSHIP_HINTS: Partial<Record<Membership, string>> = {
   external:
-    'Access to the selected workspaces only. Does not use a seat. Only for people already on a paid Sim plan.',
-  search: 'Sim Search only, no workspaces. Does not use a seat.',
+    'Access to the selected workspaces only. Does not use a seat. Only for people already on a paid Sim plan',
+  search: 'Sim Search only, no workspaces. Does not use a seat',
 }
 
 const EMPTY_WORKSPACE_IDS: string[] = []

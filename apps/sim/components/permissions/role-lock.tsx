@@ -50,7 +50,7 @@ export function workspaceMemberRemovalLockReason(options?: {
   isBilledAccount?: boolean
 }): string | null {
   if (options?.isOrgAdmin) {
-    return 'Organization admins are automatically workspace admins. Change their organization role to remove them.'
+    return 'Organization admins are automatically workspace admins. Change their organization role to remove them'
   }
   if (options?.isBilledAccount) {
     return 'Reassign billing before removing the workspace billing account'

@@ -60,13 +60,13 @@ A shared component's description or hint slot is optional and reserves no space 
 
 `check:source-conventions` (`scripts/source-conventions/copy.ts`, whose header gives each rule's exact scope) enforces these rules of this file:
 
-- `ui-copy`: `Couldn't …` on error toasts (every form: `toastError`, `toast.error`, `toast({ message, variant: 'error' })`) and in copy props and JSX text, never `Failed to`/`Could not`/`Unable to`; `Couldn't <verb> the|a|an|that|this|your …` in any string outside the public pages; placeholders (`Enter …`, `Select a/an/the …`, `Choose …`, `Search {noun}…`); a question as a title; `Copied!`; a toast title's trailing period, in any non-API module; a `Select a/an/the …` line (`No {noun} selected`) and a `No … found` line (`No matching {noun}`); `will be` in a confirm body; and in product copy `!`, `successfully`, `Are you sure`, `Go back`, `Create new`/`Add new`, `See …` on a command, `Delete selected`, `no longer available`/`no longer exists`.
+- `ui-copy`: `Couldn't …` on error toasts (every form: `toastError`, `toast.error`, `toast({ message, variant: 'error' })`) and in copy props and JSX text, never `Failed to`/`Could not`/`Unable to`; `Couldn't <verb> the|a|an|that|this|your …` (the determiner straight after the verb or past one preposition or `-ing` word: `Couldn't import from that browser`) in any string outside the public pages; placeholders (`Enter …`, `Select a/an/the …`, `Choose …`, `Search {noun}…`); a question as a title; `Copied!`; a toast title's trailing period, in any non-API module; a `Select a/an/the …` line (`No {noun} selected`) and a `No … found` line (`No matching {noun}`), in JSX text and in what a copy helper returns or a copy map holds; `will be` in a confirm body; and in product copy `!`, `successfully`, `Are you sure`, `Go back`, `Create new`/`Add new`, `See …` on a command, `Delete selected`, `no longer available`/`no longer exists`.
 - `confirm-label` (in `controls.ts`): a confirm button is the bare verb.
-- `copy-period` and `page-description-period`: the trailing period, both ways.
+- `copy-period` and `page-description-period`: the trailing period, both ways, in copy props, copy-named locals, what a copy helper returns (a function named `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`, `…Title` or `…Description`) and each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`, `…_TEXT` and the like); a template that ends in an interpolation ends with that value.
 - `client-error-copy`: an `Error` client code throws.
 - `count-label`: hand-rolled plurals.
 - `toast-shape`, `toast-title-only`, `toast-error-helper`: the toast rules above.
-- `user-facing-error`: raw error text shown.
+- `user-facing-error`: raw error text shown (`getErrorMessage(…)`, `toError(…).message`, an unknown error's `.message`).
 - `hand-rolled-state`: a muted `No …` line, a `ResourceLoadError` rebuilt from one query (read off it or destructured from its hook), and a `role='status'` element holding only a `Spinner` and an `sr-only` label (`LoadingStatus`, `inline` in a line or row).
 - `action-icon` (in `components.ts`): a `Try again` or `Retry` control with no icon.
 - `ascii-ellipsis` and `locale-format`: `…`, and dates, times and counts through the shared formatters.

@@ -75,19 +75,19 @@ export function isExpiredTwoFactorChallenge(error: unknown): boolean {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  INVALID_CODE: "That code didn't work. Check it and try again.",
-  INVALID_BACKUP_CODE: "That backup code didn't work. Check it and try again.",
-  INVALID_TWO_FACTOR_COOKIE: 'Your sign-in expired. Sign in again.',
-  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes. Sign in again.',
-  ACCOUNT_TEMPORARILY_LOCKED: 'Too many incorrect codes. Try again in a few minutes.',
-  TWO_FACTOR_SETUP_INCOMPLETE: 'Finish setting up your authenticator app to continue.',
-  TWO_FACTOR_ALREADY_VERIFIED: 'Two-factor authentication is already set up.',
-  TWO_FACTOR_ALREADY_ENABLED: 'Two-factor authentication is already set up. Enter a code.',
+  INVALID_CODE: "That code didn't work. Check it and try again",
+  INVALID_BACKUP_CODE: "That backup code didn't work. Check it and try again",
+  INVALID_TWO_FACTOR_COOKIE: 'Your sign-in expired. Sign in again',
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes. Sign in again',
+  ACCOUNT_TEMPORARILY_LOCKED: 'Too many incorrect codes. Try again in a few minutes',
+  TWO_FACTOR_SETUP_INCOMPLETE: 'Finish setting up your authenticator app to continue',
+  TWO_FACTOR_ALREADY_VERIFIED: 'Two-factor authentication is already set up',
+  TWO_FACTOR_ALREADY_ENABLED: 'Two-factor authentication is already set up. Enter a code',
   [TWO_FACTOR_REQUIRED_ERROR_CODE]: TWO_FACTOR_REQUIRED_MESSAGE,
   [TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE]: TWO_FACTOR_SETUP_REQUIRED_MESSAGE,
   [TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE]: TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE,
-  INVALID_PASSWORD: 'Incorrect password.',
-  SESSION_NOT_FRESH: 'For your security, sign out and sign back in, then try again.',
+  INVALID_PASSWORD: 'Incorrect password',
+  SESSION_NOT_FRESH: 'For your security, sign out and sign back in, then try again',
 }
 
 /** A two-factor request Better Auth answered with an error, or with nothing at all. */
@@ -112,7 +112,7 @@ export function describeTwoFactorError(error: unknown, fallback: string): string
   const code = readTwoFactorErrorCode(error)
   if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code]
   if (error instanceof TwoFactorRequestError) return error.serverMessage ?? fallback
-  if (error instanceof TypeError) return "Couldn't reach Sim. Check your connection and try again."
+  if (error instanceof TypeError) return "Couldn't reach Sim. Check your connection and try again"
   return fallback
 }
 

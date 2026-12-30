@@ -51,7 +51,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
           ) : results.data === null ? (
             <p className='py-4 text-sm text-pretty text-[var(--text-primary)]'>
               Another admin started adding links since. Close this, and look at the results when
-              that finishes.
+              that finishes
             </p>
           ) : results.isError ? (
             <QueryLoadError query={results} fallback="Couldn't load links" />

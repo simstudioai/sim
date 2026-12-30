@@ -80,7 +80,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
           <p className='px-2 py-6 text-sm text-pretty text-[var(--text-primary)]'>
             {blocked
               ? BLOCKED_TEXT[blocked]
-              : `${run?.startedBy?.name ?? 'Another admin'} is adding links now. Look again when that finishes.`}
+              : `${run?.startedBy?.name ?? 'Another admin'} is adding links now. Look again when that finishes`}
           </p>
         </ChipModalBody>
       )
@@ -180,7 +180,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
       <ChipModalBody>
         <div className='flex flex-col gap-3 px-2'>
           <p className='text-sm text-pretty text-[var(--text-primary)]'>
-            Everyone in your organization can see and use these links.
+            Everyone in your organization can see and use these links
           </p>
           <LinkTable
             endLabel='Will belong to'
@@ -197,7 +197,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
                 note: problem
                   ? describeLinkReason(problem.reason, problem.detail)
                   : isInSim
-                    ? 'In Sim already. Glean has a newer version.'
+                    ? 'In Sim already. Glean has a newer version'
                     : null,
                 ownerName,
                 end: problem ? (
@@ -214,9 +214,9 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
         </div>
         <ChipModalError>
           {isOutdated
-            ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now.'
+            ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now'
             : isTooMany
-              ? `Sim can save up to ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Change fewer, add those links, then look again for the rest.`
+              ? `Sim can save up to ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Change fewer, add those links, then look again for the rest`
               : start.error &&
                 getUserFacingErrorMessage(start.error, "Couldn't add links. Try again")}
         </ChipModalError>

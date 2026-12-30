@@ -85,7 +85,7 @@ function keylessErrorMessage(code: string): string | undefined {
     case 'invalid_credentials':
       return "Snowflake did not accept Sim's token. Check that a service user on this account was created with exactly the issuer and subject shown, that a network policy allows Sim to reach the account, and that no authentication policy blocks workload identity"
     case 'site_not_found':
-      return 'No Snowflake account found at that host. It should look like myorg-myaccount.snowflakecomputing.com'
+      return 'Snowflake account not found at that host. It should look like myorg-myaccount.snowflakecomputing.com'
     case 'provider_unavailable':
       return "Couldn't reach Snowflake. Try again in a moment"
     default:
