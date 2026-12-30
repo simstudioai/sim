@@ -1,7 +1,13 @@
 import { toArray, toRecordOrNull } from '@sim/utils/object'
+import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 
 export interface RetrievalCitationBlock {
-  toolCall?: { name: string; status: string; result?: { success: boolean; output?: unknown } }
+  toolCall?: {
+    name: string
+    status: string
+    params?: Record<string, unknown>
+    result?: { success: boolean; output?: unknown }
+  }
 }
 
 type RetrievalCitationSource = {
@@ -24,9 +30,58 @@ const CITATION_TOOLS = new Set([
   ...WEB_TOOLS,
 ])
 
-/** Whether a successful result of this tool may supply source destinations. */
-export function isCitationTool(toolName: string): boolean {
-  return CITATION_TOOLS.has(toolName)
+/** The CLI commands that run a retrieval tool as a Sim service, and the tool each one runs. */
+export const CLI_RETRIEVAL_SERVICES: Readonly<Record<string, string>> = {
+  cli_search_query: 'search_workspace',
+  cli_search_read: 'read_document',
+}
+
+/** Every field of the result Sim's CLI handler returns; the worker's own result adds others. */
+const SIM_CLI_RESULT_FIELDS: Record<keyof AgentCliRawResult, true> = {
+  sinkError: true,
+  exitCode: true,
+  stdout: true,
+  stderr: true,
+  observations: true,
+  resources: true,
+}
+
+/** Parsed CLI stdout by result, so a streaming answer parses each result once, not per render. */
+const parsedStdout = new WeakMap<object, unknown>()
+
+/**
+ * The citation tool a call ran and that tool's own output, or null when the call cannot supply
+ * sources. A CLI command qualifies only when Sim ran it as that tool's service with no file to
+ * write, and the recorded result is the one Sim's handler returned: its stdout is then the tool's
+ * own result, never the worker's copy that a model-written `jq` stage shaped. A saved call holds
+ * the compacted evidence in place of its stdout.
+ */
+export function citationToolOutput(
+  toolName: string,
+  output: unknown,
+  params: Record<string, unknown> | undefined
+): { toolName: string; output: unknown } | null {
+  if (CITATION_TOOLS.has(toolName)) return { toolName, output }
+  if (!Object.hasOwn(CLI_RETRIEVAL_SERVICES, toolName)) return null
+  const service = CLI_RETRIEVAL_SERVICES[toolName]
+  const request = toRecordOrNull(params?.request)
+  const invocation = toRecordOrNull(request?.invocation)
+  if (
+    !request ||
+    request.sink !== undefined ||
+    invocation?.kind !== 'service' ||
+    invocation.name !== service
+  )
+    return null
+  const record = toRecordOrNull(output)
+  if (!record || !Object.hasOwn(record, 'stdout')) return { toolName: service, output }
+  if (
+    typeof record.stdout !== 'string' ||
+    Object.keys(record).some((key) => !Object.hasOwn(SIM_CLI_RESULT_FIELDS, key))
+  )
+    return null
+  if (!parsedStdout.has(record)) parsedStdout.set(record, parseCitationRecord(record.stdout))
+  return { toolName: service, output: parsedStdout.get(record) }
 }
 
 /** Web research only cites in Search Assistant; elsewhere its results carry no citation handles. */
@@ -102,15 +157,16 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
   const evidence = new Map<string, RetrievalCitationSource>()
   for (const block of blocks) {
     const call = block.toolCall
-    if (!call || !isCitationTool(call.name) || call.status !== 'success' || !call.result?.success)
-      continue
-    const output = parseCitationRecord(call.result.output)
+    if (!call || call.status !== 'success' || !call.result?.success) continue
+    const ran = citationToolOutput(call.name, call.result.output, call.params)
+    if (!ran) continue
+    const output = parseCitationRecord(ran.output)
     if (!output || output.success === false) continue
     const data = parseCitationRecord(output.data) ?? output
-    const results = citationResults(call.name, data)
+    const results = citationResults(ran.toolName, data)
     for (const raw of results) {
       const record = parseCitationRecord(raw)
-      const result = record && toCitationResult(call.name, record)
+      const result = record && toCitationResult(ran.toolName, record)
       if (
         !result ||
         typeof result.citationId !== 'string' ||
