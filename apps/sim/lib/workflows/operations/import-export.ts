@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   exportWorkflowStateContract,
@@ -98,7 +99,7 @@ export async function fetchWorkflowsForExport(
       })
     } catch (error) {
       logger.error('Failed to fetch workflow for export', { workflowId: workflow.id, error })
-      failed.push({ name: workflow.name, reason: getErrorMessage(error, 'Try again.') })
+      failed.push({ name: workflow.name, reason: getUserFacingErrorMessage(error, 'Try again') })
     }
   }
 
@@ -286,7 +287,7 @@ export async function exportFolderToZip(
     } catch (error) {
       logger.error(`Failed to export workflow ${workflow.workflow.id}:`, error)
       onWorkflowFailed?.(
-        { name: workflow.workflow.name, reason: getErrorMessage(error, 'Try again.') },
+        { name: workflow.workflow.name, reason: getUserFacingErrorMessage(error, 'Try again') },
         workflow.workflow.id
       )
     }
