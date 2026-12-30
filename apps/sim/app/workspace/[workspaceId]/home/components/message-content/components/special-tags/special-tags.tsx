@@ -19,7 +19,6 @@ import {
   focusRingOutsetClass,
   SecretReveal,
   toast,
-  Tooltip,
 } from '@sim/emcn'
 import {
   ArrowRight,
@@ -72,6 +71,7 @@ import {
   InteractionCardActionRow,
   InteractionCardInputRow,
   InteractionCardRecap,
+  InteractionCardSubmitButton,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import {
   parseQuestionAnswerMessage,
@@ -1945,8 +1945,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }>()
   if (organizationId) {
     const target = props.data.workspaceId
-    if (!target)
-      return <InlineResourceUnavailable>No access to this resource</InlineResourceUnavailable>
+    if (!target) return <InlineResourceUnavailable />
     return (
       <ResourceWorkspaceHost
         key={target}
@@ -2248,25 +2247,12 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
         }
       }}
       trailing={
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <button
-              type='button'
-              onClick={() => void handleSave()}
-              disabled={!canSave}
-              aria-label='Save'
-              className={cn('disabled:cursor-default', focusRingOutsetClass)}
-            >
-              <ArrowRight
-                className={cn(
-                  'size-4 shrink-0 transition-colors',
-                  canSave ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
-                )}
-              />
-            </button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>{isSaving ? 'Saving' : 'Save'}</Tooltip.Content>
-        </Tooltip.Root>
+        <InteractionCardSubmitButton
+          label='Save'
+          tooltip={isSaving ? 'Saving' : 'Save'}
+          disabled={!canSave}
+          onClick={() => void handleSave()}
+        />
       }
     />
   )

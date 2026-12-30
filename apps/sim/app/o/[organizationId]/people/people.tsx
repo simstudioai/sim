@@ -16,6 +16,7 @@ import { PEOPLE_GRAPH_MAX_PEOPLE } from '@/lib/api/contracts/people'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { PeopleImportModal } from '@/app/o/[organizationId]/people/people-import-modal'
 import {
   buildPeopleSearchIndex,
@@ -33,7 +34,9 @@ import {
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { usePeople, usePeopleGraph } from '@/hooks/queries/people'
+import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useIsMobile } from '@/hooks/use-is-mobile'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const DirectorySyncModal = dynamic(() =>
   import('@/app/o/[organizationId]/people/directory-sync-modal').then(
@@ -62,6 +65,9 @@ export function People({ organizationId }: PeopleProps) {
   const router = useRouter()
   const routes = organizationRoutes(organizationId)
   const [{ focus, search, panel }, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
+  const setSearch = useDebouncedSearchSetter((value, options) =>
+    setView({ search: value }, options)
+  )
   const graph = usePeopleGraph(organizationId)
   const data = readableData(graph)
   // Someone with no name goes by their address, in the chart, its search and the card alike.
@@ -103,11 +109,15 @@ export function People({ organizationId }: PeopleProps) {
   const matchAt = step.query === query && step.at < matches.length ? step.at : 0
   const currentMatch = matches[matchAt] ?? -1
   // A chart cut short can't hold everyone, so its search asks the server; one with shortened text
-  // asks it only when the chart finds no one, since the match may sit in the cut-off part.
+  // asks it only when the chart finds no one, since the match may sit in the cut-off part. The
+  // chart matches as the user types; the server is asked once the term settles.
   const searchesServer = Boolean(
     query && (data?.truncated || (data?.textCut && people && matches.length === 0))
   )
-  const found = usePeople(organizationId, query, { enabled: searchesServer })
+  const serverQuery = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
+  const found = usePeople(organizationId, serverQuery, {
+    enabled: searchesServer && serverQuery.length > 0,
+  })
   const serverMatches = searchesServer
     ? found.data?.pages.flatMap((page) => page.people)
     : undefined
@@ -127,7 +137,7 @@ export function People({ organizationId }: PeopleProps) {
   const pickFirstMatch = () => {
     if (searchesServer) {
       // Until the current query's results arrive, the list still shows the last query's.
-      if (found.isPlaceholderData) return
+      if (serverQuery !== query || found.isPlaceholderData) return
       const first = serverMatches?.[0]
       if (!first) return
       if (tree?.indexOf.has(first.memberId)) pick(first.memberId)
@@ -171,7 +181,7 @@ export function People({ organizationId }: PeopleProps) {
         search={{
           value: search,
           maxLength: PEOPLE_SEARCH_MAX_LENGTH,
-          onChange: (value) => void setView({ search: value }),
+          onChange: setSearch,
           onClearAll: clearSearch,
           onKeyDown: (event) => {
             if (event.key !== 'Enter') return
@@ -264,7 +274,7 @@ export function People({ organizationId }: PeopleProps) {
             <EmptyLine>
               <ResourceNoResults
                 noun='people'
-                search={search}
+                search={serverQuery}
                 filterCount={0}
                 onClear={clearSearch}
               />

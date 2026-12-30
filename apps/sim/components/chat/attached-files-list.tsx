@@ -155,14 +155,14 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
             <AttachmentPreviewMedia
               src={previewSrc}
               type={file.type}
-              alt={file.name}
+              alt=''
               onError={() => setPreviewFailed(true)}
             />
           )
         }
       />
       {file.uploading && (
-        <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--surface-5)]/70'>
+        <span className='absolute inset-0 flex items-center justify-center rounded-[inherit] bg-[var(--bg)]/70'>
           <Spinner />
         </span>
       )}

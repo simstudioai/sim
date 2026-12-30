@@ -63,7 +63,7 @@ export function useResourcePanelController({
     ...resourceUrlKeys,
   })
   const [, setTableParams] = useQueryStates(tableDetailParsers, tableDetailUrlKeys)
-  const [localResourceParam, setLocalResourceParam] = useState(urlResourceParam)
+  const [localResourceParam, setLocalResourceParam] = useState(ownsUrl ? urlResourceParam : null)
   /**
    * Out of view, keep the URL's selection; back in view, put this panel's selection in the URL.
    * Until that write lands the URL still holds the other conversation's resource, so the panel

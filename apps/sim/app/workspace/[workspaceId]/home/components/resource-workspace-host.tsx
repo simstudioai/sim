@@ -36,15 +36,16 @@ interface ResourceUnavailableProps {
   noun?: string
 }
 
-interface InlineResourceUnavailableProps {
-  children: ReactNode
+interface InlineResourceUnavailableProps extends ResourceUnavailableProps {
+  /** Why it can't be opened, when it's not a matter of access. */
+  children?: ReactNode
 }
 
 /** A muted line in the flow of a message, for a reference this viewer cannot open. */
-export function InlineResourceUnavailable({ children }: InlineResourceUnavailableProps) {
+export function InlineResourceUnavailable({ noun, children }: InlineResourceUnavailableProps) {
   return (
     <span role='status' className='text-sm text-[var(--text-muted)]'>
-      {children}
+      {children ?? unavailableMessage(noun)}
     </span>
   )
 }
@@ -97,11 +98,7 @@ function LoadedResourceWorkspaceHost({
       </div>
     )
   if (!host)
-    return inline ? (
-      <InlineResourceUnavailable>{unavailableMessage(noun)}</InlineResourceUnavailable>
-    ) : (
-      <ResourceUnavailable noun={noun} />
-    )
+    return inline ? <InlineResourceUnavailable noun={noun} /> : <ResourceUnavailable noun={noun} />
   return (
     <WorkspaceHostProvider workspaceId={workspaceId} initialContext={host}>
       <WorkspacePermissionsProvider

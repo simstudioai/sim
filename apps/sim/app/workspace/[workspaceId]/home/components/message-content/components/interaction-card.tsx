@@ -1,5 +1,5 @@
 import { forwardRef, type InputHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react'
-import { ArrowRight, cn, focusRingClass } from '@sim/emcn'
+import { ArrowRight, cn, focusRingClass, focusRingOutsetClass, Tooltip } from '@sim/emcn'
 
 export const INTERACTION_CARD_ROW_CLASSES = cn(
   'flex min-h-7.5 items-center gap-2 rounded-lg px-2 py-[5px] text-left transition-colors',
@@ -102,6 +102,44 @@ export const InteractionCardInputRow = forwardRef<HTMLInputElement, InteractionC
   )
 )
 InteractionCardInputRow.displayName = 'InteractionCardInputRow'
+
+interface InteractionCardSubmitButtonProps {
+  /** The button's name, and its tooltip unless `tooltip` says what it is doing. */
+  label: string
+  tooltip?: string
+  disabled: boolean
+  onClick: () => void
+}
+
+/** The arrow that submits an input row, in its `trailing` slot; it brightens once it can submit. */
+export function InteractionCardSubmitButton({
+  label,
+  tooltip = label,
+  disabled,
+  onClick,
+}: InteractionCardSubmitButtonProps) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button
+          type='button'
+          aria-label={label}
+          disabled={disabled}
+          onClick={onClick}
+          className={cn('disabled:cursor-default', focusRingOutsetClass)}
+        >
+          <ArrowRight
+            className={cn(
+              'size-4 shrink-0 transition-colors',
+              disabled ? 'text-[var(--text-icon)]' : 'text-[var(--text-primary)]'
+            )}
+          />
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{tooltip}</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
 
 interface InteractionCardActionRowProps {
   divided?: boolean

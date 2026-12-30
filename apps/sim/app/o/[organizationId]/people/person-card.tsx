@@ -2,8 +2,7 @@
 
 import type { Ref } from 'react'
 import { Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
-import { ArrowUpRight, Eye, X } from '@sim/emcn/icons'
-import { formatCount } from '@sim/utils/formatting'
+import { ArrowUpRight, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
@@ -76,7 +75,6 @@ export function PersonCard({
         organizationId={organizationId}
         memberId={person.memberId}
         pickHref={pickHref}
-        profileHref={profileHref(person.memberId)}
       />
     </aside>
   )
@@ -86,12 +84,10 @@ interface CardBodyProps {
   organizationId: string
   memberId: string
   pickHref: (memberId: string) => string
-  /** Their profile, linked from Direct reports when the card holds only some of them. */
-  profileHref: string
 }
 
 /** The card's details and reports, which scroll; keyed by person so each opens at its top. */
-function CardBody({ organizationId, memberId, pickHref, profileHref }: CardBodyProps) {
+function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
   const query = usePerson(organizationId, memberId)
   const data = readableData(query)
   return (
@@ -102,19 +98,7 @@ function CardBody({ organizationId, memberId, pickHref, profileHref }: CardBodyP
       ) : (
         <>
           <PersonDetails person={data.person} managerHref={pickHref} />
-          <Section
-            label='Direct reports'
-            size='sm'
-            bleed
-            empty='No direct reports'
-            actions={
-              data.totalReports > data.reports.length && (
-                <ChipLink href={profileHref} leftIcon={Eye}>
-                  View all {formatCount(data.totalReports)}
-                </ChipLink>
-              )
-            }
-          >
+          <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
             {data.reports.map((report) => (
               <PersonRow key={report.memberId} person={report} href={pickHref(report.memberId)} />
             ))}

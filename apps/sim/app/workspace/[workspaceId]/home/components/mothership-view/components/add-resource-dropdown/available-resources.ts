@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { noop } from '@sim/utils/helpers'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
@@ -265,12 +265,12 @@ export function useAvailableResources(
       (integrationsIncluded && Boolean(integrationAccess.availabilityError)))
   const { availabilityError, refetchAvailability } = integrationAccess
   const retryRef = useRef(noop)
-  useEffect(() => {
+  useLayoutEffect(() => {
     retryRef.current = () => {
       for (const query of listQueries) if (query.isError) void query.refetch()
       if (availabilityError) refetchAvailability()
     }
-  }, [listQueries, availabilityError, refetchAvailability])
+  })
   /** Re-reads only the lists that failed; stable, so the result memo below holds. */
   const retry = useCallback(() => retryRef.current(), [])
 
