@@ -395,7 +395,7 @@ const TRANSCRIPT_READ_TIMEOUT_MS = 10_000
 const EMPTY_MESSAGE_QUEUE: QueuedMothershipMessage[] = []
 
 const UNAVAILABLE_QUEUED_CONTEXT_ERROR =
-  'Some context in this queued message is unavailable. Edit or remove it before sending.'
+  'Some queued context is unavailable. Edit the message before sending'
 
 const logger = createLogger('useChat')
 

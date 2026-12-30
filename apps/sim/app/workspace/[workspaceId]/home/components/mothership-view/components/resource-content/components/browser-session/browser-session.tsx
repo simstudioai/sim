@@ -261,14 +261,14 @@ function browserPermissionPrompt(request: BrowserPermissionRequest): {
   if ('tabId' in request) {
     return {
       title: 'Open another website',
-      text: `This page wants to open ${request.origin}. If you allow it, it stays allowed for the rest of this browser task. Only allow websites you trust`,
+      text: `This page wants to open ${request.origin}. If allowed, it stays allowed for this browser task. Only allow sites you trust`,
     }
   }
 
   const devices = request.devices.join(' and ')
   return {
     title: `Allow ${request.origin} to use your ${devices}`,
-    text: `Allowing gives this page access to your ${devices} until it navigates. Block if you did not expect this request`,
+    text: `This page can use your ${devices} until it navigates away. Block if you didn't expect this`,
   }
 }
 

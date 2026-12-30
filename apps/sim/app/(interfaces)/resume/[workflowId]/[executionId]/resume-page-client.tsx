@@ -554,7 +554,7 @@ export default function ResumeExecutionPage({
 
   const handleResume = useCallback(async () => {
     if (!selectedContextId || !selectedDetail) {
-      setError('No pause point is selected. Refresh and try again.')
+      setError('No pause point selected. Refresh and try again.')
       return
     }
     setLoadingAction(true)

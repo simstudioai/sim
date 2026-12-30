@@ -66,7 +66,7 @@ export const ChatInput: React.FC<{
 
     for (const file of Array.from(selectedFiles)) {
       if (attachedFiles.length + newFiles.length >= MAX_CHAT_FILES) {
-        errors.push(`You can attach up to ${MAX_CHAT_FILES} files`)
+        errors.push(`Max ${MAX_CHAT_FILES} files`)
         break
       }
 
@@ -101,7 +101,7 @@ export const ChatInput: React.FC<{
     }
 
     if (newFiles.length > 0) setAttachedFiles((prev) => [...prev, ...newFiles])
-    if (errors.length > 0) toast.error("Couldn't add files", { description: errors.join('; ') })
+    if (errors.length > 0) toast.error("Couldn't add files", { description: errors.join('. ') })
     for (const file of newFiles) {
       if (file.type.startsWith('image/')) void loadPreview(file)
     }

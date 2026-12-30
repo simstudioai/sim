@@ -74,7 +74,7 @@ describe('QueuedMessages edit button', () => {
     expect(editButton.getAttribute('aria-disabled')).toBe('true')
     const reasonId = editButton.getAttribute('aria-describedby') ?? ''
     expect(document.getElementById(reasonId)?.textContent).toBe(
-      'May already be sent; editing could send a second message'
+      'May already be sent. Editing could send it twice'
     )
     act(() => editButton.click())
     expect(isEditing()).toBe(false)

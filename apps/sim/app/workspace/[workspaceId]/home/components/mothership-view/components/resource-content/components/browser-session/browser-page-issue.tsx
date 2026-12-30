@@ -51,7 +51,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.refusal === 'private-network') {
     return {
       headline: 'Sim blocked this page',
-      detail: `${hostname} is on a private or internal network, which Sim's browser can't open.`,
+      detail: `${hostname} is on a private network, which Sim's browser can't open.`,
       suggestions: ['Checking the address'],
       code: 'PRIVATE_NETWORK_BLOCKED',
     }
@@ -59,7 +59,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.refusal === 'password-in-address') {
     return {
       headline: 'Sim blocked this page',
-      detail: `A page tried to send a password the agent filled in to ${hostname} inside a web address.`,
+      detail: `A page tried to send a filled-in password to ${hostname} in a web address.`,
       suggestions: ['Going back to the sign-in page'],
       code: 'PASSWORD_IN_ADDRESS_BLOCKED',
     }
@@ -138,8 +138,8 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
       }
     case 'ERR_CACHE_MISS':
       return {
-        headline: 'This page needs the form sent again',
-        detail: `${hostname} showed the result of a form, and Sim doesn't resend a form on its own.`,
+        headline: 'Confirm form resubmission',
+        detail: `${hostname} shows the result of a form, and Sim doesn't resend forms automatically.`,
         suggestions: [
           'Going back and sending the form again',
           'Reloading to open it without the form',

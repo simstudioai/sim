@@ -82,9 +82,9 @@ export function OrganizationSecretInputHost({
               className='underline'
               href={organizationRoutes(organizationId).settingsSection('integrations')}
             >
-              organization Integrations settings
+              Integrations settings
             </SettingsGuardedLink>
-            , then return here to enter the keys
+            , then add the keys here
           </>
         ) : (
           'Ask an organization admin to enable Generic secrets in Integrations'
@@ -92,10 +92,7 @@ export function OrganizationSecretInputHost({
       </p>
     )
   if (source.mode === 'organization' && !organizationContext.viewer.isAdmin)
-    return renderContent(
-      null,
-      <p role='status'>Ask an organization admin to add these shared Generic secrets</p>
-    )
+    return renderContent(null, <p role='status'>Ask an organization admin to add these secrets</p>)
 
   const save = async (variables: Record<string, string>) => {
     try {

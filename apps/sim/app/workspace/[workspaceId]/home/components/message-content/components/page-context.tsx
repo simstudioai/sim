@@ -84,7 +84,7 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
           </pre>
           {onRemove && (
             <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
-              Saved in this chat when you send your message
+              Saved with your message
             </p>
           )}
         </ChipModalBody>
