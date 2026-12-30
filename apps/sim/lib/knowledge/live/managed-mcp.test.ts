@@ -172,6 +172,7 @@ describe('managed search MCP tool list', () => {
       expect(listSignal()?.aborted).toBe(true)
     })
     const opened = await client
+    await vi.waitFor(() => expect(listTools).toHaveBeenCalledOnce())
     expect(listSignal()?.aborted).toBe(false)
     await opened.close()
     expect(disconnect).toHaveBeenCalledOnce()
@@ -191,7 +192,7 @@ describe('managed search MCP tool list', () => {
     await expect(search()).rejects.toMatchObject({ diagnosticCode: 'request_budget_exceeded' })
   })
 
-  it('starts at most twelve calls a second for one Lucid account, across its searches', async () => {
+  it('starts at most twelve requests a second for one Lucid account, across its searches', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     try {
       const credential = 'paced-account'
@@ -199,7 +200,12 @@ describe('managed search MCP tool list', () => {
       first.listing.resolve([searchTool('string')])
       const second = open(false, { credential })
       second.listing.resolve([searchTool('string')])
-      const started = () => first.callTool.mock.calls.length + second.callTool.mock.calls.length
+      const started = () =>
+        [first, second].reduce(
+          (sum, opened) =>
+            sum + opened.listTools.mock.calls.length + opened.callTool.mock.calls.length,
+          0
+        )
       const clients = [await first.client, await second.client]
       const calls = Promise.all(
         clients.flatMap((client) =>
@@ -209,7 +215,7 @@ describe('managed search MCP tool list', () => {
       await vi.advanceTimersByTimeAsync(999)
       expect(started()).toBe(12)
       await vi.advanceTimersByTimeAsync(1)
-      expect(started()).toBe(20)
+      expect(started()).toBe(22)
       await calls
     } finally {
       vi.useRealTimers()

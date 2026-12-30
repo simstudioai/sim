@@ -30,8 +30,8 @@ export type ManagedSearchMcpProvider = keyof typeof MANAGED_SEARCH_MCP_READ_TOOL
 /**
  * Requests one connected account starts per rolling second, for providers that limit each user's
  * rate.
- * Lucid allows a user 15 per second; 12 keeps a margin and still starts a search's whole
- * metadata round (one search and ten reads) without waiting.
+ * Lucid allows a user 15 per second; 12 leaves room for the unpaced connects of concurrent sessions
+ * and still starts one search's every request (tool list, search, ten metadata reads) at once.
  */
 export const MANAGED_SEARCH_MCP_REQUESTS_PER_SECOND: Partial<
   Record<ManagedSearchMcpProvider, number>

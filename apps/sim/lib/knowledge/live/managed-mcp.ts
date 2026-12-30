@@ -96,7 +96,12 @@ export async function createManagedSearchMcpClient(
   const requestSignal = AbortSignal.any([signal, closed.signal])
   const allowed: readonly string[] = MANAGED_SEARCH_MCP_READ_TOOLS[provider]
   let byName: Map<string, McpTool> | undefined
-  const listing = session.listTools(requestSignal, { requireComplete: true }).then((tools) => {
+  /** The list and every call take a slot; only the connect itself is unpaced. */
+  const pace = accountPacer(provider, credentialId)
+  const listing = (async () => {
+    await pace?.(requestSignal)
+    return session.listTools(requestSignal, { requireComplete: true })
+  })().then((tools) => {
     byName = new Map(
       tools.filter((tool) => allowed.includes(tool.name)).map((tool) => [tool.name, tool])
     )
@@ -144,7 +149,6 @@ export async function createManagedSearchMcpClient(
    * connection lookup; a call with none in flight checks afresh. Every answer gets its own check.
    */
   const checkBeforeSend = () => checking ?? check()
-  const pace = accountPacer(provider, credentialId)
   const send = async (name: string, args: Record<string, unknown>) => {
     await checkBeforeSend()
     await pace?.(requestSignal)
