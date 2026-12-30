@@ -5,7 +5,7 @@ export default function AccessRequestsLoading() {
   return (
     <main className='desktop-title-bar-page flex flex-col bg-[var(--bg)]'>
       <DesktopTitleBarLane />
-      <div className='p-6'>
+      <div className='flex flex-1 p-6'>
         <LoadingStatus>Loading requests…</LoadingStatus>
       </div>
     </main>
