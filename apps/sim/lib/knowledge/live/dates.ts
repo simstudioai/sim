@@ -61,10 +61,18 @@ export function matchesSourceDates(
 ): boolean {
   if (!filters?.startDate && !filters?.endDate) return true
   const date = Date.parse(sourceDate(document, provider) ?? '')
+  return Number.isFinite(date) && withinSourceDates(date, filters)
+}
+
+/** Whether `time` is inside the requested start dates, each bound widened by `marginMs`. */
+export function withinSourceDates(
+  time: number,
+  filters: WorkspaceSearchFilters | undefined,
+  marginMs = 0
+): boolean {
   return (
-    Number.isFinite(date) &&
-    (!filters.startDate || date >= Date.parse(filters.startDate)) &&
-    (!filters.endDate || date < Date.parse(filters.endDate))
+    (!filters?.startDate || time >= Date.parse(filters.startDate) - marginMs) &&
+    (!filters?.endDate || time < Date.parse(filters.endDate) + marginMs)
   )
 }
 
