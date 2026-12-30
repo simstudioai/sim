@@ -21,7 +21,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
   const retry = useRetrySlackSearchOnboarding(userId)
   if (status.isPending) return null
   if (status.isError)
-    return <QueryLoadError query={status} fallback="Couldn't check the Slack connection" />
+    return <QueryLoadError query={status} fallback="Couldn't check Slack connection" />
   const data = status.data
   if (!('organizationId' in data) || data.organizationId !== organizationId)
     return <ChipLink href={slackSearchOnboardingPath(token)}>Finish Slack setup</ChipLink>
@@ -35,7 +35,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
             onClick={() =>
               retry.mutate(
                 { token },
-                { onError: (error) => toastError("Couldn't retry the question in Slack", error) }
+                { onError: (error) => toastError("Couldn't retry question in Slack", error) }
               )
             }
           >

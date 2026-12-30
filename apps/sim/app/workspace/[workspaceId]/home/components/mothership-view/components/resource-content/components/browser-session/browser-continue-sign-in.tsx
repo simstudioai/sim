@@ -78,10 +78,10 @@ function pendingMessage(
     return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks.`
   }
   if (outcome?.error === 'unknown') {
-    return `Couldn't bring your sign-in back from ${browserLabel}. Try again.`
+    return `Couldn't bring sign-in back from ${browserLabel}. Try again.`
   }
   if (outcome?.error === 'nothing-imported') {
-    return `Couldn't bring a working ${site} sign-in back from ${browserLabel}.`
+    return `Couldn't bring ${site} sign-in back from ${browserLabel}.`
   }
   if (outcome?.error) return importErrorMessage(outcome.error)
   if (outcome?.cookiesImported === 0) {

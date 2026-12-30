@@ -156,7 +156,7 @@ function isCodeLoadFailure(error: unknown): boolean {
 export function previewFailureReason(error: unknown): string {
   if (error instanceof FileDisplayError) return error.message
   if (error instanceof ZipBombError) return 'This file is too large to preview'
-  if (isCodeLoadFailure(error)) return "Couldn't load the viewer. Reload the page"
+  if (isCodeLoadFailure(error)) return "Couldn't load viewer. Reload the page"
   return DAMAGED_FILE
 }
 

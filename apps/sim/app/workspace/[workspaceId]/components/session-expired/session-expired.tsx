@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chip, cn, useNativeSurfaceOcclusionReady } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { useSession } from '@/lib/auth/client'
 import { recoverFromStaleSession } from '@/lib/auth/stale-session-recovery'
 
@@ -74,7 +75,7 @@ export function SessionExpired() {
         {failed ? `${subject}, but signing out failed` : `${subject}. Signing you out…`}
       </p>
       {failed && (
-        <Chip variant='primary' onClick={attemptRecovery}>
+        <Chip leftIcon={RefreshCw} variant='primary' onClick={attemptRecovery}>
           Try again
         </Chip>
       )}

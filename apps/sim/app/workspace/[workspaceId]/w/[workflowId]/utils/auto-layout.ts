@@ -180,7 +180,7 @@ export async function applyAutoLayoutAndUpdateStore(
 
       return {
         success: false,
-        error: getUserFacingErrorMessage(saveError, "Couldn't save the new positions"),
+        error: getUserFacingErrorMessage(saveError, "Couldn't save new positions"),
       }
     }
   } catch (error) {

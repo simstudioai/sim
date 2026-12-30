@@ -138,9 +138,7 @@ export function ManageCreditsModal({
         {member ? `Manage credits — ${member.name || member.email}` : 'Manage credits'}
       </ChipModalHeader>
       <ChipModalBody>
-        {loadFailed && (
-          <QueryLoadError query={usageLimit} fallback="Couldn't load this member's credits" />
-        )}
+        {loadFailed && <QueryLoadError query={usageLimit} fallback="Couldn't load credits" />}
         <ChipModalField
           type='copy'
           title={creditsUsedTitle}

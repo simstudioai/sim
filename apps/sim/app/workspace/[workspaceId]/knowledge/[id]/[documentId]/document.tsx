@@ -17,7 +17,7 @@ import { truncate } from '@sim/utils/string'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
@@ -185,13 +185,12 @@ export function Document({
     isFetching: isFetchingKnowledgeBase,
     refresh: refreshKnowledgeBase,
   } = useKnowledgeBase(knowledgeBaseId)
+  const documentQuery = useDocument(knowledgeBaseId, documentId)
   const {
     document: documentData,
     error: documentError,
     isNotFound: isDocumentNotFound,
-    isFetching: isFetchingDocument,
-    refetch: refetchDocument,
-  } = useDocument(knowledgeBaseId, documentId)
+  } = documentQuery
 
   /** The base's folder trail, so this route's header matches the base's and the list's. */
   const { ancestors: folderChain, foldersSettled } = useFolderAncestors({
@@ -1208,13 +1207,7 @@ export function Document({
 
   const loadErrors = (
     <>
-      {documentError && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(documentError, "Couldn't load document")}
-          isRetrying={isFetchingDocument}
-          onRetry={() => void refetchDocument()}
-        />
-      )}
+      {documentError && <QueryLoadError query={documentQuery} fallback="Couldn't load document" />}
       {knowledgeBaseError && (
         <ResourceLoadError
           message={getUserFacingErrorMessage(knowledgeBaseError, "Couldn't load knowledge base")}

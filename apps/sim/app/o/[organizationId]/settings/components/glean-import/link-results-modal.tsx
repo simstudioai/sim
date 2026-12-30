@@ -54,7 +54,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
               that finishes.
             </p>
           ) : results.isError ? (
-            <QueryLoadError query={results} fallback="Couldn't load the links" />
+            <QueryLoadError query={results} fallback="Couldn't load links" />
           ) : null}
         </div>
       </ChipModalBody>

@@ -568,14 +568,14 @@ const TerminalView = memo(function TerminalView({
 
   const newTab = useCallback(() => {
     void openTerminal(undefined, scopeId).catch(() => {
-      toast.error("Couldn't open a terminal")
+      toast.error("Couldn't open terminal")
     })
   }, [scopeId])
 
   async function closeThisTerminal() {
     if (!(await confirmTerminalClose([terminalId]))) return
     void closeTerminal(terminalId, scopeId).catch(() => {
-      toast.error("Couldn't close the terminal")
+      toast.error("Couldn't close terminal")
     })
   }
 

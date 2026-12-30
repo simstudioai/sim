@@ -71,7 +71,7 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
   async function openResource(reference: WorkspaceResourceRef) {
     const destination = window.open('about:blank', '_blank')
     if (!destination) {
-      toast.error("Couldn't open this resource", { description: 'Allow pop-ups for Sim' })
+      toast.error("Couldn't open resource", { description: 'Allow pop-ups for Sim' })
       return
     }
     destination.opener = null
@@ -97,7 +97,7 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
       )
     } catch {
       destination.close()
-      toast.error("Couldn't open this resource")
+      toast.error("Couldn't open resource")
     }
   }
 

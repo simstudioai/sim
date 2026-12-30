@@ -57,6 +57,7 @@ export function useWorkflowOperations({ workspaceId }: UseWorkflowOperationsProp
     regularWorkflows,
     workflowsLoading: workflowsQuery.isLoading,
     workflowsFailed,
+    workflowsFetching: workflowsQuery.isFetching,
     refetchWorkflows: workflowsQuery.refetch,
     isCreatingWorkflow: createWorkflowMutation.isPending,
 

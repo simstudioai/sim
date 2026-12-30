@@ -64,7 +64,7 @@ export function assertMicrosoftDataverseReconnectAvailable({
   credentialQueryFailed,
 }: AssertMicrosoftDataverseReconnectAvailableParams): void {
   if (credentialQueryFailed) {
-    throw new Error("Couldn't check this Dataverse connection")
+    throw new Error("Couldn't check Dataverse connection")
   }
   if (bindingState === 'invalid') {
     throw new Error(

@@ -21,7 +21,7 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
   const update = useSetInactiveWorkspaceReport()
   const data = readableData(report)
   const loadError = report.error && (
-    <QueryLoadError query={report} fallback="Couldn't load the report setting" />
+    <QueryLoadError query={report} fallback="Couldn't load report setting" />
   )
   if (!data) return loadError
 
@@ -42,7 +42,7 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
               update.mutate(
                 { organizationId, enabled },
                 {
-                  onError: (error) => toastError("Couldn't save the report setting", error),
+                  onError: (error) => toastError("Couldn't save report setting", error),
                 }
               )
             }

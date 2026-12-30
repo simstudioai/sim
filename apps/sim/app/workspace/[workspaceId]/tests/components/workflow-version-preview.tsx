@@ -41,7 +41,7 @@ export function WorkflowVersionPreview({
         </p>
         {versionQuery.error && (
           <div className='p-6'>
-            <QueryLoadError query={versionQuery} fallback="Couldn't load this version" />
+            <QueryLoadError query={versionQuery} fallback="Couldn't load version" />
           </div>
         )}
         {workflowState && <Preview workflowState={workflowState} />}

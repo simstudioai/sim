@@ -13,7 +13,7 @@ export function handleErrorEvent(ctx: StreamLoopContext, parsed: ErrorEvent): vo
   const { state, ops, deps } = ctx
   state.sawStreamError = true
   deps.setError({
-    title: "Couldn't get a response",
+    title: "Couldn't get response",
     description: mothershipErrorText(parsed.payload),
   })
   ops.flush()

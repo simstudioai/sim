@@ -1,9 +1,9 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
-import { Spinner } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
+import { LoadingStatus } from '@/components/ui'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -60,10 +60,9 @@ export function OrganizationSecretInputHost({
   if (sourceQuery.isPending)
     return renderContent(
       null,
-      <p role='status'>
-        <Spinner />
-        <span className='sr-only'>Loading Generic secrets…</span>
-      </p>
+      <LoadingStatus inline className='flex'>
+        Loading Generic secrets…
+      </LoadingStatus>
     )
   if (sourceQuery.isError)
     return renderContent(

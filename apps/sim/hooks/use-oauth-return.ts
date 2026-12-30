@@ -113,13 +113,13 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
   } catch {
     return {
       kind: 'error',
-      text: `Couldn't verify the "${ctx.displayName}" connection`,
+      text: `Couldn't verify "${ctx.displayName}" connection`,
     }
   }
 
   return {
     kind: 'error',
-    text: `Couldn't verify the "${ctx.displayName}" connection`,
+    text: `Couldn't verify "${ctx.displayName}" connection`,
   }
 }
 
@@ -276,7 +276,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
   }
 
   setOAuthChatAttemptStatus(attempt.id, 'failed')
-  toast.error(`Couldn't verify the "${attempt.displayName}" connection`)
+  toast.error(`Couldn't verify "${attempt.displayName}" connection`)
 }
 
 /**

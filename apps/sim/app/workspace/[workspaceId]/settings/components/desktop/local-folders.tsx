@@ -30,8 +30,7 @@ export function LocalFolders() {
     label: 'Forget',
     icon: X,
     ...busy,
-    onSelect: () =>
-      run({ operation: 'forget_mount', uri: folder.uri }, "Couldn't forget the folder"),
+    onSelect: () => run({ operation: 'forget_mount', uri: folder.uri }, "Couldn't forget folder"),
   })
 
   const loadError = foldersQuery.error ? (
@@ -48,7 +47,7 @@ export function LocalFolders() {
         <Chip
           leftIcon={Plus}
           {...busy}
-          onClick={() => run({ operation: 'mount_directory' }, "Couldn't add the folder")}
+          onClick={() => run({ operation: 'mount_directory' }, "Couldn't add folder")}
         >
           Add folder
         </Chip>
@@ -65,8 +64,7 @@ export function LocalFolders() {
               subject={folder.name}
               actions={[
                 openAction(
-                  () =>
-                    run({ operation: 'reveal_mount', uri: folder.uri }, "Couldn't show the folder"),
+                  () => run({ operation: 'reveal_mount', uri: folder.uri }, "Couldn't show folder"),
                   'Show folder',
                   busy
                 ),

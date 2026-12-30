@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from 'react'
 import { Chip, ChipDropdown, ChipInput, ChipTextarea, EmptyLine } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -198,6 +199,7 @@ export function SandboxStatus({
       <SettingsRow label={STATUS_LABEL[status]} description={summary}>
         {status === 'failed' && onRetry && (
           <Chip
+            leftIcon={RefreshCw}
             variant='border-shadow'
             disabled={retrying || retryDisabled}
             disabledReason={retryDisabled ? 'Save or discard changes before retrying' : undefined}

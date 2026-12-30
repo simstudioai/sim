@@ -42,7 +42,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
 
   /** A failed read must say so rather than leaving the requirement looking absent. */
   const errorState = policy.error && (
-    <QueryLoadError query={policy} fallback="Couldn't load the sign-in requirement" />
+    <QueryLoadError query={policy} fallback="Couldn't load sign-in requirement" />
   )
 
   if (!data) return errorState
@@ -57,7 +57,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
       await updatePolicy.mutateAsync({ organizationId, requireSso: false })
       toast.success('SSO no longer required')
     } catch (error) {
-      toastError("Couldn't update the sign-in requirement", error)
+      toastError("Couldn't update sign-in requirement", error)
     }
   }
 

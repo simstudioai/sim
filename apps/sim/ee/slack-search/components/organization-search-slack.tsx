@@ -162,7 +162,7 @@ export function OrganizationSearchSlack() {
                             },
                             {
                               onError: (error) =>
-                                toastError("Couldn't update the Slack connection", error),
+                                toastError("Couldn't update Slack connection", error),
                             }
                           ),
                         {

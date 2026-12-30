@@ -198,7 +198,7 @@ function LiveSearchResults({
       {someUnsearched && (documents.length > 0 || noneSearched) && (
         <p role='status' className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
           {noneSearched
-            ? "Couldn't search your apps"
+            ? "Couldn't search apps"
             : "Some apps couldn't be searched, so results are partial"}
         </p>
       )}

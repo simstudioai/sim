@@ -46,7 +46,7 @@ export async function payerHasPaidAccess(
       error: getErrorMessage(error),
     })
     if (options.onBalanceUnavailable === 'throw') {
-      throw new Error("Couldn't verify the plan for Sim's hosted key. Try again in a moment.", {
+      throw new Error("Couldn't verify plan for Sim's hosted key. Try again in a moment.", {
         cause: error,
       })
     }

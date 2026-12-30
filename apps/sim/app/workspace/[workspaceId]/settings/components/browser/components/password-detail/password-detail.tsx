@@ -73,7 +73,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       setRevealed(password)
       hideTimer.current = setTimeout(hide, REVEAL_TIMEOUT_MS)
     } catch {
-      toast.error("Couldn't show that password")
+      toast.error("Couldn't show password")
     } finally {
       setBusy(false)
     }
@@ -86,7 +86,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     try {
       await bridge.copy(credential.id)
     } catch {
-      toast.error("Couldn't copy that password")
+      toast.error("Couldn't copy password")
     } finally {
       setBusy(false)
     }
@@ -101,7 +101,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       onForgotten(await bridge.forget(credential.id))
       onBack()
     } catch {
-      throw new Error("Couldn't delete that password")
+      throw new Error("Couldn't delete password")
     } finally {
       setBusy(false)
     }

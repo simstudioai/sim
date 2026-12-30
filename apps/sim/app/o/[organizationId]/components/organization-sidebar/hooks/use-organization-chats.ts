@@ -35,6 +35,7 @@ export function useOrganizationChats(organizationId: string, enabled = true) {
     chats,
     isLoading: query.isPending,
     isFailed: isBlockingQueryError(query),
+    isFetching: query.isFetching,
     refetch: query.refetch,
   }
 }

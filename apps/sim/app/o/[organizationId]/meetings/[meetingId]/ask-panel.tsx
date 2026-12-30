@@ -217,7 +217,7 @@ export function Ask(props: AskProps) {
     <>
       {chat.error && (
         <div className='px-4'>
-          <QueryLoadError query={chat} fallback="Couldn't load the chat" />
+          <QueryLoadError query={chat} fallback="Couldn't load chat" />
         </div>
       )}
       {chatId ? (

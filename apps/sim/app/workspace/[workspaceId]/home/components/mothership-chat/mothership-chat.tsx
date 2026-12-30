@@ -1121,7 +1121,7 @@ export function MothershipChat({
             </div>
           ) : onRetryLoad && showsLoadError ? (
             <ResourceLoadError
-              message="Couldn't load this chat"
+              message="Couldn't load chat"
               onRetry={onRetryLoad}
               isRetrying={isRetryingLoad}
             />

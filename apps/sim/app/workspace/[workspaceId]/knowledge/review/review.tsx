@@ -174,7 +174,7 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
                   answer: kind,
                   documentIds: [document.id],
                 },
-                { onError: (error) => toastError("Couldn't save your answer", error) }
+                { onError: (error) => toastError("Couldn't save answer", error) }
               ),
           }))}
         />

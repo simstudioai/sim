@@ -116,7 +116,7 @@ export function ToolPermissionCard({
         }
         // Anything else may be transient. Put the cards back so the user can
         // try again, since the turn is still blocked on this answer.
-        toast.error("Couldn't save your choice")
+        toast.error("Couldn't save choice")
         clearSubmitted(ids)
         setSubmitting(null)
       }

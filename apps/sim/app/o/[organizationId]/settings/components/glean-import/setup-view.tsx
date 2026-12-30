@@ -53,7 +53,7 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
   }
   return (
     <SettingsPanel tabs={tabs}>
-      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load the setup" /> : null}
+      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load setup" /> : null}
     </SettingsPanel>
   )
 }
@@ -90,7 +90,7 @@ function LoadedSetup({
       onSuccess: () => {
         if (body.enabled !== undefined) router.refresh()
       },
-      onError: (error) => toastError("Couldn't save the setup", error),
+      onError: (error) => toastError("Couldn't save setup", error),
     })
 
   const describeImporting = () => {

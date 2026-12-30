@@ -30,7 +30,7 @@ export function CookiePreferences() {
       await saveConsents('custom', { uiSource: 'settings' })
     } catch (error) {
       revert()
-      toastError("Couldn't save your cookie preferences", error)
+      toastError("Couldn't save cookie preferences", error)
     } finally {
       setSaving(false)
     }

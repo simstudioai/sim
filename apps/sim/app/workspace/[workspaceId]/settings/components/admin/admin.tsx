@@ -140,7 +140,7 @@ export function Admin() {
     if (nextEnvironment === settings?.mothershipEnvironment || updateSetting.isPending) return
     updateSetting.mutate(
       { key: 'mothershipEnvironment', value: nextEnvironment },
-      { onError: (error) => toastError("Couldn't save the agent environment", error) }
+      { onError: (error) => toastError("Couldn't save agent environment", error) }
     )
   }
 
