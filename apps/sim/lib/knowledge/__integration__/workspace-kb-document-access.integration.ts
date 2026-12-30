@@ -30,6 +30,7 @@ import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
@@ -42,6 +43,8 @@ import type {
 } from '@/lib/knowledge/access/types'
 import { type KnowledgeSearchMode, retrieveKnowledgeSearch } from '@/lib/knowledge/search/queries'
 import { embeddingVectorValues } from '@/lib/knowledge/vector-columns'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 
 afterAll(async () => {
@@ -196,6 +199,23 @@ describe.each([
     async (mode) => {
       const owner: Principal = { kind: 'session', userId: ids.aliceId, sessionId: 'fixture-owner' }
       expect(await search(owner, mode)).toEqual([...readable, personal].sort())
+    }
+  )
+
+  /** An outside inbox sender's run names the owner but answers someone else. */
+  it.each(modes)(
+    "keeps the owner's documents out of a run with no caller, and in the owner's own (%s)",
+    async (mode) => {
+      const run = (userIsActing: boolean) => {
+        const principal = createCopilotChatPrincipal(
+          { userId: ids.aliceId, userIsActing, workspaceId: ids.workspaceId, chatId: generateId() },
+          'sim:knowledge'
+        )
+        markCopilotWorkspaceInvocation(principal, { ...NO_SECRET_AUTHORITY, userIsActing })
+        return principal
+      }
+      expect(await search(run(false), mode)).toEqual([...readable].sort())
+      expect(await search(run(true), mode)).toEqual([...readable, personal].sort())
     }
   )
 

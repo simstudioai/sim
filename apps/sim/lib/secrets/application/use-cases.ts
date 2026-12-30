@@ -4,7 +4,6 @@ import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
-import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { setRecordValue } from '@/lib/core/utils/records'
@@ -31,7 +30,7 @@ import {
   getEffectiveEnvironmentSnapshot,
   getPersonalAndWorkspaceEnv,
 } from '@/lib/environment/utils'
-import { runHasNoCaller } from '@/lib/mothership/auth/run-authority'
+import { principalHasNoCaller } from '@/lib/mothership/auth/run-authority'
 import { secretOperations } from '@/lib/secrets/application/operations'
 import { scanSecretReferences } from '@/lib/secrets/references/scan'
 import { getSecretUsage } from '@/lib/secrets/usage/queries'
@@ -260,13 +259,11 @@ export const listSecretsUseCase = defineAuthorizedWorkspaceUseCase({
      * values remain bounded by the metadata page. A run with no caller answers someone
      * outside the workspace, so it gets names only.
      */
-    const authority = copilotInvocationSecretAuthority(principal)
-    const visibleNames =
-      authority && runHasNoCaller(authority)
-        ? []
-        : page.data.flatMap((row) =>
-            row.type === 'env_workspace' && row.unredacted && row.envKey ? [row.envKey] : []
-          )
+    const visibleNames = principalHasNoCaller(principal)
+      ? []
+      : page.data.flatMap((row) =>
+          row.type === 'env_workspace' && row.unredacted && row.envKey ? [row.envKey] : []
+        )
     const values: Record<string, string> = {}
     if (visibleNames.length > 0) {
       const snapshot = await getEffectiveEnvironmentSnapshot(userId, context.workspaceId)
