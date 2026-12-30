@@ -1,6 +1,7 @@
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
@@ -147,6 +148,7 @@ import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import { projectResolvedSecretDiagnosticContent } from '@/executor/utils/resolved-secret-content-projection'
 import {
   isResolvedSecretTraceProvenanceV1,
+  type ResolvedSecretTraceProvenanceV1,
   type ResolvedSecretTraceRegistry,
 } from '@/executor/utils/resolved-secret-trace-registry'
 import type { ErrorInfo } from '@/tools/error-extractors'
@@ -630,6 +632,39 @@ function enforceCopilotCredentialSelection(
   )
 }
 
+/**
+ * One ciphertext per account secret for the life of a run, keyed by the run's registry lineage
+ * and the secret's digest so no plaintext is held. Encryption is randomized and a registry keys
+ * entries by ciphertext, so re-encrypting a token in every block or tool call's fork would add an
+ * entry per call until a long run hit its provenance capacity. Held weakly, the ciphertexts go
+ * with the run.
+ */
+const credentialSecretCiphertexts = new WeakMap<object, Map<string, Promise<string>>>()
+
+/** Encrypts account secrets into a provenance envelope a registry can import. */
+async function credentialSecretProvenance(
+  tokens: readonly (string | undefined)[],
+  registry: ResolvedSecretTraceRegistry
+): Promise<ResolvedSecretTraceProvenanceV1> {
+  const { encryptSecret } = await import('@/lib/core/security/encryption')
+  const ciphertexts = credentialSecretCiphertexts.get(registry.lineage) ?? new Map()
+  credentialSecretCiphertexts.set(registry.lineage, ciphertexts)
+  const secrets = [...new Set(tokens.filter((token): token is string => Boolean(token)))]
+  const entries = await Promise.all(
+    secrets.map(async (token) => {
+      const digest = sha256Hex(token)
+      let ciphertext = ciphertexts.get(digest)
+      if (!ciphertext) {
+        ciphertext = encryptSecret(token).then(({ encrypted }) => encrypted)
+        ciphertexts.set(digest, ciphertext)
+        ciphertext.catch(() => ciphertexts.delete(digest))
+      }
+      return { encryptedValue: await ciphertext }
+    })
+  )
+  return { version: 1, complete: true, entries }
+}
+
 /** Protects only the account secrets resolved for this Assistant call, including provider reflections. */
 async function registerAssistantCredentialSecrets(
   registry: ResolvedSecretTraceRegistry | undefined,
@@ -638,17 +673,43 @@ async function registerAssistantCredentialSecrets(
   if (typeof window !== 'undefined' || !registry) {
     throw new Error('Assistant credential use requires a trusted secret projection registry')
   }
-  const { encryptSecret } = await import('@/lib/core/security/encryption')
-  const secrets = [...new Set(tokens.filter((token): token is string => Boolean(token)))]
-  const entries = await Promise.all(
-    secrets.map(async (token) => ({ encryptedValue: (await encryptSecret(token)).encrypted }))
-  )
-  const imported = await registry.importProvenance(
-    { version: 1, complete: true, entries },
-    { trusted: true, anonymous: true, origin: 'tools.assistantCredentials' }
-  )
+  const provenance = await credentialSecretProvenance(tokens, registry)
+  const imported = await registry.importProvenance(provenance, {
+    trusted: true,
+    anonymous: true,
+    origin: 'tools.assistantCredentials',
+  })
   if (!imported || !registry.isComplete()) {
     throw new Error('Assistant account secrets could not be protected before execution')
+  }
+}
+
+/**
+ * Protects the account secrets a workflow run's tool call resolved, so a provider that echoes
+ * them back is masked in model input, logs and outputs like the run's other secrets.
+ *
+ * Unlike the Assistant's, a failure does not fail the tool call: it latches the registry, which
+ * makes every later model call refuse, so an untracked token still never reaches a model. A
+ * registry already latched is refusing for the same reason and is left as it is.
+ */
+async function registerRunCredentialSecrets(
+  registry: ResolvedSecretTraceRegistry | undefined,
+  tokens: readonly (string | undefined)[]
+): Promise<void> {
+  if (!registry || registry.isPermanentlyIncomplete()) return
+  let imported = false
+  try {
+    const provenance = await credentialSecretProvenance(tokens, registry)
+    imported = await registry.tryImportProvenance([provenance], {
+      trusted: true,
+      anonymous: true,
+      origin: 'tools.runCredentials',
+    })
+  } catch {}
+  if (!imported) {
+    registry.markIncomplete('credential-secret-registration-failed', {
+      origin: 'tools.runCredentials',
+    })
   }
 }
 
@@ -2396,12 +2457,11 @@ async function executeToolImplementation(
             }
           }
 
+          const credentialSecrets = [data.accessToken, data.idToken, data.applicationKey]
           if (operationContext?.requestMode === 'assistant') {
-            await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, [
-              data.accessToken,
-              data.idToken,
-              data.applicationKey,
-            ])
+            await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
+          } else {
+            await registerRunCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
           }
           authorizedServiceAccountCredential =
             data.credentialType === 'service_account' && credentialTool.oauth
