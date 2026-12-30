@@ -94,6 +94,7 @@ interface ChatsSectionProps {
   isLoading: boolean
   isFailed: boolean
   onRetry: () => void
+  isRetrying: boolean
   isCollapsed: boolean
   pathname: string | null
 }
@@ -104,6 +105,7 @@ export function ChatsSection({
   isLoading,
   isFailed,
   onRetry,
+  isRetrying,
   isCollapsed,
   pathname,
 }: ChatsSectionProps) {
@@ -142,7 +144,13 @@ export function ChatsSection({
               {isLoading ? (
                 <MenuLoadingRow />
               ) : chats.length === 0 ? (
-                <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} inMenu />
+                <SectionPlaceholder
+                  noun='chats'
+                  failed={isFailed}
+                  onRetry={onRetry}
+                  isRetrying={isRetrying}
+                  inMenu
+                />
               ) : (
                 chats.map((chat) => (
                   <CollapsedChatFlyoutItem
@@ -172,7 +180,12 @@ export function ChatsSection({
             {!isLoading && (
               <>
                 {chats.length === 0 && (
-                  <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} />
+                  <SectionPlaceholder
+                    noun='chats'
+                    failed={isFailed}
+                    onRetry={onRetry}
+                    isRetrying={isRetrying}
+                  />
                 )}
                 {chats.map((chat) =>
                   rename.editingId === chat.id ? (

@@ -254,7 +254,7 @@ export function AwsMarketplaceOnboarding({
     return (
       <InviteLayout>
         <InviteStatusCard
-          title="Couldn't load your subscription"
+          title="Couldn't load subscription"
           description={getUserFacingErrorMessage(claimQuery.error, 'Try again.')}
           details={supportContact}
           actions={[{ label: 'Try again', onClick: () => claimQuery.refetch() }, returnHome]}

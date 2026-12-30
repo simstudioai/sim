@@ -214,7 +214,7 @@ export function Sandboxes() {
       })
       toast.success('Sandbox build queued')
     } catch (error) {
-      toastError("Couldn't retry the build", error)
+      toastError("Couldn't retry build", error)
     }
   }, [
     canAdmin,

@@ -2,6 +2,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Chip } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import { captureClientEvent, captureClientException } from '@/lib/posthog/client'
@@ -16,7 +17,7 @@ const MAX_REPORTED_COMPONENT_STACK = 2000
 function ErrorUI() {
   return (
     <ErrorShell title='Something went wrong'>
-      <Chip variant='primary' onClick={() => window.location.reload()}>
+      <Chip leftIcon={RefreshCw} variant='primary' onClick={() => window.location.reload()}>
         Try again
       </Chip>
     </ErrorShell>

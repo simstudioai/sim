@@ -76,7 +76,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
       }
     >
       {query.error && !notFound && !refused && (
-        <QueryLoadError query={query} fallback="Couldn't load this person" />
+        <QueryLoadError query={query} fallback="Couldn't load person" />
       )}
       {!data ? (
         notFound || refused ? (

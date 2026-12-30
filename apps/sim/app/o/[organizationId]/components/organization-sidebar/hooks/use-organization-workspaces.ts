@@ -22,6 +22,7 @@ export function useOrganizationWorkspaces(organizationId: string) {
     pinnedWorkspaceIds,
     isLoading: workspacesQuery.isLoading,
     isFailed: isBlockingQueryError(workspacesQuery),
+    isFetching: workspacesQuery.isFetching,
     refetch: workspacesQuery.refetch,
   }
 }

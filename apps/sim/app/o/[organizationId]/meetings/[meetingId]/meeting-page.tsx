@@ -396,9 +396,7 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   }, [phase, refetch])
   const refused = isRefused(query.error)
   const meeting = readableData(query)
-  const loadError = query.error && (
-    <QueryLoadError query={query} fallback="Couldn't load this meeting" />
-  )
+  const loadError = query.error && <QueryLoadError query={query} fallback="Couldn't load meeting" />
   // A failed check keeps the page as it was; a refusal takes it away.
   if (meeting)
     return (

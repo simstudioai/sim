@@ -6,7 +6,7 @@ import {
   ChipModalDescription,
   ChipModalField,
 } from '@sim/emcn'
-import { ArrowRight, ShieldCheck, Table } from '@sim/emcn/icons'
+import { ArrowRight, RefreshCw, ShieldCheck, Table } from '@sim/emcn/icons'
 import { MicrosoftIcon, OktaIcon } from '@/components/icons'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -172,7 +172,11 @@ export function ProvisioningSource({
           </ChipLink>
         )}
         {!connection.isLoading && (
-          <Chip disabled={connection.isFetching} onClick={() => void connection.refetch()}>
+          <Chip
+            leftIcon={RefreshCw}
+            disabled={connection.isFetching}
+            onClick={() => void connection.refetch()}
+          >
             {connection.isError ? 'Try again' : 'Refresh'}
           </Chip>
         )}

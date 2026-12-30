@@ -41,7 +41,7 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
   if (status.isError)
     return (
       <div className='au:flex au:flex-col au:gap-4'>
-        <h1 className='au:text-2xl'>{"Couldn't open this question"}</h1>
+        <h1 className='au:text-2xl'>{"Couldn't open question"}</h1>
         <p className='au:text-[var(--auth-error)] au:text-body'>
           {getUserFacingErrorMessage(status.error, "Couldn't check your connection. Try again.")}
         </p>

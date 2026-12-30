@@ -37,7 +37,7 @@ export function SiteChoices() {
     try {
       await change()
     } catch {
-      toast.error("Couldn't update this site")
+      toast.error("Couldn't update site")
     } finally {
       setPending(null)
     }
@@ -51,7 +51,7 @@ export function SiteChoices() {
       {agentSignInsQuery.error && (
         <QueryLoadError
           query={agentSignInsQuery}
-          fallback="Couldn't load the sites Chat can sign in to"
+          fallback="Couldn't load sites Chat can sign in to"
         />
       )}
       {agentSignIns.length > 0 && revokeAgentSignIn && (

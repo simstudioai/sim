@@ -72,9 +72,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
             Open Sim to create a workspace
           </ChipLink>
         )}
-        {error && (
-          <QueryLoadError query={workspacesQuery} fallback="Couldn't load your workspaces" />
-        )}
+        {error && <QueryLoadError query={workspacesQuery} fallback="Couldn't load workspaces" />}
       </div>
     </main>
   )

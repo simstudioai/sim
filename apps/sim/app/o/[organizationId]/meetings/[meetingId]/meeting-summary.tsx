@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip, ChipConfirmModal } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -62,6 +63,7 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
   const { mutate: retry, isPending } = useRetryMeetingSummary(organizationId, meeting.id)
   return (
     <Chip
+      leftIcon={RefreshCw}
       variant='border-shadow'
       disabled={isPending}
       onClick={() =>

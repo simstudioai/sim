@@ -159,9 +159,9 @@ function DatabaseConnectionAccountForm({
           : onSubmitCredentials
             ? getUserFacingErrorMessage(
                 submitError,
-                `Couldn't verify the ${descriptor.label} connection`
+                `Couldn't verify ${descriptor.label} connection`
               )
-            : `Couldn't verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions`
+            : `Couldn't verify ${descriptor.label} connection. Check the connection details, network access, and database permissions`
       )
     }
   }

@@ -4158,7 +4158,7 @@ export async function retryDocumentProcessing(
       return {
         success: false,
         status: 'unconfirmed',
-        message: "Couldn't confirm the document's queue state. Try again shortly.",
+        message: "Couldn't confirm document queue state. Try again shortly.",
       }
     }
     logger.info(`Document retry skipped, already queued: ${documentId}`, { requestId })

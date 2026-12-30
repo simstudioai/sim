@@ -25,18 +25,18 @@ import {
 function notifyContinueError(error: BrowserContinueSignInError, browserLabel: string): void {
   switch (error) {
     case 'chrome-not-found':
-      toast.error(`Couldn't find that ${browserLabel} profile`, {
+      toast.error(`Couldn't find ${browserLabel} profile`, {
         description: 'Choose another one',
       })
       return
     case 'unsupported-page':
-      toast.error("Couldn't continue this page in another browser")
+      toast.error("Couldn't continue page in another browser")
       return
     case 'launch-failed':
       toast.error(`Couldn't open ${browserLabel}`, { description: 'Open it, then try again' })
       return
     default:
-      toast.error(`Couldn't open this page in ${browserLabel}`)
+      toast.error(`Couldn't open page in ${browserLabel}`)
   }
 }
 

@@ -12,19 +12,20 @@ import { getDesktopBridge, setDesktopPreferencesSnapshot } from '@/lib/desktop'
  *
  * `run` returns the next preferences to publish, or nothing to skip
  * publishing without an error (e.g. the user cancelled a chooser dialog).
- * Throwing reports `errorMessage`.
+ * Throwing raises an error toast: `error` is its `Couldn't …` title, or the title and a
+ * description that says what the failure means.
  *
  * `mutate` is referentially stable across renders (the arguments are read
  * through refs), so it can be handed to memoized children directly.
  */
 export function useDesktopPreferenceMutation<Args extends unknown[]>(
   run: (bridge: SimDesktopApi, ...args: Args) => Promise<DesktopPreferences | null | undefined>,
-  errorMessage: string,
+  error: string | { title: string; description: string },
   onPreferences: (next: DesktopPreferences) => void
 ): { pending: boolean; mutate: (...args: Args) => Promise<void> } {
   const [pending, setPending] = useState(false)
-  const configRef = useRef({ run, errorMessage, onPreferences })
-  configRef.current = { run, errorMessage, onPreferences }
+  const configRef = useRef({ run, error, onPreferences })
+  configRef.current = { run, error, onPreferences }
 
   const mutate = useCallback(async (...args: Args) => {
     const bridge = getDesktopBridge()
@@ -36,7 +37,9 @@ export function useDesktopPreferenceMutation<Args extends unknown[]>(
       configRef.current.onPreferences(next)
       setDesktopPreferencesSnapshot(next)
     } catch {
-      toast.error(configRef.current.errorMessage)
+      const copy = configRef.current.error
+      if (typeof copy === 'string') toast.error(copy)
+      else toast.error(copy.title, { description: copy.description })
     } finally {
       setPending(false)
     }

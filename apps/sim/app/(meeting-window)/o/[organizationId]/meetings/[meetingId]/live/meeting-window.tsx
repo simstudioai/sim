@@ -16,6 +16,7 @@ import {
   Minus,
   PanelLeft,
   PlayOutline,
+  RefreshCw,
   Square,
 } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
@@ -191,7 +192,11 @@ function RecordingNotice({ recording, meetings }: RecordingNoticeProps) {
       <p className='min-w-0 flex-1'>{text}</p>
       {openSettings && <Chip onClick={() => void openSettings()}>Settings</Chip>}
       {remedy && (
-        <Chip variant='border-shadow' onClick={() => apply(remedy)}>
+        <Chip
+          leftIcon={remedy.type === 'retry' ? RefreshCw : undefined}
+          variant='border-shadow'
+          onClick={() => apply(remedy)}
+        >
           {remedy.type === 'retry' ? 'Try again' : 'Keep recording'}
         </Chip>
       )}
@@ -437,7 +442,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
       {recording && <RecordingNotice recording={recording} meetings={bridge.meetings} />}
       {query.error && !refused && (
         <div className='px-4'>
-          <QueryLoadError query={query} fallback="Couldn't load this meeting" />
+          <QueryLoadError query={query} fallback="Couldn't load meeting" />
         </div>
       )}
       {meeting ? (

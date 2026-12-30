@@ -1,6 +1,7 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { usePathname } from 'next/navigation'
 import { SIM_NEW_TAB_PATH } from '@/lib/navigation/browser-extension'
 import { ExtensionNotice } from '@/app/extension/notice'
@@ -18,7 +19,11 @@ export function ExtensionUnavailable({ scope, onRetry, onBackToChat }: Extension
       title={`This ${scope} is unavailable`}
       action={
         <>
-          {onRetry && <Chip onClick={onRetry}>Try again</Chip>}
+          {onRetry && (
+            <Chip leftIcon={RefreshCw} onClick={onRetry}>
+              Try again
+            </Chip>
+          )}
           {onBackToChat ? (
             <Chip onClick={onBackToChat}>Back to chat</Chip>
           ) : newTab ? (

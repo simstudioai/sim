@@ -11,11 +11,11 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
-  Spinner,
   toast,
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
 import { isCalendarDateString } from '@sim/table-cells/dates'
+import { LoadingStatus } from '@/components/ui'
 import type { ColumnDefinition } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { todayAtTtlOffset, ttlValueFromPicker, ttlValueToPickerParts } from '@/lib/table/ttl-picker'
@@ -88,10 +88,7 @@ function InlineDateEditor(props: InlineEditorProps) {
 
   if (timezoneUnavailable) {
     return timezoneState.status === 'loading' ? (
-      <span role='status'>
-        <Spinner />
-        <span className='sr-only'>Loading timezone…</span>
-      </span>
+      <LoadingStatus inline>Loading timezone…</LoadingStatus>
     ) : (
       <span role='status' className='w-full min-w-0 truncate text-control text-[var(--text-muted)]'>
         {timezoneState.status === 'invalid' ? 'Invalid timezone' : 'Timezone unavailable'}

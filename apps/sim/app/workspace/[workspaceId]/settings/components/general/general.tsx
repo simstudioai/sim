@@ -152,7 +152,7 @@ export function General() {
   const handleThemeChange = (value: (typeof THEME_OPTIONS)[number]['value']) => {
     updateSetting.mutate(
       { key: 'theme', value },
-      { onError: (error) => toastError("Couldn't save your theme", error) }
+      { onError: (error) => toastError("Couldn't save theme", error) }
     )
   }
 
@@ -161,7 +161,7 @@ export function General() {
     if (timezone === undefined) return
     updateSetting.mutate(
       { key: 'timezone', value: timezone },
-      { onError: (error) => toastError("Couldn't save your time zone", error) }
+      { onError: (error) => toastError("Couldn't save time zone", error) }
     )
   }
 
@@ -441,7 +441,7 @@ export function General() {
 
       <RenameModal
         title='Rename profile'
-        errorFallback="Couldn't save your name"
+        errorFallback="Couldn't save name"
         open={showNameModal}
         onOpenChange={setShowNameModal}
         currentName={profile?.name ?? ''}

@@ -8,7 +8,6 @@ import {
   EmptyLine,
   scrollFadeAttributes,
   scrollFadeClass,
-  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -21,6 +20,7 @@ import { formatDuration, formatRelativeTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { LoadingStatus } from '@/components/ui'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
@@ -135,7 +135,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
             </div>
           )}
           {viewedRunId && selected.error && (
-            <QueryLoadError query={selected} fallback="Couldn't load this run" />
+            <QueryLoadError query={selected} fallback="Couldn't load run" />
           )}
           {!(viewedRunId && selectedBlocked) && (run || cases.length > 0) && (
             <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />
@@ -195,10 +195,9 @@ interface FreshnessProps {
 function Freshness({ run, loading }: FreshnessProps) {
   if (loading)
     return (
-      <p role='status'>
-        <Spinner />
-        <span className='sr-only'>Loading run…</span>
-      </p>
+      <LoadingStatus inline className='flex'>
+        Loading run…
+      </LoadingStatus>
     )
   const line = freshnessLine(run)
   if (!line) return null

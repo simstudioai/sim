@@ -79,7 +79,7 @@ export function useComposerSubmission({ scope, mode }: UseComposerSubmissionProp
           if (commit() !== false) clear()
         })
         .catch((error: unknown) => {
-          if (active.current === result) toastError("Couldn't attach the current page", error)
+          if (active.current === result) toastError("Couldn't attach current page", error)
         })
         .finally(() => {
           if (active.current === result) {

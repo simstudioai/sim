@@ -9,16 +9,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  Chip,
-  ChipInput,
-  ChipTextarea,
-  cn,
-  FieldError,
-  focusRingOutsetClass,
-  Spinner,
-} from '@sim/emcn'
-import { ShieldCheck } from '@sim/emcn/icons'
+import { Chip, ChipInput, ChipTextarea, cn, FieldError, focusRingOutsetClass } from '@sim/emcn'
+import { RefreshCw, ShieldCheck } from '@sim/emcn/icons'
 import { omit } from '@sim/utils/object'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
 import { AssistantActionReceipt } from '@/components/assistant-actions/action-receipt'
@@ -27,6 +19,7 @@ import {
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
 import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import { ACTIVITY_ROW_CLASS, ActivityStatus } from '@/components/ui/activity-status'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
@@ -522,7 +515,9 @@ export function AssistantActionReviewMessage({
           {missingRecovery.length > 0 && (
             <div className='flex items-center gap-2 pb-3'>
               {missingRecovery.some(({ query }) => query.isLoading) ? (
-                <ReviewLoading label='Loading action history' />
+                <LoadingStatus inline className={ACTIVITY_ROW_CLASS}>
+                  Loading action history
+                </LoadingStatus>
               ) : (
                 <ActivityStatus
                   label='Action details unavailable'
@@ -531,6 +526,7 @@ export function AssistantActionReviewMessage({
               )}
               {missingRecovery.some(({ query }) => query.isError) && (
                 <Chip
+                  leftIcon={RefreshCw}
                   onClick={() => {
                     for (const { query } of missingRecovery) void query.refetch()
                   }}
@@ -587,7 +583,11 @@ export function AssistantActionReviewStatus({
   const batch = message?.receiptQueries.get(toolCallId)
   if (!awaitingApproval && !batch) return fallback
   if (review.query.isPending || message?.receiptQuery.isLoading || batch?.isPending)
-    return <ReviewLoading label='Loading action review' />
+    return (
+      <LoadingStatus inline className={ACTIVITY_ROW_CLASS}>
+        Loading action review
+      </LoadingStatus>
+    )
   if (
     message?.streamId === review.streamId &&
     !review.query.isError &&
@@ -604,20 +604,6 @@ export function AssistantActionReviewStatus({
     )
   if (!awaitingApproval) return fallback
   return <ActivityStatus label={`${title} · No longer waiting for review`} isActive={false} />
-}
-
-interface ReviewLoadingProps {
-  label: string
-}
-
-/** A review still loading: one unworded spinner, its label for screen readers only. */
-function ReviewLoading({ label }: ReviewLoadingProps) {
-  return (
-    <span role='status' className={ACTIVITY_ROW_CLASS}>
-      <Spinner />
-      <span className='sr-only'>{label}</span>
-    </span>
-  )
 }
 
 interface ReviewAvailabilityProps {

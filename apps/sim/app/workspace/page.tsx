@@ -216,7 +216,7 @@ export default function WorkspacePage() {
   if (failedToLoad) {
     return (
       <WorkspaceStatusCard
-        title="Couldn't load your workspaces"
+        title="Couldn't load workspaces"
         description='Try again, or sign out and back in.'
         primaryLabel='Try again'
         onPrimary={() => window.location.reload()}

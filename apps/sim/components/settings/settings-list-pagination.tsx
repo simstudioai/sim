@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback } from 'react'
-import { Chip, Spinner } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
@@ -48,10 +49,9 @@ export function SettingsListPagination({
       ) : (
         <>
           {isFetchingNextPage && (
-            <div role='status' className='flex h-7.5 items-center'>
-              <Spinner />
-              <span className='sr-only'>Loading more</span>
-            </div>
+            <LoadingStatus inline className='flex h-7.5'>
+              Loading more
+            </LoadingStatus>
           )}
           {/* Stays mounted while the page loads, so a keyboard user's focus survives the press. */}
           <div className='sr-only focus-within:not-sr-only'>

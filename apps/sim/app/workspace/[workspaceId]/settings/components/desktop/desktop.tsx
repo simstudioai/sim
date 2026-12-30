@@ -75,7 +75,10 @@ export function Desktop() {
   const { pending: fullFileAccessPending, mutate: setFullFileAccess } =
     useDesktopPreferenceMutation(
       async (bridge, enabled: boolean) => bridge.settings.setFullFileAccess?.(enabled),
-      "Couldn't save file access settings. Your previous setting may return after restarting Sim",
+      {
+        title: "Couldn't save file access settings",
+        description: 'Your previous setting may return after restarting Sim',
+      },
       setPreferences
     )
 
@@ -83,7 +86,7 @@ export function Desktop() {
     useDesktopPreferenceMutation(
       async (bridge, shortcut: QuickChatShortcut | null) =>
         bridge.settings.setQuickChatShortcut?.(shortcut),
-      "Couldn't update the quick chat shortcut",
+      "Couldn't update quick chat shortcut",
       setPreferences
     )
 
@@ -97,7 +100,7 @@ export function Desktop() {
     useDesktopPreferenceMutation(
       async (bridge, action: MeetingShortcutAction, shortcut: MeetingShortcut | null) =>
         bridge.settings.setMeetingShortcut?.(action, shortcut),
-      "Couldn't update the meeting shortcut",
+      "Couldn't update meeting shortcut",
       setPreferences
     )
 

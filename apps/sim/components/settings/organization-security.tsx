@@ -89,7 +89,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
   const loadError = policy.error && (
-    <QueryLoadError query={policy} fallback="Couldn't load the two-factor requirement" />
+    <QueryLoadError query={policy} fallback="Couldn't load two-factor requirement" />
   )
   if (!data) return loadError
 
@@ -103,7 +103,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
       await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: false })
       toast.success('Two-factor authentication no longer required')
     } catch (updateError) {
-      toastError("Couldn't update the two-factor requirement", updateError)
+      toastError("Couldn't update two-factor requirement", updateError)
     }
   }
 

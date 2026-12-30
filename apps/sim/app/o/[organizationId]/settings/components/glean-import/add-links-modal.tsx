@@ -93,7 +93,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
               {look.error
                 ? getUserFacingErrorMessage(look.error, "Couldn't look for links. Try again")
                 : items.isError
-                  ? "Couldn't load the links"
+                  ? "Couldn't load links"
                   : LISTING_ERROR_TEXT[listingError ?? 'stalled']}
             </ChipModalError>
           </ChipModalBody>
@@ -218,7 +218,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             : isTooMany
               ? `Sim can save up to ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Change fewer, add those links, then look again for the rest.`
               : start.error &&
-                getUserFacingErrorMessage(start.error, "Couldn't add the links. Try again")}
+                getUserFacingErrorMessage(start.error, "Couldn't add links. Try again")}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

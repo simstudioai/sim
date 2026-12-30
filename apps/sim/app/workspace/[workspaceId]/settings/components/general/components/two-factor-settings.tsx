@@ -95,14 +95,11 @@ export function TwoFactorSettings() {
     <>
       <SettingsRow label='Two-factor authentication' description={enabled ? 'On' : undefined}>
         {passwordAccount.isError && passwordUnknown ? (
-          <QueryLoadError query={passwordAccount} fallback="Couldn't load your sign-in methods" />
+          <QueryLoadError query={passwordAccount} fallback="Couldn't load sign-in methods" />
         ) : enabled ? (
           <>
             {policyFailed ? (
-              <QueryLoadError
-                query={policy}
-                fallback="Couldn't load your organization's two-factor policy"
-              />
+              <QueryLoadError query={policy} fallback="Couldn't load two-factor policy" />
             ) : requiredByOrganization ? (
               <span className='text-caption text-[var(--text-muted)]'>
                 Required by your organization
@@ -309,7 +306,7 @@ function ConfirmNewSecret({
             disabled={busy}
             error={
               confirmSetup.error
-                ? describeTwoFactorError(confirmSetup.error, "Couldn't verify the code. Try again")
+                ? describeTwoFactorError(confirmSetup.error, "Couldn't verify code. Try again")
                 : undefined
             }
           />
@@ -395,7 +392,7 @@ const STEP_UP_PENDING_LABELS: Record<StepUpAction, string> = {
 
 const STEP_UP_FAILURES: Record<StepUpAction, string> = {
   regenerate: "Couldn't regenerate backup codes. Try again",
-  replace: "Couldn't change your authenticator app. Try again",
+  replace: "Couldn't change authenticator app. Try again",
   disable: "Couldn't turn off two-factor authentication. Try again",
 }
 

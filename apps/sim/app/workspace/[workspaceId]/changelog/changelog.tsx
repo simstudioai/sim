@@ -45,7 +45,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
     <Resource>
       <Resource.Header title='Changelog' />
       {query.error && (loadBlocked || !query.isFetchNextPageError) && (
-        <QueryLoadError query={query} fallback="Couldn't load the changelog" />
+        <QueryLoadError query={query} fallback="Couldn't load changelog" />
       )}
       {!data ? null : releases.length === 0 ? (
         <EmptyLine inset='page'>No releases yet</EmptyLine>

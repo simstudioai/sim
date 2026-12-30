@@ -365,7 +365,7 @@ export default function Logs() {
     } else if (deepLinkQuery.isError) {
       // A link to a run that is gone, or not this workspace's, says so and leaves the list as is.
       setPendingExecutionId(null)
-      toastError("Couldn't open that run", deepLinkQuery.error)
+      toastError("Couldn't open run", deepLinkQuery.error)
       void setExecutionId(null, executionIdWriteOptions)
     }
   }, [

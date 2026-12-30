@@ -1,7 +1,7 @@
 'use client'
 
 import { Chip, FieldError } from '@sim/emcn'
-import { Check } from '@sim/emcn/icons'
+import { Check, RefreshCw } from '@sim/emcn/icons'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import {
   InteractionCard,
@@ -71,7 +71,10 @@ function SearchIntegrationConnectionControl({
       {connection.error && (
         <FieldError>
           {connection.error}{' '}
-          <Chip onClick={connection.inventoryError ? () => void connection.retry() : handleConnect}>
+          <Chip
+            leftIcon={RefreshCw}
+            onClick={connection.inventoryError ? () => void connection.retry() : handleConnect}
+          >
             Try again
           </Chip>
         </FieldError>

@@ -380,7 +380,7 @@ export function AccountWidgetFrame({
         {ready && children}
         {connection.connected && (read.isError || state === 'unavailable') && (
           <ResourceLoadError
-            message={`Couldn't load your ${noun}`}
+            message={`Couldn't load ${noun}`}
             onRetry={read.refetch}
             isRetrying={read.isRetrying}
           />

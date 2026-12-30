@@ -213,7 +213,7 @@ export function TranscriptPanel({
       )}
       {refetchError && (
         <div className='px-4'>
-          <QueryLoadError query={transcript} fallback="Couldn't load the transcript" />
+          <QueryLoadError query={transcript} fallback="Couldn't load transcript" />
         </div>
       )}
       {meeting.transcriptUnavailable ? (
@@ -262,7 +262,7 @@ export function TranscriptPanel({
           {missingError && (
             <div className='px-4'>
               <ResourceLoadError
-                message={getUserFacingErrorMessage(missingError, "Couldn't load the transcript")}
+                message={getUserFacingErrorMessage(missingError, "Couldn't load transcript")}
                 onRetry={() => void fetchNextPage()}
                 isRetrying={isFetching}
                 inline

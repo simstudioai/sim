@@ -247,7 +247,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             aria-label='Break adoption down by'
           />
           {breakdown.isError && (
-            <QueryLoadError query={breakdown} fallback="Couldn't load the breakdown" />
+            <QueryLoadError query={breakdown} fallback="Couldn't load breakdown" />
           )}
           {isBlockingQueryError(breakdown) || !breakdown.data ? null : breakdown.data.rows
               .length === 0 ? (

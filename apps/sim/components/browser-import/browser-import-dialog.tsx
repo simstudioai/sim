@@ -13,12 +13,12 @@ import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
 const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'unsupported-platform': 'Importing from another browser is only supported on macOS.',
-  'chrome-not-found': "Couldn't find that browser profile.",
+  'chrome-not-found': "Couldn't find browser profile.",
   'keychain-unavailable':
     "Sim needs your permission to read that browser's saved data. Allow the Keychain prompt and try again.",
   'keychain-item-missing': 'Open that browser once, then import again.',
   'profile-unreadable':
-    "Couldn't read that browser's data. Try quitting the other browser, then import again.",
+    "Couldn't read browser's data. Try quitting the other browser, then import again.",
   'unsupported-schema': "Sim can't read that browser's data format yet.",
   'nothing-imported': 'Nothing from that profile could be imported.',
   'vault-unavailable':
@@ -88,7 +88,7 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
         onOpenChange(false)
       }
       await onImported().catch(() => {
-        toast.error("Couldn't refresh the browser", {
+        toast.error("Couldn't refresh browser", {
           description: 'The import finished. Try reopening the browser',
         })
       })

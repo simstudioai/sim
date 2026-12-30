@@ -475,7 +475,7 @@ export function LogDetailsContent({
               </div>
             ) : traceContent.status === 'error' ? (
               <ResourceLoadError
-                message={getUserFacingErrorMessage(traceContent.error, "Couldn't load the trace")}
+                message={getUserFacingErrorMessage(traceContent.error, "Couldn't load trace")}
                 onRetry={traceContent.retry}
                 isRetrying={traceContent.isRetrying}
               />

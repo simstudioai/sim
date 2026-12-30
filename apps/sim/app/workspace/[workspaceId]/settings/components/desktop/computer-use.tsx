@@ -77,7 +77,7 @@ function ComputerUseSettingsControls() {
     <>
       {error && (
         <ResourceLoadError
-          message="Couldn't reach the computer use helper"
+          message="Couldn't reach computer use helper"
           isRetrying={isRetrying}
           onRetry={() => {
             setIsRetrying(true)

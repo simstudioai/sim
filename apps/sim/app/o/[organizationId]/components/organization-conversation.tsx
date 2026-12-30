@@ -297,12 +297,12 @@ function OrganizationConversationContent({
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error("Couldn't open this resource")
+      toast.error("Couldn't open resource")
       return
     }
     const destination = panelOptions ? window.open('about:blank', '_blank') : null
     if (panelOptions && !destination) {
-      toast.error("Couldn't open this resource", { description: 'Allow pop-ups for Sim' })
+      toast.error("Couldn't open resource", { description: 'Allow pop-ups for Sim' })
       return
     }
     if (destination) destination.opener = null
@@ -312,7 +312,7 @@ function OrganizationConversationContent({
       })
       if (host.hostOrganizationId !== organization.id) {
         destination?.close()
-        toast.error("Couldn't open this resource", {
+        toast.error("Couldn't open resource", {
           description: 'It is outside this organization',
         })
         return

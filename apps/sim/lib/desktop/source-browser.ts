@@ -120,7 +120,7 @@ async function startRequest(
       const { owner, body, credentialGroupId } = request
       const result = await requestJson(startOrganizationSlackConfigurationContract, {
         params: { id: owner.organizationId, groupId: credentialGroupId },
-        body: { appId: body.appId, teamId: body.teamId, requiredScopes: body.requiredScopes },
+        body: { appId: body.appId, teamId: body.teamId },
       })
       return {
         url: result.authorizationUrl,

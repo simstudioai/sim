@@ -90,7 +90,7 @@ function DefaultMemberLimitContent({
       savedLimit={seeded ? data.creditLimit : undefined}
       loadError={
         isError && !isFetching
-          ? getUserFacingErrorMessage(error, "Couldn't load the default limit")
+          ? getUserFacingErrorMessage(error, "Couldn't load default limit")
           : null
       }
       onRetry={() => void refetch()}

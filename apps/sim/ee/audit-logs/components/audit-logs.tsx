@@ -523,7 +523,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
         <QueryLoadError query={auditLogs} fallback="Couldn't load audit logs" />
       )}
       {loadBlocked ? null : isWorkspaceScopeUnavailable ? (
-        <QueryLoadError query={scopedWorkspaceQuery} fallback="Couldn't load that workspace" />
+        <QueryLoadError query={scopedWorkspaceQuery} fallback="Couldn't load workspace" />
       ) : isLoading || isWorkspaceScopePending ? null : (
         <SettingsSection>
           <ActivityLog

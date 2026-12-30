@@ -119,7 +119,7 @@ export function DesktopUpdateGate() {
         </p>
       )}
       {updateState.status === 'error' && (
-        <FieldError>Couldn't download the update. Check your connection and try again</FieldError>
+        <FieldError>Couldn't download update. Check your connection and try again</FieldError>
       )}
     </div>
   )

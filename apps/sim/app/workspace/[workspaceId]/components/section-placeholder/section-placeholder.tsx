@@ -9,6 +9,8 @@ interface SectionPlaceholderProps {
   /** The first read failed, so the list is unknown rather than empty. */
   failed: boolean
   onRetry: () => void
+  /** The retry is in flight. */
+  isRetrying: boolean
   /** Renders inside the collapsed rail's flyout menu instead of the expanded section. */
   inMenu?: boolean
 }
@@ -21,6 +23,7 @@ export function SectionPlaceholder({
   noun,
   failed,
   onRetry,
+  isRetrying,
   inMenu = false,
 }: SectionPlaceholderProps) {
   const reason = `Couldn't load ${noun}`
@@ -33,7 +36,7 @@ export function SectionPlaceholder({
     )
   }
   return failed ? (
-    <ResourceLoadError inline message={reason} onRetry={onRetry} isRetrying={false} />
+    <ResourceLoadError inline message={reason} onRetry={onRetry} isRetrying={isRetrying} />
   ) : (
     <EmptyLine inset='row'>{empty}</EmptyLine>
   )

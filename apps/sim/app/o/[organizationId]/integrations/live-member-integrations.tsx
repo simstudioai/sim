@@ -110,7 +110,7 @@ export function LiveMemberIntegrations({
   const entries = accounts ? memberIntegrationEntries(accounts, policyList) : []
   const selected = entries.find((entry) => entry.id === integration)
   const inventoryError = inventory.error && (
-    <QueryLoadError query={inventory} fallback="Couldn't load your integrations" />
+    <QueryLoadError query={inventory} fallback="Couldn't load integrations" />
   )
   const status = isBlockingQueryError(inventory) ? inventoryError : null
   const errors = (

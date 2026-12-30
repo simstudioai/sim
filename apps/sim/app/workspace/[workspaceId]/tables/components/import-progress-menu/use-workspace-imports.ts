@@ -78,7 +78,7 @@ export function useWorkspaceImports(
           table.jobType === 'delete'
             ? `Couldn't delete rows from "${table.name}"`
             : table.jobType === 'backfill'
-              ? `Couldn't fill a column in "${table.name}"`
+              ? `Couldn't fill column in "${table.name}"`
               : `Couldn't import into "${table.name}"`
         toast.error(fallback, { description: table.jobError || undefined })
         if (table.jobType === 'import') store.notify(table.id)

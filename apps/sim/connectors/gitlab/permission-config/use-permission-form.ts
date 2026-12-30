@@ -78,7 +78,7 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
       selected = {
         error: getUserFacingErrorMessage(
           error,
-          "Couldn't read this CSV. Save it as UTF-8 and try again"
+          "Couldn't read CSV. Save it as UTF-8 and try again"
         ),
       }
     }

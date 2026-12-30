@@ -34,7 +34,7 @@ export function PrivacySettings() {
       setBrowserTelemetryPreference(checked)
     } catch (error) {
       setBrowserTelemetryPreference(previous)
-      toastError("Couldn't save your telemetry preference", error)
+      toastError("Couldn't save telemetry preference", error)
     }
   }
 

@@ -14,7 +14,7 @@ describe('resolvePreviewError', () => {
     [
       'a viewer chunk that failed to download',
       Object.assign(new Error('Loading chunk 812 failed.'), { name: 'ChunkLoadError' }),
-      "Couldn't load the viewer. Reload the page",
+      "Couldn't load viewer. Reload the page",
     ],
     [
       'an archive over the preview limit',

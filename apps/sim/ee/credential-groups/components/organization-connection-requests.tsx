@@ -152,10 +152,7 @@ export function OrganizationConnectionRequests({
           disabled={update.isPending}
           error={
             update.error
-              ? getUserFacingErrorMessage(
-                  update.error,
-                  "Couldn't save the request policy. Try again"
-                )
+              ? getUserFacingErrorMessage(update.error, "Couldn't save request policy. Try again")
               : undefined
           }
           onClose={() => setEditor(null)}

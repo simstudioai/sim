@@ -12,6 +12,7 @@ import {
   ChipModalHeader,
   EmptyLine,
 } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -62,6 +63,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
               </ChipLink>
             ) : (
               <Chip
+                leftIcon={RefreshCw}
                 variant='border-shadow'
                 disabled={nearby.isFetching}
                 onClick={() => void nearby.refetch()}

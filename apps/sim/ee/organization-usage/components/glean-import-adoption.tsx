@@ -73,7 +73,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   const loadBlocked = isBlockingQueryError(adoption)
   const data = readableData(adoption)
   const loadError = adoption.error && (
-    <QueryLoadError query={adoption} fallback="Couldn't load the Glean import" />
+    <QueryLoadError query={adoption} fallback="Couldn't load Glean import" />
   )
   if (isSetUp && loadBlocked) return loadError
   if (isSetUp && adoption.isPending) return null

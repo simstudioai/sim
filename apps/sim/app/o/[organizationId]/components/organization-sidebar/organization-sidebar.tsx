@@ -59,7 +59,7 @@ const OrganizationSearchResults = dynamic(loadOrganizationSearchResults, { ssr: 
 
 interface OrganizationChatsProps extends Omit<
   ComponentProps<typeof ChatsSection>,
-  'chats' | 'isLoading' | 'isFailed' | 'onRetry'
+  'chats' | 'isLoading' | 'isFailed' | 'onRetry' | 'isRetrying'
 > {
   organizationId: string
 }
@@ -71,7 +71,7 @@ interface OrganizationSidebarProps {
 }
 
 function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps) {
-  const { chats, isLoading, isFailed, refetch } = useOrganizationChats(organizationId)
+  const { chats, isLoading, isFailed, isFetching, refetch } = useOrganizationChats(organizationId)
   return (
     <ChatsSection
       {...props}
@@ -80,6 +80,7 @@ function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps)
       isLoading={isLoading}
       isFailed={isFailed}
       onRetry={refetch}
+      isRetrying={isFetching}
     />
   )
 }
