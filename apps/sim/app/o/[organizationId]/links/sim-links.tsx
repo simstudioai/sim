@@ -200,6 +200,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
           isOpen={contextMenu.isOpen}
           position={contextMenu.position}
           onClose={contextMenu.closeMenu}
+          onOpen={() => openLink(menuLink.name)}
           onCopyLink={() => void copyLink(menuLink.name)}
           onEdit={menuLink.canEdit ? () => setEditing(menuLink) : undefined}
           onDelete={menuLink.canEdit ? () => setDeleting(menuLink) : undefined}

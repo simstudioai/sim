@@ -3026,7 +3026,7 @@ describe('useChat remount send recovery', () => {
           admissionUnknown: admissionUnknown !== false,
         }),
       ])
-      expect(document.body.textContent).toContain('Edit or remove it before sending.')
+      expect(document.body.textContent).toContain('Edit the message before sending')
       const notifications = () => document.querySelectorAll('[aria-label="Notifications"] li')
       expect(notifications()).toHaveLength(1)
       await act(async () => {
@@ -3039,7 +3039,7 @@ describe('useChat remount send recovery', () => {
       expect(state.abortBodies).toHaveLength(0)
       expect(state.postBodies).toHaveLength(0)
       expect(notifications()).toHaveLength(1)
-      expect(notifications()[0].textContent).toContain('Edit or remove it before sending.')
+      expect(notifications()[0].textContent).toContain('Edit the message before sending')
       await act(() => {
         void getResult().sendNow('queued-selection')
       })

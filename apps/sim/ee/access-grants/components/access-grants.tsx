@@ -66,7 +66,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
     grantView.open(grantId)
   }
   const viewMember = (userId: string) => show({ 'access-user': userId })
-  /** From "Who has this", a person opens at the place the admin was looking at. */
+  /** From "People with access", a person opens at the place the admin was looking at. */
   const viewMemberHere = (userId: string) =>
     show({ 'access-user': userId, 'access-workspace': params['access-workspace'] })
   const viewItem = (item: string, workspaceId: string | null) =>

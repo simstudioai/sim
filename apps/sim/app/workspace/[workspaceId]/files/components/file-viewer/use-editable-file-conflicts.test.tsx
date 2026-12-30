@@ -346,7 +346,7 @@ describe('versioned solo-file editing', () => {
     await edit('local newer')
     await act(async () => {
       pending.resolve({ content: 'remote', file })
-      await expect(reloading).rejects.toThrow('Your draft changed')
+      await expect(reloading).rejects.toThrow('Draft changed while reloading')
     })
     expect(latest.content).toBe('local newer')
     expect(latest.hasConflict).toBe(true)

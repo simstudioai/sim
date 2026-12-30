@@ -402,7 +402,7 @@ async function run() {
       const dialog = await openReview(pages.admin, 'Slack for Finance')
       await dialog.getByRole('button', { name: /Grant to this workspace/ }).click()
       await pages.admin.getByRole('menuitem', { name: 'Grant to this person' }).click()
-      await expect(dialog.getByText(/won't make automated runs work/)).toBeVisible()
+      await expect(dialog.getByText(/won't cover automated runs/)).toBeVisible()
       await dialog.getByRole('textbox').last().fill('Start with yourself')
       await capture(pages.admin, '8-changed-choice')
       await dialog.getByRole('button', { name: 'Approve', exact: true }).click()

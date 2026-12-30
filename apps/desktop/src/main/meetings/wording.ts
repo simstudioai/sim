@@ -25,7 +25,7 @@ export const CONSENT = {
 export const SPEAKER_NAMES = {
   title: 'Name the speakers',
   message:
-    'Sim can show speaker names in the transcript for Zoom calls, and for two-person Google Meet and Teams calls.',
+    'Sim reads who is talking in Zoom, and the other person in two-person Google Meet and Teams calls, to name speakers in the transcript.',
   /** Added while macOS has yet to let Sim read other apps. */
   macOSAsks: 'macOS asks you to allow this.',
   allow: 'Allow',

@@ -330,7 +330,7 @@ export function planPeopleImport({
       } else if (!manager) {
         warning = `Manager ${managerEmail} is not a member, so the manager was left as it was`
       } else if (!directory && reportsTo(manager.memberId, member.memberId, managers)) {
-        warning = `Reporting to ${managerEmail} would make a reporting loop, so the manager was left as it was`
+        warning = `Manager unchanged because reporting to ${managerEmail} would create a reporting loop`
       } else {
         fields.managerMemberId = manager.memberId
       }

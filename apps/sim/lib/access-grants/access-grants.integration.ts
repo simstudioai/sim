@@ -648,7 +648,7 @@ describe('access grants', () => {
         principal: admin,
         input: { organizationId, grantId: personalId, changes: { directoryGroupId: generateId() } },
       })
-    ).rejects.toThrow('use a shared grant for a directory group')
+    ).rejects.toThrow('Use a shared grant for a directory group')
   })
 
   it('fulfills a grant approval without a grant when the requester already has the item', async () => {
