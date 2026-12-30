@@ -110,7 +110,7 @@ describe('Project foundation at the database and application boundary', () => {
       expect(resolved.project).not.toHaveProperty('organizationScopeKey')
       const fork = await createFork({
         source,
-        policy: await getWorkspaceCreationPolicy({ userId: f.ownerId }),
+        policy: await getWorkspaceCreationPolicy({ userId: f.ownerId, grants: true }),
         userId: f.ownerId,
         userHoldsGrants: true,
         name: 'Staging',
@@ -159,6 +159,7 @@ describe('Project foundation at the database and application boundary', () => {
       const source = await db.transaction((tx) =>
         createWorkspaceInTransaction(tx, {
           userId: f.ownerId,
+          grants: true,
           name: 'Legacy source',
           organizationId: null,
           observedOrganizationId: null,
@@ -176,7 +177,7 @@ describe('Project foundation at the database and application boundary', () => {
       if (!parent) throw new Error('Missing source fixture')
       const fork = await createFork({
         source: parent,
-        policy: await getWorkspaceCreationPolicy({ userId: f.ownerId }),
+        policy: await getWorkspaceCreationPolicy({ userId: f.ownerId, grants: true }),
         userId: f.ownerId,
         userHoldsGrants: true,
         name: 'Legacy child',
@@ -243,7 +244,7 @@ describe('Project foundation at the database and application boundary', () => {
     if (!parent) throw new Error('Missing source fixture')
     const fork = await createFork({
       source: parent,
-      policy: await getWorkspaceCreationPolicy({ userId: f.ownerId }),
+      policy: await getWorkspaceCreationPolicy({ userId: f.ownerId, grants: true }),
       userId: f.ownerId,
       userHoldsGrants: true,
       name: 'Assigned child',
@@ -382,6 +383,8 @@ describe('Project foundation at the database and application boundary', () => {
         isDefault: true,
         config: { disableWorkspaceCreation: true },
       })
+      /** Permission groups govern members only. */
+      await db.update(member).set({ role: 'member' }).where(eq(member.userId, f.ownerId))
       for (const organizationId of [f.organizationId, null]) {
         await expect(
           createProject.execute({

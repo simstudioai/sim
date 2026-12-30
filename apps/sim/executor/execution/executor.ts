@@ -4,6 +4,7 @@ import { normalizeStringRecord, normalizeWorkflowVariables } from '@/lib/core/ut
 import { collectUserFileKeys } from '@/lib/core/utils/user-file'
 import { mergeFileKeys, mergeLargeValueKeys } from '@/lib/execution/payloads/access-keys'
 import { collectLargeValueKeys } from '@/lib/execution/payloads/large-execution-value'
+import { withRunExemptionAudit } from '@/lib/tool-execution/exemption-audit'
 import { StartBlockPath } from '@/lib/workflows/triggers/triggers'
 import type { DAG } from '@/executor/dag/builder'
 import { DAGBuilder } from '@/executor/dag/builder'
@@ -114,7 +115,7 @@ export class DAGExecutor {
     this.registerRestoredClonedSubflows(context.subflowParentMap, restoredClonedSubflows)
 
     const engine = this.buildExecutionPipeline(context, dag, state)
-    return await engine.run(triggerBlockId)
+    return await withRunExemptionAudit(context, () => engine.run(triggerBlockId))
   }
 
   async continueExecution(
@@ -282,7 +283,7 @@ export class DAGExecutor {
     context.subflowParentMap = this.buildSubflowParentMap(dag)
 
     const engine = this.buildExecutionPipeline(context, dag, state, filteredSnapshot)
-    const result = await engine.run()
+    const result = await withRunExemptionAudit(context, () => engine.run())
     if (result.metadata) {
       result.metadata.largeValueKeys = context.largeValueKeys
       result.metadata.fileKeys = context.fileKeys

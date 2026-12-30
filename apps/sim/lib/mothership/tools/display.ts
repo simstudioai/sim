@@ -5,6 +5,7 @@ import {
   stripVersionSuffix,
   truncate,
 } from '@sim/utils/string'
+import { CLI_RETRIEVAL_SERVICES } from '@/lib/mothership/chat/citation-evidence'
 import { CLI_TOOL_TITLES } from '@/lib/mothership/tools/cli-tool-display'
 
 /**
@@ -869,8 +870,7 @@ function cliServiceDisplay(
   const retrieval = {
     cli_workspaces_create: 'workspaces',
     cli_workspaces_list: 'list_workspaces',
-    cli_search_query: 'search_workspace',
-    cli_search_read: 'read_document',
+    ...CLI_RETRIEVAL_SERVICES,
   } as Record<string, string>
   const serviceName = settings
     ? 'settings'

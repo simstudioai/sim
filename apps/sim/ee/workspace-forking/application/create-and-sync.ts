@@ -5,6 +5,7 @@ import { user } from '@sim/db/schema'
 import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   defineForkUseCase,
@@ -91,9 +92,13 @@ function syncContext(input: SyncInput, context: ForkApplicationContext) {
   }
 }
 
-async function creationPolicy(workspace: ForkApplicationContext['workspace'], userId: string) {
+async function creationPolicy(
+  principal: Principal,
+  { workspace, userId }: Pick<ForkApplicationContext, 'workspace' | 'userId'>
+) {
   const policy = await getWorkspaceCreationPolicy({
     userId,
+    grants: principalHoldsGrants(principal, userId),
     activeOrganizationId: workspace.organizationId,
     pinOrganization: true,
   })
@@ -108,22 +113,24 @@ async function creationPolicy(workspace: ForkApplicationContext['workspace'], us
 export const previewWorkspaceFork = defineForkUseCase({
   operation: forkOperations.preview,
   async execute({
+    principal,
     input,
     context,
-    principal,
   }: {
+    principal: Principal
     input: ForkInput
     context: ForkApplicationContext
-    principal: Principal
   }) {
-    const policy = await creationPolicy(context.workspace, context.userId)
-    await assertCustomToolCopyAllowed({
-      executor: db,
-      toolIds: input.copy?.customTools ?? [],
-      sourceWorkspaceId: context.workspaceId,
-      target: { newWorkspaceOrganizationId: policy.organizationId },
-      userId: context.userId,
-      userHoldsGrants: principalHoldsGrants(principal, context.userId),
+    await withoutExemptionListener(async () => {
+      const policy = await creationPolicy(principal, context)
+      await assertCustomToolCopyAllowed({
+        executor: db,
+        toolIds: input.copy?.customTools ?? [],
+        sourceWorkspaceId: context.workspaceId,
+        target: { newWorkspaceOrganizationId: policy.organizationId },
+        userId: context.userId,
+        userHoldsGrants: principalHoldsGrants(principal, context.userId),
+      })
     })
     const revision = await loadForkPreviewRevision(
       db,
@@ -173,7 +180,7 @@ export const forkWorkspace = defineForkUseCase<
         'requestId and previewFingerprint are required together'
       )
     const apply = async () => {
-      const policy = await creationPolicy(context.workspace, context.userId)
+      const policy = await creationPolicy(principal, context)
       return createFork({
         source: context.workspace,
         policy,

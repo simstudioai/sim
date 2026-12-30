@@ -391,6 +391,10 @@ export async function loadPolicyReview({
   }
   const hasAlready = async (request: StoredAccessRequest, reach: AccessRequestedFor) => {
     if (reach === 'workspace' && requestedFor === 'workspace') return policy.state === 'allowed'
+    const held =
+      request.requesterId === lead.requesterId
+        ? currentPolicy
+        : await loadAccessRequestPolicy(executor, contextOf(request), request.requesterId, entitled)
     const evaluated = await evaluateAccessRequestTarget(
       executor,
       contextOf(request),
@@ -399,14 +403,12 @@ export async function loadPolicyReview({
       target,
       catalog,
       reach,
-      request.requesterId === lead.requesterId
-        ? currentPolicy
-        : await loadAccessRequestPolicy(executor, contextOf(request), request.requesterId, entitled)
+      held
     )
     /** This workspace's group allowing it says nothing of the person's other workspaces. */
     return (
       evaluated.state === 'allowed' &&
-      (reach !== 'requester_everywhere' || Boolean(evaluated.delta?.changes.length))
+      (reach !== 'requester_everywhere' || held.exempt || Boolean(evaluated.delta?.changes.length))
     )
   }
   const grantPlan =

@@ -43,7 +43,9 @@ async function applyManagedMcpConnectorEffects(params: {
   await mcpService.clearCache(params.workspaceId)
   await clearCredentialGroupMcpOAuthAttempts(params.serverIds)
   await Promise.all([
-    ...params.serverIds.map((serverId) => evictMcpServerConnections(serverId, params.reason)),
+    ...params.serverIds.map((serverId) =>
+      mcpService.closeServerConnections(serverId, params.workspaceId)
+    ),
     ...params.connectionIds.map((connectionId) =>
       evictMcpServerConnections(connectionId, params.reason)
     ),

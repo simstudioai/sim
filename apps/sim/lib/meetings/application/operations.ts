@@ -61,6 +61,7 @@ export const meetingOperations = {
   }),
   readRecordingPolicy: defineOrganizationOperation({
     id: 'organization.meetings.recording_policy.read',
+    pageRead: true,
     capability: 'meetings.record',
     ...member,
   }),

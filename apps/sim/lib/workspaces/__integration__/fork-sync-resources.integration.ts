@@ -2,11 +2,13 @@ import { AuditAction } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   auditLog,
+  credentialGroup,
   document,
   documentReview,
   embedding,
   folder,
   knowledgeBase,
+  mcpServers,
   userStats,
   userTableDefinitions,
   workflow,
@@ -29,6 +31,7 @@ import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-tran
 import { deleteFile, headObject, uploadFile } from '@/lib/uploads/core/storage-service'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
+import { listForkCopyableResources } from '@/lib/workflows/references/resources'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
@@ -620,6 +623,67 @@ describe('authorized fork and sync against PostgreSQL', () => {
           )
         )
     ).toEqual([])
+  })
+
+  it('copies ordinary MCP servers but leaves out one a Credential Group manages', async () => {
+    const { sourceWorkspaceId, childWorkspaceId } = await seedKnowledgeCopy()
+    const groupId = generateId()
+    await db.insert(credentialGroup).values({
+      id: groupId,
+      workspaceId: sourceWorkspaceId,
+      publicId: generateId(),
+      name: 'Connected accounts',
+      options: [],
+    })
+    const server = {
+      workspaceId: sourceWorkspaceId,
+      transport: 'streamable-http',
+      url: 'https://tools.example.com/mcp',
+      authType: 'oauth',
+    }
+    const [ordinary, managed] = [generateId(), generateId()]
+    await db.insert(mcpServers).values([
+      { ...server, id: ordinary, name: 'Ordinary' },
+      {
+        ...server,
+        id: managed,
+        name: 'Managed',
+        credentialGroupId: groupId,
+        managedConnectorId: 'databricks',
+      },
+    ])
+
+    const { mcpServers: offered } = await listForkCopyableResources(db, sourceWorkspaceId)
+    expect(offered.map(({ id }) => id)).toEqual([ordinary])
+
+    await db.transaction((tx) =>
+      copyForkResourceContainers({
+        tx,
+        sourceWorkspaceId,
+        childWorkspaceId,
+        userId,
+        userHoldsGrants: true,
+        now: new Date(),
+        selection: {
+          customTools: [],
+          skills: [],
+          mcpServers: [ordinary, managed],
+          workflowMcpServers: [],
+          tables: [],
+          knowledgeBases: [],
+        },
+        workflowIdMap: new Map(),
+        documentMappingContext: {
+          edgeChildWorkspaceId: childWorkspaceId,
+          sourceIsParent: true,
+        },
+      })
+    )
+    const copies = await db
+      .select({ name: mcpServers.name })
+      .from(mcpServers)
+      .where(eq(mcpServers.workspaceId, childWorkspaceId))
+    expect(copies).toEqual([{ name: 'Ordinary' }])
   })
 
   it.each(['source', 'target'] as const)(

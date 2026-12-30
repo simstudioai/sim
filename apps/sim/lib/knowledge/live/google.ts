@@ -17,6 +17,7 @@ import {
   string,
   withRequestSignal,
 } from '@/lib/knowledge/live/http'
+import { mailAddress, mailParticipants } from '@/lib/knowledge/live/mail-headers'
 import { interleaveByRank } from '@/lib/knowledge/live/pages'
 import { permitsResources } from '@/lib/knowledge/live/policy'
 import {
@@ -437,11 +438,6 @@ function gmailDateClauses(start?: string, end?: string): string[] {
   ].filter(Boolean)
 }
 
-/** The address in a From header, such as `Ada <ada@example.com>`. */
-function mailAddress(from: string): string {
-  return (from.match(/<([^>]+)>/)?.[1] ?? from).trim()
-}
-
 /**
  * Whether the `dmarc` result in an Authentication-Results header passed for this From domain: the
  * clause that begins with the `dmarc` method's own verdict, not text a sender put elsewhere.
@@ -557,15 +553,6 @@ export async function searchGmail(
 
 /** Gmail lists at most this many sent messages per activity page; each costs a metadata read. */
 const GMAIL_ACTIVITY_PAGE_SIZE = 20
-
-/** The display name, or else the address, of each mailbox in an address-list header. */
-function mailParticipants(value: string): string[] {
-  return (value.match(/(?:"[^"]*"|[^,])+/g) ?? []).flatMap((entry) => {
-    const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
-    const label = named ? named[1].trim() || named[2].trim() : entry.trim()
-    return label ? [label] : []
-  })
-}
 
 /**
  * Mail the connected member sent, newest first. A message answering another (it carries

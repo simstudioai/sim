@@ -7699,7 +7699,7 @@
       "post": {
         "operationId": "createPermissionGroup",
         "summary": "Create permission group",
-        "description": "Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in the workspaces it names. Creating a default group demotes the previous default to an inactive group until it is assigned workspaces. A workspace another non-default group already lists returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in those workspaces except organization owners and admins acting for themselves. Creating a default group makes the previous default inactive until it is assigned workspaces. A workspace another non-default group lists returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "permission_groups.create",
         "x-oauth-scope": "api:write",
         "tags": ["Permission Groups"],
@@ -28592,7 +28592,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Workspaces governed by a non-default group; it governs everyone in them. A workspace belongs to at most one non-default group. Empty for the default group and for a group that targets none."
+            "description": "Workspaces governed by a non-default group; it governs everyone in them except organization owners and admins acting for themselves. A workspace belongs to at most one non-default group. Empty for the default group and for a group that targets none."
           },
           "createdBy": {
             "type": "string",
@@ -35036,7 +35036,7 @@
                 },
                 "ownerApproved": {
                   "type": "boolean",
-                  "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
+                  "description": "Whether the provider can sign in the organization's owner. True once an owner approves its current settings by saving it, and for providers set up before approval was required or registered by the deployment's operator, until their identity settings change. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
                 },
                 "domainVerified": {
                   "type": "boolean",
@@ -35149,7 +35149,7 @@
               },
               "ownerApproved": {
                 "type": "boolean",
-                "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
+                "description": "Whether the provider can sign in the organization's owner. True once an owner approves its current settings by saving it, and for providers set up before approval was required or registered by the deployment's operator, until their identity settings change. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
               },
               "domainVerified": {
                 "type": "boolean",
@@ -36077,7 +36077,7 @@
                 "type": "null"
               }
             ],
-            "description": "Identifier of the group governing the caller; null when no group applies."
+            "description": "Identifier of the group governing the caller; null when no group applies, as for an organization owner or admin."
           },
           "groupName": {
             "anyOf": [
@@ -36525,7 +36525,7 @@
             "type": "boolean"
           },
           "invitationApproval": {
-            "description": "How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here (an organization owner or admin still adds members directly), `unavailable` when it applies and they are not an owner or admin while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace.",
+            "description": "How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here, `unavailable` when it applies while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace and for an organization owner or admin acting for themselves.",
             "type": "string",
             "enum": ["none", "required", "unavailable"]
           }
@@ -44909,7 +44909,7 @@
                 "type": "null"
               }
             ],
-            "description": "The permission group that governs the member there; null when none does."
+            "description": "The permission group that governs the member there; null when none does, as for organization owners and admins."
           },
           "settings": {
             "type": "array",

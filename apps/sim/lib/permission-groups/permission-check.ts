@@ -24,10 +24,21 @@ import {
 } from '@/lib/permission-groups/block-access'
 import {
   CAPABILITY_RULES,
+  capabilityDeniedBy,
   refuseCapability,
-  type StaticCapabilityRule,
+  type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import {
+  isCapabilityRefused,
+  requireCapabilityAllowed,
+} from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import {
+  type ExemptRestriction,
+  isRefused,
+  noteExemptionUse,
+  type PermissionAccess,
+} from '@/lib/permission-groups/exemption-use.server'
 import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
@@ -41,9 +52,9 @@ import {
 import { MODEL_VENDORS, type ModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import {
-  getUserPermissionConfig,
-  getUserPermissionConfigForOrganization,
-  mergeEnvAllowlist,
+  getUserPermissionAccess,
+  getUserPermissionAccessForOrganization,
+  ungoverned,
 } from '@/lib/permission-groups/resolve.server'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { getBlock, getBlockTypesByToolName } from '@/blocks/registry'
@@ -171,14 +182,14 @@ export async function validatePublicFileSharing(
   grants: boolean,
   authType?: ShareAuthType
 ): Promise<void> {
-  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
-  if (!config) {
-    return
-  }
-  if (CAPABILITY_RULES['file_share.publish'].deniedBy(config)) {
-    refuseCapability('file_share.publish')
-  }
-  if (authType && CAPABILITY_RULES['file_share.auth_mode'].deniedBy(config, authType)) {
+  const access = await resolvePermissionGroupAccess(userId, workspaceId, undefined, { grants })
+  requireCapabilityAllowed('file_share.publish', access)
+  if (
+    authType &&
+    isRefused(access, 'file_share.auth_mode', (config) =>
+      CAPABILITY_RULES['file_share.auth_mode'].deniedBy(config, authType)
+    )
+  ) {
     logger.warn('File share auth type blocked by permission group', {
       userId,
       workspaceId,
@@ -204,11 +215,12 @@ export async function validateChatDeployAuth(
   grants: boolean,
   authType: ShareAuthType
 ): Promise<void> {
-  const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
-  if (!config) {
-    return
-  }
-  if (CAPABILITY_RULES['deploy.chat.auth_mode'].deniedBy(config, authType)) {
+  const access = await resolvePermissionGroupAccess(userId, workspaceId, undefined, { grants })
+  if (
+    isRefused(access, 'deploy.chat.auth_mode', (config) =>
+      CAPABILITY_RULES['deploy.chat.auth_mode'].deniedBy(config, authType)
+    )
+  ) {
     logger.warn('Chat deploy auth type blocked by permission group', {
       userId,
       workspaceId,
@@ -222,19 +234,19 @@ const PERMISSION_CONFIG_LOAD_MAX_ATTEMPTS = 3
 const PERMISSION_CONFIG_LOAD_RETRY_BACKOFF = { baseMs: 25, maxMs: 100 } as const
 
 /**
- * Loads a permission config, retrying a transient database read failure a bounded number of times.
- * The last failure is rethrown: resolving `null` would turn every gate off.
+ * Loads a person's permission access, retrying a transient database read failure a bounded number of times.
+ * The last failure is rethrown: resolving no config would turn every gate off.
  */
-async function loadPermissionConfig(
+async function loadPermissionAccess(
   userId: string | null,
   workspaceId: string,
   grants: boolean,
   signal: AbortSignal | undefined
-): Promise<PermissionGroupConfig | null> {
+): Promise<PermissionAccess> {
   for (let attempt = 1; ; attempt += 1) {
     signal?.throwIfAborted()
     try {
-      return await getUserPermissionConfig(userId, workspaceId, { grants })
+      return await getUserPermissionAccess(userId, workspaceId, { grants })
     } catch (error) {
       signal?.throwIfAborted()
       if (
@@ -259,7 +271,7 @@ async function loadPermissionConfig(
 }
 
 /**
- * Loads the workspace's permission config for the governed subject. The subject is resolved here,
+ * Loads the workspace's permission access for the governed subject. The subject is resolved here,
  * not by callers, so every gate counts the same person's grants, and only when they are the person
  * acting ({@link governedSubjectHoldsGrants}). A run with no person behind it, such as a table cell
  * a workspace API key started, is held to the workspace's group and grants. On a run context the
@@ -268,27 +280,27 @@ async function loadPermissionConfig(
  * abort signal, so one caller's cancellation cannot fail it for others; an unshared load observes
  * the caller's `signal`.
  */
-async function getPermissionConfig(
+async function getPermissionAccess(
   actorUserId: string | undefined,
   workspaceId: string | undefined,
   ctx?: ExecutionContext,
   signal?: AbortSignal,
   grantsWithoutRun = false
-): Promise<PermissionGroupConfig | null> {
-  if (!workspaceId) return mergeEnvAllowlist(null)
+): Promise<PermissionAccess> {
+  if (!workspaceId) return ungoverned()
   const userId = governedSubjectUserId(actorUserId, ctx) ?? null
 
   const grants = userId !== null && governedSubjectHoldsGrants(userId, ctx, grantsWithoutRun)
   const cache = ctx?.permissionConfigCache
   if (!cache) {
-    return loadPermissionConfig(userId, workspaceId, grants, signal ?? ctx?.abortSignal)
+    return loadPermissionAccess(userId, workspaceId, grants, signal ?? ctx?.abortSignal)
   }
 
   const key = `${userId ?? ''}:${workspaceId}:${grants ? 'grants' : 'group'}`
   const cached = cache.get(key)
   if (cached) return cached
 
-  const pending = loadPermissionConfig(userId, workspaceId, grants, ctx?.abortSignal)
+  const pending = loadPermissionAccess(userId, workspaceId, grants, ctx?.abortSignal)
   cache.set(key, pending)
   pending.catch(() => {
     if (cache.get(key) === pending) cache.delete(key)
@@ -353,21 +365,6 @@ function canBeGranted(item: AccessItem, config: PermissionGroupConfig): boolean 
   return getAccessItemState(item, config, catalog) === 'requestable'
 }
 
-/**
- * Adds to `error`, when no person is acting, that the workspace needs the grant: whoever reads it
- * may hold the item themselves. Left out when no grant could give the item.
- */
-function refusal(
-  error: UserFailure,
-  item: AccessItem,
-  config: PermissionGroupConfig,
-  subject: PermissionSubject
-): UserFailure {
-  if (subject.automated && canBeGranted(item, config))
-    error.message += `. Automated runs don't use personal grants. Ask an admin to grant this to the workspace.`
-  return error
-}
-
 /** The subject of a run's check. Without a run nothing says who is acting, so it is not automated. */
 function runSubject(
   actorUserId: string | undefined,
@@ -385,19 +382,51 @@ function runSubject(
   }
 }
 
+/** Why a config refuses something a run asks for. */
+interface RunRefusal {
+  restriction: ExemptRestriction
+  /** What a grant would have to give for the call to pass; absent when no grant could. */
+  item?: AccessItem
+  error: UserFailure
+  message: string
+  details?: Record<string, unknown>
+}
+
+/** Judges what a run asks for against one config; `null` when the config allows it. */
+type RunGate = (config: PermissionGroupConfig) => RunRefusal | null
+
 /**
- * Refuses `model` when the config withholds its provider or names it outright.
- *
- * Takes a loaded config rather than loading one, so the single-gate entry point
- * and {@link assertPermissionsAllowed} share one copy of the decision. Two
- * copies is how an allowlist stops matching in one of them.
+ * Throws the refusal `gate` finds in the config in force. With no person acting, it adds that the
+ * workspace needs the grant, since whoever reads it may hold the item themselves; that is left out
+ * when no grant could give the item. When only a person's exemption lets the call through, the
+ * restriction it passes is noted instead.
  */
-function assertModelAllowed(
+function enforceGate(
+  { config, lifted }: PermissionAccess,
+  gate: RunGate,
+  subject: PermissionSubject
+): void {
+  const refusal = config && gate(config)
+  if (refusal) {
+    const { error, item, message, details } = refusal
+    logger.warn(message, { ...subject, ...details })
+    if (subject.automated && item && canBeGranted(item, config))
+      error.message += `. Automated runs don't use personal grants. Ask an admin to grant this to the workspace.`
+    throw error
+  }
+  const passed = lifted?.config && gate(lifted.config)
+  if (lifted && passed) noteExemptionUse({ group: lifted, restriction: passed.restriction })
+}
+
+/**
+ * Refuses `model` when the config withholds its provider or names it outright. `runsOn` is the
+ * model the call runs in place of a retired `model`.
+ */
+function modelRefusal(
   config: PermissionGroupConfig,
   model: string,
-  subject: PermissionSubject,
   runsOn: string | null = getModelSuccessor(model) ?? null
-): void {
+): RunRefusal | null {
   /**
    * sim-auto has no provider to allowlist: the model router gates every pool candidate
    * through this check before it resolves to one. Naming it outright still refuses it.
@@ -406,19 +435,24 @@ function assertModelAllowed(
     const providerId = getProviderFromModel(model)
 
     if (!config.allowedModelProviders.includes(providerId)) {
-      logger.warn('Model provider blocked by permission group', { ...subject, model, providerId })
-      throw refusal(
-        new ProviderNotAllowedError(providerId, model),
-        { kind: 'provider', id: providerId },
-        config,
-        subject
-      )
+      return {
+        restriction: `model:${model}`,
+        item: { kind: 'provider', id: providerId },
+        error: new ProviderNotAllowedError(providerId, model),
+        message: 'Model provider blocked by permission group',
+        details: { model, providerId },
+      }
     }
   }
 
   if (isModelDenied(config, model)) {
-    logger.warn('Model blocked by permission group', { ...subject, model })
-    throw refusal(new ModelNotAllowedError(model), { kind: 'model', id: model }, config, subject)
+    return {
+      restriction: `model:${model}`,
+      item: { kind: 'model', id: model },
+      error: new ModelNotAllowedError(model),
+      message: 'Model blocked by permission group',
+      details: { model },
+    }
   }
 
   /**
@@ -426,53 +460,41 @@ function assertModelAllowed(
    * allow. It shares the retired model's provider, so the provider check above covers it.
    */
   if (runsOn && isModelDenied(config, runsOn)) {
-    logger.warn('Successor of a retired model blocked by permission group', {
-      ...subject,
-      model: runsOn,
-      retiredModel: model,
-    })
-    throw refusal(
-      new ModelNotAllowedError(runsOn, model),
-      { kind: 'model', id: runsOn },
-      config,
-      subject
-    )
+    return {
+      restriction: `model:${runsOn}`,
+      item: { kind: 'model', id: runsOn },
+      error: new ModelNotAllowedError(runsOn, model),
+      message: 'Successor of a retired model blocked by permission group',
+      details: { model: runsOn, retiredModel: model },
+    }
   }
+  return null
 }
 
 /**
- * Refuses `blockType` when the config's integration allowlist does not name it.
- *
- * Shared with {@link assertPermissionsAllowed} for the reason
- * {@link assertModelAllowed} is. Callers screen out exempt block types first —
- * the exemption also decides whether they need a config at all.
+ * Refuses `blockType` when the config's integration allowlist does not name it. Callers screen
+ * out exempt block types first — the exemption also decides whether they need a config at all.
  */
-function assertBlockTypeAllowed(
-  config: PermissionGroupConfig,
-  blockType: string,
-  subject: PermissionSubject
-): void {
+function blockTypeRefusal(config: PermissionGroupConfig, blockType: string): RunRefusal | null {
   if (isBlockTypeAllowedBy(config, blockType)) {
-    return
+    return null
   }
 
   const allowlistType = resolveAccessControlBlockType(blockType.toLowerCase())
   const envAllowlist = toAccessControlAllowlist(getAllowedIntegrationsFromEnv())
   const blockedByEnv = envAllowlist !== null && !envAllowlist.has(allowlistType)
-  logger.warn(
-    blockedByEnv
+  return {
+    restriction: `integration:${allowlistType}`,
+    ...(blockedByEnv ? {} : { item: { kind: 'integration', id: allowlistType } }),
+    error: new IntegrationNotAllowedError(
+      blockType,
+      blockedByEnv ? 'blocked by server ALLOWED_INTEGRATIONS policy' : undefined
+    ),
+    message: blockedByEnv
       ? 'Integration blocked by env allowlist'
       : 'Integration blocked by permission group',
-    { ...subject, blockType }
-  )
-  if (blockedByEnv)
-    throw new IntegrationNotAllowedError(blockType, 'blocked by server ALLOWED_INTEGRATIONS policy')
-  throw refusal(
-    new IntegrationNotAllowedError(blockType),
-    { kind: 'integration', id: allowlistType },
-    config,
-    subject
-  )
+    details: { blockType },
+  }
 }
 
 function isBlockTypeAllowedBy(config: PermissionGroupConfig, blockType: string): boolean {
@@ -504,16 +526,15 @@ function isBlockTypeAllowedBy(config: PermissionGroupConfig, blockType: string):
  * exempt owners grant nothing, since an exempt retired block would otherwise admit a tool a live
  * integration shares with it. A tool only exempt blocks expose is governed by none.
  */
-function assertToolOwnersAllowed(
+function toolOwnersRefusal(
   config: PermissionGroupConfig,
-  ownerBlockTypes: readonly string[],
-  subject: PermissionSubject
-): void {
+  ownerBlockTypes: readonly string[]
+): RunRefusal | null {
   const governed = ownerBlockTypes.filter((type) => !isBlockTypeAccessControlExempt(type))
   if (governed.length === 0 || governed.some((type) => isBlockTypeAllowedBy(config, type))) {
-    return
+    return null
   }
-  assertBlockTypeAllowed(config, resolveAccessControlBlockType(governed[0]), subject)
+  return blockTypeRefusal(config, resolveAccessControlBlockType(governed[0]))
 }
 
 /**
@@ -530,12 +551,11 @@ export async function validateModelProvider(
 ): Promise<void> {
   if (!workspaceId) return
 
-  const config = await getPermissionConfig(userId, workspaceId, ctx)
-  if (!config) {
-    return
-  }
-
-  assertModelAllowed(config, model, runSubject(userId, workspaceId, ctx), runsOn)
+  enforceGate(
+    await getPermissionAccess(userId, workspaceId, ctx),
+    (config) => modelRefusal(config, model, runsOn),
+    runSubject(userId, workspaceId, ctx)
+  )
 }
 
 export async function validateBlockType(
@@ -549,18 +569,12 @@ export async function validateBlockType(
     return
   }
 
-  const config = workspaceId
-    ? await getPermissionConfig(userId, workspaceId, ctx, undefined, grantsWithoutRun)
-    : mergeEnvAllowlist(null)
-
-  if (!config) {
-    return
-  }
-
-  assertBlockTypeAllowed(config, blockType, runSubject(userId, workspaceId, ctx))
+  enforceGate(
+    await getPermissionAccess(userId, workspaceId, ctx, undefined, grantsWithoutRun),
+    (config) => blockTypeRefusal(config, blockType),
+    runSubject(userId, workspaceId, ctx)
+  )
 }
-
-const INVITATIONS_RULE = CAPABILITY_RULES['invitations.send']
 
 /**
  * Validates if the user is allowed to send invitations. Pass one of:
@@ -590,14 +604,14 @@ export async function validateInvitationsAllowed(
     typeof scope === 'string' ? { workspaceId: scope, organizationId: undefined } : scope
 
   if (workspaceId) {
-    const config = await resolvePermissionGroupConfig(
+    const access = await resolvePermissionGroupAccess(
       userId,
       workspaceId,
       undefined,
       { grants },
       executor
     )
-    if (config && INVITATIONS_RULE.deniedBy(config)) {
+    if (isCapabilityRefused('invitations.send', access)) {
       logger.warn('Invitations blocked by permission group', { userId, workspaceId })
       throw new InvitationsNotAllowedError()
     }
@@ -605,12 +619,12 @@ export async function validateInvitationsAllowed(
   }
 
   if (organizationId) {
-    const config = await getUserPermissionConfigForOrganization(
+    const access = await getUserPermissionAccessForOrganization(
       organizationId,
       grants ? userId : null,
       executor
     )
-    if (config && INVITATIONS_RULE.deniedBy(config)) {
+    if (isCapabilityRefused('invitations.send', access)) {
       logger.warn('Invitations blocked by permission group (organization-wide)', {
         userId,
         organizationId,
@@ -642,15 +656,11 @@ export async function validatePublicApiAllowed(
 
   if (!workspaceId) return
 
-  const config = await resolvePermissionGroupConfig(userId ?? null, workspaceId, undefined, {
+  const access = await resolvePermissionGroupAccess(userId ?? null, workspaceId, undefined, {
     grants: userId !== undefined && options.grants,
   })
 
-  if (!config) {
-    return
-  }
-
-  if (CAPABILITY_RULES['public_api.use'].deniedBy(config)) {
+  if (isCapabilityRefused('public_api.use', access)) {
     logger.warn('Public API blocked by permission group', { userId, workspaceId })
     throw new PublicApiNotAllowedError()
   }
@@ -670,19 +680,19 @@ type ToolKind = 'mcp' | 'custom' | 'skill'
  */
 const TOOL_KIND_GATES = {
   mcp: {
-    rule: CAPABILITY_RULES['mcp_tools.use'],
+    capability: 'mcp_tools.use',
     configKey: 'disableMcpTools',
     error: McpToolsNotAllowedError,
     blocked: 'MCP tools blocked by permission group',
   },
   custom: {
-    rule: CAPABILITY_RULES['custom_tools.use'],
+    capability: 'custom_tools.use',
     configKey: 'disableCustomTools',
     error: CustomToolsNotAllowedError,
     blocked: 'Custom tools blocked by permission group',
   },
   skill: {
-    rule: CAPABILITY_RULES['skills.use'],
+    capability: 'skills.use',
     configKey: 'disableSkills',
     error: SkillsNotAllowedError,
     blocked: 'Skills blocked by permission group',
@@ -690,7 +700,7 @@ const TOOL_KIND_GATES = {
 } as const satisfies Record<
   ToolKind,
   {
-    rule: StaticCapabilityRule
+    capability: StaticPermissionGroupCapability
     configKey: BooleanPermissionGroupConfigKey
     error: new () => UserFailure
     blocked: string
@@ -734,17 +744,17 @@ type PermissionAssertion = PermissionGrantAuthority & {
 }
 
 /**
- * The organization's permission config for a call with no workspace. The loader takes no signal,
+ * The person's permission access for a call with no workspace. The loader takes no signal,
  * so a cancelled caller is honored once it returns; this load is never shared with another caller.
  */
-async function loadOrganizationPermissionConfig(
+async function loadOrganizationPermissionAccess(
   organizationId: string,
   userId: string | null,
   signal: AbortSignal | undefined
 ) {
-  const config = await getUserPermissionConfigForOrganization(organizationId, userId)
+  const access = await getUserPermissionAccessForOrganization(organizationId, userId)
   signal?.throwIfAborted()
-  return config
+  return access
 }
 
 /**
@@ -783,58 +793,67 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     return
   }
 
-  const config = workspaceId
-    ? await getPermissionConfig(req.userId, workspaceId, ctx, signal, grants)
+  const access = workspaceId
+    ? await getPermissionAccess(req.userId, workspaceId, ctx, signal, grants)
     : organizationId
-      ? await loadOrganizationPermissionConfig(
+      ? await loadOrganizationPermissionAccess(
           organizationId,
           userId && governedSubjectHoldsGrants(userId, ctx, grants ?? false) ? userId : null,
           signal
         )
-      : mergeEnvAllowlist(null)
+      : ungoverned()
+
+  const gates: RunGate[] = []
+
+  if (model) gates.push((config) => modelRefusal(config, model))
+
+  if (modelVendor)
+    gates.push((config) =>
+      config.deniedModelVendors.includes(modelVendor)
+        ? {
+            restriction: `model_vendor:${modelVendor}`,
+            item: { kind: 'provider', id: modelVendor },
+            error: new ModelVendorNotAllowedError(modelVendor),
+            message: 'Model vendor blocked by permission group',
+            details: { modelVendor },
+          }
+        : null
+    )
+
+  if (blockType && !blockTypeExempt) gates.push((config) => blockTypeRefusal(config, blockType))
+
+  if (toolOwnerBlockTypes) gates.push((config) => toolOwnersRefusal(config, toolOwnerBlockTypes))
+
+  if (toolId)
+    gates.push((config) =>
+      createToolAccessGate(config.deniedTools)(toolId)
+        ? null
+        : {
+            restriction: `tool:${toolId}`,
+            item: { kind: 'tool', id: toolId },
+            error: new ToolNotAllowedError(toolId),
+            message: 'Tool blocked by permission group',
+            details: { toolId },
+          }
+    )
+
+  if (toolKind) {
+    const { capability, configKey, error: KindNotAllowedError, blocked } = TOOL_KIND_GATES[toolKind]
+    gates.push((config) =>
+      capabilityDeniedBy(capability, config)
+        ? {
+            restriction: capability,
+            item: { kind: 'feature', configKey },
+            error: new KindNotAllowedError(),
+            message: blocked,
+          }
+        : null
+    )
+  }
 
   /** A caller with no run says whether a person is acting, so `grants: false` is automated too. */
   const subject = ctx
     ? runSubject(req.userId, workspaceId, ctx)
     : { userId, workspaceId, automated: workspaceId !== undefined && !grants }
-
-  if (model && config) {
-    assertModelAllowed(config, model, subject)
-  }
-
-  if (modelVendor && config?.deniedModelVendors.includes(modelVendor)) {
-    logger.warn('Model vendor blocked by permission group', { ...subject, modelVendor })
-    throw refusal(
-      new ModelVendorNotAllowedError(modelVendor),
-      { kind: 'provider', id: modelVendor },
-      config,
-      subject
-    )
-  }
-
-  if (blockType && !blockTypeExempt && config) {
-    assertBlockTypeAllowed(config, blockType, subject)
-  }
-
-  if (toolOwnerBlockTypes && config) {
-    assertToolOwnersAllowed(config, toolOwnerBlockTypes, subject)
-  }
-
-  if (toolId && config && !createToolAccessGate(config.deniedTools)(toolId)) {
-    logger.warn('Tool blocked by permission group', { ...subject, toolId })
-    throw refusal(new ToolNotAllowedError(toolId), { kind: 'tool', id: toolId }, config, subject)
-  }
-
-  if (toolKind && config) {
-    const gate = TOOL_KIND_GATES[toolKind]
-    if (gate.rule.deniedBy(config)) {
-      logger.warn(gate.blocked, subject)
-      throw refusal(
-        new gate.error(),
-        { kind: 'feature', configKey: gate.configKey },
-        config,
-        subject
-      )
-    }
-  }
+  for (const gate of gates) enforceGate(access, gate, subject)
 }

@@ -911,7 +911,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           authenticatedUserId,
           branch.workspaceId,
           chatCapability,
-          { grants: true }
+          { grants: true, attempt: chatOperations.send.id }
         ))
       ) {
         activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 403)

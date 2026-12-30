@@ -33,6 +33,9 @@ import type { TableAccessPrincipal } from '@/app/api/table/utils'
 import { authenticateV1Request } from '@/app/api/v1/auth'
 
 const logger = createLogger('V1Middleware')
+
+/** Names a v1 request in the audit entry for an admin exemption; its gates know no operation. */
+const V1_ATTEMPT = 'api.v1'
 const rateLimiter = new RateLimiter()
 
 /**
@@ -365,6 +368,7 @@ async function resolveCapabilityRefusal(
   if (
     !(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, {
       grants: userId !== null,
+      attempt: V1_ATTEMPT,
     }))
   )
     return null
@@ -471,6 +475,7 @@ async function resolvePersonalKeyGroupRefusal(
   if (
     !(await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'personal_api_key.use', {
       grants: true,
+      attempt: V1_ATTEMPT,
     }))
   ) {
     return null
@@ -570,7 +575,10 @@ export async function checkOrganizationPersonalKeyRefusal(
 
   // permission-group-enforced: personal_api_key.use — organization-scoped v1 surfaces have no workspace for the funnel to key on
   if (
-    !(await isCapabilityWithheldForUser(governedUserId, 'personal_api_key.use', { grants: true }))
+    !(await isCapabilityWithheldForUser(governedUserId, 'personal_api_key.use', {
+      grants: true,
+      attempt: V1_ATTEMPT,
+    }))
   )
     return null
 

@@ -28,6 +28,7 @@ import {
   toProjectedMetric,
 } from '@/executor/handlers/evaluator/metrics'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
+import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { isJSONString, parseJSON, stringifyJSON } from '@/executor/utils/json'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
@@ -231,19 +232,25 @@ export class EvaluatorBlockHandler implements BlockHandler {
       credentials: { inputs: evaluatorConfig, callerLabel: 'vertex-evaluator' },
     })
 
-    const metricResults = readAnswers(result)
+    const cost = addAutoRoutingCost(
+      resolveProxiedModelCost(result.cost),
+      autoRouting?.billableRoutingCost ?? 0
+    )
+
+    let metricResults: MetricResult[]
+    try {
+      metricResults = readAnswers(result)
+    } catch (error) {
+      attachTrustedExecutionCost(error, cost)
+      throw error
+    }
     const results = Object.fromEntries(plans.map((plan, index) => [plan.key, metricResults[index]]))
     const resultEntries = Object.entries(results)
 
     const inputTokens = result.tokens?.input || DEFAULTS.TOKENS.PROMPT
     const outputTokens = result.tokens?.output || DEFAULTS.TOKENS.COMPLETION
 
-    const cost = addAutoRoutingCost(
-      resolveProxiedModelCost(result.cost),
-      autoRouting?.billableRoutingCost ?? 0
-    )
-
-    return {
+    const output = {
       content: inputs.content,
       model: autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
       tokens: {
@@ -264,6 +271,8 @@ export class EvaluatorBlockHandler implements BlockHandler {
         resultEntries.map(([key, metric]) => [key, metric.label ?? metric.score])
       ),
     }
+    attachTrustedExecutionCost(output, cost)
+    return output
   }
 
   /** The named metrics, each with what the model may see of it. */

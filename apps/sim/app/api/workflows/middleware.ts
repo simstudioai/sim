@@ -72,7 +72,11 @@ export async function validateWorkflowAccess(
       }
     }
 
-    const credentialRefusal = await userCredentialRefusal(auth, workflow.workspaceId)
+    const credentialRefusal = await userCredentialRefusal(
+      auth,
+      workflow.workspaceId,
+      'workflows.access'
+    )
     if (credentialRefusal) return { error: credentialRefusal }
 
     return { workflow, auth }

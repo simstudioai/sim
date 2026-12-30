@@ -2,7 +2,7 @@ import type { WorkflowExecutionAuthority, WorkflowExecutionPrincipal } from '@si
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { RunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { TraceSpan } from '@/lib/logs/types'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import type { BlockOutput } from '@/blocks/types'
 import type {
   ChildWorkflowContext,
@@ -14,6 +14,7 @@ import type {
   SerializableExecutionState,
   SideEffectPolicy,
 } from '@/executor/execution/types'
+import type { TrustedExecutionCost } from '@/executor/utils/errors'
 import type {
   ResolvedSecretTraceProvenanceV1,
   ResolvedSecretTraceRegistry,
@@ -332,6 +333,11 @@ export interface BlockLog {
    * and never the block's usage.
    */
   outputIsData?: boolean
+  /**
+   * What the handler's work cost, set only when the output's `cost` is something else: a saved
+   * Evaluator metric may have that name. Billed in its place, and left out of display logs.
+   */
+  handlerCost?: TrustedExecutionCost
   input?: Record<string, unknown>
   error?: string
   /** Whether this error was handled by an error handler path (error port) */
@@ -536,10 +542,10 @@ export interface ExecutionContext {
   piiBlockOutputRedaction?: PiiBlockOutputRedaction
 
   /**
-   * Per-run memo of permission config loads, keyed by subject and workspace. A Map so the per-block
+   * Per-run memo of permission access loads, keyed by subject and workspace. A Map so the per-block
    * shallow copies of this context share it; never inherited by a child workflow's context.
    */
-  permissionConfigCache?: Map<string, Promise<PermissionGroupConfig | null>>
+  permissionConfigCache?: Map<string, Promise<PermissionAccess>>
 
   /**
    * Resolved display names for the resources an agent tool is bound to, keyed `${kind}:${id}`,

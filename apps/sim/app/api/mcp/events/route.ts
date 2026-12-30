@@ -24,7 +24,7 @@ const mcpEventsHandler = createWorkspaceSSE({
       subscribe: (workspaceId, send) => {
         if (!mcpConnectionManager) return () => {}
         return mcpConnectionManager.subscribe((event) => {
-          if (event.workspaceId !== workspaceId) return
+          if (event.workspaceId !== workspaceId || event.settingsChanged) return
           send('tools_changed', {
             source: 'external',
             serverId: event.serverId,

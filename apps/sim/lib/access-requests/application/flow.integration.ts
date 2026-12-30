@@ -1148,7 +1148,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
       ...page,
     } as const
     const adminView = await discoverAccessRequests.execute({ principal: admin, input: lookup })
-    expect(adminView.entries).toMatchObject([{ target: writeOnly, state: 'requestable' }])
+    expect(adminView.entries).toMatchObject([{ target: writeOnly, state: 'allowed' }])
     for (const principal of [admin, organizationKey()]) {
       const memberView = await discoverAccessRequests.execute({
         principal,

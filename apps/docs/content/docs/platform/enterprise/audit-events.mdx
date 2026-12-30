@@ -31,6 +31,12 @@ The list covers the events Sim records, not every operation in Sim. An entry can
 | `password.reset` | A password was reset. |
 | `account.deleted` | A person deleted their account. |
 
+## Admin exemptions
+
+| Event | Meaning |
+| --- | --- |
+| `access.exemption_used` | An organization owner or Admin did something their permission group blocks for members. `metadata.restriction` names the restriction and the resource is the group. |
+
 ## Refused access
 
 | Event | Meaning |

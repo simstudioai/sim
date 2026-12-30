@@ -245,6 +245,59 @@ describe('block locks against PostgreSQL', () => {
     expect(result).toEqual({ reconcile: true })
   })
 
+  const batchChanges = [
+    { operation: BLOCKS_OPERATIONS.BATCH_REMOVE_BLOCKS, key: 'ids' },
+    { operation: BLOCKS_OPERATIONS.BATCH_TOGGLE_ENABLED, key: 'blockIds' },
+    { operation: BLOCKS_OPERATIONS.BATCH_TOGGLE_HANDLES, key: 'blockIds' },
+  ]
+  for (const { operation, key } of batchChanges) {
+    check(`${operation} re-syncs only when a lock refused part of it`, async () => {
+      const before = await readBlocks()
+      const change = (blockIds: string[]) =>
+        persist(OPERATION_TARGETS.BLOCKS, operation, { [key]: blockIds })
+
+      expect(await change([ids.locked, ids.child])).toEqual({ reconcile: true })
+      expect(await readBlocks()).toEqual(before)
+
+      expect(await change([ids.free, ids.locked])).toEqual({ reconcile: true })
+      const after = await readBlocks()
+      expect(after[ids.locked]).toEqual(before[ids.locked])
+      expect({ ...after[ids.free], updatedAt: before[ids.free].updatedAt }).not.toEqual(
+        before[ids.free]
+      )
+
+      expect(await change([ids.unlockedParent])).toEqual({ reconcile: false })
+    })
+  }
+
+  check(
+    'batch-toggle-enabled re-syncs a sender who missed a lock inside the container',
+    async () => {
+      const toggle = (previousStates: Record<string, boolean>) =>
+        persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_TOGGLE_ENABLED, {
+          blockIds: [ids.unlockedParent],
+          previousStates,
+        })
+
+      expect(await toggle({ [ids.unlockedParent]: true, [ids.lockedChild]: true })).toEqual({
+        reconcile: true,
+      })
+      expect(await toggle({ [ids.unlockedParent]: false })).toEqual({ reconcile: false })
+      expect((await readBlocks())[ids.lockedChild]).toMatchObject({ enabled: true })
+    }
+  )
+
+  check('removing an unlocked container with its locked child is not a refusal', async () => {
+    const result = await persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_REMOVE_BLOCKS, {
+      ids: [ids.unlockedParent, ids.lockedChild],
+    })
+
+    const blocks = await readBlocks()
+    expect(blocks[ids.unlockedParent]).toBeUndefined()
+    expect(blocks[ids.lockedChild]).toBeUndefined()
+    expect(result).toEqual({ reconcile: false })
+  })
+
   check('an added edge cannot take over the id of an edge into a locked block', async () => {
     const hijacked = { id: ids.edgeIntoLocked, source: ids.free, target: ids.unlockedParent }
     const redirected = await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {

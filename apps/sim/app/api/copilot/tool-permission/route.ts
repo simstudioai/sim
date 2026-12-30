@@ -104,6 +104,9 @@ async function applyDecision(
              * turns do.
              */
             grants: !standIn,
+            ...(decision === 'always_allow' || decision === 'allow_chat'
+              ? { attempt: `chat.tools.${decision}` }
+              : {}),
           })
         )
         .catch((err) => {

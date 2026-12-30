@@ -54,8 +54,10 @@ import {
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
+import { createRunSegment } from '@/lib/mothership/async-runs/repository'
 import { markStandInChat } from '@/lib/mothership/chat/stand-in'
 import type { AgentMailAuthenticationResults } from '@/lib/mothership/inbox/types'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { POST } from '@/app/api/webhooks/agentmail/route'
 
 const { executeInboxTask } = await vi.importActual<
@@ -384,6 +386,25 @@ describe('inbox sender authentication', () => {
     await executeInboxTask(taskId)
 
     expect(await chatOf(taskId)).not.toBe(chatId)
+  })
+
+  /** As each is recorded: a turn typed in the app, and the wake of a task the sender's turn started. */
+  it.each([
+    ['starts a new chat', 'the owner used it in the app', {}, false],
+    ['continues the chat', 'a task reported back', { secretAuthority: NO_SECRET_AUTHORITY }, true],
+  ])('%s for an outside sender after %s', async (_case, _event, requestContext, continues) => {
+    const first = await converse(partnerFrom)
+    await createRunSegment({
+      executionId: generateId(),
+      chatId: first.chatId,
+      userId: ownerId,
+      workspaceId,
+      streamId: generateId(),
+      requestContext,
+    })
+
+    const reply = await converse(partnerFrom, first.responseMessageId)
+    expect(reply.chatId === first.chatId).toBe(continues)
   })
 
   /** Before replies were matched by sender, joining a thread also marked it as external. */

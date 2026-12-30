@@ -1,5 +1,5 @@
 {
-  "id": "a0c55c25-73fe-469d-9128-1a00f3e064eb",
+  "id": "24c40880-211f-48c5-8b8e-26d0d5f68175",
   "prevId": "66140923-c3af-4e21-8a6c-c4db091f4786",
   "version": "7",
   "dialect": "postgresql",
@@ -32,13 +32,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "audience": {
-          "name": "audience",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'people'"
-        },
         "applies_everywhere": {
           "name": "applies_everywhere",
           "type": "boolean",
@@ -50,13 +43,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "from_requests": {
-          "name": "from_requests",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "ends_at": {
           "name": "ends_at",
@@ -174,16 +160,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "access_grant_audience_check": {
-          "name": "access_grant_audience_check",
-          "value": "\"access_grant\".\"audience\" IN ('people', 'workspaces')"
-        },
-        "access_grant_workspaces_audience_check": {
-          "name": "access_grant_workspaces_audience_check",
-          "value": "\"access_grant\".\"audience\" <> 'workspaces' OR (NOT \"access_grant\".\"applies_everywhere\" AND \"access_grant\".\"personal_user_id\" IS NULL)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.access_grant_directory_group": {
@@ -9208,6 +9185,56 @@
           "isUnique": false,
           "where": "\"document\".\"user_excluded\" = false AND \"document\".\"archived_at\" IS NULL AND \"document\".\"deleted_at\" IS NULL",
           "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "doc_kb_connector_scoped_access_count_idx": {
+          "name": "doc_kb_connector_scoped_access_count_idx",
+          "columns": [
+            {
+              "expression": "knowledge_base_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connector_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "token_count",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"document\".\"user_excluded\" = false AND \"document\".\"archived_at\" IS NULL AND \"document\".\"deleted_at\" IS NULL AND \"document\".\"acl\" = ARRAY['ws']::text[] AND \"document\".\"acl_requirements\" = '[]'::jsonb",
+          "concurrently": true,
+          "method": "btree",
+          "with": {}
+        },
+        "doc_kb_document_scoped_access_count_idx": {
+          "name": "doc_kb_document_scoped_access_count_idx",
+          "columns": [
+            {
+              "expression": "knowledge_base_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"document\".\"user_excluded\" = false AND \"document\".\"archived_at\" IS NULL AND \"document\".\"deleted_at\" IS NULL AND NOT (\"document\".\"acl\" = ARRAY['ws']::text[] AND \"document\".\"acl_requirements\" = '[]'::jsonb)",
+          "concurrently": true,
           "method": "btree",
           "with": {}
         },
@@ -24709,13 +24736,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "requested_for": {
-          "name": "requested_for",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'requester'"
-        },
         "scope_key": {
           "name": "scope_key",
           "type": "text",
@@ -24972,80 +24992,6 @@
           "method": "btree",
           "with": {}
         },
-        "permission_access_request_entry_idx": {
-          "name": "permission_access_request_entry_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scope_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "decided_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"permission_access_request\".\"requested_for\" = 'workspace'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "permission_access_request_grant_idx": {
-          "name": "permission_access_request_grant_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(\"decision\" #>> '{grant,id}')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"permission_access_request\".\"status\" = 'fulfilled'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "permission_access_request_pending_expiry_idx": {
           "name": "permission_access_request_pending_expiry_idx",
           "columns": [
@@ -25150,10 +25096,6 @@
         "permission_access_request_status_check": {
           "name": "permission_access_request_status_check",
           "value": "\"permission_access_request\".\"status\" in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')"
-        },
-        "permission_access_request_requested_for_check": {
-          "name": "permission_access_request_requested_for_check",
-          "value": "\"permission_access_request\".\"requested_for\" IN ('requester', 'requester_everywhere', 'workspace')"
         },
         "permission_access_request_filed_by_kind_check": {
           "name": "permission_access_request_filed_by_kind_check",

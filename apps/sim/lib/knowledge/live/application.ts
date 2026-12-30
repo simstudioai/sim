@@ -22,6 +22,7 @@ import {
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
 import { admitContent } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
+import { inheritFailureMarks } from '@/lib/core/errors/failure-log'
 import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -1388,14 +1389,14 @@ function liveReadFailure(error: unknown, provider: string, deadline?: AbortSigna
     if (error.httpStatus === 404 || error.httpStatus === 410)
       return new OrchestrationError(
         'not_found',
-        `${name} could not find this document: it was deleted, moved, or is not a readable page. Search again or read a different result.`
+        `${name} could not find this document. It may have been deleted or moved, may not be a readable page, or may be hidden from your ${name} account. Search again or read a different result.`
       )
     if (error.httpStatus !== undefined && error.httpStatus >= 500)
       return new LiveReadError(
         `${name} is temporarily unavailable (${error.httpStatus}). Try again shortly.`,
         true
       )
-    return new LiveReadError(error.message, false)
+    return inheritFailureMarks(new LiveReadError(error.message, false), error)
   }
   if (deadline?.aborted || (error instanceof McpError && error.code === ErrorCode.RequestTimeout))
     return new LiveReadError(

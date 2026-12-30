@@ -336,7 +336,7 @@ describe('OAuth token route in PostgreSQL', () => {
       })
       await db
         .insert(schema.member)
-        .values({ id: generateId(), userId, organizationId, role: 'owner' })
+        .values({ id: generateId(), userId, organizationId, role: 'member' })
       await db.insert(schema.subscription).values({
         id: generateId(),
         plan: 'enterprise',
@@ -513,7 +513,7 @@ describe('OAuth token route in PostgreSQL', () => {
       })
       await db
         .insert(schema.member)
-        .values({ id: `oauth-route-member-${testId}`, userId, organizationId, role: 'owner' })
+        .values({ id: `oauth-route-member-${testId}`, userId, organizationId, role: 'member' })
       await db
         .insert(schema.userStats)
         .values({ id: `oauth-route-stats-${testId}`, userId, billingBlocked: false })

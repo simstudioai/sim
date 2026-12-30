@@ -7,6 +7,7 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { db } from '@sim/db'
 import { mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
@@ -34,6 +35,7 @@ import {
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import type { McpOauthCredentials, McpOauthSession } from '@/lib/mcp/oauth/coordinated-fetch'
+import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { findMissingMcpConfigEnvVars, resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 import { createMcpCacheAdapter, type McpCacheStorageAdapter } from '@/lib/mcp/storage'
 import {
@@ -65,6 +67,14 @@ function serverCacheKey(workspaceId: string, serverId: string): string {
 
 function failureCacheKey(workspaceId: string, serverId: string): string {
   return `workspace:${workspaceId}:server:${serverId}:failure`
+}
+
+/**
+ * Identifies the stored settings a connection is opened with, so one that outlives an edit is
+ * recognized. Taken before env references resolve: those differ by caller, not by edit.
+ */
+function connectionSettings({ url, authType, headers, timeout }: McpServerConfig): string {
+  return sha256Hex(JSON.stringify([url, authType, headers, timeout]))
 }
 
 const FAILURE_CACHE_SENTINEL: McpTool[] = []
@@ -329,19 +339,22 @@ class McpService {
 
     if (mcpConnectionManager) {
       this.unsubscribeConnectionManager = mcpConnectionManager.subscribe((event) => {
+        if (event.settingsChanged) {
+          void this.closeLocalConnections(event.serverId)
+          return
+        }
+        const { serverId } = event
         this.cacheAdapter
           .delete(serverCacheKey(event.workspaceId, event.serverId))
           .catch((err) =>
-            logger.warn(`Failed to invalidate cache for ${event.serverName} on listChanged:`, err)
+            logger.warn('Failed to invalidate cache on listChanged', { serverId, error: err })
           )
-        this.cacheAdapter
-          .delete(failureCacheKey(event.workspaceId, event.serverId))
-          .catch((err) =>
-            logger.warn(
-              `Failed to invalidate failure cache for ${event.serverName} on listChanged:`,
-              err
-            )
-          )
+        this.cacheAdapter.delete(failureCacheKey(event.workspaceId, event.serverId)).catch((err) =>
+          logger.warn('Failed to invalidate failure cache on listChanged', {
+            serverId,
+            error: err,
+          })
+        )
       })
     }
   }
@@ -641,14 +654,15 @@ class McpService {
   /**
    * Auth-scoped pool key: a server's resolved credentials depend on the (user, workspace) env. A
    * connection without personal secrets is pooled apart, so an unattended run never borrows one
-   * its actor opened with theirs.
+   * its actor opened with theirs, and so is one opened with settings since changed, so no process
+   * reuses a connection to a server's old address.
    */
   private poolKey(
-    serverId: string,
+    config: McpServerConfig,
     workspaceId: string | undefined,
     { userId, workspaceSecretsOnly }: McpCredentialIdentity
   ): string {
-    const key = `${serverId}:${workspaceId ?? ''}:${userId}`
+    const key = `${config.id}:${workspaceId ?? ''}:${userId}:${connectionSettings(config)}`
     return workspaceSecretsOnly ? `${key}:workspace-secrets` : key
   }
 
@@ -715,7 +729,7 @@ class McpService {
       preserveGrant = false,
     }: Omit<McpClientBuildOptions, 'extraHeaders'> & { requireComplete?: boolean } = {}
   ): Promise<McpTool[]> {
-    const poolKey = this.poolKey(config.id, workspaceId, identity)
+    const poolKey = this.poolKey(config, workspaceId, identity)
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted()
       try {
@@ -829,7 +843,7 @@ class McpService {
         const hasExtraHeaders = Boolean(extraHeaders && Object.keys(extraHeaders).length > 0)
         const result = await this.withServerClient(
           {
-            key: this.poolKey(serverId, workspaceId, identity),
+            key: this.poolKey(config, workspaceId, identity),
             serverId,
             allowPool: !hasExtraHeaders,
           },
@@ -1226,7 +1240,12 @@ class McpService {
                 identity,
                 workspaceId
               )
-              await manager.connect(resolvedConfig, identity.userId, workspaceId)
+              await manager.connect(
+                resolvedConfig,
+                identity.userId,
+                workspaceId,
+                connectionSettings(config)
+              )
             } catch (err) {
               logger.warn('Persistent MCP connection failed', {
                 requestId,
@@ -1515,7 +1534,7 @@ class McpService {
 
   /**
    * Invalidate the MCP tool cache. This does NOT evict pooled connections —
-   * pool eviction is tied to config changes (see `evictServerConnections`), so a
+   * pool eviction is tied to config changes (see `closeServerConnections`), so a
    * refresh or a single-server edit doesn't tear down unrelated warm connections.
    */
   async clearCache(workspaceId?: string): Promise<void> {
@@ -1544,7 +1563,35 @@ class McpService {
     }
   }
 
-  /** Evict a single server's warm pooled connections (all users) — call on config change/delete. */
+  /**
+   * Closes every connection to a server, in this process and the others: call when its settings
+   * change or it is deleted.
+   */
+  async closeServerConnections(serverId: string, workspaceId: string): Promise<void> {
+    await this.closeLocalConnections(serverId)
+    try {
+      mcpPubSub.publishToolsChanged({
+        serverId,
+        workspaceId,
+        timestamp: Date.now(),
+        settingsChanged: true,
+      })
+    } catch (error) {
+      logger.warn('Could not tell other processes to close MCP connections', {
+        serverId,
+        error: getSafeErrorDiagnostics(error),
+      })
+    }
+  }
+
+  private async closeLocalConnections(serverId: string): Promise<void> {
+    await Promise.all([
+      evictMcpServerConnections(serverId, 'server settings changed'),
+      mcpConnectionManager?.disconnectServer(serverId),
+    ])
+  }
+
+  /** Evict warm pooled connections in this process only. */
   async evictServerConnections(serverId: string, reason: string): Promise<void> {
     await evictMcpServerConnections(serverId, reason)
   }

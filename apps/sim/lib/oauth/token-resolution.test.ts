@@ -38,6 +38,7 @@ vi.unmock('@/lib/oauth/utils')
 
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { OrganizationAccountsWorkspaceDeniedError } from '@/lib/credential-groups/application/organization-workspace-access'
 import { InvalidManagedOAuthDelegationError } from '@/lib/credentials/application/managed-oauth-delegation'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { resolveCredentialAccessToken } from '@/lib/oauth/token-resolution'
@@ -563,6 +564,28 @@ describe('resolveCredentialAccessToken', () => {
     })
   })
 
+  it("names an organization admin's workspace denial apart from Sim's own delegation refusals", async () => {
+    mockResolveOAuthAccountId.mockResolvedValue(MANAGED_RESOLVED)
+    mockExecuteManagedToken.mockRejectedValue(
+      new OrganizationAccountsWorkspaceDeniedError("This workspace can't use these accounts.")
+    )
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      credentialId: 'cred-1',
+      toolId: 'gmail_send',
+      userId: 'user-1',
+      resolveManagedPrincipal,
+    })
+
+    expect(result).toEqual({
+      ok: false,
+      status: 403,
+      code: 'ORGANIZATION_ACCOUNTS_WORKSPACE_DENIED',
+      error: "This workspace can't use these accounts.",
+    })
+  })
+
   it('reports a managed refresh blocked by the egress route as a retryable 503, not unauthorized', async () => {
     mockResolveOAuthAccountId.mockResolvedValue(MANAGED_RESOLVED)
     mockExecuteManagedToken.mockRejectedValue(new OutboundRoutingError('GATEWAY_UNAVAILABLE'))
@@ -621,7 +644,7 @@ describe('ordinary tool credential binding', () => {
     expect(mockResolveServiceAccountToken).not.toHaveBeenCalled()
   })
 
-  it.each(['vanta', 'oracle-epm-service-account', 'unknown-provider'])(
+  it.each(['vanta', 'oracle-epm-service-account'])(
     'rejects an authorized %s credential before minting a Fusion token',
     async (providerId) => {
       mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId })
@@ -664,7 +687,7 @@ describe('ordinary tool credential binding', () => {
       expect(mockResolveServiceAccountToken).toHaveBeenCalled()
     })
 
-    it.each(['oracle-fusion-service-account', 'databricks-service-account', 'unknown-provider'])(
+    it.each(['oracle-fusion-service-account', 'databricks-service-account'])(
       'still rejects an authorized %s credential',
       async (providerId) => {
         mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId })
@@ -683,6 +706,26 @@ describe('ordinary tool credential binding', () => {
       }
     )
   })
+
+  it.each(['unknown-provider', ''])(
+    'leaves a credential whose provider %j Sim does not recognize uncoded, so it is not blamed on the selection',
+    async (providerId) => {
+      mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId })
+      expect(
+        await resolveCredentialAccessToken({
+          requestId: 'binding-test',
+          credentialId: 'credential-1',
+          toolId: 'oracle_fusion_financials_list_payables_invoices',
+          userId: 'user-1',
+        })
+      ).toEqual({
+        ok: false,
+        status: 400,
+        error: 'The selected credential does not belong to this tool provider',
+      })
+      expect(mockResolveServiceAccountToken).not.toHaveBeenCalled()
+    }
+  )
 
   it('does not reveal provider mismatch to an unauthorized caller', async () => {
     mockResolveOAuthAccountId.mockResolvedValue({ ...serviceAccount, providerId: 'vanta' })
@@ -785,7 +828,7 @@ describe('ordinary tool credential binding', () => {
   it.each([
     ['google-email', 'google-email', true],
     ['salesforce', 'salesforce-sandbox', true],
-    ['salesforce', 'google', false],
+    ['salesforce', 'google-email', false],
   ] as const)(
     'binds ordinary OAuth %s tokens to the provider (%s)',
     async (provider, providerId, allowed) => {

@@ -435,15 +435,23 @@ const namedFailure = (name: unknown) =>
 /**
  * The MCP SDK rejects a request it timed out with RequestTimeout (-32001) and the timeout in
  * `data`, and a request cancelled through its signal with the same code and the abort reason's
- * text (`<name>: <message>`) after this prefix.
+ * text after this prefix: `<name>: <message>` for an error, the string itself for a stop.
  */
-const MCP_CANCELLED = /^MCP error -32001: (\w+)/
+const MCP_CANCELLED = /^MCP error -32001: (.*)$/s
+
+/**
+ * A Sim stop's abort reason, such as `user_stop:abortActiveStream` or `redis_abort_marker:poller`.
+ * A signal aborted with it rejects with the bare string. Matched by prefix, since stops outside
+ * `AbortReason` (`user_stop:stopRunToolExecutions`) are stops too.
+ */
+const SIM_STOP = /^(?:user_stop|redis_abort_marker):/
 
 function mcpRequestTimeoutReason(record: Record<string, unknown>): string | undefined {
   if (record.name !== 'McpError' || record.code !== -32001) return undefined
   if (typeof toRecord(record.data).timeout === 'number') return 'timeout'
-  const cancelled = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')
-  return namedFailure(cancelled?.[1])
+  const reason = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')?.[1]
+  if (reason === undefined) return undefined
+  return SIM_STOP.test(reason) ? 'cancelled' : namedFailure(/^\w+/.exec(reason)?.[0])
 }
 
 /** Codes the HTTP clients give a request that outlasted its own timeout. */
@@ -461,6 +469,7 @@ function failureReason(error: unknown, record: Record<string, unknown>): string 
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code
+  if (typeof error === 'string' && SIM_STOP.test(error)) return 'cancelled'
   return (
     namedFailure(record.name) ??
     mcpRequestTimeoutReason(record) ??

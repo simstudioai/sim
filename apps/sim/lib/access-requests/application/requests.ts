@@ -227,7 +227,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       ),
       /** Only a budget is asked about: it reads no group policy, so none is loaded. */
       input.targetKind === 'workspace_usage_limit'
-        ? { entitled: false, group: null, configs: null, limit: null }
+        ? { entitled: false, group: null, exempt: false, configs: null, limit: null }
         : loadAccessRequestPolicy(executor, context, subjectUserId),
       executor
         .select({

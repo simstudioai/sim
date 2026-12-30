@@ -856,6 +856,23 @@ describe('requests for a workspace', () => {
     }
   })
 
+  it('lets an owner no group restricts ask for the workspace, whose runs in their name still need it', async () => {
+    await expect(useBlock(adminId, 'slack_v2')).resolves.toBeUndefined()
+    await expect(run('slack_v2')).rejects.toThrow(REFUSED)
+    const entry = await choicesFor(adminId, SLACK)
+    expect(entry.state).toBe('allowed')
+    expect(entry.choices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ requestedFor: 'requester_everywhere', state: 'allowed' }),
+        expect.objectContaining({ requestedFor: 'workspace', state: 'requestable' }),
+      ])
+    )
+
+    const request = await ask(adminId, SLACK, { requestedFor: 'workspace' })
+    await approve(request.id, 'workspace_grant')
+    await expect(run('slack_v2')).resolves.toBeUndefined()
+  })
+
   it('leaves an item people use for the person who asked', async () => {
     const request = await ask(memberId, TABLES)
     expect(request.requestedFor).toBe('requester')

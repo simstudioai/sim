@@ -5,7 +5,19 @@ import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/erro
 import { generateId } from '@sim/utils/id'
 import { filterUndefined } from '@sim/utils/object'
 import type { SQL } from 'drizzle-orm'
-import { and, count, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
+import {
+  and,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm'
 import type { V2KnowledgeBaseSortBy } from '@/lib/api/contracts/v2/knowledge'
 import type { CursorKey, KeysetKey, ListSortOrder } from '@/lib/api/list-query'
 import {
@@ -34,7 +46,10 @@ import { generateRestoreName } from '@/lib/core/utils/restore-name'
 import { textArrayLiteral } from '@/lib/db/arrays'
 import { findActiveFolder, resolveRestoredFolderId } from '@/lib/folders/queries'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
-import { knowledgeAccessCondition } from '@/lib/knowledge/access/predicate'
+import {
+  documentAccessFollowsConnector,
+  knowledgeAccessCondition,
+} from '@/lib/knowledge/access/predicate'
 import type { KnowledgeAccessProvider } from '@/lib/knowledge/access/types'
 import {
   ACTIVE_KNOWLEDGE_BASE_REFERENCE_FIELDS,
@@ -251,36 +266,66 @@ async function readCountedKnowledgeBaseRows(
  * Each base is counted on its own. One grouped scan over many bases lets the planner
  * over-estimate their documents and AND the base index with bitmaps of every tenant's documents
  * (the shared-token ACL index, a partial index of unarchived documents) before it reads a row;
- * correlated on one base ID, the count is a plain scan of that base's active documents.
+ * correlated on one base ID, each count reads only that base's index entries.
+ *
+ * Documents matching {@link documentAccessFollowsConnector} are counted per connector from the
+ * index alone, with the predicate run once per connector on the group's smallest document ID;
+ * checked one by one, the count grew with the base until the largest timed out. Every other
+ * document is still checked on its own. `accessCondition` must therefore decide such documents
+ * by their connector, as every access predicate does: a per-document filter here would count a
+ * whole connector by one document.
  */
 async function countDocumentsByKnowledgeBase(
   subject: SQL,
   accessCondition: SQL
 ): Promise<Array<{ knowledgeBaseId: string; docCount: number; tokenCount: number }>> {
-  const totals = db
+  const inBase = and(eq(document.knowledgeBaseId, knowledgeBase.id), ...ACTIVE_DOCUMENT_CONDITIONS)
+  const connectorGroups = db
     .select({
-      docCount: count().as('readable_doc_count'),
-      tokenCount: sql<number>`COALESCE(SUM(${document.tokenCount}), 0)`
-        .mapWith(Number)
-        .as('readable_token_count'),
+      representativeId: sql<string>`min(${document.id})`.as('representative_id'),
+      docCount: count().as('group_doc_count'),
+      tokenCount: sql<number>`sum(${document.tokenCount})`.as('group_token_count'),
     })
     .from(document)
-    .where(
-      and(
-        eq(document.knowledgeBaseId, knowledgeBase.id),
-        ...ACTIVE_DOCUMENT_CONDITIONS,
-        accessCondition
-      )
-    )
-    .as('totals')
+    .where(and(inBase, documentAccessFollowsConnector()))
+    .groupBy(document.connectorId)
+    .as('connector_groups')
+  const connectorTotals = db
+    .select({
+      docCount: sql<number>`COALESCE(SUM(${connectorGroups.docCount}), 0)`
+        .mapWith(Number)
+        .as('connector_doc_count'),
+      tokenCount: sql<number>`COALESCE(SUM(${connectorGroups.tokenCount}), 0)`
+        .mapWith(Number)
+        .as('connector_token_count'),
+    })
+    .from(connectorGroups)
+    .innerJoin(document, eq(document.id, connectorGroups.representativeId))
+    .where(accessCondition)
+    .as('connector_totals')
+  const documentTotals = db
+    .select({
+      docCount: count().as('document_doc_count'),
+      tokenCount: sql<number>`COALESCE(SUM(${document.tokenCount}), 0)`
+        .mapWith(Number)
+        .as('document_token_count'),
+    })
+    .from(document)
+    .where(and(inBase, not(documentAccessFollowsConnector()), accessCondition))
+    .as('document_totals')
   return db
     .select({
       knowledgeBaseId: knowledgeBase.id,
-      docCount: totals.docCount,
-      tokenCount: totals.tokenCount,
+      docCount: sql<number>`${connectorTotals.docCount} + ${documentTotals.docCount}`.mapWith(
+        Number
+      ),
+      tokenCount: sql<number>`${connectorTotals.tokenCount} + ${documentTotals.tokenCount}`.mapWith(
+        Number
+      ),
     })
     .from(knowledgeBase)
-    .crossJoinLateral(totals)
+    .crossJoinLateral(connectorTotals)
+    .crossJoinLateral(documentTotals)
     .where(subject)
 }
 

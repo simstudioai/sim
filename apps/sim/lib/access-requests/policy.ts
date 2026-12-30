@@ -21,8 +21,12 @@ import {
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
+import type { HeldAccessGrantItem } from '@/lib/permission-groups/access-grants.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
+import {
+  loadGroupAndGrants,
+  type ResolvedPermissionGroup,
+} from '@/lib/permission-groups/resolve.server'
 
 /**
  * The requester's effective member credit cap, by {@link getOrgMemberUsageLimit}'s rules; null
@@ -46,11 +50,11 @@ export async function loadMemberLimit(
  * for every workspace counts only what reaches them in all of them.
  */
 function configsByRequestedFor(
-  group: Awaited<ReturnType<typeof loadGroupAndGrants>>[0],
-  grantItems: Awaited<ReturnType<typeof loadGroupAndGrants>>[1]
+  group: ResolvedPermissionGroup | null,
+  grantItems: readonly HeldAccessGrantItem[]
 ): Record<AccessRequestedFor, PermissionGroupConfig> | null {
   if (!group) return null
-  const withGrants = (items: typeof grantItems) =>
+  const withGrants = (items: readonly HeldAccessGrantItem[]) =>
     applyAccessGrants(group.config, items).config ?? group.config
   return {
     requester: withGrants(grantItems),
@@ -62,8 +66,10 @@ function configsByRequestedFor(
 }
 
 /**
- * The requester's governing group at the request's place, and what each audience has there. The
- * group alone is what a `policy` approval changes; grants add to it.
+ * The group governing the request's place, and what each audience has there. The group alone is
+ * what a `policy` approval changes; grants add to it. `exempt` says the group does not govern the
+ * requester, an organization owner or admin: they need nothing for themselves, while the workspace
+ * they ask for still does.
  */
 export async function loadAccessRequestPolicy(
   executor: DbOrTx,
@@ -71,7 +77,8 @@ export async function loadAccessRequestPolicy(
   userId: string,
   entitledAtAdmission?: boolean
 ) {
-  if (!context.organizationId) return { entitled: false, group: null, configs: null, limit: null }
+  if (!context.organizationId)
+    return { entitled: false, group: null, exempt: false, configs: null, limit: null }
   const organizationId = context.organizationId
   const entitled =
     entitledAtAdmission !== false &&
@@ -82,8 +89,14 @@ export async function loadAccessRequestPolicy(
     entitled ? loadGroupAndGrants(userId, organizationId, context.workspaceId, executor) : null,
     isHosted ? loadMemberLimit(executor, organizationId, userId) : null,
   ])
-  const [group, grantItems] = governing ?? [null, []]
-  return { entitled, group, configs: configsByRequestedFor(group, grantItems), limit }
+  const group = governing?.group ?? governing?.lifted ?? null
+  return {
+    entitled,
+    group,
+    exempt: governing?.exempt ?? false,
+    configs: configsByRequestedFor(group, governing?.grantItems ?? []),
+    limit,
+  }
 }
 
 /**
@@ -170,7 +183,7 @@ export async function evaluateAccessRequestTarget(
   if (!policy.entitled)
     return unavailable('Permission groups are unavailable for this organization.')
   const group = policy.group
-  if (!group || !policy.configs)
+  if (!group || !policy.configs || (policy.exempt && requestedFor !== 'workspace'))
     return { state: 'allowed' as const, reason: null, group: null, delta: null, limit: null }
   const state = getPermissionGroupAccessState(canonical, policy.configs[requestedFor], catalog)
   if (state === 'unavailable')

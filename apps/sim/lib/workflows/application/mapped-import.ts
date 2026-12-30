@@ -11,6 +11,7 @@ import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
 import { loadActiveFolderPathIndex, resolveFolderPathFromIndex } from '@/lib/folders/queries'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
@@ -132,7 +133,8 @@ export const previewWorkflowImport = defineAuthorizedWorkflowUseCase({
   resolveContext: ({ input }: { input: ImportWorkflowInput }) =>
     resolveActiveWorkspaceApplicationContext(input.workspaceId),
   async execute({ principal, input }) {
-    const prepared = await prepareMappedImport(principal, input)
+    /** A preview saves nothing, so an exemption it would need is recorded only when the import runs. */
+    const prepared = await withoutExemptionListener(() => prepareMappedImport(principal, input))
     const preview = {
       previewFingerprint: prepared.fingerprint,
       ready:

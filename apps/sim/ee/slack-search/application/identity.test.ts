@@ -2,7 +2,11 @@ import { db } from '@sim/db'
 import { credentialGroupsCredentialsMock } from '@sim/testing/mocks/credential-groups-credentials.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const { mockRequireActableMember } = vi.hoisted(() => ({ mockRequireActableMember: vi.fn() }))
 vi.mock('@/lib/credential-groups/credentials', () => credentialGroupsCredentialsMock)
+vi.mock('@/lib/internal/principals/standing', () => ({
+  requireActableMember: mockRequireActableMember,
+}))
 
 import { resolveSlackSearchMember } from '@/ee/slack-search/application/identity'
 
@@ -44,6 +48,14 @@ describe('Slack email to Sim member resolution', () => {
     limit.mockResolvedValueOnce(users)
     await expect(resolve()).rejects.toThrow('verified Sim account')
     expect(limit).toHaveBeenCalledOnce()
+  })
+  it('refuses a matched member whose account is blocked', async () => {
+    limit
+      .mockResolvedValueOnce([{ id: 'u1', emailVerified: true }])
+      .mockResolvedValueOnce([{ id: 'm1' }])
+      .mockResolvedValueOnce([])
+    mockRequireActableMember.mockRejectedValueOnce(new Error('blocked or suspended'))
+    await expect(resolve()).rejects.toThrow('blocked or suspended')
   })
   it('refuses a user removed from the organization', async () => {
     limit.mockResolvedValueOnce([{ id: 'u1', emailVerified: true }]).mockResolvedValueOnce([])

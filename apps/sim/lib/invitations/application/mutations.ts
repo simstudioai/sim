@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
+import { auditedUseCase } from '@/lib/core/application/exemption-audit'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import {
@@ -14,7 +15,7 @@ export const resendInvitation: OperationUseCase<
   typeof invitationOperations.resend,
   Omit<InvitationMutationInput, 'workspaceId'>,
   Awaited<ReturnType<typeof resendInvitationRecord>>
-> = {
+> = auditedUseCase({
   operation: invitationOperations.resend,
   async execute({ principal, input, request }) {
     const { invitation, actorUserId } = await authorizeInvitationMutation(
@@ -63,7 +64,7 @@ export const resendInvitation: OperationUseCase<
       return result
     })
   },
-}
+})
 
 export const revokeInvitation: OperationUseCase<
   typeof invitationOperations.revoke,
