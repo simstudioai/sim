@@ -343,6 +343,17 @@ describe('saying whether it transcribes', () => {
     expect(statuses()).not.toContain('untranscribed')
   })
 
+  it('counts the two minutes from the first session Sim gives, not from its refusals', async () => {
+    available = false
+    await listen(3 * MINUTE)
+    available = true
+    connects = false
+    await listen(90 * SECOND)
+    expect(statuses().at(-1)).toBe('reconnecting')
+    await listen(90 * SECOND)
+    expect(statuses().at(-1)).toBe('untranscribed')
+  })
+
   it('tries again at once when asked to, after it was untranscribed', async () => {
     connects = false
     for (let i = 0; i < 180; i += 1) {

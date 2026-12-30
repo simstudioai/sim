@@ -220,7 +220,7 @@ export class SpeechTrack {
   private troubled = false
   /** Said to be untranscribed: sessions given have not become ready for {@link NEVER_READY_MS}. */
   private stuck = false
-  /** The meeting time since which it has wanted a ready session and had none; null while it has one. */
+  /** The meeting time since which sessions Sim gave have not become ready; null while one is. */
   private unreadySinceMs: number | null = null
   /** The meeting time up to which it has heard. */
   private heardMs = 0
@@ -436,7 +436,6 @@ export class SpeechTrack {
   private async reconnect(): Promise<void> {
     const listener = new Listener()
     this.listener = listener
-    this.unreadySinceMs ??= this.heardMs
     const opened = await this.connect(listener, () => this.lostListener(listener))
     if (this.listener !== listener) return
     if (!opened) {
@@ -498,6 +497,8 @@ export class SpeechTrack {
       return false
     }
     listener.given = true
+    // Time Sim had no session to give is reconnecting, not a session failing to become ready.
+    if (this.listener === listener) this.unreadySinceMs ??= this.heardMs
     listener.rotateAfterMs = session.maxDurationMs * ROTATE_AFTER_SHARE
     return new Promise((resolve) => {
       let settled = false

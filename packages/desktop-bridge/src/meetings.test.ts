@@ -43,18 +43,25 @@ describe('describeRecording', () => {
   it.each([
     [{ me: 'silent', others: 'live' }, /can't hear your microphone/],
     [{ me: 'silent', others: 'silent' }, /hasn't heard anything/],
+    [{ me: 'silent', others: 'reconnecting' }, /hasn't heard anything/],
   ] as const)('points to the microphone settings when Sim hears nothing: %o', (tracks, text) => {
     const message = describeRecording({ ...RECORDING, tracks })
     expect(message).toMatchObject({ text: expect.stringMatching(text), settings: 'microphone' })
   })
 
-  it('offers a retry, not privacy settings, for a track heard but never transcribed', () => {
-    const tracks = { me: 'live', others: 'untranscribed' } as const
-    expect(describeRecording({ ...RECORDING, tracks })).toEqual({
-      text: expect.stringMatching(/can't transcribe/),
-      remedy: { type: 'retry', track: 'others' },
-    })
-  })
+  it.each([
+    [{ me: 'live', others: 'untranscribed' }, 'others'],
+    // The other track failing must not make it "only your microphone": nothing is transcribed.
+    [{ me: 'untranscribed', others: 'failed' }, 'me'],
+  ] as const)(
+    'offers a retry, not privacy settings, for a track heard but never transcribed: %o',
+    (tracks, track) => {
+      expect(describeRecording({ ...RECORDING, tracks })).toEqual({
+        text: expect.stringMatching(/can't transcribe/),
+        remedy: { type: 'retry', track },
+      })
+    }
+  )
 
   it('says transcription will pick up again while only speech-to-text is out of reach', () => {
     const tracks = { me: 'live', others: 'reconnecting' } as const

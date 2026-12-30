@@ -690,6 +690,7 @@ export class MeetingRecorder {
   private hear(meeting: Meeting): void {
     const elapsedMs = meeting.clock.now()
     meeting.tracks = { ...OPENING }
+    this.sessionRefusals.clear()
     meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
     this.deps.capture.start(elapsedMs, meeting.keepsAudio)
     this.changed()

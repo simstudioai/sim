@@ -12,8 +12,8 @@ interface Hearing {
   status: DesktopMeetingTrackStatus | null
   /** The meeting time since which it has heard nothing loud enough to transcribe. */
   quietSinceMs: number
-  /** The meeting time since which it has heard nothing but zeros, while live. */
-  zerosSinceMs: number
+  /** The meeting time since which it has heard nothing but zeros, while live; null until it hears. */
+  zerosSinceMs: number | null
   silent: boolean
 }
 
@@ -25,18 +25,15 @@ interface Hearing {
  */
 export class SilenceWatch {
   private hearing = new Map<DesktopMeetingTrack, Hearing>()
-  /** The meeting time up to which any track has heard. */
-  private heardMs = 0
 
   constructor(private readonly send: (event: CaptureEvent) => void) {}
 
   /** Starts over, for a meeting heard from `elapsedMs` on. */
   reset(elapsedMs: number): void {
-    this.heardMs = elapsedMs
     this.hearing = new Map(
       MEETING_TRACKS.map((track) => [
         track,
-        { status: null, quietSinceMs: elapsedMs, zerosSinceMs: elapsedMs, silent: false },
+        { status: null, quietSinceMs: elapsedMs, zerosSinceMs: null, silent: false },
       ])
     )
   }
@@ -47,8 +44,8 @@ export class SilenceWatch {
     if (hearing && event.type === 'track') {
       const was = hearing.status
       hearing.status = event.status
-      // Zeros count only while it is live: one that is not hears nothing that says anything.
-      if (event.status !== 'live' || was !== 'live') hearing.zerosSinceMs = this.heardMs
+      // Zeros count from the first sound it hears live: before that it heard nothing of its own.
+      if (event.status !== 'live' || was !== 'live') hearing.zerosSinceMs = null
       if (event.status !== 'live') hearing.silent = false
       if (event.status === 'live' && hearing.silent) {
         this.send({ ...event, status: 'silent' })
@@ -62,16 +59,17 @@ export class SilenceWatch {
   hear(track: DesktopMeetingTrack, loudest: number, endMs: number): void {
     const heard = this.hearing.get(track)
     if (!heard) return
-    this.heardMs = Math.max(this.heardMs, endMs)
     if (loudest >= SILENCE_PEAK) heard.quietSinceMs = endMs
     if (loudest > 0) heard.zerosSinceMs = endMs
+    else heard.zerosSinceMs ??= endMs
     let quiet = true
     for (const { quietSinceMs } of this.hearing.values()) {
       if (endMs - quietSinceMs < QUIET_MS) quiet = false
     }
     for (const [name, hearing] of this.hearing) {
-      const zeros = name === 'me' && hearing.status === 'live'
-      const silent = quiet || (zeros && endMs - hearing.zerosSinceMs >= ZEROS_MS)
+      const { zerosSinceMs } = hearing
+      const zeros = name === 'me' && hearing.status === 'live' && zerosSinceMs !== null
+      const silent = quiet || (zeros && endMs - zerosSinceMs >= ZEROS_MS)
       if (silent === hearing.silent) continue
       hearing.silent = silent
       if (hearing.status !== 'live') continue

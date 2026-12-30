@@ -68,6 +68,14 @@ it('leaves a track that is not live as it says', () => {
   expect(statuses('me')).toEqual(['live', 'silent', 'reconnecting'])
 })
 
+it('counts zeros from the first chunk a microphone hears, not from when anything was heard', () => {
+  watch.report({ type: 'track', track: 'me', status: 'starting' })
+  nowMs += 5 * MINUTE
+  watch.report({ type: 'track', track: 'me', status: 'live' })
+  hear({ me: 0 }, CHUNK_MS)
+  expect(statuses('me')).toEqual(['live', 'starting', 'live'])
+})
+
 it('gives a microphone opened again a fresh 30 seconds, however long it was gone', () => {
   hear({ me: 5_000, others: 5_000 }, SECOND)
   watch.report({ type: 'track', track: 'me', status: 'starting' })
