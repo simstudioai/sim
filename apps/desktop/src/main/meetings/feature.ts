@@ -465,6 +465,7 @@ export function createMeetings(deps: MeetingsDeps) {
    * offered while it starts; once it has, or has not, one held back may be.
    */
   async function record(calendarEvent?: CalendarEventReference): Promise<void> {
+    calendar.recordAsked(calendarEvent ?? null)
     starting += 1
     try {
       await startRecording(calendarEvent)

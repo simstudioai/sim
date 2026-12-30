@@ -1,4 +1,4 @@
-import type { UpcomingEvent, UpcomingEvents } from '@/main/meetings/client'
+import type { CalendarEventReference, UpcomingEvent, UpcomingEvents } from '@/main/meetings/client'
 
 /** Sim lists what begins within 15 minutes, so each meeting is seen at least 5 minutes ahead. */
 const CHECK_MS = 10 * 60_000
@@ -50,11 +50,17 @@ export class CalendarWatch {
   /** Goes up with each read, and as it stops, so only the newest read is acted on. */
   private reads = 0
   private running = false
+  /** The meeting the person last asked to record from its offer; null when they asked otherwise. */
+  private askedFor: CalendarEventReference | null = null
   /**
-   * The recording there is now, from when it began, and whether the meeting it is of was found;
-   * null while there is none.
+   * The recording there is now: when it began, the meeting it was asked for, and whether the meeting
+   * it is of was found; null while there is none.
    */
-  private recorded: { from: number; found: boolean } | null = null
+  private recorded: {
+    from: number
+    askedFor: CalendarEventReference | null
+    found: boolean
+  } | null = null
 
   constructor(private readonly deps: CalendarWatchDeps) {}
 
@@ -73,17 +79,22 @@ export class CalendarWatch {
     this.watched.clear()
   }
 
-  /** Looks again now, as timers stand still while the Mac sleeps, and so does what each waits for. */
+  /** Looks again now, as timers stand still while the Mac sleeps. */
   wake(): void {
     if (!this.running) return
     this.endPast()
-    for (const [key, watched] of this.watched) this.arm(key, watched)
     void this.check()
+  }
+
+  /** The person asked to record, from a meeting's offer, or otherwise. */
+  recordAsked(event: CalendarEventReference | null): void {
+    this.askedFor = event
   }
 
   /** The recording there is now began then, or there is none. */
   recording(startedAt: number | null): void {
-    this.recorded = startedAt === null ? null : { from: startedAt, found: false }
+    this.recorded =
+      startedAt === null ? null : { from: startedAt, askedFor: this.askedFor, found: false }
     this.findRecorded()
   }
 
@@ -122,6 +133,8 @@ export class CalendarWatch {
       if (read === this.reads) {
         if (this.checkTimer) clearTimeout(this.checkTimer)
         this.checkTimer = setTimeout(() => void this.check(), RECHECK_MS)
+        // Until then what it knew stands, on time though the Mac slept.
+        for (const [key, watched] of this.watched) this.arm(key, watched)
       }
       return
     }
@@ -129,16 +142,17 @@ export class CalendarWatch {
     const found = new Map(upcoming.events.map((event) => [eventKey(event), event]))
     for (const [key, watched] of this.watched) {
       const event = found.get(key)
-      if (event) {
-        // Its end may have moved, and a timer may have slept through what was due.
-        watched.event = event
-        this.arm(key, watched)
-      } else if (!watched.due && upcoming.complete) {
+      // Its end may have moved.
+      if (event) watched.event = event
+      else if (!watched.due && upcoming.complete) {
         // Moved or taken off the calendar before it began. Sim stops listing one soon after, and
         // leaves out those of a calendar it cannot reach.
         clearTimeout(watched.timer)
         this.watched.delete(key)
+        continue
       }
+      // A timer may have slept through what was due.
+      this.arm(key, watched)
     }
     for (const [key, event] of found) {
       if (this.watched.has(key)) continue
@@ -162,7 +176,19 @@ export class CalendarWatch {
     )
     if (candidates.length === 0) return
     recorded.found = true
-    if (candidates.some(({ offered }) => offered)) return
+    const { askedFor } = recorded
+    const asked =
+      askedFor &&
+      candidates.find(
+        ({ event }) =>
+          event.provider === askedFor.provider &&
+          event.calendarId === askedFor.calendarId &&
+          event.eventId === askedFor.eventId
+      )
+    if (asked) {
+      asked.offered = true
+      return
+    }
     const distance = ({ event }: Watched) => Math.abs(event.startsAt - recorded.from)
     const [nearest, next] = candidates.sort((a, b) => distance(a) - distance(b))
     if (!next || distance(next) !== distance(nearest)) nearest.offered = true

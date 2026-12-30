@@ -847,6 +847,20 @@ describe('meetings on the calendar', () => {
     expect(offered()).toEqual(OFFER)
   })
 
+  it('takes a recording started by hand for the meeting nearest it, not one turned down', async () => {
+    fake.upcoming = [meetingIn(1, 'standup', 'Standup'), meetingIn(8)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(['Record Standup?', 'Record', 'Not now'])
+    pill.press('not-now')
+    await vi.advanceTimersByTimeAsync(6 * MINUTE)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+  })
+
   it('looks again a minute after it could not, so a meeting about to begin is not missed', async () => {
     fake.upcoming = new Error('Sim is out of reach')
     allow(true)
