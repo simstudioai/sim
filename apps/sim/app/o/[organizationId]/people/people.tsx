@@ -321,6 +321,7 @@ export function People({ organizationId }: PeopleProps) {
                 organizationId={organizationId}
                 person={people[focusIndex]}
                 pickHref={pickHref}
+                onPick={pick}
                 profileHref={profileHref}
                 onClose={close}
               />

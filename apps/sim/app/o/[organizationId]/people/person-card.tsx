@@ -16,6 +16,8 @@ interface PersonCardProps {
   person: PeopleGraph['people'][number]
   /** A link that picks someone in the chart. */
   pickHref: (memberId: string) => string
+  /** Picks someone in the chart in place, as a click on them there does. */
+  onPick: (memberId: string) => void
   /** The person's full profile, where an admin edits them. */
   profileHref: (memberId: string) => string
   onClose: () => void
@@ -32,6 +34,7 @@ export function PersonCard({
   organizationId,
   person,
   pickHref,
+  onPick,
   profileHref,
   onClose,
   ref,
@@ -75,6 +78,7 @@ export function PersonCard({
         organizationId={organizationId}
         memberId={person.memberId}
         pickHref={pickHref}
+        onPick={onPick}
       />
     </aside>
   )
@@ -84,10 +88,11 @@ interface CardBodyProps {
   organizationId: string
   memberId: string
   pickHref: (memberId: string) => string
+  onPick: (memberId: string) => void
 }
 
 /** The card's details and reports, which scroll; keyed by person so each opens at its top. */
-function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
+function CardBody({ organizationId, memberId, pickHref, onPick }: CardBodyProps) {
   const query = usePerson(organizationId, memberId)
   const data = readableData(query)
   return (
@@ -97,10 +102,15 @@ function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
         !query.error && <LoadingStatus>Loading person…</LoadingStatus>
       ) : (
         <>
-          <PersonDetails person={data.person} managerHref={pickHref} />
+          <PersonDetails person={data.person} managerHref={pickHref} onPick={onPick} />
           <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
             {data.reports.map((report) => (
-              <PersonRow key={report.memberId} person={report} href={pickHref(report.memberId)} />
+              <PersonRow
+                key={report.memberId}
+                person={report}
+                href={pickHref(report.memberId)}
+                onPick={onPick}
+              />
             ))}
           </Section>
         </>

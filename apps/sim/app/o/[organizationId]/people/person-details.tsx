@@ -40,13 +40,30 @@ interface PersonDetailsProps {
   person: Person
   /** Where the manager's name leads: their profile, or their place in the chart. */
   managerHref: (memberId: string) => string
+  /** Moves to someone in place on a plain click; the link still opens in a new tab. */
+  onPick?: (memberId: string) => void
+}
+
+/**
+ * A link that, given `onPick`, moves in place rather than reloading the page: the chart's pick is
+ * a URL update, and a navigation to the same page would remount it behind its loading state.
+ */
+function pickLinkProps(memberId: string, onPick?: (memberId: string) => void) {
+  return onPick
+    ? {
+        onNavigate: (event: { preventDefault: () => void }) => {
+          event.preventDefault()
+          onPick(memberId)
+        },
+      }
+    : {}
 }
 
 /**
  * A person's details as the profile and the chart's card both list them: one label and value per
  * line, and only what is recorded.
  */
-export function PersonDetails({ person, managerHref }: PersonDetailsProps) {
+export function PersonDetails({ person, managerHref, onPick }: PersonDetailsProps) {
   const rows: [string, ReactNode][] = []
   const add = (label: string, value: ReactNode) => {
     if (value) rows.push([label, value])
@@ -63,7 +80,11 @@ export function PersonDetails({ person, managerHref }: PersonDetailsProps) {
   add(
     'Manager',
     person.manager && (
-      <Link className={linkClass} href={managerHref(person.manager.memberId)}>
+      <Link
+        className={linkClass}
+        href={managerHref(person.manager.memberId)}
+        {...pickLinkProps(person.manager.memberId, onPick)}
+      >
         {person.manager.name || person.manager.email}
       </Link>
     )
@@ -88,14 +109,16 @@ export function PersonDetails({ person, managerHref }: PersonDetailsProps) {
 interface PersonRowProps {
   person: PersonSummary
   href: string
+  /** Moves to this person in place on a plain click; the link still opens in a new tab. */
+  onPick?: (memberId: string) => void
 }
 
 /** One person in a list: their avatar, name and title, opening `href`. */
-export function PersonRow({ person, href }: PersonRowProps) {
+export function PersonRow({ person, href, onPick }: PersonRowProps) {
   const name = person.name || person.email
   return (
     <ActivityRow
-      href={href}
+      render={<Link href={href} {...pickLinkProps(person.memberId, onPick)} />}
       leading={<Avatar size='sm' name={name} src={person.image} aria-hidden />}
       title={name}
       detail={person.title || person.email}
