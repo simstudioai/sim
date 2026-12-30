@@ -43,9 +43,11 @@ import { executeTool } from '@/tools'
 import { getToolMetadata as getToolMetadataExport } from '@/tools/metadata'
 
 const getToolMetadata = vi.mocked(getToolMetadataExport)
+/** Randomized like the real cipher, and kept for the whole file: tools cache ciphertexts across calls. */
 const encryptedTokens = new Map<string, string>()
+let encryptions = 0
 encryptionMockFns.mockEncryptSecret.mockImplementation(async (plaintext: string) => {
-  const encrypted = `encrypted-token-${encryptedTokens.size}`
+  const encrypted = `encrypted-token-${encryptions++}`
   encryptedTokens.set(encrypted, plaintext)
   return { encrypted, iv: 'test-iv' }
 })
@@ -89,7 +91,6 @@ function forgedWorkflowContext() {
 
 describe('Assistant integration execution boundary', () => {
   beforeEach(() => {
-    encryptedTokens.clear()
     assistantContext.resolvedSecretTraceRegistry = new ResolvedSecretTraceRegistry([], {
       userId: 'caller',
       workspaceId: 'workspace',
@@ -414,7 +415,6 @@ describe('Workflow run connected-account secrets', () => {
   }
 
   beforeEach(() => {
-    encryptedTokens.clear()
     const selected = tool('google_drive_get_file')
     getTool.mockReturnValue(selected)
     getToolMetadata.mockReturnValue(selected)

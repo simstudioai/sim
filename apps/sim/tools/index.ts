@@ -1,12 +1,14 @@
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
+import { LRUCache } from 'lru-cache'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import type { InternalSandboxProfile } from '@/lib/auth/internal'
@@ -625,6 +627,13 @@ function enforceCopilotCredentialSelection(
   )
 }
 
+/**
+ * One ciphertext per account secret, keyed by its digest so no plaintext is held. Encryption is
+ * randomized, and a registry keys entries by ciphertext: re-encrypting the same token on every
+ * call would add an entry per call until a long run hit its provenance capacity.
+ */
+const credentialSecretCiphertexts = new LRUCache<string, string>({ max: 1000 })
+
 /** Encrypts account secrets into a provenance envelope a registry can import. */
 async function credentialSecretProvenance(
   tokens: readonly (string | undefined)[]
@@ -632,7 +641,15 @@ async function credentialSecretProvenance(
   const { encryptSecret } = await import('@/lib/core/security/encryption')
   const secrets = [...new Set(tokens.filter((token): token is string => Boolean(token)))]
   const entries = await Promise.all(
-    secrets.map(async (token) => ({ encryptedValue: (await encryptSecret(token)).encrypted }))
+    secrets.map(async (token) => {
+      const digest = sha256Hex(token)
+      let encryptedValue = credentialSecretCiphertexts.get(digest)
+      if (!encryptedValue) {
+        encryptedValue = (await encryptSecret(token)).encrypted
+        credentialSecretCiphertexts.set(digest, encryptedValue)
+      }
+      return { encryptedValue }
+    })
   )
   return { version: 1, complete: true, entries }
 }
