@@ -14,6 +14,7 @@ import type {
   SerializableExecutionState,
   SideEffectPolicy,
 } from '@/executor/execution/types'
+import type { TrustedExecutionCost } from '@/executor/utils/errors'
 import type {
   ResolvedSecretTraceProvenanceV1,
   ResolvedSecretTraceRegistry,
@@ -332,6 +333,11 @@ export interface BlockLog {
    * and never the block's usage.
    */
   outputIsData?: boolean
+  /**
+   * What the handler's work cost, set only when the output's `cost` is something else: a saved
+   * Evaluator metric may have that name. Billed in its place, and left out of display logs.
+   */
+  handlerCost?: TrustedExecutionCost
   input?: Record<string, unknown>
   error?: string
   /** Whether this error was handled by an error handler path (error port) */

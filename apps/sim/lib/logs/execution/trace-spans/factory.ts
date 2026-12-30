@@ -224,8 +224,9 @@ function enrichWithProviderMetadata(span: TraceSpan, log: ValidBlockLog): void {
     span.providerTiming = timing
   }
 
-  if (output.cost) {
-    const { input, output: out, total, toolCost } = output.cost
+  const cost: NormalizedBlockOutput['cost'] = log.handlerCost ?? output.cost
+  if (cost) {
+    const { input, output: out, total, toolCost } = cost
     span.cost = {
       input,
       output: out,

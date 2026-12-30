@@ -28,6 +28,7 @@ import {
   toProjectedMetric,
 } from '@/executor/handlers/evaluator/metrics'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
+import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { isJSONString, parseJSON, stringifyJSON } from '@/executor/utils/json'
 import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallback-request'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
@@ -243,7 +244,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
       autoRouting?.billableRoutingCost ?? 0
     )
 
-    return {
+    const output = {
       content: inputs.content,
       model: autoRouting && !usedFallback ? SIM_AUTO_MODEL_ID : result.model,
       tokens: {
@@ -264,6 +265,8 @@ export class EvaluatorBlockHandler implements BlockHandler {
         resultEntries.map(([key, metric]) => [key, metric.label ?? metric.score])
       ),
     }
+    attachTrustedExecutionCost(output, cost)
+    return output
   }
 
   /** The named metrics, each with what the model may see of it. */
