@@ -2,8 +2,14 @@ import type { UpcomingEvent, UpcomingEvents } from '@/main/meetings/client'
 
 /** Sim lists what begins within 15 minutes, so each meeting is seen at least 5 minutes ahead. */
 const CHECK_MS = 10 * 60_000
+/** A look that failed, as on waking before the network is back, is tried again this soon. */
+const RECHECK_MS = 60_000
 /** How long before a meeting begins the person is offered to record it. */
 const OFFER_BEFORE_MS = 60_000
+/** A recording is of a meeting under way or beginning this soon after it starts, as Sim links it. */
+const RECORDING_OF_MS = 15 * 60_000
+/** The longest a timer waits; one set for longer fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1
 
 interface CalendarWatchDeps {
   /** The meetings on the person's calendar about to begin; throws when Sim cannot say. */
@@ -20,9 +26,13 @@ interface Watched {
   timer?: NodeJS.Timeout
   /** Its offer is due: it has begun, or is about to. */
   due: boolean
-  /** The person was offered to record it. */
+  /** The person was offered to record it, or recorded it. */
   offered: boolean
 }
+
+/** Whether a recording that began then is of this meeting, so offering it again would be twice. */
+const isRecordedBy = ({ startsAt, endsAt }: UpcomingEvent, recordingFrom: number) =>
+  recordingFrom < endsAt && startsAt - recordingFrom <= RECORDING_OF_MS
 
 /** One occurrence of an event, as the calendar names it. */
 export const eventKey = ({ provider, calendarId, eventId, startsAt }: UpcomingEvent) =>
@@ -40,6 +50,8 @@ export class CalendarWatch {
   /** Goes up with each read, and as it stops, so only the newest read is acted on. */
   private reads = 0
   private running = false
+  /** When the recording there is now began; null while there is none. */
+  private recordingFrom: number | null = null
 
   constructor(private readonly deps: CalendarWatchDeps) {}
 
@@ -58,14 +70,27 @@ export class CalendarWatch {
     this.watched.clear()
   }
 
-  /** Looks again now, as timers stand still while the Mac sleeps. */
+  /** Looks again now, as timers stand still while the Mac sleeps, and so does what each waits for. */
   wake(): void {
     if (!this.running) return
     this.endPast()
+    for (const [key, watched] of this.watched) this.arm(key, watched)
     void this.check()
   }
 
-  /** Whether a meeting the person was offered to record is under way. */
+  /**
+   * The recording there is now began then, or there is none. The meetings it is of count as offered,
+   * so one stopped early is not offered again; one beginning later is still offered after it.
+   */
+  recording(startedAt: number | null): void {
+    this.recordingFrom = startedAt
+    if (startedAt === null) return
+    for (const watched of this.watched.values()) {
+      if (isRecordedBy(watched.event, startedAt)) watched.offered = true
+    }
+  }
+
+  /** Whether a meeting the person was offered to record, or recorded, is under way. */
   isOffered(): boolean {
     return [...this.watched.values()].some(({ offered }) => offered)
   }
@@ -96,7 +121,11 @@ export class CalendarWatch {
     try {
       upcoming = await this.deps.read()
     } catch {
-      // No calendar, Sim unreachable, or meetings turned off: the next check may say otherwise.
+      // No calendar, Sim unreachable, or meetings turned off: a look soon may say otherwise.
+      if (read === this.reads) {
+        if (this.checkTimer) clearTimeout(this.checkTimer)
+        this.checkTimer = setTimeout(() => void this.check(), RECHECK_MS)
+      }
       return
     }
     if (read !== this.reads) return
@@ -116,7 +145,8 @@ export class CalendarWatch {
     }
     for (const [key, event] of found) {
       if (this.watched.has(key)) continue
-      const watched: Watched = { event, due: false, offered: false }
+      const offered = this.recordingFrom !== null && isRecordedBy(event, this.recordingFrom)
+      const watched: Watched = { event, due: false, offered }
       this.watched.set(key, watched)
       this.arm(key, watched)
     }
@@ -126,17 +156,18 @@ export class CalendarWatch {
     clearTimeout(watched.timer)
     const { due, event } = watched
     const at = due ? event.endsAt : event.startsAt - OFFER_BEFORE_MS
-    watched.timer = setTimeout(
-      () => (watched.due ? this.end(key) : this.begin(key, watched)),
-      Math.max(0, at - Date.now())
-    )
+    const waitMs = Math.max(0, at - Date.now())
+    watched.timer =
+      waitMs > MAX_TIMER_MS
+        ? setTimeout(() => this.arm(key, watched), MAX_TIMER_MS)
+        : setTimeout(() => (watched.due ? this.end(key) : this.begin(key, watched)), waitMs)
   }
 
   private begin(key: string, watched: Watched): void {
     watched.due = true
     this.arm(key, watched)
-    // Over before the Mac woke to offer it; its end comes next.
-    if (watched.event.endsAt > Date.now()) this.tryOffer(watched)
+    // Over before the Mac woke to offer it, or recorded already; its end comes next.
+    if (!watched.offered && watched.event.endsAt > Date.now()) this.tryOffer(watched)
   }
 
   private tryOffer(watched: Watched): boolean {

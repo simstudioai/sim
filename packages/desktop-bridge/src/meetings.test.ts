@@ -41,13 +41,18 @@ describe('describeRecording', () => {
   })
 
   it.each([
-    [{ me: 'silent', others: 'live' }, /can't hear your microphone/],
-    [{ me: 'silent', others: 'silent' }, /hasn't heard anything/],
-    [{ me: 'silent', others: 'reconnecting' }, /hasn't heard anything/],
-  ] as const)('points to the microphone settings when Sim hears nothing: %o', (tracks, text) => {
-    const message = describeRecording({ ...RECORDING, tracks })
-    expect(message).toMatchObject({ text: expect.stringMatching(text), settings: 'microphone' })
-  })
+    [{ me: 'silent', others: 'live' }, /can't hear your microphone/, 'microphone'],
+    [{ me: 'silent', others: 'reconnecting' }, /hasn't heard anything/, 'microphone'],
+    // The call is quiet too: the meeting is, and no microphone setting would change that.
+    [{ me: 'silent', others: 'silent' }, /hasn't heard anything/, undefined],
+  ] as const)(
+    'points to the microphone settings only where they may help: %o',
+    (tracks, text, settings) => {
+      const message = describeRecording({ ...RECORDING, tracks })
+      expect(message?.text).toMatch(text)
+      expect(message?.settings).toBe(settings)
+    }
+  )
 
   it.each([
     [{ me: 'live', others: 'untranscribed' }, 'others'],

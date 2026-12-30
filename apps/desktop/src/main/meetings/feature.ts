@@ -304,6 +304,7 @@ export function createMeetings(deps: MeetingsDeps) {
       closeNotification()
       offer = null
     }
+    if (isNew) calendar.recording(recording ? Date.parse(recording.startedAt) : null)
     // A meeting that began during the recording may be offered now.
     if (isUnfinished(before) && !isUnfinished(recording)) calendar.retry()
     if (!recording) meetingWindow.close()

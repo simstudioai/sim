@@ -212,8 +212,8 @@ export class SpeechTrack {
   private lastLine: { text: string; endMs: number; session: string } | null = null
   private failures = 0
   private flushedAt = Number.NEGATIVE_INFINITY
-  /** Waiting to try for a session again. */
-  private waiting = false
+  /** Waiting to try for a session again, until this fires. */
+  private backoff: ReturnType<typeof setTimeout> | null = null
   /** Waiting to send more of what is held. */
   private pumping = false
   /** Said to be reconnecting. */
@@ -298,7 +298,7 @@ export class SpeechTrack {
     if (this.over || this.listener) return
     // Once it is trying to get one back it goes on, so that a lull does not look like an outage.
     if (!this.troubled && this.held.every((chunk) => chunk.silent)) return
-    if (this.waiting) this.trouble()
+    if (this.backoff !== null) this.trouble()
     else void this.reconnect()
   }
 
@@ -320,7 +320,11 @@ export class SpeechTrack {
     this.stuck = false
     this.unreadySinceMs = null
     this.report()
-    if (!this.listener) void this.reconnect()
+    if (this.listener) return
+    // In place of the wait, never beside it: two would each try for a session.
+    if (this.backoff !== null) this.clear(this.backoff)
+    this.backoff = null
+    void this.reconnect()
   }
 
   /**
@@ -411,12 +415,18 @@ export class SpeechTrack {
     if (this.successor === listener) this.successor = null
   }
 
-  private after(ms: number, run: () => void): void {
+  private after(ms: number, run: () => void): ReturnType<typeof setTimeout> {
     const timer = setTimeout(() => {
       this.timers.delete(timer)
       run()
     }, ms)
     this.timers.add(timer)
+    return timer
+  }
+
+  private clear(timer: ReturnType<typeof setTimeout>): void {
+    clearTimeout(timer)
+    this.timers.delete(timer)
   }
 
   private lose({ startMs, endMs }: Pick<HeldChunk, 'startMs' | 'endMs'>): void {
@@ -477,12 +487,11 @@ export class SpeechTrack {
     }
     this.failures += 1
     const delayMs = backoffWithJitter(this.failures, null, { baseMs: RETRY_MS, maxMs })
-    this.waiting = true
-    this.wake()
-    this.after(Math.max(delayMs, listener.retryAfterMs), () => {
-      this.waiting = false
+    this.backoff = this.after(Math.max(delayMs, listener.retryAfterMs), () => {
+      this.backoff = null
       this.wake()
     })
+    this.wake()
   }
 
   /** Opens a session for a listener; false when none could be had. */
