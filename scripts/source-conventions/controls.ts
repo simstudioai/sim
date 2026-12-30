@@ -36,7 +36,8 @@
  *   is counted.
  * - `disabled-reason` (`sim-styling.md` "Read-only"; ratcheted): a `Chip`, `ChipLink` or `Button`
  *   with a `disabled` that is not literal `false`, or a menu action object (`label` beside
- *   `onSelect` or `href`) with a `disabled` key that is not `false`, and no `disabledReason`. A
+ *   `onSelect` or `href`, not a picker option with a `value`) with a `disabled` key that is not
+ *   `false`, and no `disabledReason`. A
  *   disabled control says why. Not counted: an element or object with a spread (`…disabledBy(x)`
  *   supplies the reason), a `type='submit'` control and the objects under `primaryAction`,
  *   `secondaryAction` and `confirm` (form validity, which the field errors explain), a control
@@ -470,6 +471,8 @@ function findMissingDisabledReasons(file: string, program: Node): Violation[] {
     if (disabled?.type !== 'ObjectProperty' || isLiteralFalse(unwrap(disabled.value as Node)))
       return
     if (hasSpreadProperty(node) || objectProperty(node, 'disabledReason')) return
+    // A picker option (it carries a `value`) is a choice in a list, not a menu action.
+    if (objectProperty(node, 'value')) return
     const label = objectProperty(node, 'label') as Node
     if (labelExplains(label.value as Node, namesRead(disabled.value as Node))) return
     violations.push({ rule: 'disabled-reason', file, line: lineOf(disabled), detail: 'action' })
