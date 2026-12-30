@@ -2,6 +2,7 @@
 
 import { type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { Avatar, Chip, ChipTabs, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { Undo } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -56,6 +57,7 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
   return (
     <Chip
       variant='border-shadow'
+      leftIcon={Undo}
       mobileCompact
       className='shrink-0'
       disabled={isPending}
