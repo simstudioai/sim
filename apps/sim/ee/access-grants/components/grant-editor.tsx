@@ -677,7 +677,7 @@ function GrantForm({
                   const parent = item.includedForKey && describe(item.includedForKey).label
                   const note = parent ? null : itemNote(item.key)
                   const actions = [
-                    ...(grant && !(forWorkspaces && grant.workspaceIds.length === 0)
+                    ...(grant && (grant.appliesEverywhere || grant.workspaceIds.length > 0)
                       ? [
                           {
                             label: 'Who has this',
@@ -685,7 +685,7 @@ function GrantForm({
                               guard.guardBack(() =>
                                 onViewItem(
                                   item.key,
-                                  forWorkspaces ? (grant.workspaceIds[0] ?? null) : null
+                                  grant.appliesEverywhere ? null : grant.workspaceIds[0]
                                 )
                               ),
                           },

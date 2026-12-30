@@ -31350,7 +31350,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['workspace', 'everywhere'] as const,
         describe:
-          'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for.',
+          'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.',
       },
     },
   },
@@ -32165,7 +32165,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['workspace', 'everywhere'] as const,
         describe:
-          'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for. Available when action is apply.',
+          'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for. Available when action is apply.',
       },
       endsAt: {
         kind: 'string',
@@ -32227,7 +32227,7 @@ export const V2_OPERATIONS = {
             kind: 'enum',
             values: ['workspace', 'everywhere'] as const,
             describe:
-              'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for.',
+              'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.',
           },
           endsAt: {
             kind: 'string',

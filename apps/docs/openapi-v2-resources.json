@@ -18264,11 +18264,11 @@
             "name": "appliesIn",
             "in": "query",
             "required": false,
-            "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for.",
+            "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.",
             "schema": {
               "type": "string",
               "enum": ["workspace", "everywhere"],
-              "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for."
+              "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for."
             }
           }
         ],
@@ -43300,7 +43300,7 @@
               "appliesIn": {
                 "type": "string",
                 "enum": ["workspace", "everywhere"],
-                "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for."
+                "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for."
               },
               "endsAt": {
                 "description": "For a `grant` or `workspace_grant` outcome: when access through the grant ends, in the future. Omit for access that does not end.",

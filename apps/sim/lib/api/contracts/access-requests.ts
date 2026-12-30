@@ -165,7 +165,7 @@ const accessRequestOutcomeSchema = z
 const accessRequestAppliesInSchema = z
   .enum(ACCESS_REQUEST_GRANT_PLACES)
   .describe(
-    'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable. Defaults to what was asked for.'
+    'For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.'
   )
 
 /** What a reviewer chooses before previewing a permission request; the fingerprint covers it. */
