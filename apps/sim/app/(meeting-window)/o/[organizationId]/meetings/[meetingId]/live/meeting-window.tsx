@@ -48,7 +48,7 @@ type Panel = 'transcript' | 'ask'
 
 const PHASE = {
   recording: { variant: 'red', label: 'Recording' },
-  paused: { variant: 'orange', label: 'Paused' },
+  paused: { variant: 'gray', label: 'Paused' },
 } as const
 
 /** Stands for this Mac's default microphone among the device ids. */
