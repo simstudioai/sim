@@ -1,4 +1,8 @@
 import {
+  mothershipEnvironmentContextMock,
+  mothershipEnvironmentContextMockFns,
+} from '@sim/testing/mocks/mothership-environment-context.mock'
+import {
   mothershipOrganizationChatsMock,
   mothershipOrganizationChatsMockFns,
 } from '@sim/testing/mocks/mothership-organization-chats.mock'
@@ -8,6 +12,7 @@ const boundary = vi.hoisted(() => ({
   target: vi.fn(),
   route: vi.fn(),
   sink: vi.fn(),
+  docs: vi.fn(),
 }))
 vi.mock('@/lib/mothership/chat/application/workspace-target', () => ({
   WORKSPACE_TARGET_AUDIENCE: 'sim:workspaces',
@@ -19,6 +24,10 @@ vi.mock('@/lib/mothership/agent-cli/workbench-file-provenance', () => ({
   createWorkbenchFileProvenance: () => ({ observeOutput: vi.fn() }),
 }))
 vi.mock('@/lib/mothership/agent-cli/sink', () => ({ applySink: boundary.sink }))
+vi.mock('@/lib/mothership/environment-context', () => mothershipEnvironmentContextMock)
+vi.mock('@/lib/mothership/tools/server/docs/search-docs', () => ({
+  searchDocsServerTool: { execute: boundary.docs },
+}))
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
@@ -171,4 +180,75 @@ describe('worker-local CLI authorization through the real handler and scope reso
       expect(boundary.route).not.toHaveBeenCalled()
     }
   )
+
+  // Regression (SIM-2159): docs search ran only inside a workspace, so an organization chat
+  // had to name one for Sim's public docs.
+  describe('docs search in an organization chat that names no workspace', () => {
+    const docsSearch: AgentCliRequest = {
+      invocation: {
+        kind: 'augmentation',
+        name: 'docs search',
+        positionals: ['slack', 'trigger'],
+        flags: { top: '3' },
+      },
+      sink: { kind: 'sandbox-file', path: 'docs.json' },
+    }
+
+    beforeEach(() => {
+      boundary.docs.mockResolvedValue({ results: [], query: 'slack trigger', totalResults: 0 })
+    })
+
+    it('runs under the organization chat authority and writes the requested sink', async () => {
+      const result = await executeSimCli(
+        { request: docsSearch },
+        { ...organization, requestMode: 'assistant' }
+      )
+      expect(result.success).toBe(true)
+      expect(mockAuthorizeOrganizationChatDelegation).toHaveBeenCalledWith({
+        principal: expect.objectContaining({ organizationId: 'org', subjectUserId: 'actor' }),
+      })
+      expect(boundary.target).not.toHaveBeenCalled()
+      expect(
+        mothershipEnvironmentContextMockFns.mockPrepareCopilotEnvironmentContext
+      ).toHaveBeenCalledWith('actor', undefined)
+      expect(boundary.docs).toHaveBeenCalledWith(
+        { query: 'slack trigger', topK: 3 },
+        expect.objectContaining({ userId: 'actor', workspaceId: undefined })
+      )
+      expect(boundary.sink).toHaveBeenCalledWith(
+        docsSearch.sink,
+        'mothership-chat:owned-chat',
+        expect.objectContaining({ exitCode: 0 }),
+        undefined,
+        expect.any(Function)
+      )
+    })
+
+    it('searches nothing when the organization chat is not authorized', async () => {
+      mockAuthorizeOrganizationChatDelegation.mockRejectedValueOnce(
+        new OrchestrationError('not_found', 'Chat not found')
+      )
+      expect(await executeSimCli({ request: docsSearch }, organization)).toMatchObject({
+        success: false,
+      })
+      expect(boundary.docs).not.toHaveBeenCalled()
+      expect(boundary.sink).not.toHaveBeenCalled()
+    })
+
+    it('still runs every other augmentation inside a named workspace', async () => {
+      const result = await executeSimCli(
+        {
+          request: {
+            invocation: { kind: 'augmentation', name: 'logs query', positionals: [], flags: {} },
+          },
+        },
+        organization
+      )
+      expect(result).toMatchObject({
+        success: false,
+        error: 'Every organization CLI or workspace operation requires an explicit workspace ID',
+      })
+      expect(mockAuthorizeOrganizationChatDelegation).not.toHaveBeenCalled()
+    })
+  })
 })

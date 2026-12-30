@@ -1,9 +1,10 @@
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
+import type { WorkspaceFreeEngine } from '@/lib/mothership/agent-cli/engines'
+import { prepareCliSession } from '@/lib/mothership/agent-cli/execute'
 import { readCliInputFile } from '@/lib/mothership/agent-cli/run-cli'
 import { applySink } from '@/lib/mothership/agent-cli/sink'
-import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
@@ -13,8 +14,14 @@ import {
 } from '@/lib/mothership/auth/application-delegation'
 import { runHoldsGrants, runMayUseTool } from '@/lib/mothership/auth/run-authority'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
-import type { AgentCliRawResult, AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
+import type {
+  AgentCliAugmentationInvocation,
+  AgentCliRawResult,
+  AgentCliRequest,
+} from '@/lib/mothership/generated/agent-cli'
 import { ResourceChanges } from '@/lib/mothership/generated/resources'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
+import { withCopilotSpan } from '@/lib/mothership/request/otel'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { routeExecution } from '@/lib/mothership/tools/server/router'
 
@@ -83,13 +90,7 @@ export async function executeAgentCliService(
         'Account and organization services do not take a workspace target'
       )
     if (organizationId) {
-      const trusted = requireTrustedOrganizationCopilotContext(target)
-      await authorizeOrganizationChatDelegation.execute({
-        principal: createTrustedOrganizationCopilotPrincipal(
-          { ...trusted, delegationId: trusted.toolCallId },
-          { audience: 'sim:workspaces', ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS }
-        ),
-      })
+      await authorizeOrganizationChat(target)
     } else {
       if (scope !== 'account')
         throw new OrchestrationError(
@@ -182,14 +183,56 @@ export async function executeAgentCliService(
       stderr: message || '',
       ...(resources?.length ? { resources } : {}),
     }
-    const files = sessionKey
-      ? createWorkbenchFileProvenance({ ...target, organizationId, sessionKey })
-      : undefined
-    return request.sink
-      ? applySink(request.sink, sessionKey, result, context.signal, files?.observeOutput)
-      : result
+    return deliver(request.sink, { ...target, organizationId }, result)
   }
   return target.workspaceId
     ? withWorkspaceInvocationScope({ workspaceId: target.workspaceId, organizationId }, execute)
     : execute()
+}
+
+/**
+ * Runs an engine that reads nothing of a workspace in an organization chat that names none,
+ * admitted by the chat's own authority as the organization services are.
+ */
+export async function executeWorkspaceFreeAugmentation(
+  invocation: AgentCliAugmentationInvocation,
+  engine: WorkspaceFreeEngine,
+  sink: AgentCliRequest['sink'],
+  context: AgentCliExecutionContext
+): Promise<AgentCliRawResult> {
+  context.signal?.throwIfAborted()
+  const target = {
+    ...context,
+    organizationId: context.chatOrganizationId ?? context.organizationId,
+    workspaceId: undefined,
+  }
+  await authorizeOrganizationChat(target)
+  context.signal?.throwIfAborted()
+  const result = await withCopilotSpan(TraceSpan.CopilotCliInvoke, undefined, () =>
+    engine(invocation.positionals, invocation.flags, { userId: context.userId })
+  )
+  context.signal?.throwIfAborted()
+  return sink
+    ? withCopilotSpan(TraceSpan.CopilotCliSink, undefined, () => deliver(sink, target, result))
+    : result
+}
+
+async function authorizeOrganizationChat(target: AgentCliExecutionContext) {
+  const trusted = requireTrustedOrganizationCopilotContext(target)
+  await authorizeOrganizationChatDelegation.execute({
+    principal: createTrustedOrganizationCopilotPrincipal(
+      { ...trusted, delegationId: trusted.toolCallId },
+      { audience: 'sim:workspaces', ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS }
+    ),
+  })
+}
+
+/** Writes the result to the sink, if the request names one, in the chat's workbench. */
+async function deliver(
+  sink: AgentCliRequest['sink'],
+  target: AgentCliExecutionContext,
+  result: AgentCliRawResult
+): Promise<AgentCliRawResult> {
+  const { sessionKey, files } = prepareCliSession(target)
+  return sink ? applySink(sink, sessionKey, result, target.signal, files?.observeOutput) : result
 }
