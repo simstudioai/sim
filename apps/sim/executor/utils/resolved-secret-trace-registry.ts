@@ -954,6 +954,13 @@ export class ResolvedSecretTraceRegistry {
   private catalogBytes = 0
   private readonly activeEntries = new Map<string, ActiveSecretEntry>()
   private readonly propagatedEntryKeys = new Set<string>()
+  /**
+   * Anonymous entries by plaintext. Encryption is randomized, so a value re-registered on every
+   * call (an account token) would otherwise add an entry per call until the run hit its capacity
+   * and latched incomplete. An anonymous entry has no name to attribute, so one per value masks
+   * exactly as much.
+   */
+  private readonly anonymousEntryKeyByPlaintext = new Map<string, string>()
   private readonly resolvedInputPaths = new Map<string, ResolvedInputPathState>()
   private readonly incompleteInputPaths = new Map<string, string[]>()
   /** Insertion-ordered; see {@link ResolvedSecretIncompletenessDiagnostics}. */
@@ -2661,12 +2668,21 @@ export class ResolvedSecretTraceRegistry {
       return
     }
 
+    const sameValueKey = entry.anonymous
+      ? this.anonymousEntryKeyByPlaintext.get(entry.plaintext)
+      : undefined
+    if (sameValueKey !== undefined) {
+      if (options.propagated) this.propagatedEntryKeys.add(sameValueKey)
+      return
+    }
+
     const nextEntryBytes = this.activeEntryBytesAfter([entry])
     if (nextEntryBytes === undefined) {
       this.markIncomplete('provenance-capacity-exceeded')
       return
     }
     this.activeEntries.set(key, entry)
+    if (entry.anonymous) this.anonymousEntryKeyByPlaintext.set(entry.plaintext, key)
     if (options.propagated) this.propagatedEntryKeys.add(key)
     this.activeProvenanceEntryBytes = nextEntryBytes
     this.modelEgressRevision += 1

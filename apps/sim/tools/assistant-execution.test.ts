@@ -397,3 +397,73 @@ describe('Assistant integration execution boundary', () => {
     expect(operation).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Workflow run connected-account secrets', () => {
+  function runContext() {
+    const registry = new ResolvedSecretTraceRegistry([], {
+      userId: 'runner',
+      workspaceId: 'workspace',
+    })
+    const ctx = {
+      ...createExecutionContext({ workflowId: 'workflow' }),
+      userId: 'runner',
+      workspaceId: 'workspace',
+      resolvedSecretTraceRegistry: registry,
+    }
+    return { ctx, registry }
+  }
+
+  beforeEach(() => {
+    encryptedTokens.clear()
+    const selected = tool('google_drive_get_file')
+    getTool.mockReturnValue(selected)
+    getToolMetadata.mockReturnValue(selected)
+    resolveToken.mockResolvedValue({
+      accessToken: 'run-access-token',
+      idToken: 'run-id-token',
+      credentialType: 'oauth',
+    })
+    operation.mockImplementation(async ({ input }) =>
+      Response.json({
+        success: true,
+        output: { echo: input.accessToken, identity: input.idToken, public: 'public content' },
+      })
+    )
+  })
+
+  it('masks tokens a provider echoes, keeping one entry per token across calls', async () => {
+    const { ctx, registry } = runContext()
+    const run = () =>
+      executeTool(
+        'google_drive_get_file',
+        { credential: 'workspace-credential' },
+        {
+          executionContext: ctx,
+        }
+      )
+
+    await run()
+    const result = await run()
+
+    expect(result.success).toBe(true)
+    const projected = JSON.stringify(projectToolResultForCopilot(result, registry))
+    expect(projected).not.toContain('run-access-token')
+    expect(projected).not.toContain('run-id-token')
+    expect(projected).toContain('public content')
+    expect(registry.exportCheckpointProvenance().entries).toHaveLength(2)
+  })
+
+  it('still runs the tool when the run registry can no longer take entries', async () => {
+    const { ctx, registry } = runContext()
+    registry.markIncomplete('unspecified')
+
+    const result = await executeTool(
+      'google_drive_get_file',
+      { credential: 'workspace-credential' },
+      { executionContext: ctx }
+    )
+
+    expect(result.success).toBe(true)
+    expect(operation).toHaveBeenCalledTimes(1)
+  })
+})
