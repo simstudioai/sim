@@ -42,7 +42,15 @@ export function Banner({
     <div className={cn(bannerVariants({ variant }), className)} {...props}>
       {children ?? (
         <div className='mx-auto flex max-w-[1400px] items-center justify-between gap-3'>
-          <p className={cn('text-sm', textClassName)}>{text}</p>
+          <p
+            className={cn(
+              'text-sm',
+              variant === 'destructive' && 'text-[var(--text-error)]',
+              textClassName
+            )}
+          >
+            {text}
+          </p>
           {actionLabel ? (
             <Chip
               variant='border-shadow'

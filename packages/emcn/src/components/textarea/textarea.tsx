@@ -7,7 +7,6 @@ const TEXTAREA_CLASS = `flex w-full touch-manipulation resize-none overflow-auto
 
 /**
  * Minimal textarea component matching the user-input styling.
- * Features a resize handle in the bottom right corner.
  */
 const Textarea = React.forwardRef<
   HTMLTextAreaElement,

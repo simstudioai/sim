@@ -13,10 +13,10 @@ import {
 } from 'react'
 import type { VariantProps } from 'class-variance-authority'
 import { MENU_STYLES } from '#menu-styles'
-import { Check, ChevronDown } from '../../icons'
+import { Check } from '../../icons'
 import { cn } from '../../lib/cn'
+import { ChipChevronDown } from '../chip/chevron'
 import { chipVariants, TRIGGER_BORDER_CLASS } from '../chip/chip'
-import { chipIconSlotClass } from '../chip/chrome'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +26,6 @@ import {
   DropdownMenuSearchInput,
   DropdownMenuTrigger,
 } from '../dropdown-menu/dropdown-menu'
-import { DropdownMenuStatus } from '../dropdown-menu/menu-status'
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
@@ -80,9 +79,9 @@ function chipDropdownOptionMatchesSearch(option: ChipDropdownOption, query: stri
 /**
  * Trigger + menu chrome props shared by both selection modes.
  */
-interface ChipDropdownBaseProps<T extends string> extends Omit<
+interface ChipDropdownBaseProps<T extends string> extends Pick<
   VariantProps<typeof chipVariants>,
-  'variant' | 'size' | 'edge' | 'destructiveHover' | 'iconOnly'
+  'fullWidth'
 > {
   /** The trigger button. */
   ref?: Ref<HTMLButtonElement>
@@ -93,10 +92,9 @@ interface ChipDropdownBaseProps<T extends string> extends Omit<
    * buttons (mirrors {@link ChipDatePicker}'s `ghost`).
    * Unlike the date picker's, a ghost dropdown keeps the owned chevron: its
    * label changes with the selected value, so the chevron is the one stable
-   * cue that this is a picker. Other `chipVariants` values pass through
-   * (e.g. `primary` for an inverse call-to-action trigger).
+   * cue that this is a picker.
    */
-  variant?: VariantProps<typeof chipVariants>['variant'] | 'ghost'
+  variant?: 'filled' | 'ghost'
   /** Options to render in the menu. Ignored when `groups` is set. */
   options?: ReadonlyArray<ChipDropdownOption<T>>
   /** Options split into sections with headers. Takes precedence over `options`. */
@@ -105,12 +103,6 @@ interface ChipDropdownBaseProps<T extends string> extends Omit<
   placeholder?: string
   /** Overrides the computed trigger label (e.g. a custom count). */
   displayLabel?: ReactNode
-  /** The options are being read: the menu shows one unworded spinner row. */
-  loading?: boolean
-  /** Why the options could not be read: the menu shows it over a `Retry` row. */
-  error?: string | null
-  /** Re-reads the options; renders the `Retry` row under `error`. */
-  onRetry?: () => void
   /** Renders a search field at the top of the menu that filters options by label and `searchTerms`. */
   searchable?: boolean
   /** Placeholder for the search field. */
@@ -133,8 +125,6 @@ interface ChipDropdownBaseProps<T extends string> extends Omit<
   contentClassName?: string
   /** Disables the trigger. */
   disabled?: boolean
-  /** Reports menu visibility so adjacent UI can dismiss transient affordances. */
-  onOpenChange?: (open: boolean) => void
   /** Optional icon rendered before the label (mirrors `Chip`'s `leftIcon`). */
   leftIcon?: ChipIcon
   /** Forwarded class for the trigger button. */
@@ -253,21 +243,15 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
     groups,
     placeholder,
     displayLabel: displayLabelOverride,
-    loading = false,
-    error,
-    onRetry,
     searchable = false,
     searchPlaceholder = 'Search…',
     align = 'end',
     matchTriggerWidth = true,
     contentClassName,
     disabled,
-    onOpenChange,
     leftIcon: LeftIcon,
     className,
     variant = 'filled',
-    shape,
-    active,
     fullWidth,
     mobileCompact = false,
     'aria-label': ariaLabel,
@@ -326,8 +310,6 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
   const hasResults = filteredSections.some((group) => group.options.length > 0)
 
   const isGhost = variant === 'ghost'
-  const isInverse = variant === 'primary' || variant === 'destructive'
-  const hasTriggerBorder = !isGhost && !isInverse
 
   const selectedOption = allOptions.find((option) => option.value === selectedValues[0])
   let displayLabel: ReactNode
@@ -345,14 +327,8 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
   }
   const isPlaceholder = !isMultiple && !selectedOption && displayLabelOverride == null
 
-  const iconClass = cn('size-4 shrink-0', !isInverse && 'text-[var(--text-icon)]')
+  const iconClass = 'size-4 shrink-0 text-[var(--text-icon)]'
   const iconOnly = props.multiple !== true && props.iconOnly === true && Boolean(LeftIcon)
-  /**
-   * The chevron sits in the same 16px slot as `leftIcon`, so the chip's gap reads
-   * equal on both sides of the label (what `ChipChevronDown` draws, except that an
-   * inverse fill keeps its own ink).
-   */
-  const chevronSlotClass = cn(chipIconSlotClass, !isInverse && 'text-[var(--text-icon)]')
   /**
    * `flex-1` is always applied so the chevron is pushed flush against the
    * trailing edge whenever the trigger gets stretched — by `fullWidth`, by a
@@ -365,14 +341,13 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
    * `--text-body`: it sits in toolbars beside icon-only buttons, and a
    * body-colored label would read louder than every control around it.
    */
-  const labelClass = cn(
-    'flex-1 text-sm',
-    !isInverse && (isGhost ? 'text-[var(--text-icon)]' : 'text-[var(--text-body)]')
-  )
-
   const triggerLabelClass = cn(
-    labelClass,
-    isPlaceholder && !isInverse && 'text-[var(--text-muted)]'
+    'flex-1 text-sm',
+    isPlaceholder
+      ? 'text-[var(--text-muted)]'
+      : isGhost
+        ? 'text-[var(--text-icon)]'
+        : 'text-[var(--text-body)]'
   )
   const renderLabel = (label: ReactNode) => {
     const textLabel = typeof label === 'string' || typeof label === 'number' ? String(label) : null
@@ -430,7 +405,6 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
       onOpenChange={(next) => {
         setOpen(next)
         if (!next) setSearch('')
-        onOpenChange?.(next)
       }}
     >
       <MobileTouchTarget enabled={mobileCompact} fullWidth={Boolean(fullWidth)}>
@@ -447,12 +421,11 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
             aria-describedby={describedBy || undefined}
             className={cn(
               chipVariants({
-                variant: isGhost ? 'default' : variant,
-                shape: iconOnly ? 'round' : shape,
-                active,
+                variant: isGhost ? 'default' : 'filled',
+                shape: iconOnly ? 'round' : 'default',
                 fullWidth,
               }),
-              hasTriggerBorder && TRIGGER_BORDER_CLASS,
+              !isGhost && TRIGGER_BORDER_CLASS,
               !fullWidth && !iconOnly && 'max-w-60',
               mobileCompact && mobileTouchTargetClass,
               className
@@ -460,9 +433,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
           >
             {LeftIcon ? <LeftIcon className={iconClass} /> : null}
             {!iconOnly && renderLabel(displayLabel)}
-            <span aria-hidden className={chevronSlotClass}>
-              <ChevronDown className='size-4' />
-            </span>
+            <ChipChevronDown />
           </button>
         </DropdownMenuTrigger>
       </MobileTouchTarget>
@@ -490,7 +461,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
             }}
           />
         )}
-        {showAllOption && !loading && !error && (
+        {showAllOption && (
           <DropdownMenuItem
             role='menuitemcheckbox'
             aria-checked={selectedValues.length === 0}
@@ -505,20 +476,18 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
             ) : null}
           </DropdownMenuItem>
         )}
-        <DropdownMenuStatus loading={loading} error={error} onRetry={onRetry}>
-          {hasResults ? (
-            filteredSections.map((group, index) => (
-              <Fragment key={group.section ?? index}>
-                {group.section && <DropdownMenuLabel>{group.section}</DropdownMenuLabel>}
-                {group.options.map(renderItem)}
-              </Fragment>
-            ))
-          ) : (
-            <div className={MENU_STYLES.empty}>
-              {searchable && search.trim() ? 'No matching options' : 'No options'}
-            </div>
-          )}
-        </DropdownMenuStatus>
+        {hasResults ? (
+          filteredSections.map((group, index) => (
+            <Fragment key={group.section ?? index}>
+              {group.section && <DropdownMenuLabel>{group.section}</DropdownMenuLabel>}
+              {group.options.map(renderItem)}
+            </Fragment>
+          ))
+        ) : (
+          <div className={MENU_STYLES.empty}>
+            {searchable && search.trim() ? 'No matching options' : 'No options'}
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

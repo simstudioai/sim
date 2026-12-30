@@ -160,7 +160,7 @@ function keepFocusOnOpen(event: Event): void {
 /**
  * Supplies implicit submission for single-line custom inputs that are not a
  * {@link ChipModalField}. Canonical fields handle Enter at the control so they
- * can support `onSubmit` and `submitOnEnter`; this content-level fallback is
+ * can support `submitOnEnter`; this content-level fallback is
  * intentionally narrow and yields to native forms and controls that own Enter
  * (tag inputs, comboboxes, buttons, textareas, and rich editors).
  */
@@ -535,24 +535,16 @@ interface ChipModalFieldBaseProps {
 
 /**
  * Enter-submit behavior shared by the single-line field types (`input`,
- * `email`). Both fire the modal's {@link ChipModalFooter} primary action on
- * Enter by default; these props override or opt out of that.
+ * `email`). Both fire the modal's {@link ChipModalFooter} primary action
+ * (unless it's disabled) on Enter by default, so a plain modal submits on Enter
+ * with no wiring.
  */
 interface ChipModalSingleLineEnterProps {
-  /**
-   * Overrides the default Enter behavior. By default, pressing Enter in a
-   * single-line field fires the {@link ChipModalFooter} primary action (unless
-   * it's disabled), so a plain modal submits on Enter with no wiring. Pass
-   * `onSubmit` only when Enter should do something OTHER than the primary action
-   * (e.g. advance a multi-step flow).
-   */
-  onSubmit?: () => void
   /**
    * Opts this field out of the automatic Enter-submits-the-primary-action
    * behavior. Set `false` for a config knob that lives inside a larger form
    * (e.g. a "number of runs" input in a scheduling modal) where Enter firing
-   * the modal's primary action would submit prematurely. Ignored when an
-   * explicit `onSubmit` is provided.
+   * the modal's primary action would submit prematurely.
    * @default true
    */
   submitOnEnter?: boolean
@@ -690,7 +682,7 @@ interface ChipModalFileFieldProps extends ChipModalFieldBaseProps {
  * surface so it stacks as a peer with `textarea` fields.
  */
 interface ChipModalEmailsFieldProps
-  extends ChipModalFieldBaseProps, Omit<ChipEmailsInputProps, 'variant' | 'id'> {
+  extends ChipModalFieldBaseProps, Omit<ChipEmailsInputProps, 'id'> {
   type: 'emails'
   /**
    * External error (e.g. server-side submit failure), rendered in the inline
@@ -927,21 +919,15 @@ function renderChipModalControl<T extends string>(
 }
 
 /**
- * Enter handling shared by every single-line control: an explicit `onSubmit`
- * wins, otherwise Enter fires the {@link ChipModalFooter} primary action unless
- * the field opted out via `submitOnEnter={false}`.
+ * Enter handling shared by every single-line control: Enter fires the
+ * {@link ChipModalFooter} primary action unless the field opted out via
+ * `submitOnEnter={false}`.
  */
 function handleSingleLineEnter(
   event: React.KeyboardEvent<HTMLInputElement>,
   props: ChipModalSingleLineEnterProps
 ) {
   if (!isPlainEnter(event)) return
-  if (props.onSubmit) {
-    event.preventDefault()
-    event.stopPropagation()
-    props.onSubmit()
-    return
-  }
   if (props.submitOnEnter === false) {
     event.preventDefault()
     event.stopPropagation()
@@ -1565,8 +1551,6 @@ interface ChipConfirmAction {
  *
  * - A plain string renders in the base style.
  * - `bold` emphasizes the run — use for the name of the thing being acted on.
- * - `error` colors the run `--text-error` — use for the irreversible
- *   consequence sentence.
  * - Falsy entries (`false` / `null` / `undefined`) are skipped, so runs can be
  *   included conditionally, mirroring `cn()`.
  *
@@ -1639,8 +1623,6 @@ interface ChipConfirmModalProps {
   onOpenChange: (open: boolean) => void
   /** Title rendered in the header. */
   title: React.ReactNode
-  /** Optional leading header icon. */
-  icon?: React.ComponentType<{ className?: string }> | null
   /**
    * Confirmation copy. A plain string, or a segment array when parts of the
    * sentence need emphasis (`bold`).
@@ -1794,7 +1776,6 @@ function ChipConfirmModal({
   open,
   onOpenChange,
   title,
-  icon,
   text,
   children,
   confirm,
@@ -1817,7 +1798,6 @@ function ChipConfirmModal({
       aria-describedby={hasText ? descriptionId : undefined}
     >
       <ChipModalHeader
-        icon={icon}
         onClose={dismiss}
         wrapTitle
         className='pb-6'

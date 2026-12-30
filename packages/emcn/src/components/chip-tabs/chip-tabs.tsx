@@ -1,7 +1,6 @@
 'use client'
 
 import type { ComponentType } from 'react'
-import { cn } from '../../lib/cn'
 import { Chip } from '../chip/chip'
 
 /** One view in a {@link ChipTabs} row. */
@@ -20,7 +19,6 @@ interface ChipTabsProps<T extends string = string> {
   onChange: (value: T) => void
   /** Names the row for assistive tech, e.g. `Home modes`. */
   'aria-label': string
-  className?: string
 }
 
 /**
@@ -40,10 +38,9 @@ export function ChipTabs<T extends string>({
   value,
   onChange,
   'aria-label': ariaLabel,
-  className,
 }: ChipTabsProps<T>) {
   return (
-    <nav aria-label={ariaLabel} className={cn('flex min-w-0 items-center gap-0.5', className)}>
+    <nav aria-label={ariaLabel} className='flex min-w-0 items-center gap-0.5'>
       {options.map((option) => {
         const current = option.value === value
         return (

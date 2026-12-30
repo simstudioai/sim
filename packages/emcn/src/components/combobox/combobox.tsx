@@ -36,16 +36,12 @@ const comboboxVariants = cva(
   `flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 font-sans text-[var(--text-primary)] ${fieldOutlineClass} placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40 max-md:pointer-coarse:min-h-11`,
   {
     variants: {
-      variant: {
-        default: '',
-      },
       size: {
         sm: 'py-1.5 text-caption',
         md: 'py-1.5 text-sm',
       },
     },
     defaultVariants: {
-      variant: 'default',
       size: 'md',
     },
   }
@@ -227,7 +223,6 @@ const Combobox = memo(
     (
       {
         className,
-        variant,
         size,
         options,
         value,
@@ -946,7 +941,7 @@ const Combobox = memo(
                     aria-disabled={disabled}
                     tabIndex={disabled ? -1 : 0}
                     className={cn(
-                      comboboxVariants({ variant, size }),
+                      comboboxVariants({ size }),
                       'relative cursor-pointer items-center justify-between',
                       disabled && 'cursor-not-allowed opacity-40',
                       className
