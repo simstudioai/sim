@@ -4,8 +4,12 @@ import {
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type ComponentType,
+  type ForwardedRef,
   forwardRef,
   type ReactNode,
+  useCallback,
+  useRef,
+  useState,
 } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import Link, { type LinkProps } from 'next/link'
@@ -147,6 +151,64 @@ const chipVariants = cva(
 
 type ChipIcon = ComponentType<{ className?: string }>
 
+/** The label `ChipContent` renders: an `OverflowText` for text, else a span it marks. */
+const CHIP_LABEL_SELECTOR = ':scope > [data-overflow-text], :scope > [data-chip-label]'
+
+/**
+ * Whether a `mobileIconOnly` chip is showing its icon face. The collapse is a CSS media or container
+ * query, so this reads its result: one `ResizeObserver` on the chip reports collapsed while the label
+ * renders at the `sr-only` 1px. False on the server, before the first measure and when `enabled` is off.
+ */
+function useCollapsedLabel<E extends HTMLElement>(enabled: boolean, forwardedRef: ForwardedRef<E>) {
+  const [collapsed, setCollapsed] = useState(false)
+  const observer = useRef<ResizeObserver | null>(null)
+  const ref = useCallback(
+    (node: E | null) => {
+      if (typeof forwardedRef === 'function') forwardedRef(node)
+      else if (forwardedRef) forwardedRef.current = node
+      observer.current?.disconnect()
+      observer.current = null
+      if (!node) return
+      if (!enabled || typeof ResizeObserver === 'undefined') {
+        setCollapsed(false)
+        return
+      }
+      observer.current = new ResizeObserver(() => {
+        const label = node.querySelector(CHIP_LABEL_SELECTOR)
+        setCollapsed(label != null && label.getBoundingClientRect().width <= 1)
+      })
+      observer.current.observe(node)
+    },
+    [enabled, forwardedRef]
+  )
+  return { ref, collapsed }
+}
+
+/** Whether a chip renders a label next to its icons. */
+function hasLabel(children: ReactNode) {
+  return children != null && children !== false
+}
+
+/** A chip's plain-text label: its string or number children, else none. */
+function chipTextLabel(children: ReactNode) {
+  return typeof children === 'string' || typeof children === 'number' ? String(children) : undefined
+}
+
+/**
+ * The name a chip's icon face shows as its tooltip: the `aria-label` of an icon-only or label-less
+ * chip, and the hidden label (or `aria-label`) of a collapsed `mobileIconOnly` chip. A chip whose
+ * label is visible gets none, so the tooltip never repeats it.
+ */
+function iconFaceTooltip(
+  iconOnly: boolean | null | undefined,
+  collapsed: boolean,
+  ariaLabel: string | undefined,
+  children: ReactNode
+): string | undefined {
+  if (iconOnly || !hasLabel(children)) return ariaLabel
+  return collapsed ? (ariaLabel ?? chipTextLabel(children)) : undefined
+}
+
 /**
  * The icon face `mobileIconOnly` turns on below the desktop breakpoint, and also inside a narrow
  * toolbar: an ancestor marked `@container/toolbar` (the resource bar) that is under 32rem wide, such
@@ -183,7 +245,7 @@ interface ChipBaseProps extends Omit<VariantProps<typeof chipVariants>, 'variant
   rightIcon?: ChipIcon
   /** Custom content rendered after the label, such as a spinning loader. Takes precedence over `rightIcon`. */
   rightAdornment?: ReactNode
-  /** Below the desktop breakpoint, or inside a `@container/toolbar` under 32rem, show a 30px icon face (a reserved 44px hit target on mobile). Requires a glyph and a visible or accessible label. */
+  /** Below the desktop breakpoint, or inside a `@container/toolbar` under 32rem, show a 30px icon face (a reserved 44px hit target on mobile). Requires a glyph and a visible or accessible label, which the icon face shows as its tooltip. */
   mobileIconOnly?: boolean
   /** Keeps the 30px face and label on mobile while reserving a 44px touch target. */
   mobileCompact?: boolean
@@ -204,8 +266,12 @@ function ChipContent({
   rightIcon: RightIcon,
   rightAdornment,
   mobileIconOnly,
+  labelCollapsed,
   children,
-}: ChipBaseProps) {
+}: ChipBaseProps & {
+  /** The label is hidden behind the icon face, whose own tooltip names the chip instead. */
+  labelCollapsed: boolean
+}) {
   const hasTrailing = RightIcon != null || rightAdornment != null
   const isInverse = variant === 'primary' || variant === 'destructive'
   const hoverInk = destructiveHover && 'group-hover/chip:text-[var(--text-error)]'
@@ -224,15 +290,21 @@ function ChipContent({
     hoverInk,
     mobileIconOnly && 'max-md:sr-only @max-lg/toolbar:sr-only'
   )
-  const textLabel =
-    typeof children === 'string' || typeof children === 'number' ? String(children) : null
+  const textLabel = chipTextLabel(children)
   return (
     <>
       {leftAdornment ?? (LeftIcon ? <LeftIcon className={iconClass} /> : null)}
       {textLabel != null ? (
-        <OverflowText label={textLabel} className={labelClass} focusTarget='nearest-interactive' />
-      ) : children != null && children !== false ? (
-        <span className={cn(overflowTextClipClass, labelClass)}>{children}</span>
+        <OverflowText
+          label={textLabel}
+          className={labelClass}
+          focusTarget='nearest-interactive'
+          tooltipEnabled={!labelCollapsed}
+        />
+      ) : hasLabel(children) ? (
+        <span data-chip-label='' className={cn(overflowTextClipClass, labelClass)}>
+          {children}
+        </span>
       ) : null}
       {rightAdornment ?? (RightIcon ? <RightIcon className={iconClass} /> : null)}
     </>
@@ -271,7 +343,7 @@ function resolveChipChrome({
   const compactOnMobile = Boolean(
     mobileIconOnly &&
     (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
-    ((children != null && children !== false) || labelled)
+    (hasLabel(children) || labelled)
   )
   const resolvedSize = resolveChipSize(variant, size)
   return {
@@ -336,15 +408,6 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
 ) {
   const blocked = Boolean(props.disabled && disabledReason)
   const own = blocked ? blockDisabledControl(props) : props
-  const { triggerProps, tooltip } = useControlTooltip(
-    blocked
-      ? disabledReason
-      : iconOnly || children == null || children === false
-        ? props['aria-label']
-        : undefined,
-    blocked,
-    own
-  )
   const chrome = resolveChipChrome({
     className,
     variant,
@@ -364,10 +427,18 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
     children,
     labelled: Boolean(props['aria-label'] || props['aria-labelledby']),
   })
+  const label = useCollapsedLabel(chrome.compactOnMobile && hasLabel(children), ref)
+  const { triggerProps, tooltip } = useControlTooltip(
+    blocked
+      ? disabledReason
+      : iconFaceTooltip(iconOnly, label.collapsed, props['aria-label'], children),
+    blocked,
+    own
+  )
   return (
     <MobileTouchTarget {...chrome.touchTarget}>
       <button
-        ref={ref}
+        ref={label.ref}
         type={type ?? 'button'}
         className={chrome.className}
         {...own}
@@ -382,6 +453,7 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
           rightIcon={rightIcon}
           rightAdornment={rightAdornment}
           mobileIconOnly={chrome.compactOnMobile}
+          labelCollapsed={label.collapsed}
         >
           {children}
         </ChipContent>
@@ -424,11 +496,6 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
   },
   ref
 ) {
-  const { triggerProps, tooltip } = useControlTooltip(
-    iconOnly || children == null || children === false ? props['aria-label'] : undefined,
-    false,
-    props
-  )
   const chrome = resolveChipChrome({
     className,
     variant,
@@ -448,9 +515,15 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
     children,
     labelled: Boolean(props['aria-label'] || props['aria-labelledby']),
   })
+  const label = useCollapsedLabel(chrome.compactOnMobile && hasLabel(children), ref)
+  const { triggerProps, tooltip } = useControlTooltip(
+    iconFaceTooltip(iconOnly, label.collapsed, props['aria-label'], children),
+    false,
+    props
+  )
   return (
     <MobileTouchTarget {...chrome.touchTarget}>
-      <Link ref={ref} className={chrome.className} {...props} {...triggerProps}>
+      <Link ref={label.ref} className={chrome.className} {...props} {...triggerProps}>
         <ChipContent
           variant={variant}
           size={chrome.resolvedSize}
@@ -460,6 +533,7 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
           rightIcon={rightIcon}
           rightAdornment={rightAdornment}
           mobileIconOnly={chrome.compactOnMobile}
+          labelCollapsed={label.collapsed}
         >
           {children}
         </ChipContent>
