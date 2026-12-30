@@ -78,7 +78,9 @@ export const ViewsMenu = memo(function ViewsMenu({
   canEdit,
 }: ViewsMenuProps) {
   const [open, setOpen] = useState(false)
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  // Kept through the close animation so the title still names the view.
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const { activeView, defaultView } = resolveTableViewSelection(views, activeViewId)
   const hasDefaultView = defaultView !== null
@@ -141,7 +143,11 @@ export const ViewsMenu = memo(function ViewsMenu({
                       },
                       renameAction(() => runAndClose(() => onRename(view.id))),
                       deleteAction(
-                        () => runAndClose(() => setDeleteTargetId(view.id)),
+                        () =>
+                          runAndClose(() => {
+                            setDeleteTarget({ id: view.id, name: view.name })
+                            setDeleteOpen(true)
+                          }),
                         disabledBy(view.isDefault ? 'Default view cannot be deleted' : undefined)
                       ),
                     ]
@@ -160,15 +166,14 @@ export const ViewsMenu = memo(function ViewsMenu({
         )}
       </PopoverContent>
       <ChipConfirmModal
-        open={deleteTargetId !== null}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setDeleteTargetId(null)
-        }}
-        title={`Delete ${views.find((view) => view.id === deleteTargetId)?.name ?? 'view'}`}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete ${deleteTarget?.name ?? 'view'}`}
         text='This cannot be undone'
         confirm={{
           label: 'Delete',
-          onClick: () => (deleteTargetId ? onDelete(deleteTargetId) : undefined),
+          pendingLabel: 'Deleting…',
+          onClick: () => (deleteTarget ? onDelete(deleteTarget.id) : undefined),
         }}
       />
     </Popover>
