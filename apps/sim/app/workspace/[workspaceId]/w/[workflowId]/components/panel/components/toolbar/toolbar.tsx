@@ -890,9 +890,8 @@ export const Toolbar = memo(
           <div className='flex shrink-0 items-center gap-2'>
             {!isSearchActive ? (
               <Button
-                variant='ghost'
-                iconPadding='sm'
-                className='h-8 p-0'
+                variant='quiet'
+                size='icon-sm'
                 aria-label='Search toolbar'
                 onClick={focusSearch}
               >
@@ -905,7 +904,7 @@ export const Toolbar = memo(
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onBlur={handleSearchBlur}
-                className='w-full border-none bg-transparent pr-0.5 text-right text-control text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden'
+                className='h-6 w-full border-none bg-transparent pr-0.5 text-right text-control text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden'
               />
             )}
           </div>

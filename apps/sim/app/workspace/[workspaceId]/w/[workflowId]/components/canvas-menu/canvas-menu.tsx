@@ -3,12 +3,11 @@
 import type { RefObject } from 'react'
 import { PositionedMenu } from '@sim/emcn'
 import {
-  BubbleChatClose,
-  BubbleChatPreview,
   Clipboard,
   Layout,
   Library,
   Lock,
+  MessageSquareText,
   Plus,
   Redo,
   Search,
@@ -176,7 +175,7 @@ export function CanvasMenu({
         canRun && {
           id: 'test-chat',
           label: isChatOpen ? 'Close test chat' : 'Open test chat',
-          icon: isChatOpen ? BubbleChatClose : BubbleChatPreview,
+          icon: MessageSquareText,
           onSelect: onToggleChat,
         },
       ]}

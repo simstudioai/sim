@@ -882,7 +882,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
     <div
       ref={preventZoomRef}
       role='dialog'
-      aria-label='Chat'
+      aria-label='Test chat'
       className={cn(
         FLOATING_PANEL_CLASS,
         FLOATING_PANEL_SHEET_CLASS,
@@ -911,7 +911,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           if (isFloatingLayout()) handleMouseDown(event)
         }}
       >
-        <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Chat</span>
+        <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Test chat</span>
 
         {/* Start inputs button and output selector - with max-width to prevent overflow */}
         <div

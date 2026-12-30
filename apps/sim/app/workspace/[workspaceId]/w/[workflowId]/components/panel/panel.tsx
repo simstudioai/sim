@@ -2,8 +2,6 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BubbleChatClose,
-  BubbleChatPreview,
   Button,
   Chip,
   ChipSwitch,
@@ -24,7 +22,15 @@ import {
   toast,
   Trash,
 } from '@sim/emcn'
-import { BubbleChatDelay, Download, Play, Plus, TypeJson, X } from '@sim/emcn/icons'
+import {
+  BubbleChatDelay,
+  Download,
+  MessageSquareText,
+  Play,
+  Plus,
+  TypeJson,
+  X,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
@@ -810,7 +816,7 @@ export const Panel = memo(function Panel() {
                     setIsMobilePanelOpen(false)
                   }}
                 >
-                  {isChatOpen ? <BubbleChatClose /> : <BubbleChatPreview />}
+                  <MessageSquareText className='size-3.5' />
                 </Button>
               )}
               <Button
