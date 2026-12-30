@@ -141,16 +141,30 @@ describe('workflow operation ACL', () => {
       )
     })
 
-    it('tells the room to reload when a batch parent update is refused', async () => {
+    it.each([
+      {
+        operation: 'batch-update-parent',
+        payload: { updates: [{ id: BLOCK_ID, parentId: 'loop-1', position: { x: 0, y: 0 } }] },
+      },
+      { operation: 'batch-remove-blocks', payload: { ids: [BLOCK_ID] } },
+      {
+        operation: 'batch-toggle-enabled',
+        payload: { blockIds: [BLOCK_ID], previousStates: { [BLOCK_ID]: true } },
+      },
+      {
+        operation: 'batch-toggle-handles',
+        payload: { blockIds: [BLOCK_ID], previousStates: { [BLOCK_ID]: true } },
+      },
+    ])('tells the room to reload when $operation is refused', async ({ operation, payload }) => {
       mockPersist.mockResolvedValue({ reconcile: true })
-      const { handlers, toEmit, roomManager } = setup('sock-write-2', 'write')
+      const { handlers, toEmit, roomManager } = setup(`sock-write-${operation}`, 'write')
 
       await handlers['workflow-operation']({
         operationId: 'op-2',
-        operation: 'batch-update-parent',
+        operation,
         target: 'blocks',
         timestamp: Date.now(),
-        payload: { updates: [{ id: BLOCK_ID, parentId: 'loop-1', position: { x: 0, y: 0 } }] },
+        payload,
       })
 
       expect(roomManager.emitToRoom).toHaveBeenCalledWith(
