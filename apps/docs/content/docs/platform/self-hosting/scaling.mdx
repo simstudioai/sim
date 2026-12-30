@@ -268,6 +268,8 @@ Generated from `docker/crontab`, the schedule both Helm and Compose run.
 | `connector-directory-sync` | `/api/knowledge/connectors/directory-sync` | `*/5 * * * *` | Refreshes stored groups for indexed administrator-mode connectors |
 | `run-data-drains` | `/api/cron/run-data-drains` | `*/15 * * * *` | Runs the enterprise data drains that are due |
 | `people-directory-sync` | `/api/cron/people-directory-sync` | `*/5 * * * *` | Refreshes connected People directories and delivers pending SCIM changes |
+| `assistant-access-sync` | `/api/cron/assistant-access-sync` | `*/15 * * * *` | Lists what the accounts the assistant's crawler is bound to can see, and takes in new ones (hosted Sim only; does nothing elsewhere) |
+| `assistant-node-refresh` | `/api/cron/assistant-node-refresh` | `*/1 * * * *` | Refreshes the assistant's copies of changed documents (hosted Sim only; does nothing elsewhere) |
 | `scim-reconcile` | `/api/cron/scim-reconcile` | `17 * * * *` | Re-applies SCIM directory group mappings |
 | `cleanup-table-row-ttl` | `/api/cron/cleanup-table-row-ttl` | `*/15 * * * *` | Deletes table rows whose TTL column has expired |
 | `cleanup-oauth-tokens` | `/api/cron/cleanup-oauth-tokens` | `0 * * * *` | Deletes OAuth access and refresh tokens after their retention tail |

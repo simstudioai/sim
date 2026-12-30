@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AtlassianSiteNotMatchedError,
   clearAtlassianCloudIdCache,
+  listAtlassianSiteHosts,
   normalizeAtlassianSiteUrl,
   resolveAtlassianCloudId,
 } from '@/lib/atlassian/discovery'
@@ -44,6 +45,25 @@ describe('normalizeAtlassianSiteUrl', () => {
     ['  acme.atlassian.net//  ', SITE],
   ])('normalizes %s', (input, expected) => {
     expect(normalizeAtlassianSiteUrl(input)).toBe(expected)
+  })
+})
+
+describe('listAtlassianSiteHosts', () => {
+  it('lists the sites of the product, passing over one whose scopes are not a list', async () => {
+    fetchMock.mockResolvedValue(
+      createMockResponse({
+        json: [
+          { id: 'a', url: 'https://a.atlassian.net', scopes: ['read:jira-work'] },
+          { id: 'b', url: 'https://b.atlassian.net', scopes: 'read:jira-work' },
+          { id: 'c', url: 'https://c.atlassian.net', scopes: [null, 'read:jira-user'] },
+          { id: 'd', url: 'https://d.atlassian.net', scopes: ['read:confluence-content.all'] },
+        ],
+      })
+    )
+    expect(await listAtlassianSiteHosts('t', 'Jira')).toEqual([
+      'a.atlassian.net',
+      'c.atlassian.net',
+    ])
   })
 })
 

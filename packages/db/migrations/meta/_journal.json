@@ -3844,6 +3844,13 @@
       "when": 1798620019365,
       "tag": "0549_meeting_call_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 550,
+      "version": "7",
+      "when": 1798655366374,
+      "tag": "0550_assistant_sources",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,7 @@ import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import { SOURCE_DELIVERY_EVENT } from '@/lib/mothership/sources/delivery-event'
 import {
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
   ORGANIZATION_WEBHOOK_DRAIN_EVENT,
@@ -115,6 +116,13 @@ import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/noti
  * export of the module as used.
  */
 export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
+  {
+    events: [SOURCE_DELIVERY_EVENT],
+    load: async () => {
+      const { sourceDeliveryOutboxHandlers } = await import('@/lib/mothership/sources/delivery')
+      return sourceDeliveryOutboxHandlers
+    },
+  },
   {
     events: [MEMORY_CLEANUP_EVENT],
     load: async () => {
