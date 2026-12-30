@@ -32,6 +32,7 @@ import {
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import {
+  InvitationGrantControl,
   useWorkspaceInvitationActions,
   WORKSPACE_ROLE_OPTIONS,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-controls'
@@ -289,22 +290,31 @@ export function Teammates() {
                   image={teammate.image}
                   status={teammate.status}
                   role={
-                    <RoleSelect
-                      value={teammate.role}
-                      options={WORKSPACE_ROLE_OPTIONS}
-                      editable={
-                        !teammate.isPending && canManage && teammate.userId !== viewer?.userId
-                      }
-                      lockReason={lockReason}
-                      pending={
-                        updatePermissions.isPending &&
-                        updatePermissions.variables?.updates.some(
-                          (update) => update.userId === teammate.userId
-                        )
-                      }
-                      onChange={(role) => handleRoleChange(teammate, role)}
-                      aria-label={`Role of ${teammate.email}`}
-                    />
+                    teammate.isPending && inviteId ? (
+                      <InvitationGrantControl
+                        organizationId={activeWorkspace?.organizationId ?? null}
+                        invitationId={inviteId}
+                        grant={{ workspaceId, permission: teammate.role }}
+                        canManage={canManage}
+                      />
+                    ) : (
+                      <RoleSelect
+                        value={teammate.role}
+                        options={WORKSPACE_ROLE_OPTIONS}
+                        editable={
+                          !teammate.isPending && canManage && teammate.userId !== viewer?.userId
+                        }
+                        lockReason={lockReason}
+                        pending={
+                          updatePermissions.isPending &&
+                          updatePermissions.variables?.updates.some(
+                            (update) => update.userId === teammate.userId
+                          )
+                        }
+                        onChange={(role) => handleRoleChange(teammate, role)}
+                        aria-label={`Role of ${teammate.email}`}
+                      />
+                    )
                   }
                   actions={canManage ? actions : undefined}
                 />

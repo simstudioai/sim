@@ -265,13 +265,14 @@ export function InvitationRoleControl({
 }
 
 interface InvitationGrantControlProps {
-  organizationId: string
+  /** Null for a workspace outside an organization. */
+  organizationId: string | null
   invitationId: string
   grant: Pick<RosterWorkspaceAccess, 'workspaceId' | 'permission'>
   canManage: boolean
 }
 
-/** The role an invitation offers in one workspace, which an admin can change before it is accepted. */
+/** The role an invitation offers in one workspace, which its admins can change before it is accepted. */
 export function InvitationGrantControl({
   organizationId,
   invitationId,

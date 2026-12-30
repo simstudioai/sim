@@ -557,7 +557,8 @@ export function useTransferOwnership() {
 }
 
 type UpdateInvitationParams = {
-  orgId: string
+  /** Null for an invitation to a workspace outside an organization. */
+  orgId: string | null
   invitationId: string
 } & ContractBodyInput<typeof updateInvitationContract>
 
@@ -575,6 +576,8 @@ export function useUpdateInvitation() {
       toastError("Couldn't update invitation", error)
     },
     onSettled: (_data, _error, variables) => {
+      queryClient.invalidateQueries({ queryKey: invitationListsKey })
+      if (!variables.orgId) return
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
       })
