@@ -1,7 +1,17 @@
 'use client'
 
-import type { Ref } from 'react'
-import { Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
+import { type Ref, useRef } from 'react'
+import {
+  Avatar,
+  Chip,
+  ChipLink,
+  cn,
+  OverflowText,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  Section,
+  useScrollEdges,
+} from '@sim/emcn'
 import { ArrowUpRight, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -100,14 +110,24 @@ interface CardBodyProps {
 function CardBody({ organizationId, memberId, personHref, pickInPlace }: CardBodyProps) {
   const query = usePerson(organizationId, memberId)
   const data = readableData(query)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const edges = useScrollEdges(scrollRef)
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4'>
+    <div
+      ref={scrollRef}
+      {...scrollFadeAttributes(edges)}
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4',
+        scrollFadeClass
+      )}
+    >
       {query.error && <QueryLoadError query={query} fallback="Couldn't load person" />}
       {!data ? (
         !query.error && <LoadingStatus>Loading person…</LoadingStatus>
       ) : (
         <>
           <PersonDetails
+            size='sm'
             person={data.person}
             managerHref={personHref}
             onPick={data.person.manager ? pickInPlace(data.person.manager.memberId) : undefined}
