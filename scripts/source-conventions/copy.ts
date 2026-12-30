@@ -480,8 +480,9 @@ function hookErrorBindings(declarator: Node): string[] {
 
 /**
  * Raw error text shown as JSX, to a state setter, in a toast, or as an error field of what a hook
- * returns (`return { error: query.error?.message }`, directly or from its `useMemo`). Error bindings and locals holding raw text are
- * tracked per function, so a parameter or a later binding of the same name shadows them.
+ * returns (`return { error: query.error?.message }`, directly or from its `useMemo`). Error
+ * bindings and locals holding raw text are tracked per function, so a parameter or a later
+ * binding of the same name shadows them.
  */
 function findRawErrorText(file: string, program: Node): Violation[] {
   const violations: Violation[] = []

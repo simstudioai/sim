@@ -39,7 +39,8 @@ export function usePeoplePicker(organizationId: string, excludeMemberId: string)
       error: query.error
         ? getUserFacingErrorMessage(query.error, "Couldn't load people")
         : undefined,
-      onRetry: () => void query.refetch(),
+      // A failed next page keeps the combobox's own Load more retry.
+      onRetry: query.isFetchNextPageError ? undefined : () => void query.refetch(),
     },
   }
 }

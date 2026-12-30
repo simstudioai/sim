@@ -169,7 +169,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
         } catch (error) {
           updateFileStatus(index, {
             status: 'failed',
-            error: getUserFacingErrorMessage(error, "Couldn't upload file"),
+            error: getUserFacingErrorMessage(error, 'Try again'),
           })
           throw error
         }
