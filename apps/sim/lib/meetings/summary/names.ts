@@ -37,12 +37,14 @@ const REPLY_MAX_MS = 30_000
 /** More words than this is a phrase, not a name. */
 const NAME_MAX_WORDS = 4
 const NAME_MAX_CHARS = 60
-/** What someone says right before their own name, as {@link comparable} words. */
+/**
+ * What someone says right before their own name, as {@link comparable} words, at the start of what
+ * they say: "hi all, I'm Dana", not "call me Tuesday".
+ */
 const INTRO_CUES = [
   ['i', 'm'],
   ['i', 'am'],
   ['my', 'name', 'is'],
-  ['call', 'me'],
 ]
 
 /**
@@ -67,11 +69,19 @@ const LEAD_INS = new Set([
   'alright',
   'oh',
 ])
+/** Titles after which a name is spoken of, not to: "I talked to Mr. Smith, and he agreed". */
+const TITLES = new Set(['mr', 'mrs', 'ms', 'mx', 'dr', 'prof', 'st'])
+/** Words a name between commas is said to, mid-sentence: "the next one is yours, Theo, actually". */
+const SECOND_PERSON = new Set(['you', 'yours', 'yourself', 'yourselves'])
+/** Words that carry a list on: "Theo, and Dana", and are never part of a name. */
+const LIST_JOINERS = new Set(['and', 'or', 'nor'])
 /** A name starts with a capital letter, or a letter of a script without letter case. */
 const NAME_START = /^[\p{Lu}\p{Lt}\p{Lo}]/u
 /** What may join the words of one name: "Jean-Luc", "O'Connor", "Mary Jane". */
 const WITHIN_NAME = /^(?:\s+|['’‐-])$/u
 const SENTENCE_END = /[.!?…]/u
+const CLAUSE_END = /[,;:]/u
+const COMMA_ONLY = /^\s*,\s*$/u
 
 export interface NamingContext {
   lines: readonly SummaryLine[]
@@ -79,7 +89,9 @@ export interface NamingContext {
   /** Names the owner or the meeting app gave voices, by label, which nothing replaces. */
   givenNames: readonly SpeakerName[]
   /** The people invited, whose spelling of a name is preferred. */
-  attendees: readonly { name: string | null }[]
+  attendees: readonly { name: string | null; email: string }[]
+  /** The owner's own address among the people invited, whose names are the owner's too. */
+  ownAddress: string | null
 }
 
 type Speech = readonly SummaryLine[]
@@ -102,15 +114,16 @@ interface Token {
 }
 
 interface Mention {
-  /** Where the name starts among the line's tokens. */
-  at: number
   /** The name exactly as the line writes it. */
   spelled: string
   /**
    * Whether it is said to someone: at the start of a sentence, after at most a lead-in such as
-   * "so", followed by a comma or the sentence's end, or at the end of a sentence after a comma.
+   * "so", followed by a comma or the sentence's end; at the end of a sentence after a comma; or
+   * between commas after "you". Never after a title, or among other names in a list.
    */
   isAddress: boolean
+  /** Whether its speaker says it is theirs: "I'm Dana", at the start of what they say. */
+  isIntro: boolean
 }
 
 function tokenize(text: string): Token[] {
@@ -127,10 +140,19 @@ function tokenize(text: string): Token[] {
  * capitalized: "dana" in "dana, can you" may be a misheard word, and is not taken. Nor is a name
  * someone's thing belongs to: "Dana's" or "James'".
  */
-function mentions(text: string, name: readonly string[]): { tokens: Token[]; found: Mention[] } {
+function mentions(text: string, name: readonly string[]): Mention[] {
   const tokens = tokenize(text)
   const gap = (index: number) =>
     text.slice(tokens[index - 1]?.end ?? 0, tokens[index]?.start ?? text.length)
+  const isCapitalized = (index: number) =>
+    tokens[index] !== undefined && NAME_START.test(tokens[index].raw) && tokens[index].word !== 'i'
+  /** Whether everything said from the start of the sentence, or the clause, to `to` is a lead-in. */
+  const leadsIn = (to: number, clause: boolean) => {
+    let from = to
+    while (from > 0 && !SENTENCE_END.test(gap(from)) && !(clause && CLAUSE_END.test(gap(from))))
+      from--
+    return tokens.slice(from, to).every(({ word }) => LEAD_INS.has(word))
+  }
   const found: Mention[] = []
   for (let at = 0; at + name.length <= tokens.length; at++) {
     const last = at + name.length - 1
@@ -140,19 +162,42 @@ function mentions(text: string, name: readonly string[]): { tokens: Token[]; fou
     const before = gap(at)
     const after = gap(last + 1)
     if (/^['’]/u.test(after)) continue
-    let sentenceStart = at
-    while (sentenceStart > 0 && !SENTENCE_END.test(gap(sentenceStart))) sentenceStart--
-    const leadsIn = tokens.slice(sentenceStart, at).every(({ word }) => LEAD_INS.has(word))
-    const endsSentence = last + 1 === tokens.length || SENTENCE_END.test(after)
+    const next = tokens[last + 1]
+    const previous = tokens[at - 1]
+    const commaAfter = after.trimStart().startsWith(',')
+    // A line can stop mid-sentence, at a comma.
+    const endsSentence = SENTENCE_END.test(after) || (next === undefined && !after.includes(','))
+    // Another name before this one, said to someone or listed: "Hi Ana, Theo", "Bo, Ana, Theo".
+    const listedAfter =
+      before.includes(',') &&
+      isCapitalized(at - 1) &&
+      (gap(at - 1).includes(',') ||
+        (at > 1 && !SENTENCE_END.test(gap(at - 1)) && leadsIn(at - 1, false)))
+    const listedBefore =
+      (commaAfter && isCapitalized(last + 1)) ||
+      (LIST_JOINERS.has(next?.word ?? '') && isCapitalized(last + 2))
+    const saidToYou =
+      COMMA_ONLY.test(before) &&
+      COMMA_ONLY.test(after) &&
+      next !== undefined &&
+      SECOND_PERSON.has(previous?.word ?? '')
     found.push({
-      at,
       spelled: text.slice(tokens[at].start, tokens[last].end).replace(/\s+/g, ' '),
       isAddress:
-        (leadsIn && (endsSentence || after.trimStart().startsWith(','))) ||
-        (before.includes(',') && endsSentence),
+        !TITLES.has(previous?.word ?? '') &&
+        !listedAfter &&
+        !listedBefore &&
+        ((leadsIn(at, false) && (endsSentence || commaAfter)) ||
+          (before.includes(',') && endsSentence) ||
+          saidToYou),
+      isIntro: INTRO_CUES.some(
+        (cue) =>
+          cue.every((word, j) => tokens[at - cue.length + j]?.word === word) &&
+          leadsIn(at - cue.length, true)
+      ),
     })
   }
-  return { tokens, found }
+  return found
 }
 
 /**
@@ -162,11 +207,7 @@ function mentions(text: string, name: readonly string[]): { tokens: Token[]; fou
 function introduced(claim: NameClaim, name: string[], speech: Speech, index: number) {
   const line = speech[index]
   if (speakerOf(line) !== voiceKey(claim.label)) return null
-  const { tokens, found } = mentions(line.text, name)
-  const mention = found.find(({ at }) =>
-    INTRO_CUES.some((cue) => cue.every((word, j) => tokens[at - cue.length + j]?.word === word))
-  )
-  return mention?.spelled ?? null
+  return mentions(line.text, name).find(({ isIntro }) => isIntro)?.spelled ?? null
 }
 
 /**
@@ -189,7 +230,7 @@ function answered(
   if (addresser === null || addresser === voice || speakerOf(reply) !== voice) return null
   if (to <= from || to - from > REPLY_MAX_LINES) return null
   if (reply.startMs <= address.startMs || reply.startMs - address.endMs > REPLY_MAX_MS) return null
-  const mention = mentions(address.text, name).found.find(({ isAddress }) => isAddress)
+  const mention = mentions(address.text, name).find(({ isAddress }) => isAddress)
   if (!mention) return null
   for (let index = from + 1; index <= from + REPLY_MAX_LINES && index < speech.length; index++) {
     const line = speech[index]
@@ -202,39 +243,40 @@ function answered(
   return mention.spelled
 }
 
-/** The one person invited whose name this is, in full or by its first word, as they spell it. */
+/**
+ * The name as someone invited by it spells it, word for word: "José" for "Jose". A first name said
+ * alone is not given an invitee's surname, since someone not invited may share it.
+ */
 function attendeeSpelling(name: string[], attendees: NamingContext['attendees']): string | null {
-  const spellings = attendees.flatMap(({ name: theirs }) => {
-    if (!theirs?.trim()) return []
-    const words = nameWords(theirs)
-    const same =
-      words.length === name.length
-        ? words.every((word, i) => word === name[i])
-        : name.length === 1 && words[0] === name[0]
-    return same ? [singleLine(theirs)] : []
-  })
-  return new Set(spellings.map(nameKey)).size === 1 ? spellings[0] : null
+  const key = name.join(' ')
+  const theirs = attendees.find((invitee) => invitee.name && nameKey(invitee.name) === key)?.name
+  return theirs ? singleLine(theirs) : null
 }
 
 /**
  * The names the model's claims prove, by label. A claim stands only when the lines it points to
  * show it: someone else saying the name and the voice answering (see {@link answered}), or the
- * voice saying its own name. It takes the name as the transcript, or the one person invited by it,
- * spells it. A voice the owner or the meeting app named keeps that name, and no
- * voice takes the owner's name or another named voice's. A name proven for two voices names
+ * voice saying its own name. It takes the name as the transcript, or someone invited by it, spells
+ * it. A voice the owner or the meeting app named keeps that name, and no voice takes a name with
+ * any part of the owner's, or of another named voice's, in it. A name proven for two voices names
  * neither, and a voice with two names takes none.
  */
 export function verifyNames(
   claims: readonly NameClaim[],
-  { lines, ownerName, givenNames, attendees }: NamingContext
+  { lines, ownerName, givenNames, attendees, ownAddress }: NamingContext
 ): SpeakerName[] {
   const speech = speechAsSaid(lines)
   const indexOf = new Map(speech.map(({ seq }, index) => [seq, index]))
   const lineAt = (seq: number | null) => (seq === null ? undefined : indexOf.get(seq))
   const heard = new Set(speech.map(speakerOf))
   const given = new Set(givenNames.map(({ label }) => label))
+  const ownersInvite = attendees.flatMap(({ name, email }) =>
+    name && email === ownAddress ? [name] : []
+  )
   const taken = new Set(
-    [ownerName, ...givenNames.map(({ name }) => name)].flatMap((each) => [...namesGoneBy(each)])
+    [ownerName, ...ownersInvite, ...givenNames.map(({ name }) => name)].flatMap((each) => [
+      ...namesGoneBy(each),
+    ])
   )
 
   const namesByLabel = new Map<string, Map<string, string>>()
@@ -242,6 +284,8 @@ export function verifyNames(
     if (!heard.has(voiceKey(claim.label)) || given.has(claim.label)) continue
     const name = nameWords(claim.name)
     if (name.length === 0 || name.length > NAME_MAX_WORDS) continue
+    // Not a name: "So Theo", "Theo and Dana".
+    if (name.some((word) => LEAD_INS.has(word) || LIST_JOINERS.has(word))) continue
     const intro = lineAt(claim.introLine)
     const from = lineAt(claim.addressLine)
     const to = lineAt(claim.replyLine)
@@ -252,7 +296,8 @@ export function verifyNames(
     if (said === null) continue
     const spelled = attendeeSpelling(name, attendees) ?? said
     if (spelled.length > NAME_MAX_CHARS) continue
-    if (taken.has(nameKey(said)) || taken.has(nameKey(spelled))) continue
+    // "So Dana" with Dana reserved is still Dana.
+    if ([...namesGoneBy(said)].some((each) => taken.has(each))) continue
     const names = namesByLabel.get(claim.label) ?? new Map<string, string>()
     names.set(nameKey(spelled), spelled)
     namesByLabel.set(claim.label, names)

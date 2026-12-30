@@ -24,7 +24,14 @@ function conversation(...turns: [by: string, text: string][]): SummaryLine[] {
 }
 
 const verify = (lines: SummaryLine[], claims: NameClaim[], context: Partial<NamingContext> = {}) =>
-  verifyNames(claims, { lines, ownerName: OWNER, givenNames: [], attendees: [], ...context })
+  verifyNames(claims, {
+    lines,
+    ownerName: OWNER,
+    givenNames: [],
+    attendees: [],
+    ownAddress: null,
+    ...context,
+  })
 
 const addressed = (label: string, name: string, addressLine: number, replyLine: number) => ({
   label,
@@ -74,17 +81,21 @@ describe('verifyNames', () => {
   })
 
   it('spells the name as the one person invited by it does', () => {
+    const lines = conversation(['me', 'Jose, can you take it?'], ['Speaker 1', 'Sure.'])
     expect(
-      verify(ASKED, [addressed('Speaker 1', 'Theo', 1, 2)], {
-        attendees: [{ name: 'Theo Marchetti' }, { name: 'Dana Whitfield' }],
+      verify(lines, [addressed('Speaker 1', 'Jose', 1, 2)], {
+        attendees: [
+          { name: 'José', email: 'jose@example.com' },
+          { name: 'Dana Whitfield', email: 'dana@example.com' },
+        ],
       })
-    ).toEqual([{ label: 'Speaker 1', name: 'Theo Marchetti' }])
+    ).toEqual([{ label: 'Speaker 1', name: 'José' }])
   })
 
-  it('keeps the name as said when two people invited share it', () => {
+  it('gives a first name said alone no invitee’s surname', () => {
     expect(
       verify(ASKED, [addressed('Speaker 1', 'Theo', 1, 2)], {
-        attendees: [{ name: 'Theo Marchetti' }, { name: 'Theo Lindqvist' }],
+        attendees: [{ name: 'Theo Marchetti', email: 'theo@example.com' }],
       })
     ).toEqual([{ label: 'Speaker 1', name: 'Theo' }])
   })
@@ -94,6 +105,13 @@ describe('verifyNames', () => {
     ['tells someone about them', 'Theo will send it, he said.', 'Theo'],
     ['names them in a list', 'We have Ana, Theo and Bo on it.', 'Theo'],
     ['speaks of what is theirs', "Thanks, James'.", 'James'],
+    ['speaks of them by title', 'I talked to Mr. Smith, and he agreed.', 'Smith'],
+    ['names them last in a list', 'We need Ana, Bo, Theo.', 'Theo'],
+    ['names them first in a list', 'Theo, Bo and I will take it.', 'Theo'],
+    ['names them first in a list with and', 'Can you, Theo, and Dana take it?', 'Theo'],
+    ['names them after someone greeted', 'Hi Ana, Theo.', 'Theo'],
+    ['describes them between commas', 'I told my manager, Theo, about it.', 'Theo'],
+    ['stops mid-sentence after it', 'It is in your thread, Theo,', 'Theo'],
   ])('refuses a name someone %s rather than says to them', (_case, text, name) => {
     const lines = conversation(['me', text], ['Speaker 1', 'Sure.'])
     expect(verify(lines, [addressed('Speaker 1', name, 1, 2)])).toEqual([])
@@ -104,6 +122,9 @@ describe('verifyNames', () => {
     ['at the end of a question', 'Can you take it, Theo?'],
     ['on its own', 'Theo?'],
     ['after thanks', 'Thanks Theo.'],
+    ['between commas after you', 'The next one is yours, Theo, actually.'],
+    ['before what they say of themselves', 'Theo, I need the deck.'],
+    ['after a word that starts the sentence', 'Sorry, Theo.'],
   ])('takes a name said to someone %s', (_case, text) => {
     const lines = conversation(['me', text], ['Speaker 1', 'Sure.'])
     expect(verify(lines, [addressed('Speaker 1', 'Theo', 1, 2)])).toEqual([
@@ -136,7 +157,7 @@ describe('verifyNames', () => {
     ).toEqual([])
   })
 
-  it('keeps every run of the owner’s name off other voices, but not someone sharing one word', () => {
+  it('keeps every run of the owner’s name off other voices, and no other name', () => {
     const hyphenated = conversation(
       ['me', 'Jean-Luc, is the deck ready?'],
       ['Speaker 1', 'Almost.']
@@ -146,12 +167,26 @@ describe('verifyNames', () => {
     expect(verify(hyphenated, claim, { ownerName: 'Mary-Kate O’Connor' })).toEqual([
       { label: 'Speaker 1', name: 'Jean-Luc' },
     ])
-    const guest = conversation(['me', 'Kate Lindqvist, can you check it?'], ['Speaker 1', 'Sure.'])
-    expect(
-      verify(guest, [addressed('Speaker 1', 'Kate Lindqvist', 1, 2)], {
-        ownerName: 'Mary-Kate O’Connor',
-      })
-    ).toEqual([{ label: 'Speaker 1', name: 'Kate Lindqvist' }])
+  })
+
+  it.each([
+    ['a word that starts the sentence', 'So Avery, is the deck ready?', 'So Avery'],
+    ['a surname', 'Avery Lindqvist, is the deck ready?', 'Avery Lindqvist'],
+    ['a lead-in', 'So Theo, is the deck ready?', 'So Theo'],
+    ['another name', 'Theo and Dana, is the deck ready?', 'Theo and Dana'],
+  ])('refuses the owner’s name, or a lead-in, with %s', (_case, text, name) => {
+    const lines = conversation(['Speaker 1', text], ['Speaker 2', 'Almost.'])
+    expect(verify(lines, [addressed('Speaker 2', name, 1, 2)])).toEqual([])
+  })
+
+  it('keeps the names the owner is invited by off other voices', () => {
+    const lines = conversation(['Speaker 1', 'Ave, is the deck ready?'], ['Speaker 2', 'Almost.'])
+    const attendees = [{ name: 'Ave Marchetti', email: 'avery@example.com' }]
+    const claim = [addressed('Speaker 2', 'Ave', 1, 2)]
+    expect(verify(lines, claim, { attendees, ownAddress: 'avery@example.com' })).toEqual([])
+    expect(verify(lines, claim, { attendees, ownAddress: 'other@example.com' })).toEqual([
+      { label: 'Speaker 2', name: 'Ave' },
+    ])
   })
 
   it('reads the lines in the order they were said, not the order they arrived', () => {
@@ -291,7 +326,9 @@ describe('verifyNames', () => {
     const lines = conversation(
       ['Speaker 1', "Hi all, I'm Dana, I run support."],
       ['Speaker 2', "I'm Theo's manager."],
-      ['Speaker 3', 'This is Marisol, she joined Monday.']
+      ['Speaker 3', 'This is Marisol, she joined Monday.'],
+      ['Speaker 4', 'You can call me Tuesday.'],
+      ['Speaker 5', "I think I'm Canadian."]
     )
     expect(
       verify(lines, [
@@ -299,6 +336,8 @@ describe('verifyNames', () => {
         introduced('Speaker 2', 'Theo', 2),
         introduced('Speaker 3', 'Marisol', 3),
         introduced('Speaker 2', 'Dana', 1),
+        introduced('Speaker 4', 'Tuesday', 4),
+        introduced('Speaker 5', 'Canadian', 5),
       ])
     ).toEqual([{ label: 'Speaker 1', name: 'Dana' }])
   })
