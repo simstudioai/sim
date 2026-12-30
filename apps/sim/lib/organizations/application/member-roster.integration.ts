@@ -583,9 +583,21 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     await expect(
       rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: [42] })
     ).rejects.toMatchObject({ code: 'validation' })
-    await expect(
-      rosterPage(seeded.organizationId, seeded.ownerId, { limit: 2, cursorKeys: ['a@b.test'] })
-    ).rejects.toMatchObject({ code: 'validation' })
+  })
+
+  it('resumes a cursor from the email-ordered roster after that person', async () => {
+    const seeded = await seedPagedOrganization(2)
+    const [firstPage] = await walkRoster(seeded.organizationId, seeded.ownerId, 2)
+    expect(firstPage.members.map((row) => row.userId)).toEqual(seeded.externalIds)
+
+    const resumed = await rosterPage(seeded.organizationId, seeded.ownerId, {
+      limit: 2,
+      cursorKeys: [firstPage.members[1].email],
+    })
+
+    expect(resumed.members.map((row) => row.userId).sort()).toEqual(
+      [seeded.ownerId, seeded.adminId].sort()
+    )
   })
 
   it('names one account per invitation when two accounts fold to its address', async () => {
