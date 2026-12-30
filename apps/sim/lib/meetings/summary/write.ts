@@ -11,7 +11,13 @@ import { hostedKeyPool } from '@/lib/core/config/key-pool'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { SpeakerName } from '@/lib/meetings/speakers'
 import { SummaryError } from '@/lib/meetings/summary/errors'
-import { applyNames, hasUnnamedVoice, namesSchema, verifyNames } from '@/lib/meetings/summary/names'
+import {
+  applyNames,
+  hasUnnamedVoice,
+  namesSchema,
+  REPLY_MAX_LINES,
+  verifyNames,
+} from '@/lib/meetings/summary/names'
 import {
   COMBINE_SYSTEM_PROMPT,
   combinePrompt,
@@ -210,18 +216,24 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Lines of a transcript joined, in as few pieces as fit the limit. */
-function chunkLines(texts: readonly string[]): string[] {
+/**
+ * Lines of a transcript joined, in as few pieces as fit the limit, each piece after the first
+ * starting with the last `overlap` lines of the one before.
+ */
+function chunkLines(texts: readonly string[], overlap = 0): string[] {
   const chunks: string[] = []
-  let chunk = ''
+  let chunk: string[] = []
+  let length = 0
   for (const text of texts) {
-    if (chunk && chunk.length + text.length >= CHUNK_MAX_CHARS) {
-      chunks.push(chunk)
-      chunk = ''
+    if (chunk.length > overlap && length + text.length >= CHUNK_MAX_CHARS) {
+      chunks.push(chunk.join('\n'))
+      chunk = chunk.slice(chunk.length - overlap)
+      length = chunk.reduce((total, each) => total + each.length + 1, 0)
     }
-    chunk = chunk ? `${chunk}\n${text}` : text
+    chunk.push(text)
+    length += text.length + 1
   }
-  return chunk ? [...chunks, chunk] : chunks
+  return chunk.length > 0 ? [...chunks, chunk.join('\n')] : chunks
 }
 
 async function answer(
@@ -262,7 +274,8 @@ export async function proveSpeakerNames(
     AbortSignal.timeout(NAMING_TIMEOUT_MS),
     failed.signal,
   ])
-  const chunks = chunkLines(formatNamingLines(input))
+  // Parts share the lines an answer may come within, so a name said at the end of one is checked.
+  const chunks = chunkLines(formatNamingLines(input), REPLY_MAX_LINES)
   try {
     const answers = await Promise.all(
       chunks.map((chunk, index) => {

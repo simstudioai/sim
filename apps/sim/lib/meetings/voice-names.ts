@@ -322,9 +322,16 @@ export function nameKey(name: string): string {
   return nameWords(name).join(' ')
 }
 
-/** Every name a person goes by, as {@link nameKey} spells it: the whole name and each word of it. */
+/**
+ * Every name a person goes by, as {@link nameKey} spells it: each run of words in their name, so
+ * "Jean-Luc Picard" goes by "Jean-Luc", "Luc Picard" and "Picard" as well as the whole of it.
+ */
 export function namesGoneBy(name: string): Set<string> {
-  return new Set([nameKey(name), ...nameWords(name)].filter(Boolean))
+  const words = nameWords(name)
+  const names = new Set<string>()
+  for (let from = 0; from < words.length; from++)
+    for (let to = from + 1; to <= words.length; to++) names.add(words.slice(from, to).join(' '))
+  return names
 }
 
 function overlap(a: Span, b: Span): number {

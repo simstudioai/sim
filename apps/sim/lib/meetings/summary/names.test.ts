@@ -136,6 +136,24 @@ describe('verifyNames', () => {
     ).toEqual([])
   })
 
+  it('keeps every run of the owner’s name off other voices, but not someone sharing one word', () => {
+    const hyphenated = conversation(
+      ['me', 'Jean-Luc, is the deck ready?'],
+      ['Speaker 1', 'Almost.']
+    )
+    const claim = [addressed('Speaker 1', 'Jean-Luc', 1, 2)]
+    expect(verify(hyphenated, claim, { ownerName: 'Jean-Luc Picard' })).toEqual([])
+    expect(verify(hyphenated, claim, { ownerName: 'Mary-Kate O’Connor' })).toEqual([
+      { label: 'Speaker 1', name: 'Jean-Luc' },
+    ])
+    const guest = conversation(['me', 'Kate Lindqvist, can you check it?'], ['Speaker 1', 'Sure.'])
+    expect(
+      verify(guest, [addressed('Speaker 1', 'Kate Lindqvist', 1, 2)], {
+        ownerName: 'Mary-Kate O’Connor',
+      })
+    ).toEqual([{ label: 'Speaker 1', name: 'Kate Lindqvist' }])
+  })
+
   it('reads the lines in the order they were said, not the order they arrived', () => {
     const lines = conversation(['Speaker 1', 'Sure, I will.'], ['me', 'Theo, can you take it?'])
     lines[0] = { ...lines[0], startMs: 6_000, endMs: 8_000 }

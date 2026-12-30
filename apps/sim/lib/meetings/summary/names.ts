@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { SpeakerName } from '@/lib/meetings/speakers'
-import { singleLine, type SummaryLine } from '@/lib/meetings/summary/prompt'
+import { singleLine, speechAsSaid, type SummaryLine } from '@/lib/meetings/summary/prompt'
 import { comparable, NAME_WORD, nameKey, namesGoneBy, nameWords } from '@/lib/meetings/voice-names'
 
 /**
@@ -31,7 +31,7 @@ export const namesSchema = z.object({
 export type NameClaim = z.output<typeof namesSchema>['voices'][number]
 
 /** An answer to someone who named them comes within this many lines of the naming one... */
-const REPLY_MAX_LINES = 3
+export const REPLY_MAX_LINES = 3
 /** ...and starts within this long of its end. */
 const REPLY_MAX_MS = 30_000
 /** More words than this is a phrase, not a name. */
@@ -228,10 +228,7 @@ export function verifyNames(
   claims: readonly NameClaim[],
   { lines, ownerName, givenNames, attendees }: NamingContext
 ): SpeakerName[] {
-  // Lines arrive in numbered order from two tracks; what answers what is told by when it was said.
-  const speech = lines
-    .filter(({ kind }) => kind === 'speech')
-    .sort((a, b) => a.startMs - b.startMs || a.seq - b.seq)
+  const speech = speechAsSaid(lines)
   const indexOf = new Map(speech.map(({ seq }, index) => [seq, index]))
   const lineAt = (seq: number | null) => (seq === null ? undefined : indexOf.get(seq))
   const heard = new Set(speech.map(speakerOf))
@@ -255,7 +252,7 @@ export function verifyNames(
     if (said === null) continue
     const spelled = attendeeSpelling(name, attendees) ?? said
     if (spelled.length > NAME_MAX_CHARS) continue
-    if ([...namesGoneBy(said), ...namesGoneBy(spelled)].some((each) => taken.has(each))) continue
+    if (taken.has(nameKey(said)) || taken.has(nameKey(spelled))) continue
     const names = namesByLabel.get(claim.label) ?? new Map<string, string>()
     names.set(nameKey(spelled), spelled)
     namesByLabel.set(claim.label, names)

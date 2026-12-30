@@ -14,7 +14,7 @@
  * fails the run: a voice left as "Speaker 2" costs far less than one called by the wrong name.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
@@ -81,8 +81,9 @@ function isSamePerson(named: string, expected: string): boolean {
   return (a.length === 1 && b.includes(a[0])) || (b.length === 1 && a.includes(b[0]))
 }
 
+// A report written beside the transcripts by an earlier run is not one of them.
 const files = readdirSync(dataDir)
-  .filter((file) => file.endsWith('.json'))
+  .filter((file) => file.endsWith('.json') && resolve(dataDir, file) !== resolve(reportPath))
   .sort()
 const report: Record<string, unknown>[] = []
 const totals = { correct: 0, wrong: 0, missed: 0, failed: 0 }

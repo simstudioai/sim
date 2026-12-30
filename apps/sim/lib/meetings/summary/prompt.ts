@@ -204,15 +204,23 @@ function namingSpeaker(line: SummaryLine, ownerName: string, given: Map<string, 
   return name ? `${line.speakerLabel} (${name})` : line.speakerLabel
 }
 
-/** The transcript's speech, a line each, for working out who the voices are. */
-export function formatNamingLines({ lines, ownerName, givenNames }: SummaryInput): string[] {
-  const given = new Map(givenNames.map(({ label, name }) => [label, name]))
+/**
+ * The speech of a transcript in the order it was said. Lines are numbered as they arrive from two
+ * tracks, so an answer can be numbered before what it answers.
+ */
+export function speechAsSaid(lines: readonly SummaryLine[]): SummaryLine[] {
   return lines
     .filter(({ kind }) => kind === 'speech')
-    .map(
-      (line) =>
-        `[${line.seq}] ${formatElapsed(line.startMs)} ${singleLine(namingSpeaker(line, ownerName, given))}: ${singleLine(line.text)}`
-    )
+    .sort((a, b) => a.startMs - b.startMs || a.seq - b.seq)
+}
+
+/** The transcript's speech, a line each as it was said, for working out who the voices are. */
+export function formatNamingLines({ lines, ownerName, givenNames }: SummaryInput): string[] {
+  const given = new Map(givenNames.map(({ label, name }) => [label, name]))
+  return speechAsSaid(lines).map(
+    (line) =>
+      `[${line.seq}] ${formatElapsed(line.startMs)} ${singleLine(namingSpeaker(line, ownerName, given))}: ${singleLine(line.text)}`
+  )
 }
 
 export function namesPrompt(
