@@ -244,14 +244,14 @@ const roundMs = (value: number) => Math.round(value * 100) / 100
 
 const MAX_PROVIDER_REQUEST_DIAGNOSTICS = 128
 
-/**
- * Events a provider adapter reports while it searches, counted on its provider summary. Each is
- * a fixed code; an adapter never passes provider data through one.
- */
 /** Zoom row keys that may mark a recurring meeting, counted by presence only. */
 export type ZoomRecurrenceHintKey =
   'occurrence_id' | 'occurrences' | 'recurrence' | 'recurring' | 'type'
 
+/**
+ * Events a provider adapter reports while it searches, counted on its provider summary. Each is
+ * a fixed code; an adapter never passes provider data through one.
+ */
 type SearchProviderSignal =
   /** Channels a Slack search with text listed alongside its messages. */
   | 'slack.channels_listed'
