@@ -3163,8 +3163,13 @@ describe('first-party browser sessions', () => {
           { origin, session: appSession }
         )
         const contents = tabContents(session.ensureTab())
+        const isDestroyed = () => false
         Object.assign(contents, {
-          mainFrame: { url: pageUrl, framesInSubtree: [{ url: pageUrl }, { url: embeddedUrl }] },
+          getURL: () => pageUrl,
+          mainFrame: {
+            isDestroyed,
+            framesInSubtree: [pageUrl, embeddedUrl].map((url) => ({ url, isDestroyed })),
+          },
         })
         const download = mockDownloadItem()
         Object.assign(download.item, { getURLChain: () => urlChain })

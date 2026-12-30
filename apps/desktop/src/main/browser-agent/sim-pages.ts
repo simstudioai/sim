@@ -23,8 +23,9 @@ const WEBSITE_SECTIONS =
 const WEBSITE_PAGES =
   /^\/(?:about|cli|cloud|contact|cookie-policy|deeplearn|demo|desktop|enterprise|files|knowledge|knowledge-graph|logs|mcp|monitor|partners|platform|pricing|privacy|scheduled-tasks|tables|terms|wiki|workflows|workspaces)\/?$/
 
-/** The public homepage, and addresses that only redirect to Sim's public docs and trust sites. */
-const PUBLIC_REDIRECTS = /^\/(?:(?:academy|docs|integrations|models)(?:\/.*)?|security|trust)?$/
+/** The public homepage, and addresses that only redirect to a public page or site. */
+const PUBLIC_REDIRECTS =
+  /^\/(?:(?:academy|docs|integrations|models)(?:\/.*)?|discord|github|linkedin|security|slack|team|trust|x)?$/
 
 const USABLE_PATHS = [...CONTENT_PATHS, WEBSITE_SECTIONS, WEBSITE_PAGES, PUBLIC_REDIRECTS]
 
@@ -58,10 +59,9 @@ export function assertAgentMayOpenUrl(rawUrl: string, simOrigin: string | undefi
 }
 
 /**
- * Whether the agent may use the document a tab shows. Reads the committed address: `getURL()`
- * already reports a pending navigation's, while the previous page is still the one on screen.
- * Frames inside a Sim page count too, as they share its login. A file a Sim page built (`blob:`)
- * does not say which page made it, so it is refused as a page of its own.
+ * Whether the agent may use the document a tab shows. Frames inside a Sim page count too, as they
+ * share its login. A file a Sim page built (`blob:`) does not say which page made it, so it is
+ * refused as a page of its own. A crashed page has no frames left, and reading one throws.
  */
 export function agentMayUsePage(
   contents: WebContents,
@@ -69,15 +69,22 @@ export function agentMayUsePage(
   use: AgentPageUse
 ): boolean {
   if (!simOrigin || contents.isDestroyed()) return true
-  const { url, framesInSubtree } = contents.mainFrame
+  const url = contents.getURL()
   if (url.startsWith(`blob:${simOrigin}/`)) return false
   if (!isAppOrigin(url, simOrigin)) return true
-  return framesInSubtree.every((frame) => mayUseUrl(frame.url, simOrigin, use))
+  if (!mayUseUrl(url, simOrigin, use)) return false
+  const { mainFrame } = contents
+  return (
+    mainFrame.isDestroyed() ||
+    mainFrame.framesInSubtree.every(
+      (frame) => frame.isDestroyed() || mayUseUrl(frame.url, simOrigin, use)
+    )
+  )
 }
 
 /**
  * A tab's address and title as the agent may see them: an account page's can carry a token or name.
- * While a tab leaves such a page, `url` is already the next page's but `title` still belongs to it.
+ * The title is the page's own to set, so it also needs a page the agent may use.
  */
 export function describeTabForAgent(
   { url, title }: { url: string; title: string },
