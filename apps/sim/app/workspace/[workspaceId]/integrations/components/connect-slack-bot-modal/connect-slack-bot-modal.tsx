@@ -587,12 +587,12 @@ function StepToken({ value, onChange, reconnect }: SecretStepProps & { reconnect
           {reconnect ? (
             <>
               Open <strong>OAuth &amp; Permissions</strong> in your existing Slack app. Reinstall
-              only if Slack requests it.
+              only if Slack requests it
             </>
           ) : (
             <>
               In Slack, open <strong>OAuth &amp; Permissions</strong> →{' '}
-              <strong>Install to Workspace</strong> and approve access.
+              <strong>Install to Workspace</strong> and approve access
             </>
           )}
         </SubStep>
