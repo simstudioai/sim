@@ -270,7 +270,7 @@ export function GeneralDeploy({
               : `v${versionToPromote?.version}`,
             bold: true,
           },
-          ' becomes the active deployment and serves all API requests',
+          ' goes live and serves all API requests',
         ]}
         confirm={{
           label: 'Promote to live',

@@ -237,7 +237,7 @@ function getBlockSunset(
       return {
         status: 'legacy',
         kind: 'block',
-        tooltip: 'This is a legacy block. Click to upgrade',
+        tooltip: 'Legacy block. Click to upgrade',
         prompt: `The "${name}" block is legacy. ${migrationPrompt(name, target)}${hasModel ? ' Also pick a current, non-deprecated model.' : ''}`,
       }
     }
@@ -245,7 +245,7 @@ function getBlockSunset(
     return {
       status: 'deprecated',
       kind: 'block',
-      tooltip: 'This block is no longer supported. Click to replace',
+      tooltip: 'Unsupported block. Click to replace',
       prompt: target
         ? `The "${name}" block is no longer supported. ${migrationPrompt(name, target)}`
         : `The "${name}" block is no longer supported and has no direct successor. Replace it with current blocks that achieve the same result and rewire the connections.`,

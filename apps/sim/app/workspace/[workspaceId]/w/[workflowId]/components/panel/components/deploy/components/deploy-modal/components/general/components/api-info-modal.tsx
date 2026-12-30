@@ -226,8 +226,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                   />
                   {accessMode === 'public' && (
                     <p className='mt-1 text-caption text-[var(--text-muted)]'>
-                      Anyone can call this API without authentication. You will be billed for all
-                      usage.
+                      Anyone can call this API without a key. All usage is billed to you
                     </p>
                   )}
                 </>

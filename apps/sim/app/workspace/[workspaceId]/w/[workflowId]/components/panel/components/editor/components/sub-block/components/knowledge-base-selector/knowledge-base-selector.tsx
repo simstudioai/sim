@@ -229,9 +229,8 @@ export function KnowledgeBaseSelector({
       />
       {hasMemberScopedSelection && (
         <p className='mt-1.5 text-caption leading-snug text-[var(--text-muted)]'>
-          Documents synced per member are returned only when the person who triggers the run has
-          connected their account. Scheduled, API, webhook, and chat runs see workspace-visible
-          documents only.
+          Per-member documents are searched only when the person running the workflow has connected
+          their account. Scheduled, API, webhook and chat runs search workspace documents only
         </p>
       )}
     </div>

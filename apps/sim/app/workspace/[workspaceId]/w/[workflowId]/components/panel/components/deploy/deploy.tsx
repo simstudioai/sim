@@ -112,7 +112,7 @@ export function Deploy({ activeWorkflowId, disabled = false, pausedReason }: Dep
   /** Why the button is disabled; `null` when the label says it all. */
   const getDisabledReason = (): string | null => {
     if (isEmpty) {
-      return 'Cannot deploy an empty workflow'
+      return 'Add a block to deploy'
     }
     if (pausedReason) {
       return pausedReason

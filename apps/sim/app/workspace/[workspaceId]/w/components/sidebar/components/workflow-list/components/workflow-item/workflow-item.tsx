@@ -492,7 +492,7 @@ export const WorkflowItem = memo(function WorkflowItem({
         showRename={hasEditRole && !isMixedSelection && selectedWorkflows.size <= 1}
         showDuplicate={hasEditRole}
         duplicateDisabledReason={
-          canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
+          canDuplicateSelection ? undefined : 'Unlock the parent folder to duplicate'
         }
         showExport
         disableRename={effectiveLocked}
@@ -500,7 +500,7 @@ export const WorkflowItem = memo(function WorkflowItem({
         showDelete={hasEditRole}
         disableDelete={!canDeleteSelection || effectiveLocked}
         deleteDisabledReason={
-          canDeleteSelection ? undefined : 'A workspace keeps at least one workflow'
+          canDeleteSelection ? undefined : 'A workspace needs at least one workflow'
         }
         onToggleLock={handleToggleLock}
         showLock={hasAdminRole && !isMixedSelection && selectedWorkflows.size <= 1}

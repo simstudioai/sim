@@ -68,7 +68,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
       })
 
       if (!result) {
-        throw new Error('The file does not contain valid workflow JSON')
+        throw new Error("File isn't valid workflow JSON")
       }
 
       return result.workflowId
