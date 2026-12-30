@@ -66,6 +66,12 @@ interface ChipDropdownOptionGroup<T extends string = string> {
   options: ReadonlyArray<ChipDropdownOption<T>>
 }
 
+/**
+ * The leading slot every option's icon (and the "All" row's spacer) sits in, so labels line up
+ * whether the glyph is a 16px icon, a 14px avatar or something wider.
+ */
+const OPTION_ICON_SLOT_CLASS = 'flex min-w-4 shrink-0 items-center justify-center'
+
 /** Matches an option's string label or one of its search-only terms. */
 function chipDropdownOptionMatchesSearch(option: ChipDropdownOption, query: string): boolean {
   const normalizedQuery = query.trim().toLowerCase()
@@ -367,6 +373,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
   const renderItem = (option: ChipDropdownOption<T>) => {
     const isSelected = selectedValues.includes(option.value)
     const OptionIcon = option.icon
+    const leading = option.iconElement ?? (OptionIcon ? <OptionIcon /> : null)
     return (
       <DropdownMenuItem
         key={option.value}
@@ -387,7 +394,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
           }
         }}
       >
-        {option.iconElement ?? (OptionIcon ? <OptionIcon /> : null)}
+        {leading != null && <span className={OPTION_ICON_SLOT_CLASS}>{leading}</span>}
         {typeof option.label === 'string' || typeof option.label === 'number' ? (
           <DropdownMenuItemLabel label={String(option.label)} />
         ) : (
@@ -474,7 +481,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
               if (isMultiple) props.onChange?.([])
             }}
           >
-            {optionsHaveIcons && <span aria-hidden className='size-4 shrink-0' />}
+            {optionsHaveIcons && <span aria-hidden className={OPTION_ICON_SLOT_CLASS} />}
             <DropdownMenuItemLabel label={allLabel} />
             {selectedValues.length === 0 ? (
               <Check aria-hidden className={MENU_STYLES.selectionIcon} />
