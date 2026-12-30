@@ -66,7 +66,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
             },
             {
               onSuccess: () => {
-                toast.success('Glean is set up')
+                toast.success('Glean set up')
                 onClose()
               },
             }

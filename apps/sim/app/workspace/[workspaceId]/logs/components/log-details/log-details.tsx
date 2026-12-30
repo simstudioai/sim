@@ -183,7 +183,7 @@ export function LogDetailsContent({
   }, [log.executionData])
 
   // Cost breakdown, sourced solely from the usage_log ledger (single source of
-  // truth). Line items (Base Run / per-model / per-integration) get integer
+  // truth). Line items (Base run / per-model / per-integration) get integer
   // credits apportioned with a single round at the total so rows always
   // reconcile (never round-then-sum, which drifts). Pre-ledger runs that only
   // have the cost_total projection show the total alone — no itemization, no

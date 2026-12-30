@@ -157,7 +157,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
       errorStatus === 403 ? (
         <EmptyLine>This secret is unavailable</EmptyLine>
       ) : (
-        <QueryLoadError query={credentialQuery} fallback="Couldn't load this secret" />
+        <QueryLoadError query={credentialQuery} fallback="Couldn't load secret" />
       )
     ) : null
 

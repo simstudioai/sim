@@ -12,7 +12,11 @@ import {
 } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -217,7 +221,11 @@ export function TransferOwnershipDialog({
                   hasMore={searched.hasNextPage && !waiting}
                   isLoadingMore={searched.isFetchingNextPage}
                   onLoadMore={() => void searched.fetchNextPage()}
-                  error={searched.error?.message}
+                  error={
+                    searched.error
+                      ? getUserFacingErrorMessage(searched.error, "Couldn't load members")
+                      : undefined
+                  }
                   emptyMessage={searchTerm ? 'No matching members' : 'No members'}
                   dropdownWidth='trigger'
                   align='start'

@@ -376,11 +376,11 @@ async function discoverGroup(
     }
     waiting.throwIfAborted()
     if (status.status !== 'ready')
-      throw new Error(status.error ?? 'GitLab discovery failed. Try again.')
+      throw new Error(status.error ?? 'GitLab discovery failed. Try again')
     permissionConfig.discoveryId = discoveryId
   } catch (error) {
     if (waiting.aborted && !controller.signal.aborted)
-      throw new Error('GitLab discovery timed out. Try again.')
+      throw new Error('GitLab discovery timed out. Try again')
     controller.signal.throwIfAborted()
     throw error
   } finally {

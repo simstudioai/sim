@@ -31,7 +31,10 @@ import {
   integrationCategoryOptions,
 } from '@/app/workspace/[workspaceId]/integrations/components/integration-category-filter'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { ALL_CATEGORY } from '@/app/workspace/[workspaceId]/integrations/search-params'
+import {
+  ALL_CATEGORY,
+  INTEGRATIONS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/integrations/search-params'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
@@ -224,7 +227,7 @@ export function LiveMemberIntegrations({
           value: search,
           onChange: setSearch,
           onClearAll: clearFilters,
-          placeholder: 'Search integrations…',
+          placeholder: INTEGRATIONS_SEARCH_PLACEHOLDER,
         }}
         filter={categoryFilter.filter}
         filterTags={categoryFilter.filterTags}

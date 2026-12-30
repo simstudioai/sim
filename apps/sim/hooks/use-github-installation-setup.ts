@@ -82,7 +82,7 @@ export function useGitHubInstallationSetup({
       if (isCredentialGroupOAuthFailure(data) || data === 'connected') void refetch()
     }
     const timer = window.setTimeout(
-      () => fail('GitHub connection timed out. Try again.'),
+      () => fail('GitHub connection timed out. Try again'),
       10 * 60_000
     )
     return () => {
@@ -122,7 +122,7 @@ export function useGitHubInstallationSetup({
       setSetupId(undefined)
       setError(
         query.error?.message ??
-          (result?.status === 'failed' ? result.error : 'GitHub connection timed out. Try again.')
+          (result?.status === 'failed' ? result.error : 'GitHub connection timed out. Try again')
       )
       void cancelSetup({ organizationId, setupId }).catch(() => undefined)
     }

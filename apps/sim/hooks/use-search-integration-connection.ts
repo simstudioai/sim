@@ -122,7 +122,7 @@ export function useSearchIntegrationConnection({
     const timer = window.setTimeout(
       () => {
         popup.current?.close()
-        fail('Connection timed out. Try again.')
+        fail('Connection timed out. Try again')
       },
       Math.max(0, attempt.requestedAt + SEARCH_CONNECTION_ATTEMPT_MAX_AGE_MS - Date.now())
     )
