@@ -136,7 +136,7 @@ function spoken(text: string, fromS: number, speaker?: string): StubWord[] {
     ...(speaker ? { speaker_id: speaker } : {}),
   }))
 }
-const answerWith = (byTrack: { me: StubWord[]; others: StubWord[] }, names = {}) => {
+const answerWith = (byTrack: { me: StubWord[]; others: StubWord[] }) => {
   elevenLabs.answer = (form) => ({
     status: 200,
     body: {
@@ -146,7 +146,6 @@ const answerWith = (byTrack: { me: StubWord[]; others: StubWord[] }, names = {})
         { ...word, type: 'word' },
         { text: ' ', start: word.end, end: word.end, type: 'spacing' },
       ]),
-      speaker_names: form.get('diarize') === 'true' ? names : {},
     },
   })
 }
@@ -484,7 +483,7 @@ describe('replacing a capture’s lines', () => {
     expect(request?.form.get('source_url')).toMatch(/^https:\/\/storage\.test\/meeting-audio\//)
     expect(request?.form.get('cloud_storage_url')).toBeNull()
     expect(request?.form.get('model_id')).toBe('scribe_v3')
-    expect(request?.form.get('infer_speaker_names')).toBe('true')
+    expect(request?.form.get('infer_speaker_names')).toBeNull()
     const mine = elevenLabs.requests.find(({ form }) => form.get('diarize') !== 'true')
     expect(mine?.form.get('diarize')).toBeNull()
   })
@@ -546,13 +545,10 @@ describe('replacing a capture’s lines', () => {
         speakerNames: [{ label: 'Speaker 2', name: 'Bobby Inferred' }],
       },
     })
-    answerWith(
-      {
-        me: REFINED.me,
-        others: [...REFINED.others, ...spoken('a third voice joins', 30, 'speaker_9')],
-      },
-      { speaker_1: 'Bob Batch' }
-    )
+    answerWith({
+      me: REFINED.me,
+      others: [...REFINED.others, ...spoken('a third voice joins', 30, 'speaker_9')],
+    })
     await stop(id)
     await upload(id)
     await refine(id)
@@ -570,7 +566,7 @@ describe('replacing a capture’s lines', () => {
       .orderBy(asc(meetingSpeaker.label))
     expect(names).toEqual([
       { label: 'Speaker 1', owner: 'Alice Owner-Named', inferred: null },
-      { label: 'Speaker 2', owner: null, inferred: 'Bob Batch' },
+      { label: 'Speaker 2', owner: null, inferred: 'Bobby Inferred' },
     ])
   })
 

@@ -774,7 +774,7 @@ function batchAudio(meeting: Meeting, audio: 'wav' | 'opus24' | 'opus16'): Promi
 /**
  * Transcribes a meeting with the batch API exactly as the server's request builder asks, and
  * turns the words into lines with the server's own line builder, reported as a session would have
- * reported them: each line's voice known at once, its names once at the end.
+ * reported them: each line's voice known at once. Batch names no voices.
  */
 async function transcribeInBatch(
   meeting: Meeting,
@@ -782,7 +782,6 @@ async function transcribeInBatch(
 ): Promise<{
   record: SessionRecord
   choices: Record<string, string | string[]>
-  fields: string[]
 }> {
   const request = {
     diarize: true,
@@ -824,7 +823,7 @@ async function transcribeInBatch(
       line.voice ? [{ index, speaker: line.voice, receivedMs: latencyMs }] : []
     ),
     merges: [],
-    names: [{ names: transcript.speakerNames, receivedMs: latencyMs }],
+    names: [],
     partials: 0,
     closedMs: latencyMs,
     endedMs: 0,
@@ -842,14 +841,14 @@ async function transcribeInBatch(
     const values = body.getAll(name).map(String)
     choices[name] = values.length === 1 ? values[0] : values
   }
-  return { record, choices, fields: transcript.fields }
+  return { record, choices }
 }
 
 async function runMeeting(meeting: Meeting, config: EvalConfig): Promise<MeetingRun> {
   const started = performance.now()
   try {
     if (config.batch) {
-      const { record, choices, fields } = await transcribeInBatch(meeting, {
+      const { record, choices } = await transcribeInBatch(meeting, {
         ...config,
         batch: config.batch,
       })
@@ -858,13 +857,12 @@ async function runMeeting(meeting: Meeting, config: EvalConfig): Promise<Meeting
         meeting: meeting.id,
         wer: meetingScore.wer,
         speakerAccuracy: meetingScore.speakerAttribution.accuracy,
-        fields,
       })
       return {
         meeting: meeting.id,
         status: 'passed',
         durationMs: Math.round(performance.now() - started),
-        session: { ...choices, answerFields: fields },
+        session: choices,
         score: meetingScore,
         transcript: record.segments.map(({ index, text }) => ({
           index,

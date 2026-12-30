@@ -1,12 +1,24 @@
 import { db } from '@sim/db'
 import { meeting, meetingSegment, meetingSpeaker, user } from '@sim/db/schema'
-import { and, asc, eq, exists, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { speakerNameColumn } from '@/lib/meetings/lines'
-import { comparable } from '@/lib/meetings/voice-names'
+import { comparable, namesGoneBy } from '@/lib/meetings/voice-names'
 
 export interface SpeakerName {
   label: string
@@ -31,6 +43,34 @@ export async function ownerNameOf(tx: DbTransaction, meetingId: string): Promise
   return owner?.name ?? null
 }
 
+function upsertInferredNames(
+  tx: DbTransaction,
+  meetingId: string,
+  names: SpeakerName[],
+  now: Date
+) {
+  return tx
+    .insert(meetingSpeaker)
+    .values(names.map(({ label, name }) => ({ meetingId, label, inferredName: name })))
+    .onConflictDoUpdate({
+      target: [meetingSpeaker.meetingId, meetingSpeaker.label],
+      set: { inferredName: sql`excluded.inferred_name`, updatedAt: now },
+      setWhere: sql`${meetingSpeaker.inferredName} IS DISTINCT FROM excluded.inferred_name`,
+    })
+}
+
+/** Takes the inferred name from the voices `where` picks. */
+async function forgetInferredNames(tx: DbTransaction, where: SQL | undefined, now: Date) {
+  // A voice with no other name has nothing left to be called; a row must keep some name.
+  await tx
+    .delete(meetingSpeaker)
+    .where(and(where, isNull(meetingSpeaker.appName), isNull(meetingSpeaker.ownerName)))
+  await tx
+    .update(meetingSpeaker)
+    .set({ inferredName: null, updatedAt: now })
+    .where(and(where, isNotNull(meetingSpeaker.inferredName)))
+}
+
 /**
  * Keeps what speech-to-text last inferred each voice is called; the owner's name, and the one the
  * meeting app showed, stay in front. People call the owner by name, so speech-to-text often gives
@@ -45,9 +85,7 @@ export async function storeInferredNames(
 ): Promise<void> {
   if (names.length === 0) return
   const owner = await ownerNameOf(tx, meetingId)
-  const ownersNames = new Set(
-    owner ? [owner, ...owner.split(/\s+/)].map(comparable).filter(Boolean) : []
-  )
+  const ownersNames = owner ? namesGoneBy(owner) : new Set<string>()
   const named = new Map<string, string>()
   const rejected = new Set<string>()
   for (const { label, name } of names) {
@@ -64,14 +102,12 @@ export async function storeInferredNames(
   const ofMeeting = eq(meetingSpeaker.meetingId, meetingId)
   const unnamed = new Set(rejected)
   if (named.size > 0) {
-    await tx
-      .insert(meetingSpeaker)
-      .values([...named].map(([label, name]) => ({ meetingId, label, inferredName: name })))
-      .onConflictDoUpdate({
-        target: [meetingSpeaker.meetingId, meetingSpeaker.label],
-        set: { inferredName: sql`excluded.inferred_name`, updatedAt: now },
-        setWhere: sql`${meetingSpeaker.inferredName} IS DISTINCT FROM excluded.inferred_name`,
-      })
+    await upsertInferredNames(
+      tx,
+      meetingId,
+      [...named].map(([label, name]) => ({ label, name })),
+      now
+    )
     const held = await tx
       .selectDistinct({
         label: meetingSpeaker.label,
@@ -102,15 +138,52 @@ export async function storeInferredNames(
     }
   }
   if (unnamed.size === 0) return
-  const ofUnnamed = and(ofMeeting, inArray(meetingSpeaker.label, [...unnamed]))
-  // A voice with no other name has nothing left to be called; a row must keep some name.
-  await tx
-    .delete(meetingSpeaker)
-    .where(and(ofUnnamed, isNull(meetingSpeaker.appName), isNull(meetingSpeaker.ownerName)))
-  await tx
-    .update(meetingSpeaker)
-    .set({ inferredName: null, updatedAt: now })
-    .where(and(ofUnnamed, isNotNull(meetingSpeaker.inferredName)))
+  await forgetInferredNames(tx, and(ofMeeting, inArray(meetingSpeaker.label, [...unnamed])), now)
+}
+
+/** The names the owner or the meeting app gave the meeting's voices, which nothing inferred replaces. */
+export function selectGivenNames(executor: DbOrTx, meetingId: string): Promise<SpeakerName[]> {
+  return executor
+    .select({
+      label: meetingSpeaker.label,
+      name: sql<string>`coalesce(${meetingSpeaker.ownerName}, ${meetingSpeaker.appName})`,
+    })
+    .from(meetingSpeaker)
+    .where(
+      and(
+        eq(meetingSpeaker.meetingId, meetingId),
+        or(isNotNull(meetingSpeaker.ownerName), isNotNull(meetingSpeaker.appName))
+      )
+    )
+}
+
+/**
+ * Makes `names` every name inferred for the meeting's voices: those speech-to-text guessed during
+ * the call go. The owner's name and the meeting app's stay as they are, and in front; one given
+ * since `names` were worked out wins over a name for its voice, or the same name for another.
+ */
+export async function replaceInferredNames(
+  tx: DbTransaction,
+  meetingId: string,
+  names: SpeakerName[]
+): Promise<void> {
+  const given = await selectGivenNames(tx, meetingId)
+  const givenLabels = new Set(given.map(({ label }) => label))
+  const taken = new Set(given.flatMap(({ name }) => [...namesGoneBy(name)]))
+  const kept = names.filter(
+    ({ label, name }) => !givenLabels.has(label) && !taken.has(comparable(name))
+  )
+  const now = new Date()
+  const named = kept.map(({ label }) => label)
+  await forgetInferredNames(
+    tx,
+    and(
+      eq(meetingSpeaker.meetingId, meetingId),
+      named.length > 0 ? notInArray(meetingSpeaker.label, named) : undefined
+    ),
+    now
+  )
+  if (kept.length > 0) await upsertInferredNames(tx, meetingId, kept, now)
 }
 
 /**

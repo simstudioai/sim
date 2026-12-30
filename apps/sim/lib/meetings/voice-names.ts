@@ -309,6 +309,11 @@ export function comparable(name: string): string {
     .toLocaleLowerCase('en-US')
 }
 
+/** Every name a person goes by, as {@link comparable} spells it: the whole name and each word of it. */
+export function namesGoneBy(name: string): Set<string> {
+  return new Set([name, ...name.split(/\s+/)].map(comparable).filter(Boolean))
+}
+
 function overlap(a: Span, b: Span): number {
   return Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs)
 }

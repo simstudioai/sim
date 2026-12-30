@@ -30,7 +30,6 @@ import {
 } from '@/lib/meetings/refine/lines'
 import { queueBatchUsage } from '@/lib/meetings/refine/usage'
 import { assignAppNames } from '@/lib/meetings/speaker-turns'
-import { storeInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary } from '@/lib/meetings/summary/request'
 import { startSummary } from '@/lib/meetings/summary/start'
 
@@ -44,8 +43,6 @@ type Track = 'me' | 'others'
 export interface RefinedTrack {
   track: Track
   lines: HeardLine[]
-  /** Names the provider gave voices, by its own IDs. */
-  voiceNames: Record<string, string>
   audioMs: number
   model: string
 }
@@ -110,17 +107,11 @@ async function holdAwaitingMeeting(
 }
 
 /**
- * Gives the voices their labels' names after a capture's lines were replaced: what the provider
- * inferred a voice is called goes to the label it took, and an inferred name whose label no line
- * holds any more goes. A name its owner gave stays, heard or not, so nothing they typed is lost.
- * Whatever is worked out from labels must be worked out again once this has run.
+ * Forgets the names of voices no line holds any more, once a capture's lines were replaced. A name
+ * its owner gave stays, heard or not, so nothing they typed is lost. Whatever is worked out from
+ * labels must be worked out again once this has run.
  */
-async function relabelSpeakers(
-  tx: DbTransaction,
-  meetingId: string,
-  names: { label: string; name: string }[]
-): Promise<void> {
-  await storeInferredNames(tx, meetingId, names)
+async function forgetUnheardSpeakers(tx: DbTransaction, meetingId: string): Promise<void> {
   const heard = tx
     .select({ seq: meetingSegment.seq })
     .from(meetingSegment)
@@ -270,13 +261,7 @@ async function replaceCaptureLines(
   }
   await indexPassageNumbers(tx, held.id, remaining)
 
-  if (others) {
-    const names = [...labels].flatMap(([voice, label]) => {
-      const name = others.voiceNames[voice]
-      return name ? [{ label, name }] : []
-    })
-    await relabelSpeakers(tx, held.id, names)
-  }
+  if (others) await forgetUnheardSpeakers(tx, held.id)
   await tx
     .update(meeting)
     .set({ transcriptRevision: sql`${meeting.transcriptRevision} + 1`, updatedAt: new Date() })
