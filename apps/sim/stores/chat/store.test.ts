@@ -109,7 +109,7 @@ describe('chat store message ordering', () => {
     expect(useChatStore.getState()).toMatchObject({
       isChatOpen: false,
       chatPosition: null,
-      chatWidth: 305,
+      chatWidth: 328,
       chatHeight: 286,
       messages: [],
       selectedWorkflowOutputs: {},

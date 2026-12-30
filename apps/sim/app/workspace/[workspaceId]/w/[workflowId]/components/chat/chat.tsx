@@ -967,20 +967,6 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
-          {workflowMessages.length > 0 && (
-            <Button
-              variant='quiet'
-              size='icon-sm'
-              mobileCompact
-              destructiveHover
-              onClick={() => {
-                if (activeWorkflowId) clearChat(activeWorkflowId)
-              }}
-              aria-label='Clear chat'
-            >
-              <Trash className='size-3.5' />
-            </Button>
-          )}
           <RowActionsMenu
             label='Chat actions'
             actions={() => [
@@ -988,8 +974,19 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
                 label: 'Export CSV',
                 icon: Download,
                 disabled: workflowMessages.length === 0,
+                disabledReason: 'No messages yet',
                 onSelect: () => {
                   if (activeWorkflowId) exportChatCSV(activeWorkflowId)
+                },
+              },
+              {
+                label: 'Clear chat',
+                icon: Trash,
+                destructive: true,
+                disabled: workflowMessages.length === 0,
+                disabledReason: 'No messages yet',
+                onSelect: () => {
+                  if (activeWorkflowId) clearChat(activeWorkflowId)
                 },
               },
             ]}

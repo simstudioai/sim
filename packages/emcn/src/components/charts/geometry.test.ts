@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatTimeTick,
-  resolveBarTickValues,
+  resolveScaleTicks,
   resolveSpanMs,
   resolveTimeTickIndices,
 } from './geometry'
 
-describe('resolveBarTickValues', () => {
+describe('resolveScaleTicks', () => {
   it.each([
     [620_000, [0, 200_000, 400_000, 600_000, 800_000]],
     [1, [0, 1, 2]],
     [0.6, [0, 0.2, 0.4, 0.6, 0.8]],
   ])('keeps readable ticks and headroom above a peak of %s', (peak, expected) => {
-    expect(resolveBarTickValues(peak)).toEqual(expected)
+    expect(resolveScaleTicks(peak)).toEqual(expected)
   })
 
   it.each([Number.MIN_VALUE, 1e-323, 2e-323, 1.5e308, Number.MAX_VALUE])(
     'keeps a finite, increasing scale covering an extreme finite peak of %s',
     (peak) => {
-      const ticks = resolveBarTickValues(peak)
+      const ticks = resolveScaleTicks(peak)
       expect(ticks.length).toBeGreaterThanOrEqual(2)
       expect(ticks.length).toBeLessThanOrEqual(6)
       expect(ticks[0]).toBe(0)
@@ -31,7 +31,7 @@ describe('resolveBarTickValues', () => {
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
     'provides a finite, nonzero scale for an empty or invalid peak of %s',
     (peak) => {
-      const ticks = resolveBarTickValues(peak)
+      const ticks = resolveScaleTicks(peak)
       expect(ticks[0]).toBe(0)
       expect(ticks[ticks.length - 1]).toBeGreaterThan(0)
       expect(ticks.every(Number.isFinite)).toBe(true)

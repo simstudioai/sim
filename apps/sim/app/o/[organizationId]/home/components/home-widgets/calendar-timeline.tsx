@@ -10,6 +10,8 @@ type CalendarEvent = OrganizationHomeCalendar['events'][number]
 const MINUTE_MS = 60_000
 /** A short meeting still needs room for its name and time. */
 const MIN_MEETING_MINUTES = 30
+/** A meeting this long has room for its name over its time; a shorter one sets them on one line. */
+const STACKED_MEETING_MINUTES = 50
 const MAX_MEETING_LANES = 3
 /** An hour label this close to the current time would sit under it. */
 const NOW_LABEL_CLEARANCE_MINUTES = 15
@@ -93,17 +95,30 @@ const eventSurfaceClass =
 interface EventNameProps {
   event: CalendarEvent
   time?: string
+  /** Sets the time after the name on one line, for a meeting too short to stack them. */
+  inline?: boolean
 }
 
-function EventName({ event, time }: EventNameProps) {
+function EventName({ event, time, inline = false }: EventNameProps) {
   const href = safeUrl(event.url)
   const content = (
     <>
       <OverflowText label={event.title} className='text-sm text-[var(--text-primary)]' />
-      {time && <span className='text-caption text-[var(--text-muted)] tabular-nums'>{time}</span>}
+      {time && (
+        <span
+          className={cn(
+            'text-caption text-[var(--text-muted)] tabular-nums',
+            inline && 'min-w-0 shrink-[999] truncate'
+          )}
+        >
+          {time}
+        </span>
+      )}
     </>
   )
-  const className = 'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5'
+  const className = inline
+    ? 'flex min-w-0 flex-1 items-baseline gap-2'
+    : 'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5'
   return href ? (
     <a
       href={href}
@@ -186,7 +201,7 @@ export function CalendarTimeline({ calendar, timeZone, now }: CalendarTimelinePr
       )}
       <div
         data-rail
-        className='grid grid-cols-[--spacing(12)_minmax(0,1fr)] gap-x-1 py-2'
+        className='grid grid-cols-[--spacing(14)_minmax(0,1fr)] gap-x-1 py-2'
         style={{ gridTemplateRows: `repeat(${dayMinutes}, 1px)` }}
       >
         {hours.map((hour) => (
@@ -203,7 +218,7 @@ export function CalendarTimeline({ calendar, timeZone, now }: CalendarTimelinePr
                   : undefined,
             }}
           >
-            <span className='w-12 shrink-0 tabular-nums'>
+            <span className='w-14 shrink-0 tabular-nums'>
               {formatHour(windowStart + hour * 60 * MINUTE_MS, timeZone)}
             </span>
           </span>
@@ -230,21 +245,23 @@ export function CalendarTimeline({ calendar, timeZone, now }: CalendarTimelinePr
               <EventName
                 event={meeting.event}
                 time={formatTimeRange(meeting.event.startAt, meeting.event.endAt, timeZone)}
+                inline={meeting.duration < STACKED_MEETING_MINUTES}
               />
             </article>
           )
         })}
+        {/* The line passes under a meeting so it never strikes its text; the dot stays on top. */}
         {nowMinute !== null && (
           <span
             data-now
             aria-label='Current time'
-            className='pointer-events-none relative col-[1/-1] flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
+            className='pointer-events-none col-[1/-1] flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
             style={{ gridRow: gridRow(nowMinute) }}
           >
-            <span className='w-12 shrink-0 tabular-nums'>
+            <span className='w-14 shrink-0 whitespace-nowrap tabular-nums'>
               {formatTime(windowStart + nowMinute * MINUTE_MS, timeZone)}
             </span>
-            <span className='size-1.5 shrink-0 rounded-full bg-[var(--text-muted)]' />
+            <span className='relative size-1.5 shrink-0 rounded-full bg-[var(--text-muted)]' />
           </span>
         )}
       </div>

@@ -312,7 +312,10 @@ interface SsoProviderSettingsProps {
   active: boolean
   /** The page's view tabs, on the page itself and not on a provider's detail. */
   tabs?: ReactNode
-  /** Opens the Domains tab, offered on the create form where the domain must already be verified. */
+  /**
+   * Opens the Domains tab, offered on a create form opened from the list (under Back, where the
+   * page's tabs are hidden), since its domain must already be verified.
+   */
   onOpenDomains?: () => void
   /** Called with the provider id once a create or update is saved. */
   onSaved?: (providerId: string) => void
@@ -656,7 +659,7 @@ export function SsoProviderSettings({
         <SettingsSection
           label='Identity provider'
           actions={
-            !isEditing && onOpenDomains ? (
+            !isEditing && onBack && onOpenDomains ? (
               <Chip onClick={onOpenDomains}>Manage domains</Chip>
             ) : undefined
           }

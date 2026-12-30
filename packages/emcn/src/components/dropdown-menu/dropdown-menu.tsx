@@ -257,12 +257,34 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
   width?: 'auto' | 'menu'
 }
 
+/**
+ * Whether a closing menu left focus nowhere: on the page body or still inside the menu. Focus the
+ * chosen row moved on purpose (into the dialog or picker it opened, a rename field) stays there.
+ */
+export function menuFocusWasLost(): boolean {
+  const active = document.activeElement
+  return !active || active === document.body || active.closest('[role="menu"]') !== null
+}
+
+/**
+ * The menu surface. Closing hands focus back to the trigger only when the chosen row left it
+ * nowhere, so a confirm or calendar the row opened keeps its focus rather than losing it to the
+ * trigger and taking it back.
+ */
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   DropdownMenuContentProps
 >(
   (
-    { className, sideOffset = 6, collisionPadding = 8, width = 'auto', children, ...props },
+    {
+      className,
+      sideOffset = 6,
+      collisionPadding = 8,
+      width = 'auto',
+      onCloseAutoFocus,
+      children,
+      ...props
+    },
     ref
   ) => (
     <DropdownMenuPrimitive.Portal>
@@ -276,6 +298,10 @@ const DropdownMenuContent = React.forwardRef<
           width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
           className
         )}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          if (!menuFocusWasLost()) event.preventDefault()
+        }}
         {...props}
         data-native-surface-overlay=''
       >

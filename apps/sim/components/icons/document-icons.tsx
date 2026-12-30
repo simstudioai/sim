@@ -32,6 +32,11 @@ export function getDocumentIcon(
 ): (props: SVGProps<SVGSVGElement>) => React.JSX.Element {
   const mimeType = rawMimeType.split(';')[0].trim().toLowerCase()
   const extension = filename.split('.').pop()?.toLowerCase()
+  // A code file's extension outranks the generic type a browser guesses for it (`.ts` uploads as
+  // `video/mp2t` or `text/plain`), so it shows the same mark wherever only its name is known.
+  const isCode =
+    extension !== undefined &&
+    SUPPORTED_CODE_EXTENSIONS.includes(extension as (typeof SUPPORTED_CODE_EXTENSIONS)[number])
 
   if (
     mimeType.startsWith('audio/') ||
@@ -42,7 +47,7 @@ export function getDocumentIcon(
   }
 
   if (
-    mimeType.startsWith('video/') ||
+    (mimeType.startsWith('video/') && !isCode) ||
     (extension &&
       SUPPORTED_VIDEO_EXTENSIONS.includes(extension as (typeof SUPPORTED_VIDEO_EXTENSIONS)[number]))
   ) {
@@ -83,7 +88,7 @@ export function getDocumentIcon(
     return CsvIcon
   }
 
-  if (mimeType === 'text/plain' || extension === 'txt') {
+  if ((mimeType === 'text/plain' && !isCode) || extension === 'txt') {
     return TxtIcon
   }
 
@@ -128,10 +133,7 @@ export function getDocumentIcon(
     return MarkdownIcon
   }
 
-  if (
-    extension &&
-    SUPPORTED_CODE_EXTENSIONS.includes(extension as (typeof SUPPORTED_CODE_EXTENSIONS)[number])
-  ) {
+  if (isCode) {
     return Code
   }
 
