@@ -15,7 +15,7 @@ import {
   mothershipHeadlessLifecycleMock,
   mothershipHeadlessLifecycleMockFns,
 } from '@sim/testing/mocks/mothership-headless-lifecycle.mock'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockSlack } = vi.hoisted(() => ({ mockSlack: vi.fn() }))
 vi.mock('@/lib/internal/slack/client', async (importOriginal) => ({
@@ -374,6 +374,27 @@ describe("a question to a customer's own Slack app", () => {
   it('refuses a Slack account the member did not connect themselves', async () => {
     await ask({ user: 'UREASSIGNED', channel: 'D3', text: TEXT })
     expect(ranAs()).toEqual([])
+  })
+
+  describe('when the member lost good standing after connecting Slack', () => {
+    const change = (values: Partial<typeof user.$inferInsert>) =>
+      db.update(user).set(values).where(eq(user.id, connectedId))
+    afterEach(() => change({ banned: false, emailVerified: true }))
+
+    it('refuses a banned member', async () => {
+      await change({ banned: true })
+      await expect(ask({ user: 'UCONNECTED', channel: 'D1', text: TEXT })).rejects.toThrow(
+        'is blocked or suspended'
+      )
+      expect(ranAs()).toEqual([])
+    })
+
+    it('asks a member without a verified email to finish setting up', async () => {
+      await change({ emailVerified: false })
+      await ask({ user: 'UCONNECTED', channel: 'D1', text: TEXT })
+      expect(ranAs()).toEqual([])
+      expect(replies.join()).toContain('Get started with Sim')
+    })
   })
 
   it('never trusts a Slack email, and answers the original question once Slack is connected', async () => {
