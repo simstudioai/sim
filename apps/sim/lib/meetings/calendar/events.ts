@@ -139,7 +139,8 @@ export async function findStartingEvent(
 /**
  * The meetings the recorder offers to record as they begin: those beginning within 15 minutes, or
  * in the last 5 and not yet over, soonest first. `complete` is false while a connected calendar
- * cannot be reached, so the recorder keeps the meetings it was told of before.
+ * cannot be reached, or when there were more than are returned, so the recorder keeps the meetings
+ * it was told of before.
  */
 export async function listUpcomingEvents(
   actor: MeetingActor,
@@ -165,6 +166,8 @@ export async function listUpcomingEvents(
       0,
       MEETING_CALENDAR_EVENTS_MAX
     ),
-    complete: readings.every(({ status }) => status !== 'unavailable'),
+    complete:
+      upcoming.length <= MEETING_CALENDAR_EVENTS_MAX &&
+      readings.every(({ status }) => status !== 'unavailable'),
   }
 }
