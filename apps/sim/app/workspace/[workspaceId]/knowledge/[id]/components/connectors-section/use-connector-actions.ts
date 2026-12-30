@@ -20,7 +20,8 @@ export interface ConnectorActionsOptions {
   connector: ConnectorData
   knowledgeBaseId: string
   canEdit: boolean
-  disabled?: boolean
+  /** Why the actions are unavailable, if a caller holds them (an unsaved form): disables them. */
+  disabledReason?: string
   onEdit?: () => void
   onRemoved?: () => void
 }
@@ -29,7 +30,7 @@ export function useConnectorActions({
   connector,
   knowledgeBaseId,
   canEdit,
-  disabled = false,
+  disabledReason,
   onEdit,
   onRemoved,
 }: ConnectorActionsOptions) {
@@ -48,14 +49,13 @@ export function useConnectorActions({
   })
   const requiresDocumentDeletion = connector.accessMode !== 'workspace'
   const state = getConnectorSyncState(connector)
-  const actionsDisabled = disabled || sync.isPending || update.isPending || remove.isPending
+  const actionsDisabled =
+    Boolean(disabledReason) || sync.isPending || update.isPending || remove.isPending
   const syncRunning =
     connector.status === 'syncing' ||
     (state.syncsPerMember && connector.memberSyncStatus === 'running')
   const pauseDisabled = actionsDisabled || syncRunning
-  const actionsDisabledReason = disabled
-    ? 'Save or discard changes first'
-    : 'Wait for the current change to finish'
+  const actionsDisabledReason = disabledReason ?? 'Wait for the current change to finish'
 
   function triggerSync() {
     if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return

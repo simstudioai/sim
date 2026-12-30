@@ -186,7 +186,8 @@ interface SourcePanelProps {
   /** The source's setup guide, opened from a header action. */
   docsUrl?: string
   actions?: SettingsAction[]
-  lifecycleDisabled?: boolean
+  /** Why Sync, Pause and Remove are unavailable, if they are: an unsaved or saving form. */
+  lifecycleDisabledReason?: string
   onRemoved: () => void
   children: ReactNode
 }
@@ -195,7 +196,7 @@ function SourcePanel({
   connector,
   docsUrl,
   actions,
-  lifecycleDisabled,
+  lifecycleDisabledReason,
   onRemoved,
   children,
   ...panel
@@ -204,7 +205,7 @@ function SourcePanel({
     connector,
     knowledgeBaseId: connector.knowledgeBaseId,
     canEdit: true,
-    disabled: lifecycleDisabled,
+    disabledReason: lifecycleDisabledReason,
     onRemoved,
   })
   return (
@@ -303,7 +304,13 @@ function SourceSettingsForm({
       title={title}
       meta={description}
       docsUrl={form.docsUrl}
-      lifecycleDisabled={form.dirty || form.saving}
+      lifecycleDisabledReason={
+        form.saving
+          ? 'Wait for the current change to finish'
+          : form.dirty
+            ? 'Save or discard changes first'
+            : undefined
+      }
       onRemoved={onRemoved}
       actions={saveDiscardActions({
         dirty: form.dirty,
