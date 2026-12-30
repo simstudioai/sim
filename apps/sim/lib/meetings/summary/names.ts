@@ -332,16 +332,22 @@ export function verifyNames(
   const labelsByName = new Map<string, number>()
   for (const names of namesByLabel.values())
     for (const key of names.keys()) labelsByName.set(key, (labelsByName.get(key) ?? 0) + 1)
-  return [...namesByLabel].flatMap(([label, names]) => {
+  const proven = [...namesByLabel].flatMap(([label, names]) => {
     // "Theo" and "Theo Marchetti" proven for one voice are one name; "Theo" and "Dana" are two.
     const [longest, spelled] = [...names].reduce((a, b) =>
       b[0].split(' ').length > a[0].split(' ').length ? b : a
     )
     const runs = namesGoneBy(longest)
     return [...names.keys()].every((key) => runs.has(key) && labelsByName.get(key) === 1)
-      ? [{ label, name: spelled }]
+      ? [{ label, name: spelled, runs }]
       : []
   })
+  // "Theo" for one voice and "Theo Marchetti" for another may be one person: neither is named.
+  return proven.flatMap(({ label, name, runs }) =>
+    proven.some((other) => other.label !== label && [...other.runs].some((run) => runs.has(run)))
+      ? []
+      : [{ label, name }]
+  )
 }
 
 /** Whether a voice on the other people's track has no name the owner or the meeting app gave. */
