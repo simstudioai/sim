@@ -920,6 +920,8 @@ async function endByOwner(
     .set({ endedBy: 'owner', updatedAt: now })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
+  // The Mac's Stop comes after its lines, so the watchdog's end is now final.
+  if (confirmed.recordedMs > SILENT_RECORDING_MS) await warnIfNothingSaid(tx, confirmed, false)
   return confirmed
 }
 

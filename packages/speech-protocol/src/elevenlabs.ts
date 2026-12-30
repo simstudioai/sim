@@ -21,15 +21,18 @@ const FULL_WIDTH_MARKS: Record<string, string> = {
   '：': ':',
   '；': ';',
 }
-const FULL_WIDTH_MARK = new RegExp(`[${Object.keys(FULL_WIDTH_MARKS).join('')}]`, 'gu')
-const ENDS_IN_FULL_WIDTH_MARK = new RegExp(`[${Object.keys(FULL_WIDTH_MARKS).join('')}]$`, 'u')
+const MARKS = Object.keys(FULL_WIDTH_MARKS).join('')
+/** A full-width mark and the closing quotes or brackets right after it. */
+const FULL_WIDTH_MARK = new RegExp(`([${MARKS}])([\\p{Pe}\\p{Pf}]*)`, 'gu')
+const ENDS_IN_FULL_WIDTH_MARK = new RegExp(`([${MARKS}])[\\p{Pe}\\p{Pf}]*$`, 'u')
 /**
  * Whether the text after a converted mark starts a new word, which a space goes before: a letter,
- * an opening bracket or quote, or a digit after a sentence's end ("5。3" is two sentences, but
- * "3：30" a time and "1，000" a number).
+ * an opening bracket, or a digit after a sentence's end ("5。3" is two sentences, but "3：30" a
+ * time and "1，000" a number). Quotes are left alone: "“" opens a quote in English but closes one
+ * in German.
  */
 function startsWord(mark: string, after: string): boolean {
-  return /^[\p{L}\p{Ps}\p{Pi}]/u.test(after) || (/[。？！]/u.test(mark) && /^\p{N}/u.test(after))
+  return /^[\p{L}\p{Ps}]/u.test(after) || (/[。？！]/u.test(mark) && /^\p{N}/u.test(after))
 }
 
 /**
@@ -39,8 +42,10 @@ function startsWord(mark: string, after: string): boolean {
  */
 function punctuated(text: string, inFullWidthScript: boolean): string {
   if (inFullWidthScript) return text
-  return text.replace(FULL_WIDTH_MARK, (mark, at: number) =>
-    startsWord(mark, text.slice(at + 1)) ? `${FULL_WIDTH_MARKS[mark]} ` : FULL_WIDTH_MARKS[mark]
+  return text.replace(
+    FULL_WIDTH_MARK,
+    (all: string, mark: string, closing: string, at: number) =>
+      `${FULL_WIDTH_MARKS[mark]}${closing}${startsWord(mark, text.slice(at + all.length)) ? ' ' : ''}`
   )
 }
 
@@ -56,12 +61,12 @@ function parseWords(value: unknown, inFullWidthScript: boolean): SpokenWord[] | 
   return words.map((word, index) => {
     const next = words[index + 1]
     // A mark that became the usual one keeps a space before the word right after it.
+    const endMark = inFullWidthScript ? undefined : ENDS_IN_FULL_WIDTH_MARK.exec(word.text)?.[1]
     const spaceAfter =
-      !inFullWidthScript &&
-      ENDS_IN_FULL_WIDTH_MARK.test(word.text) &&
+      endMark !== undefined &&
       next !== undefined &&
       next.type !== 'spacing' &&
-      startsWord(word.text.slice(-1), next.text)
+      startsWord(endMark, next.text)
     return {
       text: `${punctuated(word.text, inFullWidthScript)}${spaceAfter ? ' ' : ''}`,
       startMs: word.start * 1_000,

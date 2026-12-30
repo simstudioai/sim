@@ -32,7 +32,7 @@ if (!dataDir || !reportPath) {
 
 // The model code imports the database client, which refuses to load without an address. The eval
 // never queries it, so without one it gets an address nothing listens on, before anything loads.
-process.env.DATABASE_URL ??= 'postgresql://eval@127.0.0.1:1/eval'
+process.env.DATABASE_URL ||= 'postgresql://eval@127.0.0.1:1/eval'
 const { getRotatingApiKey, hasRotatingApiKey } = await import('@/lib/core/config/api-keys')
 const { hasUnnamedVoice } = await import('@/lib/meetings/summary/names')
 const { proveSpeakerNames } = await import('@/lib/meetings/summary/write')
