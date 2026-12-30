@@ -1,9 +1,14 @@
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { matchesSourceDates } from '@/lib/knowledge/live/dates'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import type { NativePage } from '@/lib/knowledge/live/types'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
 
 const IDS = ['fixtureMeetingAAA1', 'fixtureMeetingBBB2', 'fixtureMeetingCCC3']
 
@@ -203,7 +208,8 @@ describe('searchZoomMcp date filters', () => {
 
   /** Search rows and assets that report each meeting's start, as `search_meetings` rows do. */
   function datedClient(
-    starts: Record<string, { row?: string; assets: string; refused?: boolean }>
+    starts: Record<string, { row?: string; assets: string; refused?: boolean }>,
+    rowExtra: Record<string, unknown> = {}
   ) {
     const reads: string[] = []
     const client: ManagedSearchMcpClient = {
@@ -214,6 +220,7 @@ describe('searchZoomMcp date filters', () => {
               meeting_uuid: id,
               meeting_category: 'history',
               ...(row === undefined ? {} : { meeting_start_time: row }),
+              ...rowExtra,
             })),
             next_page_token: 'page-2',
           }
@@ -226,41 +233,90 @@ describe('searchZoomMcp date filters', () => {
     return { client, reads }
   }
 
-  it('reads only the meetings that start inside the dates, and lists the same ones as before', async () => {
+  /** The search's page and the fixed event counts it reported on its provider summary. */
+  async function searchWithSignals(client: ManagedSearchMcpClient) {
+    const diagnostics = getMockLogger('KnowledgeSearchDiagnostics')
+    diagnostics.info.mockClear()
+    const page = await withSearchDiagnostics({ surface: 'copilot' }, () =>
+      withSearchProviderDiagnostics({ provider: 'zoom' }, () =>
+        searchZoomMcp(client, { ...INPUT, filters: DATES })
+      )
+    )
+    const summary = diagnostics.info.mock.calls.find(
+      ([message]) => message === 'Live search provider completed'
+    )?.[1] as { signals?: Record<string, number> } | undefined
+    return { page, signals: summary?.signals ?? {} }
+  }
+
+  it('counts the rows a start-date skip would drop but still reads every meeting', async () => {
     const [inside, before, after] = IDS
     const { client, reads } = datedClient({
       [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
       [before]: { row: '2026-10-20T12:00:00Z', assets: '2026-10-20T12:00:00Z' },
       [after]: { row: '2026-11-09T12:00:00Z', assets: '2026-11-09T12:00:00Z' },
     })
-    const page = await searchZoomMcp(client, { ...INPUT, filters: DATES })
-    expect(reads).toEqual([inside])
+    const { page, signals } = await searchWithSignals(client)
+    expect(reads).toEqual(IDS)
+    expect(page.documents.map(({ id }) => id)).toEqual(IDS)
     expect(listedInDates(page)).toEqual([inside])
     expect(page).toMatchObject({ partial: false, nextCursor: 'page-2' })
-  })
-
-  it('keeps the page continuable when the only meeting inside the dates refuses its read', async () => {
-    const [inside, before] = IDS
-    const { client, reads } = datedClient({
-      [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z', refused: true },
-      [before]: { row: '2026-10-20T12:00:00Z', assets: '2026-10-20T12:00:00Z' },
+    expect(signals).toMatchObject({
+      'zoom.row_start_zoned': 3,
+      'zoom.rows_would_skip': 2,
+      'zoom.would_skip_checked': 2,
     })
-    const page = await searchZoomMcp(client, { ...INPUT, filters: DATES })
-    expect(reads).toEqual([inside])
-    expect(listedInDates(page)).toEqual([])
-    expect(page).toMatchObject({ partial: true, nextCursor: 'page-2' })
+    expect(signals['zoom.would_skip_in_window']).toBeUndefined()
   })
 
-  it('still reads a meeting whose row start is under a day outside the dates or has no offset', async () => {
-    const [nearEdge, unzoned, missing] = IDS
+  it('counts a skip its assets prove wrong, such as a row carrying a series start', async () => {
+    const [occurrence] = IDS
     const { client, reads } = datedClient({
+      [occurrence]: { row: '2026-09-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
+    })
+    const { page, signals } = await searchWithSignals(client)
+    expect(reads).toEqual([occurrence])
+    expect(listedInDates(page)).toEqual([occurrence])
+    expect(signals).toMatchObject({
+      'zoom.rows_would_skip': 1,
+      'zoom.would_skip_checked': 1,
+      'zoom.would_skip_in_window': 1,
+      'zoom.row_start_mismatch': 1,
+    })
+  })
+
+  it('leaves a skip unchecked when its meeting refuses the read', async () => {
+    const [refused, inside] = IDS
+    const { client } = datedClient({
+      [refused]: { row: '2026-10-20T12:00:00Z', assets: '2026-11-01T12:00:00Z', refused: true },
+      [inside]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' },
+    })
+    const { page, signals } = await searchWithSignals(client)
+    expect(listedInDates(page)).toEqual([inside])
+    expect(signals['zoom.rows_would_skip']).toBe(1)
+    expect(signals['zoom.would_skip_checked']).toBeUndefined()
+  })
+
+  it('would not skip a row under a day outside the dates or without an offset', async () => {
+    const [nearEdge, unzoned, missing] = IDS
+    const { client } = datedClient({
       [nearEdge]: { row: '2026-10-31T20:00:00Z', assets: '2026-11-01T09:00:00Z' },
       [unzoned]: { row: '2026-10-20T12:00:00', assets: '2026-11-01T10:00:00Z' },
       [missing]: { assets: '2026-11-01T11:00:00Z' },
     })
-    const page = await searchZoomMcp(client, { ...INPUT, filters: DATES })
-    expect(reads).toEqual(IDS)
+    const { page, signals } = await searchWithSignals(client)
     expect(listedInDates(page)).toEqual(IDS)
+    expect(signals['zoom.row_start_zoned']).toBe(1)
+    expect(signals['zoom.rows_would_skip']).toBeUndefined()
+  })
+
+  it('counts recurrence hint keys by presence only', async () => {
+    const { client } = datedClient(
+      { [IDS[0]]: { row: '2026-11-01T12:00:00Z', assets: '2026-11-01T12:00:00Z' } },
+      { type: 8, occurrence_id: 'fixture-occurrence' }
+    )
+    const { signals } = await searchWithSignals(client)
+    expect(signals).toMatchObject({ 'zoom.row_has_type': 1, 'zoom.row_has_occurrence_id': 1 })
+    expect(signals['zoom.row_has_recurrence']).toBeUndefined()
   })
 })
 
