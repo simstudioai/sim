@@ -101,6 +101,7 @@ vi.mock('@/executor/utils/resolved-secret-content-projection', () => ({
   projectResolvedSecretModelContent: (value: string) => ({ safe: true, value }),
 }))
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import {
   createLiveReadBatch,
@@ -1719,6 +1720,37 @@ describe('authorized live retrieval', () => {
         },
       })
     ).rejects.toMatchObject(expected)
+  })
+  it("attributes a Drive owner's download block to Google, not Sim, when the read fails", async () => {
+    const search = await searchLiveKnowledge.execute({ principal, input })
+    mocks.read.mockImplementationOnce((_provider, client) => readDrive(client, 'doc'))
+    mocks.json.mockImplementation(async (path: string) =>
+      path.endsWith('/comments')
+        ? { comments: [] }
+        : {
+            id: 'doc',
+            name: 'Launch',
+            mimeType: 'application/vnd.google-apps.document',
+            webViewLink: document.url,
+            capabilities: { canDownload: false },
+          }
+    )
+    const failure = await readLiveDocument
+      .execute({
+        principal,
+        input: {
+          workspaceId: 'workspace',
+          documentId: search.results[0]?.documentId ?? '',
+          limit: 1,
+          resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+        },
+      })
+      .catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      retryable: false,
+      message: 'The file owner has disabled downloading for viewers. Open the source.',
+    })
+    expect(classifyFailure(failure)).toBe('third_party_client')
   })
   it.each([
     ['a stop reason', 'user_stop:test'],
