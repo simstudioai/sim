@@ -199,10 +199,7 @@ describe('worker-local CLI authorization through the real handler and scope reso
     })
 
     it('runs under the organization chat authority and writes the requested sink', async () => {
-      const result = await executeSimCli(
-        { request: docsSearch },
-        { ...organization, requestMode: 'assistant' }
-      )
+      const result = await executeSimCli({ request: docsSearch }, organization)
       expect(result.success).toBe(true)
       expect(mockAuthorizeOrganizationChatDelegation).toHaveBeenCalledWith({
         principal: expect.objectContaining({ organizationId: 'org', subjectUserId: 'actor' }),
