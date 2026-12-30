@@ -31,6 +31,7 @@ import {
   tableDetailUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/search-params'
 import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
+import { getSidebarFoldWidth, useSidebarStore } from '@/stores/sidebar/store'
 
 /** Narrowest chat area whose halves still hold a readable conversation and resource side by side. */
 const SIDE_BY_SIDE_MIN_WIDTH = 760
@@ -137,10 +138,13 @@ export function useResourcePanelController({
   /** Whether the chat area has room for the panel beside the conversation; re-measured as it resizes. */
   const [panelFits, setPanelFits] = useState(true)
   const panelFitsRef = useRef(panelFits)
+  const chatAreaWidthRef = useRef(0)
   const chatAreaRef = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
     const measure = () => {
-      const fits = element.getBoundingClientRect().width >= SIDE_BY_SIDE_MIN_WIDTH
+      const width = element.getBoundingClientRect().width
+      const fits = width >= SIDE_BY_SIDE_MIN_WIDTH
+      chatAreaWidthRef.current = width
       panelFitsRef.current = fits
       setPanelFits(fits)
     }
@@ -149,6 +153,19 @@ export function useResourcePanelController({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+
+  /**
+   * A panel opening in a chat too narrow for the split, which folding the sidebar to its rail
+   * would make room for, folds it until the panel closes. The fold never touches the saved
+   * preference, and a sidebar the user reopens stays open.
+   */
+  useLayoutEffect(() => {
+    if (isResourceCollapsed || !ownsUrl || isCompactLayout || panelFitsRef.current) return
+    if (chatAreaWidthRef.current + getSidebarFoldWidth() < SIDE_BY_SIDE_MIN_WIDTH) return
+    const { setPanelFolded } = useSidebarStore.getState()
+    setPanelFolded(true)
+    return () => setPanelFolded(false)
+  }, [isResourceCollapsed, ownsUrl, isCompactLayout])
 
   /**
    * Reveals, activates or marks a resource the agent touched. `opensWhenNarrow` lets the panel open

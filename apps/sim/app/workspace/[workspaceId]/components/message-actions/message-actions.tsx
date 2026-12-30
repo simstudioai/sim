@@ -19,6 +19,7 @@ import {
   Split,
   ThumbsDown,
   ThumbsUp,
+  ThumbsUpDown,
   toast,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
@@ -168,8 +169,10 @@ export const MessageActions = memo(function MessageActions({
               >
                 {rating === 'bad' ? (
                   <ThumbsDown className={cn(ICON_CLASS, 'fill-current')} />
+                ) : rating === 'good' ? (
+                  <ThumbsUp className={cn(ICON_CLASS, 'fill-current')} />
                 ) : (
-                  <ThumbsUp className={cn(ICON_CLASS, rating === 'good' && 'fill-current')} />
+                  <ThumbsUpDown className={ICON_CLASS} />
                 )}
               </Button>
             </DropdownMenuTrigger>
