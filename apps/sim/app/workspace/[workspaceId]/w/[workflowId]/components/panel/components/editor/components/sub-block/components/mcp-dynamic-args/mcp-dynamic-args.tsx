@@ -487,7 +487,7 @@ export function McpDynamicArgs({
   if (!toolSchema) {
     return (
       <p className='text-caption text-[var(--text-error)]'>
-        This tool is unavailable. Refresh or select another.
+        This tool is unavailable. Refresh or select another
       </p>
     )
   }

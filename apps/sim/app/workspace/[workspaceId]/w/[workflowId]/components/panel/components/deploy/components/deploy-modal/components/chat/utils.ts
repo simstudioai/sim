@@ -36,7 +36,3 @@ export function shouldConfirmPasswordChange(
 ): boolean {
   return existingPassword && authType === 'password' && password.trim().length > 0
 }
-
-export function getPasswordPlaceholder(existingPassword: boolean): string | undefined {
-  return existingPassword ? 'Leave empty to keep the current password' : undefined
-}

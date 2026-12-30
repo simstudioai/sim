@@ -189,7 +189,7 @@ function DatabaseConnectionAccountForm({
           required
           autoComplete='off'
           error={
-            port !== '' && !portIsValid ? `Enter a whole number from 1 to ${MAX_PORT}.` : undefined
+            port !== '' && !portIsValid ? `Enter a whole number from 1 to ${MAX_PORT}` : undefined
           }
         />
         <ChipModalField

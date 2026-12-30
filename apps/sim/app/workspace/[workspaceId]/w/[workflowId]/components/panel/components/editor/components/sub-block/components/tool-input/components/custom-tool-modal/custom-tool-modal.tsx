@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   CUSTOM_TOOL_DELETE_CONFIRM_TEXT,
   CustomToolCodeField,
@@ -231,8 +231,7 @@ export function CustomToolModal({
       handleClose()
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      setSchemaError(getUserFacingErrorMessage(error, "Couldn't save tool. Try again"))
-      setActiveSection('schema')
+      toastError("Couldn't save tool", error)
     }
   }
 

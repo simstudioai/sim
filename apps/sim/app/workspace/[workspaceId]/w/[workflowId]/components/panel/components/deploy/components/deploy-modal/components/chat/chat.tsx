@@ -28,7 +28,6 @@ import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-s
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
 import { useIdentifierValidation } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/chat/hooks'
 import {
-  getPasswordPlaceholder,
   hasExistingPassword,
   isPasswordRequired,
   isWhitespaceOnlyPassword,
@@ -635,20 +634,23 @@ function AuthSelector({
           flush
           required={!hasExistingPassword}
           title='Password'
+          hint={hasExistingPassword ? 'Leave blank to keep the current password' : undefined}
           error={revealPasswordMutation.isError ? "Couldn't load current password" : undefined}
         >
-          <GeneratedPasswordInput
-            value={password}
-            onChange={handlePasswordChange}
-            disabled={disabled}
-            placeholder={getPasswordPlaceholder(hasExistingPassword)}
-            required={!hasExistingPassword}
-            fetchCurrentPassword={
-              chatId && hasExistingPassword
-                ? () => revealPasswordMutation.mutateAsync({ chatId })
-                : undefined
-            }
-          />
+          {(aria) => (
+            <GeneratedPasswordInput
+              {...aria}
+              value={password}
+              onChange={handlePasswordChange}
+              disabled={disabled}
+              required={!hasExistingPassword}
+              fetchCurrentPassword={
+                chatId && hasExistingPassword
+                  ? () => revealPasswordMutation.mutateAsync({ chatId })
+                  : undefined
+              }
+            />
+          )}
         </ChipModalField>
       )}
 
