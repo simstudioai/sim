@@ -30,13 +30,15 @@ function notifyContinueError(error: BrowserContinueSignInError, browserLabel: st
       })
       return
     case 'unsupported-page':
-      toast.error("Couldn't continue page in another browser")
+      toast.error("Couldn't continue sign-in in another browser", {
+        description: "This page can't move to another browser",
+      })
       return
     case 'launch-failed':
       toast.error(`Couldn't open ${browserLabel}`, { description: 'Open it, then try again' })
       return
     default:
-      toast.error(`Couldn't open page in ${browserLabel}`)
+      toast.error(`Couldn't open sign-in page in ${browserLabel}`)
   }
 }
 
