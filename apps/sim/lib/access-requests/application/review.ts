@@ -168,6 +168,11 @@ interface DecidedAccessRequest {
 
 interface ResolveOutcome {
   request: AccessRequestRecord
+  /**
+   * What a reviewer reads back: `request`, or, when its person no longer qualified and it closed,
+   * one the same approval fulfilled for someone who joined it.
+   */
+  reviewed: AccessRequestRecord
   changed: boolean
   /** Every request the decision ended: the reviewed one, and any that shared its entry. */
   decided: DecidedAccessRequest[]
@@ -184,18 +189,6 @@ async function isWorkspaceOnlyRequest(row: StoredAccessRequest): Promise<boolean
   if (!row.workspaceId || (target.kind !== 'integration' && target.kind !== 'feature')) return false
   const { catalog } = await prepareAccessRequestPolicy(row, row.requesterId, target.kind)
   return isWorkspaceOnlyTarget(target, catalog)
-}
-
-/**
- * The request a reviewer reads back: the one they opened, or, when its person no longer qualifies
- * and it closed, one the same approval fulfilled for someone who joined it.
- */
-export function reviewedOutcome({
-  request,
-  decided,
-}: Pick<ResolveOutcome, 'request' | 'decided'>): AccessRequestRecord {
-  if (request.status !== 'closed') return request
-  return decided.find((other) => other.request.status === 'fulfilled')?.request ?? request
 }
 
 export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
@@ -238,12 +231,10 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
     locked,
   }): Promise<ResolveOutcome> {
     const row = await loadStoredAccessRequest(executor, input.organizationId, input.requestId, true)
-    if (row.status !== 'pending')
-      return {
-        request: await presentAccessRequest(executor, row, true),
-        changed: false,
-        decided: [],
-      }
+    if (row.status !== 'pending') {
+      const request = await presentAccessRequest(executor, row, true)
+      return { request, reviewed: request, changed: false, decided: [] }
+    }
     const target = readAccessRequestTarget(row)
     const kind = accessRequestKindFor(target)
     kind.assertMayResolve?.(row, actor)
@@ -253,17 +244,24 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       outcomes: readonly { requestId: string; outcome: AccessRequestOutcome }[]
     ): Promise<ResolveOutcome> => {
       const decided: DecidedAccessRequest[] = []
-      let reviewed = row
+      let addressed = row
+      let fulfilled: StoredAccessRequest | undefined
       for (const { requestId, outcome } of outcomes) {
         const updated = await decideAccessRequest(executor, requestId, outcome, now)
-        if (requestId === row.id) reviewed = updated
+        if (requestId === row.id) addressed = updated
+        if (updated.status === 'fulfilled') fulfilled ??= updated
         decided.push({
           request: await presentAccessRequest(executor, updated),
           decision: outcome.decision,
         })
       }
+      const request = await presentAccessRequest(executor, addressed, true)
       return {
-        request: await presentAccessRequest(executor, reviewed, true),
+        request,
+        reviewed:
+          addressed.status === 'closed' && fulfilled
+            ? await presentAccessRequest(executor, fulfilled, true)
+            : request,
         changed: true,
         decided,
       }

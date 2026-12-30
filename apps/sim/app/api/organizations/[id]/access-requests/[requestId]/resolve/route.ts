@@ -1,5 +1,5 @@
 import { accessRequestOperations } from '@/lib/access-requests/application/operations'
-import { resolveAccessRequest, reviewedOutcome } from '@/lib/access-requests/application/review'
+import { resolveAccessRequest } from '@/lib/access-requests/application/review'
 import { resolveAccessRequestContract } from '@/lib/api/contracts/access-requests'
 import {
   defineInternalJsonRoute,
@@ -23,5 +23,5 @@ export const POST = defineInternalJsonRoute({
     decision: body,
   }),
   useCase: resolveAccessRequest,
-  present: (result) => ({ request: reviewedOutcome(result) }),
+  present: ({ reviewed }) => ({ request: reviewed }),
 })

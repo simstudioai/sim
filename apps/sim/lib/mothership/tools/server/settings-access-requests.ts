@@ -3,7 +3,6 @@ import { listOrganizationAccessRequests } from '@/lib/access-requests/applicatio
 import {
   previewAccessRequest,
   resolveAccessRequest,
-  reviewedOutcome,
 } from '@/lib/access-requests/application/review'
 import type { ResolveAccessRequestDecision } from '@/lib/access-requests/types'
 import {
@@ -46,11 +45,11 @@ async function resolve(
   requestId: string,
   decision: ResolveAccessRequestDecision
 ) {
-  const result = await resolveAccessRequest.execute({
+  const { reviewed, changed } = await resolveAccessRequest.execute({
     principal: context.principal,
     input: { organizationId: settingsOrganizationId(context), requestId, decision },
   })
-  return { request: reviewedOutcome(result), changed: result.changed }
+  return { request: reviewed, changed }
 }
 
 /** Admin role, fingerprint freshness, grants, audit and the requester's notice stay in the use cases. */

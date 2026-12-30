@@ -42,7 +42,6 @@ import {
 import {
   previewAccessRequest,
   resolveAccessRequest,
-  reviewedOutcome,
 } from '@/lib/access-requests/application/review'
 import { ACCESS_REQUEST_MAX_JOINED } from '@/lib/access-requests/constants'
 import {
@@ -760,18 +759,21 @@ describe('requests for a workspace', () => {
   it('closes a joined request whose person lost the workspace, and approves the rest', async () => {
     const gone = await ask(outsiderId, SCHEDULE)
     const kept = await ask(peerId, SCHEDULE)
+    const alsoKept = await ask(memberId, SCHEDULE)
     const lost = and(eq(permissions.userId, outsiderId), eq(permissions.entityId, workspaceId))
     const [permission] = await db.delete(permissions).where(lost).returning()
     try {
-      const { request, decided } = await approve(gone.id, 'workspace_grant')
-      expect(reviewedOutcome({ request, decided })).toMatchObject({
+      const { reviewed, decided } = await approve(gone.id, 'workspace_grant')
+      expect(reviewed).toMatchObject({
         id: kept.id,
         status: 'fulfilled',
+        requesters: [{ requestId: kept.id }, { requestId: alsoKept.id }],
       })
       expect(decided.map(({ request }) => [request.id, request.status]).sort()).toEqual(
         [
           [gone.id, 'closed'],
           [kept.id, 'fulfilled'],
+          [alsoKept.id, 'fulfilled'],
         ].sort()
       )
     } finally {
