@@ -444,6 +444,8 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
       )}
       <DropdownMenuContent
         align={align}
+        // A caller's id replaces the trigger id Radix names the menu by.
+        {...(id && { 'aria-labelledby': id })}
         onOpenAutoFocus={searchable ? (event) => event.preventDefault() : undefined}
         className={cn(
           matchTriggerWidth && 'w-[var(--radix-dropdown-menu-trigger-width)] max-w-none',
