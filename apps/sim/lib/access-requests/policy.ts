@@ -44,6 +44,10 @@ export async function loadMemberLimit(
   return { source: cap.source, credits: dollarsToCredits(cap.limit) }
 }
 
+/** Whether a grant item reaches its person in every workspace, and outside them. */
+const reachesEverywhere = (item: HeldAccessGrantItem) =>
+  item.audience === 'people' && item.workspaceIds === null
+
 /**
  * The config each audience a request can name already has, from the governing group and only the
  * grants that audience keeps: a workspace never counts anybody's own grants, and a person asking
@@ -58,9 +62,7 @@ function configsByRequestedFor(
     applyAccessGrants(group.config, items).config ?? group.config
   return {
     requester: withGrants(grantItems),
-    requester_everywhere: withGrants(
-      grantItems.filter((item) => item.audience === 'people' && item.workspaceIds === null)
-    ),
+    requester_everywhere: withGrants(grantItems.filter(reachesEverywhere)),
     workspace: withGrants(grantItems.filter((item) => item.audience === 'workspaces')),
   }
 }
@@ -69,7 +71,8 @@ function configsByRequestedFor(
  * The group governing the request's place, and what each audience has there. The group alone is
  * what a `policy` approval changes; grants add to it. `exempt` says the group does not govern the
  * requester, an organization owner or admin: they need nothing for themselves, while the workspace
- * they ask for still does.
+ * they ask for still does. `everywhereKeys` are the items the requester's own grants give in every
+ * workspace, which no one workspace's group can say.
  */
 export async function loadAccessRequestPolicy(
   executor: DbOrTx,
@@ -78,7 +81,14 @@ export async function loadAccessRequestPolicy(
   entitledAtAdmission?: boolean
 ) {
   if (!context.organizationId)
-    return { entitled: false, group: null, exempt: false, configs: null, limit: null }
+    return {
+      entitled: false,
+      group: null,
+      exempt: false,
+      configs: null,
+      everywhereKeys: [],
+      limit: null,
+    }
   const organizationId = context.organizationId
   const entitled =
     entitledAtAdmission !== false &&
@@ -90,11 +100,13 @@ export async function loadAccessRequestPolicy(
     isHosted ? loadMemberLimit(executor, organizationId, userId) : null,
   ])
   const group = governing?.group ?? governing?.lifted ?? null
+  const grantItems = governing?.grantItems ?? []
   return {
     entitled,
     group,
     exempt: governing?.exempt ?? false,
-    configs: configsByRequestedFor(group, governing?.grantItems ?? []),
+    configs: configsByRequestedFor(group, grantItems),
+    everywhereKeys: grantItems.filter(reachesEverywhere).map(({ targetKey }) => targetKey),
     limit,
   }
 }

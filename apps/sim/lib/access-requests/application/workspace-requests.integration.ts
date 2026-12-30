@@ -73,6 +73,7 @@ const workspaces = [workspaceId, otherWorkspaceId, lockedWorkspaceId]
 const SCHEDULE = { kind: 'integration', id: 'schedule' } as const
 const SLACK = { kind: 'integration', id: 'slack_v2' } as const
 const TABLES = { kind: 'feature', configKey: 'hideTablesTab' } as const
+type AskableTarget = typeof SCHEDULE | typeof SLACK | typeof TABLES | { kind: 'tool'; id: string }
 const REFUSED = /not allowed|isn.t allowed|not available/i
 
 const session = (userId: string) => createSessionPrincipal({ userId })
@@ -81,7 +82,7 @@ const at = (id: string) => ({ kind: 'workspace', workspaceId: id }) as const
 
 const ask = async (
   userId: string,
-  target: typeof SCHEDULE | typeof SLACK | typeof TABLES,
+  target: AskableTarget,
   options: { requestedFor?: AccessRequestedFor; reason?: string; in?: string } = {}
 ) =>
   (
@@ -740,6 +741,51 @@ describe('requests for a workspace', () => {
     await expect(useBlock(peerId, 'slack_v2')).rejects.toThrow(REFUSED)
     await expect(run('slack_v2')).rejects.toThrow(REFUSED)
     expect((await inbox()).requests).toMatchObject([{ id: shared.id }])
+  })
+
+  it('gives “just me” the item itself when the person already has only what it needs', async () => {
+    const tool = { kind: 'tool', id: 'slack_canvas' } as const
+    const useTool = () =>
+      assertPermissionsAllowed({
+        userId: memberId,
+        workspaceId: otherWorkspaceId,
+        blockType: 'slack_v2',
+        toolId: tool.id,
+        grants: true,
+      })
+    const strictGroupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: strictGroupId,
+      organizationId,
+      name: 'Strict',
+      createdBy: adminId,
+      isDefault: false,
+      config: { allowedIntegrations: ['agent'], deniedTools: [tool.id] },
+    })
+    await db.execute(sql`
+      INSERT INTO permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
+      VALUES (${generateId()}, ${strictGroupId}, ${otherWorkspaceId}, ${organizationId})
+    `)
+    try {
+      const request = await ask(memberId, tool, { requestedFor: 'requester_everywhere' })
+      await createAccessGrant.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          name: 'Slack only',
+          reason: 'Fixture',
+          audience: 'people',
+          appliesEverywhere: true,
+          members: [{ userId: memberId, endsAt: null }],
+          items: ['integration:slack_v2'],
+        },
+      })
+      await expect(useTool()).rejects.toThrow(REFUSED)
+      await approve(request.id, 'grant')
+      await expect(useTool()).resolves.toBeUndefined()
+    } finally {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, strictGroupId))
+    }
   })
 
   it('lets only editors ask for the workspace, and only members ask for everywhere', async () => {

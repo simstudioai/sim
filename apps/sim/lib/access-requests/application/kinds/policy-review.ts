@@ -45,6 +45,7 @@ import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import {
   type AccessRequestCatalog,
   type AccessRequestScope,
+  getAccessGrantTargetParents,
   getAccessRequestTargetKey,
   isWorkspaceMembershipTarget,
   type PolicyAccessRequestTarget,
@@ -53,6 +54,7 @@ import {
 import type { AccessRequestOutcomeChoice, AccessRequestPreview } from '@/lib/access-requests/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { accessItemKey } from '@/lib/permission-groups/access-items'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 
 /**
@@ -195,7 +197,11 @@ async function planGrantOutcome(
   catalog: AccessRequestCatalog,
   choice: AccessRequestOutcomeChoice,
   isMember: (request: StoredAccessRequest) => boolean,
-  hasAlready: (request: StoredAccessRequest, requestedFor: AccessRequestedFor) => Promise<boolean>
+  hasAlready: (
+    request: StoredAccessRequest,
+    requestedFor: AccessRequestedFor,
+    itemKeys: readonly string[]
+  ) => Promise<boolean>
 ): Promise<GrantOutcomePlan> {
   const toWorkspace = choice.outcome === 'workspace_grant'
   const appliesEverywhere = !toWorkspace && choice.appliesIn === 'everywhere'
@@ -221,12 +227,13 @@ async function planGrantOutcome(
       ...plan,
       problem: 'This request was not made in a workspace, so it can only apply everywhere.',
     }
+  const itemKeys = [target, ...getAccessGrantTargetParents(target, catalog)].map(accessItemKey)
   if (toWorkspace) {
-    if (await hasAlready(row, 'workspace')) return { ...plan, alreadyAvailable: true }
+    if (await hasAlready(row, 'workspace', itemKeys)) return { ...plan, alreadyAvailable: true }
   } else {
     const reach = appliesEverywhere && row.workspaceId ? 'requester_everywhere' : 'requester'
     for (const request of requests)
-      if (!(await hasAlready(request, reach))) plan.recipients.push(request)
+      if (!(await hasAlready(request, reach, itemKeys))) plan.recipients.push(request)
     if (requests.length > 0 && plan.recipients.length === 0)
       return { ...plan, alreadyAvailable: true }
     for (const request of plan.recipients)
@@ -389,12 +396,19 @@ export async function loadPolicyReview({
         }
       : {}),
   }
-  const hasAlready = async (request: StoredAccessRequest, reach: AccessRequestedFor) => {
+  const hasAlready = async (
+    request: StoredAccessRequest,
+    reach: AccessRequestedFor,
+    itemKeys: readonly string[]
+  ) => {
     if (reach === 'workspace' && requestedFor === 'workspace') return policy.state === 'allowed'
     const held =
       request.requesterId === lead.requesterId
         ? currentPolicy
         : await loadAccessRequestPolicy(executor, contextOf(request), request.requesterId, entitled)
+    /** What this workspace's group allows says nothing of the person's other workspaces. */
+    if (reach === 'requester_everywhere')
+      return held.exempt || itemKeys.every((key) => held.everywhereKeys.includes(key))
     const evaluated = await evaluateAccessRequestTarget(
       executor,
       contextOf(request),
@@ -405,11 +419,7 @@ export async function loadPolicyReview({
       reach,
       held
     )
-    /** This workspace's group allowing it says nothing of the person's other workspaces. */
-    return (
-      evaluated.state === 'allowed' &&
-      (reach !== 'requester_everywhere' || held.exempt || Boolean(evaluated.delta?.changes.length))
-    )
+    return evaluated.state === 'allowed'
   }
   const grantPlan =
     grantOutcome &&

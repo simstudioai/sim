@@ -12,15 +12,16 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 
-const { select, transaction, catalogReads } = vi.hoisted(() => ({
+const { select, selectDistinctOn, transaction, catalogReads } = vi.hoisted(() => ({
   select: vi.fn(),
+  selectDistinctOn: vi.fn(),
   transaction: vi.fn(),
   catalogReads: vi.fn(),
 }))
 vi.mock('@/lib/core/config/env-flags', async () => (await import('@sim/testing')).envFlagsMock)
 vi.mock('@sim/db', async () => ({
   ...(await import('@sim/db/schema')),
-  db: { select, transaction },
+  db: { select, selectDistinctOn, transaction },
   dbReplica: { select },
 }))
 vi.mock('@/lib/access-requests/catalog', async (original) => {
@@ -187,6 +188,7 @@ beforeAll(async () => {
     );
   `)
   select.mockImplementation((fields) => database.select(fields))
+  selectDistinctOn.mockImplementation((on, fields) => database.selectDistinctOn(on, fields))
   transaction.mockImplementation((callback) => database.transaction(callback))
 
   // Every transition records its organization webhook event through the provisioned

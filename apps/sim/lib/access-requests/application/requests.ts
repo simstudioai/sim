@@ -7,7 +7,7 @@ import {
 } from '@sim/db/schema'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, count, eq, inArray, isNull, ne, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, or, type SQL } from 'drizzle-orm'
 import {
   type AccessRequestContext,
   isFiledMembership,
@@ -139,18 +139,21 @@ async function isEverywhereRequestCurrent(
   return pending.groupId === (group?.permissionGroupId ?? null)
 }
 
-/** Everyone else's open requests for these items in the workspace, oldest first. */
+/**
+ * The oldest open request someone else has for the workspace, for each of `targetKeys`. A request
+ * for one of `workspaceOnlyKeys` is for the workspace however it was stored.
+ */
 async function loadOpenWorkspaceEntries(
   executor: DbOrTx,
   organizationId: string,
   workspaceId: string,
   subjectUserId: string,
-  targetKeys: readonly string[]
+  targetKeys: readonly string[],
+  workspaceOnlyKeys: readonly string[]
 ) {
   return executor
-    .select({
+    .selectDistinctOn([permissionAccessRequest.targetKey], {
       targetKey: permissionAccessRequest.targetKey,
-      requestedFor: permissionAccessRequest.requestedFor,
       createdAt: permissionAccessRequest.createdAt,
       name: user.name,
       email: user.email,
@@ -167,10 +170,18 @@ async function loadOpenWorkspaceEntries(
           accessRequestScopeKey({ kind: 'workspace', workspaceId }),
         ]),
         eq(permissionAccessRequest.status, 'pending'),
-        inArray(permissionAccessRequest.targetKey, [...targetKeys])
+        inArray(permissionAccessRequest.targetKey, [...targetKeys]),
+        or(
+          eq(permissionAccessRequest.requestedFor, 'workspace'),
+          inArray(permissionAccessRequest.targetKey, [...workspaceOnlyKeys])
+        )
       )
     )
-    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
+    .orderBy(
+      asc(permissionAccessRequest.targetKey),
+      asc(permissionAccessRequest.createdAt),
+      asc(permissionAccessRequest.id)
+    )
 }
 
 async function hasCurrentMemberLimitMembership(
@@ -227,7 +238,14 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       ),
       /** Only a budget is asked about: it reads no group policy, so none is loaded. */
       input.targetKind === 'workspace_usage_limit'
-        ? { entitled: false, group: null, exempt: false, configs: null, limit: null }
+        ? {
+            entitled: false,
+            group: null,
+            exempt: false,
+            configs: null,
+            everywhereKeys: [],
+            limit: null,
+          }
         : loadAccessRequestPolicy(executor, context, subjectUserId),
       executor
         .select({
@@ -385,14 +403,13 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         organizationId,
         context.workspaceId,
         subjectUserId,
-        [...joinable.keys()]
+        [...joinable.keys()],
+        [...joinable].flatMap(([key, { target }]) =>
+          isWorkspaceOnlyTarget(target, catalog) ? [key] : []
+        )
       )) {
         const entry = joinable.get(row.targetKey)
-        if (
-          entry &&
-          !entry.choice.openEntry &&
-          (row.requestedFor === 'workspace' || isWorkspaceOnlyTarget(entry.target, catalog))
-        )
+        if (entry)
           entry.choice.openEntry = {
             requestedBy: row.name || row.email,
             createdAt: row.createdAt.toISOString(),
