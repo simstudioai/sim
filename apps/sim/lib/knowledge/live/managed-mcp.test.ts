@@ -222,6 +222,28 @@ describe('managed search MCP tool list', () => {
     }
   })
 
+  it('refuses a call whose grant was revoked while it waited for a Lucid slot', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      const { listing, callTool, client } = open(false)
+      listing.resolve([searchTool('string')])
+      const opened = await client
+      const admitted = Array.from({ length: 11 }, () =>
+        opened.call('search', { query: 'topology' })
+      )
+      const waiting = opened.call('search', { query: 'topology' })
+      waiting.catch(() => {})
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.all(admitted)
+      mockLoadRuntime.mockImplementation(async () => runtime(1))
+      await vi.advanceTimersByTimeAsync(1000)
+      await expect(waiting).rejects.toMatchObject({ status: 'reconnect' })
+      expect(callTool).toHaveBeenCalledTimes(11)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('opens only after the list for every other provider, and disconnects when it fails', async () => {
     const { listing, disconnect, client } = open(false)
     let opened = false
@@ -244,6 +266,11 @@ describe('managed search MCP tool list', () => {
     listing.resolve([searchTool('string')])
     const opened = await client
     mockLoadRuntime.mockClear()
+    // A real check is a database read, which outlasts the paced calls' admission.
+    mockLoadRuntime.mockImplementation(async () => {
+      await new Promise((resolve) => setImmediate(resolve))
+      return runtime()
+    })
     await Promise.all([1, 2, 3].map(() => opened.call('search', { query: 'topology' })))
     expect(callTool).toHaveBeenCalledTimes(3)
     expect(mockLoadRuntime).toHaveBeenCalledTimes(1 + 3)

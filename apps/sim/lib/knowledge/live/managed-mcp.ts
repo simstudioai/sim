@@ -150,8 +150,9 @@ export async function createManagedSearchMcpClient(
    */
   const checkBeforeSend = () => checking ?? check()
   const send = async (name: string, args: Record<string, unknown>) => {
-    await checkBeforeSend()
+    // The grant is checked after any wait for a slot, so a revocation meanwhile is still caught.
     await pace?.(requestSignal)
+    await checkBeforeSend()
     return session.callTool({ name, arguments: args }, { signal: requestSignal, timeoutMs: 10_000 })
   }
   const budget = 12 * Math.min(4, Math.max(1, searches))
