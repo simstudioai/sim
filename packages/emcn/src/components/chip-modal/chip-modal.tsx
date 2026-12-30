@@ -1027,7 +1027,7 @@ function ChipModalPasswordControl({
             variant='quiet'
             size='icon-sm'
             disabled={disabled}
-            disabledReason='Field is read-only'
+            disabledReason='Field is unavailable'
             // Keep focus on the input: letting the button take it would fire the
             // blur re-mask first, so the click would toggle back from `false`
             // and "Hide" would leave a focused password on screen.
