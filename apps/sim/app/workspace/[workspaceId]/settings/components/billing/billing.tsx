@@ -83,6 +83,8 @@ import {
 
 const logger = createLogger('Billing')
 
+const OPENING_STRIPE_REASON = 'Opening Stripe'
+
 type InvoiceStatusBadge = {
   variant: 'green' | 'amber' | 'red' | 'gray'
   label: string
@@ -625,7 +627,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 disabled={endProTrial.isPending}
                 onClick={() => setConfirmingPaidPlan(true)}
               >
-                Start paid plan
+                {endProTrial.isPending ? 'Starting paid plan…' : 'Start paid plan'}
               </Chip>
             </SettingsRow>
           )}
@@ -652,6 +654,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                     variant='border-shadow'
                     disabled={openBillingPortal.isPending}
                     onClick={handleOpenBillingPortal}
+                    disabledReason={OPENING_STRIPE_REASON}
                   >
                     Manage in Stripe
                   </Chip>
@@ -710,6 +713,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 onClick={handleOpenBillingPortal}
                 disabled={openBillingPortal.isPending}
                 aria-label='View all invoices'
+                disabledReason={OPENING_STRIPE_REASON}
               >
                 View all
               </Chip>

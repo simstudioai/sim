@@ -26,6 +26,8 @@ import { useKnowledgeUpload } from '@/app/workspace/[workspaceId]/knowledge/hook
 
 const logger = createLogger('AddDocumentsModal')
 
+const UPLOADING_REASON = 'Wait for uploads to finish'
+
 interface AddDocumentsModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -195,6 +197,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
                               size='icon-sm'
                               onClick={() => handleRetryFile(index)}
                               disabled={isUploading}
+                              disabledReason={UPLOADING_REASON}
                             >
                               <RefreshCw className='size-3.5' />
                             </Button>
@@ -206,6 +209,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
                             size='icon-sm'
                             onClick={() => removeFile(index)}
                             disabled={isUploading}
+                            disabledReason={UPLOADING_REASON}
                           >
                             <X className='size-3.5' />
                           </Button>

@@ -344,6 +344,7 @@ export function BrowserAppLaunchNoticeBar({ notice, onRespond }: BrowserAppLaunc
         <>
           <Chip
             disabled={!armed}
+            disabledReason='Available in a moment'
             onClick={() =>
               onRespond(notice.requestId, { allowed: true, kind: 'app-launch-notice' })
             }

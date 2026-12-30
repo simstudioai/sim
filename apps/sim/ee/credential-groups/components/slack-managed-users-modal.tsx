@@ -406,7 +406,11 @@ export function SlackManagedUsersModal({
                     : 'Verify member permissions. Members must reconnect if the app or permissions change'}
                 </p>
                 {selectedApp && (
-                  <Chip onClick={() => setAppSetupOpen(true)} disabled={pending}>
+                  <Chip
+                    onClick={() => setAppSetupOpen(true)}
+                    disabled={pending}
+                    disabledReason='Waiting for Slack'
+                  >
                     Manage Sim Search app
                   </Chip>
                 )}

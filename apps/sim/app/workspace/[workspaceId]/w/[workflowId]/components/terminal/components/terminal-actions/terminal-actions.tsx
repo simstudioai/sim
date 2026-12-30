@@ -18,6 +18,8 @@ interface TerminalActionsProps {
   showOutputOptions: boolean
 }
 
+const NO_LOGS_REASON = 'No logs yet'
+
 /**
  * The terminal's one Clear button and one `⋯` menu, shown in whichever header is open: the log
  * list's, or the output panel's while a block is selected. Clicks stay inside, so they never
@@ -70,6 +72,7 @@ export const TerminalActions = memo(function TerminalActions({
             label: sortDirection === 'desc' ? 'Oldest first' : 'Newest first',
             icon: sortDirection === 'desc' ? ArrowUp : ArrowDown,
             disabled: !hasEntries,
+            disabledReason: NO_LOGS_REASON,
             onSelect: onToggleSort,
           },
           {
@@ -77,6 +80,7 @@ export const TerminalActions = memo(function TerminalActions({
             label: 'Export CSV',
             icon: Download,
             disabled: !hasEntries,
+            disabledReason: NO_LOGS_REASON,
             onSelect: onExport,
           },
           showOutputOptions && {

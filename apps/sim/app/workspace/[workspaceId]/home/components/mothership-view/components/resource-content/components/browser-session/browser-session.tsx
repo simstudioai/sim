@@ -1161,6 +1161,7 @@ export function BrowserSession({
             size='icon'
             aria-label='Back'
             disabled={!pageState?.canGoBack}
+            disabledReason='Nothing to go back to'
             onClick={() => sendBrowserPanelAction('back', {}, scopeId)}
           >
             <ArrowLeft className='size-4' />
@@ -1171,6 +1172,7 @@ export function BrowserSession({
             size='icon'
             aria-label='Forward'
             disabled={!pageState?.canGoForward}
+            disabledReason='Nothing to go forward to'
             onClick={() => sendBrowserPanelAction('forward', {}, scopeId)}
           >
             <ArrowRight className='size-4' />
@@ -1434,6 +1436,7 @@ export function BrowserSession({
                   size='icon'
                   aria-label='Ask about this page'
                   disabled={!hasPage}
+                  disabledReason='Open a page first'
                   className='@max-sm/browser-toolbar:hidden'
                   onClick={askAboutPage}
                 >
@@ -1441,7 +1444,13 @@ export function BrowserSession({
                 </Button>
               </Tooltip.Trigger>
               <Tooltip.Content>
-                <Tooltip.Shortcut keys={formatShortcut('E')}>Ask about this page</Tooltip.Shortcut>
+                {hasPage ? (
+                  <Tooltip.Shortcut keys={formatShortcut('E')}>
+                    Ask about this page
+                  </Tooltip.Shortcut>
+                ) : (
+                  'Open a page first'
+                )}
               </Tooltip.Content>
             </Tooltip.Root>
           )}

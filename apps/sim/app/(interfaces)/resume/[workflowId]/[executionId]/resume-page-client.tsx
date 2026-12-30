@@ -699,6 +699,17 @@ export default function ResumeExecutionPage({
     selectedStatus === 'queued' ||
     (isHumanMode && hasInputFormat && (!isFormComplete || Object.keys(formErrors).length > 0))
 
+  const resumeDisabledReason =
+    loadingAction || selectedStatus === 'resuming'
+      ? 'Resume in progress'
+      : selectedStatus === 'resumed'
+        ? 'Already resumed'
+        : selectedStatus === 'failed'
+          ? 'Resume failed'
+          : selectedStatus === 'queued'
+            ? 'Already queued'
+            : 'Fill in required fields'
+
   const getBlockName = (pause: PausePointWithQueue) => pause.blockName || 'Human'
 
   if (loadingExecution) {
@@ -760,7 +771,7 @@ export default function ResumeExecutionPage({
               refreshingExecution ? <Spinner /> : <RefreshCw className={chipContentIconClass} />
             }
           >
-            Refresh
+            {refreshingExecution ? 'Refreshing…' : 'Refresh'}
           </Chip>
         </div>
 
@@ -943,6 +954,7 @@ export default function ResumeExecutionPage({
                       className='self-end'
                       onClick={handleResume}
                       disabled={resumeDisabled}
+                      disabledReason={resumeDisabledReason}
                     >
                       {loadingAction ? 'Resuming…' : 'Resume execution'}
                     </Chip>

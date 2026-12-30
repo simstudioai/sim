@@ -454,7 +454,11 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
       srTitle={title}
       dismissDisabled={busy || holdsOneTimeCodes}
     >
-      <ChipModalHeader onClose={onClose} closeDisabled={holdsOneTimeCodes}>
+      <ChipModalHeader
+        onClose={onClose}
+        closeDisabled={holdsOneTimeCodes}
+        closeDisabledReason='Finish this step first'
+      >
         {title}
       </ChipModalHeader>
       {replacement ? (

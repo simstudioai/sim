@@ -44,6 +44,8 @@ const PHASE_LABELS = {
   publish: 'Finishing up',
 } as const
 
+const BUSY_REASON = 'Wait for the current change to finish'
+
 interface DirectorySyncModalProps {
   organizationId: string
   onClose: () => void
@@ -264,6 +266,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
               {sync.source !== 'scim' && (
                 <Chip
                   disabled={syncing}
+                  disabledReason={actions.pending ? BUSY_REASON : 'Sync is running'}
                   onClick={() => {
                     actions.reset()
                     setMode(sync.source)
@@ -274,6 +277,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
               )}
               <Chip
                 disabled={actions.pending}
+                disabledReason={BUSY_REASON}
                 onClick={() => {
                   actions.reset()
                   setMode('disconnect')

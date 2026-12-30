@@ -3,6 +3,8 @@
 import { PositionedMenu } from '@sim/emcn'
 import { FolderPlus, Plus } from '@sim/emcn/icons'
 
+const BUSY_REASON = 'Wait for the current change to finish'
+
 interface EmptyAreaContextMenuProps {
   /**
    * Whether the context menu is open
@@ -63,12 +65,14 @@ export function EmptyAreaContextMenu({
           label: 'New workflow',
           icon: Plus,
           disabled: disableCreateWorkflow,
+          disabledReason: BUSY_REASON,
           onSelect: onCreateWorkflow,
         },
         {
           label: 'New folder',
           icon: FolderPlus,
           disabled: disableCreateFolder,
+          disabledReason: BUSY_REASON,
           onSelect: onCreateFolder,
         },
       ]}

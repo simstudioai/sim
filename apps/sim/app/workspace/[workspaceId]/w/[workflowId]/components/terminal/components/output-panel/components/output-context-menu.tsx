@@ -42,6 +42,7 @@ export const OutputContextMenu = memo(function OutputContextMenu({
           label: 'Copy selection',
           icon: Duplicate,
           disabled: !hasSelection,
+          disabledReason: 'Select output to copy',
           onSelect: onCopySelection,
         },
         { id: 'copy-all', label: 'Copy all', icon: Duplicate, onSelect: onCopyAll },

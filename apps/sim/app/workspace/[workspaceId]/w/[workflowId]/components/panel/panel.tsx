@@ -321,6 +321,11 @@ export const Panel = memo(function Panel() {
   const isSearchingEditor = isSearchOpen && activeTab === 'editor'
 
   const currentWorkflow = activeWorkflowId ? workflows[activeWorkflowId] : null
+  const exportBlockedReason = isExporting
+    ? 'Exporting workflow'
+    : currentWorkflow
+      ? undefined
+      : 'Workflow is loading'
   const workflowLocked = isWorkflowEffectivelyLocked(currentWorkflow, folders)
   /** Role-gated: offline editors keep the commands, disabled with `editPausedReason`. */
   const canEditWorkflow = userPermissions.hasEditRole && !workflowLocked
@@ -781,12 +786,14 @@ export const Panel = memo(function Panel() {
                         icon: Download,
                         onSelect: handleExportJson,
                         disabled: isExporting || !currentWorkflow,
+                        disabledReason: exportBlockedReason,
                       },
                       {
                         label: 'Download as code',
                         icon: Download,
                         onSelect: handleDownloadSource,
                         disabled: isExporting || !currentWorkflow,
+                        disabledReason: exportBlockedReason,
                       },
                     ]}
                   />

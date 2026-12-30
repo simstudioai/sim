@@ -71,6 +71,9 @@ const CHIP_MODAL_TITLE_CLASS = 'text-lg leading-7 font-medium tracking-title'
 /** The footer's primary and confirm action: at least 96px wide, its label centred. */
 const MODAL_PRIMARY_CLASS = 'min-w-24 justify-center'
 
+/** Why the modal's exits are paused: an action is in flight. */
+const IN_FLIGHT_REASON = 'Wait for the current change to finish'
+
 const CHIP_MODAL_DEFAULT_ACTION_SELECTOR =
   '[data-chip-modal-default-action]:not([disabled]):not([aria-disabled="true"])'
 const CHIP_MODAL_SUBMIT_ACTION_SELECTOR =
@@ -356,6 +359,11 @@ interface ChipModalHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
    */
   closeDisabled?: boolean
   /**
+   * Why `closeDisabled` holds the dialog open, when it is not an action in flight.
+   * @default 'Wait for the current change to finish'
+   */
+  closeDisabledReason?: string
+  /**
    * The dialog's message, a {@link ChipModalDescription}, stacked 6px under the title. A dialog
    * with no body after it passes `className='pb-6'` so the footer keeps its 24px.
    */
@@ -380,6 +388,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
       icon: Icon = null,
       onClose,
       closeDisabled,
+      closeDisabledReason = IN_FLIGHT_REASON,
       description,
       wrapTitle = false,
       ...props
@@ -422,6 +431,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
             size='icon'
             onClick={onClose}
             disabled={closeDisabled || dismissDisabled}
+            disabledReason={closeDisabled ? closeDisabledReason : IN_FLIGHT_REASON}
             className='-my-1 -mr-1.5'
           >
             <X className='size-4' />
@@ -1017,6 +1027,7 @@ function ChipModalPasswordControl({
             variant='quiet'
             size='icon-sm'
             disabled={disabled}
+            disabledReason='Field is read-only'
             // Keep focus on the input: letting the button take it would fire the
             // blur re-mask first, so the click would toggle back from `false`
             // and "Hide" would leave a focused password on screen.
@@ -1187,8 +1198,7 @@ interface ChipModalFooterActionBase {
   disabled?: boolean
   /**
    * Explains why the action is unavailable — shown in a tooltip on hover/focus
-   * while `disabled` is true. Ignored when the action is enabled. Honored on
-   * `primaryAction` only.
+   * while `disabled` is true. Ignored when the action is enabled.
    */
   disabledReason?: string
   /**
@@ -1422,6 +1432,7 @@ function renderFooterSlotAction(action: ChipModalFooterSlotAction): React.ReactN
       leftAdornment={action.leftAdornment}
       onClick={action.type === 'submit' ? undefined : action.onClick}
       disabled={action.disabled}
+      disabledReason={action.disabledReason}
     >
       {action.label}
     </Chip>
@@ -1493,6 +1504,7 @@ function ChipModalFooter({
           size='md'
           onClick={onCancel}
           disabled={cancelDisabled || dismissDisabled}
+          disabledReason={IN_FLIGHT_REASON}
           data-chip-modal-dismiss-action=''
           data-chip-modal-default-action={defaultAction === 'dismiss' ? '' : undefined}
         >
@@ -1718,6 +1730,7 @@ function ChipConfirmModalFooter({
         size='md'
         onClick={dismiss}
         disabled={pending}
+        disabledReason={IN_FLIGHT_REASON}
         data-chip-modal-dismiss-action=''
         data-chip-modal-default-action={defaultAction === 'dismiss' ? '' : undefined}
       >

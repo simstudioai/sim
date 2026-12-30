@@ -518,6 +518,7 @@ export function CustomBlockDetail({
                   onClick={iconUpload.handleRemove}
                   aria-label='Remove icon'
                   disabled={iconUpload.isUploading}
+                  disabledReason='Uploading icon'
                 >
                   <X className='size-3.5' />
                 </Button>

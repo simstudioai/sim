@@ -45,6 +45,8 @@ import { useBubbleMenuFloating } from '@/app/workspace/[workspaceId]/files/compo
 import { useEditorToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/use-editor-toolbar'
 import { selectionTouchesTable } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/table'
 
+const FORMAT_UNAVAILABLE_REASON = 'Not available for this selection'
+
 /**
  * Whether the formatting toolbar may show for the given range: the editor is editable, the range
  * isn't inside a code block, and it covers some non-whitespace text. Single source of truth shared by
@@ -394,6 +396,7 @@ export function EditorBubbleMenu({
                   label: 'Text',
                   active: active.text,
                   disabled: !active.canText,
+                  disabledReason: 'Not available in tables',
                   onSelect: () => {
                     if (!selectionTouchesTable(editor.state)) {
                       editor.chain().focus().clearNodes().run()
@@ -406,6 +409,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('1', { alt: true }),
                   active: active.heading1,
                   disabled: !active.canHeading1,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleHeading({ level: 1 }).run(),
                 },
                 {
@@ -414,6 +418,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('2', { alt: true }),
                   active: active.heading2,
                   disabled: !active.canHeading2,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
                 },
                 {
@@ -422,6 +427,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('3', { alt: true }),
                   active: active.heading3,
                   disabled: !active.canHeading3,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
                 },
                 {
@@ -430,6 +436,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('8', { shift: true }),
                   active: active.bulletList,
                   disabled: !active.canBulletList,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleBulletList().run(),
                 },
                 {
@@ -438,6 +445,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('7', { shift: true }),
                   active: active.orderedList,
                   disabled: !active.canOrderedList,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleOrderedList().run(),
                 },
                 {
@@ -446,6 +454,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('9', { shift: true }),
                   active: active.taskList,
                   disabled: !active.canTaskList,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleTaskList().run(),
                 },
                 {
@@ -454,6 +463,7 @@ export function EditorBubbleMenu({
                   shortcut: formatShortcut('B', { shift: true }),
                   active: active.blockquote,
                   disabled: !active.canBlockquote,
+                  disabledReason: FORMAT_UNAVAILABLE_REASON,
                   onSelect: () => editor.chain().focus().toggleBlockquote().run(),
                 },
               ]}

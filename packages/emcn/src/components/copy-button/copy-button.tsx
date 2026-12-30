@@ -21,6 +21,8 @@ interface CopyButtonProps {
    */
   size?: 'sm' | 'md'
   disabled?: boolean
+  /** Why it is disabled, shown as its tooltip. @default 'Nothing to copy' */
+  disabledReason?: string
   /** Layout only. */
   className?: string
 }
@@ -39,6 +41,7 @@ export function CopyButton({
   variant = 'quiet',
   size = 'sm',
   disabled,
+  disabledReason = 'Nothing to copy',
   className,
 }: CopyButtonProps) {
   const { copied, copy } = useCopyToClipboard()
@@ -52,6 +55,7 @@ export function CopyButton({
       size={size === 'md' ? 'icon' : 'icon-sm'}
       aria-label={text}
       disabled={disabled}
+      disabledReason={disabledReason}
       className={className}
       onClick={(event: MouseEvent) => {
         event.stopPropagation()

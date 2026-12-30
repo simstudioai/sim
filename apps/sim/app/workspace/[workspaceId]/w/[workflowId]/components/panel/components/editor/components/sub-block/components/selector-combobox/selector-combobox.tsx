@@ -8,6 +8,7 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { SubBlockInputController } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/sub-block-input-controller'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useReadOnlyReason } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import type { SubBlockConfig } from '@/blocks/types'
@@ -53,6 +54,7 @@ export function SelectorCombobox({
   multiSelect = false,
 }: SelectorComboboxProps) {
   const activeSearchTarget = useActiveSearchTarget()
+  const readOnlyReason = useReadOnlyReason()
   const manifest = getSelectorManifestEntry(selectorKey)
   const [storeValueRaw, setStoreValue] = useSubBlockValue<string | string[] | null | undefined>(
     blockId,
@@ -268,6 +270,7 @@ export function SelectorCombobox({
                   variant='ghost'
                   className='h-auto shrink-0 p-0'
                   disabled={disabled || readOnly}
+                  disabledReason={readOnlyReason}
                   aria-label={`Remove ${optionMap.get(id)?.label ?? id}`}
                   onClick={() => handleMultiChange(selectedValues.filter((v) => v !== id))}
                 >

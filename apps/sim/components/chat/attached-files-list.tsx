@@ -74,6 +74,7 @@ function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButto
       variant='quiet'
       size='icon-sm'
       disabled={disabled}
+      disabledReason='Uploading'
       onClick={(e) => {
         e.stopPropagation()
         onRemove()

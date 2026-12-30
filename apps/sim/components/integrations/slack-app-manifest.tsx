@@ -10,11 +10,13 @@ interface SlackAppManifestProps {
   disabled?: boolean
 }
 
+const MANIFEST_NOT_READY_REASON = "Manifest isn't ready"
+
 /** Opens new app creation or provides the manifest for updating an existing app. */
 export function SlackAppManifest({ manifest, createAppUrl, disabled }: SlackAppManifestProps) {
   if (createAppUrl) {
     return disabled || !manifest ? (
-      <Chip variant='primary' disabled>
+      <Chip variant='primary' disabled disabledReason={MANIFEST_NOT_READY_REASON}>
         Create Slack app
       </Chip>
     ) : (
@@ -50,6 +52,7 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
           variant='primary'
           leftIcon={showCopied ? Check : Duplicate}
           disabled={disabled || !manifest}
+          disabledReason={MANIFEST_NOT_READY_REASON}
           onClick={() => void copyManifest()}
         >
           Copy manifest

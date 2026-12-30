@@ -31,7 +31,15 @@ export function saveDiscardActions({
 }: SaveDiscardActionsConfig): SettingsAction[] {
   return [
     ...(dirty
-      ? [{ id: 'discard' as const, label: 'Discard', onSelect: onDiscard, disabled: saving }]
+      ? [
+          {
+            id: 'discard' as const,
+            label: 'Discard',
+            onSelect: onDiscard,
+            disabled: saving,
+            disabledReason: 'Wait for the current change to finish',
+          },
+        ]
       : []),
     {
       id: 'save',

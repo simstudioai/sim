@@ -48,5 +48,6 @@ export function getLogsRefreshAction({
     icon: isRefreshing ? SpinningRefreshIcon : NewLogsIndicator,
     onSelect: onRefresh,
     disabled: isRefreshing,
+    disabledReason: 'Refreshing logs',
   }
 }

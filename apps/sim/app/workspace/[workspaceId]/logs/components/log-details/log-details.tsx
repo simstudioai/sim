@@ -554,6 +554,7 @@ export const LogDetails = memo(function LogDetails({
                     size='icon-sm'
                     onClick={onRetryExecution}
                     disabled={isRetryPending}
+                    disabledReason='Starting run'
                     aria-label='Run again'
                   >
                     <Redo className='size-3.5' />
@@ -564,6 +565,7 @@ export const LogDetails = memo(function LogDetails({
                   size='icon-sm'
                   onClick={() => hasPrev && onNavigatePrev?.()}
                   disabled={!hasPrev}
+                  disabledReason='Already first'
                   aria-label='Previous log'
                 >
                   <ChevronUp className='size-3.5' />
@@ -573,6 +575,7 @@ export const LogDetails = memo(function LogDetails({
                   size='icon-sm'
                   onClick={() => hasNext && onNavigateNext?.()}
                   disabled={!hasNext}
+                  disabledReason='Already last'
                   aria-label='Next log'
                 >
                   <ChevronDown className='size-3.5' />

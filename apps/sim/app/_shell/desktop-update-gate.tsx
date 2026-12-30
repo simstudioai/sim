@@ -34,6 +34,7 @@ function manualDownloadUrl(): string {
 interface GateAction {
   label: string
   disabled?: boolean
+  disabledReason?: string
   onClick: () => void
 }
 
@@ -51,12 +52,18 @@ function gateActionFor(state: DesktopUpdateState): GateAction | null {
   }
   switch (state.status) {
     case 'checking':
-      return { label: 'Checking for updates…', disabled: true, onClick: () => {} }
+      return {
+        label: 'Checking for updates…',
+        disabled: true,
+        disabledReason: 'Wait for the check to finish',
+        onClick: () => {},
+      }
     case 'downloading':
       return {
         label:
           state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update…',
         disabled: true,
+        disabledReason: 'Wait for the download to finish',
         onClick: () => {},
       }
     case 'ready':
@@ -110,7 +117,12 @@ export function DesktopUpdateGate() {
         </p>
       </div>
       {action ? (
-        <Chip variant='primary' disabled={action.disabled} onClick={action.onClick}>
+        <Chip
+          variant='primary'
+          disabled={action.disabled}
+          disabledReason={action.disabledReason}
+          onClick={action.onClick}
+        >
           {action.label}
         </Chip>
       ) : (

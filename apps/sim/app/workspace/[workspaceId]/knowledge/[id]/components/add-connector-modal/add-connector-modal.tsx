@@ -772,6 +772,7 @@ export function AddConnectorModal({
                   leftIcon={ArrowLeft}
                   aria-label='Choose another source'
                   disabled={isCreating}
+                  disabledReason='Adding source'
                   onClick={() => {
                     if (setupDraftKey) useConnectorSetupStore.getState().clearDraft(setupDraftKey)
                     setStep('select-type')

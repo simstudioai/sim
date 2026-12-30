@@ -125,6 +125,7 @@ export function OrganizationAccountProviderCatalog({
                         icon: Plus,
                         primary: true,
                         disabled: pending,
+                        disabledReason: 'Wait for the current change to finish',
                         onSelect: () => onAdd(choice),
                       },
                     ]}

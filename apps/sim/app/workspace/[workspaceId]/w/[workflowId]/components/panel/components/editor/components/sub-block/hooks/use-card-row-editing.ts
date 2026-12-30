@@ -7,6 +7,15 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
  */
 export const ReadOnlyReasonContext = createContext<string | undefined>(undefined)
 
+/**
+ * Why a control inside a read-only sub-block is disabled: the sub-block's own reason, else the
+ * connection pause, else a lock.
+ */
+export function useReadOnlyReason(): string {
+  const { editPausedReason } = useUserPermissionsContext()
+  return useContext(ReadOnlyReasonContext) ?? editPausedReason ?? 'Block is locked'
+}
+
 /** Whether a card list's row controls show, and why they are disabled. */
 export interface CardRowEditing {
   hidden: boolean
@@ -18,12 +27,10 @@ export interface CardRowEditing {
  * edit; otherwise shown, and disabled with the sub-block's read-only reason.
  */
 export function useCardRowEditing(isPreview: boolean, isReadOnly: boolean): CardRowEditing {
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
-  const readOnlyReason = useContext(ReadOnlyReasonContext)
+  const { hasEditRole } = useUserPermissionsContext()
+  const readOnlyReason = useReadOnlyReason()
   return {
     hidden: isPreview || !hasEditRole,
-    blockedReason: isReadOnly
-      ? (readOnlyReason ?? editPausedReason ?? 'Block is locked')
-      : undefined,
+    blockedReason: isReadOnly ? readOnlyReason : undefined,
   }
 }

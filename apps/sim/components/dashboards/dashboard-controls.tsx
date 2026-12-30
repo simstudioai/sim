@@ -82,6 +82,7 @@ export function DashboardControls({
       <Chip
         leftIcon={RefreshCw}
         disabled={isFetching}
+        disabledReason='Refreshing dashboard'
         aria-label={isFetching ? 'Refreshing dashboard' : 'Refresh dashboard'}
         onClick={onRefresh}
       />

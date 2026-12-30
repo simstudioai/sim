@@ -83,7 +83,12 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
           </div>
         )
       })}
-      <Chip leftIcon={Plus} onClick={addRow} disabled={patterns.length >= MAX_PATTERNS}>
+      <Chip
+        leftIcon={Plus}
+        onClick={addRow}
+        disabled={patterns.length >= MAX_PATTERNS}
+        disabledReason='Pattern limit reached'
+      >
         Add pattern
       </Chip>
     </div>
