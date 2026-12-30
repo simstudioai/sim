@@ -331,8 +331,8 @@ export function ItemHolders({
               </div>
             )}
             {data.groups.length > 0 && (
-              <p className='text-small mt-3 text-[var(--text-muted)]'>
-                Groups don't restrict organization owners and admins.
+              <p className='mt-3 text-caption text-[var(--text-muted)]'>
+                Groups don't restrict organization owners and admins
               </p>
             )}
           </SettingsSection>

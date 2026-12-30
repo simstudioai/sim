@@ -55,6 +55,12 @@ vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => {
     getUserPermissionConfigForOrganization: async (
       ...args: Parameters<typeof actual.getUserPermissionConfigForOrganization>
     ) => permissionGroup.config ?? actual.getUserPermissionConfigForOrganization(...args),
+    getUserPermissionAccessForOrganization: async (
+      ...args: Parameters<typeof actual.getUserPermissionAccessForOrganization>
+    ) => {
+      const access = await actual.getUserPermissionAccessForOrganization(...args)
+      return permissionGroup.config ? { ...access, config: permissionGroup.config } : access
+    },
   }
 })
 
