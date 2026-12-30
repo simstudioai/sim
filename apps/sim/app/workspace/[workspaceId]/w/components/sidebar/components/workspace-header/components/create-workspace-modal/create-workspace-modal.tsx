@@ -9,7 +9,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 
 const TITLE = 'Create workspace'
 
@@ -47,7 +47,7 @@ export function CreateWorkspaceModal({
     try {
       await onConfirm(trimmed)
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't create workspace"))
+      setError(getUserFacingErrorMessage(err, "Couldn't create workspace"))
     }
   }
 

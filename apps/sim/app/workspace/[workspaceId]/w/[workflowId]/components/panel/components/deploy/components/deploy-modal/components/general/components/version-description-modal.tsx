@@ -14,6 +14,7 @@ import {
 import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUpdateDeploymentVersion } from '@/hooks/queries/deployments'
 
@@ -126,7 +127,10 @@ export function VersionDescriptionModal({
               disableTagging
             />
           </ChipModalField>
-          <ChipModalError>{updateMutation.error?.message}</ChipModalError>
+          <ChipModalError>
+            {updateMutation.error &&
+              getUserFacingErrorMessage(updateMutation.error, "Couldn't save description")}
+          </ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={handleCloseAttempt}

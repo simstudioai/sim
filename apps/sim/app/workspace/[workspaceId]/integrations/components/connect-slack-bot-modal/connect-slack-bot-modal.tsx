@@ -13,10 +13,10 @@ import {
 } from '@sim/emcn'
 import { Plus, RefreshCw, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import {
@@ -249,7 +249,7 @@ export function ConnectSlackBotModal({
       setCreated(true)
       onCreated?.(credentialId)
     } catch (err: unknown) {
-      setCreateError(getErrorMessage(err, "Couldn't connect the Slack bot. Try again"))
+      setCreateError(getUserFacingErrorMessage(err, "Couldn't connect the Slack bot. Try again"))
       logger.error('Failed to add custom Slack bot credential', err)
     }
   }

@@ -14,9 +14,8 @@ import {
   SecretInput,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { stripTrailingSlashes } from '@sim/utils/string'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { type AtlassianProduct, serviceAccountJsonSchema } from '@/lib/api/contracts/credentials'
 import {
   resourceScopeFields,
@@ -518,7 +517,7 @@ function OciApiKeyServiceAccountModal({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(getErrorMessage(err, "Couldn't add OCI API key. Try again"))
+      setError(getUserFacingErrorMessage(err, "Couldn't add OCI API key. Try again"))
       logger.error('Failed to add OCI API-key credential', err)
     }
   }
@@ -808,8 +807,7 @@ function GoogleServiceAccountModalForm({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      const message = getErrorMessage(err, "Couldn't add service account. Try again")
-      setError(message)
+      setError(getUserFacingErrorMessage(err, "Couldn't add service account. Try again"))
       logger.error('Failed to add Google service account credential', err)
     }
   }

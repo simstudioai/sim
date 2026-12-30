@@ -21,11 +21,11 @@ import {
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { type FieldErrors, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { AutofillDecoy } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { MAX_CHUNKING_SEPARATOR_LENGTH, MAX_CHUNKING_SEPARATORS } from '@/lib/chunkers/constants'
 import type { StrategyOptions } from '@/lib/chunkers/types'
 import { KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH } from '@/lib/knowledge/constants'
@@ -334,7 +334,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           }
           /** Submitting this form again would create a second one, so it closes. */
           toast.error("Couldn't upload every file", {
-            description: `"${newKnowledgeBase.name}" was created. ${getErrorMessage(uploadError, 'Add the files again')}`,
+            description: `"${newKnowledgeBase.name}" was created. ${getUserFacingErrorMessage(uploadError, 'Add the files again')}`,
             duration: 0,
             persistAcrossRoutes: true,
           })
@@ -348,7 +348,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       logger.error('Error creating knowledge base:', error)
       setSubmitStatus({
         type: 'error',
-        message: getErrorMessage(error, "Couldn't create knowledge base. Try again"),
+        message: getUserFacingErrorMessage(error, "Couldn't create knowledge base. Try again"),
       })
     }
   }

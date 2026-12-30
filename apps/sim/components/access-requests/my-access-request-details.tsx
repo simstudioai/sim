@@ -14,7 +14,7 @@ import { formatDate } from '@sim/utils/formatting'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import { useCancelAccessRequest, useMyAccessRequests } from '@/hooks/queries/access-requests'
 
@@ -70,7 +70,10 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
             )}
           </>
         )}
-        <ChipModalError>{cancelRequest.error?.message}</ChipModalError>
+        <ChipModalError>
+          {cancelRequest.error &&
+            getUserFacingErrorMessage(cancelRequest.error, "Couldn't cancel request. Try again")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

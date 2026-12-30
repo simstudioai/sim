@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { formatDayTimeRange } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useLinkCalendarEvent, useMeetingCalendarEvents } from '@/hooks/queries/meetings'
@@ -115,7 +115,9 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
           {nearby.error && <QueryLoadError query={nearby} fallback="Couldn't load nearby events" />}
           {content()}
         </div>
-        <ChipModalError>{link.error?.message}</ChipModalError>
+        <ChipModalError>
+          {link.error && getUserFacingErrorMessage(link.error, "Couldn't link event")}
+        </ChipModalError>
       </ChipModalBody>
       {noCalendar && (
         <ChipModalFooter

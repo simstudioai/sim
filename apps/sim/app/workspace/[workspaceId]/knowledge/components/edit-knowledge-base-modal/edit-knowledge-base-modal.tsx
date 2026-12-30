@@ -10,8 +10,8 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH } from '@/lib/knowledge/constants'
 import type { ChunkingConfig } from '@/lib/knowledge/types'
 
@@ -70,7 +70,7 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
       onOpenChange(false)
     } catch (err) {
       logger.error('Error updating knowledge base description:', err)
-      setError(getErrorMessage(err, "Couldn't save description"))
+      setError(getUserFacingErrorMessage(err, "Couldn't save description"))
     } finally {
       setIsSubmitting(false)
     }

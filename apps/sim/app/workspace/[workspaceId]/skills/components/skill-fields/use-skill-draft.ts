@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   isSkillNameConflictError,
   type ParsedSkill,
@@ -76,7 +76,7 @@ export function useSkillDraft() {
   /** A taken name lands on the Name field; anything else is a "Couldn't …" toast. */
   const failSave = (error: unknown, toastTitle: string) => {
     if (isSkillNameConflictError(error)) {
-      setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
+      setErrors({ name: getUserFacingErrorMessage(error, 'This skill name is already taken') })
     } else {
       toastError(toastTitle, error)
     }

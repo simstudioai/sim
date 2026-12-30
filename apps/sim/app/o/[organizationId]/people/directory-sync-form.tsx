@@ -11,6 +11,7 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   type PeopleSyncConfig,
   peopleSyncConfigSchema,
@@ -210,7 +211,10 @@ export function DirectorySyncForm({
         {disabled && (
           <ChipModalDescription>Sync is running; you can close this window</ChipModalDescription>
         )}
-        <ChipModalError>{actions.error?.message}</ChipModalError>
+        <ChipModalError>
+          {actions.error &&
+            getUserFacingErrorMessage(actions.error, "Couldn't save directory sync")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onBack}

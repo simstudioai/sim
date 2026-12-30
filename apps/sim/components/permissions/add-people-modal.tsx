@@ -3,10 +3,10 @@
 import { useCallback, useState } from 'react'
 import { ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { ShareDialog, ShareDialogAddPeople, type ShareDialogKind } from '@/components/share-dialog'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   existingAccessError,
   partitionSettledFailures,
@@ -107,7 +107,7 @@ export function AddPeopleModal({
           (result): result is PromiseRejectedResult => result.status === 'rejected'
         )
         logger.error('Failed to add some members', firstError?.reason)
-        const reason = getErrorMessage(firstError?.reason, 'Try again in a moment.')
+        const reason = getUserFacingErrorMessage(firstError?.reason, 'Try again in a moment.')
         errors.push(
           failures.length === targets.length
             ? `Couldn't add people. ${reason}`
@@ -117,7 +117,9 @@ export function AddPeopleModal({
       setSubmitError(errors.join(' '))
     } catch (error) {
       logger.error('Failed to look up workspace members', error)
-      setSubmitError(`Couldn't add people. ${getErrorMessage(error, 'Try again in a moment.')}`)
+      setSubmitError(
+        `Couldn't add people. ${getUserFacingErrorMessage(error, 'Try again in a moment.')}`
+      )
     } finally {
       setIsAdding(false)
     }

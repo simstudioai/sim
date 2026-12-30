@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, cn, Combobox, OverflowText, Spinner, toast } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { randomFloat } from '@sim/utils/random'
 import { Progress } from '@/components/ui/progress'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileDeleteContract } from '@/lib/api/contracts/storage-transfer'
 import { ROOT_FOLDER_PATH } from '@/lib/folders/paths'
@@ -713,7 +713,7 @@ export function FileUpload({
       } else {
         const { name } = validFiles[index]
         logger.error(`Error uploading ${name}:`, result.reason)
-        failures.push(`${name}: ${getErrorMessage(result.reason, 'Upload failed')}`)
+        failures.push(`${name}: ${getUserFacingErrorMessage(result.reason, 'Upload failed')}`)
       }
     }
 

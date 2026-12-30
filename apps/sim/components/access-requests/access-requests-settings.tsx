@@ -33,8 +33,8 @@ import {
   useDiscoverAccessRequestPages,
   useMyAccessRequestPages,
 } from '@/hooks/queries/access-requests'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface AccessRequestsSettingsProps {
   scope: AccessRequestScope
@@ -72,7 +72,7 @@ export function AccessRequestsSettings({
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setParams({ search: value }, options)
   )
-  const debouncedSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
+  const debouncedSearch = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const searchPending = view === 'catalog' && search.trim() !== debouncedSearch
   const requests = useMyAccessRequestPages(scope, view === 'requests')
   /** Off the catalog view, one entry is enough to learn whether to offer the tab. */

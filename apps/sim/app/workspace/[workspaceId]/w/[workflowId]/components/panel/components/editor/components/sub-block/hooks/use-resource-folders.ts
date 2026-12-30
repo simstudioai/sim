@@ -2,8 +2,8 @@
 
 import { useMemo } from 'react'
 import { ROOM_TYPES } from '@sim/realtime-protocol/rooms'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { FolderResourceType } from '@/lib/api/contracts/folders'
 import { useWorkspaceInvalidationRoom } from '@/app/workspace/[workspaceId]/hooks/use-workspace-invalidation-room'
 import { useFolders } from '@/hooks/queries/folders'
@@ -140,7 +140,7 @@ export function useResourceFolders(
       byPath,
       isLoading,
       isPlaceholderData,
-      error: queryError ? getErrorMessage(queryError, "Couldn't load folders") : null,
+      error: queryError ? getUserFacingErrorMessage(queryError, "Couldn't load folders") : null,
       refetch: () => {
         void refetchQuery()
       },

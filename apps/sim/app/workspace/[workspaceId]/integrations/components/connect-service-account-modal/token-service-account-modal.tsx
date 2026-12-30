@@ -12,8 +12,7 @@ import {
   SecretInput,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import {
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -268,7 +267,7 @@ function TokenServiceAccountModalForm({
           descriptor,
           code,
           onSubmitCredentials
-            ? getErrorMessage(err, "Couldn't save connection. Try again")
+            ? getUserFacingErrorMessage(err, "Couldn't save connection. Try again")
             : undefined,
           authMethod ?? undefined
         )

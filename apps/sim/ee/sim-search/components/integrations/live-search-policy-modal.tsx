@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Chip, ChipDropdown, ChipLink, ChipModalField, ChipSwitch, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
@@ -87,7 +86,9 @@ export function LiveSearchPolicyModal({
         }
       )
     } catch (error) {
-      setError(getErrorMessage(error, 'Choose a service account connection and try again'))
+      setError(
+        getUserFacingErrorMessage(error, 'Choose a service account connection and try again')
+      )
     }
   }
   return (

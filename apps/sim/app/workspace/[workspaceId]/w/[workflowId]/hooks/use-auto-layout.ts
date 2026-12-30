@@ -1,8 +1,8 @@
 import { useCallback } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useReactFlow } from '@xyflow/react'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { AutoLayoutOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
 import { applyAutoLayoutAndUpdateStore as applyAutoLayoutStandalone } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
 import { useSnapToGridSize } from '@/hooks/queries/general-settings'
@@ -72,8 +72,9 @@ export function useAutoLayout(workflowId: string | null, options?: CanvasViewpor
    */
   const handleAutoLayout = useCallback(
     async (blockedReason?: string) => {
-      const notifyFailure = (description: string) =>
-        toast.error("Couldn't auto layout workflow", { description })
+      const title = "Couldn't auto layout workflow"
+      const notifyFailure = (description?: string) =>
+        toast.error(title, { description: description || undefined })
 
       if (blockedReason) {
         notifyFailure(blockedReason)
@@ -88,11 +89,11 @@ export function useAutoLayout(workflowId: string | null, options?: CanvasViewpor
           })
         } else {
           logger.error('Auto layout failed:', result.error)
-          if (result.error) notifyFailure(result.error)
+          notifyFailure(result.error)
         }
       } catch (error) {
         logger.error('Auto layout error:', error)
-        notifyFailure(getErrorMessage(error, 'Unknown error'))
+        toastError(title, error)
       }
     },
     [applyAutoLayoutAndUpdateStore, fitViewToBounds]

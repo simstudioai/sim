@@ -16,7 +16,7 @@ import {
 import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -185,6 +185,8 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
   const canProvision = features.scim && (!hosted || settingsFeatures.hasEnterprisePlan)
   const query = usePeopleSyncStatus(organizationId)
   const actions = usePeopleSyncActions(organizationId)
+  const actionError =
+    actions.error && getUserFacingErrorMessage(actions.error, "Couldn't update directory sync")
   const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | 'warnings' | null>(
     null
   )
@@ -209,7 +211,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
           onClick: () => actions.disconnect(goBack),
         }}
       >
-        <ChipModalError>{actions.error?.message}</ChipModalError>
+        <ChipModalError>{actionError}</ChipModalError>
       </ChipConfirmModal>
     )
   if (activeMode === 'warnings' && sync)
@@ -285,7 +287,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
                 Sync is running; you can close this window
               </ChipModalDescription>
             )}
-            <ChipModalError>{actions.error?.message}</ChipModalError>
+            <ChipModalError>{actionError}</ChipModalError>
           </>
         ) : (
           <>

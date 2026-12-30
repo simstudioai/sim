@@ -11,7 +11,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import type { SimLink, SimLinkBody } from '@/lib/api/contracts/sim-links'
 import {
   isVariableSimLinkUrl,
@@ -135,7 +135,12 @@ export function SimLinkModal({
           maxLength={SIM_LINK_NAME_MAX_LENGTH}
           value={draft.name}
           onChange={(value) => change('name', toSimLinkName(value))}
-          error={errors.name ?? (nameTaken ? mutation.error?.message : undefined)}
+          error={
+            errors.name ??
+            (nameTaken
+              ? getUserFacingErrorMessage(mutation.error, 'A link with this name already exists')
+              : undefined)
+          }
         />
         <ChipModalField
           type='input'
@@ -178,7 +183,14 @@ export function SimLinkModal({
             </div>
           )}
         </ChipModalField>
-        <ChipModalError>{nameTaken ? undefined : mutation.error?.message}</ChipModalError>
+        <ChipModalError>
+          {mutation.error &&
+            !nameTaken &&
+            getUserFacingErrorMessage(
+              mutation.error,
+              link ? "Couldn't save link" : "Couldn't create link"
+            )}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

@@ -26,8 +26,8 @@ import {
   useResendOrganizationAccountInvitation,
   useRevokeOrganizationAccountEnrollment,
 } from '@/hooks/queries/organization-accounts'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-account-people-search'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface OrganizationAccountPeopleProps {
   organizationId: string
@@ -138,7 +138,7 @@ export function OrganizationAccountPeople({
   const revoke = useRevokeOrganizationAccountEnrollment()
   const group = useOrganizationAccounts(organizationId).data?.credentialGroup
   const [peopleSearch, setPeopleSearch] = useOrganizationAccountPeopleSearch()
-  const search = useDebounce(peopleSearch.trim(), SEARCH_DEBOUNCE_MS)
+  const search = useSearchFilterValue(peopleSearch, SEARCH_DEBOUNCE_MS).trim()
   const people = useOrganizationAccountPeople(organizationId, search)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [revokingPerson, setRevokingPerson] = useState<{ id: string; email: string } | null>(null)

@@ -11,7 +11,7 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
@@ -155,7 +155,11 @@ export function ConnectorAccessField({
     <ChipModalField
       type='custom'
       title={slackSetupOnly ? 'Slack app' : allowWorkspace ? 'Connection method' : 'Sync using'}
-      error={canAdmin && !showSlackSetup ? accountsQuery.error?.message : undefined}
+      error={
+        canAdmin && !showSlackSetup && accountsQuery.error
+          ? getUserFacingErrorMessage(accountsQuery.error, "Couldn't load accounts")
+          : undefined
+      }
       hint={
         canAdmin && isAvailabilityReady && !currentMode?.allowed
           ? `This connection method is not available in this ${scope.kind}`

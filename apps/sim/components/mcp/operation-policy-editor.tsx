@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react'
 import { ChipDropdown, FieldError, TagInput } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { type McpOperationPolicy, normalizeMcpOperationPolicy } from '@/lib/mcp/operation-policy'
 
 interface McpOperationPolicyEditorProps {
@@ -37,7 +37,7 @@ export function McpOperationPolicyEditor({
         operations: [...new Set([...selected, ...names.map((name) => name.trim())])],
       })
     } catch (error) {
-      setError(getErrorMessage(error))
+      setError(getUserFacingErrorMessage(error, "Couldn't add operations"))
       return false
     }
     onChange(next)

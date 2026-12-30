@@ -19,7 +19,6 @@ import {
   SearchField,
 } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -624,7 +623,7 @@ export function AddConnectorModal({
           break
         }
         left.push(group)
-        failures.push(`${group}: ${getErrorMessage(err)}`)
+        failures.push(`${group}: ${getUserFacingErrorMessage(err, "Couldn't add connector")}`)
       }
     }
     if (run.stopped) return
@@ -721,7 +720,7 @@ export function AddConnectorModal({
       },
       onError: (err) => {
         if (isAbortError(err)) return
-        setError(err.message)
+        setError(getUserFacingErrorMessage(err, "Couldn't add connector"))
       },
     })
   }

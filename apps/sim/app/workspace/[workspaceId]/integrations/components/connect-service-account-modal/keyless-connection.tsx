@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ChipModalError, ChipModalField } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { generateShortId } from '@sim/utils/id'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import {
   WORKLOAD_IDENTITY_KEYLESS_CONFIGS,
@@ -215,9 +215,7 @@ export function KeylessTrustFields({
       )}
       {setup.error && (
         <ChipModalError>
-          {isApiClientError(setup.error) && setup.error.message
-            ? setup.error.message
-            : "Couldn't start a keyless connection. Try again"}
+          {getUserFacingErrorMessage(setup.error, "Couldn't start a keyless connection. Try again")}
         </ChipModalError>
       )}
       {setup.trust && (
@@ -335,9 +333,10 @@ export function useSavedConnectionSubmit({
           : undefined
       setError(
         codeMessage ??
-          (isApiClientError(submitError) && submitError.message
-            ? submitError.message
-            : "Couldn't verify the credential. Check the details and try again")
+          getUserFacingErrorMessage(
+            submitError,
+            "Couldn't verify the credential. Check the details and try again"
+          )
       )
     }
   }

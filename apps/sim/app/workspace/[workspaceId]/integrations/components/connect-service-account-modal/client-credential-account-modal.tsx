@@ -13,8 +13,7 @@ import {
   SecretInput,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import {
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -285,7 +284,7 @@ function ClientCredentialAccountModalForm({
           descriptor,
           required,
           values,
-          onSubmitCredentials ? getErrorMessage(err, FALLBACK_ERROR_MESSAGE) : undefined
+          onSubmitCredentials ? getUserFacingErrorMessage(err, FALLBACK_ERROR_MESSAGE) : undefined
         )
       )
       logger.error(`Failed to save ${descriptor.serviceLabel} service account credential`, err)

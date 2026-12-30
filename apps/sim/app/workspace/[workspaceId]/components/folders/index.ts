@@ -18,7 +18,6 @@ export {
   buildDescendantIndex,
   buildMoveOptions,
   buildMoveOptionsExcludingSubtrees,
-  moveDestinationActions,
   parseMoveOptionValue,
 } from './move-options'
 export type { SortableResource } from './resource-sort'

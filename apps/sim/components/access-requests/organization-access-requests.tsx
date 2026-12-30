@@ -29,8 +29,8 @@ import {
   useOrganizationAccessRequestPages,
   useUpdateAccessRequestSettings,
 } from '@/hooks/queries/access-requests'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface OrganizationAccessRequestsProps {
   organizationId: string
@@ -60,7 +60,7 @@ export function OrganizationAccessRequests({
   const setSearchTerm = useDebouncedSearchSetter((value, options) =>
     setParams({ 'request-search': value }, options)
   )
-  const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
+  const debouncedSearch = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
   const searchPending = searchTerm.trim() !== debouncedSearch
   const status = params['request-status']
   const requests = useOrganizationAccessRequestPages(organizationId, status, debouncedSearch)

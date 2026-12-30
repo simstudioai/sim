@@ -14,8 +14,8 @@ import {
 } from '@sim/emcn'
 import { Eye } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import {
   type ComparePair,
@@ -151,7 +151,7 @@ export function GeneralDeploy({
     } catch (error) {
       if (useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId) return
       logger.error('Failed to load deployment:', error)
-      onLoadDeploymentError(getErrorMessage(error, `Couldn't load v${target.version}`))
+      onLoadDeploymentError(getUserFacingErrorMessage(error, `Couldn't load v${target.version}`))
     }
   }
 

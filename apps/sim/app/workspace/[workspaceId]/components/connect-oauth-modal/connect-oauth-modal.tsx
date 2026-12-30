@@ -15,7 +15,7 @@ import {
   InfoCardList,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { OAuthReturnContext } from '@/lib/credentials/client-state'
@@ -479,8 +479,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       handleClose()
     } catch (err: unknown) {
       if (returnContextWritten) clearOAuthReturnContext()
-      const message = getErrorMessage(err, "Couldn't connect. Try again")
-      setSubmitError(message)
+      setSubmitError(getUserFacingErrorMessage(err, "Couldn't connect. Try again"))
       logger.error('Failed to connect OAuth service', err)
     }
   }

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { Edge } from '@xyflow/react'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   putWorkflowNormalizedStateContract,
@@ -99,9 +100,8 @@ export async function applyAutoLayoutAndUpdateStore(
         },
       })
     } catch (error) {
-      const errorMessage = getErrorMessage(error, 'Auto layout failed')
-      logger.error('Auto layout API call failed:', { error: errorMessage })
-      return { success: false, error: errorMessage }
+      logger.error('Auto layout API call failed:', { error: getErrorMessage(error) })
+      return { success: false, error: getUserFacingErrorMessage(error, '') }
     }
 
     // The contract's `workflowBlockStateSchema` and the store's `BlockState`
@@ -179,16 +179,18 @@ export async function applyAutoLayoutAndUpdateStore(
 
       return {
         success: false,
-        error: `Failed to save positions to database: ${getErrorMessage(saveError, 'Unknown error')}`,
+        error: getUserFacingErrorMessage(saveError, "Couldn't save the new positions"),
       }
     }
   } catch (error) {
-    const errorMessage = getErrorMessage(error, 'Unknown store update error')
-    logger.error('Failed to update store with auto layout:', { workflowId, error: errorMessage })
+    logger.error('Failed to update store with auto layout:', {
+      workflowId,
+      error: getErrorMessage(error),
+    })
 
     return {
       success: false,
-      error: errorMessage,
+      error: getUserFacingErrorMessage(error, ''),
     }
   }
 }

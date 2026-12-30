@@ -25,7 +25,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { hasEnded } from '@/lib/access-grants/end-date'
 import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
@@ -418,7 +418,10 @@ export function AccessRequestReview({
             )}
           </>
         )}
-        <ChipModalError>{resolveRequest.error?.message}</ChipModalError>
+        <ChipModalError>
+          {resolveRequest.error &&
+            getUserFacingErrorMessage(resolveRequest.error, "Couldn't update request. Try again")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

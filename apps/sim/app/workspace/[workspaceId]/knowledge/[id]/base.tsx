@@ -32,7 +32,6 @@ import {
   X,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount, formatDate } from '@sim/utils/formatting'
 import { generateId } from '@sim/utils/id'
 import { useParams, useRouter } from 'next/navigation'
@@ -610,7 +609,7 @@ export function KnowledgeBase({
           logger.error('Error retrying document:', err)
           updateDocument(docId, {
             processingStatus: 'failed',
-            processingError: getErrorMessage(err, "Couldn't retry processing. Try again"),
+            processingError: getUserFacingErrorMessage(err, "Couldn't retry processing. Try again"),
           })
         },
       }

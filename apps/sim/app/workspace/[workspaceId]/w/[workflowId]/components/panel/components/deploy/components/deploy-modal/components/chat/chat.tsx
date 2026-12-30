@@ -18,9 +18,9 @@ import {
 } from '@sim/emcn'
 import { ArrowUpRight, Check } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { LoadingStatus } from '@/components/ui'
 import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
@@ -278,7 +278,7 @@ export function ChatDeploy({
       await onRefetchChat()
       setFormInitCounter((c) => c + 1)
     } catch (error: unknown) {
-      const message = getErrorMessage(error)
+      const message = getUserFacingErrorMessage(error, "Couldn't save chat. Try again")
       newTab?.close()
       if (message.includes('identifier')) {
         setError('identifier', message)

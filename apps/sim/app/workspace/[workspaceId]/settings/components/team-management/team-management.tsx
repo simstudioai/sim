@@ -332,7 +332,6 @@ export function TeamManagement({
         target={removal.target}
         onClose={() => setRemoval((current) => ({ ...current, open: false }))}
         onRemoved={(target) => {
-          setRemoval((current) => ({ ...current, open: false }))
           if (target.isSelf) window.location.href = APP_ENTRY_PATH
         }}
       />

@@ -17,7 +17,6 @@ import {
 } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
@@ -29,7 +28,12 @@ import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
 import { captureEvent } from '@/lib/posthog/client'
 import {
@@ -991,8 +995,8 @@ function FilesContent() {
         for (const [index, result] of results.entries()) {
           if (result.status === 'fulfilled') continue
           const { name } = allowedFiles[index]
-          const message = getErrorMessage(result.reason)
-          logger.error('Error uploading file', { fileName: name, error: message })
+          const message = getUserFacingErrorMessage(result.reason, "Couldn't upload file")
+          logger.error('Error uploading file', { fileName: name, error: result.reason })
           if (/storage limit/i.test(message)) storageLimitMessage ??= message
           else failures.push({ name, message })
         }

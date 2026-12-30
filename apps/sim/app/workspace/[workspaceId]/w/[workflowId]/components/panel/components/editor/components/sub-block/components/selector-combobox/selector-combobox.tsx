@@ -2,6 +2,7 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Combobox as EditableCombobox } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
@@ -121,6 +122,7 @@ export function SelectorCombobox({
     enabled: listInteractionEnabled || listHydrationEnabled,
     surfaceId,
   })
+  const loadError = error ? getUserFacingErrorMessage(error, "Couldn't load options") : null
   const { data: detailOption, isLoading: isLoadingDetail } = useSelectorOptionDetail(selectorKey, {
     context: selectorContext,
     detailId,
@@ -254,7 +256,7 @@ export function SelectorCombobox({
           searchActive={Boolean(activeSearch)}
           onLoadMore={loadMore}
           onLoadAll={loadAll}
-          error={error instanceof Error ? error.message : null}
+          error={loadError}
           onRetry={retry}
         />
         {selectedValues.length > 0 && (
@@ -333,7 +335,7 @@ export function SelectorCombobox({
               searchActive={Boolean(activeSearch)}
               onLoadMore={loadMore}
               onLoadAll={loadAll}
-              error={error instanceof Error ? error.message : null}
+              error={loadError}
               onRetry={retry}
               overlayContent={
                 workflowSearchHighlight ? (

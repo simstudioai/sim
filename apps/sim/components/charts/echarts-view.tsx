@@ -2,10 +2,10 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cn, FieldError } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import type { EChartsType } from 'echarts'
 import { useTheme } from 'next-themes'
 import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { applyChartAnnotations, type ChartAnnotations } from '@/lib/charts/annotations'
 import { installBarRowHighlight } from '@/lib/charts/bar-row-highlight'
 import { chartSummaryExtension } from '@/lib/charts/summary'
@@ -73,7 +73,10 @@ export function EChartsView({
     } catch (error) {
       controllerRef.current?.dispose()
       controllerRef.current = null
-      setStatus({ theme: resolvedTheme, error: getErrorMessage(error, "Couldn't load chart") })
+      setStatus({
+        theme: resolvedTheme,
+        error: getUserFacingErrorMessage(error, "Couldn't load chart"),
+      })
     }
   })
   const onChartReady = useEffectEvent((chart: EChartsType) => applyOption(chart, optionKey))
@@ -109,7 +112,7 @@ export function EChartsView({
           chartRef.current = null
           setStatus({
             theme: resolvedTheme,
-            error: getErrorMessage(error, "Couldn't load chart"),
+            error: getUserFacingErrorMessage(error, "Couldn't load chart"),
           })
         }
       })

@@ -17,6 +17,7 @@ import {
   ShareDialogPerson,
 } from '@/components/share-dialog'
 import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
@@ -179,7 +180,13 @@ export function ShareMeetingModal({
       kind='meeting'
       name={meeting.title}
       pending={share.isPending}
-      error={share.error?.message ?? shares.error?.message}
+      error={
+        share.error
+          ? getUserFacingErrorMessage(share.error, "Couldn't share meeting")
+          : shares.error
+            ? getUserFacingErrorMessage(shares.error, "Couldn't load who has access")
+            : undefined
+      }
       secondaryActions={[
         {
           label: 'Copy link',
@@ -228,7 +235,11 @@ export function ShareMeetingModal({
             isLoadingMore={roster.isFetchingNextPage}
             onLoadMore={() => void roster.fetchNextPage()}
             isLoading={waiting || roster.isPending || shares.isLoading}
-            error={roster.error?.message}
+            error={
+              roster.error
+                ? getUserFacingErrorMessage(roster.error, "Couldn't load people")
+                : undefined
+            }
             disabled={share.isPending}
             className='w-full'
           />

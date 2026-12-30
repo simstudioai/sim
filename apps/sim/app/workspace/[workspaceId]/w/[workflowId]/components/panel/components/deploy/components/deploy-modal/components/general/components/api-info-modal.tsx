@@ -13,8 +13,8 @@ import {
   ChipSwitch,
   Label,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { isInputDefinitionTrigger } from '@/lib/workflows/triggers/input-definition-triggers'
@@ -188,8 +188,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
 
       onOpenChange(false)
     } catch (err: unknown) {
-      const message = getErrorMessage(err, "Couldn't update access settings")
-      setSaveError(message)
+      setSaveError(getUserFacingErrorMessage(err, "Couldn't update access settings"))
     } finally {
       setIsSaving(false)
     }

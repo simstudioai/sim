@@ -12,8 +12,8 @@ import {
   FieldError,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   CUSTOM_TOOL_DELETE_CONFIRM_TEXT,
   CustomToolCodeField,
@@ -231,14 +231,11 @@ export function CustomToolModal({
       onSave(customTool)
       handleClose()
     } catch (error) {
-      logger.error('Error saving custom tool:', { error })
-      const errorMessage = getErrorMessage(error, "Couldn't save custom tool")
-
-      if (errorMessage.includes('Cannot change function name')) {
-        setSchemaError(FUNCTION_NAME_LOCKED)
-      } else {
-        setSchemaError(errorMessage)
-      }
+      logger.error('Failed to save custom tool', error)
+      const message = getUserFacingErrorMessage(error, "Couldn't save tool. Try again")
+      setSchemaError(
+        message.includes('Cannot change function name') ? FUNCTION_NAME_LOCKED : message
+      )
       setActiveSection('schema')
     }
   }

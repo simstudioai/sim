@@ -36,8 +36,8 @@ import { SearchSourceSetup } from '@/ee/sim-search/components/integrations/searc
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
-import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface OrganizationProviderDetailProps {
   connectorType: string
@@ -48,7 +48,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
   const router = useRouter()
   const meta = CONNECTOR_META_REGISTRY[connectorType]
   const [search, setSearch] = useSettingsSearch()
-  const sourceSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
+  const sourceSearch = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const [removingSlackAccounts, setRemovingSlackAccounts] = useState(false)
   const scope = { kind: 'organization', organizationId: organization.id } as const
   const overview = useSearchIntegrations(organization.id)

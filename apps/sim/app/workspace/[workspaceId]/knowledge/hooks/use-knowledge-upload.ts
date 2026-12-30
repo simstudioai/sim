@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { V2KnowledgeDocumentSummary } from '@/lib/api/contracts/v2/knowledge'
 import type { KnowledgeDocumentUploadRecipe } from '@/lib/knowledge/upload-metadata'
 import {
@@ -163,7 +164,10 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
           updateFileStatus(index, { status: 'completed', progress: 100 })
           return uploaded
         } catch (error) {
-          updateFileStatus(index, { status: 'failed', error: getErrorMessage(error) })
+          updateFileStatus(index, {
+            status: 'failed',
+            error: getUserFacingErrorMessage(error, "Couldn't upload file"),
+          })
           throw error
         }
       }
@@ -242,9 +246,10 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
           ? { message: err.message, code: err.code, details: err.details, timestamp: Date.now() }
           : err instanceof MultiFileUploadAdmissionError
             ? { message: err.message, code: err.code, timestamp: Date.now() }
-            : err instanceof Error
-              ? { message: err.message, timestamp: Date.now() }
-              : { message: "Couldn't upload files. Try again", timestamp: Date.now() }
+            : {
+                message: getUserFacingErrorMessage(err, "Couldn't upload files. Try again"),
+                timestamp: Date.now(),
+              }
 
       setUploadError(error)
       options.onError?.(error)

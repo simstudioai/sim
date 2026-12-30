@@ -15,9 +15,8 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import type { PeopleImportBody, PeopleImportResult } from '@/lib/api/contracts/people'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -206,7 +205,7 @@ function SourceImportModal({
     } catch (cause) {
       if (source !== 'file' && apply && isApiClientError(cause) && cause.status === 409)
         setPreview(null)
-      setError(getErrorMessage(cause, "Couldn't import people data"))
+      setError(getUserFacingErrorMessage(cause, "Couldn't import people data"))
     } finally {
       busy.current = false
       setReading(false)

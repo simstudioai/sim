@@ -683,5 +683,6 @@
   "blob-download": {},
   "legacy-field": {},
   "auth-ui-alias": {},
-  "offline-pause": {}
+  "offline-pause": {},
+  "user-facing-error": {}
 }

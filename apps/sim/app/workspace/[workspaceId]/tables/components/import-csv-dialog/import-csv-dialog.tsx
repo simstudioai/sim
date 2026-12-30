@@ -21,8 +21,8 @@ import {
   toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
   buildAutoMapping,
@@ -208,9 +208,8 @@ export function ImportCsvDialog({
       })
       setMapping(autoMapping)
     } catch (err) {
-      const message = getErrorMessage(err, "Couldn't parse CSV")
       logger.error('CSV parse failed', err)
-      setParseError(message)
+      setParseError(getUserFacingErrorMessage(err, "Couldn't parse CSV"))
     } finally {
       setParsing(false)
     }
@@ -350,7 +349,9 @@ export function ImportCsvDialog({
       },
       (error: unknown) => {
         if (importId) useImportTrayStore.getState().endUpload(importId)
-        setSubmitError(summarizeImportError(getErrorMessage(error)))
+        setSubmitError(
+          summarizeImportError(getUserFacingErrorMessage(error, "Couldn't import CSV"))
+        )
       }
     )
   }

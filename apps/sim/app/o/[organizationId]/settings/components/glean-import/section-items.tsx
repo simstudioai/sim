@@ -12,7 +12,7 @@ import {
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { useGleanImportItems } from '@/hooks/queries/glean-import'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const FIRST_SHOWN = 8
 const SHOWN_MORE = 50
@@ -43,7 +43,7 @@ export function SectionItems({
 }: SectionItemsProps) {
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState(FIRST_SHOWN)
-  const query = useDebounce(search, SEARCH_DEBOUNCE_MS).trim()
+  const query = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const list = useGleanImportItems(organizationId, { section, search: query || undefined, asOf })
   const items = list.data?.pages.flatMap((page) => page.items) ?? []
   const hasMore = items.length > shown || list.hasNextPage

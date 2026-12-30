@@ -10,6 +10,7 @@ import {
   ChipModalHeader,
   OverflowText,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { formatDayTimeRange } from '@/lib/core/utils/date-display'
 import { useUnlinkCalendarEvent } from '@/hooks/queries/meetings'
@@ -78,7 +79,9 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
             viewOnly
           />
         )}
-        <ChipModalError>{unlink.error?.message}</ChipModalError>
+        <ChipModalError>
+          {unlink.error && getUserFacingErrorMessage(unlink.error, "Couldn't unlink event")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

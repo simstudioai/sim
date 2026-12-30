@@ -12,6 +12,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { Person, PersonBody } from '@/lib/api/contracts/people'
 import { memberProfileFieldsSchema, PROFILE_TEXT_MAX_LENGTH } from '@/lib/people/validation'
 import { usePeoplePicker } from '@/app/o/[organizationId]/people/[memberId]/use-people-picker'
@@ -132,7 +133,9 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
             />
           )}
         </ChipModalField>
-        <ChipModalError>{update.error?.message}</ChipModalError>
+        <ChipModalError>
+          {update.error && getUserFacingErrorMessage(update.error, "Couldn't save person")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

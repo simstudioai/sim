@@ -19,7 +19,6 @@ import {
   Spinner,
 } from '@sim/emcn'
 import { ShieldCheck } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
 import { AssistantActionReceipt } from '@/components/assistant-actions/action-receipt'
@@ -28,6 +27,7 @@ import {
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
 import { ACTIVITY_ROW_CLASS, ActivityStatus } from '@/components/ui/activity-status'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   AssistantActionReceiptsResponse,
   AssistantActionsResponse,
@@ -287,7 +287,7 @@ export function AssistantActionReviewProvider({
                     ...current.errors,
                     [action.toolCallId]: {
                       proposalVersion: action.proposalVersion,
-                      message: getErrorMessage(error, "Couldn't save review"),
+                      message: getUserFacingErrorMessage(error, "Couldn't save review"),
                     },
                   },
                 }

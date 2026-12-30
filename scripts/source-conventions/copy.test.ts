@@ -67,6 +67,40 @@ describe('toast-error-helper', () => {
   })
 })
 
+describe('user-facing-error', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags raw error text shown as JSX, to a state setter or in a toast, directly or via a local', () => {
+    const source = [
+      'const a = <ChipModalError>{save.error?.message}</ChipModalError>',
+      'try { run() } catch (err) { setError(getErrorMessage(err, "Couldn\'t run")) }',
+      'try { run() } catch (error) { const message = error.message; setError(message) }',
+      'save.mutate(input, { onError: (err) => setStatus({ error: err.message }) })',
+      'const b = <Field error={error instanceof Error ? error.message : null} />',
+      'toast.warning("Saved with gaps", { description: getErrorMessage(cause) })',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('leaves user-facing text, logs, our own errors, form state and auth pages alone', () => {
+    const source = [
+      'const a = <ChipModalError>{save.error && getUserFacingErrorMessage(save.error, "Couldn\'t save")}</ChipModalError>',
+      'try { run() } catch (err) { logger.error("Run failed", { error: getErrorMessage(err) }) }',
+      'try { run() } catch (err) { if (err instanceof LimitError) setError(err.message) }',
+      'const b = <Field error={fieldState.error?.message} />',
+      'const c = <p>{failure.message}</p>',
+      'const d = <p>{data.attempt?.error?.message}</p>',
+      'const e = (message: string) => setError(message)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'user-facing-error')).toEqual([])
+    const auth = "import { AuthHeader } from '@sim/auth-ui'\nconst a = <p>{save.error?.message}</p>"
+    expect(hits('apps/sim/app/invite/[id]/invite.tsx', auth, 'user-facing-error')).toEqual([])
+    expect(
+      hits('apps/sim/lib/files/upload.ts', 'setError(getErrorMessage(e))', 'user-facing-error')
+    ).toEqual([])
+  })
+})
+
 describe('toast-title-only', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 

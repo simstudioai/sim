@@ -17,8 +17,10 @@ import {
   Tooltip,
 } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import { getAccessRequestTargetKey } from '@/lib/access-requests/targets'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { AccessRequestScope, AccessRequestTarget } from '@/lib/api/contracts/access-requests'
 import { useSession } from '@/lib/auth/client'
 import { useCreateAccessRequest, useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
@@ -234,35 +236,32 @@ export function RequestAccessModal({
             rows={3}
           />
         )}
+        {discovery.isError && (
+          <QueryLoadError query={discovery} fallback="Couldn't load access options" />
+        )}
         <ChipModalError>
-          {discovery.error?.message ?? unavailableReason ?? createRequest.error?.message}
+          {unavailableReason ??
+            (createRequest.error &&
+              getUserFacingErrorMessage(createRequest.error, "Couldn't send request. Try again"))}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: discovery.isError
-            ? 'Try again'
-            : pendingRequestId
-              ? 'View request'
-              : createRequest.isPending
-                ? 'Sending…'
-                : 'Send request',
-          onClick: discovery.isError
+          label: pendingRequestId
+            ? 'View request'
+            : createRequest.isPending
+              ? 'Sending…'
+              : 'Send request',
+          onClick: pendingRequestId
             ? () => {
-                void discovery.refetch()
+                if (onViewRequest) onViewRequest(pendingRequestId)
+                else router.push(getMyAccessRequestHref(scope, pendingRequestId))
+                onClose()
               }
-            : pendingRequestId
-              ? () => {
-                  if (onViewRequest) onViewRequest(pendingRequestId)
-                  else router.push(getMyAccessRequestHref(scope, pendingRequestId))
-                  onClose()
-                }
-              : submit,
+            : submit,
           disabled:
-            createRequest.isPending ||
-            discovery.isPending ||
-            (!discovery.isError && !pendingRequestId && !canRequest),
+            createRequest.isPending || discovery.isPending || (!pendingRequestId && !canRequest),
         }}
       />
     </ChipModal>

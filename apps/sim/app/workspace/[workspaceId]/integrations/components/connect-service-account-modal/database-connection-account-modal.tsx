@@ -10,8 +10,7 @@ import {
   ChipModalHeader,
   SecretInput,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import {
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -158,7 +157,10 @@ function DatabaseConnectionAccountForm({
         isApiClientError(submitError) && submitError.code === 'duplicate_display_name'
           ? 'A credential with that name already exists. Choose a different display name'
           : onSubmitCredentials
-            ? getErrorMessage(submitError, `Couldn't verify the ${descriptor.label} connection`)
+            ? getUserFacingErrorMessage(
+                submitError,
+                `Couldn't verify the ${descriptor.label} connection`
+              )
             : `Couldn't verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions`
       )
     }

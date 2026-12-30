@@ -14,6 +14,7 @@ import {
 } from '@sim/emcn'
 import { Eye, EyeOff } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 
 interface ConnectorActionsProps {
@@ -94,7 +95,9 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
             </CheckboxRow>
           </ChipModalField>
         )}
-        <ChipModalError>{removal.error?.message}</ChipModalError>
+        <ChipModalError>
+          {removal.error && getUserFacingErrorMessage(removal.error, "Couldn't remove connector")}
+        </ChipModalError>
       </ChipConfirmModal>
     </>
   )

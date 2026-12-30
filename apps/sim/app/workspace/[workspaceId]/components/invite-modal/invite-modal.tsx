@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ChipDropdown, type ChipDropdownOption, ChipModalField, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { buildInviteFailureMessage } from '@/lib/invitations/error-messages'
@@ -267,7 +268,7 @@ export function InviteModal({
         },
         onError: (error) => {
           logger.error('Failed to invite teammates', { error })
-          setErrorMessage(error.message || "Couldn't send invites. Try again")
+          setErrorMessage(getUserFacingErrorMessage(error, "Couldn't send invites. Try again"))
         },
       }
     )

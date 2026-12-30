@@ -45,7 +45,7 @@ import {
   auditLogFilterUrlKeys,
   DEFAULT_AUDIT_TIME_RANGE,
 } from '@/ee/audit-logs/search-params'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
 const logger = createLogger('AuditLogs')
@@ -307,7 +307,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   const scopedWorkspace = scopedWorkspaceQuery.data ?? undefined
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const debouncedSearch = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const debouncedSearch = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
   const [isExporting, setIsExporting] = useState(false)
 
   /*
