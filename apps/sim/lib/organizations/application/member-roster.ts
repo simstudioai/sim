@@ -121,19 +121,45 @@ function liveOrganizationWorkspace(organizationId: string) {
 /** A team workspace: neither a member's own nor retired when its member left. */
 const isTeamWorkspace = sql<boolean>`(${workspace.memberUserId} is null and ${workspace.retiredAt} is null)`
 
-async function readAfter(cursorKeys: CursorKey[] | undefined): Promise<RosterCursor | undefined> {
+async function readAfter(
+  organizationId: string,
+  cursorKeys: CursorKey[] | undefined
+): Promise<RosterCursor | undefined> {
   if (!cursorKeys) return undefined
   const [legacyEmail] = cursorKeys
   /**
    * A cursor from a tab opened when the roster was ordered by email alone: it resumes after that
-   * person's place in the name-then-email order instead of failing. Emails are unique, so one
-   * lookup finds the name. Remove after the next release.
+   * person's place in the name-then-email order instead of failing. The cursor is unsigned, so the
+   * name is read only for someone this roster lists (a member, or a holder of a grant on one of
+   * the organization's live workspaces); anyone else resumes at the email. Remove after the next
+   * release.
    */
   if (cursorKeys.length === 1 && typeof legacyEmail === 'string') {
     const [person] = await db
       .select({ name: user.name })
       .from(user)
-      .where(eq(user.email, legacyEmail))
+      .where(
+        and(
+          eq(user.email, legacyEmail),
+          or(
+            exists(
+              db
+                .select({ id: member.id })
+                .from(member)
+                .where(and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
+            ),
+            exists(
+              db
+                .select({ id: permissions.id })
+                .from(permissions)
+                .innerJoin(workspace, liveOrganizationWorkspace(organizationId))
+                .where(
+                  and(eq(permissions.userId, user.id), eq(permissions.entityType, 'workspace'))
+                )
+            )
+          )
+        )
+      )
       .limit(1)
     return { name: person?.name || legacyEmail, email: legacyEmail }
   }
@@ -543,7 +569,7 @@ async function readRoster(
 
   const window: PageWindow = {
     limit: input.limit,
-    after: await readAfter(input.cursorKeys),
+    after: await readAfter(organizationId, input.cursorKeys),
     search: input.search,
     userId: input.userId,
     workspace: scopedWorkspace,
