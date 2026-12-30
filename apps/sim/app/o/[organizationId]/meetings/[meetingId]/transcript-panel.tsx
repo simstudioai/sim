@@ -186,6 +186,7 @@ export function TranscriptPanel({
       size='icon-sm'
       aria-label={copyLabel}
       disabled={copying}
+      disabledReason='Copying transcript'
       onClick={() => void copy()}
     >
       {copied ? <Check className='size-3.5' /> : <Duplicate className='size-3.5' />}

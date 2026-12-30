@@ -557,6 +557,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                             size='icon-sm'
                             onClick={() => removeFile(index)}
                             disabled={isUploading}
+                            disabledReason='Wait for uploads to finish'
                           >
                             <X className='size-3.5' />
                           </Button>

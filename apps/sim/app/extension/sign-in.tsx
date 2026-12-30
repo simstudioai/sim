@@ -32,6 +32,7 @@ function LinkDraftSignIn() {
           <Chip
             variant='primary'
             disabled={!hydrated}
+            disabledReason='Still loading'
             onClick={() => {
               if (preserveLinkDraft()) window.location.assign(href)
               else setNeedsSeparateTab(true)

@@ -32,6 +32,8 @@ export interface UpgradePlanCardProps {
   onButtonClick: () => void
   /** Whether the CTA is disabled. */
   buttonDisabled?: boolean
+  /** Why the CTA is disabled. */
+  buttonDisabledReason?: string
   /** A second, quieter action under the CTA, e.g. checking out without the trial. */
   secondaryAction?: { label: string; onClick: () => void }
   /** When set, the CTA renders with the primary chip variant. */
@@ -63,6 +65,7 @@ export function UpgradePlanCard({
   buttonText,
   onButtonClick,
   buttonDisabled,
+  buttonDisabledReason,
   secondaryAction,
   highlighted,
   bannerText,
@@ -95,6 +98,7 @@ export function UpgradePlanCard({
           className='justify-center'
           onClick={onButtonClick}
           disabled={buttonDisabled}
+          disabledReason={buttonDisabledReason}
         >
           {buttonText}
         </Chip>

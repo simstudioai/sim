@@ -24,6 +24,8 @@ import {
   useSlackSearchInstallations,
 } from '@/ee/slack-search/hooks/slack-search'
 
+const BUSY_REASON = 'Wait for the current change to finish'
+
 /** Organization-owned Search bots are installed through the dedicated OAuth wizard. */
 export function OrganizationSearchSlack() {
   const setupToastShown = useRef<boolean>(false)
@@ -139,6 +141,7 @@ export function OrganizationSearchSlack() {
                         icon: needsInstall ? Plus : RefreshCw,
                         primary: needsInstall || installation.needsValidation,
                         disabled: busy,
+                        disabledReason: BUSY_REASON,
                         onSelect: () =>
                           setWizard({
                             mode: needsInstall ? 'shared' : installation.appKind,
@@ -178,6 +181,7 @@ export function OrganizationSearchSlack() {
                         icon: Unlink,
                         destructive: true,
                         disabled: busy,
+                        disabledReason: BUSY_REASON,
                         onSelect: () => setRemoveTarget({ id: installation.id, name }),
                       },
                     ]}

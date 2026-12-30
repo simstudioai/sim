@@ -147,7 +147,12 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
    */
   const resolveCta = (
     card: UpgradeCardId
-  ): PlanCardCta & { onClick: () => void; disabled?: boolean; startsTrial?: boolean } => {
+  ): PlanCardCta & {
+    onClick: () => void
+    disabled?: boolean
+    disabledReason?: string
+    startsTrial?: boolean
+  } => {
     const cta = getUpgradeCardCta(planTier, card)
 
     if (cta.intent === 'manage') {
@@ -164,7 +169,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
               .catch((e) => toastError("Couldn't switch billing period", e)),
         }
       }
-      return { ...cta, onClick: () => {}, disabled: true }
+      return { ...cta, onClick: () => {}, disabled: true, disabledReason: 'Already on this plan' }
     }
 
     const onClick = (): void => {
@@ -244,6 +249,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
                 buttonText={proCta.label}
                 onButtonClick={proCta.onClick}
                 buttonDisabled={proCta.disabled}
+                buttonDisabledReason={proCta.disabledReason}
                 secondaryAction={proSecondaryAction}
                 highlighted={proCta.variant === 'primary'}
                 bannerText={proBanner}
@@ -260,6 +266,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
                 buttonText={maxCta.label}
                 onButtonClick={maxCta.onClick}
                 buttonDisabled={maxCta.disabled}
+                buttonDisabledReason={maxCta.disabledReason}
                 highlighted={maxCta.variant === 'primary'}
                 bannerText={maxBanner}
               />
@@ -273,6 +280,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
                 buttonText={enterpriseCta.label}
                 onButtonClick={enterpriseCta.onClick}
                 buttonDisabled={enterpriseCta.disabled}
+                buttonDisabledReason={enterpriseCta.disabledReason}
                 highlighted={enterpriseCta.variant === 'primary'}
               />
             </div>

@@ -728,6 +728,7 @@ const Pagination = memo(function Pagination({
           size='icon'
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
+          disabledReason='Already on first page'
         >
           <ChevronLeft className='size-4' />
         </Button>
@@ -763,6 +764,7 @@ const Pagination = memo(function Pagination({
           size='icon'
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
+          disabledReason='Already on last page'
         >
           <ChevronRight className='size-4' />
         </Button>

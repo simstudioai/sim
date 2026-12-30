@@ -1234,6 +1234,7 @@ function KnowledgeContent() {
               icon: FolderPlus,
               onSelect: handleCreateFolder,
               disabled: createFolder.isPending,
+              disabledReason: 'Creating folder',
             },
             ...(canCreateBase && !isBlocked
               ? [

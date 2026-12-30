@@ -267,6 +267,7 @@ export function QuestionDisplay({
                 size='icon'
                 onClick={() => goToStep(step - 1)}
                 disabled={step === 0}
+                disabledReason='Already first'
               >
                 <ChevronLeft className='size-4 text-[var(--text-icon)]' />
               </Button>
@@ -282,6 +283,7 @@ export function QuestionDisplay({
                 // Inert renders (older messages) browse freely; interactive ones
                 // gate forward movement on the current question being answered.
                 disabled={isLast || (!disabled && !stepAnswered(step))}
+                disabledReason={isLast ? 'Already last' : 'Answer this question first'}
               >
                 <ChevronRight className='size-4 text-[var(--text-icon)]' />
               </Button>
@@ -294,6 +296,7 @@ export function QuestionDisplay({
               variant='quiet'
               size='icon'
               disabled={disabled}
+              disabledReason='Question closed'
               onClick={() => {
                 setPhase('dismissed')
                 onDismiss?.()

@@ -21,6 +21,7 @@ interface ComparisonPlanCta {
   variant: 'primary' | 'border-shadow'
   onClick: () => void
   disabled?: boolean
+  disabledReason?: string
 }
 
 /**
@@ -121,6 +122,7 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
                   fullWidth
                   onClick={cta.onClick}
                   disabled={cta.disabled}
+                  disabledReason={cta.disabledReason}
                   aria-label={`${cta.label}, ${col.name}`}
                   className='justify-center'
                 >

@@ -20,6 +20,8 @@ const bannerVariants = cva('shrink-0 px-6 py-2.5', {
 export interface BannerProps
   extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof bannerVariants> {
   actionDisabled?: boolean
+  /** Why the action is disabled, shown as its tooltip. A pending `actionLabel` (`Opening…`) already says why. */
+  actionDisabledReason?: string
   actionLabel?: ReactNode
   children?: ReactNode
   onAction?: () => void
@@ -29,6 +31,7 @@ export interface BannerProps
 
 export function Banner({
   actionDisabled,
+  actionDisabledReason,
   actionLabel,
   children,
   className,
@@ -58,6 +61,7 @@ export function Banner({
               className='shrink-0'
               onClick={onAction}
               disabled={actionDisabled}
+              disabledReason={actionDisabledReason}
             >
               {actionLabel}
             </Chip>

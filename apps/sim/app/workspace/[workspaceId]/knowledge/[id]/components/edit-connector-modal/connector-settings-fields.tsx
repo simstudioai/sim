@@ -65,6 +65,9 @@ const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
     'Documents become available after the next sync updates their permissions. Item limits are removed',
 }
 
+const SAVING_REASON = 'Wait for the current change to finish'
+const ADMIN_ONLY_REASON = 'Only admins can change the connection'
+
 export interface ConnectorSettingsFieldsProps {
   gitlabPermissions?: GitLabPermissionForm
   availability: {
@@ -172,6 +175,7 @@ export function ConnectorSettingsFields({
   const savedCredentialConfig =
     connectorConfig?.auth.mode === 'apiKey' ? connectorConfig.auth.savedCredential : undefined
   const syncsPerMember = access.accessMode === 'members'
+  const accessBlockedReason = accessSetupHint ?? 'Finish connection setup first'
   const isGitHubInstallationSource =
     usesGitHubInstallation &&
     isSearchIndex &&
@@ -315,6 +319,15 @@ export function ConnectorSettingsFields({
                 variant='primary'
                 onClick={onApplyAccess}
                 disabled={!accessComplete || !contentCredentialId || isSaving || !canAdmin}
+                disabledReason={
+                  !canAdmin
+                    ? ADMIN_ONLY_REASON
+                    : isSaving
+                      ? SAVING_REASON
+                      : !contentCredentialId
+                        ? 'Select installation first'
+                        : accessBlockedReason
+                }
               >
                 {isSwitchingAccess
                   ? 'Updating…'
@@ -323,7 +336,7 @@ export function ConnectorSettingsFields({
                     : 'Change connection'}
               </Chip>
               {accessDirty && (
-                <Chip onClick={onResetAccess} disabled={isSaving}>
+                <Chip onClick={onResetAccess} disabled={isSaving} disabledReason={SAVING_REASON}>
                   Cancel
                 </Chip>
               )}
@@ -366,6 +379,7 @@ export function ConnectorSettingsFields({
                       variant='primary'
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
+                      disabledReason={isSaving ? SAVING_REASON : accessBlockedReason}
                     >
                       {isSwitchingAccess ? 'Re-enabling…' : 'Re-enable per-member sync'}
                     </Chip>
@@ -381,6 +395,7 @@ export function ConnectorSettingsFields({
                       variant='primary'
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
+                      disabledReason={isSaving ? SAVING_REASON : accessBlockedReason}
                     >
                       {isSwitchingAccess
                         ? 'Switching…'
@@ -388,7 +403,11 @@ export function ConnectorSettingsFields({
                           ? 'Change sync account'
                           : 'Apply connection method'}
                     </Chip>
-                    <Chip onClick={onResetAccess} disabled={isSaving}>
+                    <Chip
+                      onClick={onResetAccess}
+                      disabled={isSaving}
+                      disabledReason={SAVING_REASON}
+                    >
                       {accessSetupHint ? 'Edit settings' : 'Cancel'}
                     </Chip>
                   </div>

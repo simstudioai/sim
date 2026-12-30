@@ -13,6 +13,9 @@ import {
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSimLinksForUrl } from '@/hooks/queries/sim-links'
 
+/** Create link waits for the lookup that would find this address's existing link. */
+const LOOKUP_PENDING_REASON = 'Checking for existing link'
+
 interface SimLinkCreator {
   /** Null where Sim links are off; render no shortcut then. */
   organizationId: string | null
@@ -89,6 +92,7 @@ export function useSimLinkMenuAction(
     label: 'Create link',
     icon: Plus,
     disabled: isPending,
+    disabledReason: LOOKUP_PENDING_REASON,
     onSelect: () => openSimLinkForm(url, title),
   }
 }
@@ -107,7 +111,12 @@ function ShortcutChip({ organizationId, url, onCreate }: SimLinkShortcutProps) {
     )
   }
   return (
-    <Chip leftIcon={Plus} disabled={isPending} onClick={onCreate}>
+    <Chip
+      leftIcon={Plus}
+      disabled={isPending}
+      disabledReason={LOOKUP_PENDING_REASON}
+      onClick={onCreate}
+    >
       Create link
     </Chip>
   )

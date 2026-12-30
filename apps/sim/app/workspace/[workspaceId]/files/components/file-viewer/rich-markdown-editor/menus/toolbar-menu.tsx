@@ -25,6 +25,8 @@ interface ToolbarMenuProps {
     shortcut?: string
     active: boolean
     disabled?: boolean
+    /** Why the item is disabled: a tooltip, and part of the row's accessible name. */
+    disabledReason?: string
     onSelect: () => void
   }[]
 }
@@ -77,23 +79,46 @@ export function ToolbarMenu({ editor, label, value, active, items }: ToolbarMenu
         }}
         onKeyDown={(event) => event.stopPropagation()}
       >
-        {items.map(({ label: itemLabel, icon: Icon, shortcut, active, disabled, onSelect }) => (
-          <DropdownMenuItem
-            key={itemLabel}
-            role='menuitemcheckbox'
-            aria-checked={active}
-            active={active}
-            disabled={disabled}
-            onSelect={() => {
-              if (!editor.isDestroyed && editor.isEditable) onSelect()
-            }}
-          >
-            <Icon className='size-4' />
-            <DropdownMenuItemLabel label={itemLabel} />
-            {shortcut && <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>}
-            {active && <Check className='size-4' />}
-          </DropdownMenuItem>
-        ))}
+        {items.map(
+          ({
+            label: itemLabel,
+            icon: Icon,
+            shortcut,
+            active,
+            disabled,
+            disabledReason,
+            onSelect,
+          }) => {
+            const reason = disabled ? disabledReason : undefined
+            const item = (
+              <DropdownMenuItem
+                key={itemLabel}
+                role='menuitemcheckbox'
+                aria-checked={active}
+                aria-label={reason ? `${itemLabel} — ${reason}` : undefined}
+                active={active}
+                disabled={disabled}
+                onSelect={() => {
+                  if (!editor.isDestroyed && editor.isEditable) onSelect()
+                }}
+              >
+                <Icon className='size-4' />
+                <DropdownMenuItemLabel label={itemLabel} />
+                {shortcut && <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>}
+                {active && <Check className='size-4' />}
+              </DropdownMenuItem>
+            )
+            if (!reason) return item
+            return (
+              <Tooltip.Root key={itemLabel}>
+                <Tooltip.Trigger asChild>
+                  <span className='block'>{item}</span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>{reason}</Tooltip.Content>
+              </Tooltip.Root>
+            )
+          }
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

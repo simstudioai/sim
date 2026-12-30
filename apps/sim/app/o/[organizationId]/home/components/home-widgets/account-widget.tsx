@@ -171,7 +171,11 @@ function ReconnectChip({ account, named }: ReconnectChipProps) {
         })
       }
     >
-      {named ? `Reconnect ${account.displayName}` : 'Reconnect'}
+      {reconnect.isPending
+        ? 'Reconnecting…'
+        : named
+          ? `Reconnect ${account.displayName}`
+          : 'Reconnect'}
     </Chip>
   )
 }
@@ -234,7 +238,7 @@ function ConnectAction({ targets }: ConnectActionProps) {
     <>
       {targets.length === 1 ? (
         <Chip leftIcon={Plus} disabled={connect.isPending} onClick={() => run(targets[0])}>
-          Connect {targets[0].name}
+          {connect.isPending ? 'Connecting…' : `Connect ${targets[0].name}`}
         </Chip>
       ) : (
         <ChipDropdown

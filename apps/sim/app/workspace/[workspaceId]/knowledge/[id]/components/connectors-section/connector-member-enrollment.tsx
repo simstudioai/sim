@@ -48,7 +48,12 @@ export function ConnectorMemberEnrollment({
             subject={subject}
             actions={[
               {
-                label: action,
+                id: 'enroll',
+                label: enrollment.isPending
+                  ? action === 'Reconnect'
+                    ? 'Reconnecting…'
+                    : 'Connecting…'
+                  : action,
                 icon: action === 'Reconnect' ? RefreshCw : Plus,
                 primary: true,
                 disabled: enrollment.isPending,

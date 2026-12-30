@@ -263,9 +263,19 @@ async function render(node: ReactNode, searchParams = '') {
   )
 }
 
+/** A button's visible text, leaving out the hidden reason a disabled control carries. */
+function visibleText(node: Element): string {
+  return Array.from(node.childNodes)
+    .map((child) => {
+      if (child instanceof Element) return child.hasAttribute('hidden') ? '' : visibleText(child)
+      return child.textContent ?? ''
+    })
+    .join('')
+}
+
 function button(label: string): HTMLButtonElement {
   const match = Array.from(document.querySelectorAll('button')).find(
-    (node) => node.textContent?.trim() === label || node.getAttribute('aria-label') === label
+    (node) => visibleText(node).trim() === label || node.getAttribute('aria-label') === label
   )
   expect(match, `Button ${label}`).toBeDefined()
   return match as HTMLButtonElement
@@ -846,10 +856,10 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(document.body.textContent).toContain(
       'Set Crawl as and save before changing the connection method'
     )
-    expect(button('Apply connection method')).toBeDisabled()
+    expect(button('Apply connection method')).toHaveAttribute('aria-disabled', 'true')
     expect(button('Save')).toBeDisabled()
     await fill(adminEmailPlaceholder, 'admin@example.com')
-    expect(button('Apply connection method')).toBeDisabled()
+    expect(button('Apply connection method')).toHaveAttribute('aria-disabled', 'true')
     await click(button('Edit settings'))
 
     expect(button('Member accounts')).toHaveAttribute('aria-checked', 'true')
@@ -917,7 +927,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(document.body.textContent).toContain('Member accounts')
     expect(
       Array.from(document.querySelectorAll('button')).some((node) =>
-        ['Admin or service account', 'Apply connection method'].includes(node.textContent ?? '')
+        ['Admin or service account', 'Apply connection method'].includes(visibleText(node))
       )
     ).toBe(false)
     expect(mocks.applyAccess).not.toHaveBeenCalled()
@@ -950,7 +960,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(button('Apply connection method')).toBeEnabled()
     mocks.features.knowledgeMemberAccess = false
     await render(cloneElement(modal))
-    expect(button('Apply connection method')).toBeDisabled()
+    expect(button('Apply connection method')).toHaveAttribute('aria-disabled', 'true')
     await click(button('Apply connection method'))
     expect(mocks.applyAccess).not.toHaveBeenCalled()
   })
@@ -987,7 +997,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
         )
       )
       expect(document.querySelector(`input[placeholder="${adminEmailPlaceholder}"]`)).toBeDisabled()
-      expect(button('Switch Folders to manual input')).toBeDisabled()
+      expect(button('Switch Folders to manual input')).toHaveAttribute('aria-disabled', 'true')
       expect(dropdown('Select file type')).toBeDisabled()
       const folders = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
         node.textContent?.includes('Select one or more folders (optional)')

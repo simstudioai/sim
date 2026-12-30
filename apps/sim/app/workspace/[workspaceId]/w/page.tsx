@@ -81,7 +81,7 @@ export default function WorkflowsPage() {
                     disabled={isCreatingWorkflow}
                     leftAdornment={isCreatingWorkflow ? <Spinner /> : undefined}
                   >
-                    New workflow
+                    {isCreatingWorkflow ? 'Creating workflow…' : 'New workflow'}
                   </Chip>
                 )
               }

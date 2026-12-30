@@ -325,6 +325,7 @@ function useInvitationActions<T extends InvitationTarget>({
       label: 'Resend invite',
       icon: Send,
       disabled: resending,
+      disabledReason: 'Sending invite',
       onSelect: () =>
         resend(target).catch((error) => {
           logger.error('Failed to resend invitation', { error })

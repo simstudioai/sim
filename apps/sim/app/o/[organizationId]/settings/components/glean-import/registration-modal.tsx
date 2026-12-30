@@ -105,6 +105,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           leftIcon={usesOwnClient ? ChevronDown : ChevronRight}
           aria-expanded={usesOwnClient}
           disabled={pending}
+          disabledReason='Setting up Glean'
           onClick={toggleOwnClient}
           className='self-start'
         >

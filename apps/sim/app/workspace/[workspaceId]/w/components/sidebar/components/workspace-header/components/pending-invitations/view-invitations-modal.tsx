@@ -75,6 +75,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
   const router = useRouter()
 
   const isBusy = acceptInvitation.isPending || declineInvitation.isPending
+  const busyReason = acceptInvitation.isPending ? 'Accepting invitation' : 'Declining invitation'
 
   const showFailure = (error: unknown, inv: MyInvitation, title: string) => {
     const code = getErrorMessage(error, '')
@@ -142,6 +143,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
               <div className='ml-auto flex shrink-0 gap-2'>
                 <Chip
                   disabled={isBusy}
+                  disabledReason={busyReason}
                   onClick={() => void handleDecline(inv)}
                   aria-label={`Decline invitation to ${invitationLabel(inv)}`}
                 >
@@ -150,6 +152,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                 <Chip
                   variant='primary'
                   disabled={isBusy || isDisclosureMissing}
+                  disabledReason={isBusy ? busyReason : 'Refresh invitation first'}
                   onClick={() => void handleAccept(inv)}
                 >
                   Accept
@@ -196,6 +199,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                       {isDisclosureMissing && (
                         <Chip
                           disabled={isBusy || invitationsQuery.isFetching}
+                          disabledReason={isBusy ? busyReason : 'Refreshing invitation'}
                           onClick={() => void invitationsQuery.refetch()}
                         >
                           Refresh invitation

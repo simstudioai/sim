@@ -108,6 +108,7 @@ export function GeneratedPasswordInput({
               size='icon-sm'
               onClick={handleGeneratePassword}
               disabled={disabled}
+              disabledReason='Saving changes'
               aria-label='Generate password'
             >
               <RefreshCw className='size-3.5' />
@@ -117,6 +118,7 @@ export function GeneratedPasswordInput({
             value={displayValue}
             label='Copy password'
             disabled={!displayValue || disabled}
+            disabledReason={displayValue ? 'Saving changes' : undefined}
           />
           <Button
             type='button'

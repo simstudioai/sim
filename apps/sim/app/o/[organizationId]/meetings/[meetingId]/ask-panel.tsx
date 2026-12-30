@@ -57,6 +57,7 @@ function AskComposer({
           variant='border-shadow'
           shape='round'
           disabled={asking || answering}
+          disabledReason='Wait for the current answer'
           onClick={() => onAsk(CATCH_ME_UP)}
         >
           Catch me up

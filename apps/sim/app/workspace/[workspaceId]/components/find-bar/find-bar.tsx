@@ -5,6 +5,8 @@ import { memo, useRef, useState } from 'react'
 import { Button, Chip, ChipInput, cn, MENU_STYLES, Spinner, Tooltip } from '@sim/emcn'
 import { ChevronDown, ChevronRight, ChevronUp, Search, X } from '@sim/emcn/icons'
 
+const NO_MATCHES_REASON = 'No matches'
+
 interface FindReplaceControls {
   value: string
   onChange: (value: string) => void
@@ -117,6 +119,7 @@ export const FindBar = memo(function FindBar({
   const hasQuery = query.trim().length > 0
   const hasMatches = count > 0
   const navEnabled = hasMatches && canNavigate
+  const navBlockedReason = hasMatches ? 'Wait for results' : NO_MATCHES_REASON
 
   /** The tally holds its last value while the next result set loads — blanking
    *  it on every keystroke reads as the feature breaking rather than working. */
@@ -209,13 +212,18 @@ export const FindBar = memo(function FindBar({
               className='shrink-0'
               aria-label='Previous match'
               disabled={!navEnabled}
+              disabledReason={navBlockedReason}
               onClick={onPrev}
             >
               <ChevronUp className='size-3.5' />
             </Button>
           </Tooltip.Trigger>
           <Tooltip.Content>
-            <Tooltip.Shortcut keys='Shift+Enter'>Previous match</Tooltip.Shortcut>
+            {navEnabled ? (
+              <Tooltip.Shortcut keys='Shift+Enter'>Previous match</Tooltip.Shortcut>
+            ) : (
+              navBlockedReason
+            )}
           </Tooltip.Content>
         </Tooltip.Root>
         <Tooltip.Root>
@@ -227,13 +235,18 @@ export const FindBar = memo(function FindBar({
               className='shrink-0'
               aria-label='Next match'
               disabled={!navEnabled}
+              disabledReason={navBlockedReason}
               onClick={onNext}
             >
               <ChevronDown className='size-3.5' />
             </Button>
           </Tooltip.Trigger>
           <Tooltip.Content>
-            <Tooltip.Shortcut keys='Enter'>Next match</Tooltip.Shortcut>
+            {navEnabled ? (
+              <Tooltip.Shortcut keys='Enter'>Next match</Tooltip.Shortcut>
+            ) : (
+              navBlockedReason
+            )}
           </Tooltip.Content>
         </Tooltip.Root>
         <Tooltip.Root>
@@ -277,6 +290,7 @@ export const FindBar = memo(function FindBar({
           <Chip
             size='sm'
             disabled={!replace.canReplace}
+            disabledReason={NO_MATCHES_REASON}
             onClick={() => {
               replace.onReplace()
               replaceInputRef.current?.focus()
@@ -287,7 +301,7 @@ export const FindBar = memo(function FindBar({
           <Chip
             size='sm'
             disabled={!replace.canReplaceAll}
-            disabledReason={truncated ? 'Narrow the search to replace all' : undefined}
+            disabledReason={truncated ? 'Narrow the search to replace all' : NO_MATCHES_REASON}
             aria-label='Replace all matches'
             onClick={() => {
               replace.onReplaceAll()

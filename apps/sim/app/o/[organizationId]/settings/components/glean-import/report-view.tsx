@@ -81,8 +81,8 @@ interface ProblemItemsProps {
   asOf: string
   /** Null where trying again makes no sense. */
   onRetry: ((id: string) => void) | null
-  /** False for a moment, while a choice is saved or a run starts. */
-  canRetry?: boolean
+  /** Why Try again is blocked for a moment, while a choice is saved or a run starts. */
+  retryBlockedReason?: string
 }
 
 /** The items of one type that share an outcome, each with its reason. */
@@ -92,7 +92,7 @@ function ProblemItems({
   problem,
   asOf,
   onRetry,
-  canRetry = true,
+  retryBlockedReason,
 }: ProblemItemsProps) {
   const { filter } = problem
   const list = useGleanImportItems(organizationId, { section, filter, asOf })
@@ -119,7 +119,8 @@ function ProblemItems({
                   icon: RefreshCw,
                   primary: true,
                   onSelect: () => retry(item.id),
-                  disabled: !canRetry,
+                  disabled: Boolean(retryBlockedReason),
+                  disabledReason: retryBlockedReason,
                 },
               ]
             : []),
@@ -164,7 +165,8 @@ interface ReportViewProps {
   account: ReactNode
   /** Null while Glean cannot be read at all. */
   onRetry: ((ids?: string[]) => void) | null
-  canRetry: boolean
+  /** Why Try again is blocked, if it is. */
+  retryBlockedReason?: string
 }
 
 /** What came over, what didn't and why, and what is left for the person to do. */
@@ -175,7 +177,7 @@ export function ReportView({
   asOf,
   account,
   onRetry,
-  canRetry,
+  retryBlockedReason,
 }: ReportViewProps) {
   const { latestRun: run } = state
   const shown = sectionsOf(state)
@@ -188,7 +190,11 @@ export function ReportView({
   const retryable = total((counts) => counts.retryable)
   /** Retries everything, so it sits on a section whose rows it retries, and on one only. */
   const retryAll = onRetry && retryable > 1 && (
-    <Chip onClick={() => onRetry()} disabled={!canRetry}>
+    <Chip
+      onClick={() => onRetry()}
+      disabled={Boolean(retryBlockedReason)}
+      disabledReason={retryBlockedReason}
+    >
       Try all again
     </Chip>
   )
@@ -284,7 +290,7 @@ export function ReportView({
               problem={problem}
               asOf={asOf}
               onRetry={problem === UNFINISHED && onRetry ? (id) => onRetry([id]) : null}
-              canRetry={canRetry}
+              retryBlockedReason={retryBlockedReason}
             />
           ))}
         </SettingsList>
@@ -300,7 +306,7 @@ export function ReportView({
               problem={problem}
               asOf={asOf}
               onRetry={onRetry && ((id) => onRetry([id]))}
-              canRetry={canRetry}
+              retryBlockedReason={retryBlockedReason}
             />
           ))}
         </SettingsList>

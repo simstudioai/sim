@@ -242,7 +242,8 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   onSelect: () => setLinkingEvent(true),
                 },
                 canRegenerate && {
-                  label: 'Regenerate summary',
+                  id: 'regenerate-summary',
+                  label: regenerate.isPending ? 'Regenerating…' : 'Regenerate summary',
                   icon: RefreshCw,
                   onSelect: regenerate.start,
                   disabled: regenerate.isPending,

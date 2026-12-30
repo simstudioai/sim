@@ -79,6 +79,7 @@ function PreviewNavigationControls({
         leftIcon={ChevronLeft}
         onClick={onPrevious}
         disabled={current <= 1}
+        disabledReason={`Already on first ${label}`}
         aria-label={`Previous ${label}`}
       />
       <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-primary)]'>
@@ -88,6 +89,7 @@ function PreviewNavigationControls({
         leftIcon={ChevronRight}
         onClick={onNext}
         disabled={current >= total}
+        disabledReason={`Already on last ${label}`}
         aria-label={`Next ${label}`}
       />
     </>

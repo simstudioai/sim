@@ -66,6 +66,7 @@ import { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 
+const NO_MATCHES_REASON = 'No matches'
 const SEARCH_PANEL_WIDTH = 360
 const SEARCH_PANEL_COLLAPSED_HEIGHT = 82
 const SEARCH_PANEL_EXPANDED_HEIGHT = 156
@@ -671,6 +672,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             size='icon'
             className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
+            disabledReason={NO_MATCHES_REASON}
             onClick={() => handleMoveActiveMatch(-1)}
           >
             <ChevronUp className='size-4 text-[var(--text-icon)]' />
@@ -681,6 +683,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             size='icon'
             className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
+            disabledReason={NO_MATCHES_REASON}
             onClick={() => handleMoveActiveMatch(1)}
           >
             <ChevronDown className='size-4 text-[var(--text-icon)]' />

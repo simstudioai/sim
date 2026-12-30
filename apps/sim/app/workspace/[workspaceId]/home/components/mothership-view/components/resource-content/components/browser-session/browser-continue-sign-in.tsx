@@ -157,13 +157,13 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
         <>
           {profiles.length === 1 ? (
             <Chip disabled={starting} onClick={() => void continueIn(onlyChoice)}>
-              Continue in {onlyChoice.label}
+              {starting ? 'Continuing…' : `Continue in ${onlyChoice.label}`}
             </Chip>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Chip rightIcon={ChevronDown} disabled={starting}>
-                  Choose browser
+                  {starting ? 'Continuing…' : 'Choose browser'}
                 </Chip>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' width='menu'>
