@@ -836,6 +836,8 @@ describe('the summary of a meeting that stopped', () => {
   const over = () => fake.deps.onSettled({ organizationId: 'org-1', id: 'meeting-1' })
 
   beforeEach(() => {
+    // No calendar is looked at, so the only timers left are the summary's own.
+    settings.meetingCallPrompt = false
     allow(true)
     show({})
   })

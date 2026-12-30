@@ -1119,11 +1119,11 @@ describe('the meetings the recorder offers to record', () => {
     expect(await upcoming()).toEqual(['just-begun', 'in-one', 'outlook', 'in-ten'])
   })
 
-  it('lists nothing, and does not fail, when no calendar is connected or none answers', async () => {
+  it('lists nothing when no calendar is connected, and fails while one cannot be reached', async () => {
     expect(await upcoming()).toEqual([])
     const calendar = await connect('google', [meetingAt('soon', 2)])
     calendar.refuse = () => jsonResponse({}, 500)
-    expect(await upcoming()).toEqual([])
+    await expect(upcoming()).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   it('reads no calendar for a member who may not record', async () => {

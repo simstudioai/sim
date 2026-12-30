@@ -106,6 +106,8 @@ export function createMeetings(deps: MeetingsDeps) {
   let microphones: Microphone[] = []
   /** What the pill offers to record, until the person answers, it is over, or a recording starts. */
   let offer: MeetingOffer | null = null
+  /** Recordings asked for that have yet to start, or fail to. */
+  let starting = 0
 
   const notifier = new MeetingNotifier({ preferences: deps.preferences })
   /** Apart from what is asked about a recording, which comes and goes while one waits. */
@@ -195,9 +197,11 @@ export function createMeetings(deps: MeetingsDeps) {
       return access ? service.listUpcomingEvents(access.organizationId) : []
     },
     onStarting: (event) => {
-      // Not over a recording, nor one still being saved, nor another meeting's offer; it is
-      // offered once those are gone. An offer for a call gives way to it.
-      if (isUnfinished(service.getRecording()) || (offer && 'event' in offer)) return false
+      // Not over a recording, one starting or one still being saved, nor another meeting's offer;
+      // it is offered once those are gone. An offer for a call gives way to it.
+      if (starting > 0 || isUnfinished(service.getRecording()) || (offer && 'event' in offer)) {
+        return false
+      }
       offerToRecord({ event })
       return true
     },
@@ -424,8 +428,9 @@ export function createMeetings(deps: MeetingsDeps) {
       case 'record': {
         const answered = offer
         if (!answered) break
-        withdrawOffer()
+        // Started first, so that no meeting held back is offered over it.
         void record('event' in answered ? eventReference(answered.event) : undefined)
+        withdrawOffer()
         break
       }
       case 'not-now':
@@ -449,8 +454,24 @@ export function createMeetings(deps: MeetingsDeps) {
     meetingWindow.open({ organizationId: recording.organizationId, id: recording.meetingId })
   }
 
-  /** `calendarEvent`: the meeting it was offered as, for Sim to link the recording to. */
-  async function record(calendarEvent?: CalendarEventReference, takeover = false): Promise<void> {
+  /**
+   * `calendarEvent`: the meeting it was offered as, for Sim to link the recording to. No meeting is
+   * offered while it starts; once it has, or has not, one held back may be.
+   */
+  async function record(calendarEvent?: CalendarEventReference): Promise<void> {
+    starting += 1
+    try {
+      await startRecording(calendarEvent)
+    } finally {
+      starting -= 1
+      calendar.retry()
+    }
+  }
+
+  async function startRecording(
+    calendarEvent?: CalendarEventReference,
+    takeover = false
+  ): Promise<void> {
     const access = service.access()
     if (!access) return
     let organizationId: string
@@ -471,7 +492,7 @@ export function createMeetings(deps: MeetingsDeps) {
       cancelId: 1,
       floating: true,
     })
-    if (response === 0) await record(calendarEvent, true)
+    if (response === 0) await startRecording(calendarEvent, true)
   }
 
   async function resume(): Promise<void> {
