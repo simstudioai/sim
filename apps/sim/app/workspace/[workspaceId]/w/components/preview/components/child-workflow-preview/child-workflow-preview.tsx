@@ -12,19 +12,12 @@ interface ChildWorkflowPreviewProps {
   workspaceId: string
   /** The workflow a Workflow block runs. */
   workflowId: string
-  /** Whether the thumbnail carries an Open in new tab button. Defaults to true. */
-  showOpen?: boolean
 }
 
 /**
- * The "Workflow preview" field shown above a workflow's settings (a Workflow block, a table's
- * workflow column): a thumbnail of the workflow with a button that opens it in a new tab.
+ * The "Workflow preview" field shown above a Workflow block's settings: a thumbnail of the workflow with a button that opens it in a new tab.
  */
-export function ChildWorkflowPreview({
-  workspaceId,
-  workflowId,
-  showOpen = true,
-}: ChildWorkflowPreviewProps) {
+export function ChildWorkflowPreview({ workspaceId, workflowId }: ChildWorkflowPreviewProps) {
   const workflowStateQuery = useWorkflowState(workflowId)
   const { data: workflowState, isLoading, error } = workflowStateQuery
   const isDeleted = isApiClientError(error) && error.status === 404
@@ -51,24 +44,22 @@ export function ChildWorkflowPreview({
                   lightweight
                 />
               </div>
-              {showOpen && (
-                <Chip
-                  aria-label='Open in new tab'
-                  type='button'
-                  variant='border-shadow'
-                  size='sm'
-                  iconOnly
-                  onClick={() =>
-                    window.open(
-                      `/workspace/${workspaceId}/w/${workflowId}`,
-                      '_blank',
-                      'noopener,noreferrer'
-                    )
-                  }
-                  className='absolute right-1.5 bottom-1.5 z-10'
-                  leftIcon={ArrowUpRight}
-                />
-              )}
+              <Chip
+                aria-label='Open in new tab'
+                type='button'
+                variant='border-shadow'
+                size='sm'
+                iconOnly
+                onClick={() =>
+                  window.open(
+                    `/workspace/${workspaceId}/w/${workflowId}`,
+                    '_blank',
+                    'noopener,noreferrer'
+                  )
+                }
+                className='absolute right-1.5 bottom-1.5 z-10'
+                leftIcon={ArrowUpRight}
+              />
             </>
           ) : isDeleted ? (
             <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>

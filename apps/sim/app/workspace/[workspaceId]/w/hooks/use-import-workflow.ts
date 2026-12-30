@@ -205,7 +205,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               logger.error('Failed to import workflow', { name: workflow.name, error })
               failed.push({
                 name: workflow.name,
-                reason: getUserFacingErrorMessage(error, 'Try again.'),
+                reason: getUserFacingErrorMessage(error, 'Try again'),
               })
             }
           }
@@ -221,7 +221,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               logger.error('Failed to import workflow', { name: workflow.name, error })
               failed.push({
                 name: workflow.name,
-                reason: getUserFacingErrorMessage(error, 'Try again.'),
+                reason: getUserFacingErrorMessage(error, 'Try again'),
               })
             }
           }
