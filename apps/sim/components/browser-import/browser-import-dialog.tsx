@@ -12,17 +12,15 @@ import { getDesktopBridge } from '@/lib/desktop'
 import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
 const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
-  'unsupported-platform': 'Importing from another browser is only supported on macOS',
+  'unsupported-platform': 'Browser import is only available on macOS',
   'chrome-not-found': "Couldn't find browser profile",
-  'keychain-unavailable':
-    "Sim needs your permission to read that browser's saved data. Allow the Keychain prompt and try again",
+  'keychain-unavailable': 'Allow Keychain access when macOS asks, then try again',
   'keychain-item-missing': 'Open that browser once, then import again',
   'profile-unreadable':
     "Couldn't read browser data. Try quitting the other browser, then import again",
   'unsupported-schema': "Sim can't read that browser's data format yet",
-  'nothing-imported': 'Nothing from that profile could be imported',
-  'vault-unavailable':
-    'This device cannot store passwords securely, so saved passwords were not imported',
+  'nothing-imported': "Couldn't import anything from that profile",
+  'vault-unavailable': "Passwords not imported. This device can't store them securely",
   unknown: "Couldn't import from browser",
 }
 
