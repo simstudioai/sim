@@ -8,6 +8,7 @@ import {
   type ComboboxOption,
   type ComboboxOptionGroup,
   FieldDivider,
+  focusRingOutsetClass,
   Label,
   PositionedMenu,
   Tooltip,
@@ -1605,6 +1606,7 @@ export const ToolInput = memo(function ToolInput({
               onDragOver={(e) => handleDragOver(e, toolIndex)}
               onDrop={(e) => handleDrop(e, toolIndex)}
             >
+              {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers; it holds its own buttons, so it cannot be a <button> */}
               <div
                 className={cn(
                   'flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',
@@ -1676,18 +1678,20 @@ export const ToolInput = memo(function ToolInput({
                       return (
                         <Tooltip.Root>
                           <Tooltip.Trigger asChild>
-                            <Badge
-                              variant={getIssueBadgeVariant(issue)}
-                              className='cursor-pointer'
-                              dot
-                              onClick={(e: React.MouseEvent) => {
+                            <button
+                              type='button'
+                              className={cn('flex shrink-0 rounded-md', focusRingOutsetClass)}
+                              onClick={(e) => {
                                 e.stopPropagation()
                                 e.preventDefault()
                                 navigateToSettings({ section: 'mcp', mcpServerId: serverId })
                               }}
+                              onKeyDown={(e) => e.stopPropagation()}
                             >
-                              {getIssueBadgeLabel(issue)}
-                            </Badge>
+                              <Badge variant={getIssueBadgeVariant(issue)} dot>
+                                {getIssueBadgeLabel(issue)}
+                              </Badge>
+                            </button>
                           </Tooltip.Trigger>
                           <Tooltip.Content>
                             <span>{issue.message}: click to open settings</span>

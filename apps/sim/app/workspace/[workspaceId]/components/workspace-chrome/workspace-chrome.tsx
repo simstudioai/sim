@@ -442,6 +442,7 @@ export function WorkspaceChrome({
           sidebarAway ? 'h-[var(--desktop-title-bar-height)]' : 'h-2'
         )}
       />
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- delegated: closes the mobile navigation after a link inside it is followed, which keyboard activation also fires as a click */}
       <div
         id={navigationId}
         ref={cardRef}

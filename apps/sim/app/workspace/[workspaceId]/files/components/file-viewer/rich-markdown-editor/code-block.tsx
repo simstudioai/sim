@@ -260,6 +260,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
       </pre>
       {showRendered && (
         // Select the whole node instead of placing a caret, which would flip the block to source.
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer only: a mouse press on the rendered view selects the node; the keyboard selects it through the editor
         <div
           contentEditable={false}
           className={cn(isDashboard && 'dashboard-embed', isDiff && 'diff-embed')}

@@ -350,6 +350,7 @@ const DropdownMenuItem = React.forwardRef<
     )
     if (action) {
       return (
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- moves focus between the row and its action button as arrow keys bubble from them
         <div
           className={cn('group/dropdownitem relative', rowActionsGroupClass)}
           onKeyDown={(event) => {

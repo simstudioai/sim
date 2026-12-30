@@ -128,6 +128,7 @@ const ToolbarItem = memo(function ToolbarItem({
   )
 
   const row = (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers; the row is also a drag source
     <div
       ref={itemRef}
       role={onClick ? 'button' : undefined}

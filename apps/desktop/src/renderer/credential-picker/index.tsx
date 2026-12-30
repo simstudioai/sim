@@ -154,6 +154,7 @@ function FillList({ configuration, api }: FillListProps) {
 
   const disabled = pending || error?.stale === true
   const row = (account: CredentialPickerAccount) => (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- an option of the listbox, whose onKeyDown owns keyboard selection
     <div
       key={account.id}
       role='option'

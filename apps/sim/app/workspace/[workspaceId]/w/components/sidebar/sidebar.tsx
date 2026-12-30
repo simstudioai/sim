@@ -1069,6 +1069,7 @@ export const Sidebar = memo(function Sidebar({
         onChange={handleImportFileChange}
       />
       <div className='relative h-full'>
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a click on the sidebar's empty background clears the selection; there is no background for the keyboard to activate */}
         <aside
           className='group/rail sidebar-container relative h-full overflow-hidden bg-[var(--surface-1)] [&_.group.cursor-pointer]:duration-0'
           data-collapsed={isCollapsed || undefined}

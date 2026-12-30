@@ -105,6 +105,7 @@ export function ConnectorConfigFields({
                * inert without affecting the buttons' own handlers.
                */
               <span
+                role='presentation'
                 className='flex w-full items-center justify-between'
                 onClick={(event) => event.preventDefault()}
               >

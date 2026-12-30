@@ -141,6 +141,7 @@ export function BrowserFindBar({
 
   return (
     // The panel and the global command layer both listen for keys typed here.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches keys as they bubble from the find input inside it
     <div className='min-w-0' onKeyDown={handleKeyDown}>
       <FindBar
         docked

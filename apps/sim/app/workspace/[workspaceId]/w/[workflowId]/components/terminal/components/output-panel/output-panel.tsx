@@ -225,6 +225,7 @@ export const OutputPanel = React.memo(function OutputPanel({
         <OutputPanelResizer />
 
         {/* Header */}
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the header is a pointer shortcut for its own toggle button */}
         <div
           className='group flex h-11 shrink-0 cursor-pointer items-center justify-between bg-[var(--bg)] pr-4 pl-2.5 md:h-7.5'
           onClick={handleHeaderClick}

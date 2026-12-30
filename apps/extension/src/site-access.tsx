@@ -153,6 +153,7 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
   }, [])
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a backdrop click on the native dialog; Escape closes it through onCancel
     <dialog
       ref={mountAccessDialog}
       aria-labelledby='page-access-title'

@@ -913,6 +913,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
         {/* Start inputs button and output selector - with max-width to prevent overflow */}
         <div
+          role='presentation'
           className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'
           onMouseDown={(e) => e.stopPropagation()}
         >

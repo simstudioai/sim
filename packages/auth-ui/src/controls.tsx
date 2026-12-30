@@ -473,6 +473,7 @@ export function AuthSelect({
             tabIndex={0}
           >
             {filtered.map((option) => (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- an option of the listbox, whose onKeyDown owns keyboard selection through aria-activedescendant
               <div
                 key={option.value}
                 id={`${listId}-${option.value}`}

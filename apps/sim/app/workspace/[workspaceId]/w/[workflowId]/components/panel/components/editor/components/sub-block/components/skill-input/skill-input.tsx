@@ -169,6 +169,7 @@ export function SkillInput({
                 key={stored.skillId}
                 className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)] transition-all duration-200 ease-in-out'
               >
+                {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers; it holds its own buttons, so it cannot be a <button> */}
                 <div
                   className={cn(
                     'flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',

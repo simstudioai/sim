@@ -35,7 +35,7 @@ import {
   type WorkflowBorderCursorHandle,
   type WorkflowBorderPort,
 } from './border'
-import { ChildWorkflowDeployBadge } from './child-deploy-badge'
+import { BADGE_BUTTON_CLASS, ChildWorkflowDeployBadge } from './child-deploy-badge'
 import {
   getCursorBranchSourceHandleId,
   getCursorSourceHandleId,
@@ -670,6 +670,7 @@ export function WorkflowBlockView({
           </div>
         </>
       )}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers */}
       <div
         ref={contentRef}
         role={onSelect ? 'button' : undefined}
@@ -797,27 +798,29 @@ export function WorkflowBlockView({
             {sunsetStatus && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Badge
-                    variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'}
-                    className={canFixSunset ? 'cursor-pointer' : 'cursor-not-allowed'}
-                    dot
-                    role={canFixSunset ? 'button' : undefined}
-                    tabIndex={canFixSunset ? 0 : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (canFixSunset) onFixSunset?.()
-                    }}
-                    onKeyDown={
-                      canFixSunset
-                        ? (e) => {
-                            e.stopPropagation()
-                            handleKeyboardActivation(e, () => onFixSunset?.())
-                          }
-                        : undefined
-                    }
-                  >
-                    {sunsetStatus}
-                  </Badge>
+                  {canFixSunset ? (
+                    <button
+                      type='button'
+                      className={BADGE_BUTTON_CLASS}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onFixSunset?.()
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <Badge variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'} dot>
+                        {sunsetStatus}
+                      </Badge>
+                    </button>
+                  ) : (
+                    <Badge
+                      variant={sunsetStatus === 'deprecated' ? 'red' : 'amber'}
+                      className='cursor-not-allowed'
+                      dot
+                    >
+                      {sunsetStatus}
+                    </Badge>
+                  )}
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   <span className='text-sm'>
@@ -840,17 +843,19 @@ export function WorkflowBlockView({
             {type === 'schedule' && shouldShowScheduleBadge && scheduleIsDisabled && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Badge
-                    variant='amber'
-                    className='cursor-pointer'
-                    dot
+                  <button
+                    type='button'
+                    className={BADGE_BUTTON_CLASS}
                     onClick={(e) => {
                       e.stopPropagation()
                       onReactivateSchedule?.()
                     }}
+                    onKeyDown={(e) => e.stopPropagation()}
                   >
-                    disabled
-                  </Badge>
+                    <Badge variant='amber' dot>
+                      disabled
+                    </Badge>
+                  </button>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   {scheduleDisabledReason && <p className='text-sm'>{scheduleDisabledReason}</p>}
@@ -886,20 +891,25 @@ export function WorkflowBlockView({
             {isWebhookConfigured && isWebhookDisabled && webhookId && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <Badge
-                    variant='amber'
-                    className={onReactivateWebhook && 'cursor-pointer'}
-                    dot
-                    onClick={
-                      onReactivateWebhook &&
-                      ((e) => {
+                  {onReactivateWebhook ? (
+                    <button
+                      type='button'
+                      className={BADGE_BUTTON_CLASS}
+                      onClick={(e) => {
                         e.stopPropagation()
                         onReactivateWebhook()
-                      })
-                    }
-                  >
-                    disabled
-                  </Badge>
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <Badge variant='amber' dot>
+                        disabled
+                      </Badge>
+                    </button>
+                  ) : (
+                    <Badge variant='amber' dot>
+                      disabled
+                    </Badge>
+                  )}
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   <span className='text-sm'>
@@ -945,6 +955,7 @@ export function WorkflowBlockView({
             )}
             {showErrorRow && (
               <div
+                role='presentation'
                 className='flex h-6 shrink-0 items-center justify-between rounded-md bg-[var(--surface-tint)] pr-1 pl-2'
                 /* The card is a drag handle and the row holds a control, so the
                    pointer must not start a node drag here. */

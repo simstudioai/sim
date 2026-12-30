@@ -786,6 +786,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     />
   )
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the composer's padding focuses its editor, which the keyboard reaches directly
     <div
       onClick={handleContainerClick}
       onFocusCapture={() => {

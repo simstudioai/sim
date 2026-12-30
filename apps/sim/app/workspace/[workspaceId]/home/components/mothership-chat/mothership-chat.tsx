@@ -1093,6 +1093,7 @@ export function MothershipChat({
       onNavigateToChat={onNavigateToChat}
       onWorkspaceResourceSelect={onWorkspaceResourceSelect}
     >
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches the find shortcuts as they bubble from anywhere in the chat */}
       <div
         ref={containerRef}
         onKeyDown={find.onKeyDown}

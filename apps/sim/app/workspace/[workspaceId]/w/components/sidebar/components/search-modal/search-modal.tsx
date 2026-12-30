@@ -1506,6 +1506,7 @@ export function SearchDialog({
 
   return createPortal(
     <>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the scrim closes the modal; Escape closes it from the keyboard */}
       <div
         className={cn(
           modalScrimClass,

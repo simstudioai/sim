@@ -39,7 +39,11 @@ export const TerminalActions = memo(function TerminalActions({
   const setStructuredView = useTerminalStore((state) => state.setStructuredView)
 
   return (
-    <div className='flex items-center gap-2' onClick={(e) => e.stopPropagation()}>
+    <div
+      role='presentation'
+      className='flex items-center gap-2'
+      onClick={(e) => e.stopPropagation()}
+    >
       {hasEntries && (
         <Tooltip.Root>
           <Tooltip.Trigger asChild>

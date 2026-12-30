@@ -96,12 +96,14 @@ function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         <Tooltip.Content>{label}</Tooltip.Content>
       </Tooltip.Root>
       <PopoverContent
+        appearance='panel'
         side='top'
         align='start'
         sideOffset={4}
-        maxHeight={360}
-        border
-        className={cn('w-105', POPOVER_ANIMATION_CLASSES)}
+        className={cn(
+          'flex max-h-90 w-105 max-w-[calc(100vw-16px)] flex-col overflow-auto p-1',
+          POPOVER_ANIMATION_CLASSES
+        )}
       >
         {sources.map((source) => (
           <SourceCard key={source.url} source={source} />

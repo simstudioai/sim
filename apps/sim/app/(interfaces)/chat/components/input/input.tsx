@@ -146,6 +146,7 @@ export const ChatInput: React.FC<{
   return (
     <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-6 md:pb-4'>
       <div className='w-full max-w-thread'>
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a click on the composer's padding focuses its textarea, which the keyboard reaches directly */}
         <div
           role='group'
           aria-label='Chat message input'

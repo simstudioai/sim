@@ -127,6 +127,7 @@ export const FindBar = memo(function FindBar({
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches Escape as it bubbles from the find input inside it
     <div
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return

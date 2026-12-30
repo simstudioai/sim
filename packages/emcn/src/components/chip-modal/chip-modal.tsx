@@ -243,6 +243,7 @@ export const ChipModalSurface = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, children, onKeyDown, ...props }, ref) => (
+  // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches Enter as it bubbles from the modal's fields
   <div
     ref={ref}
     className={cn(

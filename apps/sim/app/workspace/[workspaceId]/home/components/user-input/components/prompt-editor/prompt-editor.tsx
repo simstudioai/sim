@@ -178,6 +178,7 @@ export function PromptEditor({
   }, [value, editor.contexts, usePlainTextMode])
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the scroller's padding focuses its textarea, which the keyboard reaches directly
     <div
       ref={scrollerRef}
       className={cn(SCROLLER_CLASSES, 'cursor-text', className)}

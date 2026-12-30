@@ -1,4 +1,7 @@
-import { Badge, handleKeyboardActivation, Tooltip } from '@sim/emcn'
+import { Badge, cn, focusRingOutsetClass, Tooltip } from '@sim/emcn'
+
+/** A status badge that is also its own action: the button carries the focus ring, the badge the look. */
+export const BADGE_BUTTON_CLASS = cn('flex shrink-0 rounded-md', focusRingOutsetClass)
 
 interface ChildWorkflowDeployBadgeProps {
   /** Whether the child workflow has a live deployment. */
@@ -31,31 +34,23 @@ export function ChildWorkflowDeployBadge({
     )
   }
 
-  const deploy = () => {
-    if (!isDeploying) onDeploy()
-  }
-
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <Badge
-          variant={variant}
-          className='cursor-pointer'
-          dot
-          role='button'
-          tabIndex={0}
+        <button
+          type='button'
+          className={BADGE_BUTTON_CLASS}
           onClick={(e) => {
             e.stopPropagation()
             e.preventDefault()
-            deploy()
+            if (!isDeploying) onDeploy()
           }}
-          onKeyDown={(e) => {
-            e.stopPropagation()
-            handleKeyboardActivation(e, deploy)
-          }}
+          onKeyDown={(e) => e.stopPropagation()}
         >
-          {isDeploying ? 'Deploying…' : status}
-        </Badge>
+          <Badge variant={variant} dot>
+            {isDeploying ? 'Deploying…' : status}
+          </Badge>
+        </button>
       </Tooltip.Trigger>
       <Tooltip.Content>
         <span className='text-sm'>{isDeployed ? 'Click to redeploy' : 'Click to deploy'}</span>

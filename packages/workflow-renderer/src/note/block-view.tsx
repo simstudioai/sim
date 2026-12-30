@@ -926,6 +926,7 @@ export function NoteBlockView({
             </div>
           </>
         )}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever the note is not edited in place */}
         <div
           data-note-card=''
           role={isInlineEditable ? undefined : 'button'}
@@ -1119,6 +1120,7 @@ export function NoteBlockView({
             )}
           >
             {editingField === 'content' ? (
+              // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keeps editor events off the canvas and catches Escape as it bubbles from the editor
               <div
                 /* The card is `select-none` so dragging it around the canvas
                    never highlights its text. Editing has to opt back in, or the

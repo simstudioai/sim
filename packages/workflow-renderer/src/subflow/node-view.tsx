@@ -596,6 +596,7 @@ export function SubflowNodeView({
           />
         )}
 
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers */}
         <div
           role={onSelect ? 'button' : undefined}
           tabIndex={onSelect ? 0 : undefined}
@@ -640,6 +641,7 @@ export function SubflowNodeView({
          * are rendered as sibling divs at the viewport level by ReactFlow (not as
          * DOM children), so enabling pointer events here doesn't block them.
          */}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers */}
         <div
           role={onSelect ? 'button' : undefined}
           tabIndex={onSelect ? (isPreview ? -1 : 0) : undefined}
