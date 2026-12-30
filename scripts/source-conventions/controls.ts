@@ -45,6 +45,10 @@
  *   'Save'}`: the pending label is the reason), and `loading.tsx` and `ResourceChromeFallback`,
  *   which draw inert placeholders. `DropdownMenuItem` takes no `disabledReason`, so a disabled row
  *   is a menu action object, where the key exists.
+ * - `shortcut-literal` (`sim-styling.md` "One mark per verb"): a `Tooltip.Shortcut` whose `keys`
+ *   is a string literal naming a modifier or Enter (`'Shift+Enter'`, `'⌘K'`, `'Enter'`). Those
+ *   read differently on macOS (`⇧↵`, `⌘K`, `↵`) than elsewhere, which `formatShortcut` renders.
+ *   A key with one form everywhere (`'Esc'`, `'/'`) is not counted.
  */
 import {
   attributeExpression,
@@ -81,6 +85,8 @@ const FIXES = {
     'A badge is a `<span>` that a keyboard cannot focus or press: make the command a `Chip` (or an icon `Button` with `aria-label`), or a `<button>` wrapping the badge where the badge look is the point; a `Badge` alone is status (.claude/rules/emcn-components.md "Component catalogue").',
   'stable-action-id':
     "Give the action a stable `id` (`id: 'verify'`): lists key an action by `id ?? label`, so a label that flips (`'Verify'` → `'Checking…'`) remounts the row and drops its focus (.claude/rules/sim-settings-pages.md \"Header actions\").",
+  'shortcut-literal':
+    'Build the hint with `formatShortcut` from `@/lib/core/utils/platform` (`formatShortcut(\'Enter\', { shift: true, primary: false })`), which shows `⇧↵` on macOS and `Shift+Enter` elsewhere; never hard-code a modifier or Enter (.claude/rules/sim-styling.md "One mark per verb").',
   'disabled-reason':
     "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
 }
@@ -480,6 +486,22 @@ function findMissingDisabledReasons(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** A modifier, or Enter, written into a hint: the forms `formatShortcut` renders per platform. */
+const PLATFORM_KEY = /\b(?:Shift|Ctrl|Control|Cmd|Command|Alt|Option|Meta|Enter|Return)\b|[⌘⇧⌥⌃↵⏎]/
+
+function findShortcutLiterals(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement' || jsxElementName(node) !== 'Tooltip.Shortcut') return
+    const keys = attributeNamed(node, 'keys')
+    const text = keys && jsxAttributeText(keys)
+    if (text && PLATFORM_KEY.test(text)) {
+      violations.push({ rule: 'shortcut-literal', file, line: lineOf(node), detail: text })
+    }
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\buseDebounce\b/.test(f.source),
@@ -504,6 +526,10 @@ const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.chrome && !PLACEHOLDER_MODULE.test(f.path) && /\bdisabled\b/.test(f.source),
     find: (f, program) => findMissingDisabledReasons(f.path, program),
+  },
+  {
+    wants: (f) => f.tsx && !f.test && f.source.includes('Tooltip.Shortcut'),
+    find: (f, program) => findShortcutLiterals(f.path, program),
   },
 ]
 
