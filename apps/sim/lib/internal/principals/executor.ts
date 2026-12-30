@@ -1,4 +1,5 @@
 import {
+  type BoundWorkflowExecutionDelegatedPrincipal,
   type DelegatedPrincipal,
   EXECUTOR_DELEGATION_TTL_MS,
   type ExecutorGovernedSubject,
@@ -143,18 +144,33 @@ export async function createExecutorOrganizationPrincipal({
   context,
   audience,
   accepts,
+  bound: alreadyBound,
 }: {
   context: InternalToolOperationContext
   audience: string
   accepts: readonly RunPersonProof[]
+  /**
+   * The run's delegation, when the caller bound it for `context` and `audience` already. The two
+   * principals then share one `delegationId`, which ties the person to that same binding.
+   */
+  bound?: BoundWorkflowExecutionDelegatedPrincipal
 }): Promise<ExecutorOrganizationDelegatedPrincipal> {
-  const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
+  const origin = context.executorDelegationOrigin
+  if (
+    alreadyBound &&
+    (alreadyBound.audience !== audience ||
+      alreadyBound.delegationContext.workflowId !== origin?.workflowId ||
+      alreadyBound.delegationContext.executionId !== origin?.executionId)
+  )
+    throw new Error('A reused delegation must be bound for this run and audience')
+  const bound =
+    alreadyBound ?? (await createExecutorPrincipalFromExecutionContext({ context, audience }))
   const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
   if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()
   const organizationId = workspace.workspaceOrganizationId
   const { userId: subjectUserId } = await resolveRunPerson({
     bound,
-    origin: context.executorDelegationOrigin ?? {},
+    origin: origin ?? {},
     organizationId,
     accepts,
   })

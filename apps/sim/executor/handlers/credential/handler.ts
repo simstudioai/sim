@@ -177,6 +177,7 @@ export class CredentialBlockHandler implements BlockHandler {
           context: ctx,
           audience: CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
           accepts: ASKER_ACCOUNT_PERSONS,
+          bound: principal,
         }).catch((error: unknown) => {
           if (error instanceof PrincipalSubjectUserRequiredError)
             throw new OrchestrationError('forbidden', NO_ASKER_MESSAGE)
@@ -186,7 +187,7 @@ export class CredentialBlockHandler implements BlockHandler {
           principal,
           input: {
             workspaceId: ctx.workspaceId,
-            askerUserId: asker.subjectUserId,
+            asker,
             providerId: requireString(inputs.organizationProvider, 'Integration'),
             ...parseConnectReturnTo(inputs.returnTo),
           },
