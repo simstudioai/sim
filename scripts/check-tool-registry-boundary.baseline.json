@@ -78,6 +78,10 @@
       "modules": 5,
       "gateways": {}
     },
+    "app/workspace/[workspaceId]/changelog/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/changelog/layout.tsx": {
       "modules": 1762,
       "gateways": {
@@ -128,6 +132,10 @@
         "apps/sim/triggers/registry.ts": 601,
         "apps/sim/blocks/registry.ts": 378
       }
+    },
+    "app/workspace/[workspaceId]/dashboards/error.tsx": {
+      "modules": 8,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/dashboards/layout.tsx": {
       "modules": 20,
@@ -601,6 +609,10 @@
         "apps/sim/hooks/queries/workspace.ts": 125,
         "apps/sim/lib/api/contracts/index.ts": 123
       }
+    },
+    "app/workspace/[workspaceId]/upgrade/error.tsx": {
+      "modules": 8,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/upgrade/page.tsx": {
       "modules": 229,

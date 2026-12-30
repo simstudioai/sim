@@ -157,6 +157,7 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
         <SettingsRowActions
           subject={document.filename}
           actions={answers.map((kind) => ({
+            id: kind,
             label:
               answer.isPending && answer.variables?.answer === kind
                 ? ANSWER_LABELS[kind].pending

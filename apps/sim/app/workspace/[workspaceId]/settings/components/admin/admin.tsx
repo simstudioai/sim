@@ -237,6 +237,7 @@ export function Admin() {
     const disabledReason = disabled ? BUSY_REASON : undefined
     return [
       {
+        id: 'impersonate',
         label: impersonatingUserId === u.id ? 'Switching…' : 'Impersonate',
         icon: LogIn,
         primary: true,
@@ -269,6 +270,7 @@ export function Admin() {
         disabledReason,
       },
       {
+        id: 'role',
         label: u.role === 'admin' ? 'Demote' : 'Promote',
         icon: u.role === 'admin' ? ArrowDown : ArrowUp,
         onSelect: () => {

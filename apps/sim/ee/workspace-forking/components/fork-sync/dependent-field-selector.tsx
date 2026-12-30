@@ -7,7 +7,7 @@ import type { SelectorContext } from '@/lib/selectors/types'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { dependentFieldNoun } from '@/ee/workspace-forking/components/fork-sync/dependent-field-noun'
 import { useSelectorOptionDetail, useSelectorOptions } from '@/hooks/queries/selectors'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface DependentFieldSelectorProps {
   selectorKey: SelectorKey
@@ -44,8 +44,7 @@ export function DependentFieldSelector({
   }, [context])
 
   const [searchTerm, setSearchTerm] = useState('')
-  const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
-  const activeSearch = searchTerm.trim() === '' ? '' : debouncedSearch
+  const activeSearch = useSearchFilterValue(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const surfaceId = `fork:${title}`
 
   const {

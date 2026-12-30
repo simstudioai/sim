@@ -9,6 +9,7 @@ import { accessRequestEntrySearchParams } from '@/components/access-requests/sea
 import { ORGANIZATION_SETTINGS_ITEMS, toSettingsHeaderMeta } from '@/components/settings/navigation'
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
 import { SettingsSectionProvider } from '@/components/settings/settings-panel'
+import { LoadingStatus } from '@/components/ui'
 import { getLegacyAccessRequestsSettingsQuery } from '@/lib/access-requests/navigation'
 import { getSession } from '@/lib/auth'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
@@ -17,7 +18,6 @@ import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { AuthShell } from '@/app/(auth)/components'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
-import AccessRequestsLoading from '@/app/access-requests/loading'
 
 export const metadata: Metadata = {
   title: 'Access requests',
@@ -85,7 +85,7 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
       <SettingsHeaderProvider>
         <SettingsHeaderShell meta={toSettingsHeaderMeta(meta)}>
           <SettingsSectionProvider section='requests' meta={meta}>
-            <Suspense fallback={<AccessRequestsLoading />}>
+            <Suspense fallback={<LoadingStatus>Loading requests…</LoadingStatus>}>
               <AccessRequestsSettings
                 scope={{ kind: 'organization', organizationId: params.organizationId }}
                 reviewOrganizationId={access.isAdmin ? params.organizationId : undefined}

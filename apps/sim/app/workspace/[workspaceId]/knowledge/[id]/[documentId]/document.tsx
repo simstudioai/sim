@@ -92,9 +92,9 @@ import {
 } from '@/hooks/queries/kb/knowledge'
 import { useBeforeUnloadWhile } from '@/hooks/use-before-unload-while'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('Document')
@@ -214,7 +214,7 @@ export function Document({
     { debounceMs: CHUNK_SEARCH_DEBOUNCE_MS }
   )
   /** Raw URL value drives the input; the chunk search query always sees it trimmed. */
-  const debouncedSearchQuery = useDebounce(searchQuery, CHUNK_SEARCH_DEBOUNCE_MS).trim()
+  const debouncedSearchQuery = useSearchFilterValue(searchQuery, CHUNK_SEARCH_DEBOUNCE_MS).trim()
   const {
     activeSort,
     onSort: onSortColumn,

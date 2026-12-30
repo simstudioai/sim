@@ -160,6 +160,7 @@ export function VerifiedDomainsSection({
                           ...(!isVerified && domain.txtRecordValue
                             ? [
                                 {
+                                  id: 'verify',
                                   label: checking ? 'Checking…' : 'Verify',
                                   icon: ShieldCheck,
                                   primary: true,

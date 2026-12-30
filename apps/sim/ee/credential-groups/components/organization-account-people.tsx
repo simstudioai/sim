@@ -210,6 +210,7 @@ export function OrganizationAccountPeople({
                       ...(remindable
                         ? [
                             {
+                              id: 'remind',
                               label: person.sentAt ? 'Send reminder' : 'Send email',
                               icon: Mail,
                               primary: true,

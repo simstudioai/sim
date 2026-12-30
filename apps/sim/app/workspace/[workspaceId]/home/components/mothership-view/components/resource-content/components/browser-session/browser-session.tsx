@@ -129,8 +129,8 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/url-suggestions'
 import { useContinueSignIn } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
 import { ResourceZoomMenuItems } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/resource-zoom-menu-items'
-import { useDebounce } from '@/hooks/use-debounce'
 import { isMobileViewport } from '@/hooks/use-is-mobile'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 import type { ChatContext } from '@/stores/panel'
@@ -513,7 +513,7 @@ export function BrowserSession({
     query: string
     values: string[]
   }>({ query: '', values: [] })
-  const debouncedSuggestionQuery = useDebounce(
+  const debouncedSuggestionQuery = useSearchFilterValue(
     suggestionQuery ?? '',
     SEARCH_SUGGESTIONS_DEBOUNCE_MS
   )

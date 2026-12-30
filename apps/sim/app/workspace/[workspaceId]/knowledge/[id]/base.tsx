@@ -148,12 +148,12 @@ import {
 } from '@/hooks/queries/kb/knowledge'
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('KnowledgeBase')
@@ -380,7 +380,7 @@ export function KnowledgeBase({
   const handleSearchChange = useDebouncedSearchSetter((value, options) => {
     void setDocumentFilters({ search: value, page: 1 }, options)
   })
-  const debouncedSearchQuery = useDebounce(searchQuery, SEARCH_DEBOUNCE_MS)
+  const debouncedSearchQuery = useSearchFilterValue(searchQuery, SEARCH_DEBOUNCE_MS)
   /** Raw URL value drives the input; matching/highlighting always sees it trimmed. */
   const highlightQuery = searchQuery.trim()
 

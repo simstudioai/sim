@@ -123,6 +123,47 @@ describe('log-message-tag', () => {
   })
 })
 
+describe('log-message-static', () => {
+  const MODULE = 'apps/sim/lib/feature/service.ts'
+  const withLogger = (...body: string[]) =>
+    [
+      "import { createLogger } from '@sim/logger'",
+      "const logger = createLogger('Feature')",
+      ...body,
+    ].join('\n')
+
+  it('flags a message that interpolates a value, by template, concatenation or a ternary arm', () => {
+    const source = withLogger(
+      `logger.info(\`Synced \${count} rows\`)`,
+      "logger.error('Sync failed: ' + reason)",
+      `logger.warn(done ? 'Done' : \`Pending \${id}\`)`,
+      `logFailureOnce(logger, \`Lost \${name}\`, error)`
+    )
+    expect(lines(MODULE, source, 'log-message-static')).toEqual([3, 4, 5, 6])
+    expect(hits('packages/audit/src/log.ts', source, 'log-message-static')).toHaveLength(4)
+  })
+
+  it('leaves static messages, other apps, tests and calls log-message-tag reports alone', () => {
+    const fine = withLogger(
+      "logger.info('Synced rows', { count })",
+      "logger.info('Synced ' + 'rows')",
+      'logger.info(`Synced rows`)',
+      'cache.info(`hit ${key}`)'
+    )
+    expect(hits(MODULE, fine, 'log-message-static')).toEqual([])
+    const interpolated = withLogger(`logger.info(\`Synced \${count} rows\`)`)
+    expect(hits('apps/realtime/src/handlers/rooms.ts', interpolated, 'log-message-static')).toEqual(
+      []
+    )
+    expect(
+      hits('apps/sim/lib/feature/service.test.ts', interpolated, 'log-message-static')
+    ).toEqual([])
+    const tagged = withLogger(`logger.info(\`[\${requestId}] Synced \${count}\`)`)
+    expect(hits(MODULE, tagged, 'log-message-tag')).toHaveLength(1)
+    expect(hits(MODULE, tagged, 'log-message-static')).toEqual([])
+  })
+})
+
 describe('lru-cache-ceiling', () => {
   const MODULE = 'packages/feature/src/cache.ts'
 

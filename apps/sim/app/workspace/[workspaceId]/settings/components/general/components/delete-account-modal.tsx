@@ -1,16 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipModalError, ChipModalField } from '@sim/emcn'
+import { ChipConfirmModal, ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { formatQuotedNameList, normalizeEmail } from '@sim/utils/string'
 import { QueryLoadError } from '@/components/resource-states'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  readableData,
-} from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { signOut } from '@/lib/auth/client'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useAccountDeletionPlan, useDeleteAccount } from '@/hooks/queries/account-deletion'
@@ -68,31 +64,27 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
     deleteAccount.reset()
   }
 
-  const handleDelete = () => {
-    deleteAccount.mutate(
+  /**
+   * Returned to the modal, which stays on "Deleting…" until it settles and shows a failure
+   * inline. The session row is already gone, so signing out can only fail by telling us so —
+   * what matters is that its cookie is dropped and no cached client state survives the
+   * redirect. The race bounds that cleanup: the account is deleted either way, so a request
+   * left hanging must not strand the user on "Deleting…" forever. The redirect is a full
+   * document load, which discards anything the cleanup missed; the promise never settles, so
+   * the modal stays on "Deleting…" until the page unloads.
+   */
+  const handleDelete = async () => {
+    await deleteAccount.mutateAsync(
       { confirmEmail },
-      {
-        onSuccess: async () => {
-          /**
-           * The session row is already gone, so signing out can only fail by
-           * telling us so — what matters is that its cookie is dropped and no
-           * cached client state survives the redirect. The race bounds that
-           * cleanup: the account is deleted either way, so a request left hanging
-           * must not strand the user on "Deleting…" forever. The redirect is a
-           * full document load, which discards anything the cleanup missed.
-           */
-          getDesktopBridge()?.signingOut?.()
-          await Promise.race([
-            Promise.allSettled([signOut(), clearUserData()]),
-            sleep(SIGN_OUT_TIMEOUT_MS),
-          ])
-          window.location.href = '/login?fromLogout=true'
-        },
-        onError: (error) => {
-          logger.error('Account deletion failed', { error })
-        },
-      }
+      { onError: (error) => logger.error('Account deletion failed', { error }) }
     )
+    getDesktopBridge()?.signingOut?.()
+    await Promise.race([
+      Promise.allSettled([signOut(), clearUserData()]),
+      sleep(SIGN_OUT_TIMEOUT_MS),
+    ])
+    window.location.href = '/login?fromLogout=true'
+    await new Promise<never>(() => {})
   }
 
   return (
@@ -105,7 +97,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
       title='Delete account'
       defaultAction='none'
       confirm={{
-        label: 'Delete account',
+        label: 'Delete',
         pendingLabel: 'Deleting…',
         onClick: handleDelete,
         pending: isPending,
@@ -169,11 +161,6 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           required
         />
       )}
-      <ChipModalError>
-        {deleteAccount.error
-          ? getUserFacingErrorMessage(deleteAccount.error, "Couldn't delete account")
-          : null}
-      </ChipModalError>
     </ChipConfirmModal>
   )
 }

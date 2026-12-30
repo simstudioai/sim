@@ -141,6 +141,7 @@ export function CanvasMenu({
         },
         canAdmin &&
           onToggleWorkflowLock && {
+            id: 'lock',
             label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
             icon: allBlocksLocked ? Unlock : Lock,
             disabled: !hasBlocks || Boolean(pausedReason),
@@ -167,11 +168,13 @@ export function CanvasMenu({
           onSelect: onOpenLogs,
         },
         {
+          id: 'variables',
           label: isVariablesOpen ? 'Close variables' : 'Open variables',
           icon: TypeJson,
           onSelect: onToggleVariables,
         },
         canRun && {
+          id: 'test-chat',
           label: isChatOpen ? 'Close test chat' : 'Open test chat',
           icon: isChatOpen ? BubbleChatClose : BubbleChatPreview,
           onSelect: onToggleChat,

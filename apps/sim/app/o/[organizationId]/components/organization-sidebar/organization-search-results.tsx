@@ -44,7 +44,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { useWorkspaceKnowledgeSearch } from '@/hooks/queries/kb/knowledge'
 import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -120,7 +120,7 @@ export function OrganizationSearchResults({
   const query = value.trim()
   /** Ranking trails typing, so a keystroke never waits on scoring every workspace. */
   const rankedQuery = useDeferredValue(query)
-  const debounced = useDebounce(query, SEARCH_DEBOUNCE_MS)
+  const debounced = useSearchFilterValue(query, SEARCH_DEBOUNCE_MS)
   const {
     workspaces,
     isLoading,

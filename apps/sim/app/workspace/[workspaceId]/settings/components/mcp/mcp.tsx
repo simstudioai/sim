@@ -509,6 +509,7 @@ export function MCP() {
                         subject={tool.name}
                         actions={[
                           {
+                            id: 'parameters',
                             label: isExpanded ? 'Hide parameters' : 'View parameters',
                             icon: isExpanded ? EyeOff : Eye,
                             primary: true,

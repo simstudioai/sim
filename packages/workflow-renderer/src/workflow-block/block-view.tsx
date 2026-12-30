@@ -843,19 +843,25 @@ export function WorkflowBlockView({
             {type === 'schedule' && shouldShowScheduleBadge && scheduleIsDisabled && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <button
-                    type='button'
-                    className={BADGE_BUTTON_CLASS}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onReactivateSchedule?.()
-                    }}
-                    onKeyDown={(e) => e.stopPropagation()}
-                  >
+                  {onReactivateSchedule ? (
+                    <button
+                      type='button'
+                      className={BADGE_BUTTON_CLASS}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onReactivateSchedule()
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <Badge variant='amber' dot>
+                        disabled
+                      </Badge>
+                    </button>
+                  ) : (
                     <Badge variant='amber' dot>
                       disabled
                     </Badge>
-                  </button>
+                  )}
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   {scheduleDisabledReason && <p className='text-sm'>{scheduleDisabledReason}</p>}

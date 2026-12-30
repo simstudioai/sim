@@ -22,7 +22,7 @@ import {
   useSelectorOptionDetails,
   useSelectorOptions,
 } from '@/hooks/queries/selectors'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface ConnectorSelectorFieldProps {
   controlAria?: ChipModalFieldAria
@@ -111,7 +111,7 @@ export function ConnectorSelectorField({
 
   const isEnabled = !disabled && !!credentialId && depsResolved
   const missingDependencyMessage = `Select ${getDependencyLabel(field, configFields)} first`
-  const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
+  const debouncedSearch = useSearchFilterValue(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const {
     data: options = [],
     isLoading,

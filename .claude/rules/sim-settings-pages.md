@@ -119,7 +119,7 @@ Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings
 
 Actions read quietest first, destructive last: `[secondary] → Discard → Save → Delete`. `orderHeaderActions()` ranks them (secondary → `id:'discard'` → `variant:'primary'` → `destructive`) in `SettingsHeaderShell`, `SettingsActionChips`, `Resource.Header` `trailActions` and `Resource.Options` `actions`, so array order does not matter. The bar and action cluster come from `PAGE_HEADER_BAR` and `HEADER_ACTION_CLUSTER`; never re-derive them.
 
-**Delete** a resource from its detail header with `deleteAction(onSelect)` (`id: 'delete'`, `Trash`, `destructive`) behind a `ChipConfirmModal`. Any other verb that ends the record or the viewer's place in it (`Disconnect`, `Leave organization`, `Sign out all members`) is `destructive: true` with its own mark and stable `id`. A list row does not carry Delete when the resource has a detail page.
+**Delete** a resource from its detail header with `deleteAction(onSelect)` (`id: 'delete'`, `Trash`, `destructive`) behind a `ChipConfirmModal`. Any other verb that ends the record or the viewer's place in it (`Disconnect`, `Leave organization`, `Sign out all members`) is `destructive: true` with its own mark and stable `id`. An action whose label flips with state (`checking ? 'Checking…' : 'Verify'`) sets an `id` too: lists key actions by `id ?? label`, so a flipping label remounts the row and drops its focus (`check:source-conventions` `stable-action-id`). A list row does not carry Delete when the resource has a detail page.
 
 ## Save, Discard and the unsaved-changes guard
 

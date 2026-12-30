@@ -45,6 +45,7 @@ function SkillRow({ skill, added, pending, loading, canAdd, onAdd }: SkillRowPro
             subject={skill.name}
             actions={[
               {
+                id: 'add',
                 label: pending ? 'Adding…' : 'Add',
                 icon: Plus,
                 primary: true,

@@ -18,8 +18,8 @@ import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import type { SubBlockConfig } from '@/blocks/types'
-import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { clusterOpenModelHosts } from '@/providers/open-models'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -165,8 +165,7 @@ export const ComboBox = memo(function ComboBox({
   }, [options, blockValues, subBlockId, isModelUsable, deploymentShape, config.mediaModelOptions])
 
   const [selectorSearch, setSelectorSearch] = useState('')
-  const debouncedSelectorSearch = useDebounce(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
-  const activeSelectorSearch = selectorSearch.trim() === '' ? '' : debouncedSelectorSearch
+  const activeSelectorSearch = useSearchFilterValue(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
 
   const {
     fetchedOptions,
@@ -640,7 +639,7 @@ export const ComboBox = memo(function ComboBox({
               isLoadingAll={isLoadingAll}
               hasMore={hasMore}
               truncated={truncated}
-              searchActive={Boolean(debouncedSelectorSearch)}
+              searchActive={Boolean(activeSelectorSearch)}
               onLoadMore={loadMore}
               onLoadAll={loadAll}
               error={fetchError}

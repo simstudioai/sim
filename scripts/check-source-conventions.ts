@@ -9,10 +9,12 @@
  * - `architecture.ts`: import paths and the API surface (`relative-import`, `non-barrel-reexport`,
  *   `api-db-import`, `bare-route-handler`, `route-audit`, `v2-raw-response`).
  * - `runtime.ts`: logging and caching in every app and package (`log-message-tag`,
- *   `lru-cache-ceiling`).
+ *   `log-message-static`, `lru-cache-ceiling`).
  * - `styling.ts`: class strings and inline styles against the design tokens.
  * - `components.ts`: how UI is assembled from emcn parts, props interfaces and settings sub-views.
  * - `browser.ts`: browser APIs a shared helper owns (dialogs, the clipboard, blob downloads).
+ * - `controls.ts`: how a control behaves: keyboard reach, disabled reasons, confirm actions,
+ *   stable action ids and settled search terms.
  * - `copy.ts`: product copy, error toasts, ellipses and date and number formatting.
  * - `core.ts`: the file model, the scopes the rules are gated on, and shared AST helpers.
  *
@@ -32,6 +34,7 @@ import { fileURLToPath } from 'node:url'
 import { ARCHITECTURE } from './source-conventions/architecture'
 import { BROWSER } from './source-conventions/browser'
 import { COMPONENTS } from './source-conventions/components'
+import { CONTROLS } from './source-conventions/controls'
 import { COPY } from './source-conventions/copy'
 import {
   type Check,
@@ -51,6 +54,7 @@ const HOW_TO_FIX = {
   ...STYLING.fixes,
   ...COMPONENTS.fixes,
   ...BROWSER.fixes,
+  ...CONTROLS.fixes,
   ...COPY.fixes,
 }
 
@@ -62,6 +66,7 @@ const CHECKS: Array<Check<Rule>> = [
   ...STYLING.checks,
   ...COMPONENTS.checks,
   ...BROWSER.checks,
+  ...CONTROLS.checks,
   ...COPY.checks,
 ]
 

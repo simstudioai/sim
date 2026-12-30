@@ -261,6 +261,7 @@ export function Versions({
                         },
                       },
                       {
+                        id: 'description',
                         label: v.description ? 'Edit description' : 'Add description',
                         icon: Pencil,
                         onSelect: () => setDescriptionModalVersion(v.version),

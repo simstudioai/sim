@@ -21,9 +21,9 @@ import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
 import { ResponseBlockHandler } from '@/executor/handlers/response/handler'
 import { useWorkspaceOrganizationAccounts } from '@/hooks/queries/organization-accounts'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useOperationAccess } from '@/hooks/use-operation-access'
 import { useReactiveConditions } from '@/hooks/use-reactive-conditions'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -192,8 +192,7 @@ export const Dropdown = memo(function Dropdown({
   )
 
   const [selectorSearch, setSelectorSearch] = useState('')
-  const debouncedSelectorSearch = useDebounce(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
-  const activeSelectorSearch = selectorSearch.trim() === '' ? '' : debouncedSelectorSearch
+  const activeSelectorSearch = useSearchFilterValue(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
 
   const {
     fetchedOptions,

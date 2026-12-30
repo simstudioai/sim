@@ -70,6 +70,7 @@ export function OrganizationSearchSlack() {
         canSetUp
           ? [
               {
+                id: 'set-up',
                 label: canInstallSharedApp ? 'Install Sim Search' : 'Set up',
                 icon: Plus,
                 variant: 'primary',
@@ -133,6 +134,7 @@ export function OrganizationSearchSlack() {
                     actions={[
                       openLinkAction(slackUrl, 'Open in Slack'),
                       {
+                        id: 'install',
                         label: needsInstall ? 'Install Sim Search' : 'Reconnect',
                         icon: needsInstall ? Plus : RefreshCw,
                         primary: needsInstall || installation.needsValidation,

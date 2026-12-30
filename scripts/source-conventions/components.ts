@@ -37,7 +37,7 @@
  * - `native-control` (`sim-styling.md` "The sanctioned forms"): a JSX `<select>`, or an `<input>`
  *   whose literal `type` is one emcn draws (`checkbox`, `radio`, `date`, `time`, `range`, `color`, …).
  *   emcn's own source implements them and is not in scope.
- * - `chip-chrome` (`emcn-components.md` "Chip"): a `Chip`/`ChipLink` (by its imported name)
+ * - `chip-chrome` (`emcn-components.md` "Component catalogue"): a `Chip`/`ChipLink` (by its imported name)
  *   whose `className` sets a font weight or an outer margin; `m*-auto` aligns it in its row and
  *   is not counted.
  * - `alert-owner` (`sim-styling.md` "The sanctioned forms"): a JSX element with a literal
@@ -119,7 +119,7 @@ const FIXES = {
   'native-control':
     'Use the emcn control: `Checkbox`/`CheckboxRow` for a checkbox, `ChipSwitch` for a choice of a few values, `ChipDropdown` for a select, `ChipDatePicker`/`ChipTimePicker` for a date or time, `Slider` for a range (.claude/rules/sim-styling.md "The sanctioned forms").',
   'chip-chrome':
-    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare text chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Chip\").",
+    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare text chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Component catalogue\").",
   'alert-owner':
     "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'loading-state':

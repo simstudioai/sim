@@ -74,6 +74,7 @@ function RestorableConnectorRow({
               subject={name}
               actions={[
                 {
+                  id: 'restore',
                   label: restore.isPending ? 'Restoring…' : 'Restore',
                   icon: Undo,
                   primary: true,

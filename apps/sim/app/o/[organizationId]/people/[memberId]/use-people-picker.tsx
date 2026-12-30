@@ -4,13 +4,13 @@ import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { usePeople } from '@/hooks/queries/people'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 /** Paginated search over the organization's members, for choosing a person's manager. */
 export function usePeoplePicker(organizationId: string, excludeMemberId: string) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
-  const term = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
+  const term = useSearchFilterValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const query = usePeople(organizationId, term, { scope: 'members', enabled: open })
   const waiting = search.trim() !== term || query.isPlaceholderData
   const people =

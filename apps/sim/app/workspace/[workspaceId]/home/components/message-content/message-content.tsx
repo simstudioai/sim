@@ -101,7 +101,7 @@ function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         align='start'
         sideOffset={4}
         className={cn(
-          'flex max-h-90 w-105 max-w-[calc(100vw-16px)] flex-col overflow-auto p-1',
+          'flex max-h-[min(22.5rem,var(--radix-popover-content-available-height))] w-105 max-w-[calc(100vw-16px)] flex-col overflow-auto p-1',
           POPOVER_ANIMATION_CLASSES
         )}
       >

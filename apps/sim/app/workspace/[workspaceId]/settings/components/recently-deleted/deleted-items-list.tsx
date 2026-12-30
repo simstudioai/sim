@@ -238,6 +238,7 @@ export function DeletedItemsList({
                         subject={resource.name}
                         actions={[
                           {
+                            id: 'restore',
                             label: isRestoring ? 'Restoring…' : 'Restore',
                             icon: Undo,
                             primary: true,

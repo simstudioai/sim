@@ -1,0 +1,540 @@
+/**
+ * How a control behaves: whether a keyboard can reach it, why it is disabled, what its confirm
+ * does, and how a search it feeds settles. Unless a rule says otherwise, it reads the app's UI
+ * modules and emcn's own source (`chrome` in `core.ts`). Tests are not read.
+ *
+ * - `search-filter-value` (`.claude/rules/sim-url-state.md` "Debounced text inputs"): a
+ *   `useDebounce(…)` in `apps/sim` whose first argument is a search term: an identifier or member
+ *   path naming a search, query, term or filter (`searchQuery`, `selectorSearch.trim()`,
+ *   `suggestionQuery ?? ''`). A plain trailing debounce keeps filtering by the old term for a full
+ *   window after the term is cleared; `useSearchFilterValue` debounces typing and drops a clear at
+ *   once. Debounced values that are not a search (`selectedLogId`, a date, a zoom scale) are not
+ *   read.
+ * - `confirm-contract` (`emcn-components.md` "Component catalogue"; ratcheted): the `onClick` of a
+ *   JSX `confirm={{ … }}` object (written inline, or a function or `useCallback` declared in the same
+ *   file) that fires `.mutate(…)` instead of returning `mutateAsync(…)`, calls the setter of a
+ *   name the element's `open` reads with `false`, `null` or `undefined` (`setPendingDelete(null)`
+ *   for `open={Boolean(pendingDelete)}`), or catches an error without rethrowing it. The modal
+ *   shows its pending label and the error only from the returned promise, and closes itself when
+ *   it resolves.
+ * - `confirm-label` (`sim-ui-copy.md` "Action verbs"): the literal `label` of a `confirm={{ … }}`
+ *   object that repeats its noun after a destructive verb (`'Delete account'`); the title already
+ *   names the subject, so the button is the bare verb. `… all` is a scope, not a noun, and passes.
+ * - `popover-panel-focus` (`emcn-components.md` "Component catalogue"): an emcn `PopoverContent`
+ *   that renders a focusable control itself (`Chip`, `Button`, `ChipLink`, `a`, `button`, a field,
+ *   …) without `appearance='panel'` or its own `onOpenAutoFocus`. The default appearance keeps focus out of
+ *   the panel, so a keyboard cannot reach those controls. A file with a `PopoverAnchor` is a
+ *   typeahead anchored to its field, which keeps focus there on purpose, and is not read.
+ * - `clickable-badge` (`emcn-components.md` "Component catalogue"): a `Badge` with `onClick`. A
+ *   badge renders a `<span>`, which a keyboard cannot focus or press; a command is a `Chip`, a
+ *   `Button`, or a `<button>` wrapping the badge. Read in every `apps/*` and `packages/*` module.
+ * - `stable-action-id` (`sim-settings-pages.md` "Header actions"): a menu or header action object
+ *   (`label` beside `onSelect` or `href`) whose `label` is a ternary that flips with state
+ *   (`pending ? 'Adding…' : 'Add'`) and that sets no `id`. Lists key an action by `id ?? label`,
+ *   so the row remounts, and drops focus, every time the label flips. An object with a spread may
+ *   get its `id` from it, and a picker option (one with a `value`) is keyed by its value; neither
+ *   is counted.
+ * - `disabled-reason` (`sim-styling.md` "Read-only"; ratcheted): a `Chip`, `ChipLink` or `Button`
+ *   with a `disabled` that is not literal `false`, or a menu action object (`label` beside
+ *   `onSelect` or `href`) with a `disabled` key that is not `false`, and no `disabledReason`. A
+ *   disabled control says why. Not counted: an element or object with a spread (`…disabledBy(x)`
+ *   supplies the reason), a `type='submit'` control and the objects under `primaryAction`,
+ *   `secondaryAction` and `confirm` (form validity, which the field errors explain), a control
+ *   whose own label is a conditional on a name its `disabled` reads (`{saving ? 'Saving…' :
+ *   'Save'}`: the pending label is the reason), and `loading.tsx` and `ResourceChromeFallback`,
+ *   which draw inert placeholders. `DropdownMenuItem` takes no `disabledReason`, so a disabled row
+ *   is a menu action object, where the key exists.
+ */
+import {
+  type Check,
+  FUNCTION_NODES,
+  isCallExpression,
+  isMemberExpression,
+  jsxAttributeName,
+  jsxAttributeText,
+  jsxElementName,
+  lineOf,
+  type Node,
+  propertyKeyName,
+  type RuleSet,
+  stringValue,
+  unwrap,
+  type Violation as SourceViolation,
+  walk,
+} from './core'
+
+const FIXES = {
+  'search-filter-value':
+    'Settle the term with `useSearchFilterValue(term, SEARCH_DEBOUNCE_MS)` (`@/hooks/use-search-filter-value`; add `.trim()` when the term is untrimmed) instead of `useDebounce`, so clearing the search drops the old results at once instead of a full debounce window later (.claude/rules/sim-url-state.md "Debounced text inputs").',
+  'confirm-contract':
+    'Return the promise from `confirm.onClick` (`() => remove.mutateAsync(id)`): the modal shows the pending label, shows a failure inline, and closes itself on success. Never `.mutate(…)` there, never close or clear its own target there (teardown goes in `onOpenChange`), and never catch the error without rethrowing it (.claude/rules/emcn-components.md "Component catalogue").',
+  'confirm-label':
+    "Make the confirm label the bare verb (`'Delete'`, `'Remove'`, `'Revoke'`): the title already names the subject (.claude/rules/sim-ui-copy.md \"Action verbs\").",
+  'popover-panel-focus':
+    'Give the popover `appearance=\'panel\'`, which moves focus into the panel on open and back to the trigger on close, so a keyboard reaches its controls; or build the list as a `DropdownMenu` (.claude/rules/emcn-components.md "Component catalogue").',
+  'clickable-badge':
+    'A badge is a `<span>` that a keyboard cannot focus or press: make the command a `Chip` (or an icon `Button` with `aria-label`), or a `<button>` wrapping the badge where the badge look is the point; a `Badge` alone is status (.claude/rules/emcn-components.md "Component catalogue").',
+  'stable-action-id':
+    "Give the action a stable `id` (`id: 'verify'`): lists key an action by `id ?? label`, so a label that flips (`'Verify'` → `'Checking…'`) remounts the row and drops its focus (.claude/rules/sim-settings-pages.md \"Header actions\").",
+  'disabled-reason':
+    "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
+}
+
+type ControlsRule = keyof typeof FIXES
+type Violation = SourceViolation<ControlsRule>
+
+/** Each local name an `import` binds, mapped to the name it was exported under (a default or namespace import to its own name). */
+function importedNames(program: Node): Map<string, string> {
+  const names = new Map<string, string>()
+  for (const statement of program.body as Node[]) {
+    if (statement.type !== 'ImportDeclaration') continue
+    for (const specifier of statement.specifiers as Node[]) {
+      const imported =
+        specifier.type === 'ImportSpecifier'
+          ? (((specifier.imported as Node).name as string | undefined) ??
+            stringValue(specifier.imported))
+          : undefined
+      const local = (specifier.local as Node).name as string
+      names.set(local, imported ?? local)
+    }
+  }
+  return names
+}
+
+function attributesOf(element: Node): Node[] {
+  return (element.openingElement as Node).attributes as Node[]
+}
+
+function attributeNamed(element: Node, name: string): Node | undefined {
+  return attributesOf(element).find((attribute) => jsxAttributeName(attribute) === name)
+}
+
+function hasSpreadAttribute(element: Node): boolean {
+  return attributesOf(element).some((attribute) => attribute.type === 'JSXSpreadAttribute')
+}
+
+/** The expression a JSX attribute holds: `a={x}` → `x`, `a='x'` → the string, `a` → undefined. */
+function attributeExpression(attribute: Node): Node | undefined {
+  const value = attribute.value as Node | null
+  if (!value) return undefined
+  if (value.type === 'JSXExpressionContainer') return unwrap(value.expression as Node)
+  return value
+}
+
+/** `disabled={false}` and `disabled: false`: present, but never disabled. */
+function isLiteralFalse(node: Node | undefined): boolean {
+  return node?.type === 'BooleanLiteral' && node.value === false
+}
+
+/** Every identifier and property name an expression reads. */
+function namesRead(node: Node | undefined): Set<string> {
+  const names = new Set<string>()
+  walk(node, (current) => {
+    if (current.type === 'Identifier') names.add(current.name as string)
+  })
+  return names
+}
+
+function objectProperty(object: Node, name: string): Node | undefined {
+  return (object.properties as Node[]).find(
+    (property) =>
+      (property.type === 'ObjectProperty' || property.type === 'ObjectMethod') &&
+      propertyKeyName(property) === name
+  )
+}
+
+function hasSpreadProperty(object: Node): boolean {
+  return (object.properties as Node[]).some((property) => property.type === 'SpreadElement')
+}
+
+/** A menu or header action: an object pairing a `label` with `onSelect` or `href`. */
+function isActionObject(object: Node): boolean {
+  return (
+    objectProperty(object, 'label') !== undefined &&
+    (objectProperty(object, 'onSelect') !== undefined ||
+      objectProperty(object, 'href') !== undefined)
+  )
+}
+
+const SEARCH_TERM = /search|query|term|filter(?!s)/i
+
+/** Calls that keep a term the same term: `.trim()`, `.toLowerCase()`. */
+const TERM_PRESERVING_CALLS = new Set(['trim', 'trimStart', 'trimEnd', 'toLowerCase'])
+
+/** Whether a debounced value is a search term: `q`, `x.search`, `term.trim()`, `query ?? ''`. */
+function isSearchTerm(node: Node | undefined): boolean {
+  const current = unwrap(node)
+  if (!current) return false
+  if (isCallExpression(current)) {
+    const callee = unwrap(current.callee as Node)
+    const method =
+      callee && isMemberExpression(callee) ? ((callee.property as Node).name as string) : undefined
+    return (
+      method !== undefined &&
+      TERM_PRESERVING_CALLS.has(method) &&
+      isSearchTerm(callee?.object as Node)
+    )
+  }
+  if (current.type === 'LogicalExpression') return isSearchTerm(current.left as Node)
+  if (current.type === 'Identifier') return SEARCH_TERM.test(current.name as string)
+  if (isMemberExpression(current) && !current.computed) {
+    return (
+      SEARCH_TERM.test((current.property as Node).name as string) ||
+      isSearchTerm(current.object as Node)
+    )
+  }
+  return false
+}
+
+function findSearchDebounces(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    if (callee?.type !== 'Identifier' || callee.name !== 'useDebounce') return
+    if (!isSearchTerm((node.arguments as Node[])[0])) return
+    violations.push({
+      rule: 'search-filter-value',
+      file,
+      line: lineOf(node),
+      detail: 'useDebounce',
+    })
+  })
+  return violations
+}
+
+/** A function the file declares under `name`: a declaration, or a const arrow or `useCallback`. */
+function localFunction(program: Node, name: string): Node | undefined {
+  let found: Node | undefined
+  walk(program, (node) => {
+    if (found) return
+    if (node.type === 'FunctionDeclaration' && (node.id as Node | null)?.name === name) {
+      found = node
+      return
+    }
+    if (node.type !== 'VariableDeclarator') return
+    const id = node.id as Node
+    if (id.type !== 'Identifier' || id.name !== name) return
+    let init = unwrap(node.init as Node | undefined)
+    if (init && isCallExpression(init)) {
+      const callee = unwrap(init.callee as Node)
+      const hook =
+        callee?.type === 'Identifier' ? callee.name : callee && (callee.property as Node)?.name
+      init = hook === 'useCallback' ? unwrap((init.arguments as Node[])[0]) : undefined
+    }
+    if (init && FUNCTION_NODES.has(init.type)) found = init
+  })
+  return found
+}
+
+/** What `confirm.onClick` runs: the inline function, or the local function it names. */
+function confirmHandler(program: Node, confirm: Node): Node | undefined {
+  const property = objectProperty(confirm, 'onClick')
+  if (!property) return undefined
+  if (property.type === 'ObjectMethod') return property
+  const value = unwrap(property.value as Node)
+  if (!value) return undefined
+  if (FUNCTION_NODES.has(value.type)) return value
+  return value.type === 'Identifier' ? localFunction(program, value.name as string) : undefined
+}
+
+/** Walks a function's own body, not the bodies of functions declared inside it. */
+function walkOwnBody(fn: Node, visit: (node: Node) => void): void {
+  const step = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) step(child)
+      return
+    }
+    const current = node as Node
+    if (typeof current.type === 'string') {
+      if (FUNCTION_NODES.has(current.type)) return
+      visit(current)
+    }
+    for (const [key, value] of Object.entries(current)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
+      step(value)
+    }
+  }
+  step(fn.body)
+}
+
+/** A `catch` that neither rethrows nor returns a rejection: the failure never reaches the modal. */
+function swallows(handler: Node): boolean {
+  let surfaces = false
+  walkOwnBody(handler, (node) => {
+    if (node.type === 'ThrowStatement') surfaces = true
+    if (node.type === 'ReturnStatement' && node.argument) {
+      const argument = unwrap(node.argument as Node)
+      const callee =
+        argument && isCallExpression(argument) ? unwrap(argument.callee as Node) : undefined
+      if (
+        callee &&
+        isMemberExpression(callee) &&
+        (callee.object as Node).type === 'Identifier' &&
+        (callee.object as Node).name === 'Promise' &&
+        (callee.property as Node).name === 'reject'
+      ) {
+        surfaces = true
+      }
+    }
+  })
+  return !surfaces
+}
+
+const CLOSING_ARGUMENTS = new Set(['BooleanLiteral', 'NullLiteral'])
+
+function isClosingArgument(node: Node | undefined): boolean {
+  const current = unwrap(node)
+  if (!current) return false
+  if (current.type === 'Identifier') return current.name === 'undefined'
+  return CLOSING_ARGUMENTS.has(current.type) && current.value !== true
+}
+
+/** `confirm-contract` hits in one `confirm.onClick`: `.mutate(`, a self-close, a swallowed catch. */
+function contractBreaches(handler: Node, openSetters: Set<string>): string[] {
+  const breaches: string[] = []
+  walk(handler.body, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    if (!callee) return
+    if (isMemberExpression(callee) && (callee.property as Node).name === 'mutate') {
+      breaches.push('.mutate(')
+    } else if (
+      callee.type === 'Identifier' &&
+      openSetters.has(callee.name as string) &&
+      isClosingArgument((node.arguments as Node[])[0])
+    ) {
+      breaches.push(`${callee.name}(…)`)
+    }
+  })
+  walkOwnBody(handler, (node) => {
+    if (node.type === 'TryStatement' && node.handler && swallows(node.handler as Node)) {
+      breaches.push('catch')
+    }
+  })
+  return breaches
+}
+
+/** Setters of the names an element's `open` reads: `open={Boolean(target)}` → `setTarget`. */
+function openSetters(element: Node): Set<string> {
+  const open = attributeNamed(element, 'open')
+  const setters = new Set<string>()
+  for (const name of namesRead(open && attributeExpression(open))) {
+    setters.add(`set${name.charAt(0).toUpperCase()}${name.slice(1)}`)
+  }
+  return setters
+}
+
+/** A destructive verb followed by the noun the title already names; `… all` is a scope. */
+const NOUN_CONFIRM_LABEL = /^(?:Delete|Remove|Revoke|Disconnect|Leave) (?!all$)\w/
+
+function findConfirmContracts(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const attribute = attributeNamed(node, 'confirm')
+    const confirm = attribute && attributeExpression(attribute)
+    if (confirm?.type !== 'ObjectExpression') return
+    const label = objectProperty(confirm, 'label')
+    const labelText = label?.type === 'ObjectProperty' ? stringValue(label.value) : undefined
+    if (labelText && NOUN_CONFIRM_LABEL.test(labelText)) {
+      violations.push({
+        rule: 'confirm-label',
+        file,
+        line: lineOf(label as Node),
+        detail: labelText,
+      })
+    }
+    const handler = confirmHandler(program, confirm)
+    if (!handler) return
+    for (const breach of contractBreaches(handler, openSetters(node))) {
+      violations.push({ rule: 'confirm-contract', file, line: lineOf(handler), detail: breach })
+    }
+  })
+  return violations
+}
+
+/** Elements a keyboard focuses: emcn commands and fields, and their native forms. */
+const FOCUSABLE_ELEMENTS = new Set([
+  'a',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'Link',
+  'Chip',
+  'ChipLink',
+  'Button',
+  'ChipInput',
+  'ChipTextarea',
+  'ChipDropdown',
+  'ChipCombobox',
+  'ChipSwitch',
+  'Checkbox',
+  'CheckboxRow',
+  'Switch',
+])
+
+function findPopoverFocus(file: string, program: Node): Violation[] {
+  const imports = importedNames(program)
+  if (imports.has('PopoverAnchor')) return []
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (!name || imports.get(name) !== 'PopoverContent') return
+    if (hasSpreadAttribute(node) || attributeNamed(node, 'onOpenAutoFocus')) return
+    const appearance = attributeNamed(node, 'appearance')
+    if (
+      appearance &&
+      jsxAttributeText(appearance) !== 'default' &&
+      jsxAttributeText(appearance) !== 'tooltip'
+    )
+      return
+    let focusable: string | undefined
+    walk(node.children, (child) => {
+      if (focusable || child.type !== 'JSXElement') return
+      const childName = jsxElementName(child)
+      const resolved = childName && (imports.get(childName) ?? childName)
+      if (resolved && FOCUSABLE_ELEMENTS.has(resolved)) focusable = childName
+    })
+    if (focusable) {
+      violations.push({
+        rule: 'popover-panel-focus',
+        file,
+        line: lineOf(node),
+        detail: `<${name}> renders <${focusable}>`,
+      })
+    }
+  })
+  return violations
+}
+
+function findClickableBadges(file: string, program: Node): Violation[] {
+  const imports = importedNames(program)
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (!name || (imports.get(name) ?? name) !== 'Badge') return
+    if (attributeNamed(node, 'onClick')) {
+      violations.push({ rule: 'clickable-badge', file, line: lineOf(node), detail: `<${name}>` })
+    }
+  })
+  return violations
+}
+
+/** A label that flips with state: either arm of a ternary (`pending ? 'Adding…' : 'Add'`). */
+function isChangingLabel(node: Node | undefined): boolean {
+  return unwrap(node)?.type === 'ConditionalExpression'
+}
+
+function findUnstableActionIds(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'ObjectExpression' || !isActionObject(node) || hasSpreadProperty(node)) return
+    if (objectProperty(node, 'id') || objectProperty(node, 'value')) return
+    const label = objectProperty(node, 'label') as Node
+    if (label.type !== 'ObjectProperty' || !isChangingLabel(label.value as Node)) return
+    violations.push({ rule: 'stable-action-id', file, line: lineOf(label), detail: 'label' })
+  })
+  return violations
+}
+
+const REASON_COMPONENTS = new Set(['Chip', 'ChipLink', 'Button'])
+
+/** Object props whose `disabled` is form validity, which the field errors explain. */
+const FORM_ACTION_KEYS = new Set(['primaryAction', 'secondaryAction', 'confirm'])
+
+/** Files that draw inert placeholders: route loaders and the shared resource chrome fallback. */
+const PLACEHOLDER_MODULE = /(?:^|\/)loading\.tsx$|\/resource-chrome-fallback\//
+
+/** A pending label on the disabled condition: `{saving ? 'Saving…' : 'Save'}` beside `disabled={saving}`. */
+function labelExplains(label: Node | undefined, disabled: Set<string>): boolean {
+  let explains = false
+  walk(label, (node) => {
+    if (explains) return
+    if (node.type !== 'ConditionalExpression' && node.type !== 'LogicalExpression') return
+    const test = (node.type === 'ConditionalExpression' ? node.test : node.left) as Node
+    for (const name of namesRead(test)) if (disabled.has(name)) explains = true
+  })
+  return explains
+}
+
+/** The objects passed as a modal's form action: `primaryAction={{ … }}`, `confirm: { … }`. */
+function formActionObjects(program: Node): Set<Node> {
+  const objects = new Set<Node>()
+  walk(program, (node) => {
+    let key: string | undefined
+    let value: Node | undefined
+    if (node.type === 'JSXAttribute') {
+      key = jsxAttributeName(node)
+      value = attributeExpression(node)
+    } else if (node.type === 'ObjectProperty') {
+      key = propertyKeyName(node)
+      value = unwrap(node.value as Node)
+    }
+    if (key && FORM_ACTION_KEYS.has(key) && value?.type === 'ObjectExpression') objects.add(value)
+  })
+  return objects
+}
+
+function findMissingDisabledReasons(file: string, program: Node): Violation[] {
+  const imports = importedNames(program)
+  const formActions = formActionObjects(program)
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type === 'JSXElement') {
+      const name = jsxElementName(node)
+      if (!name || !REASON_COMPONENTS.has(imports.get(name) ?? name)) return
+      const disabled = attributeNamed(node, 'disabled')
+      if (!disabled || isLiteralFalse(attributeExpression(disabled))) return
+      if (hasSpreadAttribute(node) || attributeNamed(node, 'disabledReason')) return
+      const type = attributeNamed(node, 'type')
+      if (type && jsxAttributeText(type) === 'submit') return
+      if (labelExplains(node.children as unknown as Node, namesRead(attributeExpression(disabled))))
+        return
+      violations.push({ rule: 'disabled-reason', file, line: lineOf(node), detail: `<${name}>` })
+      return
+    }
+    if (node.type !== 'ObjectExpression' || formActions.has(node) || !isActionObject(node)) return
+    const disabled = objectProperty(node, 'disabled')
+    if (disabled?.type !== 'ObjectProperty' || isLiteralFalse(unwrap(disabled.value as Node)))
+      return
+    if (hasSpreadProperty(node) || objectProperty(node, 'disabledReason')) return
+    const label = objectProperty(node, 'label') as Node
+    if (labelExplains(label.value as Node, namesRead(disabled.value as Node))) return
+    violations.push({ rule: 'disabled-reason', file, line: lineOf(disabled), detail: 'action' })
+  })
+  return violations
+}
+
+const CHECKS: Array<Check<ControlsRule>> = [
+  {
+    wants: (f) => f.inSim && !f.test && /\buseDebounce\b/.test(f.source),
+    find: (f, program) => findSearchDebounces(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && f.tsx && /\bconfirm=\{\{/.test(f.source),
+    find: (f, program) => findConfirmContracts(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && f.tsx && f.source.includes('PopoverContent'),
+    find: (f, program) => findPopoverFocus(f.path, program),
+  },
+  {
+    wants: (f) => !f.test && f.tsx && /\bBadge\b/.test(f.source),
+    find: (f, program) => findClickableBadges(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && /\blabel:/.test(f.source) && /\b(?:onSelect|href)\b/.test(f.source),
+    find: (f, program) => findUnstableActionIds(f.path, program),
+  },
+  {
+    wants: (f) => f.chrome && !PLACEHOLDER_MODULE.test(f.path) && /\bdisabled\b/.test(f.source),
+    find: (f, program) => findMissingDisabledReasons(f.path, program),
+  },
+]
+
+export const CONTROLS: RuleSet<ControlsRule> = { fixes: FIXES, checks: CHECKS }

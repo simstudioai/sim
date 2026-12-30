@@ -18,7 +18,7 @@ import {
   useSelectorOptionMap,
   useSelectorOptions,
 } from '@/hooks/queries/selectors'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface SelectorComboboxProps {
   blockId: string
@@ -95,9 +95,7 @@ export function SelectorCombobox({
    * from the full list, and waiting out the delay would leave the previous filtered results
    * on screen. This mirrors the shared debounced-search setter, which also flushes empty.
    */
-  const trimmedSearch = searchTerm.trim()
-  const debouncedSearch = useDebounce(trimmedSearch, SEARCH_DEBOUNCE_MS)
-  const activeSearch = trimmedSearch === '' ? '' : debouncedSearch
+  const activeSearch = useSearchFilterValue(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const surfaceId = `${blockId}:${subBlock.id}`
   const listInteractionEnabled = !disabled && !isPreview && !readOnly
   const listHydrationEnabled =

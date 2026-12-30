@@ -76,12 +76,14 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
           disabledReason: hasExecutionId ? undefined : 'This run has no link yet',
         }),
         isRetryable && {
+          id: 'retry',
           label: isRetryPending ? 'Starting…' : 'Run again',
           icon: Redo,
           disabled: isRetryPending,
           onSelect: onRetryExecution,
         },
         showCancelAction && {
+          id: 'stop',
           label: isStopping ? 'Stopping…' : 'Stop run',
           icon: Square,
           destructive: true,

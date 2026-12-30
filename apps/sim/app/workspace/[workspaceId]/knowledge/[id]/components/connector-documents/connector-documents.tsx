@@ -111,6 +111,7 @@ export function ConnectorDocuments({
                       : []),
                     ...(doc.sourceUrl ? [openLinkAction(doc.sourceUrl, 'Open source')] : []),
                     {
+                      id: 'exclude',
                       label: doc.userExcluded ? 'Restore' : 'Exclude',
                       icon: doc.userExcluded ? Undo : Ban,
                       primary: doc.userExcluded,

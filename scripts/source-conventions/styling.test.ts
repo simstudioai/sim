@@ -257,6 +257,38 @@ describe('arbitrary-radius-shadow', () => {
   })
 })
 
+describe('arbitrary-spacing', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
+
+  it('flags spacing and size set to a pixel literal, naming the scale class', () => {
+    const source = [
+      "const a = <div className='gap-[8px] w-[354px] md:-mt-[2px] max-h-[320px]!' />",
+      "const b = cn('h-[1px]', 'size-[24px] inset-x-[0px]')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'arbitrary-spacing')).toEqual([
+      'gap-[8px] → gap-2',
+      'w-[354px] → w-88.5',
+      'md:-mt-[2px] → md:-mt-0.5',
+      'max-h-[320px]! → max-h-80!',
+      'h-[1px] → h-px',
+      'size-[24px] → size-6',
+      'inset-x-[0px] → inset-x-0',
+    ])
+    expect(
+      hits('packages/emcn/src/components/x/x.tsx', "const a = 'p-[6px]'", 'arbitrary-spacing')
+    ).toEqual(['p-[6px] → p-1.5'])
+  })
+
+  it('leaves the scale, tokens, calcs, other units, other utilities and non-UI code alone', () => {
+    const source =
+      "const a = 'gap-2 w-88.5 w-[var(--sidebar-width)] h-[calc(100%-8px)] w-[50%] h-[1.5px] text-[13px] rounded-[4px] translate-x-[2px]'"
+    expect(hits(COMPONENT, source, 'arbitrary-spacing')).toEqual([])
+    const literal = "const a = 'w-[354px]'"
+    expect(hits('apps/sim/lib/feature/layout.ts', literal, 'arbitrary-spacing')).toEqual([])
+    expect(hits('apps/sim/app/workspace/row.test.tsx', literal, 'arbitrary-spacing')).toEqual([])
+  })
+})
+
 describe('styling rules in the extension and desktop shells', () => {
   it('reads raw colours, raw overlay z-indexes, size pairs and native titles there', () => {
     const source = [

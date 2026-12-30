@@ -9,6 +9,11 @@
  *   request context already stamps `requestId` on every line inside `withRouteHandler` and the
  *   background tasks that bind one; elsewhere pass it as a field. A bracketed list mid-message
  *   (`columns [${ids.join(', ')}]`) is not a tag. Read in every module that imports `@sim/logger`.
+ * - `log-message-static` (CLAUDE.md "Logging"; ratcheted): a `@sim/logger` message in `apps/sim` or
+ *   `packages/*` that interpolates a value (`` `Synced ${count} rows` ``, `'Failed: ' + reason`),
+ *   directly or in either arm of a ternary. A message is static text so every occurrence groups
+ *   under one string; the values go in metadata (`logger.info('Synced rows', { count })`). A call
+ *   `log-message-tag` already reports is not counted twice.
  * - `lru-cache-ceiling` (`.claude/rules/sim-caching.md`): a `new LRUCache(…)` in any `apps/*` or
  *   `packages/*` module whose options object does not set `max` or `maxSize` as its own literal
  *   key. `ttl` alone does not bound memory: an expired entry lingers until its key is touched or a
@@ -34,6 +39,8 @@ import {
 const FIXES = {
   'log-message-tag':
     'Keep the message static and move the id into metadata: `logger.info(\'Started\', { requestId })`. Inside `withRouteHandler`, a `generateRequestId()` id is already on every line, so drop it (CLAUDE.md "Logging").',
+  'log-message-static':
+    "Make the message static text and move each interpolated value into the metadata object: `logger.info('Synced rows', { count, workspaceId })`, `logger.error('Sync failed', { error })` (CLAUDE.md \"Logging\").",
   'lru-cache-ceiling':
     'Set `max` (or `maxSize` with `sizeCalculation`) as a literal key of the options object; `ttl` alone does not bound memory (.claude/rules/sim-caching.md).',
 }
@@ -235,7 +242,22 @@ class MessageResolver {
   }
 }
 
+/** A message built from values: an interpolated template or a `+` with a non-literal side. */
+function isInterpolated(message: Node | undefined): boolean {
+  const current = unwrap(message)
+  if (!current) return false
+  if (current.type === 'ConditionalExpression') {
+    return isInterpolated(current.consequent as Node) || isInterpolated(current.alternate as Node)
+  }
+  const parts = messageParts(current)
+  return parts !== undefined && parts.some((part) => typeof part !== 'string')
+}
+
+/** Where messages must be static text: the app and the shared packages. */
+const STATIC_MESSAGE_MODULE = /^(?:apps\/sim|packages)\//
+
 function findLogMessageTags(file: string, source: string, program: Node): Violation[] {
+  const requireStatic = STATIC_MESSAGE_MODULE.test(file)
   const violations: Violation[] = []
   const resolver = new MessageResolver(program)
   const visit = (node: unknown, scopes: Node[]): void => {
@@ -259,6 +281,13 @@ function findLogMessageTags(file: string, source: string, program: Node): Violat
           file,
           line: lineOf(current),
           detail: text.length > 80 ? `${text.slice(0, 77)}...` : text,
+        })
+      } else if (requireStatic && isInterpolated(message)) {
+        violations.push({
+          rule: 'log-message-static',
+          file,
+          line: lineOf(current),
+          detail: boundName(unwrap(current.callee as Node) as Node) ?? 'log',
         })
       }
     }
@@ -295,10 +324,7 @@ function findUnboundedLruCaches(file: string, program: Node): Violation[] {
 
 const CHECKS: Array<Check<RuntimeRule>> = [
   {
-    wants: (f) =>
-      !f.test &&
-      f.source.includes('@sim/logger') &&
-      /\[(?:\$\{|['"`]\s*\+)|req(?:uest)?Id/i.test(f.source),
+    wants: (f) => !f.test && f.source.includes('@sim/logger'),
     find: (f, program) => findLogMessageTags(f.path, f.source, program),
   },
   {

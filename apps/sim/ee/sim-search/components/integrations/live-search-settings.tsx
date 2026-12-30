@@ -200,6 +200,7 @@ export function LiveSearchSettings() {
       ...(type === 'slack'
         ? [
             {
+              id: 'slack',
               label: needsSlackSetup ? 'Verify permissions' : 'Slack app',
               icon: needsSlackSetup ? ShieldCheck : Settings,
               primary: needsSlackSetup && !needsMemberSetup,
