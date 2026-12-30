@@ -66,7 +66,7 @@ function TranscriptRowContent({
     >
       <Button
         variant='ghost-secondary'
-        className='w-12 shrink-0 justify-start self-start p-0 text-caption leading-5 tabular-nums focus-visible:underline'
+        className='w-14 shrink-0 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >
@@ -75,7 +75,11 @@ function TranscriptRowContent({
       <div className='min-w-0 flex-1'>
         {speaker && (
           <div className='flex text-caption leading-5 text-[var(--text-muted)]'>
-            {renderSpeaker?.(speaker, line) ?? speaker}
+            {search ? (
+              <SearchHighlight text={speaker} searchQuery={search} />
+            ) : (
+              (renderSpeaker?.(speaker, line) ?? speaker)
+            )}
           </div>
         )}
         <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
@@ -202,6 +206,8 @@ export function TranscriptList({
                 ref={virtualizer.measureElement}
                 data-index={item.index}
                 role='listitem'
+                aria-setsize={rows.length}
+                aria-posinset={item.index + 1}
                 aria-current={item.index === selectedIndex || undefined}
                 className='absolute inset-x-0 top-0'
                 style={{ transform: `translateY(${item.start}px)` }}
