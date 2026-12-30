@@ -350,9 +350,7 @@ describe('discovery and request history', () => {
       config: { ...group.config, allowedIntegrations: [] },
     })
     const selected = { kind: 'integration', id: 'integration-124' } as const
-    /** Read once as the caller's own pending requests and once as everyone else's open ones. */
     const own = stored({ target: selected, targetKey: 'integration:integration-124' })
-    queueTableRows(permissionAccessRequest, [own])
     queueTableRows(permissionAccessRequest, [own])
     const result = await discoverAccessRequests.execute({
       principal,

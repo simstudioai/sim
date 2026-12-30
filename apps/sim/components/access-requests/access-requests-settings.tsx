@@ -155,7 +155,7 @@ export function AccessRequestsSettings({
                   title={request.targetLabel}
                   description={new Date(request.createdAt).toLocaleDateString()}
                   badge={<ChipTag variant='gray'>{accessRequestStatusLabel(request)}</ChipTag>}
-                  onClick={() => void setParams({ requestId: request.id }, { history: 'push' })}
+                  onClick={() => openRequest(request.id)}
                   clickLabel={`View request for ${request.targetLabel}`}
                 />
               ))}

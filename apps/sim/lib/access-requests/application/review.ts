@@ -1,8 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { permissionAccessRequest } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { asc } from 'drizzle-orm'
 import { defineAuthorizedAccessRequestAdministrationUseCase } from '@/lib/access-requests/application/authorized-use-case'
 import { accessRequestKindFor } from '@/lib/access-requests/application/kinds'
 import type {
@@ -11,6 +9,7 @@ import type {
   AccessRequestKindResolver,
 } from '@/lib/access-requests/application/kinds/types'
 import { accessRequestOperations } from '@/lib/access-requests/application/operations'
+import { prepareAccessRequestPolicy } from '@/lib/access-requests/application/prepare'
 import { resolveActor } from '@/lib/access-requests/application/principal'
 import { ACCESS_REQUEST_EXPIRED_REASON } from '@/lib/access-requests/constants'
 import {
@@ -19,12 +18,13 @@ import {
   isAccessRequestExpired,
 } from '@/lib/access-requests/filing'
 import {
+  loadPendingEntry,
   loadStoredAccessRequest,
-  pendingEntryCondition,
   presentAccessRequest,
   readAccessRequestTarget,
   type StoredAccessRequest,
 } from '@/lib/access-requests/repository'
+import { isWorkspaceOnlyTarget } from '@/lib/access-requests/requested-for'
 import {
   type AccessRequestApplyOutcome,
   type AccessRequestDecision,
@@ -41,7 +41,7 @@ import type {
 } from '@/lib/access-requests/types'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { DbOrTx } from '@/lib/db/types'
 import { reconcileWorkspacePermissionCredentials } from '@/lib/workspaces/permissions/management-store'
 
 const logger = createLogger('AccessRequestReview')
@@ -176,21 +176,14 @@ interface ResolveOutcome {
 }
 
 /**
- * The reviewed request with everyone else's open request for the same workspace and item, locked:
- * declining one declines the entry.
+ * Whether a request is for an item only a workspace can use, for which one stored before requests
+ * could name a workspace belongs to the workspace's entry too.
  */
-async function lockDeclinedEntry(
-  executor: DbTransaction,
-  row: StoredAccessRequest
-): Promise<StoredAccessRequest[]> {
-  const { organizationId, workspaceId, targetKey } = row
-  if (row.requestedFor !== 'workspace' || !workspaceId) return [row]
-  return executor
-    .select()
-    .from(permissionAccessRequest)
-    .where(pendingEntryCondition({ organizationId, workspaceId, targetKey }, false))
-    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
-    .for('update')
+async function isWorkspaceOnlyRequest(row: StoredAccessRequest): Promise<boolean> {
+  const target = readAccessRequestTarget(row)
+  if (!row.workspaceId || (target.kind !== 'integration' && target.kind !== 'feature')) return false
+  const { catalog } = await prepareAccessRequestPolicy(row, row.requesterId, target.kind)
+  return isWorkspaceOnlyTarget(target, catalog)
 }
 
 export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
@@ -198,10 +191,11 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
   scope: (input: ResolveInput) => organizationScope(input),
   mutation: true,
   prepare: async ({ input }) => {
-    if (input.decision.action === 'decline') return null
     const row = await loadStoredAccessRequest(db, input.organizationId, input.requestId)
     if (row.status !== 'pending') return null
-    return prepareReview(row)
+    return input.decision.action === 'decline'
+      ? { declinesWorkspaceOnly: await isWorkspaceOnlyRequest(row) }
+      : { review: await prepareReview(row) }
   },
   /**
    * A kind's apply may need locks the platform ranks ahead of the organization mutation lock,
@@ -264,7 +258,18 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
     }
     if (input.decision.action === 'decline') {
       const { reason } = input.decision
-      const entry = await lockDeclinedEntry(executor, row)
+      const { organizationId, workspaceId, targetKey } = row
+      const workspaceOnly = prepared?.declinesWorkspaceOnly ?? false
+      /** Declining one request for a workspace declines everyone's. */
+      const entry =
+        workspaceId && (workspaceOnly || row.requestedFor === 'workspace')
+          ? await loadPendingEntry(
+              executor,
+              { organizationId, workspaceId, targetKey },
+              workspaceOnly,
+              true
+            )
+          : [row]
       /** An expired request lapsed on its own: it closes as expired, and nobody declined it. */
       return decide(
         entry.map((request) => ({
@@ -281,7 +286,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       row,
       target,
       actor,
-      prepared,
+      prepared: prepared?.review ?? null,
       choice: outcomeChoice(input.decision),
       lockingTx: executor,
       locked,

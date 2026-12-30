@@ -189,7 +189,7 @@ export type AccessRequestPreview = Omit<
         group: AccessRequestDecision['group']
         currentLimitCredits: null
         outcome: AccessRequestApplyOutcome
-        /** The outcomes this item and place allow, the one that gives what was asked first. */
+        /** The outcomes this item and place allow, in the order they are offered. */
         outcomes: AccessRequestApplyOutcome[]
         appliesIn: AccessRequestGrantPlace | null
         grant: AccessRequestDecision['grant']

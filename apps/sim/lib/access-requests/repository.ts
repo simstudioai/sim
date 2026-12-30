@@ -1,5 +1,6 @@
 import { permissionAccessRequest, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isRecordLike } from '@sim/utils/object'
 import { escapeLikePattern } from '@sim/utils/string'
 import {
   and,
@@ -9,6 +10,7 @@ import {
   eq,
   exists,
   ilike,
+  inArray,
   isNull,
   not,
   or,
@@ -92,6 +94,21 @@ export function pendingEntryCondition(
   )!
 }
 
+/** Everyone's open request in the entry, oldest first, locked when the caller decides them. */
+export async function loadPendingEntry(
+  executor: DbOrTx,
+  entry: { organizationId: string; workspaceId: string; targetKey: string },
+  workspaceOnly: boolean,
+  forUpdate: boolean
+): Promise<StoredAccessRequest[]> {
+  const query = executor
+    .select()
+    .from(permissionAccessRequest)
+    .where(pendingEntryCondition(entry, workspaceOnly))
+    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
+  return forUpdate ? query.for('update') : query
+}
+
 type EntryRow = Pick<
   StoredAccessRequest,
   'organizationId' | 'requestedFor' | 'scopeKey' | 'targetKey' | 'status' | 'decidedAt'
@@ -101,6 +118,7 @@ type EntryRow = Pick<
 function entryCondition(row: EntryRow): SQL {
   return and(
     eq(permissionAccessRequest.organizationId, row.organizationId),
+    eq(permissionAccessRequest.requestedFor, 'workspace'),
     eq(permissionAccessRequest.scopeKey, row.scopeKey),
     eq(permissionAccessRequest.targetKey, row.targetKey),
     eq(permissionAccessRequest.status, row.status),
@@ -121,6 +139,34 @@ async function loadEntryRequesters(
   const requesters = new Map<string, AccessRequestRequester[]>()
   const entries = rows.filter((row) => row.requestedFor === 'workspace')
   if (entries.length === 0) return requesters
+  for (const { row, requester } of await selectRequesters(
+    executor,
+    or(...entries.map(entryCondition))
+  )) {
+    const key = entryKey(row)
+    const entry = requesters.get(key) ?? []
+    entry.push(requester)
+    requesters.set(key, entry)
+  }
+  return requesters
+}
+
+/** Who asked in each of these requests, oldest first. */
+export async function loadRequesters(
+  executor: DbOrTx,
+  requests: readonly StoredAccessRequest[]
+): Promise<AccessRequestRequester[]> {
+  const rows = await selectRequesters(
+    executor,
+    inArray(
+      permissionAccessRequest.id,
+      requests.map(({ id }) => id)
+    )
+  )
+  return rows.map(({ requester }) => requester)
+}
+
+async function selectRequesters(executor: DbOrTx, where: SQL | undefined) {
   const people = await executor
     .select({
       requestId: permissionAccessRequest.id,
@@ -138,15 +184,12 @@ async function loadEntryRequesters(
     })
     .from(permissionAccessRequest)
     .innerJoin(user, eq(user.id, permissionAccessRequest.requesterId))
-    .where(or(...entries.map(entryCondition)))
+    .where(where)
     .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
-  for (const { requestId, reason, createdAt, id, name, email, ...row } of people) {
-    const key = entryKey(row)
-    const entry = requesters.get(key) ?? []
-    entry.push({ requestId, id, name, email, reason, createdAt: createdAt.toISOString() })
-    requesters.set(key, entry)
-  }
-  return requesters
+  return people.map(({ requestId, reason, createdAt, id, name, email, ...row }) => ({
+    row,
+    requester: { requestId, id, name, email, reason, createdAt: createdAt.toISOString() },
+  }))
 }
 
 /** `wholeEntry` names everyone in a workspace entry, for whoever decides it. */
@@ -194,7 +237,10 @@ type AccessRequestPresentation = Pick<
   | 'decision'
 >
 
-/** Whom a fulfilled permission request gave access to, from the decision it stored. */
+/**
+ * Whom a fulfilled permission request gave access to, from the decision it stored. Null for a group
+ * change approved before requests said whom they were for, which nobody chose over what was asked.
+ */
 export function storedGrantedFor(
   row: Pick<StoredAccessRequest, 'status' | 'decision' | 'workspaceId'>
 ): AccessGrantedFor | null {
@@ -202,7 +248,8 @@ export function storedGrantedFor(
   const decision = storedAccessRequestDecisionSchema.safeParse(row.decision).data
   if (decision?.resolutionKind !== 'permission') return null
   if (decision.outcome === 'workspace_grant') return 'workspace'
-  if (decision.outcome !== 'grant') return 'group'
+  if (decision.outcome !== 'grant')
+    return isRecordLike(row.decision) && 'appliesIn' in row.decision ? 'group' : null
   return decision.appliesIn === 'everywhere' && row.workspaceId
     ? 'requester_everywhere'
     : 'requester'
@@ -281,6 +328,7 @@ const siblingUser = alias(user, 'entry_sibling_user')
 function siblingCondition(): SQL {
   return and(
     eq(permissionAccessRequest.requestedFor, 'workspace'),
+    eq(sibling.requestedFor, 'workspace'),
     eq(sibling.organizationId, permissionAccessRequest.organizationId),
     eq(sibling.scopeKey, permissionAccessRequest.scopeKey),
     eq(sibling.targetKey, permissionAccessRequest.targetKey),

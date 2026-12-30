@@ -58,7 +58,7 @@ export function RequestedForField({
               <label
                 key={choice.requestedFor}
                 className={cn(
-                  'flex flex-col gap-0.5 rounded-lg border border-[var(--border-1)] px-3 py-2 has-focus-visible:border-[var(--text-muted)]',
+                  'flex flex-col gap-0.5 rounded-lg border border-[var(--border)] px-3 py-2 has-focus-visible:border-[var(--text-muted)]',
                   available ? 'cursor-default' : 'cursor-pointer',
                   value === choice.requestedFor && 'bg-[var(--surface-active)]'
                 )}

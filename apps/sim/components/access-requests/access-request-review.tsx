@@ -10,7 +10,11 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
   toast,
+  useScrollEdges,
 } from '@sim/emcn'
 import {
   isPermissionType,
@@ -27,11 +31,42 @@ import type {
   AccessRequestApplyOutcome,
   AccessRequestGrantPlace,
 } from '@/lib/access-requests/schemas'
+import type { AccessRequestRecord } from '@/lib/access-requests/types'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
 function permissionLabel(permission: PermissionType): string {
   return PERMISSION_OPTIONS.find((option) => option.value === permission)?.label ?? permission
+}
+
+/** Everyone in a shared request, with their reasons. */
+function RequesterList({ requesters }: { requesters: AccessRequestRecord['requesters'] }) {
+  const [element, setElement] = useState<HTMLElement | null>(null)
+  const edges = useScrollEdges(element)
+  return (
+    <ul
+      ref={setElement}
+      {...scrollFadeAttributes(edges)}
+      className={cn('flex max-h-[240px] flex-col gap-3 overflow-y-auto', scrollFadeClass)}
+    >
+      {requesters.map((person) => (
+        <li key={person.requestId} className='flex gap-2 text-sm'>
+          <Avatar size='xs' name={person.name || person.email} aria-hidden />
+          <div className='flex min-w-0 flex-col'>
+            <span className='break-words text-[var(--text-body)]'>
+              {person.name || person.email}
+              <span className='text-[var(--text-muted)]'>
+                {` · ${formatRelativeTime(person.createdAt)}`}
+              </span>
+            </span>
+            <span className='break-words whitespace-pre-wrap text-[var(--text-muted)]'>
+              {person.reason || 'No reason given.'}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 interface AccessRequestReviewProps {
@@ -206,24 +241,7 @@ export function AccessRequestReview({
           <>
             {shared ? (
               <ChipModalField type='custom' title={`Requested by ${requesters.length} people`}>
-                <ul className='flex max-h-[240px] flex-col gap-3 overflow-y-auto'>
-                  {requesters.map((person) => (
-                    <li key={person.requestId} className='flex gap-2 text-sm'>
-                      <Avatar size='xs' name={person.name || person.email} aria-hidden />
-                      <div className='flex min-w-0 flex-col'>
-                        <span className='break-words text-[var(--text-body)]'>
-                          {person.name || person.email}
-                          <span className='text-[var(--text-muted)]'>
-                            {` · ${formatRelativeTime(person.createdAt)}`}
-                          </span>
-                        </span>
-                        <span className='break-words whitespace-pre-wrap text-[var(--text-muted)]'>
-                          {person.reason || 'No reason given.'}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <RequesterList requesters={requesters} />
               </ChipModalField>
             ) : (
               <div className='px-2 text-sm'>

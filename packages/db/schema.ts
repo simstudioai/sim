@@ -3380,6 +3380,22 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    /** Everyone asking for one workspace and item, together until one decision ends them all. */
+    workspaceEntry: index('permission_access_request_entry_idx')
+      .on(
+        table.organizationId,
+        table.scopeKey,
+        table.targetKey,
+        table.status,
+        table.decidedAt,
+        table.createdAt,
+        table.id
+      )
+      .where(sql`${table.requestedFor} = 'workspace'`),
+    /** Whose approved requests a grant came from. */
+    decidedGrant: index('permission_access_request_grant_idx')
+      .on(table.organizationId, sql`(${table.decision} #>> '{grant,id}')`)
+      .where(sql`${table.status} = 'fulfilled'`),
     pendingExpiry: index('permission_access_request_pending_expiry_idx')
       .on(table.expiresAt)
       .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),

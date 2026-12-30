@@ -31,4 +31,31 @@ END $$;--> statement-breakpoint
 ALTER TABLE "access_grant" VALIDATE CONSTRAINT "access_grant_audience_check";--> statement-breakpoint
 ALTER TABLE "access_grant" VALIDATE CONSTRAINT "access_grant_workspaces_audience_check";--> statement-breakpoint
 ALTER TABLE "permission_access_request" VALIDATE CONSTRAINT "permission_access_request_requested_for_check";--> statement-breakpoint
+-- As 0545: a replay moves only an INVALID index left by a failed build aside to be dropped.
+DO $$
+DECLARE
+  target text;
+BEGIN
+  FOREACH target IN ARRAY ARRAY['permission_access_request_entry_idx', 'permission_access_request_grant_idx']
+  LOOP
+    IF EXISTS (
+      SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(target || '_failed')
+        AND (indisvalid OR indrelid <> 'permission_access_request'::regclass)
+    ) THEN
+      RAISE EXCEPTION 'Refusing to drop unexpected recovery index %_failed', target;
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(target)
+        AND indrelid = 'permission_access_request'::regclass AND NOT indisvalid
+    ) THEN
+      EXECUTE format('ALTER INDEX %I RENAME TO %I', target, target || '_failed');
+    END IF;
+  END LOOP;
+END $$;--> statement-breakpoint
+-- A concurrent build waits for older transactions without blocking anyone, so it may take as long as it needs.
+SET lock_timeout = 0;--> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "permission_access_request_entry_idx_failed";--> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "permission_access_request_grant_idx_failed";--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "permission_access_request_entry_idx" ON "permission_access_request" USING btree ("organization_id","scope_key","target_key","status","decided_at","created_at","id") WHERE "permission_access_request"."requested_for" = 'workspace';--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "permission_access_request_grant_idx" ON "permission_access_request" USING btree ("organization_id",("decision" #>> '{grant,id}')) WHERE "permission_access_request"."status" = 'fulfilled';--> statement-breakpoint
 SET lock_timeout = '5s';

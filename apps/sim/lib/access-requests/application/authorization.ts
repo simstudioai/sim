@@ -18,6 +18,7 @@ import {
   requireAccessRequestPrincipal,
   resolveActor,
 } from '@/lib/access-requests/application/principal'
+import type { AccessRequestedFor } from '@/lib/access-requests/requested-for'
 import type { AccessRequestScope } from '@/lib/access-requests/targets'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
@@ -94,6 +95,17 @@ export async function hasActiveAccount(
 /** The identity token of a person's place in the organization, whatever workspaces they are in. */
 export function organizationMembershipId(organizationMemberId: string): string {
   return JSON.stringify([organizationMemberId, null])
+}
+
+/** Whether a requester's present membership is the one they filed with. */
+export function isFiledMembership(
+  request: { requestedFor: AccessRequestedFor; membershipId: string },
+  membership: { membershipId: string; organizationMemberId: string | null }
+): boolean {
+  return request.requestedFor === 'requester_everywhere'
+    ? membership.organizationMemberId !== null &&
+        organizationMembershipId(membership.organizationMemberId) === request.membershipId
+    : membership.membershipId === request.membershipId
 }
 
 /** Reinvitation produces a new identity token, even when the same user regains access. */

@@ -279,7 +279,7 @@ export const accessRequestRecordSchema = z.object({
     .enum(ACCESS_GRANTED_FOR)
     .nullable()
     .describe(
-      'Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled.'
+      'Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept.'
     ),
   requesters: z
     .array(

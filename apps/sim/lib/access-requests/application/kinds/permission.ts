@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { permissionGroup } from '@sim/db/schema'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import { ACCESS_GRANT_NAME_MAX_LENGTH, MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
+import { ACCESS_GRANT_NAME_MAX_LENGTH } from '@/lib/access-grants/constants'
 import type { ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import {
   type AccessGrantActor,
@@ -13,6 +13,7 @@ import {
   insertAccessGrantRecord,
 } from '@/lib/access-grants/repository'
 import {
+  fitsItems,
   loadPolicyReview,
   preparePolicyReview,
 } from '@/lib/access-requests/application/kinds/policy-review'
@@ -62,14 +63,10 @@ async function applyToGrant(
   } | null>,
   create: () => Promise<{ id: string; name: string }>
 ): Promise<NonNullable<AccessRequestDecision['grant']>> {
-  const added = (heldKeys: readonly string[]) =>
-    items.filter((item) => !heldKeys.includes(item.key))
-  const reusable = await find(
-    (heldKeys) => heldKeys.length + added(heldKeys).length <= MAX_ACCESS_GRANT_ITEMS
-  )
+  const reusable = await find(fitsItems(items))
   if (!reusable)
     return { ...(await create()), change: 'created', items: items.map((item) => item.key) }
-  const newItems = added(reusable.itemKeys)
+  const newItems = items.filter((item) => !reusable.itemKeys.includes(item.key))
   await addApprovedAccessGrantItems(executor, row.organizationId, reusable.id, actor, newItems, now)
   return {
     id: reusable.id,
@@ -183,7 +180,12 @@ export const permissionKind: AccessRequestKindResolver = {
             'conflict',
             'The governing permission group is no longer available'
           )
-        if (row.workspaceId && preview.request.requestedFor === 'workspace')
+        /** Only an item no person can use has a request here that does not name the workspace. */
+        if (
+          row.workspaceId &&
+          [...requests, ...stale].some(({ requestedFor }) => requestedFor !== 'workspace') &&
+          preview.request.requestedFor === 'workspace'
+        )
           await adoptWorkspaceOnlyRequests(executor, {
             organizationId: row.organizationId,
             workspaceId: row.workspaceId,

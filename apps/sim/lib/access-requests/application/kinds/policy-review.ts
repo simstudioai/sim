@@ -1,6 +1,6 @@
-import { permissionAccessRequest, workspace } from '@sim/db/schema'
+import { workspace } from '@sim/db/schema'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import {
   MAX_ACCESS_GRANT_ITEMS,
   MAX_ACCESS_GRANTS_PER_ORGANIZATION,
@@ -11,12 +11,11 @@ import {
   findRequestedWorkspaceGrant,
   isAtPersonalAccessGrantCap,
   isAtSharedAccessGrantCap,
-  isOrganizationMember,
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
 } from '@/lib/access-grants/repository'
 import {
+  isFiledMembership,
   loadAccessRequestMembership,
-  organizationMembershipId,
 } from '@/lib/access-requests/application/authorization'
 import { fingerprintOf } from '@/lib/access-requests/application/kinds/shared'
 import type { AccessRequestKindReviewArgs } from '@/lib/access-requests/application/kinds/types'
@@ -28,7 +27,8 @@ import {
   loadMemberLimit,
 } from '@/lib/access-requests/policy'
 import {
-  pendingEntryCondition,
+  loadPendingEntry,
+  loadRequesters,
   presentAccessRequest,
   type StoredAccessRequest,
 } from '@/lib/access-requests/repository'
@@ -130,9 +130,11 @@ export interface GrantOutcomePlan {
   problem: string | null
 }
 
-const fitsItems = (items: readonly ExpandedAccessGrantItem[]) => (itemKeys: readonly string[]) =>
-  itemKeys.length + items.filter((item) => !itemKeys.includes(item.key)).length <=
-  MAX_ACCESS_GRANT_ITEMS
+/** Whether a grant holding `itemKeys` has room for whichever of `items` it lacks. */
+export const fitsItems =
+  (items: readonly ExpandedAccessGrantItem[]) => (itemKeys: readonly string[]) =>
+    itemKeys.length + items.filter((item) => !itemKeys.includes(item.key)).length <=
+    MAX_ACCESS_GRANT_ITEMS
 
 /**
  * Whether approval can give the requester the items on a personal grant: they are under the
@@ -192,6 +194,7 @@ async function planGrantOutcome(
   target: PolicyAccessRequestTarget,
   catalog: AccessRequestCatalog,
   choice: AccessRequestOutcomeChoice,
+  isMember: (request: StoredAccessRequest) => boolean,
   hasAlready: (request: StoredAccessRequest, requestedFor: AccessRequestedFor) => Promise<boolean>
 ): Promise<GrantOutcomePlan> {
   const toWorkspace = choice.outcome === 'workspace_grant'
@@ -227,7 +230,7 @@ async function planGrantOutcome(
     if (requests.length > 0 && plan.recipients.length === 0)
       return { ...plan, alreadyAvailable: true }
     for (const request of plan.recipients)
-      if (!(await isOrganizationMember(executor, row.organizationId, request.requesterId)))
+      if (!isMember(request))
         return {
           ...plan,
           problem:
@@ -260,39 +263,6 @@ async function planGrantOutcome(
     )
       plan.problem = PERSONAL_ACCESS_GRANT_CAP_MESSAGE
   return plan
-}
-
-/** Everyone's open request for the item in the workspace, oldest first. */
-async function loadPendingEntry(
-  executor: DbOrTx,
-  row: StoredAccessRequest,
-  workspaceId: string,
-  target: StoredAccessRequestTarget,
-  catalog: AccessRequestCatalog,
-  forUpdate: boolean
-): Promise<StoredAccessRequest[]> {
-  const query = executor
-    .select()
-    .from(permissionAccessRequest)
-    .where(
-      pendingEntryCondition(
-        { organizationId: row.organizationId, workspaceId, targetKey: row.targetKey },
-        isWorkspaceOnlyTarget(target, catalog)
-      )
-    )
-    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
-  return forUpdate ? query.for('update') : query
-}
-
-/** Whether a requester's present membership is the one they filed with. */
-function isFiledMembership(
-  row: StoredAccessRequest,
-  membership: { membershipId: string; organizationMemberId: string | null }
-): boolean {
-  return row.requestedFor === 'requester_everywhere'
-    ? membership.organizationMemberId !== null &&
-        organizationMembershipId(membership.organizationMemberId) === row.membershipId
-    : membership.membershipId === row.membershipId
 }
 
 /**
@@ -335,7 +305,16 @@ export async function loadPolicyReview({
   const requestedFor = effectiveRequestedFor(row.requestedFor, target, catalog)
   const entry =
     requestedFor === 'workspace' && row.workspaceId && row.status === 'pending'
-      ? await loadPendingEntry(executor, row, row.workspaceId, target, catalog, forUpdate)
+      ? await loadPendingEntry(
+          executor,
+          {
+            organizationId: row.organizationId,
+            workspaceId: row.workspaceId,
+            targetKey: row.targetKey,
+          },
+          isWorkspaceOnlyTarget(target, catalog),
+          forUpdate
+        )
       : [row]
   const memberships = new Map<string, Awaited<ReturnType<typeof loadAccessRequestMembership>>>()
   if (canonicalWorkspaceValid)
@@ -436,11 +415,20 @@ export async function loadPolicyReview({
     policy.state !== 'unavailable' &&
     target.kind !== 'usage_limit' &&
     target.kind !== 'workspace_usage_limit'
-      ? await planGrantOutcome(executor, row, requests, target, catalog, outcomeChoice, hasAlready)
+      ? await planGrantOutcome(
+          executor,
+          row,
+          requests,
+          target,
+          catalog,
+          outcomeChoice,
+          (request) => Boolean(memberships.get(request.id)?.organizationMemberId),
+          hasAlready
+        )
       : null
   const audience =
     outcome === 'workspace_grant' && row.workspaceId
-      ? { impact: await loadWorkspaceImpact(executor, row.workspaceId), revision: '' }
+      ? await loadWorkspaceImpact(executor, row.workspaceId)
       : policy.group && !grantOutcome
         ? await loadAccessRequestGroupImpact(
             executor,
@@ -498,7 +486,12 @@ export async function loadPolicyReview({
   )
   const common = {
     newLimitCredits: null,
-    request: { ...(await presentAccessRequest(executor, row, true)), requestedFor },
+    request: {
+      ...(await presentAccessRequest(executor, row)),
+      requestedFor,
+      /** Everyone the decision covers, by the entry reviewed rather than how each row is stored. */
+      requesters: await loadRequesters(executor, entry),
+    },
     /** A grant outcome changes no group, so it proposes and records no group changes. */
     changes: grantOutcome ? [] : (policy.delta?.changes ?? []),
     impact: audience.impact,

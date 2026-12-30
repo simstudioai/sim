@@ -329,7 +329,7 @@ describe('requests for a workspace', () => {
     expect(await mine(memberId)).toMatchObject([{ status: 'fulfilled', decisionReason: 'Enjoy' }])
     await expect(run('schedule')).resolves.toBeUndefined()
     await expect(run('schedule', otherWorkspaceId)).rejects.toThrow(REFUSED)
-    expect(await workspaceGrants()).toMatchObject([{ fromRequests: true, personalUserId: null }])
+    expect(await workspaceGrants()).toMatchObject([{ fromRequests: true }])
   })
 
   it('adds later approvals to the same grant, and never to one an administrator made', async () => {
@@ -387,6 +387,119 @@ describe('requests for a workspace', () => {
       expect(await mine(userId)).toMatchObject([
         { id, status: 'declined', decisionReason: 'Not yet' },
       ])
+  })
+
+  it('gives each person who asked their own grant when the approver chooses people', async () => {
+    const first = await ask(memberId, SLACK, { requestedFor: 'workspace' })
+    const second = await ask(peerId, SLACK, { requestedFor: 'workspace' })
+    const { decided } = await approve(first.id, 'grant')
+    expect(decided.map(({ request }) => [request.id, request.grantedFor])).toEqual([
+      [first.id, 'requester'],
+      [second.id, 'requester'],
+    ])
+    const grants = await db
+      .select({ personalUserId: accessGrant.personalUserId })
+      .from(accessGrant)
+      .where(eq(accessGrant.organizationId, organizationId))
+    expect(grants.map(({ personalUserId }) => personalUserId).sort()).toEqual(
+      [memberId, peerId].sort()
+    )
+    await expect(useBlock(memberId, 'slack_v2')).resolves.toBeUndefined()
+    await expect(useBlock(peerId, 'slack_v2')).resolves.toBeUndefined()
+    await expect(run('slack_v2')).rejects.toThrow(REFUSED)
+  })
+
+  it('leaves someone’s own request alone when the workspace’s is approved', async () => {
+    const own = await ask(viewerId, SLACK)
+    expect(own.requestedFor).toBe('requester')
+    await approve((await ask(memberId, SLACK, { requestedFor: 'workspace' })).id, 'workspace_grant')
+    expect(
+      await db
+        .select({
+          status: permissionAccessRequest.status,
+          requestedFor: permissionAccessRequest.requestedFor,
+        })
+        .from(permissionAccessRequest)
+        .where(eq(permissionAccessRequest.id, own.id))
+    ).toEqual([{ status: 'pending', requestedFor: 'requester' }])
+  })
+
+  it('keeps an “every workspace” request when asked again from one that allows the item', async () => {
+    const request = await ask(memberId, SLACK, { requestedFor: 'requester_everywhere' })
+    const openGroupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: openGroupId,
+      organizationId,
+      name: 'Open',
+      createdBy: adminId,
+      isDefault: false,
+      config: { allowedIntegrations: null },
+    })
+    await db.execute(sql`
+      INSERT INTO permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
+      VALUES (${generateId()}, ${openGroupId}, ${otherWorkspaceId}, ${organizationId})
+    `)
+    try {
+      const again = await ask(memberId, SLACK, {
+        requestedFor: 'requester_everywhere',
+        in: otherWorkspaceId,
+      })
+      expect(again).toMatchObject({ id: request.id, status: 'pending' })
+    } finally {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, openGroupId))
+    }
+  })
+
+  it('replaces an “every workspace” request once another group governs where it was filed', async () => {
+    const forMe = { requestedFor: 'requester_everywhere' } as const
+    const request = await ask(memberId, SLACK, forMe)
+    const newGroupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: newGroupId,
+      organizationId,
+      name: 'Moved',
+      createdBy: adminId,
+      isDefault: false,
+      config: { allowedIntegrations: ['agent'] },
+    })
+    await db.execute(sql`
+      INSERT INTO permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
+      VALUES (${generateId()}, ${newGroupId}, ${workspaceId}, ${organizationId})
+    `)
+    try {
+      const entry = await choicesFor(memberId, SLACK)
+      expect(entry.choices).toMatchObject([
+        { requestedFor: 'workspace' },
+        { requestedFor: 'requester_everywhere', pendingRequestId: null },
+      ])
+      const again = await ask(memberId, SLACK, { ...forMe, in: otherWorkspaceId })
+      expect(again.id).not.toBe(request.id)
+      expect(await review(again.id, 'grant')).toMatchObject({ canApply: true })
+    } finally {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, newGroupId))
+    }
+  })
+
+  it('refuses an approval reviewed before someone else gained the workspace', async () => {
+    const request = await ask(memberId, SCHEDULE)
+    const theirs = and(eq(permissions.userId, outsiderId), eq(permissions.entityId, workspaceId))
+    const [permission] = await db.delete(permissions).where(theirs).returning()
+    const { fingerprint } = await review(request.id, 'workspace_grant')
+    await db.insert(permissions).values(permission)
+    await expect(
+      resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          requestId: request.id,
+          decision: {
+            action: 'apply',
+            expectedFingerprint: fingerprint,
+            outcome: 'workspace_grant',
+          },
+        },
+      })
+    ).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('refuses an approval reviewed before someone else joined', async () => {
@@ -512,6 +625,26 @@ describe('requests for a workspace', () => {
     expect((await ask(memberId, SCHEDULE)).id).toBe(old.id)
   })
 
+  it('shows and declines requests stored before they could name a workspace as one', async () => {
+    const first = await ask(memberId, SCHEDULE)
+    const second = await ask(peerId, SCHEDULE)
+    await db
+      .update(permissionAccessRequest)
+      .set({ requestedFor: 'requester', scopeKey: `workspace:${workspaceId}` })
+      .where(inArray(permissionAccessRequest.id, [first.id, second.id]))
+    const { request } = await review(first.id, 'workspace_grant')
+    expect(request.requesters.map(({ id }) => id)).toEqual([memberId, peerId])
+    await resolveAccessRequest.execute({
+      principal: admin,
+      input: {
+        organizationId,
+        requestId: first.id,
+        decision: { action: 'decline', reason: 'Not yet' },
+      },
+    })
+    expect((await inbox()).total).toBe(0)
+  })
+
   it('closes a joined request whose person lost the workspace, and approves the rest', async () => {
     const gone = await ask(outsiderId, SCHEDULE)
     const kept = await ask(peerId, SCHEDULE)
@@ -571,5 +704,11 @@ describe('requests for a workspace', () => {
     })
     await approve(request.id, 'policy')
     expect(await mine(memberId)).toMatchObject([{ grantedFor: 'group' }])
+    /** One approved before requests said whom they were for does not read as changed. */
+    await db
+      .update(permissionAccessRequest)
+      .set({ decision: sql`${permissionAccessRequest.decision} - 'appliesIn'` })
+      .where(eq(permissionAccessRequest.id, request.id))
+    expect(await mine(memberId)).toMatchObject([{ status: 'fulfilled', grantedFor: null }])
   })
 })

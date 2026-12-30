@@ -5,6 +5,7 @@ import {
   permissions,
   workspace,
 } from '@sim/db/schema'
+import { ORG_ADMIN_ROLES } from '@sim/platform-authz/predicates'
 import { and, count, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { AccessRequestImpact } from '@/lib/access-requests/types'
 import type { DbOrTx } from '@/lib/db/types'
@@ -138,7 +139,7 @@ export async function loadAccessRequestGroupImpact(
 export async function loadWorkspaceImpact(
   executor: DbOrTx,
   workspaceId: string
-): Promise<AccessRequestImpact> {
+): Promise<{ impact: AccessRequestImpact; revision: string }> {
   const [scope] = await executor
     .select({ name: workspace.name, organizationId: workspace.organizationId })
     .from(workspace)
@@ -157,17 +158,22 @@ export async function loadWorkspaceImpact(
             .where(
               and(
                 eq(member.organizationId, scope.organizationId),
-                inArray(member.role, ['admin', 'owner'])
+                inArray(member.role, [...ORG_ADMIN_ROLES])
               )
             )
         )
         .as('workspace_people')
     : collaborators.as('workspace_people')
-  const [counted] = await executor.select({ total: count() }).from(people)
+  const [counted] = await executor
+    .select({ total: count(), revision: membershipRevision(sql`${people.userId}`) })
+    .from(people)
   return {
-    memberCount: Number(counted?.total ?? 0),
-    workspaceCount: 1,
-    workspaceNames: scope ? [scope.name] : [],
-    truncated: false,
+    impact: {
+      memberCount: Number(counted?.total ?? 0),
+      workspaceCount: 1,
+      workspaceNames: scope ? [scope.name] : [],
+      truncated: false,
+    },
+    revision: counted?.revision ?? '',
   }
 }

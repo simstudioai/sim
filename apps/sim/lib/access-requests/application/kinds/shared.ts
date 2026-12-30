@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { permissionAccessRequest } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
 import { type AccessRequestActor, actingUserId } from '@/lib/access-requests/application/principal'
-import type { StoredAccessRequest } from '@/lib/access-requests/repository'
+import { pendingEntryCondition, type StoredAccessRequest } from '@/lib/access-requests/repository'
 import {
   type AccessRequestDecision,
   storedAccessRequestDecisionSchema,
@@ -83,11 +82,13 @@ export async function lockApproverAndRequesters(
         .select({ requesterId: permissionAccessRequest.requesterId })
         .from(permissionAccessRequest)
         .where(
-          and(
-            eq(permissionAccessRequest.organizationId, row.organizationId),
-            eq(permissionAccessRequest.status, 'pending'),
-            eq(permissionAccessRequest.workspaceId, row.workspaceId),
-            eq(permissionAccessRequest.targetKey, row.targetKey)
+          pendingEntryCondition(
+            {
+              organizationId: row.organizationId,
+              workspaceId: row.workspaceId,
+              targetKey: row.targetKey,
+            },
+            true
           )
         )
     : []
