@@ -27,7 +27,7 @@ import {
   flattenBlockEntriesOnly,
   flattenVisibleExecutionRows,
   groupEntriesByExecution,
-  isEventFromEditableElement,
+  isEventFromKeyHandlingElement,
   type NavigableBlockEntry,
   TERMINAL_CONFIG,
   type VisibleTerminalRow,
@@ -977,7 +977,7 @@ export const Terminal = memo(function Terminal() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Common guards
-      if (isEventFromEditableElement(e)) return
+      if (isEventFromKeyHandlingElement(e)) return
 
       const activeElement = document.activeElement as HTMLElement | null
       const searchOverlay = document.querySelector('[data-toolbar-root][data-search-active="true"]')

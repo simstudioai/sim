@@ -68,7 +68,12 @@ export function ResourceSelectionActions({
 
   const limit = maxSelectable !== undefined && selectedCount > maxSelectable ? maxSelectable : null
   const exceedsLimit = limit !== null
-  const actionsDisabled = isLoading || exceedsLimit
+  const actionsDisabledReason =
+    limit !== null
+      ? `Select ${formatCount(limit)} or fewer`
+      : isLoading
+        ? 'Wait for the current change to finish'
+        : undefined
   const commands = [...(actions ?? []), onDownload && downloadAction(onDownload)]
   const move = moveToAction(moveOptions, onMove)
   const commandChip = (action: MenuCommand | false | undefined) =>
@@ -78,8 +83,8 @@ export function ResourceSelectionActions({
         leftIcon={action.icon}
         mobileIconOnly
         onClick={action.onSelect}
-        disabled={actionsDisabled || action.disabled}
-        disabledReason={action.disabledReason}
+        disabled={Boolean(actionsDisabledReason) || action.disabled}
+        disabledReason={actionsDisabledReason ?? action.disabledReason}
         destructiveHover={action.destructive}
       >
         {action.label}
@@ -103,7 +108,12 @@ export function ResourceSelectionActions({
       {move?.children && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Chip leftIcon={move.icon} mobileIconOnly disabled={actionsDisabled}>
+            <Chip
+              leftIcon={move.icon}
+              mobileIconOnly
+              disabled={Boolean(actionsDisabledReason)}
+              disabledReason={actionsDisabledReason}
+            >
               {move.label}
             </Chip>
           </DropdownMenuTrigger>

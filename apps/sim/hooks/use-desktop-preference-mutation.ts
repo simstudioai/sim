@@ -24,20 +24,26 @@ export function useDesktopPreferenceMutation<Args extends unknown[]>(
   onPreferences: (next: DesktopPreferences) => void
 ): { pending: boolean; mutate: (...args: Args) => Promise<void> } {
   const [pending, setPending] = useState(false)
-  const configRef = useRef({ run, error, onPreferences })
+  const configRef = useRef<{
+    run: typeof run
+    error: typeof error
+    onPreferences: typeof onPreferences
+  } | null>(null)
   configRef.current = { run, error, onPreferences }
 
   const mutate = useCallback(async (...args: Args) => {
     const bridge = getDesktopBridge()
-    if (!bridge) return
+    const latestRun = configRef.current?.run
+    if (!bridge || !latestRun) return
     setPending(true)
     try {
-      const next = await configRef.current.run(bridge, ...args)
+      const next = await latestRun(bridge, ...args)
       if (!next) return
-      configRef.current.onPreferences(next)
+      configRef.current?.onPreferences(next)
       setDesktopPreferencesSnapshot(next)
     } catch {
-      const copy = configRef.current.error
+      const copy = configRef.current?.error
+      if (!copy) return
       if (typeof copy === 'string') toast.error(copy)
       else toast.error(copy.title, { description: copy.description })
     } finally {

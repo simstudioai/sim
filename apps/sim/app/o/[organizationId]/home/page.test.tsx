@@ -8,7 +8,10 @@ import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ context: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  context: vi.fn(),
+  home: vi.fn((_props: { chat?: { id: string; mode: string } }) => null),
+}))
 
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/organizations/surface', () => ({ getOrganizationSurfaceContext: mocks.context }))
@@ -17,7 +20,10 @@ vi.mock('@/app/o/[organizationId]/integrations/integrations', () => ({
   OrganizationIntegrations: () => <div>Integrations</div>,
 }))
 vi.mock('@/app/o/[organizationId]/home/home', () => ({
-  OrganizationHome: () => <div>Organization Home</div>,
+  OrganizationHome: (props: { chat?: { id: string; mode: string } }) => {
+    mocks.home(props)
+    return <div>Organization Home</div>
+  },
 }))
 vi.mock('@/app/o/[organizationId]/components/organization-conversation', () => ({
   OrganizationConversation: ({ requestMode }: { requestMode?: string }) => (
@@ -37,6 +43,7 @@ const session = { user: { id: 'viewer', name: 'Taylor' }, session: { id: 'sessio
 
 describe('organization Search page gates', () => {
   beforeEach(() => {
+    mocks.home.mockClear()
     authMockFns.mockGetSession.mockResolvedValue(session)
     mocks.context.mockResolvedValue({
       mothershipAvailable: true,
@@ -83,13 +90,22 @@ describe('organization Search page gates', () => {
     )
   })
 
-  it('reopens the Home mode an Agent chat URL carries instead of the chat', async () => {
-    await expect(
-      OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'search', q: 'q3' }) })
-    ).rejects.toThrow(/NEXT_REDIRECT:\/o\/org-1\/home\?(?=.*mode=search)(?=.*q=q3)/)
-    await expect(
-      OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'agent' }) })
-    ).resolves.toBeTruthy()
+  it('opens Home with the Agent chat kept when its URL carries another mode', async () => {
+    expect(
+      renderToStaticMarkup(
+        await OrganizationChatPage({
+          params,
+          searchParams: Promise.resolve({ mode: 'search', q: 'q3' }),
+        })
+      )
+    ).toContain('Organization Home')
+    expect(mocks.home).toHaveBeenCalledTimes(1)
+    expect(mocks.home.mock.calls[0][0].chat).toEqual({ id: 'chat-1', mode: 'agent' })
+    expect(
+      renderToStaticMarkup(
+        await OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'agent' }) })
+      )
+    ).toContain('Organization Assistant')
   })
 
   it('denies Home when neither Build nor Search is allowed despite Mothership availability', async () => {

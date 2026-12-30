@@ -30,7 +30,11 @@ export default async function OrganizationSearchChatPage({
   if (chat.mode !== 'assistant') redirect(routes.chat(chatId))
   return (
     <Suspense fallback={<ChatFallback />}>
-      <OrganizationHome userId={session.user.id} userName={session.user.name} chatId={chatId} />
+      <OrganizationHome
+        userId={session.user.id}
+        userName={session.user.name}
+        chat={{ id: chatId, mode: 'assistant' }}
+      />
     </Suspense>
   )
 }

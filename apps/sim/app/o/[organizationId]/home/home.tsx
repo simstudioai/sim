@@ -36,6 +36,7 @@ import {
   serializeOrganizationHome,
 } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import type { ChatRequestMode } from '@/app/workspace/[workspaceId]/home/types'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
 const SearchMode = lazy(() =>
@@ -55,8 +56,8 @@ const HOME_MODES = [
 interface OrganizationHomeProps {
   userId: string
   userName?: string
-  /** An Assistant conversation opened from its own URL. */
-  chatId?: string
+  /** A conversation opened from its own URL, shown in its mode's slot (Plan chats in Agent's). */
+  chat?: { id: string; mode: ChatRequestMode }
 }
 
 /**
@@ -65,7 +66,7 @@ interface OrganizationHomeProps {
  * documents, for viewers who can search. The mode lives in the URL; with none, builders land in
  * Agent and everyone else in the search view they last picked.
  */
-export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeProps) {
+export function OrganizationHome({ userId, userName, chat }: OrganizationHomeProps) {
   const { organization, mothershipAvailable, canBuild, searchAccess } = useOrganizationContext()
   const available: Record<HomeMode, boolean> = {
     agent: mothershipAvailable && canBuild,
@@ -194,6 +195,9 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
               aria-label={newLabel}
               onClick={startNew}
               disabled={isStartingNew}
+              disabledReason={
+                activeMode === 'search' ? 'Starting a new search' : 'Starting a new chat'
+              }
               mobileCompact
             >
               <span className='hidden md:inline'>{newLabel}</span>
@@ -203,6 +207,8 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
         )}
       </>
     ) : undefined
+  const routedChat = (slot: 'agent' | 'assistant') =>
+    chat && (chat.mode === 'assistant') === (slot === 'assistant') ? chat : undefined
   const conversation = (requestMode: 'agent' | 'assistant') =>
     available[requestMode] &&
     opened[requestMode] && (
@@ -215,9 +221,9 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
       >
         <OrganizationConversation
           key={conversationInstance[requestMode]}
-          requestMode={requestMode}
+          requestMode={routedChat(requestMode)?.mode ?? requestMode}
           userName={userName}
-          chatId={requestMode === 'assistant' ? chatId : undefined}
+          chatId={routedChat(requestMode)?.id}
           header={header}
           onNew={startNew}
           newPending={isStartingNew}

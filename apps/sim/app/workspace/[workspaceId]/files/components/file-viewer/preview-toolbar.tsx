@@ -57,7 +57,7 @@ export function PreviewToolbar({ onFind, navigation, zoom }: PreviewToolbarProps
     )
   }
   return (
-    <div className='flex h-[41px] shrink-0 items-center justify-between bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2'>
+    <div className='flex h-10.25 shrink-0 items-center justify-between bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-11.25 max-md:flex-wrap max-md:gap-x-2'>
       <div className='flex items-center gap-1'>{pageNavigation}</div>
       <div className='flex items-center gap-1 max-md:ml-auto'>
         {zoom && <PreviewZoomMenu {...zoom} />}

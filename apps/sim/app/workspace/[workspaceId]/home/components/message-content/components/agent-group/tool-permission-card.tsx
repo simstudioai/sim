@@ -30,6 +30,8 @@ import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useToolPermissionStore } from '@/stores/tool-permission/store'
 
+const SAVING_CHOICE_REASON = 'Saving your choice'
+
 const logger = createLogger('ToolPermissionCard')
 
 type Decision = 'allow' | 'allow_chat' | 'always_allow' | 'skip'
@@ -162,6 +164,7 @@ export function ToolPermissionCard({
             size='sm'
             variant='primary'
             disabled={busy}
+            disabledReason={SAVING_CHOICE_REASON}
             onClick={() => void submit('allow', [toolCallId])}
           >
             Allow
@@ -169,7 +172,13 @@ export function ToolPermissionCard({
           {isCapabilityAllowed('copilot.tool_auto_approval') && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Chip size='sm' variant='border-shadow' rightIcon={ChevronDown} disabled={busy}>
+                <Chip
+                  size='sm'
+                  variant='border-shadow'
+                  rightIcon={ChevronDown}
+                  disabled={busy}
+                  disabledReason={SAVING_CHOICE_REASON}
+                >
                   Don't ask again
                 </Chip>
               </DropdownMenuTrigger>
@@ -183,7 +192,12 @@ export function ToolPermissionCard({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Chip size='sm' disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
+          <Chip
+            size='sm'
+            disabled={busy}
+            disabledReason={SAVING_CHOICE_REASON}
+            onClick={() => void submit('skip', [toolCallId])}
+          >
             Skip
           </Chip>
         </div>
@@ -208,10 +222,20 @@ export function ToolPermissionCard({
             <span className='mr-1 text-caption leading-4.5 text-[var(--text-muted)]'>
               {outstandingIds.length} tools need permission
             </span>
-            <Chip size='sm' disabled={busy} onClick={() => void submit('allow', outstandingIds)}>
+            <Chip
+              size='sm'
+              disabled={busy}
+              disabledReason={SAVING_CHOICE_REASON}
+              onClick={() => void submit('allow', outstandingIds)}
+            >
               Allow all
             </Chip>
-            <Chip size='sm' disabled={busy} onClick={() => void submit('skip', outstandingIds)}>
+            <Chip
+              size='sm'
+              disabled={busy}
+              disabledReason={SAVING_CHOICE_REASON}
+              onClick={() => void submit('skip', outstandingIds)}
+            >
               Skip all
             </Chip>
           </div>

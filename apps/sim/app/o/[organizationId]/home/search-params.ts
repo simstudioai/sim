@@ -20,19 +20,10 @@ export const serializeOrganizationHome = createSerializer(organizationHomeParser
 
 const loadOrganizationHome = createLoader(organizationHomeParsers)
 
-/**
- * Home keeps an Agent chat's path while another mode shows, so a reload of that URL carries the
- * other mode: send it to Home with the same query string (mode, query and Search filters) instead
- * of reopening the chat.
- */
-export async function otherModeHomeHref(
-  home: string,
-  searchParams: Promise<SearchParams>
-): Promise<string | null> {
-  const params = await searchParams
+/** Whether an Agent chat URL carries another Home mode, which Home sets while that mode shows. */
+export function showsOtherHomeMode(params: SearchParams): boolean {
   const { mode } = loadOrganizationHome(params)
-  if (!mode || mode === 'agent') return null
-  return homeHrefWithParams(home, params)
+  return Boolean(mode) && mode !== 'agent'
 }
 
 /** Home with every given query param kept (mode, query and Search filters), `mode` defaulted. */
