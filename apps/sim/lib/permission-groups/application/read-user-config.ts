@@ -10,8 +10,9 @@ import {
   type ApplicableAccessGrantItem,
   applyAccessGrants,
 } from '@/lib/permission-groups/access-grants'
-import { isForAutomatedRunsOnly, parseAccessItemKey } from '@/lib/permission-groups/access-items'
+import { parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
+import { isForAutomatedRunsOnly } from '@/lib/permission-groups/block-access'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'

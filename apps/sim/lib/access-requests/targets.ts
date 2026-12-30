@@ -4,12 +4,12 @@ import {
   accessItemKey,
   formatAccessKey,
   isAccessItemRestricted,
-  isForAutomatedRunsOnly,
   isWithheldFromRequests,
   liftAccessItem,
   normalizeAccessIntegrationId,
   parseAccessItemKey,
 } from '@/lib/permission-groups/access-items'
+import { isForAutomatedRunsOnly } from '@/lib/permission-groups/block-access'
 import {
   type BooleanPermissionGroupConfigKey,
   PLATFORM_FEATURES,
