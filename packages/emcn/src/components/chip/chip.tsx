@@ -162,19 +162,14 @@ const CHIP_LABEL_SELECTOR = ':scope > [data-overflow-text], :scope > [data-chip-
 function useCollapsedLabel<E extends HTMLElement>(enabled: boolean, forwardedRef: ForwardedRef<E>) {
   const [collapsed, setCollapsed] = useState(false)
   const observer = useRef<ResizeObserver | null>(null)
-  const observed = useRef<E | null>(null)
   const ref = useCallback(
     (node: E | null) => {
       if (typeof forwardedRef === 'function') forwardedRef(node)
       else if (forwardedRef) forwardedRef.current = node
-      // A trigger's composed ref is new each render; keep watching the same node instead of rebuilding.
-      if (enabled && node && node === observed.current && observer.current) return
       observer.current?.disconnect()
       observer.current = null
-      observed.current = node
       if (!node) return
       if (!enabled || typeof ResizeObserver === 'undefined') {
-        observed.current = null
         setCollapsed(false)
         return
       }
