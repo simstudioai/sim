@@ -188,6 +188,7 @@ function VariableValueInput({ variable, onUpdate, readOnly }: VariableValueInput
       name='value'
       autoComplete='off'
       value={variableValue}
+      aria-label={variable.name ? `Value for ${variable.name}` : 'Value'}
       onChange={(e) => onUpdate(variable.id, 'value', e.target.value)}
       disabled={readOnly}
       placeholder={
