@@ -652,7 +652,7 @@ export function SsoProviderSettings({
         {awaitsOwnerApproval && (
           <SettingsSection label='Owner approval'>
             <p className='text-caption text-[var(--text-muted)]'>
-              {`This provider can't sign in the organization's owner until an owner reviews these settings and selects Save.${isSaml ? ' IdP metadata XML, when set, overrides the entry point and certificate.' : ''}`}
+              {`This provider can't sign in the organization's owner until an owner reviews these settings and selects Save${isSaml ? '. IdP metadata XML, when set, overrides the entry point and certificate' : ''}`}
             </p>
           </SettingsSection>
         )}
