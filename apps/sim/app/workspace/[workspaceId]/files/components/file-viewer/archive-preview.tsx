@@ -3,7 +3,6 @@
 import { memo, useState } from 'react'
 import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
@@ -41,7 +40,7 @@ export const ArchivePreview = memo(function ArchivePreview({
     return (
       <UnsupportedPreview
         name={file.name}
-        reason={`${getUserFacingErrorMessage(listing.error, "Couldn't read this archive.")} Download it to see what it holds`}
+        reason={`${listing.error.message} Download it to see what it holds`}
       />
     )
   }

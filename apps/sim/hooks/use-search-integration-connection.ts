@@ -239,6 +239,9 @@ export function useSearchIntegrationConnection({
     ? getCredentialGroupProviderService(target.provider)
     : getServiceConfigByProviderId(target.provider)
   const name = connector?.meta.name ?? service?.name ?? target.provider
+  const inventoryError = query.error
+    ? getUserFacingErrorMessage(query.error, "Couldn't load connections")
+    : undefined
   const action = target.credentialId ? 'Reconnect' : 'Connect'
   return {
     savedConnection:
@@ -261,13 +264,13 @@ export function useSearchIntegrationConnection({
     disabled: query.isPending || isPending || connected || (!available && !pending),
     connect,
     cancel,
-    inventoryError: query.error?.message,
+    inventoryError,
     connected,
     pending,
     available,
     isStarting: isPending,
     isLoading: query.isPending,
-    error: localError ?? query.error?.message ?? attempt?.error,
+    error: localError ?? inventoryError ?? attempt?.error,
     retry: query.refetch,
   }
 }

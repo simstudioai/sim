@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { AuthEmailInput, AuthField } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { publicFileSSOContract } from '@/lib/api/contracts/public-shares'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -49,7 +49,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         `/sso?email=${encodeURIComponent(normalizedEmail)}&callbackUrl=${encodeURIComponent(callbackUrl)}`
       )
     } catch (err) {
-      setError(getErrorMessage(err, 'Email not authorized for this file.'))
+      setError(getUserFacingErrorMessage(err, "Couldn't check this email. Try again."))
       setIsLoading(false)
     }
   }

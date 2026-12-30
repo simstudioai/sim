@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { AuthField, PasswordInput } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { AuthSubmitButton } from '@/app/(auth)/components'
 import { PublicFileAuthShell } from '@/app/f/[token]/public-file-auth-shell'
 import { usePublicFileAuth } from '@/hooks/queries/public-shares'
@@ -33,7 +33,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
       await authenticate.mutateAsync({ password })
       router.refresh()
     } catch (err) {
-      setError(getErrorMessage(err, 'Invalid password. Try again.'))
+      setError(getUserFacingErrorMessage(err, "Couldn't verify the password. Try again."))
     }
   }
 

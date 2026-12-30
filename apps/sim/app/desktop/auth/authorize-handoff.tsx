@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { AuthButton, AuthIdentity } from '@sim/auth-ui'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { createDesktopHandoffTokenContract } from '@/lib/api/contracts/desktop-auth'
 import { buildDesktopAuthPath, buildLoopbackUrl } from '@/app/desktop/auth/validation'
@@ -42,12 +42,10 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
         )
         return
       }
-      // A 403 means the account is refused outright (access control), which no
-      // amount of retrying fixes — show what the server said instead of the
-      // generic "try again".
-      if (isApiClientError(error) && error.status === 403) {
-        setErrorMessage(error.message)
-      }
+      // A 4xx such as an access-control refusal says why; anything else asks for a retry.
+      setErrorMessage(
+        getUserFacingErrorMessage(error, "Couldn't sign in to the desktop app. Try again.")
+      )
       setStatus('error')
     }
   }
@@ -63,7 +61,7 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
       title='Sign in to Sim Desktop'
       description={
         status === 'error'
-          ? (errorMessage ?? "Couldn't sign in to the desktop app. Try again.")
+          ? errorMessage
           : `The Sim desktop app on this computer will be signed in as ${email}.`
       }
     >

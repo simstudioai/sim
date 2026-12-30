@@ -713,7 +713,7 @@ export function FileUpload({
       } else {
         const { name } = validFiles[index]
         logger.error(`Error uploading ${name}:`, result.reason)
-        failures.push(`${name}: ${getUserFacingErrorMessage(result.reason, 'Upload failed')}`)
+        failures.push(`${name}: ${getUserFacingErrorMessage(result.reason, 'Try again')}`)
       }
     }
 

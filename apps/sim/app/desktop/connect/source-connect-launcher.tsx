@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { AuthButton } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { startDesktopSourceBrowser } from '@/lib/desktop/source-browser'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
 import { buildConnectCompletePath } from '@/app/desktop/connect/validation'
@@ -20,7 +20,9 @@ export function SourceConnectLauncher({ requestId, state, port }: SourceConnectL
     if (started.current) return
     started.current = true
     void startDesktopSourceBrowser(requestId, state, port).catch((failure) => {
-      setError(getErrorMessage(failure, "Couldn't start this connection. Try again from Sim."))
+      setError(
+        getUserFacingErrorMessage(failure, "Couldn't start this connection. Try again from Sim.")
+      )
     })
   }, [requestId, state, port])
   return (

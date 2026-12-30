@@ -12,6 +12,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { GLEAN_SIGN_IN_SCOPES } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -37,6 +38,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const pending = ensureAccounts.isPending || register.isPending
+  const setupError = ensureAccounts.error ?? register.error
   const hasClient = !usesOwnClient || Boolean(clientId.trim() && clientSecret.trim())
   const canSave = Boolean(url.trim()) && hasClient && !pending
 
@@ -146,7 +148,9 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
             />
           </>
         )}
-        <ChipModalError>{(ensureAccounts.error ?? register.error)?.message}</ChipModalError>
+        <ChipModalError>
+          {setupError && getUserFacingErrorMessage(setupError, "Couldn't set up Glean")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

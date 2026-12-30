@@ -14,7 +14,6 @@ import {
   CustomToolSchemaField,
   extractSchemaIdentity,
   extractSchemaParameters,
-  FUNCTION_NAME_LOCKED,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -145,10 +144,7 @@ export function CustomToolDetail({
       }
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      const message = getUserFacingErrorMessage(error, "Couldn't save tool. Try again")
-      setSchemaError(
-        message.includes('Cannot change function name') ? FUNCTION_NAME_LOCKED : message
-      )
+      setSchemaError(getUserFacingErrorMessage(error, "Couldn't save tool. Try again"))
     }
   }
 

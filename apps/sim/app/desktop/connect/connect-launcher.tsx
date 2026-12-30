@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AuthButton } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { client } from '@/lib/auth/client'
 import { getPerRequestOAuthLinkScopes } from '@/lib/oauth/utils'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
@@ -45,7 +45,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
         errorCallbackURL: completeUrl,
       })
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't start the connection."))
+      setError(getUserFacingErrorMessage(err, "Couldn't start the connection."))
     }
   }, [providerId, completeUrl])
 

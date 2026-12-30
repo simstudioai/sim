@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import { AuthLabel, AuthReadonlyInput, AuthSelect, type AuthSelectOption } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { AuthFormMessage, AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
 import { resolveCliAuthRequest } from '@/app/cli/auth/cli-auth-request'
 import { cliAuthParsers } from '@/app/cli/auth/search-params'
@@ -184,7 +184,7 @@ export function CliAuthView() {
         </AuthSubmitButton>
         {approve.isError && (
           <AuthFormMessage type='error'>
-            {getErrorMessage(approve.error, "Couldn't connect. Try again.")}
+            {getUserFacingErrorMessage(approve.error, "Couldn't connect. Try again.")}
           </AuthFormMessage>
         )}
       </div>

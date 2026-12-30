@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   GitLabPermissionData,
   GitLabPermissionUploadInput,
@@ -76,7 +76,10 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
       selected = { upload, rowCount: rows.length }
     } catch (error) {
       selected = {
-        error: getErrorMessage(error, 'Could not read this CSV. Save it as UTF-8 and try again.'),
+        error: getUserFacingErrorMessage(
+          error,
+          "Couldn't read this CSV. Save it as UTF-8 and try again"
+        ),
       }
     }
     if (generation === generations.current[kind])

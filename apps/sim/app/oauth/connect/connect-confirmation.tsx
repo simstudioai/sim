@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { AuthButton, AuthIdentity } from '@sim/auth-ui'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { startCredentialConnectionContract } from '@/lib/api/contracts/credentials'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
@@ -50,7 +50,7 @@ export function ConnectConfirmation({
         window.location.assign(`/login?callbackUrl=${encodeURIComponent(here)}`)
         return
       }
-      setErrorMessage(error instanceof Error ? error.message : null)
+      setErrorMessage(getUserFacingErrorMessage(error, "Couldn't start the connection. Try again."))
       setStatus('error')
     }
   }
@@ -62,7 +62,7 @@ export function ConnectConfirmation({
       title={`${action} ${serviceName}`}
       description={
         status === 'error'
-          ? (errorMessage ?? "Couldn't start the connection. Try again")
+          ? errorMessage
           : `Continue to ${serviceName} to approve access for this workspace connection.`
       }
     >

@@ -121,8 +121,11 @@ export function useGitHubInstallationSetup({
       active.current = null
       setSetupId(undefined)
       setError(
-        query.error?.message ??
-          (result?.status === 'failed' ? result.error : 'GitHub connection timed out. Try again')
+        query.error
+          ? getUserFacingErrorMessage(query.error, "Couldn't connect GitHub")
+          : result?.status === 'failed'
+            ? result.error
+            : 'GitHub connection timed out. Try again'
       )
       void cancelSetup({ organizationId, setupId }).catch(() => undefined)
     }
@@ -136,7 +139,7 @@ export function useGitHubInstallationSetup({
       if (manual && attempt.tab.closed) {
         const tab = window.open('about:blank', '_blank', 'width=600,height=700')
         if (!tab) {
-          setError('Allow pop-ups for this site to continue GitHub setup, then try again.')
+          setError('Allow pop-ups for this site to continue GitHub setup, then try again')
           return
         }
         tab.opener = null
@@ -156,7 +159,7 @@ export function useGitHubInstallationSetup({
           }
         } else if (manual) {
           if (reopened) attempt.tab.location.href = url
-          setError('Finish setup on GitHub, then check the connection again.')
+          setError('Finish setup on GitHub, then check the connection again')
         }
         await refetch()
       } catch (failure) {
@@ -204,7 +207,7 @@ export function useGitHubInstallationSetup({
       }
       const tab = window.open('about:blank', '_blank', 'width=600,height=700')
       if (!tab) {
-        setError('Allow pop-ups for this site to connect GitHub, then try again.')
+        setError('Allow pop-ups for this site to connect GitHub, then try again')
         return
       }
       tab.opener = null

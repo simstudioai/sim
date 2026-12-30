@@ -19,7 +19,6 @@ import {
   CustomToolCodeField,
   CustomToolSchemaField,
   extractSchemaParameters,
-  FUNCTION_NAME_LOCKED,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -232,10 +231,7 @@ export function CustomToolModal({
       handleClose()
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      const message = getUserFacingErrorMessage(error, "Couldn't save tool. Try again")
-      setSchemaError(
-        message.includes('Cannot change function name') ? FUNCTION_NAME_LOCKED : message
-      )
+      setSchemaError(getUserFacingErrorMessage(error, "Couldn't save tool. Try again"))
       setActiveSection('schema')
     }
   }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Avatar } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { usePeople } from '@/hooks/queries/people'
@@ -35,7 +36,10 @@ export function usePeoplePicker(organizationId: string, excludeMemberId: string)
       onLoadMore: () => void query.fetchNextPage(),
       isLoading: waiting || (query.isFetching && !query.isFetchingNextPage),
       isLoadingMore: query.isFetchingNextPage,
-      error: query.error?.message,
+      error: query.error
+        ? getUserFacingErrorMessage(query.error, "Couldn't load people")
+        : undefined,
+      onRetry: () => void query.refetch(),
     },
   }
 }

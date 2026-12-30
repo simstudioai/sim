@@ -13,6 +13,7 @@ import { formatCount, formatDate } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
 import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { AwsMarketplaceClaim } from '@/lib/api/contracts/aws-marketplace'
 import { client, useSession } from '@/lib/auth/client'
 import {
@@ -254,7 +255,7 @@ export function AwsMarketplaceOnboarding({
       <InviteLayout>
         <InviteStatusCard
           title="Couldn't load your subscription"
-          description={claimQuery.error.message}
+          description={getUserFacingErrorMessage(claimQuery.error, 'Try again.')}
           details={supportContact}
           actions={[{ label: 'Try again', onClick: () => claimQuery.refetch() }, returnHome]}
         />
@@ -263,6 +264,7 @@ export function AwsMarketplaceOnboarding({
   }
 
   const claim = claimQuery.data
+  const setupError = linkLicense.error ?? registerToAccount.error
   if (claim.status === 'missing') {
     return <NoSetupInProgress supportContact={supportContact} actions={[returnHome]} />
   }
@@ -301,7 +303,10 @@ export function AwsMarketplaceOnboarding({
       supportContact={supportContact}
       linking={linkLicense.isPending}
       registering={registerToAccount.isPending}
-      error={(linkLicense.error ?? registerToAccount.error)?.message ?? null}
+      error={
+        setupError &&
+        getUserFacingErrorMessage(setupError, "Couldn't set up your subscription. Try again.")
+      }
       onLink={(organizationId, contact) => {
         registerToAccount.reset()
         linkLicense.mutate({ licenseId: claim.license.id, organizationId, ...contact })
@@ -361,6 +366,10 @@ function ClaimCard({
   }
   const hasContact = contact.contactEmail.length > 0
   const pending = linking || registering || saveContact.isPending
+  const message =
+    error ??
+    (saveContact.error &&
+      getUserFacingErrorMessage(saveContact.error, "Couldn't save your details. Try again."))
 
   const rows = [
     { label: 'AWS account', value: license.awsAccount },
@@ -474,9 +483,7 @@ function ClaimCard({
                 Details saved. AWS is still confirming your subscription.
               </AuthFormMessage>
             )}
-            {(error ?? saveContact.error?.message) && (
-              <AuthFormMessage type='error'>{error ?? saveContact.error?.message}</AuthFormMessage>
-            )}
+            {message && <AuthFormMessage type='error'>{message}</AuthFormMessage>}
             {supportContact}
           </div>
         }

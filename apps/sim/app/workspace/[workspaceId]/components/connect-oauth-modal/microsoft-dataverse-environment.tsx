@@ -64,7 +64,7 @@ export function useMicrosoftDataverseEnvironmentForm({
       setError(
         getUserFacingErrorMessage(
           validationError,
-          'Enter a valid public-cloud Dataverse environment URL.'
+          'Enter a valid public-cloud Dataverse environment URL'
         )
       )
       return undefined

@@ -155,7 +155,7 @@ describe('GitHub installation setup handoff', () => {
     mocks.error = new ApiClientError({
       status: 403,
       message: 'Organization access denied',
-      body: null,
+      body: { error: 'Organization access denied' },
     })
     act(() => root.render(<Probe />))
     expect(current.pending).toBe(false)

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { AuthEmailInput, AuthField, AuthHeader, AuthStack } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
-import { ApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { chatSSOContract } from '@/lib/api/contracts/chats'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -75,14 +75,8 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
       const ssoUrl = `/sso?email=${encodeURIComponent(email)}&callbackUrl=${encodeURIComponent(callbackUrl)}`
       router.push(ssoUrl)
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        setEmailErrors([error.message || 'Email not authorized for this chat'])
-        setShowEmailValidationError(true)
-        setIsLoading(false)
-        return
-      }
-      logger.error('SSO authentication error:', error)
-      setEmailErrors(["Couldn't sign in. Try again."])
+      if (!isApiClientError(error)) logger.error('SSO authentication error:', error)
+      setEmailErrors([getUserFacingErrorMessage(error, "Couldn't sign in. Try again.")])
       setShowEmailValidationError(true)
       setIsLoading(false)
     }

@@ -1,4 +1,4 @@
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { uploadInternalFileSession } from '@/lib/uploads/client/session-upload'
 
 export interface WorkflowAttachmentInput {
@@ -51,9 +51,8 @@ export async function uploadWorkflowAttachments({
       })
       uploadedFiles.push(result)
     } catch (uploadError) {
-      throw new Error(
-        `Couldn't upload ${fileData.name}: ${getErrorMessage(uploadError, 'Network error')}`
-      )
+      const reason = getUserFacingErrorMessage(uploadError, '')
+      throw new Error(`Couldn't upload ${fileData.name}${reason ? `: ${reason}` : ''}`)
     }
   }
 

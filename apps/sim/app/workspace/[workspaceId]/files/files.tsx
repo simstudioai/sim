@@ -995,7 +995,7 @@ function FilesContent() {
         for (const [index, result] of results.entries()) {
           if (result.status === 'fulfilled') continue
           const { name } = allowedFiles[index]
-          const message = getUserFacingErrorMessage(result.reason, "Couldn't upload file")
+          const message = getUserFacingErrorMessage(result.reason, 'Try again')
           logger.error('Error uploading file', { fileName: name, error: result.reason })
           if (/storage limit/i.test(message)) storageLimitMessage ??= message
           else failures.push({ name, message })

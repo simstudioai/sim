@@ -2,8 +2,8 @@
 
 import { Suspense } from 'react'
 import { AuthButton, AuthHeader, AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useSearchParams } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { UnsubscribeType } from '@/lib/api/contracts/user'
 import { AuthSubmitButton } from '@/app/(auth)/components'
 import { InviteLayout } from '@/app/invite/components'
@@ -26,9 +26,9 @@ function UnsubscribeContent() {
   const error = !hasParams
     ? 'This unsubscribe link is incomplete.'
     : query.isError
-      ? getErrorMessage(query.error, "Couldn't validate this unsubscribe link.")
+      ? getUserFacingErrorMessage(query.error, "Couldn't validate this unsubscribe link.")
       : unsubscribe.isError
-        ? getErrorMessage(unsubscribe.error, "Couldn't process your unsubscribe request.")
+        ? getUserFacingErrorMessage(unsubscribe.error, "Couldn't process your unsubscribe request.")
         : null
 
   const handleUnsubscribe = (type: UnsubscribeType) => {

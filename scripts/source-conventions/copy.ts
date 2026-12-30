@@ -27,16 +27,19 @@
  *   not the literal `'error'` or `'warning'`. Only an error or warning toast has a second line,
  *   for the failure detail or what to do next; a partial failure is a `toast.warning`. Every
  *   non-test file.
- * - `user-facing-error` (`sim-ui-copy.md` "Inline error"): in a UI module, raw error text shown as
- *   JSX (a child or a prop), to a state setter (`setError(…)`) or in a toast, alone or inside
- *   `??`/`||`, a conditional's branch, a template, an array or an object's value: `getErrorMessage(…)`,
- *   the `.message` of an error of unknown origin (a `catch` or `onError` parameter, or a value
- *   narrowed by `instanceof Error`), a query's or mutation's `save.error?.message`, or a local that
- *   holds one of these. That text can be a 5xx's, a dropped connection's or a contract failure's;
- *   `getUserFacingErrorMessage(error, "Couldn't …")` shows only a 4xx body's message or the
- *   caller's copy. An error narrowed to a class of ours (`instanceof LimitError`) and
- *   react-hook-form's `fieldState.error` carry our own copy, and auth and public pages (`app/(auth)/`
- *   and files importing `@sim/auth-ui`) word their own errors; none counts.
+ * - `user-facing-error` (`sim-ui-copy.md` "Inline error"): in a UI module, a hook under
+ *   `apps/sim/hooks/` or a connector's `'use client'` module, raw error text shown as JSX (a child
+ *   or a prop), to a state setter (`setError(…)`), in a toast or as an error field of what a `use…`
+ *   hook returns, alone or inside `??`/`||`, a conditional's branch, a template, an array or an
+ *   object's value: `getErrorMessage(…)`, the `.message` of an error of unknown origin (a `catch`
+ *   error, an `onError` handler's first parameter, a query's `const { error } = useThing()`, a
+ *   value narrowed by `instanceof Error`, `TypeError`, `DOMException` or `ApiClientError`), a
+ *   query's or mutation's `save.error?.message`, or a local that holds one of these. That text can
+ *   be a 5xx's, a dropped connection's or a contract failure's; `getUserFacingErrorMessage(error,
+ *   "Couldn't …")` shows only a 4xx body's message or the caller's copy. An error narrowed to a
+ *   class of ours (`if (listing.error instanceof ZipListingError)`) and react-hook-form's
+ *   `fieldState.error` carry our own copy, and the auth pages (`app/(auth)/`) word their own
+ *   errors; none counts.
  * - `ascii-ellipsis` (`.claude/rules/sim-ui-copy.md`): a string, template or JSX text literal in an
  *   `apps/sim` UI module (`app/` outside `app/api/`, `components/`, `ee/` outside a feature's server
  *   folders) writes three dots where the copy means `…`: dots that trail a word (`Loading...`) or
@@ -264,13 +267,38 @@ function isMessageRead(node: Node): boolean {
 }
 
 /**
- * What a scope knows: `caught` names bind an error of unknown origin (a `catch` or `onError`
- * parameter, or a value narrowed by `instanceof Error`); `raw` names hold raw error text.
+ * What a scope knows, by access path (`err`, `listing.error`): `caught` paths hold an error of
+ * unknown origin (a `catch` or `onError` error, a hook's destructured `error`, or a value narrowed
+ * by `instanceof Error`); `ours` paths are narrowed to an error class of ours, whose message the
+ * code wrote; `raw` names hold raw error text; `hook` is set inside a `use…` hook.
  */
 interface ErrorScope {
   caught: Set<string>
+  ours: Set<string>
   raw: Set<string>
+  hook: boolean
 }
+
+function innerScope(scope: ErrorScope, hook = scope.hook): ErrorScope {
+  return {
+    caught: new Set(scope.caught),
+    ours: new Set(scope.ours),
+    raw: new Set(scope.raw),
+    hook,
+  }
+}
+
+/** The access path of `a` or `a.b?.c`, or `undefined` for anything computed or called. */
+function pathOf(node: Node | undefined): string | undefined {
+  const current = unwrap(node)
+  if (current?.type === 'Identifier') return current.name as string
+  if (!current || !isMemberExpression(current) || current.computed) return undefined
+  const head = pathOf(current.object as Node)
+  return head && `${head}.${(current.property as Node).name as string}`
+}
+
+/** A name that holds an error: `error`, `saveError`, `inventoryError`. */
+const ERROR_KEY = /^(?:error|[a-z][A-Za-z0-9]*Error)$/
 
 /**
  * Raw error text: `getErrorMessage(…)`, a caught error's `.message`, a query's or mutation's
@@ -282,17 +310,23 @@ function isRawErrorText(node: Node, scope: ErrorScope): boolean {
     const callee = node.callee as Node
     return callee.type === 'Identifier' && callee.name === 'getErrorMessage'
   }
-  if (!isMessageRead(node)) return false
-  const object = unwrap(node.object as Node)
-  if (object?.type === 'Identifier') return scope.caught.has(object.name as string)
-  if (
-    (object?.type !== 'MemberExpression' && object?.type !== 'OptionalMemberExpression') ||
-    object.computed
-  ) {
-    return false
+  return isMessageRead(node) && isUnknownError(node.object as Node, scope)
+}
+
+/**
+ * An error of unknown origin: a caught one, a query's or mutation's `save.error`, or either side of
+ * `linkError ?? registerError`. A record's error field (`data.attempt.error`) and react-hook-form's
+ * `fieldState.error`, which carries the schema's copy, are not.
+ */
+function isUnknownError(node: Node, scope: ErrorScope): boolean {
+  const object = unwrap(node)
+  if (object?.type === 'LogicalExpression') {
+    return isUnknownError(object.left as Node, scope) || isUnknownError(object.right as Node, scope)
   }
-  // `save.error` on a query or mutation bound to a name, not a record's error field
-  // (`data.attempt.error`) or react-hook-form's `fieldState.error`, which carries the schema's copy.
+  const path = pathOf(object)
+  if (path && scope.ours.has(path)) return false
+  if (path && scope.caught.has(path)) return true
+  if (!object || !isMemberExpression(object) || object.computed) return false
   const owner = unwrap(object.object as Node)
   return (
     ERROR_BINDING.test((object.property as Node).name as string) &&
@@ -350,19 +384,38 @@ function shownRawErrors(
 }
 
 /**
- * The scope of a branch taken when `test` holds: `x instanceof Error` makes `x` an error of unknown
- * origin, and `x instanceof SomeError` makes it one whose message the code wrote.
+ * Error classes whose message may be anyone's: the platform's, and `ApiClientError`, which carries
+ * a response body's text.
+ */
+const UNKNOWN_ORIGIN_ERRORS = new Set([
+  'Error',
+  'TypeError',
+  'SyntaxError',
+  'RangeError',
+  'DOMException',
+  'ApiClientError',
+])
+
+/**
+ * The scope of a branch taken when `test` holds: `x instanceof Error` (or another class in
+ * {@link UNKNOWN_ORIGIN_ERRORS}) makes `x` an error of unknown origin, and `x instanceof
+ * ZipListingError` one whose message the code wrote. `x` is a name or a path (`listing.error`).
  */
 function narrowedScope(test: Node | undefined, scope: ErrorScope): ErrorScope {
   const current = unwrap(test)
   if (current?.type !== 'BinaryExpression' || current.operator !== 'instanceof') return scope
-  const left = unwrap(current.left as Node)
+  const path = pathOf(current.left as Node)
   const right = unwrap(current.right as Node)
-  if (left?.type !== 'Identifier' || right?.type !== 'Identifier') return scope
-  const caught = new Set(scope.caught)
-  if (right.name === 'Error') caught.add(left.name as string)
-  else caught.delete(left.name as string)
-  return { caught, raw: scope.raw }
+  if (!path || right?.type !== 'Identifier') return scope
+  const inner = innerScope(scope)
+  if (UNKNOWN_ORIGIN_ERRORS.has(right.name as string)) {
+    inner.caught.add(path)
+    inner.ours.delete(path)
+  } else {
+    inner.caught.delete(path)
+    inner.ours.add(path)
+  }
+  return inner
 }
 
 /** A state setter: `setError(…)`, `setState(…)`. */
@@ -371,8 +424,12 @@ function isSetterCall(node: Node): boolean {
   return callee.type === 'Identifier' && /^set[A-Z]/.test(callee.name as string)
 }
 
-/** A function that receives a failure: `onError: (error) => …`, `.catch((error) => …)`. */
+/**
+ * A function that receives a failure as its first parameter: `onError: (error, variables) => …`,
+ * `onError(error) {…}`, `.catch((error) => …)`.
+ */
 function isErrorHandler(node: Node, parent: Node | undefined): boolean {
+  if (node.type === 'ObjectMethod') return propertyKeyName(node) === 'onError'
   if (!parent) return false
   if (parent.type === 'ObjectProperty') return propertyKeyName(parent) === 'onError'
   if (parent.type !== 'CallExpression') return false
@@ -384,15 +441,55 @@ function isErrorHandler(node: Node, parent: Node | undefined): boolean {
   )
 }
 
+const HOOK_NAME = /^use[A-Z]/
+
+/** `function useThing() {…}` or `const useThing = () => …`. */
+function isHook(node: Node, parent: Node | undefined): boolean {
+  const id =
+    (node.id as Node | null | undefined) ??
+    (parent?.type === 'VariableDeclarator' ? (parent.id as Node) : undefined)
+  return id?.type === 'Identifier' && HOOK_NAME.test(id.name as string)
+}
+
+/** A function passed to `useMemo`: what it returns is the hook's result. */
+function isMemoBody(parent: Node | undefined): boolean {
+  if (parent?.type !== 'CallExpression') return false
+  const callee = parent.callee as Node
+  return callee.type === 'Identifier' && callee.name === 'useMemo'
+}
+
 /**
- * Raw error text shown as JSX, to a state setter or in a toast. Error bindings and locals holding
- * raw text are tracked per function, so a parameter or a later binding of the same name shadows
- * them.
+ * `const { error } = useThing()` or `const { error: loadError } = useThing()`: the name bound to a
+ * query's or mutation's `error`. Another hook's own error field (`uploadError`) carries its copy.
+ */
+function hookErrorBindings(declarator: Node): string[] {
+  const pattern = declarator.id as Node
+  const init = unwrap(declarator.init as Node)
+  if (pattern.type !== 'ObjectPattern' || init?.type !== 'CallExpression') return []
+  const callee = init.callee as Node
+  if (callee.type !== 'Identifier' || !HOOK_NAME.test(callee.name as string)) return []
+  const names: string[] = []
+  for (const property of pattern.properties as Node[]) {
+    if (property.type !== 'ObjectProperty' || propertyKeyName(property) !== 'error') continue
+    const value = property.value as Node
+    const binding = value.type === 'AssignmentPattern' ? (value.left as Node) : value
+    if (binding.type === 'Identifier') names.push(binding.name as string)
+  }
+  return names
+}
+
+/**
+ * Raw error text shown as JSX, to a state setter, in a toast, or as an error field of what a hook
+ * returns (`return { error: query.error?.message }`, directly or from its `useMemo`). Error bindings and locals holding raw text are
+ * tracked per function, so a parameter or a later binding of the same name shadows them.
  */
 function findRawErrorText(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
-  const flag = (shown: Node | undefined, where: string, scope: ErrorScope) => {
-    for (const raw of shownRawErrors(shown, scope)) {
+  const flagged = new Set<Node>()
+  const flag = (shown: Node | undefined, where: string, scope: ErrorScope, textOnly = false) => {
+    for (const raw of shownRawErrors(shown, scope, [], textOnly)) {
+      if (flagged.has(raw)) continue
+      flagged.add(raw)
       const text =
         raw.type === 'Identifier'
           ? (raw.name as string)
@@ -407,10 +504,29 @@ function findRawErrorText(file: string, program: Node): Violation[] {
       })
     }
   }
-  const children = (node: Node, scope: ErrorScope, skip?: string) => {
+  /** The error fields of a hook's result, nested objects and either branch included. */
+  const flagErrorFields = (node: Node | undefined, scope: ErrorScope) => {
+    const current = unwrap(node)
+    if (current?.type === 'LogicalExpression') {
+      flagErrorFields(current.left as Node, scope)
+      flagErrorFields(current.right as Node, scope)
+    } else if (current?.type === 'ConditionalExpression') {
+      flagErrorFields(current.consequent as Node, scope)
+      flagErrorFields(current.alternate as Node, scope)
+    } else if (current?.type === 'ObjectExpression') {
+      for (const property of current.properties as Node[]) {
+        if (property.type !== 'ObjectProperty') continue
+        if (ERROR_KEY.test(propertyKeyName(property) ?? '')) {
+          flag(property.value as Node, "a hook's result", scope, true)
+        } else {
+          flagErrorFields(property.value as Node, scope)
+        }
+      }
+    }
+  }
+  const children = (node: Node, scope: ErrorScope) => {
     for (const [key, value] of Object.entries(node)) {
-      if (key === skip || key === 'loc' || key === 'start' || key === 'end' || key === 'extra')
-        continue
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
       visit(value, scope, node)
     }
   }
@@ -422,21 +538,29 @@ function findRawErrorText(file: string, program: Node): Violation[] {
     }
     const current = node as Node
     if (FUNCTION_NODES.has(current.type)) {
-      const inner = { caught: new Set(scope.caught), raw: new Set(scope.raw) }
-      for (const param of current.params as Node[]) {
+      const inner = innerScope(scope, isHook(current, parent) || (scope.hook && isMemoBody(parent)))
+      const handler = isErrorHandler(current, parent)
+      for (const [index, param] of (current.params as Node[]).entries()) {
         if (param.type !== 'Identifier') continue
         const name = param.name as string
         inner.raw.delete(name)
-        if (isErrorHandler(current, parent)) inner.caught.add(name)
+        inner.ours.delete(name)
+        if (handler && index === 0) inner.caught.add(name)
         else inner.caught.delete(name)
+      }
+      if (inner.hook && (current.body as Node).type !== 'BlockStatement') {
+        flagErrorFields(current.body as Node, inner)
       }
       children(current, inner)
       return
     }
     if (current.type === 'CatchClause') {
       const param = current.param as Node | null
-      const inner = { caught: new Set(scope.caught), raw: new Set(scope.raw) }
-      if (param?.type === 'Identifier') inner.caught.add(param.name as string)
+      const inner = innerScope(scope)
+      if (param?.type === 'Identifier') {
+        inner.caught.add(param.name as string)
+        inner.ours.delete(param.name as string)
+      }
       children(current, inner)
       return
     }
@@ -446,20 +570,29 @@ function findRawErrorText(file: string, program: Node): Violation[] {
       visit(current.alternate, scope, current)
       return
     }
-    if (current.type === 'VariableDeclarator' && (current.id as Node).type === 'Identifier') {
-      const name = (current.id as Node).name as string
-      if (shownRawErrors(current.init as Node, scope, [], true).length > 0) scope.raw.add(name)
-      else scope.raw.delete(name)
+    if (current.type === 'VariableDeclarator') {
+      const id = current.id as Node
+      if (id.type === 'Identifier') {
+        const name = id.name as string
+        if (shownRawErrors(current.init as Node, scope, [], true).length > 0) scope.raw.add(name)
+        else scope.raw.delete(name)
+      }
+      for (const name of hookErrorBindings(current)) {
+        scope.caught.add(name)
+        scope.ours.delete(name)
+      }
     } else if (current.type === 'JSXExpressionContainer') {
       flag(current.expression as Node, 'JSX', scope)
     } else if (current.type === 'CallExpression' && isSetterCall(current)) {
       for (const argument of current.arguments as Node[]) flag(argument, 'a state setter', scope)
     } else if (isToastCall(current)) {
       for (const argument of current.arguments as Node[]) flag(argument, 'a toast', scope)
+    } else if (current.type === 'ReturnStatement' && scope.hook) {
+      flagErrorFields(current.argument as Node, scope)
     }
     children(current, scope)
   }
-  visit(program, { caught: new Set(), raw: new Set() })
+  visit(program, { caught: new Set(), ours: new Set(), raw: new Set(), hook: false })
   return violations
 }
 
@@ -664,6 +797,13 @@ function findLocaleFormatting(
   return violations
 }
 
+/** Hooks, and a connector's client modules: code whose state a component shows. */
+function isClientLogic(path: string, source: string, test: boolean): boolean {
+  if (test) return false
+  if (path.startsWith('apps/sim/hooks/')) return true
+  return path.startsWith('apps/sim/connectors/') && /^['"]use client['"]/.test(source)
+}
+
 const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) =>
@@ -688,10 +828,9 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      // Auth and public pages (`@sim/auth-ui`) word their own errors, as sentences.
-      f.ui &&
+      // The auth pages word their own errors, as sentences.
+      (f.ui || isClientLogic(f.path, f.source, f.test)) &&
       !f.path.startsWith('apps/sim/app/(auth)/') &&
-      !f.source.includes('@sim/auth-ui') &&
       /getErrorMessage|\.message\b/.test(f.source),
     find: (f, program) => findRawErrorText(f.path, program),
   },

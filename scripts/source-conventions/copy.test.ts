@@ -93,11 +93,64 @@ describe('user-facing-error', () => {
       'const e = (message: string) => setError(message)',
     ].join('\n')
     expect(hits(COMPONENT, source, 'user-facing-error')).toEqual([])
-    const auth = "import { AuthHeader } from '@sim/auth-ui'\nconst a = <p>{save.error?.message}</p>"
-    expect(hits('apps/sim/app/invite/[id]/invite.tsx', auth, 'user-facing-error')).toEqual([])
     expect(
       hits('apps/sim/lib/files/upload.ts', 'setError(getErrorMessage(e))', 'user-facing-error')
     ).toEqual([])
+  })
+
+  it('treats the platform classes and ApiClientError as unknown origin, ours as our copy', () => {
+    const source = [
+      'try { run() } catch (err) { if (err instanceof ApiClientError) setError(err.message) }',
+      'try { run() } catch (err) { if (err instanceof TypeError) setError(err.message) }',
+      'if (listing.error instanceof ZipListingError) a = <p>{listing.error.message}</p>',
+      'const b = <p>{listing.error instanceof ZipListingError ? listing.error.message : null}</p>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([1, 2])
+  })
+
+  it("reads an onError handler's first parameter only, shorthand methods included", () => {
+    const source = [
+      'save.mutate(input, { onError(err) { setError(err.message) } })',
+      'save.mutate(input, { onError: (err, variables) => setError(variables.message) })',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([1])
+  })
+
+  it("flags a query's destructured error and either side of an error fallback, not a hook's own error", () => {
+    const source = [
+      'const { error } = useThing()',
+      'const a = <p>{error.message}</p>',
+      'const b = <p>{(link.error ?? register.error)?.message}</p>',
+      'const { uploadError } = useUpload()',
+      'const c = <p>{uploadError.message}</p>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([2, 3])
+  })
+
+  it('flags raw text in the error fields a hook returns, not in what it passes to a call', () => {
+    const source = [
+      'export function usePicker() {',
+      '  try { run() } catch (err) { callbacks.onError?.({ error: err.message }) }',
+      '  const memo = useMemo(() => ({ error: getErrorMessage(query.error) }), [query.error])',
+      '  return { picker: { error: query.error?.message }, inventoryError: cond ? getErrorMessage(e) : null }',
+      '}',
+      'function toResult(err) { return { error: getErrorMessage(err) } }',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'user-facing-error')).toEqual([3, 4, 4])
+  })
+
+  it("covers hooks and a connector's client modules, and only the auth pages word their own", () => {
+    const hook = 'export const useThing = () => ({ error: query.error?.message })'
+    expect(hits('apps/sim/hooks/use-thing.ts', hook, 'user-facing-error')).toHaveLength(1)
+    expect(hits('apps/sim/hooks/use-thing.test.ts', hook, 'user-facing-error')).toEqual([])
+    const connector = `'use client'\n${hook}`
+    expect(
+      hits('apps/sim/connectors/gitlab/use-form.ts', connector, 'user-facing-error')
+    ).toHaveLength(1)
+    expect(hits('apps/sim/connectors/gitlab/use-form.ts', hook, 'user-facing-error')).toEqual([])
+    const page = "import { AuthHeader } from '@sim/auth-ui'\nconst a = <p>{save.error?.message}</p>"
+    expect(hits('apps/sim/app/invite/[id]/invite.tsx', page, 'user-facing-error')).toHaveLength(1)
+    expect(hits('apps/sim/app/(auth)/login/login-form.tsx', page, 'user-facing-error')).toEqual([])
   })
 })
 

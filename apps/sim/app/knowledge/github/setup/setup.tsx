@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { AuthButton, AuthSelect } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   GitHubSearchSetupScope,
   SelectGitHubSearchSetupBody,
@@ -32,12 +32,14 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
       const response = await select({ ...scope, action })
       window.location.replace(resolveGitHubSetupUrl(response.url, window.location.origin))
     } catch (failure) {
-      setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
+      setError(getUserFacingErrorMessage(failure, "Couldn't connect GitHub. Try again."))
     }
   }
 
   const failure =
-    (isGitHubSetupTerminalError(query.error) ? query.error?.message : null) ??
+    (isGitHubSetupTerminalError(query.error)
+      ? getUserFacingErrorMessage(query.error, "Couldn't connect GitHub. Try again.")
+      : null) ??
     (result?.status === 'failed'
       ? result.error
       : result?.status === 'expired'

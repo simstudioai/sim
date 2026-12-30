@@ -33,7 +33,12 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { LoadingStatus } from '@/components/ui'
-import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { AuthShell } from '@/app/(auth)/components'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
 import {
@@ -603,8 +608,8 @@ export default function ResumeExecutionPage({
         }
         resumePayload = parsedInput
       }
-    } catch (err: any) {
-      setError(err?.message || "Couldn't resume execution.")
+    } catch (err) {
+      setError(getUserFacingErrorMessage(err, "Couldn't resume execution."))
       setLoadingAction(false)
       return
     }
@@ -658,8 +663,8 @@ export default function ResumeExecutionPage({
         return currentContextId !== selectedContextId ? override : fallbackContextId
       })
       setMessage(payload.status === 'queued' ? 'Resume queued.' : 'Resume started.')
-    } catch (err: any) {
-      setError(err.message || "Couldn't resume execution.")
+    } catch (err) {
+      setError(getUserFacingErrorMessage(err, "Couldn't resume execution."))
     } finally {
       setLoadingAction(false)
     }

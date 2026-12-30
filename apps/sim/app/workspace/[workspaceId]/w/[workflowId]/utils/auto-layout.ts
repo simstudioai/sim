@@ -19,6 +19,10 @@ import type { BlockState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('AutoLayoutUtils')
 
+/** Why auto layout cannot run, shared by the disabled control and a run that is refused. */
+export const AUTO_LAYOUT_NEEDS_BLOCKS = 'Add blocks to use auto layout'
+export const AUTO_LAYOUT_LOCKED = 'Unlock blocks to use auto layout'
+
 /**
  * Auto layout options interface
  */
@@ -60,17 +64,14 @@ export async function applyAutoLayoutAndUpdateStore(
 
     if (Object.keys(blocks).length === 0) {
       logger.warn('No blocks to layout', { workflowId })
-      return { success: false, error: 'No blocks to layout' }
+      return { success: false, error: AUTO_LAYOUT_NEEDS_BLOCKS }
     }
 
     // Check for locked blocks - auto-layout is disabled when blocks are locked
     const hasLockedBlocks = Object.values(blocks).some((block) => block.locked)
     if (hasLockedBlocks) {
       logger.info('Auto layout skipped: workflow contains locked blocks', { workflowId })
-      return {
-        success: false,
-        error: 'Auto-layout is disabled when blocks are locked. Unlock blocks to use auto-layout.',
-      }
+      return { success: false, error: AUTO_LAYOUT_LOCKED }
     }
 
     // Merge with default options

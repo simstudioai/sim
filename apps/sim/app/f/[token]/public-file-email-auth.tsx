@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { AuthCodeEntry, AuthEmailInput, AuthField } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { AuthSubmitButton } from '@/app/(auth)/components'
 import { PublicFileAuthShell } from '@/app/f/[token]/public-file-auth-shell'
@@ -48,7 +48,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       setSent(true)
       setOtp('')
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't send verification code."))
+      setError(getUserFacingErrorMessage(err, "Couldn't send verification code."))
     }
   }
 
@@ -60,7 +60,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       await verifyOtp.mutateAsync({ email: normalizeEmail(email), otp: code })
       router.refresh()
     } catch (err) {
-      setError(getErrorMessage(err, 'Invalid verification code.'))
+      setError(getUserFacingErrorMessage(err, "Couldn't verify the code. Try again."))
     }
   }
 
@@ -73,7 +73,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       setError(null)
     } catch (err) {
       setCountdown(0)
-      setError(getErrorMessage(err, "Couldn't resend verification code."))
+      setError(getUserFacingErrorMessage(err, "Couldn't resend verification code."))
     }
   }
 

@@ -3,8 +3,12 @@ import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useReactFlow } from '@xyflow/react'
 import { toastError } from '@/lib/api/client/error-toast'
-import type { AutoLayoutOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
-import { applyAutoLayoutAndUpdateStore as applyAutoLayoutStandalone } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
+import {
+  applyAutoLayoutAndUpdateStore as applyAutoLayoutStandalone,
+  AUTO_LAYOUT_LOCKED,
+  AUTO_LAYOUT_NEEDS_BLOCKS,
+  type AutoLayoutOptions,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/auto-layout'
 import { useSnapToGridSize } from '@/hooks/queries/general-settings'
 import type { CanvasViewportOptions } from '@/hooks/use-canvas-viewport'
 import { useCanvasViewport } from '@/hooks/use-canvas-viewport'
@@ -32,8 +36,8 @@ export function getAutoLayoutBlockedReason({
   editPausedReason,
 }: AutoLayoutAvailability): string | undefined {
   if (editPausedReason) return editPausedReason
-  if (!hasBlocks) return 'Add blocks to use auto layout'
-  if (hasLockedBlocks) return 'Unlock blocks to use auto layout'
+  if (!hasBlocks) return AUTO_LAYOUT_NEEDS_BLOCKS
+  if (hasLockedBlocks) return AUTO_LAYOUT_LOCKED
   if (isExecuting) return 'Workflow is running'
   return undefined
 }
