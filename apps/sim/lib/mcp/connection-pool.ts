@@ -16,11 +16,10 @@
  * Pools are per-process. Callers must release every acquired lease and must not
  * disconnect the client themselves.
  *
- * Config-change invalidation is the caller's job via `evictServer` (wired to the
- * service's `evictServerConnections`), not a per-acquire timestamp check — `updatedAt`
- * is also bumped by status telemetry, so it can't distinguish a config edit.
- * Cross-process, a config edit is bounded by max age (self-heals when a stale
- * connection errors).
+ * A config edit is the caller's job: the service puts the server's settings in the key, so
+ * no process reuses a connection opened with old ones, and closes those through `evictServer`
+ * (wired to its `closeServerConnections`). There is no per-acquire timestamp check —
+ * `updatedAt` is also bumped by status telemetry, so it can't distinguish a config edit.
  */
 
 import { createLogger } from '@sim/logger'
@@ -46,7 +45,7 @@ const IDLE_TIMEOUT_MS = 5 * 60 * 1000
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000
 
 export interface AcquireParams {
-  /** Auth-scoped pool key: server, workspace, user, and whether their personal secrets apply. */
+  /** Pool key: server, its settings, workspace, user, and whether their personal secrets apply. */
   key: string
   /** Server id, for bulk `evictServer` on config change/delete. */
   serverId: string

@@ -281,9 +281,10 @@ export interface McpClientOptions {
 
 export interface ToolsChangedEvent {
   serverId: string
-  serverName: string
   workspaceId: string
   timestamp: number
+  /** The server was edited or deleted, so connections opened with its old settings must close. */
+  settingsChanged?: boolean
 }
 
 export interface ManagedConnectionState {
@@ -293,6 +294,8 @@ export interface ManagedConnectionState {
   userId: string
   connected: boolean
   supportsListChanged: boolean
+  /** The stored settings it was opened with; see `McpConnectionManager.connect`. */
+  settings: string
   reconnectAttempts: number
   lastActivity: number
 }
