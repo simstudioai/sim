@@ -1,5 +1,6 @@
 import { sha256Hex } from '@sim/security/hash'
 import { parseRetryAfter } from '@sim/utils/retry'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { LRUCache } from 'lru-cache'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
@@ -131,10 +132,7 @@ const cloudIdCache = createAtlassianDiscoveryCache()
  * `accessible-resources` reports in its `url` field.
  */
 export function normalizeAtlassianSiteUrl(domain: string): string {
-  return `https://${domain
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')}`.toLowerCase()
+  return `https://${stripTrailingSlashes(domain.trim().replace(/^https?:\/\//i, ''))}`.toLowerCase()
 }
 
 /**

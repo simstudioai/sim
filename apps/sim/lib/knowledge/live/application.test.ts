@@ -2061,10 +2061,40 @@ describe('authorized live retrieval', () => {
       )
       expect(await failure(file)).toBe(forbidden)
       expect(await failure('https://gitlab.example.com/team/repo/-/issues/7')).toBe(forbidden)
-      expect(forbidden).toContain('cannot open this link')
+      expect(forbidden).toContain('isn’t available to you in Search')
       expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
         'not on a site, workspace or host'
       )
+    })
+
+    it('says the same when the reader’s own GitLab account finds no project an organization source holds', async () => {
+      const personal = { ...account, id: 'personal-gitlab', provider: 'gitlab', type: 'oauth' }
+      const source = {
+        ...account,
+        id: 'gitlab-source:s1',
+        provider: 'gitlab',
+        type: 'admin_source',
+      }
+      mocks.accounts.mockResolvedValue([personal, source])
+      mocks.holding.mockResolvedValue(new Set())
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id: string) =>
+        id === personal.id
+          ? { account: personal, accessToken: 'own-token', origin: 'https://gitlab.example.com' }
+          : {
+              account: source,
+              accessToken: 'admin-token',
+              origin: 'https://gitlab.example.com',
+              adminSource: { id: 's1', config: {} },
+            }
+      )
+      mocks.read.mockRejectedValue(
+        new NativeSearchError('unavailable', 'Not found', undefined, 404)
+      )
+      mocks.adminVerify.mockResolvedValue(false)
+      await expect(read('https://gitlab.example.com/team/repo/-/issues/7')).rejects.toMatchObject({
+        code: 'not_found',
+        message: expect.stringContaining('isn’t available to you in Search'),
+      })
     })
 
     describe('a GitLab link with more sources than one read tries', () => {

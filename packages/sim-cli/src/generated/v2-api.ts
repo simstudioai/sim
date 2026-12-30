@@ -10741,6 +10741,7 @@ export type GetSsoProviderResponse = {
     samlConfig: string | null
     jitProvisioningEnabled: boolean
     jitSeatClass: 'platform' | 'search'
+    ownerApproved: boolean
     domainVerified: boolean
     isPrimary: boolean
   }
@@ -15081,6 +15082,7 @@ export type ListSsoProvidersResponse = {
     samlConfig: string | null
     jitProvisioningEnabled: boolean
     jitSeatClass: 'platform' | 'search'
+    ownerApproved: boolean
     domainVerified: boolean
     isPrimary: boolean
   }>
@@ -23921,7 +23923,7 @@ export const V2_OPERATIONS = {
       effort: {
         kind: 'enum',
         values: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
-        describe: 'Model effort for this turn; defaults to the deployment default (high).',
+        describe: 'Model effort for this turn; defaults to the deployment default.',
       },
     },
   },
@@ -26342,7 +26344,7 @@ export const V2_OPERATIONS = {
       selectedOutputs: {
         kind: 'array',
         describe:
-          'Select `<blockName>.<outputPath>` or `<childWorkflowId>.<blockName>.<outputPath>` using normalized block reference names. Child selectors cover every invocation. Synchronous results use selector strings verbatim as `blockOutputs` keys; streaming selections shape the envelope. Unknown block names or IDs return `400` with available blocks before execution. Unexecuted blocks and absent paths are omitted. Incompatible with `async`; select outputs from the finished run resource instead.',
+          'Select `<blockName>.<outputPath>` or `<childWorkflowId>.<blockName>.<outputPath>` using normalized block reference names. Child selectors cover every invocation. Synchronous results use selector strings verbatim as `blockOutputs` keys; streaming selections shape the envelope. For authenticated callers, unknown block names or IDs return `400` with available blocks before execution. Anonymous callers of a public workflow can select only outputs of its Response block, or of the blocks that end the workflow when it has none; any other selector returns a `400` that lists no blocks. Unexecuted blocks and absent paths are omitted. Incompatible with `async`; select outputs from the finished run resource instead.',
       },
       includeThinking: {
         kind: 'boolean',

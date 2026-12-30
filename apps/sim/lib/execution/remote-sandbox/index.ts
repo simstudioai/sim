@@ -1497,13 +1497,15 @@ export interface PiSandboxRunner {
     }
   ): Promise<PiSandboxCommandResult>
   readFile(path: string): Promise<string>
+  /** Reads a binary file, refusing one over {@link MAX_SANDBOX_OUTPUT_BYTES}. */
+  readFileBytes(path: string): Promise<ArrayBuffer>
   /**
    * Writes a file via the sandbox filesystem API. Bytes go through the provider
    * SDK, never a shell, so untrusted content (the assembled prompt, a commit
    * message) is delivered without any shell parsing — callers reference it by a
    * fixed path.
    */
-  writeFile(path: string, content: string): Promise<void>
+  writeFile(path: string, content: string | ArrayBuffer): Promise<void>
 }
 
 /**
@@ -1541,6 +1543,13 @@ export async function withPiSandbox<T>(
         onStderr: options.onStderr,
       }),
     readFile: (path) => sandbox.readFile(path),
+    readFileBytes: async (path) => {
+      const { content } = await sandbox.readFileWithLimit(path, {
+        maxBytes: MAX_SANDBOX_OUTPUT_BYTES,
+        encoding: 'base64',
+      })
+      return Uint8Array.from(Buffer.from(content, 'base64')).buffer
+    },
     writeFile: (path, content) => sandbox.writeFile(path, content),
   }
 

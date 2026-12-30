@@ -12,6 +12,7 @@ export const fathomConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Fathom API key',
+    keyDestination: 'fixed',
   },
 
   supportsIncrementalSync: true,

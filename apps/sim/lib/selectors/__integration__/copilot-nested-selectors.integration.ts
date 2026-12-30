@@ -19,19 +19,23 @@ import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/selectors/list/route'
-import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { NO_SECRET_AUTHORITY, type TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const userId = generateId()
 const workspaceId = generateId()
 const connectionId = generateManagedMcpConnectionId()
 
-function listSelector(selectorKey: string, context: Record<string, string>) {
+function listSelector(
+  selectorKey: string,
+  context: Record<string, string>,
+  secretAuthority: TurnSecretAuthority = { ...NO_SECRET_AUTHORITY, userIsActing: true }
+) {
   const transport = createScopedCliTransport(ORIGIN, {
     userId,
     workspaceId,
     chatId: generateId(),
-    secretAuthority: NO_SECRET_AUTHORITY,
+    secretAuthority,
   })
   return withWorkspaceInvocationScope({ workspaceId }, () =>
     transport(`${ORIGIN}/api/v2/selectors/list`, {
@@ -117,5 +121,16 @@ describe('Copilot selectors backed by another domain', () => {
     const body = await response.json()
     expect(response.status, JSON.stringify(body)).toBe(403)
     expect(body.error.message).toBe('Credential Group credential access denied')
+  })
+
+  it("refuses a run with no caller before it reaches its user's connection", async () => {
+    const response = await listSelector(
+      'mcp.tools',
+      { mcpServerId: connectionId },
+      NO_SECRET_AUTHORITY
+    )
+    const body = await response.json()
+    expect(response.status, JSON.stringify(body)).toBe(403)
+    expect(body.error.message).toBe('Selectors are available only when a workspace member asks.')
   })
 })

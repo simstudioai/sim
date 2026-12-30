@@ -470,7 +470,7 @@ export async function getPersonalAndWorkspaceEnv(
  * is, and a decryption failure is only carried over when it belongs to the slice
  * being kept.
  */
-function toWorkspaceOnlySnapshot(
+export function toWorkspaceOnlySnapshot(
   snapshot: EnvironmentResolutionSnapshot
 ): EnvironmentResolutionSnapshot {
   return {

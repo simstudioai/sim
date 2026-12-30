@@ -9,7 +9,6 @@ import { discoverMcpServerToolsUseCase } from '@/lib/mcp/application/use-cases'
 import type { McpToolSchema } from '@/lib/mcp/types'
 import { createMcpToolId } from '@/lib/mcp/utils'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
-import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import type { ToolSchema } from '@/lib/mothership/chat/payload'
 
 /**
@@ -42,7 +41,8 @@ interface BestEffortFailure {
 
 /**
  * Best-effort servers that recently failed for a requester, keyed by
- * `workspaceId:serverId:userId`. It lives in this process because best-effort
+ * `workspaceId:serverId:userId:userIsActing`, since a stand-in turn lacks the user's personal
+ * secrets and can fail where they would not. It lives in this process because best-effort
  * discovery must leave the server's shared status and cooldown to the
  * discoveries someone asked for.
  */
@@ -60,6 +60,12 @@ interface McpDiscovery {
   tools: ToolSchema[]
   /** Servers that could not be discovered in time or listed no permitted operations. */
   failures: McpServerDiscoveryFailure[]
+}
+
+interface McpDiscoveryRequester {
+  userId: string
+  /** False for a turn that stands in for the user, which connects without their personal secrets. */
+  userIsActing: boolean
 }
 
 interface McpDiscoveryServers {
@@ -106,7 +112,7 @@ function toMothershipMcpTool(tool: {
  * knows whether the request depends on MCP.
  */
 export async function buildMcpToolSchemas(
-  userId: string,
+  { userId, userIsActing }: McpDiscoveryRequester,
   workspaceId: string,
   servers: McpDiscoveryServers,
   context?: InternalToolOperationContext
@@ -123,7 +129,7 @@ export async function buildMcpToolSchemas(
   /** Discovery lists what the user could hold: listing is not authorization, execution decides. */
   const principal = () =>
     createCopilotChatPrincipal(
-      { userId, userIsActing: WORKER_TURN_IS_ACTING, workspaceId },
+      { userId, userIsActing, workspaceId },
       MCP_SERVER_DELEGATION_AUDIENCE
     )
   const discoverComplete = async (serverId: string) => {
@@ -141,7 +147,7 @@ export async function buildMcpToolSchemas(
   const startWindowEndsAt = Date.now() + BEST_EFFORT_DISCOVERY_START_WINDOW_MS
   /** Ignores the deadline's signal so a slow server's discovery still finishes and warms the cache. */
   const discoverBestEffort = async (serverId: string) => {
-    const failureKey = `${workspaceId}:${serverId}:${userId}`
+    const failureKey = `${workspaceId}:${serverId}:${userId}:${userIsActing}`
     const recentFailure = recentBestEffortFailures.get(failureKey)
     if (recentFailure) throw recentFailure.error
     if (Date.now() >= startWindowEndsAt) throw new DeadlineExceededError()

@@ -1,7 +1,11 @@
 import { BLOCK_DIMENSIONS } from '@sim/workflow-renderer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_VERTICAL_SPACING } from '@/lib/workflows/autolayout/constants'
-import { getBlockMetrics, resolveNoteOverlaps } from '@/lib/workflows/autolayout/utils'
+import {
+  getBlockMetrics,
+  resolveNoteOverlaps,
+  sortContainersDeepestFirst,
+} from '@/lib/workflows/autolayout/utils'
 import type { getBlock } from '@/blocks'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
@@ -34,6 +38,25 @@ function createBlock(
 
 beforeEach(() => {
   mockGetBlock.mockReturnValue(null)
+})
+
+describe('sortContainersDeepestFirst', () => {
+  it('returns for containers inside themselves or each other, still ordering the rest', () => {
+    const container = (id: string, parentId?: string) =>
+      createBlock(id, 'loop', { x: 0, y: 0 }, { data: { parentId } })
+    const blocks = {
+      self: container('self', 'self'),
+      a: container('a', 'b'),
+      b: container('b', 'a'),
+      outer: container('outer'),
+      inner: container('inner', 'outer'),
+    }
+
+    const sorted = sortContainersDeepestFirst(Object.keys(blocks), blocks)
+
+    expect([...sorted].sort()).toEqual(['a', 'b', 'inner', 'outer', 'self'])
+    expect(sorted.indexOf('inner')).toBeLessThan(sorted.indexOf('outer'))
+  })
 })
 
 describe('resolveNoteOverlaps', () => {

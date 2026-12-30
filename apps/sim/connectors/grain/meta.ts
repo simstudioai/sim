@@ -12,6 +12,7 @@ export const grainConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Grain API key',
+    keyDestination: 'fixed',
   },
 
   configFields: [

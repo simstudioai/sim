@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { omit, toRecord } from '@sim/utils/object'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
 import { hasWorkspaceSandboxAccess } from '@/lib/billing/core/subscription'
 import { ContentRefusedError, observeContentDelivery } from '@/lib/core/application'
@@ -142,7 +143,7 @@ async function pushWorkspaceFileMount(
 function unmountableNamespaceReason(filePath: string): string | null {
   // Trailing slash so a bare namespace passed as a directory matches the same prefixes
   // as a file path inside it.
-  const path = `${filePath.replace(/^\/+|\/+$/g, '')}/`
+  const path = `${stripSurroundingSlashes(filePath)}/`
 
   if (path.startsWith('uploads/')) {
     return 'uploads/ holds chat uploads addressed as "uploads/<name>" with no folders beneath it. Copy the exact "uploads/<name>" path from the upload notice.'

@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import { collectForkCustomBlockReconfigs } from '@/lib/workflows/references/custom-block-reconfigs'
 import { collectForkDependentReconfigs } from '@/lib/workflows/references/dependent-reconfigs'
@@ -9,6 +10,7 @@ import { assertWorkflowPreviewFits } from '@/lib/workflows/references/preview-li
 import { workflowSelectorValidator } from '@/lib/workflows/references/selector-values'
 import { loadForkPreviewRevision } from '@/ee/workspace-forking/application/revision'
 import { validateForkWorkflowBindings } from '@/ee/workspace-forking/application/validate-bindings'
+import { assertCustomToolCopyAllowed } from '@/ee/workspace-forking/lib/copy/custom-tool-access'
 import {
   loadSourceDeployedStates,
   loadTargetWebhookPathsByBlock,
@@ -47,7 +49,7 @@ export type SyncChoices = Pick<
 >
 export type PreviewSyncParams = Pick<
   PromoteForkParams,
-  'edge' | 'sourceWorkspaceId' | 'targetWorkspaceId' | 'direction'
+  'edge' | 'sourceWorkspaceId' | 'targetWorkspaceId' | 'direction' | 'userId'
 > &
   SyncChoices
 
@@ -58,7 +60,7 @@ export async function previewForkSync(
   principal: Principal,
   workspacePrincipals?: ReadonlyMap<string, Principal>
 ) {
-  const { edge, sourceWorkspaceId, targetWorkspaceId } = params
+  const { edge, sourceWorkspaceId, targetWorkspaceId, userId } = params
   const revision = await loadForkPreviewRevision(db, params, choices)
   await validateForkMappingTargets(sourceWorkspaceId, targetWorkspaceId, params.mappings ?? [])
   const { deployedWorkflows, sourceStates, sourceVersionIds } =
@@ -88,7 +90,18 @@ export async function previewForkSync(
     sourceWorkspaceId === edge.parentWorkspaceId,
     await loadForkBlockMap(db, edge.childWorkspaceId)
   )
-  const { willResolve } = buildPromoteCopySelection(params.copyResources, plan.copyableUnmapped)
+  const { selection, willResolve } = buildPromoteCopySelection(
+    params.copyResources,
+    plan.copyableUnmapped
+  )
+  await assertCustomToolCopyAllowed({
+    executor: db,
+    toolIds: selection.customTools,
+    sourceWorkspaceId,
+    target: { workspaceId: targetWorkspaceId },
+    userId,
+    userHoldsGrants: principalHoldsGrants(principal, userId),
+  })
   const verifiedDrops = await verifyForkDropAcknowledgments(
     db,
     sourceWorkspaceId,

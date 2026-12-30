@@ -194,7 +194,7 @@ export const POST = withRouteHandler(
 
       try {
         discoveredTools = await mcpService.discoverServerTools(
-          userId,
+          { userId, workspaceSecretsOnly: false },
           serverId,
           workspaceId,
           'force'

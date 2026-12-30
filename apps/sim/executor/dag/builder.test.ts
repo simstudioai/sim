@@ -187,6 +187,34 @@ describe('DAGBuilder nested parallel support', () => {
   })
 })
 
+describe('DAGBuilder subflows inside themselves', () => {
+  const loop = (id: string, nodes: string[]) => ({ [id]: { id, nodes, iterations: 2 } })
+  const parallel = (id: string, nodes: string[]) => ({
+    [id]: { id, nodes, count: 2, parallelType: 'count' as const },
+  })
+
+  it.each([
+    ['a parallel in itself', {}, parallel('a', ['a'])],
+    ['two parallels in each other', {}, { ...parallel('a', ['b']), ...parallel('b', ['a']) }],
+    ['two loops in each other', { ...loop('a', ['b']), ...loop('b', ['a']) }, {}],
+    ['a loop and a parallel in each other', loop('a', ['b']), parallel('b', ['a'])],
+  ])('refuses %s instead of expanding it without end', (_case, loops, parallels) => {
+    const workflow: SerializedWorkflow = {
+      version: '1',
+      blocks: [
+        createBlock('start', BlockType.STARTER),
+        ...Object.keys(loops).map((id) => createBlock(id, BlockType.LOOP)),
+        ...Object.keys(parallels).map((id) => createBlock(id, BlockType.PARALLEL)),
+      ],
+      connections: [{ source: 'start', target: 'a' }],
+      loops,
+      parallels,
+    }
+
+    expect(() => new DAGBuilder().build(workflow)).toThrow('is placed inside itself')
+  })
+})
+
 describe('DAGBuilder human-in-the-loop transformation', () => {
   it('creates trigger nodes and rewires edges for pause blocks', () => {
     const workflow: SerializedWorkflow = {

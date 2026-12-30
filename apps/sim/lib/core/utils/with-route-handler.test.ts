@@ -61,6 +61,19 @@ describe('withRouteHandler', () => {
     expect(seen[0]).toEqual(expect.objectContaining({ path: logged }))
   })
 
+  it('gives an API response the main policy only when the route set none', async () => {
+    const sandbox = "default-src 'none'; sandbox;"
+    const policyOf = async (path: string, headers?: HeadersInit) => {
+      const handler = withRouteHandler(async () => new NextResponse('body', { headers }))
+      const response = await handler(new NextRequest(`http://localhost${path}`), undefined)
+      return response.headers.get('Content-Security-Policy')
+    }
+
+    expect(await policyOf('/api/test', { 'Content-Security-Policy': sandbox })).toBe(sandbox)
+    expect(await policyOf('/api/test')).toContain("default-src 'self'")
+    expect(await policyOf('/website-not-found')).toBeNull()
+  })
+
   it('classifies errors after a client disconnect without using the unhandled fallback', async () => {
     routeHandlerLogger?.info.mockClear()
     routeHandlerLogger?.error.mockClear()

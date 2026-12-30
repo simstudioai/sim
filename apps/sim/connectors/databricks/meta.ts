@@ -1,4 +1,5 @@
 import { DatabricksIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 /** Default root of the notebook walk when the user leaves `rootPath` empty. */
@@ -24,6 +25,7 @@ export const databricksConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Personal Access Token',
     placeholder: 'Enter your Databricks personal access token',
+    keyDestination: ({ workspaceHost }) => configuredOrigin(workspaceHost),
   },
 
   /**

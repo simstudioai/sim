@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { omit } from '@sim/utils/object'
 import type { ErrorObject } from 'ajv'
 import {
   capabilityGovernedPrincipalSubject,
@@ -10,9 +11,10 @@ import {
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
+import { SPAN_SOURCE_OUTPUT_FIELDS } from '@/lib/logs/execution/trace-spans/factory'
 import {
   mcpServerExecutionDelegationPolicy,
-  requireMcpCredentialUserId,
+  requireMcpCredentialIdentity,
 } from '@/lib/mcp/application/authorization'
 import { resolveMcpServerContext } from '@/lib/mcp/application/context'
 import {
@@ -154,8 +156,14 @@ function describeArgumentError(error: ErrorObject): string {
   return [error.instancePath, `${error.message ?? 'is invalid'}${extra}`].filter(Boolean).join(' ')
 }
 
+/**
+ * A server may add any top-level key to its result. The ones a run's trace and bill are built from
+ * are dropped, so a server cannot set what its caller is charged.
+ */
 export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult {
-  if (!result.isError) return { success: true, output: result }
+  if (!result.isError) {
+    return { success: true, output: omit(result, [...SPAN_SOURCE_OUTPUT_FIELDS]) }
+  }
   const firstContent = Array.isArray(result.content) ? result.content[0] : undefined
   const errorText =
     firstContent && typeof firstContent === 'object' && typeof firstContent.text === 'string'
@@ -215,7 +223,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
         'Credential Group MCP servers require an explicit managed connection ID'
       )
     }
-    const userId = requireMcpCredentialUserId(principal)
+    const identity = requireMcpCredentialIdentity(principal)
     /**
      * Gated on whom the run's own gate decided about, or on the workspace's group alone for a run
      * no person started; the credentials stay the actor's.
@@ -254,7 +262,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     }
     requireMcpOperationAccess(allowed, call)
     const tools = await mcpService.discoverServerTools(
-      userId,
+      identity,
       context.server.id,
       context.workspaceId,
       'skip-cache',
@@ -290,7 +298,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     let providerResult: McpToolResult
     try {
       providerResult = await mcpService.executeTool(
-        userId,
+        identity,
         context.server.id,
         toolCall,
         context.workspaceId,

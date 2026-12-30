@@ -105,6 +105,11 @@ export interface DrainDestination<TConfig = unknown, TCredentials = unknown> {
   readonly configSchema: z.ZodType<TConfig>
   /** Validates secret payload separately so it can live in an encrypted column. */
   readonly credentialsSchema: z.ZodType<TCredentials>
+  /**
+   * Where the saved credentials are sent, or `fixed` when that is always the vendor's own service.
+   * An update that changes it is refused unless the credentials are entered again.
+   */
+  credentialDestination(config: TConfig): string
   /** Optional reachability probe used by the "Test connection" UI button. */
   test?(input: { config: TConfig; credentials: TCredentials; signal: AbortSignal }): Promise<void>
   /**

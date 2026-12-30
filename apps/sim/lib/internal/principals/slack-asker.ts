@@ -1,13 +1,10 @@
 import type { ExternalUserSubject } from '@sim/auth/principal'
-import { db } from '@sim/db'
-import { credential, credentialGroupEnrollment, member } from '@sim/db/schema'
-import { and, eq, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { confirmSlackDirectAsk, type SlackDirectAskResult } from '@/lib/internal/slack/direct-ask'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getSlackBotCredential } from '@/lib/oauth/credential-service'
-import { findLinkedSlackAccounts } from '@/lib/slack-search/application/identity'
+import { findSlackAccountOwners } from '@/lib/slack-search/application/identity'
 import type { SlackAsk } from '@/executor/types'
 
 const REFUSALS: Record<Exclude<SlackDirectAskResult, 'confirmed' | 'unavailable'>, string> = {
@@ -47,9 +44,8 @@ async function requireConfirmedAsk(
 }
 
 /**
- * The organization member who asked a customer's Slack bot something. They are known by the Slack
- * account they connected to Sim themselves, never by email: whoever runs a Slack workspace can give
- * its members any address.
+ * The organization member who asked a customer's Slack bot something, known by the Slack account
+ * they connected to Sim themselves and never by email; see `findSlackAccountOwners`.
  */
 export async function requireSlackAskerUserId(
   subject: ExternalUserSubject,
@@ -57,22 +53,11 @@ export async function requireSlackAskerUserId(
   { workspaceId, organizationId }: { workspaceId: string; organizationId: string }
 ): Promise<string> {
   await requireConfirmedAsk(subject, ask, workspaceId)
-  const accounts = await findLinkedSlackAccounts(
+  const [userId, ...others] = await findSlackAccountOwners(
     organizationId,
     subject.tenantId,
-    and(
-      eq(credential.providerSubjectId, subject.subjectId),
-      inArray(
-        credentialGroupEnrollment.userId,
-        db
-          .select({ userId: member.userId })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-      )
-    )
+    subject.subjectId
   )
-  const people = new Set(accounts.map(({ userId }) => userId))
-  const [userId] = people
   if (!userId) {
     const url = new URL(organizationRoutes(organizationId).integrations, getBaseUrl()).href
     throw new OrchestrationError(
@@ -80,7 +65,7 @@ export async function requireSlackAskerUserId(
       `The person asking has not connected their Slack account to Sim, so Sim cannot act as them. They can connect it at ${url}, then ask again.`
     )
   }
-  if (people.size > 1)
+  if (others.length > 0)
     throw new OrchestrationError(
       'forbidden',
       'This Slack account is connected to more than one Sim account, so Sim cannot tell who is asking.'

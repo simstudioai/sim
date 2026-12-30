@@ -8,6 +8,7 @@ import {
   isReservationHeadroomDenial,
 } from '@/lib/core/admission/transient-failure'
 import type { Job } from '@/lib/core/async-jobs/types'
+import { isForeignResumer } from '@/lib/internal/principals/run-person-claim'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import type { ExecutionResumer } from '@/executor/types'
 
@@ -178,7 +179,7 @@ export function resumerOf(
   const earlier = [base.resumedBy, ...Array.from(completedPoints, (point) => point.resumedBy)]
   const foreign = earlier.find(
     (resumer): resumer is ExecutionResumer =>
-      isExecutionResumer(resumer) && (person === undefined || resumer.subjectUserId !== person)
+      isExecutionResumer(resumer) && isForeignResumer(resumer, person)
   )
   const resumedBy = foreign ?? (isExecutionResumer(current) ? current : base.resumedBy)
   return resumedBy ? { resumedBy } : {}

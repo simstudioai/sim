@@ -22,9 +22,9 @@ const hoistedMocks = vi.hoisted(() => ({
   suspend: vi.fn(),
   unsuspend: vi.fn(),
   invalidate: vi.fn(),
-  revokeSessions: vi.fn(),
   deleteAccount: vi.fn(),
   syncIdentity: vi.fn(),
+  assertAddressProven: vi.fn(),
   assertEmailAvailable: vi.fn(),
   consumeTombstone: vi.fn(),
   resolveIdentity: vi.fn(),
@@ -55,9 +55,6 @@ vi.mock('@/lib/organizations/members/lifecycle', () => ({
 vi.mock('@/lib/auth/security-policy', () => ({
   invalidateMembershipCache: hoistedMocks.invalidate,
 }))
-vi.mock('@/lib/organizations/members/revocation', () => ({
-  revokeUserSessionsTx: hoistedMocks.revokeSessions,
-}))
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 vi.mock('@/lib/users/account-deletion', () => ({
   deleteUserAccount: hoistedMocks.deleteAccount,
@@ -66,6 +63,7 @@ vi.mock('@/ee/scim/lib/identity/account-identity', () => ({
   syncAccountIdentityTx: hoistedMocks.syncIdentity,
 }))
 vi.mock('@/ee/scim/lib/identity/resolve-user', () => ({
+  assertAddressProven: hoistedMocks.assertAddressProven,
   assertEmailAvailable: hoistedMocks.assertEmailAvailable,
   consumeTombstone: hoistedMocks.consumeTombstone,
   resolveProvisionedIdentity: hoistedMocks.resolveIdentity,
@@ -162,7 +160,6 @@ describe('provisionScimUser', () => {
     mocks.assertUserNameAvailable.mockResolvedValue(undefined)
     mocks.assertEmailAvailable.mockResolvedValue(undefined)
     mocks.consumeTombstone.mockResolvedValue(undefined)
-    mocks.syncIdentity.mockResolvedValue(false)
     mocks.suspend.mockResolvedValue({ suspended: true, sessionsRevoked: 0, stoppedRuns: [] })
     mocks.unsuspend.mockResolvedValue(undefined)
     mocks.isInstanceMode.mockReturnValue(false)
@@ -292,6 +289,7 @@ describe('provisionScimUser', () => {
     expect(mocks.findScimUserByUserId).toHaveBeenCalledWith(db, 'conn-1', 'u-old')
     expect(mocks.syncIdentity).toHaveBeenCalledWith(db, {
       userId: 'u-old',
+      organizationId: 'org-1',
       email: 'ada@acme.test',
       name: 'Ada Lovelace',
     })

@@ -27,7 +27,14 @@ export async function validateDeploymentAuth(
   if (resource.authType === 'sso' && (request.method === 'GET' || parsedBody)) {
     try {
       const { getSession } = await import('@/lib/auth')
-      session = (await getSession())?.user
+      const visitor = (await getSession())?.user
+      if (visitor) {
+        session = {
+          userId: visitor.id,
+          email: visitor.email,
+          emailVerified: visitor.emailVerified,
+        }
+      }
     } catch (error) {
       logger.error('Error validating SSO:', error, { requestId })
       return { authorized: false, error: 'SSO authentication error' }

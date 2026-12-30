@@ -5,6 +5,7 @@ import { backoffWithJitter } from '@sim/utils/retry'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import type { RetryOptions } from '@/lib/knowledge/documents/utils'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
+import { markdownToPlainText } from '@/connectors/linear/markdown'
 import { linearConnectorMeta } from '@/connectors/linear/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
@@ -19,27 +20,6 @@ import { linearAuthorizationHeader } from '@/tools/linear/utils'
 const logger = createLogger('LinearConnector')
 
 const LINEAR_API = 'https://api.linear.app/graphql'
-
-/**
- * Strips Markdown formatting to produce plain text.
- */
-function markdownToPlainText(md: string): string {
-  let text = md
-    .replace(/!\[.*?\]\(.*?\)/g, '') // images
-    .replace(/\[([^\]]*)\]\(.*?\)/g, '$1') // links
-    .replace(/#{1,6}\s+/g, '') // headings
-    .replace(/(\*\*|__)(.*?)\1/g, '$2') // bold
-    .replace(/(\*|_)(.*?)\1/g, '$2') // italic
-    .replace(/~~(.*?)~~/g, '$1') // strikethrough
-    .replace(/`{3}[\s\S]*?`{3}/g, '') // code blocks
-    .replace(/`([^`]*)`/g, '$1') // inline code
-    .replace(/^\s*[-*+]\s+/gm, '') // list items
-    .replace(/^\s*\d+\.\s+/gm, '') // ordered list items
-    .replace(/^\s*>\s+/gm, '') // blockquotes
-    .replace(/---+/g, '') // horizontal rules
-  text = text.replace(/\s+/g, ' ').trim()
-  return text
-}
 
 interface LinearGraphQLBody {
   data?: Record<string, unknown> | null

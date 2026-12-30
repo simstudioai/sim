@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
-import { escapeRegExp } from '@sim/utils/string'
+import { escapeRegExp, stripSurroundingSlashes } from '@sim/utils/string'
 import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
@@ -239,7 +239,7 @@ function entry(id: string, label: string, raw: unknown): IndexEntry {
 function fileLabel(file: Record<string, unknown>): string {
   // `folderPath` is `/` at the root and `/Ops` below it; the match header already
   // supplies the `files/` prefix, so the label carries no slash of its own.
-  const folder = (str(file.folderPath) ?? '').replace(/^\/+|\/+$/g, '')
+  const folder = stripSurroundingSlashes(str(file.folderPath) ?? '')
   const name = str(file.name) ?? str(file.id) ?? ''
   return folder ? `${folder}/${name}` : name
 }

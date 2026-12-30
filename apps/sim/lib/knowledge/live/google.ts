@@ -287,17 +287,13 @@ export async function readDrive(
     stopDiscussion.abort()
     throw error
   }
-  if (HOLDS_NO_WORK.has(document.kind ?? '')) {
-    stopDiscussion.abort()
-    document.content = [document.content, `Source: ${document.url}`].filter(Boolean).join('\n\n')
-    return document
-  }
-  const discussion = await discussionRead
+  const discussion = HOLDS_NO_WORK.has(document.kind ?? '') ? undefined : await discussionRead
+  stopDiscussion.abort()
   document.content = [
-    discussion.warning,
+    discussion?.warning,
     document.content,
     `Source: ${document.url}`,
-    discussion.content,
+    discussion?.content,
   ]
     .filter(Boolean)
     .join('\n\n')

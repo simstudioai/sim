@@ -170,7 +170,7 @@ function makeRunner(options: {
       ) => {
         runCalls.push({ command, envs: runOptions.envs, timeoutMs: runOptions.timeoutMs })
         if (command.includes('git clone')) {
-          return options.cloneResult ?? commandResult('__GIT_CONFIG_DIGEST__=digest-1\n')
+          return options.cloneResult ?? commandResult()
         }
         if (command.includes('pi -p --mode json')) {
           runOptions.onStdout?.('{"type":"agent_end"}\n')
@@ -185,13 +185,14 @@ function makeRunner(options: {
               `__CUMULATIVE_CHANGED__=src/a.ts\n__CUMULATIVE_DIFF_BYTES__=20\n__CHANGED__=src/a.ts\n__NEW_SHA__=${NEW_SHA}\n__NEEDS_PUSH__=1\n`
           )
         }
-        if (command.includes('CURRENT_DIGEST=')) {
-          return options.pushResult ?? commandResult('__PUSHED__=1\n')
+        if (command.includes('push -q origin')) {
+          return options.pushResult ?? commandResult()
         }
         return commandResult()
       }
     ),
     writeFile: vi.fn(),
+    readFileBytes: vi.fn(async () => new ArrayBuffer(0)),
     readFile: vi.fn(async (path: string) => {
       if (path === DIFF_PATH) {
         if (Array.isArray(options.diff)) {
@@ -363,7 +364,7 @@ describe('runBabysitPiWithOptions', () => {
         ) => {
           runCalls.push({ command, envs: options.envs, timeoutMs: options.timeoutMs })
           if (command.includes('git clone')) {
-            return commandResult('__GIT_CONFIG_DIGEST__=digest-1\n')
+            return commandResult()
           }
           if (command.includes('pi -p --mode json')) {
             options.onStdout?.('{"type":"agent_end"}\n')
@@ -374,11 +375,12 @@ describe('runBabysitPiWithOptions', () => {
               `__CUMULATIVE_CHANGED__=src/a.ts\n__CUMULATIVE_DIFF_BYTES__=20\n__CHANGED__=src/a.ts\n__NEW_SHA__=${NEW_SHA}\n__NEEDS_PUSH__=1\n`
             )
           }
-          if (command.includes('CURRENT_DIGEST=')) return commandResult('__PUSHED__=1\n')
+          if (command.includes('push -q origin')) return commandResult()
           return commandResult()
         }
       ),
       writeFile: vi.fn(),
+      readFileBytes: vi.fn(async () => new ArrayBuffer(0)),
       readFile: vi.fn(async (path: string) => {
         if (path === DIFF_PATH) return 'diff --git a/src/a.ts b/src/a.ts'
         if (path === BABYSIT_ROUND_PATH) {
@@ -414,27 +416,19 @@ describe('runBabysitPiWithOptions', () => {
     expect(piCall?.timeoutMs).toBeGreaterThan(19 * 60 * 1000)
     expect(piCall?.timeoutMs).toBeLessThanOrEqual(20 * 60 * 1000)
     expect(piCall?.envs).not.toHaveProperty('GITHUB_TOKEN')
-    const pushCall = runCalls.find(({ command }) => command.includes('CURRENT_DIGEST='))
-    expect(pushCall?.command.indexOf('CURRENT_DIGEST=')).toBeLessThan(
-      pushCall?.command.indexOf('/usr/bin/git') ?? 0
-    )
-    // The refspec names the validated SHA, not HEAD. Asserting only HEAD's shape
-    // left every host-side check describing a commit other than the pushed one,
-    // because `commit --amend` preserves branch, count, and ancestry.
-    expect(pushCall?.command).toContain('"$NEW_SHA:refs/heads/$HEAD_REF"')
-    expect(pushCall?.command).toContain('test "$(/usr/bin/git rev-parse HEAD)" = "$NEW_SHA"')
+    const pushCall = runCalls.find(({ command }) => command.includes('push -q origin'))
     expect(pushCall?.envs).toMatchObject({
       GITHUB_TOKEN: 'github-secret',
-      ORIGINAL_GIT_CONFIG_DIGEST: 'digest-1',
-      PINNED_SHA: OLD_SHA,
+      BASE_SHA: OLD_SHA,
       NEW_SHA,
-      GIT_NO_REPLACE_OBJECTS: '1',
+      REQUIRE_SINGLE_COMMIT: '1',
+      PROTECTED_PATH: '.github',
     })
   })
 
   // A one-line `.git/info/attributes` saying `* -diff` made a 500 KB change report
   // ~119 bytes to the cumulative bound and wrote "Binary files differ" into the diff
-  // the user reviews. `.git/` is never committed, so the config digest does not see it.
+  // the user reviews. `.git/` is never committed, so nothing else reveals it.
   it('measures diffs immune to repository-supplied attributes', async () => {
     mockFetchSnapshot.mockResolvedValue(snapshot)
     mockFetchThreads.mockResolvedValue({
@@ -478,7 +472,7 @@ describe('runBabysitPiWithOptions', () => {
       threadsClean: false,
       checksGreen: true,
     })
-    expect(runCalls.some(({ command }) => command.includes('CURRENT_DIGEST='))).toBe(false)
+    expect(runCalls.some(({ command }) => command.includes('push -q origin'))).toBe(false)
   })
 
   // The prepare script pins `core.quotePath=false`, so a non-ASCII path arrives verbatim
@@ -502,7 +496,7 @@ describe('runBabysitPiWithOptions', () => {
     const result = await runBabysitPiWithOptions(params(), { onEvent: vi.fn() })
 
     expect(result).toMatchObject({ stopReason: 'refused_content', commitsPushed: 0 })
-    expect(runCalls.some(({ command }) => command.includes('CURRENT_DIGEST='))).toBe(false)
+    expect(runCalls.some(({ command }) => command.includes('push -q origin'))).toBe(false)
     const prepare = runCalls.find(({ command }) => command.includes('__CUMULATIVE_CHANGED__'))
     expect(prepare?.command).toContain('core.quotePath=false')
   })
@@ -528,7 +522,7 @@ describe('runBabysitPiWithOptions', () => {
       rounds: 1,
       commitsPushed: 0,
     })
-    expect(runCalls.some(({ command }) => command.includes('CURRENT_DIGEST='))).toBe(false)
+    expect(runCalls.some(({ command }) => command.includes('push -q origin'))).toBe(false)
   })
 
   it('stops on head movement at the pre-push phase boundary', async () => {
@@ -553,7 +547,7 @@ describe('runBabysitPiWithOptions', () => {
       rounds: 1,
       commitsPushed: 0,
     })
-    expect(runCalls.some(({ command }) => command.includes('CURRENT_DIGEST='))).toBe(false)
+    expect(runCalls.some(({ command }) => command.includes('push -q origin'))).toBe(false)
   })
 
   it('returns startup_failure without a sandbox when every initial review request fails', async () => {

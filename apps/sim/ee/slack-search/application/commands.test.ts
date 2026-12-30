@@ -41,7 +41,10 @@ const principal = {
   receivedAt: new Date(),
 } as const
 beforeEach(() => {
-  m.authorize.mockResolvedValue({ installation: { organizationId: 'org' } })
+  m.authorize.mockResolvedValue({
+    installation: { organizationId: 'org' },
+    secret: { appKind: 'shared' },
+  })
   m.receive.mockResolvedValue('turn')
 })
 describe('Slack commands', () => {
@@ -61,6 +64,18 @@ describe('Slack commands', () => {
       '<https://www.sim.ai/o/org/integrations?connectorType=slack|Connect your sources in Sim>'
     )
     expect(m.receive).not.toHaveBeenCalled()
+  })
+  it('refuses a question whose sender a customer-signed command cannot prove', async () => {
+    await receiveSlackSearchCommand.execute({ principal, input })
+    expect(m.receive).toHaveBeenCalledOnce()
+    m.receive.mockClear()
+    m.authorize.mockResolvedValue({
+      installation: { organizationId: 'org' },
+      secret: { appKind: 'custom' },
+    })
+    const result = await receiveSlackSearchCommand.execute({ principal, input })
+    expect(m.receive).not.toHaveBeenCalled()
+    expect(result.turnId).toBeUndefined()
   })
   it('does not queue commands on a disabled installation', async () => {
     m.authorize.mockResolvedValue(null)

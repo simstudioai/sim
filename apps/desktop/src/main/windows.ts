@@ -59,8 +59,8 @@ export interface WindowPolicyDeps {
 }
 
 /**
- * Applies the window.open routing policy to a WebContents. Internal requests
- * open as full, independently navigable Sim windows; MCP OAuth popups and
+ * Applies the window.open routing policy to a WebContents. Internal pages
+ * open as full, independently navigable Sim windows; API URLs download; MCP OAuth popups and
  * blank-then-assign children are allowed in the same partition so
  * window.opener/postMessage keep working; everything else goes to the system
  * browser. Plain http (loopback included) and links to other apps are honoured
@@ -81,6 +81,9 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
         deps.openAppWindow(details.url)
         return { action: 'deny' }
       }
+      case 'download':
+        contents.downloadURL(details.url)
+        return { action: 'deny' }
       case 'external':
         void openExternalSafe(details.url, deps.allowHttpLocalhost && !isPopup, {
           allowHttp: !isPopup,
@@ -103,7 +106,7 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
     })
     const kind = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
     if (kind === 'popup-blank') {
-      attachBlankChildGuards(child, deps, details.frameName, isPopupContents(contents))
+      attachBlankChildGuards(child, deps, details.frameName, contents)
     }
   })
 }
@@ -120,7 +123,7 @@ function attachBlankChildGuards(
   child: BrowserWindow,
   deps: WindowPolicyDeps,
   frameName: string,
-  openedFromPopup: boolean
+  opener: WebContents
 ): void {
   const onWillNavigate = (event: Electron.Event, url: string) => {
     const action = classifyBlankChildNavigation(url, deps.appOrigin(), frameName)
@@ -134,7 +137,10 @@ function attachBlankChildGuards(
     event.preventDefault()
     if (action === 'internal') {
       deps.openAppWindow(url)
+    } else if (action === 'download') {
+      opener.downloadURL(url)
     } else if (action === 'external') {
+      const openedFromPopup = isPopupContents(opener)
       void openExternalSafe(url, deps.allowHttpLocalhost && !openedFromPopup, {
         allowHttp: !openedFromPopup,
       })

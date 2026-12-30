@@ -27,25 +27,40 @@ export function messageForCopilotApplicationError(
 /**
  * Wrapper errors (Drizzle's "Failed query: <sql>") bury the actionable cause —
  * the Postgres constraint/violation — in `cause`. Join the chain so the span
- * exception carries the part an investigator actually needs.
+ * exception carries the part an investigator actually needs, without the
+ * customer data a link can carry.
  */
 function flattenErrorChain(error: unknown): Error {
   const primary = toError(error)
-  const parts = [primary.message]
-  let cursor: unknown = primary.cause
-  let depth = 0
-  while (cursor && depth < 4) {
-    parts.push(toError(cursor).message)
-    cursor = toError(cursor).cause
-    depth += 1
+  const links: Error[] = []
+  for (let link: unknown = primary; link && links.length < 5;) {
+    const linkError = toError(link)
+    if (links.includes(linkError)) break
+    links.push(linkError)
+    link = linkError.cause
   }
-  if (parts.length === 1 && !primary.message.includes('\nparams:')) return primary
-  // A driver appends the query's bound values (customer data) to its message: keep them off the span.
-  const flattened = new Error(parts.map(redactBoundParameters).join(' ← '))
+  const message = links.map(describeLink).join(' ← ')
+  if (message === primary.message) return primary
+  const flattened = new Error(message)
   flattened.name = primary.name
   // The stack opens with the unredacted message; keep only what follows it, the frames.
   const header = `${primary.name}: ${primary.message}`
   if (primary.stack?.startsWith(header))
-    flattened.stack = `${flattened.name}: ${flattened.message}${primary.stack.slice(header.length)}`
+    flattened.stack = `${flattened.name}: ${message}${primary.stack.slice(header.length)}`
   return flattened
+}
+
+/**
+ * A Postgres server error can quote the offending value in its own message
+ * (`invalid input syntax for type uuid: "<value>"`), so it is described by its
+ * SQLSTATE and constraint instead. Other links lose only the bound values a
+ * driver appends.
+ */
+function describeLink(link: Error): string {
+  const fields = link as Error & Record<string, unknown>
+  if (typeof fields.code === 'string' && typeof fields.severity === 'string') {
+    const constraint = fields.constraint_name ?? fields.constraint
+    return `${link.name} ${fields.code}${typeof constraint === 'string' ? ` (${constraint})` : ''}`
+  }
+  return redactBoundParameters(link.message)
 }

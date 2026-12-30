@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { type RetryOptions, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { planeConnectorMeta } from '@/connectors/plane/meta'
@@ -57,7 +58,7 @@ function readConfig(source: Record<string, unknown>): PlaneSourceConfig {
   const defaultWebUrl =
     apiOrigin.origin === 'https://api.plane.so'
       ? 'https://app.plane.so'
-      : `${apiOrigin.origin}${apiOrigin.pathname.replace(/\/+$/, '')}`
+      : `${apiOrigin.origin}${stripTrailingSlashes(apiOrigin.pathname)}`
   const webUrl =
     typeof source.webUrl === 'string' && source.webUrl.trim() ? source.webUrl.trim() : defaultWebUrl
   const normalizedWeb = new URL(planeApiUrl(webUrl, '/'))
@@ -67,7 +68,7 @@ function readConfig(source: Record<string, unknown>): PlaneSourceConfig {
     contentType,
     maxDocuments,
     baseUrl,
-    webUrl: `${normalizedWeb.origin}${normalizedWeb.pathname.replace(/\/+$/, '')}`,
+    webUrl: `${normalizedWeb.origin}${stripTrailingSlashes(normalizedWeb.pathname)}`,
   }
 }
 

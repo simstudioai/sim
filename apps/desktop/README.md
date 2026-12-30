@@ -168,6 +168,13 @@ pages use the current login without copying cookies or exposing tokens to the mo
 Normal resource permissions and any separate deployed-chat password still apply.
 External websites use the independent `persist:sim-browser-agent` partition.
 
+That login is the user's, so the agent gets only part of the origin
+(`src/main/browser-agent/sim-pages.ts`): it can use shared files, raw files, deployed chats
+and the public website, and only read a workspace file's page, because the workspace's own
+controls surround the file there. Every other page is refused to it by default, whether it
+got there by address, a redirect, a click or a tab the user opened, and so is saving a file
+downloaded from the account into the workspace. The user's own browsing is unaffected.
+
 Crossing between Sim and an external site opens a tab in the destination session and
 preserves the source tab's history; an unused blank tab adopts its first destination's
 session. A cross-session form POST is blocked instead of replayed as a GET. Restored

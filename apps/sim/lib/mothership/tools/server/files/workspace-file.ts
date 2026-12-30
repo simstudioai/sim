@@ -1,6 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
 import { isDocSandboxEnabled } from '@/lib/core/config/env-flags'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
@@ -757,7 +757,6 @@ export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, Workspac
           }
       }
     } catch (error) {
-      const errorMessage = getErrorMessage(error, 'Unknown error occurred')
       logger.error('Error in prepare_file_edit tool', {
         operation,
         error: getSafeErrorDiagnostics(error),
@@ -766,7 +765,7 @@ export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, Workspac
 
       return {
         success: false,
-        message: `Failed to ${operation} file: ${errorMessage}`,
+        message: messageForCopilotFileError(error, `Failed to ${operation} file`),
       }
     }
   },

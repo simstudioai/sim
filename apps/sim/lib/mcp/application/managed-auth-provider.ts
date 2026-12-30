@@ -37,7 +37,7 @@ export async function createManagedMcpAuthProvider(
     mcpServerId: current.mcpServerId,
     ...resourceScopeFields(current.scope),
   })
-  const preregistered = await loadPreregisteredClient(current.mcpServerId)
+  const preregistered = await loadPreregisteredClient(current.mcpServerId, current.mcpServerUrl)
   if (current.configurationFingerprint !== preregistered?.configurationFingerprint)
     throw new ManagedMcpCredentialError(
       'Managed MCP credential needs authorization after app configuration changed',

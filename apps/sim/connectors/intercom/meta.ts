@@ -31,6 +31,7 @@ export const intercomConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Access Token',
     placeholder: 'Enter your Intercom access token',
+    keyDestination: 'fixed',
   },
 
   configFields: [

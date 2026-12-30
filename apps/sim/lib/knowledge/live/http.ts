@@ -315,8 +315,7 @@ export function createNativeClient(input: {
 export function withRequestSignal(client: NativeClient, signal: AbortSignal): NativeClient {
   const scoped = (own?: AbortSignal) => (own ? AbortSignal.any([own, signal]) : signal)
   return {
-    ...(client.charge ? { charge: client.charge } : {}),
-    ...(client.remaining ? { remaining: client.remaining } : {}),
+    ...client,
     json: (path, options) =>
       client.json(
         path,

@@ -43,6 +43,8 @@ URL: https://api.example.com/mcp
 Authorization: Bearer {{MCP_API_TOKEN}}
 ```
 
+Personal secrets resolve only when a person runs the workflow or chats. Schedules, webhooks, tables, custom blocks, workspace API keys, public API calls and deployed chats use workspace secrets only, and fail if a reference exists only as a personal secret.
+
 Sim masks exact secret values in stored MCP tool-call traces unless the secret's visibility setting exempts them. See [Execution log protection](/platform/credentials#execution-log-protection).
 
 ### Connection identity

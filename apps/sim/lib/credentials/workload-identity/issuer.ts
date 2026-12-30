@@ -1,6 +1,7 @@
 import { createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { calculateJwkThumbprint, type JWK, SignJWT } from 'jose'
 import { env } from '@/lib/core/config/env'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -151,7 +152,7 @@ export async function isWorkloadIdentityConfigured(): Promise<boolean> {
 /** The issuer URL customers register as an OIDC identity provider. Stable for the deployment's life. */
 export function getWorkloadIdentityIssuer(): string {
   const configured = env.WORKLOAD_IDENTITY_ISSUER?.trim()
-  return (configured || `${getBaseUrl()}${WORKLOAD_IDENTITY_PATH}`).replace(/\/+$/, '')
+  return stripTrailingSlashes(configured || `${getBaseUrl()}${WORKLOAD_IDENTITY_PATH}`)
 }
 
 /** OpenID Connect discovery document for the issuer. */

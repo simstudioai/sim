@@ -108,7 +108,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
       userId,
       workspaceId: sourceWorkspaceId,
       chatId: generateId(),
-      secretAuthority: NO_SECRET_AUTHORITY,
+      secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing: true },
     })
     try {
       await db
@@ -589,6 +589,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
         sourceWorkspaceId: fixture.sourceWorkspaceId,
         childWorkspaceId: fixture.childWorkspaceId,
         userId,
+        userHoldsGrants: true,
         now: new Date(),
         selection: {
           customTools: [],

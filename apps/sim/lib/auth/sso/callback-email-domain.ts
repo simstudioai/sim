@@ -1,9 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { isEmailInSSODomain } from '@sim/utils/sso-domain'
 import { type GenericEndpointContext, getCurrentAdapter } from 'better-auth'
-import { APIError, getOAuthState } from 'better-auth/api'
+import { APIError } from 'better-auth/api'
 import { SSO_PROVISIONING_FAILED_ERROR_CODE } from '@/lib/auth/constants'
-import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
+import { resolveSsoCallbackProvider } from '@/lib/auth/sso/callback-context'
+import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 
 const logger = createLogger('SsoCallbackEmailDomain')
 
@@ -26,12 +27,7 @@ export async function refuseSsoCallbackEmailOutsideProviderDomain(
 ): Promise<void> {
   if (!context || !isSsoCallbackPath(context.path)) return
 
-  const providerId = resolveSsoCallbackProviderId({
-    path: context.path,
-    routeProviderId: context.params?.providerId,
-    stateProviderId:
-      context.path === '/sso/callback' ? (await getOAuthState())?.ssoProviderId : undefined,
-  })
+  const providerId = await resolveSsoCallbackProvider(context)
   // The write runs inside Better Auth's transaction, so the lookup joins it through its adapter.
   const adapter = await getCurrentAdapter(context.context.adapter)
   const provider = providerId

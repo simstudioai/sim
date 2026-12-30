@@ -295,7 +295,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
   const envelope = await decryptManagedMcpEnvelope(row.encryptedTokens)
   const client =
     connector.id === 'hubspot' || connector.id === 'zoom'
-      ? await loadPreregisteredClient(row.mcpServerId)
+      ? await loadPreregisteredClient(row.mcpServerId, row.serverUrl)
       : undefined
   if (envelope.configurationFingerprint !== client?.configurationFingerprint)
     throw new ManagedMcpCredentialError(

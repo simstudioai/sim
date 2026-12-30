@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { listWorkspaceCredentials } from '@/lib/credentials/application/list-workspace-credentials'
 import { listWorkspaceCustomToolsUseCase } from '@/lib/custom-tools/application/use-cases'
 import { listKnowledgeBases } from '@/lib/knowledge/application/knowledge-bases'
@@ -123,7 +124,7 @@ export async function buildWorkspaceInventory(
         })
         cut('files', page.nextKeys !== null && page.nextKeys !== undefined)
         return page.files.map((f) => {
-          const folder = (f.folderPath ?? '').replace(/^\/+|\/+$/g, '')
+          const folder = stripSurroundingSlashes(f.folderPath ?? '')
           return { path: `files/${folder ? `${folder}/` : ''}${f.name}`, size: f.size }
         })
       },

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { credential, credentialGroup, credentialGroupEnrollment } from '@sim/db/schema'
+import { credential, credentialGroup, credentialGroupEnrollment, member } from '@sim/db/schema'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { LIVE_ENROLLMENT_STATUSES } from '@/lib/credential-groups/credentials'
 
@@ -41,4 +41,31 @@ export function findLinkedSlackAccounts(
       )
     )
     .limit(LINKED_IDENTITY_SCAN_LIMIT)
+}
+
+/**
+ * Current organization members who connected this Slack account to Sim themselves. Unlike an email,
+ * which whoever runs a Slack workspace can give to any of its members, this proves whose it is.
+ */
+export async function findSlackAccountOwners(
+  organizationId: string,
+  teamId: string,
+  slackUserId: string
+): Promise<string[]> {
+  const accounts = await findLinkedSlackAccounts(
+    organizationId,
+    teamId,
+    and(
+      eq(credential.providerSubjectId, slackUserId),
+      eq(credential.createdBy, credentialGroupEnrollment.userId),
+      inArray(
+        credentialGroupEnrollment.userId,
+        db
+          .select({ userId: member.userId })
+          .from(member)
+          .where(eq(member.organizationId, organizationId))
+      )
+    )
+  )
+  return [...new Set(accounts.flatMap(({ userId }) => (userId ? [userId] : [])))]
 }

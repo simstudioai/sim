@@ -12,6 +12,7 @@ export const gongConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Access Key & Secret',
     placeholder: 'accessKey:accessKeySecret',
+    keyDestination: 'fixed',
   },
 
   supportsIncrementalSync: true,

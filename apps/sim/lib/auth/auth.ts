@@ -88,9 +88,15 @@ import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
-import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
+import { refuseSsoCallbackLink } from '@/lib/auth/sso/account-access'
+import { admitSsoUser, type SsoJitAdmissionResult } from '@/lib/auth/sso/application/admit-sso-user'
+import {
+  getSsoStartingApproval,
+  recordSsoStartingApproval,
+  resolveSsoCallbackProvider,
+} from '@/lib/auth/sso/callback-context'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
-import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
+import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
 import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
 import { pendingSecondFactor, twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
@@ -221,6 +227,15 @@ const logger = createLogger('Auth')
 
 /** Providers whose token response omits `scope`; the account records the requested set instead. */
 const SCOPELESS_TOKEN_RESPONSE_PROVIDERS: ReadonlySet<string> = new Set(['box', 'autodesk'])
+
+/** Sign-in error codes for the refusals a person can act on; the rest read as a failed setup. */
+const SSO_ADMISSION_ERROR_CODES: Partial<
+  Record<Extract<SsoJitAdmissionResult, { kind: 'denied' }>['reason'], string>
+> = {
+  'seats-unavailable': 'sso_no_seats',
+  'organization-conflict': 'sso_account_conflict',
+  'owner-approval-required': 'sso_owner_approval_required',
+}
 
 function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | null): string {
   const callbackUrl =
@@ -559,6 +574,7 @@ export const auth = betterAuth({
     account: {
       create: {
         before: async (account, context) => {
+          await refuseSsoCallbackLink(account.userId, context)
           const modifiedAccount = { ...account }
           let reconnectDraftId: string | undefined
 
@@ -1120,6 +1136,7 @@ export const auth = betterAuth({
          * the next ordinary session request can still renew the same session.
          */
         if (ctx.path === '/oauth2/authorize') await setShouldSkipSessionRefresh(true)
+        if (isSsoCallbackPath(ctx.path)) await recordSsoStartingApproval(ctx)
 
         /**
          * Restrict the unauthenticated sign-in endpoints to first-party login
@@ -1452,12 +1469,7 @@ export const auth = betterAuth({
         await recordFinalAuthenticationResult()
         return
       }
-      const oauthState = ctx.path === '/sso/callback' ? await getOAuthState() : null
-      const providerId = resolveSsoCallbackProviderId({
-        path: ctx.path,
-        routeProviderId: ctx.params?.providerId,
-        stateProviderId: oauthState?.ssoProviderId,
-      })
+      const providerId = await resolveSsoCallbackProvider(ctx)
       const newSession = ctx.context.newSession
       if (!isSsoCallbackPath(ctx.path) || !newSession?.session || !newSession.user) {
         await recordFinalAuthenticationResult(providerId)
@@ -1474,16 +1486,12 @@ export const auth = betterAuth({
             userId: newSession.user.id,
             sessionId: newSession.session.id,
           },
-          input: { providerId },
+          input: { providerId, startingApproval: await getSsoStartingApproval() },
         })
 
         if (admission.kind === 'denied') {
           admissionErrorCode =
-            admission.reason === 'seats-unavailable'
-              ? 'sso_no_seats'
-              : admission.reason === 'organization-conflict'
-                ? 'sso_account_conflict'
-                : 'sso_provisioning_failed'
+            SSO_ADMISSION_ERROR_CODES[admission.reason] ?? 'sso_provisioning_failed'
           logger.warn('Rejected SSO organization admission', {
             userId: newSession.user.id,
             providerId,

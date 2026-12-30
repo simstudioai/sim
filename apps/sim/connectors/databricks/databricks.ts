@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { validateDatabricksWorkspaceHost } from '@/lib/core/security/input-validation'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
@@ -183,7 +183,7 @@ function normalizeRootPath(value: unknown): string {
   const raw = typeof value === 'string' ? value.trim() : ''
   if (!raw) return DEFAULT_NOTEBOOK_ROOT_PATH
   const absolute = raw.startsWith('/') ? raw : `/${raw}`
-  const trimmed = absolute.replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(absolute)
   return trimmed || DEFAULT_NOTEBOOK_ROOT_PATH
 }
 

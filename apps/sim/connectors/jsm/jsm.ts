@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   AtlassianSiteNotAccessibleError,
   AtlassianSiteNotMatchedError,
@@ -238,10 +239,7 @@ function requestToStub(request: JsmRequest, domain: string): ExternalDocument {
   const summary = getSummary(request) || 'Untitled'
   const status = request.currentStatus?.status
 
-  const bareDomain = domain
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
+  const bareDomain = stripTrailingSlashes(domain.trim().replace(/^https?:\/\//i, ''))
 
   return {
     externalId: issueId,

@@ -17,9 +17,10 @@ import {
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
+import { inputValidationMockFns } from '@sim/testing/mocks/input-validation.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   authorizeCredentialUseForAuth,
   NOT_A_CONNECTION_MEMBER,
@@ -36,6 +37,14 @@ import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/applica
 import { executeToolForCaller } from '@/lib/tool-execution/application/execute-tool'
 import { resolveExecutorCredentialToken } from '@/executor/utils/credential-token'
 import { executeTool } from '@/tools'
+
+vi.mock('@/lib/core/security/input-validation.server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/security/input-validation.server')>()),
+  validateUrlWithDNS: inputValidationMockFns.mockValidateUrlWithDNS,
+  secureFetchWithPinnedIP: inputValidationMockFns.mockSecureFetchWithPinnedIP,
+}))
+
+const { mockValidateUrlWithDNS, mockSecureFetchWithPinnedIP } = inputValidationMockFns
 
 /**
  * A person's OAuth connection is used directly only by its credential members: a tool or model call
@@ -211,7 +220,6 @@ describe('direct credential use', () => {
     ],
     ['an outside AI client', aiClientPrincipal(adminId)],
     ['a personal API key', apiKeyPrincipal(adminId)],
-    ['a signed-in person', sessionPrincipal(adminId)],
   ] as const)("refuses a direct tool call from %s through Sim's tool API", async (_, principal) => {
     await expect(
       executeToolForCaller.execute({
@@ -226,7 +234,10 @@ describe('direct credential use', () => {
     ).rejects.toThrow(NOT_A_CONNECTION_MEMBER)
   })
 
-  it('refuses Chat a Vertex model call through the connection', async () => {
+  it.each([
+    ['Chat', { copilotToolExecution: true }],
+    ["Sim's tool API", { callerPrincipal: apiKeyPrincipal(adminId) }],
+  ] as const)('refuses a Vertex model call through the connection from %s', async (_, caller) => {
     await expect(
       executeLlmProviderOperation(
         { provider: 'vertex', model: 'vertex/gemini-2.5-pro', vertexCredential: oauthCredentialId },
@@ -235,20 +246,24 @@ describe('direct credential use', () => {
           grants: true,
           headers: new Headers(),
           requestId: 'direct-use',
-          auditContext: { userId: adminId, copilotToolExecution: true },
+          auditContext: { userId: adminId, ...caller },
         }
       )
     ).rejects.toThrow(NOT_A_CONNECTION_MEMBER)
   })
 
-  it("still resolves the teammate's token for the admin in a workflow", async () => {
-    const workflow = await resolveCredentialAccessToken({
-      requestId: 'workflow-use',
-      credentialId: oauthCredentialId,
-      userId: adminId,
-      callerUserId: adminId,
-    })
-    expect(workflow.ok && workflow.token.accessToken).toBe('owner-airtable-token')
+  it("still runs the admin's workflow tool call through the teammate's connection", async () => {
+    mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '93.184.216.34' })
+    mockSecureFetchWithPinnedIP.mockRejectedValue(new Error('not sent'))
+    const context = { userId: adminId, workspaceId }
+    await executeTool(
+      'airtable_list_bases',
+      { credential: oauthCredentialId, _context: { ...context, enforceCredentialAccess: true } },
+      { operationContext: { ...context, workflowId: '' } }
+    )
+    expect(mockSecureFetchWithPinnedIP.mock.calls.map(([, , options]) => options.headers)).toEqual([
+      expect.objectContaining({ authorization: 'Bearer owner-airtable-token' }),
+    ])
   })
 
   it("refuses Chat browsing, listing or connecting the teammate's connection, but not Sim's app", async () => {

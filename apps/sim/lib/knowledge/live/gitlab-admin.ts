@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { describeError } from '@sim/utils/errors'
 import { canonicalJson, omit } from '@sim/utils/object'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, stripSurroundingSlashes } from '@sim/utils/string'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
@@ -224,9 +224,9 @@ const SHARED_GITLAB_HOSTS = new Set(['gitlab.com', 'www.gitlab.com', 'gitlab.cn'
  * that searches them. A source limited to one branch, on a {@link SHARED_GITLAB_HOSTS} host, or
  * whose host or token cannot be read, is listed alone, as is every source of a set granting the
  * viewer under {@link MIN_COMBINED_GRANTED_SHARE} of the projects the organization imported from
- * its host. A project the set grants through several overlapping
- * groups counts once for the viewer; the host total still counts it once per group importing it,
- * which only lowers the share and so errs toward searching each group alone.
+ * its host. A project the set grants through several overlapping groups counts once for the
+ * viewer; the host total still counts it once per group importing it, which only lowers the share
+ * and so errs toward searching each group alone.
  */
 async function sourceSets(
   rows: Awaited<ReturnType<typeof sources>>,
@@ -316,6 +316,11 @@ export function isAdminGitLabAccountId(accountId: string): boolean {
   return accountId.startsWith(PREFIX)
 }
 
+/** The source IDs an admin GitLab account searches: its members when combined, else itself. */
+function sourceIds(account: LiveAccount): string[] {
+  return (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
+}
+
 /**
  * The administrator GitLab accounts among `accounts` whose sources imported one of `projects`,
  * matched by host and case-insensitive path in one read of their stored permission imports. It
@@ -326,8 +331,6 @@ export async function adminGitLabAccountsHolding(
   accounts: readonly LiveAccount[],
   projects: readonly { host: string; path: string }[]
 ): Promise<Set<string>> {
-  const sourceIds = (account: LiveAccount) =>
-    (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
   const admin = accounts.filter((account) => isAdminGitLabAccountId(account.id))
   if (!admin.length || !projects.length) return new Set()
   const rows = await readConnectorPermissionMetadata(admin.flatMap(sourceIds), [
@@ -370,7 +373,7 @@ export async function adminGitLabAccountsHolding(
  * {@link searchedAs}, as they did when listed; one removed or unreadable since is left out.
  */
 export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: LiveAccount) {
-  const ids = (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
+  const ids = sourceIds(account)
   const rows = new Map((await sources(owner, ids)).map((row) => [row.id, row]))
   const unavailable = () =>
     new NativeRefusal(
@@ -519,7 +522,7 @@ function namedProjectPath(named: string, host: string): string {
     )
       path = url.pathname.split('/-/')[0] ?? ''
   } catch {}
-  return path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+  return stripSurroundingSlashes(path).replace(/\.git$/i, '')
 }
 
 /**
@@ -711,7 +714,7 @@ async function createProjectSession(
       path.split('/').some((part) => !part || part === '..' || part === '.')
     )
       return false
-    const prefix = string(config.pathPrefix).replace(/^\/+|\/+$/g, '')
+    const prefix = stripSurroundingSlashes(string(config.pathPrefix))
     if (prefix && !path.startsWith(`${prefix}/`)) return false
     const extensions = string(config.fileExtensions)
       .split(',')
@@ -730,8 +733,11 @@ async function createProjectSession(
     : null
   /** Commits a ref-scoped search returned, or a merge-base check placed, in the source's ref. */
   const onRef = new Set<string>()
+  /** Whether an ID or path names this project; GitLab routes project paths in any case. */
+  const namesProject = (named: string) =>
+    named === project || named.toLowerCase() === projectPath.toLowerCase()
   const permittedReference = (reference: Reference) => {
-    if (![project, projectPath].includes(reference.container ?? '')) return false
+    if (!namesProject(reference.container ?? '')) return false
     if (reference.kind === 'commits') return isCommitSha(reference.id)
     if (reference.kind !== 'code') return true
     if (!permittedPath(reference.id)) return false
@@ -809,9 +815,7 @@ async function createProjectSession(
     async search(search: NativeSearchInput): Promise<NativePage> {
       const named = search.native?.project
       if (named !== undefined) {
-        const path = namedProjectPath(named, normalizeGitLabHost(config.host))
-        // GitLab project paths are case-insensitive.
-        if (path !== project && path.toLowerCase() !== projectPath.toLowerCase())
+        if (!namesProject(namedProjectPath(named, normalizeGitLabHost(config.host))))
           return projectNotSearched()
         if (named !== project && named !== projectPath)
           recordSearchProviderSignal('gitlab.project_normalized')
@@ -1114,6 +1118,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const revision = combined ? combinedRevision(members) : first.revision
   const projectsById = groupBy(catalog, (project) => String(project.id))
   const projectsByPath = groupBy(catalog, (project) => project.path)
+  /** The catalog's paths by their lowercase form, since GitLab routes project paths in any case. */
+  const pathsByLowercase = groupBy([...projectsByPath.keys()], (path) => path.toLowerCase())
   /**
    * The candidates the viewer is granted, each through its own source. A project several sources'
    * catalogs hold is kept under every one that grants it, in member order.
@@ -1919,8 +1925,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     // A collection answered on the same page shows the query reached GitLab; a second query's
     // refusal confirms the backend's. Person searches and queries with search syntax are left out:
     // GitLab refuses those for the filter or the syntax, not the backend.
-    if (answered.size && !person && isPlainQuery(nativeText(search))) {
-      const query = sha256Hex(nativeText(search))
+    const text = nativeText(search)
+    if (answered.size && !person && isPlainQuery(text)) {
+      const query = sha256Hex(text)
       for (const kind of refused) {
         const seen = REFUSED_GROUP_SEARCH.get(refusedKey(kind))
         if (seen === undefined) REFUSED_GROUP_SEARCH.set(refusedKey(kind), { query })
@@ -1968,21 +1975,19 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return withAnyTermMatches(page, search, answered, gaps)
   }
   /**
-   * The catalog's key for the project a search filter names: its ID or path as given, else the
-   * path its URL on the source's host names or its path in another case, when exactly one catalog
-   * path matches; otherwise the filter as given.
+   * The catalog's key for the project a search filter or a reference's container names: its ID or
+   * path as given, else the path its URL on the source's host names or its path in another case,
+   * when exactly one catalog path matches; otherwise the name as given.
    */
   const catalogKey = (named: string) => {
     if (projectsById.has(named) || projectsByPath.has(named)) return named
-    const path = namedProjectPath(named, host).toLowerCase()
-    const matches = [...projectsByPath.keys()].filter((key) => key.toLowerCase() === path)
+    const matches = pathsByLowercase.get(namedProjectPath(named, host).toLowerCase()) ?? []
     return matches.length === 1 ? (matches[0] ?? named) : named
   }
-  /** The sources that grant the project a reference names, in member order. */
+  /** The sources that grant the project a reference or filter names, in member order. */
   const referencedOwners = async (container?: string) => {
-    const owners = container
-      ? (projectsById.get(container) ?? projectsByPath.get(container))
-      : undefined
+    const key = container && catalogKey(container)
+    const owners = key ? (projectsById.get(key) ?? projectsByPath.get(key)) : undefined
     return owners ? permittedProjects(owners) : []
   }
   return {

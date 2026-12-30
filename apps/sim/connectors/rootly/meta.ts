@@ -12,6 +12,7 @@ export const rootlyConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Rootly API key',
+    keyDestination: 'fixed',
   },
 
   supportsIncrementalSync: true,

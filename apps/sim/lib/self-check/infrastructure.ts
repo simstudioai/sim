@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import journal from '@sim/db/migrations/meta/_journal.json'
 import { getPostgresErrorCode } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { sql } from 'drizzle-orm'
 import { env } from '@/lib/core/config/env'
 import { getRedisClient } from '@/lib/core/config/redis'
@@ -67,7 +68,7 @@ function checkHealth(
   path: string
 ): Promise<SelfCheckResult> {
   return timed(name, async () => {
-    const response = await fetch(`${origin.replace(/\/+$/, '')}${path}`, {
+    const response = await fetch(`${stripTrailingSlashes(origin)}${path}`, {
       signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
     })
     await response.body?.cancel()

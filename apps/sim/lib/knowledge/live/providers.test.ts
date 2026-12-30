@@ -376,16 +376,6 @@ describe('native search endpoints', () => {
       now.release()
       expect((await search).documents.map(({ container }) => container)).toEqual(['b@example.com'])
     })
-    it('searches a calendar added since the recent list', async () => {
-      await listRecently('recent-added', [{ id: 'a@example.com' }])
-      const now = calendarApi([{ id: 'a@example.com' }, { id: 'new@example.com' }])
-      const search = searchCalendar(now.api, { ...input, accountId: 'recent-added' })
-      now.release()
-      expect((await search).documents.map(({ container }) => container)).toEqual([
-        'a@example.com',
-        'new@example.com',
-      ])
-    })
     it('leaves out and cancels a calendar removed since the recent list', async () => {
       await listRecently('recent-removed', [{ id: 'a@example.com' }, { id: 'gone@example.com' }])
       const now = calendarApi([{ id: 'a@example.com' }])

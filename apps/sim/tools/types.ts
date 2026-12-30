@@ -440,6 +440,14 @@ export interface ToolConfig<P = any, R = any> {
   hosting?: ToolHostingConfig<P>
 
   /**
+   * Set on a tool without {@link hosting} whose own handler spends Sim's money and only reports it,
+   * on `output.cost`. A workflow run bills that through its execution ledger. A surface without
+   * one, such as a direct API call, must check the payer's usage limit before the call and record
+   * the cost after it, including on a failed call that reports one.
+   */
+  callerBillsCost?: boolean
+
+  /**
    * Makes this tool's declared `timeout` param the execution deadline, in milliseconds.
    *
    * A caller may pass `params.timeout` to bound any tool that does not declare one. A tool that

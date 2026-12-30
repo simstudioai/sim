@@ -438,6 +438,7 @@ export const snowflakeDestination: DrainDestination<
   displayName: 'Snowflake',
   configSchema: snowflakeConfigSchema,
   credentialsSchema: snowflakeCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   async test({ config, credentials, signal }) {
     let cached: JwtCacheEntry | null = null

@@ -126,7 +126,7 @@ Sim allows two active tokens. Issue a new one, put it in the app's credential fi
 | Symptom | Check |
 | --- | --- |
 | Credential test fails | For Header Auth, include `Bearer `. Check the complete HTTPS URL, token expiry, provisioning switch, and network reachability. |
-| User creation fails | Verify the email domain, available seats, and whether the account belongs to another Sim organization. |
+| User creation fails | Verify the email domain, available seats, whether the account belongs to another Sim organization, and whether its email is [still unconfirmed](/platform/enterprise/scim#match-an-existing-account). |
 | Member has no workspace access | Push the group and add a workspace mapping. App assignment creates organization membership. |
 | Member has access but the expected restrictions do not apply | Check which permission group lists the workspace under **Permission groups**; a workspace no group lists follows the default group. For extra access, check the member's grants under **Settings → Grants**. |
 | Name or membership updates do not arrive | Check app assignment, provisioning actions, attribute mappings, and Group Push status. |

@@ -38,6 +38,7 @@ const BROWSER: BrowserSessionSnapshot = {
       totalBytes: 2_048,
       startedAt: '2026-07-31T12:00:00.000Z',
       savePath: '/Users/ada/Downloads/report.csv',
+      accountData: true,
     },
   ],
 }

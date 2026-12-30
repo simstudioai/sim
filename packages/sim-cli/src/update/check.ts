@@ -12,6 +12,7 @@
 
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { cliVersion } from '#sim-cli/version'
 import { readJsonFile, writeJsonFile } from '../config/json-file'
 import { updateCachePath } from '../config/paths'
@@ -96,7 +97,7 @@ function isProjectLocalInstall(modulePath: string, cwd: string): boolean {
   if (nodeModulesIndex < 0) return false
 
   const installRoot = normalizedModulePath.slice(0, nodeModulesIndex)
-  const workingDirectory = normalizeModulePath(cwd).replace(/\/+$/, '')
+  const workingDirectory = stripTrailingSlashes(normalizeModulePath(cwd))
   return workingDirectory === installRoot || workingDirectory.startsWith(`${installRoot}/`)
 }
 

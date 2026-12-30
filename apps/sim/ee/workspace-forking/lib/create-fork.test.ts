@@ -123,6 +123,7 @@ function forkParams(selection?: {
     source: SOURCE,
     policy: POLICY,
     userId: 'user-1',
+    userHoldsGrants: true,
     name: 'My Fork',
     selection: {
       files: selection?.files ?? [],

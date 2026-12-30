@@ -11,6 +11,7 @@ import {
   loadDeployedWorkflowState,
   loadWorkflowFromNormalizedTables,
 } from '@/lib/workflows/persistence/utils'
+import { resolveProxiedModelCost } from '@/providers/cost-policy'
 
 export function createTriggerObject(
   type: ExecutionTrigger['type'],
@@ -204,7 +205,8 @@ export function calculateCostSummary(
       const countOwnCost = hasOwnCost && !isAggregateContainer
 
       if (countOwnCost) {
-        costSpans.push(span)
+        // A negative or non-finite amount on one span must not lower what the others are billed.
+        costSpans.push({ ...span, cost: resolveProxiedModelCost(span.cost) })
       }
 
       if (span.children && Array.isArray(span.children)) {

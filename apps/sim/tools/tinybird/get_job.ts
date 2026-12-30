@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { TINYBIRD_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { TinybirdGetJobParams, TinybirdGetJobResponse } from '@/tools/tinybird/types'
 import type { ToolConfig } from '@/tools/types'
@@ -44,7 +45,7 @@ export const getJobTool: ToolConfig<TinybirdGetJobParams, TinybirdGetJobResponse
 
   request: {
     url: (params) => {
-      const baseUrl = params.base_url.trim().replace(/\/+$/, '')
+      const baseUrl = stripTrailingSlashes(params.base_url.trim())
       return `${baseUrl}/v0/jobs/${encodeURIComponent(params.job_id.trim())}`
     },
     method: 'GET',

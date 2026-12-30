@@ -26,6 +26,7 @@ import {
 } from '@/lib/execution/private-tool-metadata'
 import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
+import { isRunOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { resolveMothershipConversation } from '@/lib/mothership/conversation-id'
@@ -811,6 +812,7 @@ async function buildMothershipFileAttachments(
       await readUserFileContentWithContributors(userFile, {
         encoding: 'base64',
         userId: ctx.userId,
+        personalFiles: isRunOfUser(ctx.principal, ctx.userId),
         workspaceId: ctx.workspaceId,
         workflowId: ctx.workflowId,
         executionId: ctx.executionId,

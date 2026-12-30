@@ -1555,6 +1555,8 @@ export class PauseResumeManager {
             ...stateCopy.blockLogs[blockLogIndex],
             blockId: stateBlockKey,
             output: filteredOutput,
+            // The submission is merged in here, also into a Wait block or a log saved unmarked.
+            outputIsData: true,
             durationMs: pauseDurationMs,
             endedAt: new Date().toISOString(),
           }

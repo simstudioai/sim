@@ -10,6 +10,7 @@ import {
   organizationToolNameForId,
 } from '@/lib/internal/organization-search/catalog'
 import { createExecutorOrganizationPrincipal } from '@/lib/internal/principals/executor'
+import { ORGANIZATION_SEARCH_PERSONS } from '@/lib/internal/principals/run-person'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
@@ -70,6 +71,7 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const principal = await createExecutorOrganizationPrincipal({
       context: request.context,
       audience: KNOWLEDGE_DELEGATION_AUDIENCE,
+      accepts: ORGANIZATION_SEARCH_PERSONS,
     })
     signal?.throwIfAborted()
     await requireOrganizationSearchAvailable(principal.organizationId)

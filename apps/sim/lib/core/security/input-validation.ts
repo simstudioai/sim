@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { evaluateUrl, isLiftableByVouching, policyDefersToAddress } from '@sim/security/egress'
 import { isIpLiteral, unwrapIpv6Brackets } from '@sim/security/ssrf'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   describeEgressDenial,
   type EgressProfile,
@@ -1446,7 +1447,7 @@ export function normalizeHttpBaseUrl(raw: string | undefined): string {
   if (url.username || url.password || url.search || url.hash) {
     throw new Error('credentials, query, or fragment in URL')
   }
-  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
+  return `${url.origin}${stripTrailingSlashes(url.pathname)}`
 }
 
 /**

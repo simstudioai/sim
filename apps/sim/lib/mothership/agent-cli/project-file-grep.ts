@@ -1,3 +1,4 @@
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import type { CursorKey } from '@/lib/api/list-query'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
 import {
@@ -56,7 +57,7 @@ export function grepProjectFiles(
           context.signal
         )
         for (const item of page.files) {
-          const folder = (item.folderPath ?? '').replace(/^\/+|\/+$/g, '')
+          const folder = stripSurroundingSlashes(item.folderPath ?? '')
           const label = folder ? `${folder}/${item.name}` : item.name
           if (
             nameFilter &&

@@ -1,5 +1,11 @@
 import { isRecordLike } from '@sim/utils/object'
-import { stripVersionSuffix, truncate } from '@sim/utils/string'
+import {
+  stripSurroundingSlashes,
+  stripTrailingSlashes,
+  stripVersionSuffix,
+  truncate,
+} from '@sim/utils/string'
+import { CLI_RETRIEVAL_SERVICES } from '@/lib/mothership/chat/citation-evidence'
 import { CLI_TOOL_TITLES } from '@/lib/mothership/tools/cli-tool-display'
 
 /**
@@ -251,7 +257,7 @@ function decodePathSegment(segment: string): string {
 }
 
 function pathLeaf(path: string): string {
-  const normalized = path.replace(/\/+$/, '')
+  const normalized = stripTrailingSlashes(path)
   const leaf = normalized.split('/').filter(Boolean).at(-1) || normalized
   return decodePathSegment(leaf)
 }
@@ -542,11 +548,7 @@ function mvDisplayVerb(
 ): 'Renaming' | 'Moving' {
   if (!source || !destination || /\/\s*$/.test(destination)) return 'Moving'
   const segments = (path: string) =>
-    path
-      .trim()
-      .replace(/^\/+|\/+$/g, '')
-      .split('/')
-      .map(decodePathSegment)
+    stripSurroundingSlashes(path.trim()).split('/').map(decodePathSegment)
   const src = segments(source)
   const dst = segments(destination)
   if (src.length < 2 || dst.length < 2) return 'Moving'
@@ -850,7 +852,9 @@ function terminalTitle(args: ToolArgs): string {
     const reason = stringArg(inner, 'reason')
     return reason ? `Waiting for you: ${reason}` : 'Waiting for you in the terminal'
   }
-  return TERMINAL_OPERATION_TITLES[operation] ?? 'Using terminal'
+  return Object.hasOwn(TERMINAL_OPERATION_TITLES, operation)
+    ? TERMINAL_OPERATION_TITLES[operation]
+    : 'Using terminal'
 }
 
 /** CLI services reuse the historical domain title formatter, including parsed input on replay. */
@@ -866,8 +870,7 @@ function cliServiceDisplay(
   const retrieval = {
     cli_workspaces_create: 'workspaces',
     cli_workspaces_list: 'list_workspaces',
-    cli_search_query: 'search_workspace',
-    cli_search_read: 'read_document',
+    ...CLI_RETRIEVAL_SERVICES,
   } as Record<string, string>
   const serviceName = settings
     ? 'settings'

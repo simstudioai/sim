@@ -112,6 +112,7 @@ describe('Project foundation at the database and application boundary', () => {
         source,
         policy: await getWorkspaceCreationPolicy({ userId: f.ownerId, grants: true }),
         userId: f.ownerId,
+        userHoldsGrants: true,
         name: 'Staging',
       })
       const [forkEnvironment] = await db
@@ -178,6 +179,7 @@ describe('Project foundation at the database and application boundary', () => {
         source: parent,
         policy: await getWorkspaceCreationPolicy({ userId: f.ownerId, grants: true }),
         userId: f.ownerId,
+        userHoldsGrants: true,
         name: 'Legacy child',
       })
       const [forkMembership] = await db
@@ -244,6 +246,7 @@ describe('Project foundation at the database and application boundary', () => {
       source: parent,
       policy: await getWorkspaceCreationPolicy({ userId: f.ownerId, grants: true }),
       userId: f.ownerId,
+      userHoldsGrants: true,
       name: 'Assigned child',
     })
     const [membership] = await db

@@ -153,7 +153,7 @@ export const POST = withRouteHandler(
       // Resolve env vars using shared utility (non-strict mode for testing)
       const { config: testConfig, missingVars } = await resolveMcpConfigEnvVars(
         initialConfig,
-        userId,
+        { userId, workspaceSecretsOnly: false },
         workspaceId,
         { strict: false }
       )
