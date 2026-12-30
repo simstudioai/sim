@@ -21,6 +21,16 @@ const FULL_WIDTH_MARKS: Record<string, string> = {
   '：': ':',
   '；': ';',
 }
+const FULL_WIDTH_MARK = new RegExp(`[${Object.keys(FULL_WIDTH_MARKS).join('')}]`, 'gu')
+const ENDS_IN_FULL_WIDTH_MARK = new RegExp(`[${Object.keys(FULL_WIDTH_MARKS).join('')}]$`, 'u')
+/**
+ * Whether the text after a converted mark starts a new word, which a space goes before: a letter,
+ * an opening bracket or quote, or a digit after a sentence's end ("5。3" is two sentences, but
+ * "3：30" a time and "1，000" a number).
+ */
+function startsWord(mark: string, after: string): boolean {
+  return /^[\p{L}\p{Ps}\p{Pi}]/u.test(after) || (/[。？！]/u.test(mark) && /^\p{N}/u.test(after))
+}
 
 /**
  * Text with the punctuation its own language writes. Speech-to-text sometimes ends English with
@@ -29,8 +39,8 @@ const FULL_WIDTH_MARKS: Record<string, string> = {
  */
 function punctuated(text: string, inFullWidthScript: boolean): string {
   if (inFullWidthScript) return text
-  return text.replace(/[，。？！：；](\p{L})?/gu, (mark, next: string | undefined) =>
-    next ? `${FULL_WIDTH_MARKS[mark[0]]} ${next}` : FULL_WIDTH_MARKS[mark[0]]
+  return text.replace(FULL_WIDTH_MARK, (mark, at: number) =>
+    startsWord(mark, text.slice(at + 1)) ? `${FULL_WIDTH_MARKS[mark]} ` : FULL_WIDTH_MARKS[mark]
   )
 }
 
@@ -48,10 +58,10 @@ function parseWords(value: unknown, inFullWidthScript: boolean): SpokenWord[] | 
     // A mark that became the usual one keeps a space before the word right after it.
     const spaceAfter =
       !inFullWidthScript &&
-      /[，。？！：；]$/u.test(word.text) &&
+      ENDS_IN_FULL_WIDTH_MARK.test(word.text) &&
       next !== undefined &&
       next.type !== 'spacing' &&
-      /^\p{L}/u.test(next.text)
+      startsWord(word.text.slice(-1), next.text)
     return {
       text: `${punctuated(word.text, inFullWidthScript)}${spaceAfter ? ' ' : ''}`,
       startMs: word.start * 1_000,

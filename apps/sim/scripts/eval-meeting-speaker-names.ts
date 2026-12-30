@@ -3,7 +3,8 @@
  * against the ones each transcript says are right. Opt-in: it calls an Anthropic model, the
  * deployment's default unless MEETING_SPEAKER_NAMES_MODEL names another, with the
  * ANTHROPIC_API_KEY_1 in the environment, and needs nothing else running: no database, no saved
- * keys. Transcripts stay outside the repository, since real ones belong to the people in them.
+ * keys. Transcripts stay outside the repository, since real ones belong to the people in them. A
+ * meeting whose naming pass fails says so in the report; the warning logged above it says why.
  *
  *   MEETING_SPEAKER_NAMES_DATA=/path/to/transcripts \
  *   MEETING_SPEAKER_NAMES_REPORT_PATH=/path/to/report.json \
@@ -17,14 +18,28 @@ import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } fr
 import { basename, dirname, join, resolve } from 'node:path'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
-import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
-import { hasUnnamedVoice } from '@/lib/meetings/summary/names'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
-import { proveSpeakerNames, type SummaryModel } from '@/lib/meetings/summary/write'
-import { nameWords } from '@/lib/meetings/voice-names'
-import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
-import { getMaxOutputTokensForModel } from '@/providers/models'
-import { getProviderFromModel } from '@/providers/utils'
+import type { SummaryModel } from '@/lib/meetings/summary/write'
+
+const { MEETING_SPEAKER_NAMES_DATA: dataDir, MEETING_SPEAKER_NAMES_REPORT_PATH: reportPath } =
+  process.env
+if (!dataDir || !reportPath) {
+  process.stderr.write(
+    'Set MEETING_SPEAKER_NAMES_DATA to a directory of transcripts and MEETING_SPEAKER_NAMES_REPORT_PATH to where the report goes.\n'
+  )
+  process.exit(1)
+}
+
+// The model code imports the database client, which refuses to load without an address. The eval
+// never queries it, so without one it gets an address nothing listens on, before anything loads.
+process.env.DATABASE_URL ??= 'postgresql://eval@127.0.0.1:1/eval'
+const { getRotatingApiKey, hasRotatingApiKey } = await import('@/lib/core/config/api-keys')
+const { hasUnnamedVoice } = await import('@/lib/meetings/summary/names')
+const { proveSpeakerNames } = await import('@/lib/meetings/summary/write')
+const { nameWords } = await import('@/lib/meetings/voice-names')
+const { resolveDeploymentDefaultModel } = await import('@/providers/deployment-default-model')
+const { getMaxOutputTokensForModel } = await import('@/providers/models')
+const { getProviderFromModel } = await import('@/providers/utils')
 
 const meetingSchema = z.object({
   ownerName: z.string(),
@@ -46,14 +61,6 @@ const meetingSchema = z.object({
   expected: z.record(z.string(), z.string().nullable()),
 })
 
-const { MEETING_SPEAKER_NAMES_DATA: dataDir, MEETING_SPEAKER_NAMES_REPORT_PATH: reportPath } =
-  process.env
-if (!dataDir || !reportPath) {
-  process.stderr.write(
-    'Set MEETING_SPEAKER_NAMES_DATA to a directory of transcripts and MEETING_SPEAKER_NAMES_REPORT_PATH to where the report goes.\n'
-  )
-  process.exit(1)
-}
 if (!hasRotatingApiKey('anthropic')) {
   process.stderr.write('Set ANTHROPIC_API_KEY_1 to run this.\n')
   process.exit(1)

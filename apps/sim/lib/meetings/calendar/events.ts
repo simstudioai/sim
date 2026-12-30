@@ -9,8 +9,11 @@ import { MEETING_CALENDAR_EVENTS_MAX } from '@/lib/meetings/constants'
 const AROUND_MS = 12 * 3_600_000
 /** How soon after a recording starts the event it is of may begin. */
 const STARTS_WITHIN_MS = 15 * 60_000
-/** How long after it began the recorder may still offer an event, as to a Mac that just woke. */
-const BEGAN_WITHIN_MS = 5 * 60_000
+/**
+ * How long after it began the recorder may still offer an event, as to a Mac that just woke: as
+ * long as it waits between looks, so a look that failed leaves the next one in time.
+ */
+const BEGAN_WITHIN_MS = 10 * 60_000
 /** Calendars return events beginning before a window ends, so one beginning at its end needs this. */
 const WINDOW_END_SLACK_MS = 1_000
 
@@ -138,7 +141,7 @@ export async function findStartingEvent(
 
 /**
  * The meetings the recorder offers to record as they begin: those beginning within 15 minutes, or
- * in the last 5 and not yet over, soonest first. `complete` is false while a connected calendar
+ * in the last 10 and not yet over, soonest first. `complete` is false while a connected calendar
  * cannot be reached, or when there were more than are returned, so the recorder keeps the meetings
  * it was told of before.
  */

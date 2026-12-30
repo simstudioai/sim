@@ -324,9 +324,17 @@ async function billSoFar(tx: DbTransaction, row: Recording): Promise<void> {
   await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
 }
 
-/** Tells of a long recording that ends without any speech transcribed, in any of its captures. */
-async function warnIfNothingSaid(tx: DbTransaction, closed: Recording): Promise<void> {
-  const { id, capture, recordedMs, endedBy } = closed
+/**
+ * Tells of a long recording its owner stopped without any speech transcribed, in any of its
+ * captures. Only the owner's Stop comes after the Mac has sent its lines; a recording that ended
+ * otherwise may still get them.
+ */
+async function warnIfNothingSaid(
+  tx: DbTransaction,
+  closed: Recording,
+  refines: boolean
+): Promise<void> {
+  const { id, capture, recordedMs } = closed
   const [line] = await tx
     .select({ seq: meetingSegment.seq })
     .from(meetingSegment)
@@ -337,7 +345,7 @@ async function warnIfNothingSaid(tx: DbTransaction, closed: Recording): Promise<
     meetingId: id,
     capture,
     recordedMs,
-    endedBy,
+    refines,
   })
 }
 
@@ -368,10 +376,12 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  if (closed.recordedMs > SILENT_RECORDING_MS) await warnIfNothingSaid(tx, closed)
-  await assignAppNames(tx, row.id)
   // Only the owner's Stop takes no later lines, so only then can the capture's lines be replaced.
   const refines = endedBy === 'owner' && audio.length > 0 && row.transcriptFullAtMs === null
+  if (endedBy === 'owner' && closed.recordedMs > SILENT_RECORDING_MS) {
+    await warnIfNothingSaid(tx, closed, refines)
+  }
+  await assignAppNames(tx, row.id)
   const summaryRequestId = await requestSummary(tx, closed, {
     delayMs: refines ? REFINE_BACKSTOP_MS : NOTES_SAVED_AFTER_MS,
   })

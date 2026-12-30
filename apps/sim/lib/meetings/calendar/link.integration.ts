@@ -1104,16 +1104,17 @@ describe('the meetings the recorder offers to record', () => {
     await connect('google', [
       meetingAt('in-ten', 10),
       meetingAt('just-begun', -3),
+      meetingAt('begun-a-while', -8, { minutes: 30 }),
       meetingAt('in-one', 1),
       meetingAt('declined', 2, { answer: 'declined' }),
       meetingAt('maybe', 2, { answer: 'tentative' }),
       meetingAt('alone', 2, { people: [] }),
       meetingAt('later', 16),
-      meetingAt('under-way', -6, { minutes: 60 }),
+      meetingAt('under-way', -11, { minutes: 60 }),
       meetingAt('over', -4, { minutes: 2 }),
     ])
     await connect('microsoft', [meetingAt('outlook', 5)])
-    expect(await upcoming()).toEqual(['just-begun', 'in-one', 'outlook', 'in-ten'])
+    expect(await upcoming()).toEqual(['begun-a-while', 'just-begun', 'in-one', 'outlook', 'in-ten'])
   })
 
   it('says what it could read is not all while a connected calendar cannot be reached', async () => {

@@ -149,6 +149,19 @@ describe('joinPieces', () => {
     expect(texts(lines)).toEqual(['Done.', 'Next', 'thing Right. then'])
   })
 
+  it('ends a sentence by the marks of any script', () => {
+    const lines = joinPieces(
+      [
+        piece('यह हो गया।', 0, 500),
+        piece('C’est «fini.»', 1_500, 2_000),
+        piece('تم؟', 3_000, 3_500),
+        piece('next', 4_500, 5_000),
+      ],
+      []
+    )
+    expect(texts(lines)).toEqual(['यह हो गया।', 'C’est «fini.»', 'تم؟', 'next'])
+  })
+
   it('ends a line where the other track speaks in the pause, or another voice does', () => {
     const lines = joinPieces(
       [piece('one', 0, 500), piece('two', 1_000, 1_500), piece('three', 1_600, 2_000, 'b')],

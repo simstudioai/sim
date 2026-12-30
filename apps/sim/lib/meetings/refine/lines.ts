@@ -39,7 +39,8 @@ const LINE_PAUSE_MS = 2_500
 const SENTENCE_PAUSE_MS = 1_000
 /** ...or it would run longer than this. */
 const LINE_MAX_MS = 30_000
-const SENTENCE_END = /[.?!…。？！]["'’”)」』）]*$/u
+/** A sentence's last mark in any script, then closing quotes or brackets. Unicode omits "…". */
+const SENTENCE_END = /[\p{Sentence_Terminal}…]["'\p{Pe}\p{Pf}]*$/u
 /** A voice and a live label must share at least this much speech to be taken for each other... */
 const MIN_SHARED_MS = 500
 /** ...and at least this share of the voice's speech. */
