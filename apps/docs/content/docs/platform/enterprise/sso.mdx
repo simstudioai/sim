@@ -47,7 +47,7 @@ For OIDC, also enter **Client ID** and **Client secret**. Sim discovers authoriz
 
 For SAML, also enter **Entry point URL**, the provider's SSO service URL, and **Identity provider certificate**, its Base64 X.509 certificate. The optional fields set Audience, Callback URL override, signed-assertion requirements, NameID format, and IdP metadata XML. Metadata doesn't replace the certificate.
 
-**Attribute mapping** overrides the claim names for email, name, and user ID; blank uses the protocol default.
+**Email attribute (optional)**, **Name attribute (optional)** and **User ID attribute (optional)** override the claim names; blank uses the protocol default.
 
 ### Register the callback URL
 
@@ -130,7 +130,7 @@ See [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identit
 1. Open **Enterprise applications → New application → Create your own application**. Choose **Integrate any other application you don't find in the gallery**.
 2. Open **Single sign-on** and select **SAML**.
 3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to Sim's **SP entity ID**, and **Reply URL (Assertion Consumer Service URL)** to Sim's **ACS URL (Reply URL)**.
-4. Under **Attributes & Claims**, retain the standard schema claim URIs for email, name, and name identifier, or configure matching **Attribute mapping** in Sim.
+4. Under **Attributes & Claims**, retain the standard schema claim URIs for email, name, and name identifier, or set the matching attribute fields in Sim.
 5. Under **SAML Certificates**, download **Certificate (Base64)** for Sim's required certificate field. You can also download **Federation Metadata XML** for **IdP metadata XML**; it does not replace the certificate.
 6. From the application's **Set up** panel, copy **Login URL** and **Microsoft Entra Identifier**.
 7. Under **Users and groups**, assign the people who should sign in. Entra rejects unassigned accounts before they reach Sim.

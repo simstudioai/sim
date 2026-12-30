@@ -1212,7 +1212,7 @@ try {
     await ready()
     await expect(app.locator('body')).toHaveAttribute('data-connected', receiverSessionId)
     await expect(app.locator('body')).toHaveAttribute('data-preference-at-connect', 'false')
-    await expect(panel.getByRole('status')).toContainText('Attach the page manually')
+    await expect(panel.getByRole('status')).toContainText('Attach it manually')
     const before = (await snapshots()).length
     await page.goto(`${origin}/workspace/example`)
     await page.bringToFront()

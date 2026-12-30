@@ -266,7 +266,7 @@ export function MoveItemsModal({
               >
                 <span className='text-sm text-[var(--text-primary)]'>
                   Move without these accounts. They're removed from the items, and the destination
-                  connects its own.
+                  connects its own
                 </span>
               </CheckboxRow>
             </div>

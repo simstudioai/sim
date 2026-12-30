@@ -705,7 +705,6 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Active indicator */
     --indicator-active: #4ade80;
-    --indicator-inactive: #b7b7b7;
     --indicator-seat-filled: #848484;
 
     /* Scrollbar colors */

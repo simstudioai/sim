@@ -16,6 +16,7 @@ on:
       - 'apps/sim/app/_shell/desktop-update-*.tsx'
       - 'apps/sim/app/workspace/**/home/hooks/use-resource-panel.ts'
       - 'apps/sim/app/workspace/**/home/components/chat-panel-layout.tsx'
+      - 'apps/sim/components/home/resource-header.ts'
       - 'apps/sim/stores/constants.ts'
       - 'apps/sim/lib/browser-agent/transport.ts'
       - 'apps/sim/scripts/fixtures/chat-panel.tsx'

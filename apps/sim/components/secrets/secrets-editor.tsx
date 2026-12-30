@@ -995,7 +995,7 @@ export function SecretsEditor({
         {keyError && <div className={ROW_MESSAGE}>{keyError}</div>}
         {isConflicted && !keyError && (
           <div className={ROW_MESSAGE}>
-            A workspace secret with the same name overrides this. Rename yours to use it.
+            A workspace secret with the same name overrides this. Rename yours to use it
           </div>
         )}
       </div>
