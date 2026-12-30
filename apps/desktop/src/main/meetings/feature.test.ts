@@ -1,6 +1,6 @@
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import { createDeferred } from '@sim/testing/helpers/deferred'
-import type { MenuItemConstructorOptions } from 'electron'
+import { type MenuItemConstructorOptions, powerMonitor } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Electron's global shortcuts, where another app may already hold some. */
@@ -699,6 +699,21 @@ describe('meetings on the calendar', () => {
     pill.press('record')
     await vi.advanceTimersByTimeAsync(0)
     expect([offered(), fake.calls]).toEqual([null, ['record in org-1, linked to weekly']])
+  })
+
+  it('takes down the offer of a meeting the Mac slept through', async () => {
+    fake.upcoming = [meetingIn(1)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+    // Timers stand still while the Mac sleeps; only the clock moves on.
+    vi.setSystemTime(Date.now() + 4 * 60 * MINUTE)
+    fake.upcoming = []
+    const resume = vi.mocked(powerMonitor.on).mock.calls.findLast(([event]) => event === 'resume')
+    if (!resume) throw new Error('Nothing listens for the Mac waking')
+    ;(resume[1] as () => void)()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
   })
 
   it('stays until the meeting is over, and no call in it is offered as well', async () => {

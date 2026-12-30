@@ -53,7 +53,10 @@ export class CalendarWatch {
 
   /** Looks again now, as timers may have slept through what was due. */
   wake(): void {
-    if (this.running) void this.check()
+    if (!this.running) return
+    // Timers stand still while the Mac sleeps, so a meeting may have ended without its timer firing.
+    this.endPast()
+    void this.check()
   }
 
   /** Whether a meeting the person was offered to record is under way. */
@@ -61,7 +64,15 @@ export class CalendarWatch {
     return [...this.watched.values()].some(({ offered }) => offered)
   }
 
+  private endPast(): void {
+    const now = Date.now()
+    for (const [key, { event, offered }] of this.watched) {
+      if (offered && event.endsAt <= now) this.end(key)
+    }
+  }
+
   private async check(): Promise<void> {
+    this.endPast()
     if (this.checkTimer) clearTimeout(this.checkTimer)
     this.checkTimer = setTimeout(() => void this.check(), CHECK_MS)
     const generation = this.generation
@@ -109,6 +120,7 @@ export class CalendarWatch {
   private end(key: string): void {
     const watched = this.watched.get(key)
     if (!watched) return
+    clearTimeout(watched.timer)
     this.watched.delete(key)
     this.deps.onEnded(watched.event)
   }

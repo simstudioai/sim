@@ -87,7 +87,7 @@ export function offerView(offer: MeetingOffer): PillView {
   return {
     kind: 'offer',
     message: {
-      text: offer.event.title ? `Record ${offer.event.title}?` : 'Record your next meeting?',
+      text: offer.event.title ? `Record ${offer.event.title}?` : 'Record this meeting?',
       actions: [record, notNow],
     },
   }
