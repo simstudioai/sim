@@ -232,17 +232,23 @@ export class EvaluatorBlockHandler implements BlockHandler {
       credentials: { inputs: evaluatorConfig, callerLabel: 'vertex-evaluator' },
     })
 
-    const metricResults = readAnswers(result)
+    const cost = addAutoRoutingCost(
+      resolveProxiedModelCost(result.cost),
+      autoRouting?.billableRoutingCost ?? 0
+    )
+
+    let metricResults: MetricResult[]
+    try {
+      metricResults = readAnswers(result)
+    } catch (error) {
+      attachTrustedExecutionCost(error, cost)
+      throw error
+    }
     const results = Object.fromEntries(plans.map((plan, index) => [plan.key, metricResults[index]]))
     const resultEntries = Object.entries(results)
 
     const inputTokens = result.tokens?.input || DEFAULTS.TOKENS.PROMPT
     const outputTokens = result.tokens?.output || DEFAULTS.TOKENS.COMPLETION
-
-    const cost = addAutoRoutingCost(
-      resolveProxiedModelCost(result.cost),
-      autoRouting?.billableRoutingCost ?? 0
-    )
 
     const output = {
       content: inputs.content,

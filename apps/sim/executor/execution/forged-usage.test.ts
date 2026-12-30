@@ -80,8 +80,8 @@ it('reads no child workflow run from what a caller sends', async () => {
 })
 
 it('bills an Evaluator call when a metric is named cost, and keeps the metric readable', async () => {
-  permissionsMockFns.mockCheckWorkspaceAccess.mockResolvedValue({ hasAccess: true })
-  providersMockFns.mockExecuteProviderRequest.mockResolvedValue({
+  permissionsMockFns.mockCheckWorkspaceAccess.mockResolvedValueOnce({ hasAccess: true })
+  providersMockFns.mockExecuteProviderRequest.mockResolvedValueOnce({
     content: JSON.stringify({ cost: 4 }),
     model: 'gpt-4o',
     tokens: { input: 50, output: 10, total: 60 },
