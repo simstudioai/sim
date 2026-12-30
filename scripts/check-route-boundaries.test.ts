@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findRouteBoundaryViolations, isRedirectOnly } from './check-route-boundaries'
+import { parseSource } from './source-conventions/core'
 
 const W = 'workspace/[workspaceId]'
 const RENDERS = 'export default function Page() { return <Thing /> }'
@@ -14,13 +15,15 @@ const run = (files: Record<string, string>) =>
     ({ rule, file }) => `${rule} ${file}`
   )
 
+const redirectOnly = (source: string) => isRedirectOnly(parseSource('page.tsx', source))
+
 describe('redirect-only pages', () => {
   it('counts a page that redirects or 404s and renders nothing, and only that', () => {
-    expect(isRedirectOnly(REDIRECTS)).toBe(true)
-    expect(isRedirectOnly('export default function P() { notFound() }')).toBe(true)
-    expect(isRedirectOnly(`${REDIRECTS}\nconst x = <A />`)).toBe(false)
+    expect(redirectOnly(REDIRECTS)).toBe(true)
+    expect(redirectOnly('export default function P() { notFound() }')).toBe(true)
+    expect(redirectOnly(`${REDIRECTS}\nconst x = <A />`)).toBe(false)
     // Re-exports an imported component: it renders, though it has no JSX of its own.
-    expect(isRedirectOnly("import U from './u'\nexport default U")).toBe(false)
+    expect(redirectOnly("import U from './u'\nexport default U")).toBe(false)
   })
 })
 
@@ -105,5 +108,45 @@ describe('loading boundaries', () => {
       `loading-placeholder ${W}/logs/loading.tsx`,
       `loading-placeholder ${W}/logs/loading.tsx`,
     ])
+  })
+})
+
+describe('loading-back', () => {
+  const LOADER_BACK =
+    'export default function L() { return <SettingsDetailLoading backHref={href} title="Member" /> }'
+  const PAGE = { [`${W}/error.tsx`]: errorFile("'Something went wrong'") }
+
+  it('flags a loader that paints a Back with no error.tsx of its own, or one without a Back', () => {
+    expect(
+      run({
+        ...PAGE,
+        [`${W}/settings/error.tsx`]: errorFile('"Couldn\'t load settings"'),
+        [`${W}/settings/page.tsx`]: RENDERS,
+        [`${W}/settings/usage/page.tsx`]: RENDERS,
+        [`${W}/settings/usage/loading.tsx`]: LOADER_BACK,
+        [`${W}/settings/events/page.tsx`]: RENDERS,
+        [`${W}/settings/events/loading.tsx`]: `export default function L() { return <div>${BACK}</div> }`,
+        [`${W}/settings/events/error.tsx`]: errorFile('"Couldn\'t load events"'),
+      })
+    ).toEqual([
+      `loading-back ${W}/settings/events/loading.tsx`,
+      `loading-back ${W}/settings/usage/loading.tsx`,
+    ])
+  })
+
+  it('accepts a matching error Back, and a loader that paints no Back', () => {
+    expect(
+      run({
+        ...PAGE,
+        [`${W}/settings/error.tsx`]: errorFile('"Couldn\'t load settings"'),
+        [`${W}/settings/page.tsx`]: RENDERS,
+        [`${W}/settings/usage/page.tsx`]: RENDERS,
+        [`${W}/settings/usage/loading.tsx`]: LOADER_BACK,
+        [`${W}/settings/usage/error.tsx`]: errorFile('"Couldn\'t load usage"', BACK),
+        [`${W}/settings/keys/page.tsx`]: RENDERS,
+        [`${W}/settings/keys/loading.tsx`]:
+          'export default function L() { return <LoadingStatus>Loading</LoadingStatus> }',
+      })
+    ).toEqual([])
   })
 })

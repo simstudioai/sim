@@ -11,6 +11,11 @@ describe('clipboard-direct', () => {
     expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1, 2, 3])
   })
 
+  it('reads an optional navigator on its own', () => {
+    const source = 'await navigator?.clipboard.writeText(id)'
+    expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1])
+  })
+
   it('leaves reads, the emcn helper, scripts and tests alone', () => {
     const write = 'await navigator.clipboard.writeText(id)'
     expect(

@@ -94,7 +94,7 @@ The repo is public. **Everything you publish (title, description, commit message
 - Infrastructure specifics: hostnames (incl. tenant subdomains), ARNs, internal URLs, env var values, secret names
 - Verbatim customer content: file names, document titles, sheet/column names, folder paths
 
-Describe the bug by its mechanism, not by how you found it: "Expired OAuth credentials fail to refresh in the worker", not "the Sheets canary failed at 16:31Z for workspace abc-123". Aggregate counts are fine once detached from the tenant ("1,379 PDFs failed"). Replace real examples with placeholders (`<real sheet name>`) rather than cutting them.
+Describe the bug by its mechanism, not by how you found it: "Expired OAuth credentials fail to refresh in the worker", not "the Sheets canary failed at 16:31Z for workspace abc-123". Ratios are fine once detached from the tenant ("about 2% of PDFs failed"). Replace real examples with placeholders (`<real sheet name>`) rather than cutting them.
 
 **Keep measurements; drop absolute production scale.** Durations, ratios, before/after timings, and test and audit counts are the evidence a reviewer needs. Table and index byte sizes, row/chunk/document totals, dead-tuple counts, buffer and heap-fetch counts, and worker or instance counts size production or a tenant and do not belong. "Visiting four times as many tuples took 5.1s and 9.7s" is fine; "on a 132k-chunk index" or "reclaims ~19 GB" is not. Code and migration comments are published exactly like a PR body; they are the most commonly missed case.
 

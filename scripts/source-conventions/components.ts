@@ -6,7 +6,7 @@
  * (`packages/emcn/src`), and `native-title` and `icon-only-label` the extension and desktop shells.
  * Tests are not read.
  *
- * - `inline-props` (`.claude/rules/sim-components.md`, `sim-hooks.md` "Rules" 1):
+ * - `inline-props` (`.claude/rules/sim-components.md`, `sim-hooks.md` "Rules" 1; ratcheted):
  *   an `apps/sim` component (a PascalCase function in a `.tsx` file) or hook (`use*`) types its
  *   first parameter with an inline object type (`({ id }: { id: string })`) instead of a named
  *   `…Props` interface or type. Review bots flag every new one, so it fails here first.
@@ -78,9 +78,15 @@
  *   a role flag (`{ hasAdminRole: canAdmin }`) is the role, not the connection, and is fine.
  */
 import {
+  attributeExpression,
+  attributeNamed,
   boundName,
   type Check,
+  classNameText,
   classTokens,
+  hasSpreadAttribute,
+  type ImportBinding,
+  importBindings,
   isCallExpression,
   jsxAttributeName,
   jsxAttributeText,
@@ -344,9 +350,7 @@ function findHandBuiltParts(file: string, program: Node): Violation[] {
     if (name === 'label' && containsElement(node, (child) => child === 'Checkbox')) {
       violations.push({ rule: 'checkbox-row', file, line: lineOf(node), detail: '<label>' })
     } else if (name === 'DropdownMenuContent') {
-      const className = ((node.openingElement as Node).attributes as Node[]).find(
-        (attribute) => jsxAttributeName(attribute) === 'className'
-      )
+      const className = attributeNamed(node, 'className')
       if (!className) return
       for (const { text, line } of stringChunks(className)) {
         for (const { token, line: tokenLine } of classTokens(text, line)) {
@@ -358,39 +362,6 @@ function findHandBuiltParts(file: string, program: Node): Violation[] {
     }
   })
   return violations
-}
-
-/** Each local name an `import` binds, with its module and the name it was exported under. */
-function importBindings(program: Node): Map<string, { source: string; imported: string }> {
-  const bindings = new Map<string, { source: string; imported: string }>()
-  for (const statement of program.body as Node[]) {
-    if (statement.type !== 'ImportDeclaration') continue
-    const source = stringValue(statement.source) ?? ''
-    for (const specifier of statement.specifiers as Node[]) {
-      const imported =
-        specifier.type === 'ImportSpecifier'
-          ? (((specifier.imported as Node).name as string | undefined) ??
-            stringValue(specifier.imported))
-          : undefined
-      bindings.set((specifier.local as Node).name as string, {
-        source,
-        imported: imported ?? '*',
-      })
-    }
-  }
-  return bindings
-}
-
-/** The literal class text of a JSX element's `className`, every string of it joined. */
-function classNameText(element: Node): string {
-  const attribute = ((element.openingElement as Node).attributes as Node[]).find(
-    (candidate) => jsxAttributeName(candidate) === 'className'
-  )
-  return attribute
-    ? stringChunks(attribute)
-        .map(({ text }) => text)
-        .join(' ')
-    : ''
 }
 
 /** A skeleton (`animate-pulse`, a `…Skeleton` element) or a bare `Loading…` line in a DOM element. */
@@ -430,8 +401,7 @@ function findHandAlerts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
-    const attributes = (node.openingElement as Node).attributes as Node[]
-    const role = attributes.find((attribute) => jsxAttributeName(attribute) === 'role')
+    const role = attributeNamed(node, 'role')
     if (!role || jsxAttributeText(role) !== 'alert') return
     violations.push({
       rule: 'alert-owner',
@@ -458,9 +428,7 @@ function findChipChrome(file: string, program: Node): Violation[] {
     if (node.type !== 'JSXElement') return
     const name = jsxElementName(node)
     if (!name || !CHIP_COMPONENTS.has(imports.get(name)?.imported ?? '')) return
-    const attribute = ((node.openingElement as Node).attributes as Node[]).find(
-      (candidate) => jsxAttributeName(candidate) === 'className'
-    )
+    const attribute = attributeNamed(node, 'className')
     if (!attribute) return
     for (const { text, line } of stringChunks(attribute)) {
       for (const { token, line: tokenLine } of classTokens(text, line)) {
@@ -619,6 +587,43 @@ function expectedIcons(label: string): readonly string[] | undefined {
  * there the mark tells apart commands that share a verb (`Delete row`, `Delete column`). The icon
  * is compared by the name it was imported under, so an alias does not hide it.
  */
+/** A retry command's label: `Try again` or `Retry`. */
+const RETRY_LABEL = /^(?:Try again|Retry)$/
+
+/** The props an emcn control takes its leading mark through. */
+const ICON_PROPS = ['icon', 'leftIcon', 'leadingIcon'] as const
+
+/** emcn's labelled controls, by imported name. */
+const EMCN_CONTROLS = new Set(['Chip', 'ChipLink', 'Button'])
+
+/**
+ * The retry label an element shows: its own text, or a literal branch of its one expression child
+ * (`{isFetching ? 'Retrying…' : 'Try again'}`).
+ */
+function retryLabel(element: Node): string | undefined {
+  const own = ownText(element)
+  if (RETRY_LABEL.test(own)) return own
+  for (const child of element.children as Node[]) {
+    if (child.type !== 'JSXExpressionContainer') continue
+    const label = titleStarts(child.expression as Node).find((text) => RETRY_LABEL.test(text))
+    if (label) return label
+  }
+  return undefined
+}
+
+/**
+ * An emcn `Chip`, `ChipLink` or `Button` labelled `Try again`/`Retry` with no `leftIcon`/`icon`,
+ * no icon child and no spread (which may carry the icon): the retry chip leads with `RefreshCw`.
+ */
+function isUnmarkedRetry(element: Node, imports: Map<string, ImportBinding>): boolean {
+  const binding = imports.get(jsxElementName(element) ?? '')
+  if (binding?.source !== '@sim/emcn' || !EMCN_CONTROLS.has(binding.imported)) return false
+  if (!retryLabel(element)) return false
+  if (hasSpreadAttribute(element)) return false
+  if (ICON_PROPS.some((prop) => attributeNamed(element, prop))) return false
+  return !(element.children as Node[]).some((child) => child.type === 'JSXElement')
+}
+
 function findActionIcons(file: string, program: Node): Violation[] {
   const imports = importBindings(program)
   const violations: Violation[] = []
@@ -655,16 +660,21 @@ function findActionIcons(file: string, program: Node): Violation[] {
       return
     }
     if (node.type !== 'JSXElement') return
-    const attributes = (node.openingElement as Node).attributes as Node[]
+    if (isUnmarkedRetry(node, imports)) {
+      violations.push({
+        rule: 'action-icon',
+        file,
+        line: lineOf(node),
+        detail: `'${retryLabel(node)}' with no icon → leftIcon={RefreshCw}`,
+      })
+      return
+    }
     const label = ownText(node) || undefined
     if (!label) return
-    const iconAttribute = attributes.find((attribute) =>
-      ['icon', 'leftIcon', 'leadingIcon'].includes(jsxAttributeName(attribute) ?? '')
-    )
-    const iconContainer = iconAttribute?.value as Node | null | undefined
+    const iconAttribute = ICON_PROPS.map((prop) => attributeNamed(node, prop)).find(Boolean)
     const iconValue =
-      iconContainer?.type === 'JSXExpressionContainer'
-        ? unwrap(iconContainer.expression as Node)
+      iconAttribute?.value && (iconAttribute.value as Node).type === 'JSXExpressionContainer'
+        ? attributeExpression(iconAttribute)
         : undefined
     if (iconValue?.type === 'Identifier') {
       check(node, label, iconValue.name as string)
@@ -694,11 +704,9 @@ function findLabelledButtons(file: string, program: Node): Violation[] {
     if (!name) return
     const binding = imports.get(name)
     if (binding?.source !== '@sim/emcn' || binding.imported !== 'Button') return
-    const attributes = (node.openingElement as Node).attributes as Node[]
-    if (attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return
-    if (attributes.some((attribute) => jsxAttributeName(attribute) === 'iconPadding')) return
+    if (hasSpreadAttribute(node) || attributeNamed(node, 'iconPadding')) return
     if (/(?:^|\s)p-0(?:\s|$)/.test(classNameText(node))) return
-    const size = attributes.find((attribute) => jsxAttributeName(attribute) === 'size')
+    const size = attributeNamed(node, 'size')
     if (size) {
       const value = jsxAttributeText(size)
       if (value === undefined || ICON_BUTTON_SIZES.has(value)) return
@@ -724,9 +732,7 @@ function findDestructiveItems(file: string, program: Node): Violation[] {
     if (node.type === 'JSXElement' && jsxElementName(node) === 'DropdownMenuItem') {
       const text = ownText(node)
       if (!DESTRUCTIVE_LABEL.test(text)) return
-      const variant = ((node.openingElement as Node).attributes as Node[]).find(
-        (attribute) => jsxAttributeName(attribute) === 'variant'
-      )
+      const variant = attributeNamed(node, 'variant')
       if (variant) {
         // A computed variant may well be `'destructive'`, so only a literal other variant counts.
         const values = jsxAttributeTexts(variant)
@@ -961,7 +967,8 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findNativeTitles(f.path, program),
   },
   {
-    wants: (f) => (f.chrome || f.styled) && f.tsx && /\biconOnly\b|size=['"{]+icon/.test(f.source),
+    wants: (f) =>
+      (f.chrome || f.styled) && f.tsx && /\biconOnly\b|['"`]icon(?:-sm)?['"`]/.test(f.source),
     find: (f, program) => findUnlabelledIconControls(f.path, program),
   },
   {
@@ -973,7 +980,7 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findNativeControls(f.path, program),
   },
   {
-    wants: (f) => f.ui && f.tsx && /<Chip(?:Link)?\b/.test(f.source),
+    wants: (f) => f.ui && f.tsx && /\bChip(?:Link)?\b/.test(f.source),
     find: (f, program) => findChipChrome(f.path, program),
   },
   {
@@ -994,11 +1001,11 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findHoverOpens(f.path, program),
   },
   {
-    wants: (f) => f.chrome && /\bicon|Icon=|@sim\/emcn\/icons/.test(f.source),
+    wants: (f) => f.chrome && /\bicon|Icon=|@sim\/emcn\/icons|Try again|Retry/.test(f.source),
     find: (f, program) => findActionIcons(f.path, program),
   },
   {
-    wants: (f) => f.ui && f.tsx && !CANVAS_MODULE.test(f.path) && /<Button\b/.test(f.source),
+    wants: (f) => f.ui && f.tsx && !CANVAS_MODULE.test(f.path) && /\bButton\b/.test(f.source),
     find: (f, program) => findLabelledButtons(f.path, program),
   },
   {

@@ -29,8 +29,9 @@
  *   generate Tailwind utilities and are not read by `var()`, so they are not counted. Delete the
  *   declaration in every theme (light and dark) it appears in.
  *
- * A comment that names a deleted class or token points the next reader at it, so both rules read
- * comments; say what changed in the commit instead.
+ * A comment that names a deleted class or token points the next reader at it, so `deleted-class`
+ * (its class list), `deleted-token` and `canvas-token` read comments; say what changed in the commit
+ * instead.
  *
  * Fix a finding by moving to the replacement it names, never by adding the name back to
  * `globals.css` or widening the lists here. The current tokens are in

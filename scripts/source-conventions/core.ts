@@ -275,3 +275,60 @@ export function ownText(element: Node): string {
     .filter(Boolean)
     .join(' ')
 }
+
+/** What a local name an `import` binds refers to: its module and the name it was exported under. */
+export interface ImportBinding {
+  source: string
+  /** The exported name; a default or namespace import's own local name. */
+  imported: string
+}
+
+/** Each local name the file's `import`s bind. */
+export function importBindings(program: Node): Map<string, ImportBinding> {
+  const bindings = new Map<string, ImportBinding>()
+  for (const statement of program.body as Node[]) {
+    if (statement.type !== 'ImportDeclaration') continue
+    const source = stringValue(statement.source) ?? ''
+    for (const specifier of statement.specifiers as Node[]) {
+      const local = (specifier.local as Node).name as string
+      const imported =
+        specifier.type === 'ImportSpecifier'
+          ? (((specifier.imported as Node).name as string | undefined) ??
+            stringValue(specifier.imported))
+          : undefined
+      bindings.set(local, { source, imported: imported ?? local })
+    }
+  }
+  return bindings
+}
+
+/** A JSX element's attribute by name. */
+export function attributeNamed(element: Node, name: string): Node | undefined {
+  return ((element.openingElement as Node).attributes as Node[]).find(
+    (attribute) => jsxAttributeName(attribute) === name
+  )
+}
+
+export function hasSpreadAttribute(element: Node): boolean {
+  return ((element.openingElement as Node).attributes as Node[]).some(
+    (attribute) => attribute.type === 'JSXSpreadAttribute'
+  )
+}
+
+/** The expression a JSX attribute holds: `a={x}` → `x`, `a='x'` → the string, `a` → undefined. */
+export function attributeExpression(attribute: Node | undefined): Node | undefined {
+  const value = attribute?.value as Node | null | undefined
+  if (!value) return undefined
+  if (value.type === 'JSXExpressionContainer') return unwrap(value.expression as Node)
+  return value
+}
+
+/** The literal class text of a JSX element's `className`, every string of it joined. */
+export function classNameText(element: Node): string {
+  const attribute = attributeNamed(element, 'className')
+  return attribute
+    ? stringChunks(attribute)
+        .map(({ text }) => text)
+        .join(' ')
+    : ''
+}
