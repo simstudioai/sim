@@ -138,24 +138,33 @@ export async function findStartingEvent(
 
 /**
  * The meetings the recorder offers to record as they begin: those beginning within 15 minutes, or
- * in the last 5, soonest first. None when no calendar is connected, or only one to reconnect.
- * Fails while a connected calendar cannot be reached, so that the recorder keeps what it was told.
+ * in the last 5 and not yet over, soonest first. `complete` is false while a connected calendar
+ * cannot be reached, so the recorder keeps the meetings it was told of before.
  */
-export async function listUpcomingEvents(actor: MeetingActor, now: Date): Promise<ReadEvent[]> {
+export async function listUpcomingEvents(
+  actor: MeetingActor,
+  now: Date
+): Promise<{ events: ReadEvent[]; complete: boolean }> {
   const from = now.getTime() - BEGAN_WITHIN_MS
   const to = now.getTime() + STARTS_WITHIN_MS
   const readings = await readCalendars(actor, {
     from: new Date(from),
     to: new Date(to + WINDOW_END_SLACK_MS),
   })
-  if (readings.some(({ status }) => status === 'unavailable'))
-    throw new OrchestrationError('unavailable', "Your calendar can't be reached. Try again.")
   const upcoming = eventsRead(readings, (event) => {
     const startsAt = event.startsAt.getTime()
-    return isMeeting(event) && startsAt >= from && startsAt <= to
+    return (
+      isMeeting(event) &&
+      startsAt >= from &&
+      startsAt <= to &&
+      event.endsAt.getTime() > now.getTime()
+    )
   })
-  return sortBy(upcoming, [({ startsAt }) => startsAt.getTime()]).slice(
-    0,
-    MEETING_CALENDAR_EVENTS_MAX
-  )
+  return {
+    events: sortBy(upcoming, [({ startsAt }) => startsAt.getTime()]).slice(
+      0,
+      MEETING_CALENDAR_EVENTS_MAX
+    ),
+    complete: readings.every(({ status }) => status !== 'unavailable'),
+  }
 }

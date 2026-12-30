@@ -47,6 +47,7 @@ test('offers to record a meeting as it begins, and starts it linked only once as
               endsAt: new Date(now + 31 * 60_000).toISOString(),
             },
           ],
+          complete: true,
         })
       }
       if (url.pathname === MEETINGS && request.method === 'POST') {

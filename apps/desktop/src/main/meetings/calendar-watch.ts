@@ -1,4 +1,4 @@
-import type { UpcomingEvent } from '@/main/meetings/client'
+import type { UpcomingEvent, UpcomingEvents } from '@/main/meetings/client'
 
 /** Sim lists what begins within 15 minutes, so each meeting is seen at least 5 minutes ahead. */
 const CHECK_MS = 10 * 60_000
@@ -7,7 +7,7 @@ const OFFER_BEFORE_MS = 60_000
 
 interface CalendarWatchDeps {
   /** The meetings on the person's calendar about to begin; throws when Sim cannot say. */
-  read(): Promise<UpcomingEvent[]>
+  read(): Promise<UpcomingEvents>
   /** Offers to record a meeting about to begin; false when it cannot be offered now. */
   onStarting(event: UpcomingEvent): boolean
   /** A meeting that was about to begin has ended. */
@@ -92,23 +92,24 @@ export class CalendarWatch {
     if (this.checkTimer) clearTimeout(this.checkTimer)
     this.checkTimer = setTimeout(() => void this.check(), CHECK_MS)
     const read = ++this.reads
-    let events: UpcomingEvent[]
+    let upcoming: UpcomingEvents
     try {
-      events = await this.deps.read()
+      upcoming = await this.deps.read()
     } catch {
       // No calendar, Sim unreachable, or meetings turned off: the next check may say otherwise.
       return
     }
     if (read !== this.reads) return
-    const found = new Map(events.map((event) => [eventKey(event), event]))
+    const found = new Map(upcoming.events.map((event) => [eventKey(event), event]))
     for (const [key, watched] of this.watched) {
       const event = found.get(key)
       if (event) {
         // Its end may have moved, and a timer may have slept through what was due.
         watched.event = event
         this.arm(key, watched)
-      } else if (!watched.due) {
-        // Moved or taken off the calendar before it began. Sim stops listing one soon after.
+      } else if (!watched.due && upcoming.complete) {
+        // Moved or taken off the calendar before it began. Sim stops listing one soon after, and
+        // leaves out those of a calendar it cannot reach.
         clearTimeout(watched.timer)
         this.watched.delete(key)
       }

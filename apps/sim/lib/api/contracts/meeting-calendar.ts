@@ -62,8 +62,8 @@ export const unlinkMeetingCalendarEventContract = defineRouteContract({
 
 /**
  * For the recorder, to offer to record what is about to begin: the events the person organized or
- * accepted, with someone else in it, beginning within 15 minutes or in the last 5, soonest first.
- * Empty when no calendar is connected or none can be read.
+ * accepted, with someone else in it, beginning within 15 minutes or in the last 5 and not yet over,
+ * soonest first. Empty when no calendar is connected; a calendar to reconnect adds none.
  */
 export const listUpcomingCalendarEventsContract = defineRouteContract({
   method: 'GET',
@@ -73,6 +73,11 @@ export const listUpcomingCalendarEventsContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       events: z.array(nearbyEventSchema.omit({ account: true })).max(MEETING_CALENDAR_EVENTS_MAX),
+      /**
+       * False while a connected calendar cannot be reached: its meetings are missing, so those
+       * listed before and not now may still be on.
+       */
+      complete: z.boolean(),
     }),
   },
 })

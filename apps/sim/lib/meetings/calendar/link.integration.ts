@@ -1096,13 +1096,9 @@ describe('the meetings the recorder offers to record', () => {
     people: [{ email: 'priya@partner.test', organizer: true }, { email: 'owner@partner.test' }],
     ...values,
   })
-  const upcoming = async () =>
-    (
-      await listUpcomingCalendarEvents.execute({
-        principal: as(owner),
-        input: { organizationId },
-      })
-    ).map(({ eventId }) => eventId)
+  const listUpcoming = () =>
+    listUpcomingCalendarEvents.execute({ principal: as(owner), input: { organizationId } })
+  const upcoming = async () => (await listUpcoming()).events.map(({ eventId }) => eventId)
 
   it('lists those about to begin or just begun, soonest first, and nothing else', async () => {
     await connect('google', [
@@ -1114,16 +1110,19 @@ describe('the meetings the recorder offers to record', () => {
       meetingAt('alone', 2, { people: [] }),
       meetingAt('later', 16),
       meetingAt('under-way', -6, { minutes: 60 }),
+      meetingAt('over', -4, { minutes: 2 }),
     ])
     await connect('microsoft', [meetingAt('outlook', 5)])
     expect(await upcoming()).toEqual(['just-begun', 'in-one', 'outlook', 'in-ten'])
   })
 
-  it('lists nothing when no calendar is connected, and fails while one cannot be reached', async () => {
-    expect(await upcoming()).toEqual([])
-    const calendar = await connect('google', [meetingAt('soon', 2)])
-    calendar.refuse = () => jsonResponse({}, 500)
-    await expect(upcoming()).rejects.toMatchObject({ code: 'unavailable' })
+  it('says what it could read is not all while a connected calendar cannot be reached', async () => {
+    expect(await listUpcoming()).toEqual({ events: [], complete: true })
+    const google = await connect('google', [meetingAt('soon', 2)])
+    await connect('microsoft', [meetingAt('outlook', 3)])
+    google.refuse = () => jsonResponse({}, 500)
+    const { events, complete } = await listUpcoming()
+    expect([events.map(({ eventId }) => eventId), complete]).toEqual([['outlook'], false])
   })
 
   it('reads no calendar for a member who may not record', async () => {

@@ -279,6 +279,12 @@ export interface UpcomingEvent extends CalendarEventReference {
   endsAt: number
 }
 
+export interface UpcomingEvents {
+  events: UpcomingEvent[]
+  /** False while one of the person's calendars cannot be read, whose meetings are then missing. */
+  complete: boolean
+}
+
 function parseUpcomingEvent(value: unknown): UpcomingEvent | null {
   const { provider, calendarId, eventId, title, startsAt, endsAt } = toRecord(value)
   const starts = typeof startsAt === 'string' ? Date.parse(startsAt) : Number.NaN
@@ -344,7 +350,7 @@ export interface MeetingClient {
   /** How the summary of a meeting that stopped is coming along. */
   readSummaryState(meeting: MeetingTarget): Promise<MeetingSummaryState>
   /** The meetings on the person's calendar about to begin, soonest first. */
-  listUpcomingEvents(organizationId: string): Promise<UpcomingEvent[]>
+  listUpcomingEvents(organizationId: string): Promise<UpcomingEvents>
   /** Sim's next free line and speaker numbers come back too, once it has given out its own. */
   resume(
     meeting: MeetingTarget,
@@ -468,11 +474,16 @@ export function createMeetingClient(options: {
       )
     },
     async listUpcomingEvents(organizationId) {
-      const { events } = toRecord(await read(await send('GET', organizationId, '/upcoming-events')))
-      return understood(Array.isArray(events) ? events : null).flatMap((event) => {
-        const parsed = parseUpcomingEvent(event)
-        return parsed ? [parsed] : []
-      })
+      const { events, complete } = toRecord(
+        await read(await send('GET', organizationId, '/upcoming-events'))
+      )
+      return {
+        events: understood(Array.isArray(events) ? events : null).flatMap((event) => {
+          const parsed = parseUpcomingEvent(event)
+          return parsed ? [parsed] : []
+        }),
+        complete: complete !== false,
+      }
     },
     async resume(meeting, body) {
       const answer = await post(meeting.organizationId, path(meeting, 'resume'), body)

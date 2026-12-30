@@ -194,7 +194,9 @@ export function createMeetings(deps: MeetingsDeps) {
   const calendar = new CalendarWatch({
     read: async () => {
       const access = service.access()
-      return access ? service.listUpcomingEvents(access.organizationId) : []
+      return access
+        ? service.listUpcomingEvents(access.organizationId)
+        : { events: [], complete: true }
     },
     onStarting: (event) => {
       // Not over a recording, one starting or one still being saved, nor another meeting's offer;

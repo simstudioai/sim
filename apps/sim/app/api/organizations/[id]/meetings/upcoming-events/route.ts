@@ -9,5 +9,5 @@ export const GET = defineInternalJsonRoute({
   operation: listUpcomingCalendarEvents.operation,
   useCase: listUpcomingCalendarEvents,
   mapInput: ({ params }) => ({ organizationId: params.id }),
-  present: (events) => ({ events: events.map(presentCalendarEvent) }),
+  present: ({ events, complete }) => ({ events: events.map(presentCalendarEvent), complete }),
 })

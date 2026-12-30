@@ -110,7 +110,7 @@ vi.mock('@/main/meetings/service', () => ({
       listUpcomingEvents: async () => {
         fake.calendarReads += 1
         if (fake.upcoming instanceof Error) throw fake.upcoming
-        return fake.upcoming
+        return { events: fake.upcoming, complete: true }
       },
       resume: call('resume'),
       pause: call('pause'),
