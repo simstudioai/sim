@@ -174,7 +174,7 @@ export function BlockMenu({
           icon: Clipboard,
           shortcut: formatShortcut('V'),
           disabled: !hasClipboard || Boolean(pausedReason),
-          disabledReason: pausedReason,
+          disabledReason: pausedReason ?? 'Copy a block first',
           onSelect: onPaste,
         },
         userCanEdit &&

@@ -1089,7 +1089,11 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
                   aria-label='Upload files'
                   disabled={!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES}
                   disabledReason={
-                    chatFiles.length >= MAX_CHAT_FILES ? `Max ${MAX_CHAT_FILES} files` : undefined
+                    isExecuting
+                      ? 'Workflow is running'
+                      : chatFiles.length >= MAX_CHAT_FILES
+                        ? `Max ${MAX_CHAT_FILES} files`
+                        : undefined
                   }
                   onClick={() => document.getElementById('floating-chat-file-input')?.click()}
                 />

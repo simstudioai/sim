@@ -24,6 +24,10 @@ import {
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
+interface RestoredChat extends DeletedResource {
+  mode?: string
+}
+
 interface OrganizationRecentlyDeletedProps {
   organizationId: string
 }
@@ -44,11 +48,13 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
   const { isLoading, error, isFetching, refetch } = chatsQuery
   const loadBlocked = isBlockingQueryError(chatsQuery)
   const chats = readableData(chatsQuery)
-  /** A restored chat is back in the active list, which says which Home mode opens it. */
-  const activeChatsQuery = useOrganizationMothershipChats(organizationId, 'active')
-  const activeChats = readableData(activeChatsQuery)
   const restoreChat = useRestoreMothershipChat({ organizationId })
-  const { restoringIds, restored, restoredIds, track } = useRestoreTracking<DeletedResource>()
+  const { restoringIds, restored, restoredIds, track } = useRestoreTracking<RestoredChat>()
+  /** Which Home mode opens each chat; a restored chat keeps the mode it had in this list. */
+  const modeById = new Map<string, string | undefined>([
+    ...(chats ?? []).map((chat) => [chat.id, chat.mode] as const),
+    ...[...restored].map(([id, chat]) => [id, chat.mode] as const),
+  ])
 
   const searchTerm = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim().toLowerCase()
   const items = useMemo(() => {
@@ -91,17 +97,14 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
       onRestore={(resource) =>
         void track(
           resource.id,
-          resource,
+          { ...resource, mode: modeById.get(resource.id) },
           () => restoreChat.mutateAsync(resource.id),
           (error) => toastError("Couldn't restore chat", error)
         )
       }
       onView={(resource) =>
         router.push(
-          organizationChatHref(
-            organizationId,
-            activeChats?.find((chat) => chat.id === resource.id) ?? resource
-          )
+          organizationChatHref(organizationId, { id: resource.id, mode: modeById.get(resource.id) })
         )
       }
     />
