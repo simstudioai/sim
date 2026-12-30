@@ -244,7 +244,7 @@ export function Desktop() {
             <SettingsRow
               label='Full file access'
               htmlFor='desktop-full-file-access'
-              description='Let Sim read and write files anywhere on this computer'
+              description='Let Chat read and write files anywhere on this computer'
             >
               <Switch
                 id='desktop-full-file-access'

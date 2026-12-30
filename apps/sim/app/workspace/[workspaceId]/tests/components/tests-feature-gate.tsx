@@ -14,11 +14,11 @@ interface TestsFeatureGateProps {
 export function TestsFeatureGate({ pageTitle, children }: TestsFeatureGateProps) {
   const enabled = useFeatureFlag('workflow-tests')
   if (enabled) return children
-  if (!pageTitle) return <EmptyState title="Tests aren't available" />
+  if (!pageTitle) return <EmptyState title='This test is unavailable' />
   return (
     <Resource>
       <Resource.Header title={pageTitle} />
-      <EmptyState inset='page' title="Tests aren't available" />
+      <EmptyState inset='page' title='This page is unavailable' />
     </Resource>
   )
 }

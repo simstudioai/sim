@@ -64,7 +64,7 @@ const DATA_ROWS: DataRow[] = [
   {
     kind: 'cache',
     label: 'Cached images and files',
-    description: 'Frees up space. Sites load slower at first',
+    description: 'Frees up space, but sites load slower at first',
     action: 'Delete cached images and files',
     consequence: 'frees up space and makes sites load more slowly the first time',
   },
