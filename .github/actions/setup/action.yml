@@ -3,7 +3,10 @@ description: Install the pinned toolchain and workspace dependencies, using stic
 
 inputs:
   provider:
-    description: The CI_PROVIDER repo variable, forwarded to the cache action.
+    description: >-
+      The CI_PROVIDER repo variable, forwarded to the cache action. A job that holds
+      deploy, database or release credentials passes 'github' instead: it installs from
+      the lockfile on any runner, with no disk shared with other runs.
     required: false
     default: ''
   turbo-cache-key:
