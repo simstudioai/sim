@@ -16,20 +16,19 @@ const INVITATION_ERROR_MESSAGES: Record<string, string> = {
   'already-processed': 'This invitation has already been accepted or declined.',
   'email-mismatch': 'This invitation was sent to a different email address.',
   'email-not-verified': 'Verify your email address to respond to this invitation.',
-  'already-in-organization':
-    'You are already in an organization. Leave it before accepting a new invitation.',
+  'already-in-organization': "You're already in an organization. Leave it before accepting.",
   'search-only-member':
-    'You have Search-only access in this organization, so you can’t join its workspaces. Ask an organization admin for Platform access, then accept again.',
+    "You have Search-only access here, so you can't join its workspaces. Ask an admin for Platform access, then accept again.",
   'no-seats-available':
-    'This organization has reached its seat limit. Ask an admin to add seats, then try again.',
+    'This organization has no seats left. Ask an admin to add seats, then try again.',
   'upgrade-required':
-    'The workspace owner needs an active paid plan before you can join. Ask them to update it, then try again.',
+    'The workspace owner needs an active paid plan before you can join. Ask them to upgrade, then try again.',
   'external-requires-paid-plan':
-    'External collaborators need their own paid Sim plan. Upgrade your plan, or ask the organization to re-invite you as a member — that uses one of their seats instead.',
+    'External collaborators need their own paid plan. Upgrade, or ask the organization to invite you as a member, which uses one of their seats.',
   'disclosure-outdated':
-    'What accepting does changed since this list loaded. Reopen your invitations to see the updated details, then accept again.',
-  'workspace-not-found': 'The workspace this invitation points at could not be found.',
-  'server-error': 'Something went wrong processing the invitation. Please try again.',
+    'This invitation changed. Reopen your invitations to review it, then accept again.',
+  'workspace-not-found': 'Workspace not found.',
+  'server-error': "Couldn't process invitation. Try again.",
 }
 
 /**

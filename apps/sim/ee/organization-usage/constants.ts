@@ -15,8 +15,8 @@ import {
 export const PERIOD_LABELS: Record<UsageWindowPreset, string> = {
   'current-period': 'Current period',
   'previous-period': 'Previous period',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
+  '7d': 'Past 7 days',
+  '30d': 'Past 30 days',
   custom: 'Custom range',
 }
 

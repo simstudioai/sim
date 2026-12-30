@@ -227,8 +227,8 @@ const resetPasswordBodySchema = z.object({
   token: z.string({ error: 'Token is required' }).min(1, 'Token is required'),
   newPassword: z
     .string({ error: 'Password is required' })
-    .min(8, 'Password must be at least 8 characters long')
-    .max(100, 'Password must not exceed 100 characters')
+    .min(8, 'Password must be at least 8 characters')
+    .max(100, 'Password must be 100 characters or fewer')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number')
