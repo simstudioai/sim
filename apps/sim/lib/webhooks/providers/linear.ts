@@ -3,7 +3,7 @@ import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike, toRecord } from '@sim/utils/object'
+import { isRecordLike, omit, toRecord } from '@sim/utils/object'
 import { NextResponse } from 'next/server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
@@ -18,7 +18,10 @@ import type {
   SubscriptionResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
-import { createHmacVerifier } from '@/lib/webhooks/providers/utils'
+import {
+  buildFallbackDeliveryFingerprint,
+  createHmacVerifier,
+} from '@/lib/webhooks/providers/utils'
 
 const logger = createLogger('WebhookProvider:Linear')
 
@@ -179,6 +182,15 @@ export const linearHandler: WebhookProviderHandler = {
     }
     const version = data?.updatedAt || data?.createdAt || b.createdAt
     return [`linear:${type}`, action, id, version].filter(Boolean).join(':')
+  },
+
+  /** The left-out fields can differ between two webhooks' copies of one event. */
+  subscriptionHandover: {
+    scopeFields: ['apiKey', 'teamId'],
+    getEventId: (body) =>
+      buildFallbackDeliveryFingerprint(
+        omit(toRecord(body), ['webhookId', 'webhookTimestamp', 'createdAt'])
+      ),
   },
 
   createsSubscription: (config) => subscriptionTriggerId(config) !== null,

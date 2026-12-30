@@ -25,6 +25,7 @@ vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 import {
   cleanupExternalWebhook,
   createExternalWebhookSubscription,
+  getReplacedSubscriptionSecrets,
   hasWebhookConfigChanged,
 } from '@/lib/webhooks/provider-subscriptions'
 
@@ -126,6 +127,37 @@ describe('createExternalWebhookSubscription', () => {
 
     expect(result.updatedProviderConfig.apiKey).toBe('{{ASHBY_API_KEY}}')
     expect(result.updatedProviderConfig.externalId).toBe('ext-1')
+  })
+})
+
+describe('a redeploy whose settings read the same', () => {
+  const create = async (apiKey: string) => {
+    mockGetEffectiveDecryptedEnv.mockResolvedValue({ API_KEY: apiKey })
+    const { updatedProviderConfig } = await createExternalWebhookSubscription(
+      {} as NextRequest,
+      { provider: 'linear', providerConfig: { apiKey: '{{API_KEY}}' } },
+      { workspaceId: 'ws-1' },
+      'user-1',
+      'req-1'
+    )
+    return updatedProviderConfig
+  }
+
+  it('keeps the replaced secret only while {{API_KEY}} still names the same account', async () => {
+    mockGetProviderHandler.mockReturnValue({
+      createSubscription: async () => ({ providerConfigUpdates: { webhookSecret: 'issued' } }),
+      subscriptionHandover: { scopeFields: ['apiKey'], getEventId: () => null },
+    })
+    const replaced = await create('key-of-account-a')
+    const sameAccount = await create('key-of-account-a')
+    const otherAccount = await create('key-of-account-b')
+
+    expect(getReplacedSubscriptionSecrets('linear', replaced, sameAccount)).toEqual({
+      webhookSecret: 'issued',
+    })
+    expect(getReplacedSubscriptionSecrets('linear', replaced, otherAccount)).toBeNull()
+    expect(JSON.stringify(replaced)).not.toContain('key-of-account-a')
+    expect(hasWebhookConfigChanged(replaced, otherAccount)).toBe(false)
   })
 })
 

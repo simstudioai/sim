@@ -212,6 +212,11 @@ export const fivetranHandler: WebhookProviderHandler = {
     return event ? `fivetran:${event}:${buildFallbackDeliveryFingerprint(body)}` : null
   },
 
+  subscriptionHandover: {
+    scopeFields: ['apiKey', 'triggerGroupId'],
+    getEventId: buildFallbackDeliveryFingerprint,
+  },
+
   async formatInput({ body }: FormatInputContext): Promise<FormatInputResult> {
     const payload = toRecord(body)
     return {

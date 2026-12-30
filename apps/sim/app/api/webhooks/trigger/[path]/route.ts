@@ -22,6 +22,7 @@ import {
   parseWebhookBody,
   recordRejectedWebhookRequest,
   verifyProviderAuth,
+  verifyReplacedRegistration,
   type WebhookDispatchResult,
 } from '@/lib/webhooks/processor'
 import { acceptsPathWebhookDelivery, acceptsWebhookDeliveryMethod } from '@/lib/webhooks/providers'
@@ -342,7 +343,18 @@ async function handleWebhookDelivery(
       rawBody,
       requestId
     )
-    if (authError) {
+    const replacedWebhookId =
+      authError && isRefusal(authError)
+        ? await verifyReplacedRegistration(
+            foundWebhook,
+            foundWorkflow,
+            request,
+            body,
+            rawBody,
+            requestId
+          )
+        : null
+    if (authError && !replacedWebhookId) {
       if (!isRefusal(authError)) isRefusedByAll = false
       if (dispatchTargetCount > 1) {
         logger.warn(`Auth failed for webhook ${foundWebhook.id}, continuing to next`, { requestId })
@@ -369,6 +381,7 @@ async function handleWebhookDelivery(
         receivedAt,
         triggerTimestampMs: Number.isFinite(triggerTimestampMs) ? triggerTimestampMs : undefined,
         triggerBlockDeployed,
+        ...(replacedWebhookId ? { replacedWebhookId } : {}),
       }
     )
 

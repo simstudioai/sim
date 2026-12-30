@@ -16,6 +16,7 @@ import type {
   SubscriptionResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
+import { buildFallbackDeliveryFingerprint } from '@/lib/webhooks/providers/utils'
 import { getGitLabApiBase, UnsafeGitLabHostError } from '@/tools/gitlab/utils'
 
 const logger = createLogger('WebhookProvider:GitLab')
@@ -169,6 +170,12 @@ export const gitlabHandler: WebhookProviderHandler = {
         .join(':') ||
       ''
     return `gitlab:${objectKind || 'event'}:${projectId}:${id}:${version}`
+  },
+
+  /** GitLab sends every webhook of a project the same body, so the whole body names the event. */
+  subscriptionHandover: {
+    scopeFields: ['host', 'projectId'],
+    getEventId: buildFallbackDeliveryFingerprint,
   },
 
   /**

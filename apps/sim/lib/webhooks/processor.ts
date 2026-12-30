@@ -43,6 +43,7 @@ import { recordPollAdmissionRefusal } from '@/lib/webhooks/polling/admission-ref
 import { getProviderHandler } from '@/lib/webhooks/providers'
 import type { WebhookProviderHandler } from '@/lib/webhooks/providers/types'
 import { normalizeWebhookRegistrationPath } from '@/lib/webhooks/registration-identity'
+import { findReplacedRegistration, getEventClaimKey } from '@/lib/webhooks/replaced-registration'
 import { blockExistsInDeployment } from '@/lib/workflows/persistence/utils'
 import { SIM_TRIGGER_PROVIDER } from '@/lib/workspace-events/constants'
 import { executeWebhookJob, type WebhookExecutionPayload } from '@/background/webhook-execution'
@@ -85,6 +86,8 @@ export interface WebhookProcessorOptions {
   triggerTimestampMs?: number
   /** Provider-authenticated external actor. Never derived from workflow input. */
   subject?: ExternalUserSubject
+  /** The replaced registration that sent this delivery; see {@link verifyReplacedRegistration}. */
+  replacedWebhookId?: string
   /** The lookup's answer for this webhook's trigger block; read fresh when absent. */
   triggerBlockDeployed?: boolean
 }
@@ -670,6 +673,38 @@ export async function verifyProviderAuth(
 }
 
 /**
+ * For a delivery the live registration refused: whether the registration it just replaced sent it.
+ * Returns that registration's webhook id, or null to keep the refusal. Everything but the issued
+ * secret is checked against the live settings.
+ */
+export async function verifyReplacedRegistration(
+  foundWebhook: WebhookRecord,
+  foundWorkflow: WorkflowRecord,
+  request: NextRequest,
+  body: unknown,
+  rawBody: string,
+  requestId: string
+): Promise<string | null> {
+  const replaced = findReplacedRegistration(foundWebhook, body)
+  if (!replaced) return null
+  const authError = await verifyProviderAuth(
+    {
+      ...foundWebhook,
+      id: replaced.webhookId,
+      providerConfig: {
+        ...parseProviderConfig(foundWebhook.providerConfig),
+        ...replaced.providerConfig,
+      },
+    },
+    foundWorkflow,
+    request,
+    rawBody,
+    requestId
+  )
+  return authError ? null : replaced.webhookId
+}
+
+/**
  * Records a delivery whose signature, token, or address the webhook refused. Only for one that every
  * webhook on the path refused: each is offered all of them, and refuses those meant for another.
  */
@@ -848,6 +883,7 @@ async function queueWebhookExecutionWithResult(
     }
 
     const executionId = options.executionId ?? generateId()
+    const eventClaimKey = getEventClaimKey(foundWebhook, body)
     const correlation =
       options.correlation ??
       ({
@@ -881,6 +917,8 @@ async function queueWebhookExecutionWithResult(
       provider: foundWebhook.provider,
       body,
       headers,
+      ...(options.replacedWebhookId ? { replacedWebhookId: options.replacedWebhookId } : {}),
+      ...(eventClaimKey ? { eventClaimKey } : {}),
       method: request.method,
       ...(Object.keys(query).length > 0 ? { query } : {}),
       path: options.path || foundWebhook.path || '',
