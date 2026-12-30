@@ -3830,6 +3830,13 @@
       "when": 1798597512781,
       "tag": "0547_document_access_count_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 548,
+      "version": "7",
+      "when": 1798606614987,
+      "tag": "0548_workspace_grants_and_requests",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,11 @@ import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
+import {
+  type AccessRequestToolItem,
+  createAccessRequestCatalog,
+  getAccessItemState,
+} from '@/lib/access-requests/targets'
 import type { ShareAuthType } from '@/lib/api/contracts/public-shares'
 import {
   getAllowedIntegrationsFromEnv,
@@ -12,7 +17,11 @@ import { findDatabaseQueryError } from '@/lib/core/errors/database-query-error'
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { DbOrTx } from '@/lib/db/types'
-import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
+import type { AccessItem } from '@/lib/permission-groups/access-items'
+import {
+  isAccessControlAllowlistRow,
+  isBlockTypeAccessControlExempt,
+} from '@/lib/permission-groups/block-access'
 import {
   CAPABILITY_RULES,
   capabilityDeniedBy,
@@ -30,6 +39,7 @@ import {
   noteExemptionUse,
   type PermissionAccess,
 } from '@/lib/permission-groups/exemption-use.server'
+import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   governedSubjectHoldsGrants,
@@ -46,9 +56,15 @@ import {
   getUserPermissionAccessForOrganization,
   ungoverned,
 } from '@/lib/permission-groups/resolve.server'
+import { isCustomBlockType } from '@/blocks/custom/build-config'
 import type { ExecutionContext } from '@/executor/types'
-import { getModelSuccessor, isAutoModel } from '@/providers/models'
-import { getProviderFromModel } from '@/providers/utils'
+import {
+  getModelSuccessor,
+  getStaticProviderModels,
+  isAutoModel,
+  PROVIDER_DEFINITIONS,
+} from '@/providers/models'
+import { filterBlacklistedModels, getProviderFromModel } from '@/providers/utils'
 
 /**
  * The permission-group resolution layer lives in `resolve.server.ts` because
@@ -257,7 +273,7 @@ async function loadPermissionAccess(
  * Loads the workspace's permission access for the governed subject. The subject is resolved here,
  * not by callers, so every gate counts the same person's grants, and only when they are the person
  * acting ({@link governedSubjectHoldsGrants}). A run with no person behind it, such as a table cell
- * a workspace API key started, is held to the workspace's group alone. On a run context the
+ * a workspace API key started, is held to the workspace's group and grants. On a run context the
  * in-flight load is memoized per subject, workspace and that choice in the run's
  * `permissionConfigCache`, and a failed load is evicted. A shared load observes only the run's
  * abort signal, so one caller's cancellation cannot fail it for others; an unshared load observes
@@ -303,16 +319,81 @@ function isModelDenied(config: PermissionGroupConfig, model: string): boolean {
   return config.deniedModels.some((denied) => denied.toLowerCase() === normalized)
 }
 
-/** Identifies the caller in a log line; never used for a decision. */
+/** Who a check is about, for its log line and the wording of its refusal; never for the decision. */
 interface PermissionSubject {
   userId: string | undefined
   workspaceId: string | undefined
+  /** A workspace call no person is acting in, so only the workspace's own grants count. */
+  automated: boolean
+}
+
+/**
+ * Whether a workspace grant could lift `item` here: the group withholds neither it nor a
+ * prerequisite from requests, and the grant catalog offers it. That catalog
+ * (`loadAccessRequestRegistryCatalog`) reads the database, so the parts that rule out an item a run
+ * can name are repeated here from memory: custom blocks, retired, blacklisted and discovered
+ * models, and tools that do not belong to exactly one integration. It words a refusal and decides
+ * nothing, so it must not throw: that would replace the refusal. The block registry is loaded only
+ * for a refused tool, keeping it off the import graph of every route that checks a permission.
+ */
+async function canBeGranted(item: AccessItem, config: PermissionGroupConfig): Promise<boolean> {
+  if (item.kind === 'integration' && isCustomBlockType(item.id)) return false
+  if (item.kind === 'model') {
+    const id = item.id.toLowerCase()
+    const model = Object.keys(PROVIDER_DEFINITIONS)
+      .flatMap(getStaticProviderModels)
+      .find((candidate) => candidate.id.toLowerCase() === id)
+    if (
+      !model ||
+      model.sunset?.status === 'deprecated' ||
+      filterBlacklistedModels([model.id]).length === 0
+    )
+      return false
+  }
+  const tools: AccessRequestToolItem[] = []
+  if (item.kind === 'tool') {
+    const { getBlock, getBlockTypesByToolName } = await import('@/blocks/registry')
+    const owners = getBlockTypesByToolName(item.id).filter(
+      (type) =>
+        isAccessControlAllowlistRow(type) && getBlock(type)?.tools?.access?.includes(item.id)
+    )
+    if (owners.length !== 1) return false
+    tools.push({ id: item.id, label: item.id, integrationId: owners[0] })
+  }
+  const catalog = createAccessRequestCatalog({
+    integrations: [],
+    providers: [],
+    models: [],
+    tools,
+    knowledgeConnectors: [],
+    unavailableFeatures: [],
+  })
+  return getAccessItemState(item, config, catalog) === 'requestable'
+}
+
+/** The subject of a run's check. Without a run nothing says who is acting, so it is not automated. */
+function runSubject(
+  actorUserId: string | undefined,
+  workspaceId: string | undefined,
+  ctx: ExecutionContext | undefined
+): PermissionSubject {
+  const userId = governedSubjectUserId(actorUserId, ctx)
+  return {
+    userId,
+    workspaceId,
+    automated:
+      ctx !== undefined &&
+      workspaceId !== undefined &&
+      !(userId && governedSubjectHoldsGrants(userId, ctx, false)),
+  }
 }
 
 /** Why a config refuses something a run asks for. */
 interface RunRefusal {
   restriction: ExemptRestriction
-  error: Error
+  /** What a grant would have to give for the call to pass; absent when no grant could. */
+  item?: AccessItem
+  error: UserFailure
   message: string
   details?: Record<string, unknown>
 }
@@ -321,18 +402,23 @@ interface RunRefusal {
 type RunGate = (config: PermissionGroupConfig) => RunRefusal | null
 
 /**
- * Throws the refusal `gate` finds in the person's config. When only their exemption lets the call
- * through, the restriction it passes is noted instead.
+ * Throws the refusal `gate` finds in the config in force. With no person acting, it adds that the
+ * workspace needs the grant, since whoever reads it may hold the item themselves; that is left out
+ * when no grant could give the item. When only a person's exemption lets the call through, the
+ * restriction it passes is noted instead.
  */
-function enforceGate(
+async function enforceGate(
   { config, lifted }: PermissionAccess,
   gate: RunGate,
   subject: PermissionSubject
-): void {
+): Promise<void> {
   const refusal = config && gate(config)
   if (refusal) {
-    logger.warn(refusal.message, { ...subject, ...refusal.details })
-    throw refusal.error
+    const { error, item, message, details } = refusal
+    logger.warn(message, { ...subject, ...details })
+    if (subject.automated && item && (await canBeGranted(item, config).catch(() => false)))
+      error.message += `. Automated runs don't use personal grants. Ask an admin to grant this to the workspace.`
+    throw error
   }
   const passed = lifted?.config && gate(lifted.config)
   if (lifted && passed) noteExemptionUse({ group: lifted, restriction: passed.restriction })
@@ -357,6 +443,7 @@ function modelRefusal(
     if (!config.allowedModelProviders.includes(providerId)) {
       return {
         restriction: `model:${model}`,
+        item: { kind: 'provider', id: providerId },
         error: new ProviderNotAllowedError(providerId, model),
         message: 'Model provider blocked by permission group',
         details: { model, providerId },
@@ -367,6 +454,7 @@ function modelRefusal(
   if (isModelDenied(config, model)) {
     return {
       restriction: `model:${model}`,
+      item: { kind: 'model', id: model },
       error: new ModelNotAllowedError(model),
       message: 'Model blocked by permission group',
       details: { model },
@@ -380,6 +468,7 @@ function modelRefusal(
   if (runsOn && isModelDenied(config, runsOn)) {
     return {
       restriction: `model:${runsOn}`,
+      item: { kind: 'model', id: runsOn },
       error: new ModelNotAllowedError(runsOn, model),
       message: 'Successor of a retired model blocked by permission group',
       details: { model: runsOn, retiredModel: model },
@@ -402,6 +491,7 @@ function blockTypeRefusal(config: PermissionGroupConfig, blockType: string): Run
   const blockedByEnv = envAllowlist !== null && !envAllowlist.has(allowlistType)
   return {
     restriction: `integration:${allowlistType}`,
+    ...(blockedByEnv ? {} : { item: { kind: 'integration', id: allowlistType } }),
     error: new IntegrationNotAllowedError(
       blockType,
       blockedByEnv ? 'blocked by server ALLOWED_INTEGRATIONS policy' : undefined
@@ -467,10 +557,10 @@ export async function validateModelProvider(
 ): Promise<void> {
   if (!workspaceId) return
 
-  enforceGate(
+  await enforceGate(
     await getPermissionAccess(userId, workspaceId, ctx),
     (config) => modelRefusal(config, model, runsOn),
-    { userId: governedSubjectUserId(userId, ctx), workspaceId }
+    runSubject(userId, workspaceId, ctx)
   )
 }
 
@@ -485,10 +575,10 @@ export async function validateBlockType(
     return
   }
 
-  enforceGate(
+  await enforceGate(
     await getPermissionAccess(userId, workspaceId, ctx, undefined, grantsWithoutRun),
     (config) => blockTypeRefusal(config, blockType),
-    { userId: governedSubjectUserId(userId, ctx), workspaceId }
+    runSubject(userId, workspaceId, ctx)
   )
 }
 
@@ -556,7 +646,8 @@ export async function validateInvitationsAllowed(
  * omitted only the feature-flag check runs (no permission-group gate).
  *
  * `grants` is true only when `userId` is the person enabling it. An anonymous public call is
- * gated on the workspace's billed account, which stands in for nobody, so its grants never count.
+ * gated on the workspace's billed account, which stands in for nobody, so only the workspace's
+ * grants count.
  */
 /** permission-group-enforced: public_api.use — gates the public execution surface, which has no workspace operation */
 export async function validatePublicApiAllowed(
@@ -596,22 +687,30 @@ type ToolKind = 'mcp' | 'custom' | 'skill'
 const TOOL_KIND_GATES = {
   mcp: {
     capability: 'mcp_tools.use',
+    configKey: 'disableMcpTools',
     error: McpToolsNotAllowedError,
     blocked: 'MCP tools blocked by permission group',
   },
   custom: {
     capability: 'custom_tools.use',
+    configKey: 'disableCustomTools',
     error: CustomToolsNotAllowedError,
     blocked: 'Custom tools blocked by permission group',
   },
   skill: {
     capability: 'skills.use',
+    configKey: 'disableSkills',
     error: SkillsNotAllowedError,
     blocked: 'Skills blocked by permission group',
   },
 } as const satisfies Record<
   ToolKind,
-  { capability: StaticPermissionGroupCapability; error: new () => Error; blocked: string }
+  {
+    capability: StaticPermissionGroupCapability
+    configKey: BooleanPermissionGroupConfigKey
+    error: new () => UserFailure
+    blocked: string
+  }
 >
 
 /**
@@ -673,7 +772,7 @@ async function loadOrganizationPermissionAccess(
  * This decides what a *run* may do, which is not what the authorization funnel
  * decides: the funnel refuses an operation up front, while a run reaches here
  * once per block, model and tool it actually touches. A run with no acting person is held to the
- * workspace's group alone.
+ * workspace's group and grants.
  */
 /** permission-group-enforced: mcp_tools.use — gates tool invocation during a run, not an operation */
 /** permission-group-enforced: custom_tools.use — gates tool invocation during a run, not an operation */
@@ -719,6 +818,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
       config.deniedModelVendors.includes(modelVendor)
         ? {
             restriction: `model_vendor:${modelVendor}`,
+            item: { kind: 'provider', id: modelVendor },
             error: new ModelVendorNotAllowedError(modelVendor),
             message: 'Model vendor blocked by permission group',
             details: { modelVendor },
@@ -736,6 +836,7 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
         ? null
         : {
             restriction: `tool:${toolId}`,
+            item: { kind: 'tool', id: toolId },
             error: new ToolNotAllowedError(toolId),
             message: 'Tool blocked by permission group',
             details: { toolId },
@@ -743,13 +844,22 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     )
 
   if (toolKind) {
-    const { capability, error: KindNotAllowedError, blocked } = TOOL_KIND_GATES[toolKind]
+    const { capability, configKey, error: KindNotAllowedError, blocked } = TOOL_KIND_GATES[toolKind]
     gates.push((config) =>
       capabilityDeniedBy(capability, config)
-        ? { restriction: capability, error: new KindNotAllowedError(), message: blocked }
+        ? {
+            restriction: capability,
+            item: { kind: 'feature', configKey },
+            error: new KindNotAllowedError(),
+            message: blocked,
+          }
         : null
     )
   }
 
-  for (const gate of gates) enforceGate(access, gate, { userId, workspaceId })
+  /** A caller with no run says whether a person is acting, so `grants: false` is automated too. */
+  const subject = ctx
+    ? runSubject(req.userId, workspaceId, ctx)
+    : { userId, workspaceId, automated: workspaceId !== undefined && !grants }
+  for (const gate of gates) await enforceGate(access, gate, subject)
 }

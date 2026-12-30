@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
+import { permissionAccessRequest } from '@sim/db/schema'
 import { type AccessRequestActor, actingUserId } from '@/lib/access-requests/application/principal'
-import type { StoredAccessRequest } from '@/lib/access-requests/repository'
+import { pendingEntryCondition, type StoredAccessRequest } from '@/lib/access-requests/repository'
 import {
   type AccessRequestDecision,
   storedAccessRequestDecisionSchema,
@@ -45,7 +46,7 @@ export function decisionFromPreview(
     newLimitCredits: null,
     fingerprint: preview.fingerprint,
     ...(preview.resolutionKind === 'permission'
-      ? { outcome: preview.outcome, grant: preview.grant }
+      ? { outcome: preview.outcome, appliesIn: preview.appliesIn, grant: preview.grant }
       : {}),
     ...applied,
   })
@@ -64,11 +65,56 @@ export async function lockApproverAndRequester(
   actor: AccessRequestActor
 ): Promise<undefined> {
   await acquireOrganizationMutationLock(tx, row.organizationId)
+  return lockApproverAnd(tx, row.organizationId, [row.requesterId], actor)
+}
+
+/**
+ * {@link lockApproverAndRequester} for a request others may share: everyone in its workspace with
+ * an open request for the item, a superset of those the decision covers. They are read under the
+ * organization lock filing takes too, so nobody joins between this and the decision.
+ */
+export async function lockApproverAndRequesters(
+  tx: DbTransaction,
+  row: StoredAccessRequest,
+  _target: StoredAccessRequestTarget,
+  actor: AccessRequestActor
+): Promise<undefined> {
+  await acquireOrganizationMutationLock(tx, row.organizationId)
+  const joined = row.workspaceId
+    ? await tx
+        .select({ requesterId: permissionAccessRequest.requesterId })
+        .from(permissionAccessRequest)
+        .where(
+          pendingEntryCondition(
+            {
+              organizationId: row.organizationId,
+              workspaceId: row.workspaceId,
+              targetKey: row.targetKey,
+            },
+            true
+          )
+        )
+    : []
+  return lockApproverAnd(
+    tx,
+    row.organizationId,
+    [...new Set([row.requesterId, ...joined.map(({ requesterId }) => requesterId)])],
+    actor
+  )
+}
+
+/** Locks the approver's and `requesterIds`' member rows; the caller holds the organization lock. */
+async function lockApproverAnd(
+  tx: DbTransaction,
+  organizationId: string,
+  requesterIds: readonly string[],
+  actor: AccessRequestActor
+): Promise<undefined> {
   const approverId = actingUserId(actor)
   await lockOrganizationMemberRows(
     tx,
-    row.organizationId,
-    approverId ? [approverId, row.requesterId] : [row.requesterId]
+    organizationId,
+    approverId ? [approverId, ...requesterIds] : requesterIds
   )
   return undefined
 }

@@ -43,7 +43,7 @@ const v2AccessGrantSchema = accessGrantSchema.meta({
   id: 'V2AccessGrant',
   title: 'Access grant',
   description:
-    'Items given to named people and a directory group on top of the permission group that governs them, everywhere or in chosen workspaces, until an optional end date.',
+    'Items given on top of the governing permission group until an optional end date: to named people and a directory group, everywhere or in chosen workspaces, or to everyone working in chosen workspaces and every run there.',
 })
 
 const v2AccessGrantDetailSchema = accessGrantDetailSchema.meta({

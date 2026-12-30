@@ -42,7 +42,7 @@ export const GET = withRouteHandler(
         workspaceId: access.workflow.workspaceId,
         /**
          * A session or personal key reads as its person, whose grants count; a workspace key is
-         * held to the workspace's group alone; an internal executor call reads whole.
+         * held to the workspace's group and grants; an internal executor call reads whole.
          */
         viewer: viewerUserId
           ? { userId: viewerUserId, grants: true }

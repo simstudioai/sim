@@ -16657,7 +16657,16 @@
                           "state": "requestable",
                           "reason": null,
                           "pendingRequestId": null,
-                          "pendingRequestByAnother": false
+                          "pendingRequestByAnother": false,
+                          "choices": [
+                            {
+                              "requestedFor": "requester",
+                              "state": "requestable",
+                              "reason": null,
+                              "pendingRequestId": null,
+                              "openEntry": null
+                            }
+                          ]
                         }
                       ],
                       "nextCursor": null
@@ -16827,6 +16836,18 @@
                             "name": "Alex Example",
                             "email": "alex@example.com"
                           },
+                          "requesters": [
+                            {
+                              "requestId": "request-123",
+                              "id": "user-123",
+                              "name": "Alex Example",
+                              "email": "alex@example.com",
+                              "reason": "Maintain team data",
+                              "createdAt": "2026-06-01T09:00:00.000Z"
+                            }
+                          ],
+                          "requestedFor": "requester",
+                          "grantedFor": null,
                           "filedBy": null,
                           "decidedBy": null,
                           "context": null
@@ -16868,7 +16889,7 @@
       "post": {
         "operationId": "createWorkspaceAccessRequest",
         "summary": "Create workspace access request",
-        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. A workspace has one pending credit budget request at a time: filing another returns the one already pending, whichever Admin filed it, and the requester (including one named in `requesterUserId`) must be an Admin of the workspace. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. `requestedFor` says whom access is for: a trigger or the public API can only be requested for the workspace, by someone who can edit it, and people requesting the same item for a workspace share one entry, decided once. A workspace has one pending credit budget request at a time: filing another returns the one already pending, whichever Admin filed it, and the requester (including one named in `requesterUserId`) must be an Admin of the workspace. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -16976,6 +16997,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": null,
                         "context": null
@@ -17028,6 +17061,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": null,
                         "context": null
@@ -17156,6 +17201,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": {
                           "kind": "user",
@@ -17363,7 +17420,16 @@
                           "state": "requestable",
                           "reason": null,
                           "pendingRequestId": null,
-                          "pendingRequestByAnother": false
+                          "pendingRequestByAnother": false,
+                          "choices": [
+                            {
+                              "requestedFor": "requester",
+                              "state": "requestable",
+                              "reason": null,
+                              "pendingRequestId": null,
+                              "openEntry": null
+                            }
+                          ]
                         }
                       ],
                       "nextCursor": null
@@ -17532,6 +17598,18 @@
                             "name": "Alex Example",
                             "email": "alex@example.com"
                           },
+                          "requesters": [
+                            {
+                              "requestId": "request-123",
+                              "id": "user-123",
+                              "name": "Alex Example",
+                              "email": "alex@example.com",
+                              "reason": "Maintain team data",
+                              "createdAt": "2026-06-01T09:00:00.000Z"
+                            }
+                          ],
+                          "requestedFor": "requester",
+                          "grantedFor": null,
                           "filedBy": null,
                           "decidedBy": null,
                           "context": null
@@ -17575,7 +17653,7 @@
       "post": {
         "operationId": "createOrganizationAccessRequest",
         "summary": "Create organization access request",
-        "description": "Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. `requestedFor` can only be `requester` here; to request an item for a workspace, or for every workspace, use Create workspace access request. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -17682,6 +17760,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": null,
                         "context": null
@@ -17734,6 +17824,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": null,
                         "context": null
@@ -17919,6 +18021,18 @@
                             "name": "Alex Example",
                             "email": "alex@example.com"
                           },
+                          "requesters": [
+                            {
+                              "requestId": "request-123",
+                              "id": "user-123",
+                              "name": "Alex Example",
+                              "email": "alex@example.com",
+                              "reason": "Maintain team data",
+                              "createdAt": "2026-06-01T09:00:00.000Z"
+                            }
+                          ],
+                          "requestedFor": "requester",
+                          "grantedFor": null,
                           "filedBy": null,
                           "decidedBy": null,
                           "context": null
@@ -18042,6 +18156,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": {
                           "kind": "user",
@@ -18087,7 +18213,7 @@
       "get": {
         "operationId": "previewOrganizationAccessRequest",
         "summary": "Preview organization access request",
-        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of two ways, chosen with `outcome`: `grant` gives only the requester the item and each prerequisite it needs, listed in `grantItems`, through their personal access grant and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. A permission request is applied one of the ways listed in `outcomes`, chosen with `outcome`: `grant` gives only the people who asked the item and each prerequisite it needs, listed in `grantItems`, through their personal access grants and changes no group; `workspace_grant` gives them to everyone in the request's workspace and its automated runs, and changes no group; `policy` changes the entire governing group, not only the requester. The fingerprint covers the choice. People who asked for the same workspace and item, listed in `request.requesters`, are decided together. `outcome` defaults to `policy`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; `workspaceBudget` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.preview",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -18127,11 +18253,22 @@
             "name": "outcome",
             "in": "query",
             "required": false,
-            "description": "Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.",
+            "description": "Only for a permission request: preview giving the people who asked a grant (`grant`), giving the workspace one (`workspace_grant`), or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `appliesIn`. Defaults to `policy`.",
             "schema": {
-              "description": "Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`.",
+              "description": "Only for a permission request: preview giving the people who asked a grant (`grant`), giving the workspace one (`workspace_grant`), or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome` and `appliesIn`. Defaults to `policy`.",
               "type": "string",
-              "enum": ["grant", "policy"]
+              "enum": ["grant", "workspace_grant", "policy"]
+            }
+          },
+          {
+            "name": "appliesIn",
+            "in": "query",
+            "required": false,
+            "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for.",
+            "schema": {
+              "type": "string",
+              "enum": ["workspace", "everywhere"],
+              "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for."
             }
           }
         ],
@@ -18180,6 +18317,18 @@
                             "name": "Alex Example",
                             "email": "alex@example.com"
                           },
+                          "requesters": [
+                            {
+                              "requestId": "request-123",
+                              "id": "user-123",
+                              "name": "Alex Example",
+                              "email": "alex@example.com",
+                              "reason": "Maintain team data",
+                              "createdAt": "2026-06-01T09:00:00.000Z"
+                            }
+                          ],
+                          "requestedFor": "requester",
+                          "grantedFor": null,
                           "filedBy": null,
                           "decidedBy": null,
                           "context": null
@@ -18208,6 +18357,8 @@
                         "currentLimitCredits": null,
                         "newLimitCredits": null,
                         "outcome": "policy",
+                        "outcomes": ["grant", "workspace_grant", "policy"],
+                        "appliesIn": null,
                         "grant": null,
                         "grantPlaces": null,
                         "grantItems": null,
@@ -18250,7 +18401,7 @@
       "post": {
         "operationId": "resolveOrganizationAccessRequest",
         "summary": "Resolve organization access request",
-        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher `newLimitCredits`, and workspace credit budget requests a higher `newWorkspaceLimitCredits`; a field another kind of request takes is refused. Membership requests take an optional `permission` no higher than the one requested. Permission requests take the `outcome` the preview was taken with, and for a grant an optional `endsAt`; `outcome` defaults to `policy`. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher `newLimitCredits`, and workspace credit budget requests a higher `newWorkspaceLimitCredits`; a field another kind of request takes is refused. Membership requests take an optional `permission` no higher than the one requested. Permission requests take the `outcome` and `appliesIn` the preview was taken with, and for a grant an optional `endsAt`; any approval takes an optional `note` to the requesters; `outcome` defaults to `policy`. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.resolve",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -18350,6 +18501,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": {
                           "kind": "organization_api_key",
@@ -18383,6 +18546,18 @@
                           "name": "Alex Example",
                           "email": "alex@example.com"
                         },
+                        "requesters": [
+                          {
+                            "requestId": "request-123",
+                            "id": "user-123",
+                            "name": "Alex Example",
+                            "email": "alex@example.com",
+                            "reason": "Maintain team data",
+                            "createdAt": "2026-06-01T09:00:00.000Z"
+                          }
+                        ],
+                        "requestedFor": "requester",
+                        "grantedFor": null,
                         "filedBy": null,
                         "decidedBy": {
                           "kind": "user",
@@ -18699,6 +18874,7 @@
                           "organizationId": "org-123",
                           "name": "API key creators",
                           "reason": "Build integrations against the Sim API",
+                          "audience": "people",
                           "endsAt": null,
                           "createdBy": "admin-123",
                           "createdAt": "2026-06-01T09:00:00.000Z",
@@ -18755,7 +18931,7 @@
       "post": {
         "operationId": "createAccessGrant",
         "summary": "Create access grant",
-        "description": "Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set `appliesEverywhere` to true, or name its `workspaceIds`. Prerequisites of each item are added as items of their own. Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set `appliesEverywhere` to true, or name its `workspaceIds`. Set `audience` to `workspaces` to give the items to the `workspaceIds` themselves instead of to people. Organization-wide items such as Search API need `appliesEverywhere`, so a grant for workspaces cannot hold them. Prerequisites of each item are added as items of their own. Each item lifts a setting the governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant for people applies only to current organization members acting for themselves, until it or their own end date passes; automated runs such as schedules, webhooks and public API calls never use it. A grant for workspaces applies to everyone working in them and to every run there, until it ends. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_grants.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Grants"],
@@ -18782,7 +18958,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "Name, reason, items, places, people, and end dates.",
+          "description": "Name, reason, whom it is for, items, places, people, and end dates.",
           "content": {
             "application/json": {
               "schema": {
@@ -18801,6 +18977,16 @@
                         "userId": "user-123"
                       }
                     ]
+                  }
+                },
+                "example2": {
+                  "summary": "Request example 2",
+                  "value": {
+                    "name": "Reporting schedules",
+                    "reason": "Nightly reports run on a schedule",
+                    "audience": "workspaces",
+                    "items": ["integration:schedule"],
+                    "workspaceIds": ["workspace-123"]
                   }
                 }
               }
@@ -18835,6 +19021,7 @@
                         "organizationId": "org-123",
                         "name": "API key creators",
                         "reason": "Build integrations against the Sim API",
+                        "audience": "people",
                         "endsAt": null,
                         "createdBy": "admin-123",
                         "createdAt": "2026-06-01T09:00:00.000Z",
@@ -18865,7 +19052,8 @@
                             "addedBy": "admin-123",
                             "createdAt": "2026-06-01T09:00:00.000Z"
                           }
-                        ]
+                        ],
+                        "requestedBy": []
                       }
                     }
                   }
@@ -18975,6 +19163,7 @@
                         "organizationId": "org-123",
                         "name": "API key creators",
                         "reason": "Build integrations against the Sim API",
+                        "audience": "people",
                         "endsAt": null,
                         "createdBy": "admin-123",
                         "createdAt": "2026-06-01T09:00:00.000Z",
@@ -19005,7 +19194,8 @@
                             "addedBy": "admin-123",
                             "createdAt": "2026-06-01T09:00:00.000Z"
                           }
-                        ]
+                        ],
+                        "requestedBy": []
                       }
                     }
                   }
@@ -19039,7 +19229,7 @@
       "patch": {
         "operationId": "updateAccessGrant",
         "summary": "Update access grant",
-        "description": "Update an access grant. Omitted fields remain unchanged; supplied `items` and `workspaceIds` replace their lists, `appliesEverywhere: true` replaces the workspaces, and changes apply at each member's next request. Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Update an access grant. Omitted fields remain unchanged; supplied `items` and `workspaceIds` replace their lists, `appliesEverywhere: true` replaces the workspaces, and changes apply at the next request or run. Whom the grant is for cannot change. Each item lifts a setting the governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant for people applies only to current organization members acting for themselves, until it or their own end date passes; automated runs such as schedules, webhooks and public API calls never use it. A grant for workspaces applies to everyone working in them and to every run there, until it ends. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_grants.update",
         "x-oauth-scope": "api:write",
         "tags": ["Access Grants"],
@@ -19123,6 +19313,7 @@
                         "organizationId": "org-123",
                         "name": "API key creators",
                         "reason": "Build integrations against the Sim API",
+                        "audience": "people",
                         "endsAt": null,
                         "createdBy": "admin-123",
                         "createdAt": "2026-06-01T09:00:00.000Z",
@@ -19153,7 +19344,8 @@
                             "addedBy": "admin-123",
                             "createdAt": "2026-06-01T09:00:00.000Z"
                           }
-                        ]
+                        ],
+                        "requestedBy": []
                       }
                     }
                   }
@@ -19196,7 +19388,7 @@
       "delete": {
         "operationId": "deleteAccessGrant",
         "summary": "Delete access grant",
-        "description": "Permanently delete an access grant. Its people lose what it gave at their next request; personal API keys created under it keep existing and are checked against the permission group where they are used. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Permanently delete an access grant. What it gave stops at the next request or run; personal API keys created under it keep existing and are checked against the permission group where they are used. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_grants.delete",
         "x-oauth-scope": "api:write",
         "tags": ["Access Grants"],
@@ -19294,7 +19486,7 @@
       "post": {
         "operationId": "addAccessGrantMembers",
         "summary": "Add access grant members",
-        "description": "Name organization members on an access grant, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Name organization members on an access grant for people, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_grants.members.add",
         "x-oauth-scope": "api:write",
         "tags": ["Access Grants"],
@@ -19384,6 +19576,7 @@
                           "organizationId": "org-123",
                           "name": "API key creators",
                           "reason": "Build integrations against the Sim API",
+                          "audience": "people",
                           "endsAt": null,
                           "createdBy": "admin-123",
                           "createdAt": "2026-06-01T09:00:00.000Z",
@@ -19414,7 +19607,8 @@
                               "addedBy": "admin-123",
                               "createdAt": "2026-06-01T09:00:00.000Z"
                             }
-                          ]
+                          ],
+                          "requestedBy": []
                         },
                         "addedUserIds": ["user-123"]
                       }
@@ -19557,6 +19751,7 @@
                         "organizationId": "org-123",
                         "name": "API key creators",
                         "reason": "Build integrations against the Sim API",
+                        "audience": "people",
                         "endsAt": null,
                         "createdBy": "admin-123",
                         "createdAt": "2026-06-01T09:00:00.000Z",
@@ -19587,7 +19782,8 @@
                             "addedBy": "admin-123",
                             "createdAt": "2026-06-01T09:00:00.000Z"
                           }
-                        ]
+                        ],
+                        "requestedBy": []
                       }
                     }
                   }
@@ -19704,6 +19900,7 @@
                         "organizationId": "org-123",
                         "name": "API key creators",
                         "reason": "Build integrations against the Sim API",
+                        "audience": "people",
                         "endsAt": null,
                         "createdBy": "admin-123",
                         "createdAt": "2026-06-01T09:00:00.000Z",
@@ -19734,7 +19931,8 @@
                             "addedBy": "admin-123",
                             "createdAt": "2026-06-01T09:00:00.000Z"
                           }
-                        ]
+                        ],
+                        "requestedBy": []
                       }
                     }
                   }
@@ -19770,7 +19968,7 @@
       "get": {
         "operationId": "listAccessItemHolders",
         "summary": "List access item holders",
-        "description": "Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people. Omit `workspaceId` for access outside any workspace. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people, or its workspaces for a grant for workspaces. Omit `workspaceId` for access outside any workspace. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_grants.item_holders",
         "x-oauth-scope": "api:read",
         "tags": ["Access Grants"],
@@ -19870,6 +20068,7 @@
                             "grantName": "API key creators",
                             "reason": "Build integrations against the Sim API",
                             "endsAt": null,
+                            "audience": "people",
                             "appliesEverywhere": true,
                             "workspaceIds": [],
                             "includedForKey": null,
@@ -20028,6 +20227,7 @@
                             "reason": "Build integrations against the Sim API",
                             "endsAt": null,
                             "personal": false,
+                            "audience": "people",
                             "items": [
                               {
                                 "key": "api:search",
@@ -37747,6 +37947,78 @@
           "pendingRequestByAnother": {
             "type": "boolean",
             "description": "Whether the pending request is another member’s. A workspace has one credit budget request at a time, shared by its admins; only its requester sees it among their requests."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestedFor": {
+                  "type": "string",
+                  "enum": ["requester", "requester_everywhere", "workspace"],
+                  "description": "Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["allowed", "requestable", "unavailable"],
+                  "description": "Whether they already have it, can request it, or cannot."
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why it is unavailable or restricted; null when no explanation is needed."
+                },
+                "pendingRequestId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Access request identifier."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The person’s own pending request for this choice; null when none exists."
+                },
+                "openEntry": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "requestedBy": {
+                          "type": "string",
+                          "description": "Who asked first."
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                          "description": "When they asked."
+                        }
+                      },
+                      "required": ["requestedBy", "createdAt"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Someone else’s open request for the workspace, which requesting joins; null when none exists or the person cannot request it."
+                }
+              },
+              "required": ["requestedFor", "state", "reason", "pendingRequestId", "openEntry"],
+              "additionalProperties": false
+            },
+            "description": "Whom the item can be requested for here, the default first. Empty for limits."
           }
         },
         "required": [
@@ -37755,7 +38027,8 @@
           "state",
           "reason",
           "pendingRequestId",
-          "pendingRequestByAnother"
+          "pendingRequestByAnother",
+          "choices"
         ],
         "additionalProperties": false
       },
@@ -37797,7 +38070,16 @@
                 "state": "requestable",
                 "reason": null,
                 "pendingRequestId": null,
-                "pendingRequestByAnother": false
+                "pendingRequestByAnother": false,
+                "choices": [
+                  {
+                    "requestedFor": "requester",
+                    "state": "requestable",
+                    "reason": null,
+                    "pendingRequestId": null,
+                    "openEntry": null
+                  }
+                ]
               }
             ],
             "nextCursor": null
@@ -38099,7 +38381,7 @@
                 "type": "null"
               }
             ],
-            "description": "Explanation for a declined or closed request; null when none was recorded."
+            "description": "Explanation for a declined or closed request, or the approver’s note on a fulfilled one; null when none was recorded."
           },
           "createdAt": {
             "type": "string",
@@ -38160,6 +38442,73 @@
             "required": ["id", "name", "email"],
             "additionalProperties": false,
             "description": "User the request is for."
+          },
+          "requestedFor": {
+            "type": "string",
+            "enum": ["requester", "requester_everywhere", "workspace"],
+            "description": "Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs."
+          },
+          "grantedFor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["requester", "requester_everywhere", "workspace", "group"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
+          },
+          "requesters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "Their own request."
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "description": "User identifier."
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Display name."
+                },
+                "email": {
+                  "type": "string",
+                  "maxLength": 320,
+                  "description": "Email address."
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "description": "Reason they gave."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                  "description": "When they asked."
+                }
+              },
+              "required": ["requestId", "id", "name", "email", "reason", "createdAt"],
+              "additionalProperties": false
+            },
+            "description": "Everyone who asked for the same workspace and item, decided together, oldest first. Only the requester, except when an approver reads a `workspace` request."
           },
           "filedBy": {
             "anyOf": [
@@ -38278,6 +38627,9 @@
           "decidedAt",
           "groupName",
           "requester",
+          "requestedFor",
+          "grantedFor",
+          "requesters",
           "filedBy",
           "decidedBy",
           "context"
@@ -38333,6 +38685,18 @@
                   "name": "Alex Example",
                   "email": "alex@example.com"
                 },
+                "requesters": [
+                  {
+                    "requestId": "request-123",
+                    "id": "user-123",
+                    "name": "Alex Example",
+                    "email": "alex@example.com",
+                    "reason": "Maintain team data",
+                    "createdAt": "2026-06-01T09:00:00.000Z"
+                  }
+                ],
+                "requestedFor": "requester",
+                "grantedFor": null,
                 "filedBy": null,
                 "decidedBy": null,
                 "context": null
@@ -38376,6 +38740,18 @@
                 "name": "Alex Example",
                 "email": "alex@example.com"
               },
+              "requesters": [
+                {
+                  "requestId": "request-123",
+                  "id": "user-123",
+                  "name": "Alex Example",
+                  "email": "alex@example.com",
+                  "reason": "Maintain team data",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "requestedFor": "requester",
+              "grantedFor": null,
               "filedBy": null,
               "decidedBy": null,
               "context": null
@@ -38611,6 +38987,11 @@
             "type": "string",
             "maxLength": 1000
           },
+          "requestedFor": {
+            "description": "Whom to request access for, one of the item’s `choices` from discovery. Defaults to `workspace` for an item only automated runs use, such as a trigger, and to `requester` otherwise. People asking for the same workspace and item share one entry, decided once.",
+            "type": "string",
+            "enum": ["requester", "requester_everywhere", "workspace"]
+          },
           "requesterUserId": {
             "description": "User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
             "type": "string",
@@ -38711,6 +39092,18 @@
                 "name": "Alex Example",
                 "email": "alex@example.com"
               },
+              "requesters": [
+                {
+                  "requestId": "request-123",
+                  "id": "user-123",
+                  "name": "Alex Example",
+                  "email": "alex@example.com",
+                  "reason": "Maintain team data",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "requestedFor": "requester",
+              "grantedFor": null,
               "filedBy": null,
               "decidedBy": {
                 "kind": "user",
@@ -38760,7 +39153,16 @@
                 "state": "requestable",
                 "reason": null,
                 "pendingRequestId": null,
-                "pendingRequestByAnother": false
+                "pendingRequestByAnother": false,
+                "choices": [
+                  {
+                    "requestedFor": "requester",
+                    "state": "requestable",
+                    "reason": null,
+                    "pendingRequestId": null,
+                    "openEntry": null
+                  }
+                ]
               }
             ],
             "nextCursor": null
@@ -38816,6 +39218,18 @@
                   "name": "Alex Example",
                   "email": "alex@example.com"
                 },
+                "requesters": [
+                  {
+                    "requestId": "request-123",
+                    "id": "user-123",
+                    "name": "Alex Example",
+                    "email": "alex@example.com",
+                    "reason": "Maintain team data",
+                    "createdAt": "2026-06-01T09:00:00.000Z"
+                  }
+                ],
+                "requestedFor": "requester",
+                "grantedFor": null,
                 "filedBy": null,
                 "decidedBy": null,
                 "context": null
@@ -38859,6 +39273,18 @@
                 "name": "Alex Example",
                 "email": "alex@example.com"
               },
+              "requesters": [
+                {
+                  "requestId": "request-123",
+                  "id": "user-123",
+                  "name": "Alex Example",
+                  "email": "alex@example.com",
+                  "reason": "Maintain team data",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "requestedFor": "requester",
+              "grantedFor": null,
               "filedBy": null,
               "decidedBy": null,
               "context": null
@@ -39094,6 +39520,11 @@
             "type": "string",
             "maxLength": 1000
           },
+          "requestedFor": {
+            "description": "Whom to request access for, one of the item’s `choices` from discovery. Defaults to `workspace` for an item only automated runs use, such as a trigger, and to `requester` otherwise. People asking for the same workspace and item share one entry, decided once.",
+            "type": "string",
+            "enum": ["requester", "requester_everywhere", "workspace"]
+          },
           "requesterUserId": {
             "description": "User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
             "type": "string",
@@ -39194,6 +39625,18 @@
                 "name": "Alex Example",
                 "email": "alex@example.com"
               },
+              "requesters": [
+                {
+                  "requestId": "request-123",
+                  "id": "user-123",
+                  "name": "Alex Example",
+                  "email": "alex@example.com",
+                  "reason": "Maintain team data",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "requestedFor": "requester",
+              "grantedFor": null,
               "filedBy": null,
               "decidedBy": {
                 "kind": "user",
@@ -39254,6 +39697,18 @@
                   "name": "Alex Example",
                   "email": "alex@example.com"
                 },
+                "requesters": [
+                  {
+                    "requestId": "request-123",
+                    "id": "user-123",
+                    "name": "Alex Example",
+                    "email": "alex@example.com",
+                    "reason": "Maintain team data",
+                    "createdAt": "2026-06-01T09:00:00.000Z"
+                  }
+                ],
+                "requestedFor": "requester",
+                "grantedFor": null,
                 "filedBy": null,
                 "decidedBy": null,
                 "context": null
@@ -39573,7 +40028,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Explanation for a declined or closed request; null when none was recorded."
+                "description": "Explanation for a declined or closed request, or the approver’s note on a fulfilled one; null when none was recorded."
               },
               "createdAt": {
                 "type": "string",
@@ -39634,6 +40089,73 @@
                 "required": ["id", "name", "email"],
                 "additionalProperties": false,
                 "description": "User the request is for."
+              },
+              "requestedFor": {
+                "type": "string",
+                "enum": ["requester", "requester_everywhere", "workspace"],
+                "description": "Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs."
+              },
+              "grantedFor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["requester", "requester_everywhere", "workspace", "group"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
+              },
+              "requesters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Their own request."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "User identifier."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Display name."
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 320,
+                      "description": "Email address."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "Reason they gave."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                      "description": "When they asked."
+                    }
+                  },
+                  "required": ["requestId", "id", "name", "email", "reason", "createdAt"],
+                  "additionalProperties": false
+                },
+                "description": "Everyone who asked for the same workspace and item, decided together, oldest first. Only the requester, except when an approver reads a `workspace` request."
               },
               "filedBy": {
                 "anyOf": [
@@ -39752,6 +40274,9 @@
               "decidedAt",
               "groupName",
               "requester",
+              "requestedFor",
+              "grantedFor",
+              "requesters",
               "filedBy",
               "decidedBy",
               "context"
@@ -39932,7 +40457,7 @@
           "resolutionKind": {
             "type": "string",
             "const": "permission",
-            "description": "Approval gives the requester the item through an access grant, or changes the governing permission group, as `outcome` says."
+            "description": "Approval gives the requester or the workspace the item through an access grant, or changes the governing permission group, as `outcome` says."
           },
           "group": {
             "anyOf": [
@@ -39965,12 +40490,32 @@
           },
           "outcome": {
             "type": "string",
-            "enum": ["grant", "policy"],
-            "description": "The outcome this preview and its fingerprint are for: `grant` (impact is the requester alone) or `policy` (impact is everyone the group governs)."
+            "enum": ["grant", "workspace_grant", "policy"],
+            "description": "The outcome this preview and its fingerprint are for: `grant` (impact is the people who asked), `workspace_grant` (impact is everyone in the workspace) or `policy` (impact is everyone the group governs)."
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["grant", "workspace_grant", "policy"]
+            },
+            "description": "The outcomes this request can be approved with; empty once it is fulfilled."
+          },
+          "appliesIn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["workspace", "everywhere"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a `grant` outcome applies; null for other outcomes."
           },
           "grant": {
             "default": null,
-            "description": "The access grant a `grant` outcome used: the requester’s personal grant, or a shared grant they were added to. Null otherwise, and in a preview.",
+            "description": "The access grant a `grant` or `workspace_grant` outcome used: the requester’s personal grant, a shared grant they were added to, or the workspace’s grant. Null otherwise, in a preview, and when the access was already there.",
             "anyOf": [
               {
                 "type": "object",
@@ -39986,7 +40531,7 @@
                     "description": "Access grant name."
                   },
                   "change": {
-                    "description": "What approval did: created the requester’s personal grant, or added the item to it. Absent in a preview, and when approval added the requester to a shared grant.",
+                    "description": "What approval did: created the grant, or added the item to one an earlier approval created. Absent in a preview, and when approval added the requester to a shared grant.",
                     "type": "string",
                     "enum": ["created", "items_added"]
                   },
@@ -40030,7 +40575,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request."
+            "description": "Where a `grant` or `workspace_grant` outcome gives the item; null for `policy` and for a fulfilled request."
           },
           "grantItems": {
             "anyOf": [
@@ -40067,11 +40612,11 @@
                 "type": "null"
               }
             ],
-            "description": "What a `grant` outcome gives the requester: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for the requester. Null for `policy` and for a fulfilled request."
+            "description": "What a `grant` or `workspace_grant` outcome gives: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for whoever it gives access to. Null for `policy` and for a fulfilled request."
           },
           "alreadyAvailable": {
             "type": "boolean",
-            "description": "For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise."
+            "description": "For a `grant` or `workspace_grant` outcome: true when whoever it gives access to can already use the item and its prerequisites there, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise."
           }
         },
         "required": [
@@ -40086,6 +40631,8 @@
           "group",
           "currentLimitCredits",
           "outcome",
+          "outcomes",
+          "appliesIn",
           "grant",
           "grantPlaces",
           "grantItems",
@@ -40403,7 +40950,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Explanation for a declined or closed request; null when none was recorded."
+                "description": "Explanation for a declined or closed request, or the approver’s note on a fulfilled one; null when none was recorded."
               },
               "createdAt": {
                 "type": "string",
@@ -40464,6 +41011,73 @@
                 "required": ["id", "name", "email"],
                 "additionalProperties": false,
                 "description": "User the request is for."
+              },
+              "requestedFor": {
+                "type": "string",
+                "enum": ["requester", "requester_everywhere", "workspace"],
+                "description": "Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs."
+              },
+              "grantedFor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["requester", "requester_everywhere", "workspace", "group"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
+              },
+              "requesters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Their own request."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "User identifier."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Display name."
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 320,
+                      "description": "Email address."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "Reason they gave."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                      "description": "When they asked."
+                    }
+                  },
+                  "required": ["requestId", "id", "name", "email", "reason", "createdAt"],
+                  "additionalProperties": false
+                },
+                "description": "Everyone who asked for the same workspace and item, decided together, oldest first. Only the requester, except when an approver reads a `workspace` request."
               },
               "filedBy": {
                 "anyOf": [
@@ -40582,6 +41196,9 @@
               "decidedAt",
               "groupName",
               "requester",
+              "requestedFor",
+              "grantedFor",
+              "requesters",
               "filedBy",
               "decidedBy",
               "context"
@@ -41106,7 +41723,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Explanation for a declined or closed request; null when none was recorded."
+                "description": "Explanation for a declined or closed request, or the approver’s note on a fulfilled one; null when none was recorded."
               },
               "createdAt": {
                 "type": "string",
@@ -41167,6 +41784,73 @@
                 "required": ["id", "name", "email"],
                 "additionalProperties": false,
                 "description": "User the request is for."
+              },
+              "requestedFor": {
+                "type": "string",
+                "enum": ["requester", "requester_everywhere", "workspace"],
+                "description": "Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs."
+              },
+              "grantedFor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["requester", "requester_everywhere", "workspace", "group"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
+              },
+              "requesters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Their own request."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "User identifier."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Display name."
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 320,
+                      "description": "Email address."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "Reason they gave."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                      "description": "When they asked."
+                    }
+                  },
+                  "required": ["requestId", "id", "name", "email", "reason", "createdAt"],
+                  "additionalProperties": false
+                },
+                "description": "Everyone who asked for the same workspace and item, decided together, oldest first. Only the requester, except when an approver reads a `workspace` request."
               },
               "filedBy": {
                 "anyOf": [
@@ -41285,6 +41969,9 @@
               "decidedAt",
               "groupName",
               "requester",
+              "requestedFor",
+              "grantedFor",
+              "requesters",
               "filedBy",
               "decidedBy",
               "context"
@@ -41861,7 +42548,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Explanation for a declined or closed request; null when none was recorded."
+                "description": "Explanation for a declined or closed request, or the approver’s note on a fulfilled one; null when none was recorded."
               },
               "createdAt": {
                 "type": "string",
@@ -41922,6 +42609,73 @@
                 "required": ["id", "name", "email"],
                 "additionalProperties": false,
                 "description": "User the request is for."
+              },
+              "requestedFor": {
+                "type": "string",
+                "enum": ["requester", "requester_everywhere", "workspace"],
+                "description": "Whom access is for: `requester` in the place they asked, `requester_everywhere` in every workspace whose permission group marks the item requestable, or `workspace` for everyone in the workspace and its automated runs."
+              },
+              "grantedFor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["requester", "requester_everywhere", "workspace", "group"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Whom approval gave access to, which can differ from `requestedFor`: also `group` for everyone the permission group governs. Null until a permission request is fulfilled, and for a group change approved before this was kept."
+              },
+              "requesters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "Their own request."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "description": "User identifier."
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Display name."
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 320,
+                      "description": "Email address."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "description": "Reason they gave."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                      "description": "When they asked."
+                    }
+                  },
+                  "required": ["requestId", "id", "name", "email", "reason", "createdAt"],
+                  "additionalProperties": false
+                },
+                "description": "Everyone who asked for the same workspace and item, decided together, oldest first. Only the requester, except when an approver reads a `workspace` request."
               },
               "filedBy": {
                 "anyOf": [
@@ -42040,6 +42794,9 @@
               "decidedAt",
               "groupName",
               "requester",
+              "requestedFor",
+              "grantedFor",
+              "requesters",
               "filedBy",
               "decidedBy",
               "context"
@@ -42353,6 +43110,18 @@
                   "name": "Alex Example",
                   "email": "alex@example.com"
                 },
+                "requesters": [
+                  {
+                    "requestId": "request-123",
+                    "id": "user-123",
+                    "name": "Alex Example",
+                    "email": "alex@example.com",
+                    "reason": "Maintain team data",
+                    "createdAt": "2026-06-01T09:00:00.000Z"
+                  }
+                ],
+                "requestedFor": "requester",
+                "grantedFor": null,
                 "filedBy": null,
                 "decidedBy": null,
                 "context": null
@@ -42381,6 +43150,8 @@
               "currentLimitCredits": null,
               "newLimitCredits": null,
               "outcome": "policy",
+              "outcomes": ["grant", "workspace_grant", "policy"],
+              "appliesIn": null,
               "grant": null,
               "grantPlaces": null,
               "grantItems": null,
@@ -42423,6 +43194,18 @@
                 "name": "Alex Example",
                 "email": "alex@example.com"
               },
+              "requesters": [
+                {
+                  "requestId": "request-123",
+                  "id": "user-123",
+                  "name": "Alex Example",
+                  "email": "alex@example.com",
+                  "reason": "Maintain team data",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "requestedFor": "requester",
+              "grantedFor": null,
               "filedBy": null,
               "decidedBy": {
                 "kind": "organization_api_key",
@@ -42453,6 +43236,18 @@
                 "name": "Alex Example",
                 "email": "alex@example.com"
               },
+              "requesters": [
+                {
+                  "requestId": "request-123",
+                  "id": "user-123",
+                  "name": "Alex Example",
+                  "email": "alex@example.com",
+                  "reason": "Maintain team data",
+                  "createdAt": "2026-06-01T09:00:00.000Z"
+                }
+              ],
+              "requestedFor": "requester",
+              "grantedFor": null,
               "filedBy": null,
               "decidedBy": {
                 "kind": "user",
@@ -42498,15 +43293,26 @@
                 "maximum": 9007199254740991
               },
               "outcome": {
-                "description": "Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.",
+                "description": "Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the people who asked the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `workspace_grant` gives them to everyone in the workspace and its automated runs, and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`.",
                 "type": "string",
-                "enum": ["grant", "policy"]
+                "enum": ["grant", "workspace_grant", "policy"]
+              },
+              "appliesIn": {
+                "type": "string",
+                "enum": ["workspace", "everywhere"],
+                "description": "For a `grant` outcome: `workspace` applies the grant only in the request’s workspace, `everywhere` in every workspace whose permission group marks the item requestable, and outside workspaces. Defaults to what was asked for."
               },
               "endsAt": {
-                "description": "For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.",
+                "description": "For a `grant` or `workspace_grant` outcome: when access through the grant ends, in the future. Omit for access that does not end.",
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "note": {
+                "description": "A note to everyone who asked, shown in Sim with the approval.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
               }
             },
             "required": ["action", "expectedFingerprint"],
@@ -42627,6 +43433,11 @@
           "reason": {
             "type": "string",
             "description": "Why the grant gives what it gives."
+          },
+          "audience": {
+            "type": "string",
+            "enum": ["people", "workspaces"],
+            "description": "`people` when the grant is for the people and directory group it names, whose own actions alone use it; `workspaces` when it is for everyone working in its workspaces and every run there, automated ones included."
           },
           "endsAt": {
             "anyOf": [
@@ -42760,6 +43571,7 @@
           "organizationId",
           "name",
           "reason",
+          "audience",
           "endsAt",
           "personalUserId",
           "createdBy",
@@ -42773,7 +43585,7 @@
         ],
         "additionalProperties": false,
         "title": "Access grant",
-        "description": "Items given to named people and a directory group on top of the permission group that governs them, everywhere or in chosen workspaces, until an optional end date."
+        "description": "Items given on top of the governing permission group until an optional end date: to named people and a directory group, everywhere or in chosen workspaces, or to everyone working in chosen workspaces and every run there."
       },
       "ListAccessGrantsResponse": {
         "type": "object",
@@ -42809,6 +43621,7 @@
                 "organizationId": "org-123",
                 "name": "API key creators",
                 "reason": "Build integrations against the Sim API",
+                "audience": "people",
                 "endsAt": null,
                 "createdBy": "admin-123",
                 "createdAt": "2026-06-01T09:00:00.000Z",
@@ -42854,6 +43667,11 @@
           "reason": {
             "type": "string",
             "description": "Why the grant gives what it gives."
+          },
+          "audience": {
+            "type": "string",
+            "enum": ["people", "workspaces"],
+            "description": "`people` when the grant is for the people and directory group it names, whose own actions alone use it; `workspaces` when it is for everyone working in its workspaces and every run there, automated ones included."
           },
           "endsAt": {
             "anyOf": [
@@ -43040,6 +43858,40 @@
               "additionalProperties": false
             },
             "description": "People named by hand, by email; at most 500 are listed, `memberCount` counts all."
+          },
+          "requestedBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "description": "User identifier."
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The person’s name."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "The person’s email address."
+                },
+                "left": {
+                  "type": "boolean",
+                  "description": "Whether they are no longer in the organization or the grant’s workspaces."
+                }
+              },
+              "required": ["userId", "name", "email", "left"],
+              "additionalProperties": false
+            },
+            "description": "For a workspace grant that approving requests made: the people who asked, by name, at most 500. Empty for other grants. The grant stays when they leave."
           }
         },
         "required": [
@@ -43047,6 +43899,7 @@
           "organizationId",
           "name",
           "reason",
+          "audience",
           "endsAt",
           "personalUserId",
           "createdBy",
@@ -43057,7 +43910,8 @@
           "workspaceIds",
           "memberCount",
           "directoryGroup",
-          "members"
+          "members",
+          "requestedBy"
         ],
         "additionalProperties": false,
         "title": "Access grant detail",
@@ -43082,6 +43936,7 @@
               "organizationId": "org-123",
               "name": "API key creators",
               "reason": "Build integrations against the Sim API",
+              "audience": "people",
               "endsAt": null,
               "createdBy": "admin-123",
               "createdAt": "2026-06-01T09:00:00.000Z",
@@ -43112,7 +43967,8 @@
                   "addedBy": "admin-123",
                   "createdAt": "2026-06-01T09:00:00.000Z"
                 }
-              ]
+              ],
+              "requestedBy": []
             }
           }
         ]
@@ -43130,7 +43986,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "Why these people have these items, shown wherever the grant decides a setting."
+            "description": "Why the grant gives these items, shown wherever the grant decides a setting."
+          },
+          "audience": {
+            "description": "Whom the grant is for, fixed once created. `people`, the default: the `members` and directory group it names. `workspaces`: everyone working in its `workspaceIds` and every run there, automated ones included; it needs `workspaceIds` and takes no `appliesEverywhere: true`, `members` or `directoryGroupId`.",
+            "type": "string",
+            "enum": ["people", "workspaces"]
           },
           "items": {
             "minItems": 1,
@@ -43142,7 +44003,7 @@
               "maxLength": 1024,
               "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
             },
-            "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
+            "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own."
           },
           "appliesEverywhere": {
             "type": "boolean",
@@ -43213,7 +44074,7 @@
         "required": ["name", "reason", "items"],
         "additionalProperties": false,
         "title": "Create access grant request",
-        "description": "Name, reason, items, places, people, and end dates.",
+        "description": "Name, reason, whom it is for, items, places, people, and end dates.",
         "examples": [
           {
             "name": "API key creators",
@@ -43225,6 +44086,13 @@
                 "userId": "user-123"
               }
             ]
+          },
+          {
+            "name": "Reporting schedules",
+            "reason": "Nightly reports run on a schedule",
+            "audience": "workspaces",
+            "items": ["integration:schedule"],
+            "workspaceIds": ["workspace-123"]
           }
         ]
       },
@@ -43247,6 +44115,7 @@
               "organizationId": "org-123",
               "name": "API key creators",
               "reason": "Build integrations against the Sim API",
+              "audience": "people",
               "endsAt": null,
               "createdBy": "admin-123",
               "createdAt": "2026-06-01T09:00:00.000Z",
@@ -43277,7 +44146,8 @@
                   "addedBy": "admin-123",
                   "createdAt": "2026-06-01T09:00:00.000Z"
                 }
-              ]
+              ],
+              "requestedBy": []
             }
           }
         ]
@@ -43301,6 +44171,7 @@
               "organizationId": "org-123",
               "name": "API key creators",
               "reason": "Build integrations against the Sim API",
+              "audience": "people",
               "endsAt": null,
               "createdBy": "admin-123",
               "createdAt": "2026-06-01T09:00:00.000Z",
@@ -43331,7 +44202,8 @@
                   "addedBy": "admin-123",
                   "createdAt": "2026-06-01T09:00:00.000Z"
                 }
-              ]
+              ],
+              "requestedBy": []
             }
           }
         ]
@@ -43349,7 +44221,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "Why these people have these items, shown wherever the grant decides a setting."
+            "description": "Why the grant gives these items, shown wherever the grant decides a setting."
           },
           "items": {
             "minItems": 1,
@@ -43361,7 +44233,7 @@
               "maxLength": 1024,
               "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
             },
-            "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
+            "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own."
           },
           "appliesEverywhere": {
             "type": "boolean",
@@ -43493,6 +44365,7 @@
                 "organizationId": "org-123",
                 "name": "API key creators",
                 "reason": "Build integrations against the Sim API",
+                "audience": "people",
                 "endsAt": null,
                 "createdBy": "admin-123",
                 "createdAt": "2026-06-01T09:00:00.000Z",
@@ -43523,7 +44396,8 @@
                     "addedBy": "admin-123",
                     "createdAt": "2026-06-01T09:00:00.000Z"
                   }
-                ]
+                ],
+                "requestedBy": []
               },
               "addedUserIds": ["user-123"]
             }
@@ -43600,6 +44474,7 @@
               "organizationId": "org-123",
               "name": "API key creators",
               "reason": "Build integrations against the Sim API",
+              "audience": "people",
               "endsAt": null,
               "createdBy": "admin-123",
               "createdAt": "2026-06-01T09:00:00.000Z",
@@ -43630,7 +44505,8 @@
                   "addedBy": "admin-123",
                   "createdAt": "2026-06-01T09:00:00.000Z"
                 }
-              ]
+              ],
+              "requestedBy": []
             }
           }
         ]
@@ -43681,6 +44557,7 @@
               "organizationId": "org-123",
               "name": "API key creators",
               "reason": "Build integrations against the Sim API",
+              "audience": "people",
               "endsAt": null,
               "createdBy": "admin-123",
               "createdAt": "2026-06-01T09:00:00.000Z",
@@ -43711,7 +44588,8 @@
                   "addedBy": "admin-123",
                   "createdAt": "2026-06-01T09:00:00.000Z"
                 }
-              ]
+              ],
+              "requestedBy": []
             }
           }
         ]
@@ -43780,6 +44658,11 @@
                     }
                   ],
                   "description": "When the access ends; null when it does not."
+                },
+                "audience": {
+                  "type": "string",
+                  "enum": ["people", "workspaces"],
+                  "description": "`people` when the grant is for the people and directory group it names, whose own actions alone use it; `workspaces` when it is for everyone working in its workspaces and every run there, automated ones included."
                 },
                 "appliesEverywhere": {
                   "type": "boolean",
@@ -43887,6 +44770,7 @@
                 "grantName",
                 "reason",
                 "endsAt",
+                "audience",
                 "appliesEverywhere",
                 "workspaceIds",
                 "includedForKey",
@@ -43938,6 +44822,7 @@
                   "grantName": "API key creators",
                   "reason": "Build integrations against the Sim API",
                   "endsAt": null,
+                  "audience": "people",
                   "appliesEverywhere": true,
                   "workspaceIds": [],
                   "includedForKey": null,
@@ -44198,6 +45083,11 @@
                   "type": "boolean",
                   "description": "Whether this is the member’s personal grant, made by approving their requests."
                 },
+                "audience": {
+                  "type": "string",
+                  "enum": ["people", "workspaces"],
+                  "description": "`people` when the grant is for the people and directory group it names, whose own actions alone use it; `workspaces` when it is for everyone working in its workspaces and every run there, automated ones included."
+                },
                 "items": {
                   "type": "array",
                   "items": {
@@ -44226,10 +45116,18 @@
                   "description": "What each of the grant’s items did."
                 }
               },
-              "required": ["grantId", "grantName", "reason", "endsAt", "personal", "items"],
+              "required": [
+                "grantId",
+                "grantName",
+                "reason",
+                "endsAt",
+                "personal",
+                "audience",
+                "items"
+              ],
               "additionalProperties": false
             },
-            "description": "The member’s grants that apply there, with what each item did."
+            "description": "The grants that apply to the member there, their own and the workspace’s, with what each item did."
           }
         },
         "required": ["userId", "member", "workspaceId", "group", "settings", "grants"],
@@ -44286,6 +45184,7 @@
                   "reason": "Build integrations against the Sim API",
                   "endsAt": null,
                   "personal": false,
+                  "audience": "people",
                   "items": [
                     {
                       "key": "api:search",

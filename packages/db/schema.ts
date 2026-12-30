@@ -3309,6 +3309,16 @@ export const permissionAccessRequest = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     workspaceId: text('workspace_id'),
+    /**
+     * Who the access is for: the requester where they asked, the requester in every workspace, or
+     * the workspace they asked from. People asking for a workspace each keep their own row, and
+     * their rows for one item are decided together.
+     */
+    requestedFor: text('requested_for', {
+      enum: ['requester', 'requester_everywhere', 'workspace'],
+    })
+      .default('requester')
+      .notNull(),
     scopeKey: text('scope_key').notNull(),
     targetKey: text('target_key').notNull(),
     target: jsonb('target').notNull(),
@@ -3370,12 +3380,32 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    /** Everyone asking for one workspace and item, together until one decision ends them all. */
+    workspaceEntry: index('permission_access_request_entry_idx')
+      .on(
+        table.organizationId,
+        table.scopeKey,
+        table.targetKey,
+        table.status,
+        table.decidedAt,
+        table.createdAt,
+        table.id
+      )
+      .where(sql`${table.requestedFor} = 'workspace'`),
+    /** Whose approved requests a grant came from. */
+    decidedGrant: index('permission_access_request_grant_idx')
+      .on(table.organizationId, sql`(${table.decision} #>> '{grant,id}')`)
+      .where(sql`${table.status} = 'fulfilled'`),
     pendingExpiry: index('permission_access_request_pending_expiry_idx')
       .on(table.expiresAt)
       .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    requestedForCheck: check(
+      'permission_access_request_requested_for_check',
+      sql`${table.requestedFor} IN ('requester', 'requester_everywhere', 'workspace')`
     ),
     filedByKindCheck: check(
       'permission_access_request_filed_by_kind_check',
@@ -8911,13 +8941,16 @@ export const permissionGroupWorkspace = pgTable(
   })
 )
 
+/** Whom an access grant gives its items to; see `access_grant`. */
+export type AccessGrantAudience = 'people' | 'workspaces'
+
 /**
- * Named access given to people on top of the permission group that governs them (SIM-1719).
+ * Named access given to people, or to workspaces, on top of the permission group that governs
+ * them (SIM-1719).
  *
  * A grant only adds: each of its items lifts a setting the governing group marks as requestable,
- * never one the group withholds from requests. It applies to its hand-added people and to the
- * members of its directory group, only while they belong to the organization, and only until
- * `ends_at`. Named `access_grant` so it never reads as SCIM's projection grants.
+ * never one the group withholds from requests, and only until `ends_at`. Named `access_grant` so
+ * it never reads as SCIM's projection grants.
  */
 export const accessGrant = pgTable(
   'access_grant',
@@ -8928,6 +8961,13 @@ export const accessGrant = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     reason: text('reason').notNull(),
+    /**
+     * `people`: the grant's hand-added people and the members of its directory group have it, only
+     * while they belong to the organization. `workspaces`: everyone working in its
+     * `access_grant_scope` workspaces has it there, and so does every run there, automated ones
+     * included; it names no people and applies nowhere else. Fixed when the grant is created.
+     */
+    audience: text('audience').$type<AccessGrantAudience>().notNull().default('people'),
     /**
      * Whether the grant applies everywhere in the organization: every workspace, and outside any
      * workspace. Otherwise it applies only in its `access_grant_scope` workspaces, and in none once
@@ -8940,6 +8980,12 @@ export const accessGrant = pgTable(
      * count toward the organization's grant cap.
      */
     personalUserId: text('personal_user_id').references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * Set on a workspace grant that access-request approval created, which it reuses for later
+     * approvals in that workspace with the same end date. A grant an administrator made never
+     * gains items from an approval.
+     */
+    fromRequests: boolean('from_requests').default(false).notNull(),
     /** When the whole grant stops applying; each person may also end earlier. Null never ends. */
     endsAt: timestamp('ends_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
@@ -8954,6 +9000,14 @@ export const accessGrant = pgTable(
     personalUserIdx: index('access_grant_personal_user_idx')
       .on(table.organizationId, table.personalUserId)
       .where(sql`personal_user_id is not null`),
+    audienceCheck: check(
+      'access_grant_audience_check',
+      sql`${table.audience} IN ('people', 'workspaces')`
+    ),
+    workspacesAudienceCheck: check(
+      'access_grant_workspaces_audience_check',
+      sql`${table.audience} <> 'workspaces' OR (NOT ${table.appliesEverywhere} AND ${table.personalUserId} IS NULL)`
+    ),
   })
 )
 

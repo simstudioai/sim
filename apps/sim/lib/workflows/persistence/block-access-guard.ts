@@ -104,7 +104,7 @@ export function withheldBlockTypeMessage(blockType: string): string {
  * workspace creation seeding a starter workflow. No group governs those, because
  * the writer is the platform. `subjectUserId` is `null` for an authoring writer
  * with no person, such as a workspace API key, held to the workspace's group
- * alone.
+ * and grants.
  */
 export interface WorkflowPersistGovernance {
   /** Canonical workspace whose permission group governs the write, or `null` when none does. */

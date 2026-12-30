@@ -225,8 +225,8 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     }
     const identity = requireMcpCredentialIdentity(principal)
     /**
-     * Gated on whom the run's own gate decided about, or on the workspace's group alone for a run
-     * no person started; the credentials stay the actor's.
+     * Gated on whom the run's own gate decided about, or on the workspace's group and grants for a
+     * run no person started; the credentials stay the actor's.
      */
     const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
       capabilityGovernedPrincipalSubject(principal)

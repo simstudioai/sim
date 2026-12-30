@@ -47,6 +47,8 @@ const accessGrantPersonInputSchema = z
   })
   .strict()
 
+const accessGrantAudienceSchema = z.enum(['people', 'workspaces'])
+
 const accessGrantNameSchema = z
   .string()
   .trim()
@@ -58,7 +60,7 @@ const accessGrantReasonSchema = z
   .trim()
   .min(1)
   .max(1000)
-  .describe('Why these people have these items, shown wherever the grant decides a setting.')
+  .describe('Why the grant gives these items, shown wherever the grant decides a setting.')
 const accessGrantWorkspaceIdsSchema = z
   .array(idSchema)
   .min(
@@ -79,7 +81,7 @@ const accessGrantItemsSchema = z
   .min(1, 'items cannot be empty')
   .max(MAX_ACCESS_GRANT_ITEMS)
   .describe(
-    'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.'
+    'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.'
   )
 const directoryGroupIdSchema = idSchema.describe(
   'A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them.'
@@ -89,6 +91,11 @@ export const createAccessGrantBodySchema = z
   .object({
     name: accessGrantNameSchema,
     reason: accessGrantReasonSchema,
+    audience: accessGrantAudienceSchema
+      .optional()
+      .describe(
+        'Whom the grant is for, fixed once created. `people`, the default: the `members` and directory group it names. `workspaces`: everyone working in its `workspaceIds` and every run there, automated ones included; it needs `workspaceIds` and takes no `appliesEverywhere: true`, `members` or `directoryGroupId`.'
+      ),
     items: accessGrantItemsSchema,
     appliesEverywhere: appliesEverywhereInputSchema.optional(),
     workspaceIds: accessGrantWorkspaceIdsSchema.optional(),
@@ -149,6 +156,9 @@ export const updateAccessGrantMemberBodySchema = z
 const grantIdSchema = z.string().describe('Access grant identifier.')
 const grantNameSchema = z.string().describe('Access grant name.')
 const grantReasonSchema = z.string().describe('Why the grant gives what it gives.')
+const grantAudienceSchema = accessGrantAudienceSchema.describe(
+  '`people` when the grant is for the people and directory group it names, whose own actions alone use it; `workspaces` when it is for everyone working in its workspaces and every run there, automated ones included.'
+)
 const grantEndsAtSchema = timestampSchema
   .nullable()
   .describe('When the access ends; null when it does not.')
@@ -188,6 +198,7 @@ export const accessGrantSchema = z.object({
   organizationId: z.string().describe('Organization that owns the grant.'),
   name: grantNameSchema,
   reason: grantReasonSchema,
+  audience: grantAudienceSchema,
   endsAt: timestampSchema.nullable().describe('When the whole grant ends; null when it does not.'),
   personalUserId: z
     .string()
@@ -231,6 +242,20 @@ export const accessGrantDetailSchema = accessGrantSchema.extend({
   members: z
     .array(accessGrantMemberSchema)
     .describe('People named by hand, by email; at most 500 are listed, `memberCount` counts all.'),
+  requestedBy: z
+    .array(
+      z.object({
+        userId: userIdSchema,
+        name: personNameSchema,
+        email: personEmailSchema,
+        left: z
+          .boolean()
+          .describe('Whether they are no longer in the organization or the grant’s workspaces.'),
+      })
+    )
+    .describe(
+      'For a workspace grant that approving requests made: the people who asked, by name, at most 500. Empty for other grants. The grant stays when they leave.'
+    ),
 })
 
 const grantSourceSchema = z.object({
@@ -292,6 +317,7 @@ export const effectiveAccessSchema = z.object({
           .describe(
             'Whether this is the member’s personal grant, made by approving their requests.'
           ),
+        audience: grantAudienceSchema,
         items: z
           .array(
             z.object({
@@ -306,7 +332,9 @@ export const effectiveAccessSchema = z.object({
           .describe('What each of the grant’s items did.'),
       })
     )
-    .describe('The member’s grants that apply there, with what each item did.'),
+    .describe(
+      'The grants that apply to the member there, their own and the workspace’s, with what each item did.'
+    ),
 })
 
 export const accessItemHoldersSchema = z.object({
@@ -332,6 +360,7 @@ export const accessItemHoldersSchema = z.object({
         grantName: grantNameSchema,
         reason: grantReasonSchema,
         endsAt: grantEndsAtSchema,
+        audience: grantAudienceSchema,
         appliesEverywhere: z.boolean().describe('Whether the grant applies everywhere.'),
         workspaceIds: z
           .array(z.string())

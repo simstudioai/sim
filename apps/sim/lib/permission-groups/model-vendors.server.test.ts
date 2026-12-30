@@ -28,7 +28,7 @@ describe('isModelVendorAllowed', () => {
     expect(await isModelVendorAllowed('cohere', { userId: 'ungoverned', ...scope })).toBe(true)
   })
 
-  it("holds a caller with no person to the workspace's group alone", async () => {
+  it("holds a caller with no person to the workspace's group and grants", async () => {
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(BLOCKS_COHERE)
 
     expect(

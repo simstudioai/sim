@@ -126,8 +126,8 @@ function requireRateLimitUserId(rateLimit: RateLimitResult): string {
 }
 
 /**
- * The person whose grants count toward this request's workspace group, or `null`
- * when no person acts, so the workspace's group applies alone.
+ * The person whose own grants count toward this request, or `null` when no person
+ * acts, so only the workspace's group and grants apply.
  *
  * The v1 reading of the rule `workspaceCapabilitySubject` states in
  * `@/lib/core/application`: `rateLimit.userId` is present for BOTH key kinds,
@@ -145,7 +145,7 @@ export function capabilityGovernedUserId(rateLimit: RateLimitResult): string | n
 
 /**
  * The {@link TableAccessPrincipal} for a v1 table request: a personal key is its
- * person, a workspace key is gated by the workspace's group alone. Built here
+ * person, a workspace key is gated by the workspace's group and grants. Built here
  * rather than at each v1 handler, so the decision stays in the same module as
  * every other `keyType` policy.
  */
@@ -339,9 +339,9 @@ export type V1RouteCapability = StaticPermissionGroupCapability | 'none'
 /**
  * The permission-group gate for a v1 route, as a structured failure.
  *
- * The workspace's group decides for every key. A personal key's grants count; a
+ * The workspace's group and grants decide for every key. A personal key's own grants count too; a
  * workspace key's `rateLimit.userId` is the key's *creator*, a bystander, so it
- * is held to the group alone, as the `workspace_api_key` branch of
+ * holds none, as the `workspace_api_key` branch of
  * `authorizeWorkspaceOperation` holds it.
  *
  * No `permission-group-enforced:` annotation, because this gate names no

@@ -130,6 +130,7 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     organizationId: 'organization',
     requesterId: 'requester',
     workspaceId: 'workspace',
+    requestedFor: 'requester',
     scopeKey: 'workspace:workspace',
     targetKey: 'feature:hideTablesTab',
     target,
@@ -174,6 +175,9 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
     filedBy: null,
     decidedBy: null,
+    requestedFor: row.requestedFor,
+    grantedFor: null,
+    requesters: [],
     context: null,
   }
 }

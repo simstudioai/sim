@@ -23,6 +23,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createExecutorPrincipal } from '@sim/testing/factories/principal.factory'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
@@ -473,7 +474,7 @@ describe('access grants', () => {
       })
     ).rejects.toMatchObject({ code: 'conflict' })
 
-    const { decision } = await resolveAccessRequest.execute({
+    const { decided } = await resolveAccessRequest.execute({
       principal: admin,
       input: {
         organizationId,
@@ -482,7 +483,7 @@ describe('access grants', () => {
       },
     })
 
-    expect(decision).toMatchObject({ outcome: 'grant', grant: { change: 'created' } })
+    expect(decided[0]?.decision).toMatchObject({ outcome: 'grant', grant: { change: 'created' } })
     expect(await readDefaultConfig()).toMatchObject({ hideTablesTab: true })
     expect((await workspaceConfig(granteeId))?.hideTablesTab).toBe(false)
     expect((await workspaceConfig(granteeId, otherWorkspaceId))?.hideTablesTab).toBe(true)
@@ -494,7 +495,7 @@ describe('access grants', () => {
       principal: admin,
       input: { organizationId, personalUserId: granteeId },
     })
-    expect(grants.find((entry) => entry.id === decision?.grant?.id)).toMatchObject({
+    expect(grants.find((entry) => entry.id === decided[0]?.decision?.grant?.id)).toMatchObject({
       workspaceIds: [workspaceId],
       memberCount: 1,
       items: [expect.objectContaining({ key: 'feature:hideTablesTab' })],
@@ -520,7 +521,7 @@ describe('access grants', () => {
         principal: admin,
         input: { organizationId, requestId: request.id, outcome: 'grant' },
       })
-      const { decision } = await resolveAccessRequest.execute({
+      const { decided } = await resolveAccessRequest.execute({
         principal: admin,
         input: {
           organizationId,
@@ -528,7 +529,7 @@ describe('access grants', () => {
           decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
         },
       })
-      return { preview, decision }
+      return { preview, decision: decided[0]?.decision }
     }
     try {
       await approve('hideKnowledgeBaseTab')
@@ -591,8 +592,8 @@ describe('access grants', () => {
     const first = await approve('hideTablesTab')
     const second = await approve('hideFilesTab')
 
-    expect(second.decision?.grant).toMatchObject({
-      id: first.decision?.grant?.id,
+    expect(second.decided[0]?.decision?.grant).toMatchObject({
+      id: first.decided[0]?.decision?.grant?.id,
       change: 'items_added',
     })
     const grants = await listAccessGrants.execute({
@@ -627,7 +628,7 @@ describe('access grants', () => {
         decision: { action: 'apply', expectedFingerprint: preview.fingerprint, outcome: 'grant' },
       },
     })
-    const personalId = approved.decision?.grant?.id
+    const personalId = approved.decided[0]?.decision?.grant?.id
     if (!personalId) throw new Error('Expected a personal grant')
 
     await expect(
@@ -657,7 +658,7 @@ describe('access grants', () => {
       input: { organizationId, requestId: request.id, outcome: 'grant' },
     })
     expect(preview).toMatchObject({ canApply: true, alreadyAvailable: true, changes: [] })
-    const { decision } = await resolveAccessRequest.execute({
+    const { decided } = await resolveAccessRequest.execute({
       principal: admin,
       input: {
         organizationId,
@@ -666,7 +667,7 @@ describe('access grants', () => {
       },
     })
 
-    expect(decision).toMatchObject({ outcome: 'grant', grant: null })
+    expect(decided[0]?.decision).toMatchObject({ outcome: 'grant', grant: null })
     expect(
       await listAccessGrants.execute({
         principal: admin,
@@ -702,7 +703,7 @@ describe('access grants', () => {
       principal: admin,
       input: { organizationId, requestId: request.id, outcome: 'grant' },
     })
-    const { decision } = await resolveAccessRequest.execute({
+    const { decided } = await resolveAccessRequest.execute({
       principal: admin,
       input: {
         organizationId,
@@ -720,7 +721,7 @@ describe('access grants', () => {
     expect(here.personalGrantsTruncated).toBe(false)
     expect(here.grants).toEqual([
       expect.objectContaining({
-        grantId: decision?.grant?.id,
+        grantId: decided[0]?.decision?.grant?.id,
         members: [expect.objectContaining({ userId: granteeId })],
       }),
     ])
@@ -729,7 +730,12 @@ describe('access grants', () => {
   })
 
   it('never counts the billed account’s grants for an anonymous public call', async () => {
-    await grant({ items: ['feature:disablePublicApi'], members: [{ userId: adminId }] })
+    /** Stored before workspace grants existed: a people grant can no longer be given this item. */
+    await insertAccessGrantFixture(db, {
+      organizationId,
+      userIds: [adminId],
+      itemKeys: ['feature:disablePublicApi'],
+    })
 
     await expect(validatePublicApiAllowed(adminId, workspaceId, { grants: false })).rejects.toThrow(
       'Public API access is not allowed'

@@ -307,7 +307,7 @@ async function canRerank(
     input.governedUserId === undefined
       ? (resolvePrincipalSubjectUserId(principal) ?? null)
       : input.governedUserId
-  /** With no person (an API key, a run no one started), the group applies alone. */
+  /** With no person (an API key, a run no one started), the workspace's group and grants apply. */
   const grants =
     userId !== null &&
     (input.governedUserId === undefined

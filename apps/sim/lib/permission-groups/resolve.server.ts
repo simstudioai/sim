@@ -80,19 +80,18 @@ export function ungoverned(): PermissionAccess {
   return { config: mergeEnvAllowlist(null), lifted: null }
 }
 
-/** What a person acting for themselves has at a place beyond the group governing it. */
-interface PersonalAccess {
-  /** No group governs them: they are an owner or admin of the organization. */
+/** What applies at a place beyond the group governing it. */
+interface AccessBeyondGroup {
+  /** No group governs the person acting: they are an owner or admin of the organization. */
   exempt: boolean
+  /** The workspace's grants, and the person's own. */
   grantItems: HeldAccessGrantItem[]
 }
-
-const NO_PERSONAL_ACCESS: PersonalAccess = { exempt: false, grantItems: [] }
 
 /**
  * Whether permission groups leave `userId` unrestricted in `organizationId`: its owners and admins
  * are exempt from every group. The one place that rule is decided. It is about the person, so ask
- * it only when they act for themselves; {@link loadPersonalAccess} does so for every resolution.
+ * it only when they act for themselves; {@link loadAccessBeyondGroup} does so for every resolution.
  */
 function isExemptFromPermissionGroups(
   userId: string,
@@ -103,30 +102,30 @@ function isExemptFromPermissionGroups(
 }
 
 /**
- * {@link PersonalAccess} of `userId` at `place`. `null` is an act with no person behind it, which
- * has nothing beyond the group.
+ * {@link AccessBeyondGroup} for `userId` at `place`. `null` is an act with no person behind it,
+ * which has the workspace's grants alone.
  */
-async function loadPersonalAccess(
+async function loadAccessBeyondGroup(
   userId: string | null,
   organizationId: string,
   place: AccessGrantPlace,
   executor: DbOrTx
-): Promise<PersonalAccess> {
-  if (userId === null) return NO_PERSONAL_ACCESS
+): Promise<AccessBeyondGroup> {
   const [exempt, grantItems] = await Promise.all([
-    isExemptFromPermissionGroups(userId, organizationId, executor),
+    userId !== null && isExemptFromPermissionGroups(userId, organizationId, executor),
     loadHeldAccessGrantItems(userId, organizationId, place, executor),
   ])
   return { exempt, grantItems }
 }
 
 /**
- * The group governing `userId` at a place, and their grant items there, read together: in a
- * workspace, the group {@link resolveWorkspaceGroup} picks; outside one, the default group; and
- * none for someone exempt ({@link isExemptFromPermissionGroups}). `exempt` says so, since being
- * exempt also gives what no group withholds but only one gives (Search API), and `lifted` is the
- * group that would govern them. `null` is an act with no person behind it, which the group governs
- * alone. The caller has established that permission groups govern the organization.
+ * The group governing `userId` at a place, and the grant items that apply there, read together: in a
+ * workspace, the group {@link resolveWorkspaceGroup} picks, the workspace's grants and their own;
+ * outside one, the default group and their own; and no group for someone exempt
+ * ({@link isExemptFromPermissionGroups}). `exempt` says so, since being exempt also gives what no
+ * group withholds but only one gives (Search API), and `lifted` is the group that would govern
+ * them. `null` is an act with no person behind it, which has the group and the workspace's grants.
+ * The caller has established that permission groups govern the organization.
  */
 export async function loadGroupAndGrants(
   userId: string | null,
@@ -143,7 +142,7 @@ export async function loadGroupAndGrants(
     workspaceId
       ? resolveWorkspaceGroup(organizationId, workspaceId, executor)
       : resolveDefaultGroup(organizationId, executor),
-    loadPersonalAccess(
+    loadAccessBeyondGroup(
       userId,
       organizationId,
       workspaceId ? { kind: 'workspaces', workspaceIds: [workspaceId] } : { kind: 'account' },
@@ -156,10 +155,10 @@ export async function loadGroupAndGrants(
 }
 
 /**
- * A person's config at a place: the config of the group governing them there, with each of their
- * access grants for that place applied ({@link applyAccessGrants}), then the env allowlist, which
- * neither an exemption nor a grant can widen. Every resolution of a person's config ends here, so
- * the workspace, account-level and batch reads cannot disagree.
+ * The config in force at a place: the config of the group governing it, with each access grant that
+ * applies there ({@link applyAccessGrants}), then the env allowlist, which neither an exemption nor
+ * a grant can widen. Every resolution of a config ends here, so the workspace, account-level and
+ * batch reads cannot disagree.
  */
 function effectiveConfig(
   groupConfig: PermissionGroupConfig | null,
@@ -191,10 +190,11 @@ function permissionAccess(
 }
 
 /**
- * Whether a resolution counts what the person has beyond the group ({@link PersonalAccess}). Only a
- * person acting for themselves has any: a run whose actor stands in for nobody in particular (a
- * schedule billed to the workspace's account, a public chat running as its deployer) resolves the
- * group alone. Every caller states it, from its principal ({@link principalHoldsGrants}) or its run.
+ * Whether a resolution counts what the person acting has of their own: their access grants, and an
+ * owner's or admin's exemption. Only a person acting for themselves has any: a run whose actor
+ * stands in for nobody in particular (a schedule billed to the workspace's account, a public chat
+ * running as its deployer) resolves the group with the workspace's grants, which count either way.
+ * Every caller states it, from its principal ({@link principalHoldsGrants}) or its run.
  */
 export interface PermissionResolutionOptions {
   grants: boolean
@@ -270,8 +270,8 @@ export async function resolveDefaultGroup(
 /**
  * The group governing `workspaceId` (which belongs to `organizationId`): the non-default group that
  * lists it, else the organization's default group, else `null` (unrestricted). It governs everyone
- * in the workspace except organization owners and admins acting for themselves; each person's
- * grants apply on top.
+ * in the workspace except organization owners and admins acting for themselves; the workspace's
+ * grants and each person's own apply on top.
  *
  * Callers gate on enterprise entitlement before invoking this and merge the env
  * allowlist afterwards.
@@ -363,7 +363,7 @@ export async function resolveUserPermissionConfigsForWorkspaces(
   const [listing, defaultGroup, { exempt, grantItems }] = await Promise.all([
     loadListingGroups(organizationId, workspaceIds, db),
     resolveDefaultGroup(organizationId, db),
-    loadPersonalAccess(
+    loadAccessBeyondGroup(
       options.grants ? userId : null,
       organizationId,
       { kind: 'workspaces', workspaceIds: [...workspaceIds] },
@@ -390,7 +390,7 @@ export async function resolveUserPermissionConfigsForWorkspaces(
 /**
  * Resolve the effective permission-group config for a user in the context of a
  * specific workspace: the group governing the workspace ({@link resolveWorkspaceGroup}), then the
- * person's grants for the workspace unless `options.grants` is false.
+ * workspace's grants, and the person's own there unless `options.grants` is false.
  *
  * Returns `null` (after env merge) when the workspace has no organization, the
  * organization isn't on an enterprise plan, no group governs the workspace, or the person is
@@ -446,9 +446,9 @@ async function resolveUserAccessControlContextForOrganization(
  * access-checked workspace. This function does not independently authorize the
  * user for the workspace; callers must establish that boundary first.
  *
- * `userId` is the person acting, whose grants count when `options.grants` says so. Pass `null`
- * when no person acts, as for a workspace or organization API key: the workspace's group applies
- * alone.
+ * `userId` is the person acting, whose own grants count when `options.grants` says so. Pass `null`
+ * when no person acts, as for a workspace or organization API key: the workspace's group and
+ * grants still apply.
  */
 export async function resolveVerifiedUserAccessControlContext(
   userId: string | null,

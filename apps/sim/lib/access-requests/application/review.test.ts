@@ -51,6 +51,8 @@ const hoistedMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/access-requests/application/authorization', () => ({
   authorizeAccessRequestAdministration: hoistedMocks.authorize,
+  isFiledMembership: (request: { membershipId: string }, membership: { membershipId: string }) =>
+    request.membershipId === membership.membershipId,
   loadAccessRequestMembership: hoistedMocks.membership,
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
@@ -156,6 +158,7 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     decidedByApiKeyId: null,
     decidedByName: null,
     requestContext: null,
+    requestedFor: 'requester',
     ...overrides,
   }
 }
@@ -174,6 +177,9 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
+    requestedFor: row.requestedFor,
+    grantedFor: null,
+    requesters: [],
     filedBy: null,
     decidedBy: null,
     context: null,

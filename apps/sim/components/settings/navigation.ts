@@ -983,7 +983,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Grants',
-      description: 'Give people access beyond their permission group.',
+      description: 'Give people and workspaces access beyond their permission group.',
       icon: Unlock,
       group,
     }

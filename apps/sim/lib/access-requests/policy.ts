@@ -1,6 +1,7 @@
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import type { AccessRequestContext } from '@/lib/access-requests/application/authorization'
 import { getAccessRequestDeploymentUnavailableReason } from '@/lib/access-requests/catalog'
+import { type AccessRequestedFor, requestedForRefusal } from '@/lib/access-requests/requested-for'
 import type { AccessRequestScope, AccessRequestTarget } from '@/lib/access-requests/targets'
 import {
   type AccessRequestCatalog,
@@ -20,7 +21,12 @@ import {
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
-import { loadGroupAndGrants } from '@/lib/permission-groups/resolve.server'
+import type { HeldAccessGrantItem } from '@/lib/permission-groups/access-grants.server'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import {
+  loadGroupAndGrants,
+  type ResolvedPermissionGroup,
+} from '@/lib/permission-groups/resolve.server'
 
 /**
  * The requester's effective member credit cap, by {@link getOrgMemberUsageLimit}'s rules; null
@@ -38,9 +44,45 @@ export async function loadMemberLimit(
   return { source: cap.source, credits: dollarsToCredits(cap.limit) }
 }
 
+/** Whether a grant item reaches its person in every workspace, and outside them. */
+const reachesEverywhere = (item: HeldAccessGrantItem) =>
+  item.audience === 'people' && item.workspaceIds === null
+
 /**
- * The requester's governing group at the request's place, and their grants there. The group alone
- * is what a `policy` approval changes; the requester has the group's config with those grants.
+ * The config each audience a request can name already has, from the governing group and only the
+ * grants that audience keeps: a workspace never counts anybody's own grants, and a person asking
+ * for every workspace counts only what reaches them in all of them.
+ */
+function configsByRequestedFor(
+  group: ResolvedPermissionGroup | null,
+  grantItems: readonly HeldAccessGrantItem[]
+): Record<AccessRequestedFor, PermissionGroupConfig> | null {
+  if (!group) return null
+  const withGrants = (items: readonly HeldAccessGrantItem[]) =>
+    applyAccessGrants(group.config, items).config ?? group.config
+  return {
+    requester: withGrants(grantItems),
+    requester_everywhere: withGrants(grantItems.filter(reachesEverywhere)),
+    workspace: withGrants(grantItems.filter((item) => item.audience === 'workspaces')),
+  }
+}
+
+/** The policy of a request no group can govern: outside an organization, or a budget request. */
+export const NO_ACCESS_REQUEST_POLICY = {
+  entitled: false,
+  group: null,
+  exempt: false,
+  configs: null,
+  everywhereKeys: [] as readonly string[],
+  limit: null,
+}
+
+/**
+ * The group governing the request's place, and what each audience has there. The group alone is
+ * what a `policy` approval changes; grants add to it. `exempt` says the group does not govern the
+ * requester, an organization owner or admin: they need nothing for themselves, while the workspace
+ * they ask for still does. `everywhereKeys` are the items the requester's own grants give in every
+ * workspace, which no one workspace's group can say.
  */
 export async function loadAccessRequestPolicy(
   executor: DbOrTx,
@@ -48,7 +90,7 @@ export async function loadAccessRequestPolicy(
   userId: string,
   entitledAtAdmission?: boolean
 ) {
-  if (!context.organizationId) return { entitled: false, group: null, grantItems: [], limit: null }
+  if (!context.organizationId) return NO_ACCESS_REQUEST_POLICY
   const organizationId = context.organizationId
   const entitled =
     entitledAtAdmission !== false &&
@@ -59,10 +101,14 @@ export async function loadAccessRequestPolicy(
     entitled ? loadGroupAndGrants(userId, organizationId, context.workspaceId, executor) : null,
     isHosted ? loadMemberLimit(executor, organizationId, userId) : null,
   ])
+  const group = governing?.group ?? governing?.lifted ?? null
+  const grantItems = governing?.grantItems ?? []
   return {
     entitled,
-    group: governing?.group ?? null,
-    grantItems: governing?.grantItems ?? [],
+    group,
+    exempt: governing?.exempt ?? false,
+    configs: configsByRequestedFor(group, grantItems),
+    everywhereKeys: grantItems.filter(reachesEverywhere).map(({ targetKey }) => targetKey),
     limit,
   }
 }
@@ -94,7 +140,10 @@ async function evaluateWorkspaceBudgetTarget(
     : result('allowed', 'This workspace has no credit budget to raise.')
 }
 
-/** Hard deployment ceilings remain unavailable regardless of the permission group. */
+/**
+ * Whether `requestedFor` already has the target, can ask for it, or neither. Hard deployment
+ * ceilings remain unavailable regardless of the permission group.
+ */
 export async function evaluateAccessRequestTarget(
   executor: DbOrTx,
   context: AccessRequestContext,
@@ -102,6 +151,7 @@ export async function evaluateAccessRequestTarget(
   scope: AccessRequestScope,
   target: AccessRequestTarget,
   catalog: AccessRequestCatalog,
+  requestedFor: AccessRequestedFor,
   preloaded?: Awaited<ReturnType<typeof loadAccessRequestPolicy>>,
   includeDelta = true
 ) {
@@ -114,6 +164,8 @@ export async function evaluateAccessRequestTarget(
     delta: null,
     limit: null,
   })
+  if (canonical && requestedFor === 'workspace' && scope.kind === 'organization')
+    return unavailable('Request this from the workspace that needs it.')
   if (!canonical || !description || !isAccessRequestTargetInScope(canonical, scope, catalog))
     return unavailable('This item is unavailable in this context.')
   if (!context.organizationId)
@@ -122,6 +174,8 @@ export async function evaluateAccessRequestTarget(
   if (deploymentReason) return unavailable(deploymentReason)
   if (!permissionSatisfies(context.role, description.minimumRole))
     return unavailable('Your workspace role does not permit this action.')
+  const refusal = requestedForRefusal(requestedFor, context)
+  if (refusal) return unavailable(refusal)
   if (canonical.kind === 'workspace_usage_limit')
     return evaluateWorkspaceBudgetTarget(executor, context.organizationId, context.workspaceId)
   const policy = preloaded ?? (await loadAccessRequestPolicy(executor, context, userId))
@@ -143,10 +197,9 @@ export async function evaluateAccessRequestTarget(
   if (!policy.entitled)
     return unavailable('Permission groups are unavailable for this organization.')
   const group = policy.group
-  if (!group)
+  if (!group || !policy.configs || (policy.exempt && requestedFor !== 'workspace'))
     return { state: 'allowed' as const, reason: null, group: null, delta: null, limit: null }
-  const held = applyAccessGrants(group.config, policy.grantItems).config ?? group.config
-  const state = getPermissionGroupAccessState(canonical, held, catalog)
+  const state = getPermissionGroupAccessState(canonical, policy.configs[requestedFor], catalog)
   if (state === 'unavailable')
     return unavailable('Your organization does not allow requests for this item.')
   const delta = includeDelta

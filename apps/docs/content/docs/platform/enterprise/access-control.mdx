@@ -5,7 +5,7 @@ description: Limit models, blocks, tools, and platform actions for people in you
 
 import { Callout } from '@/components/ui/callout'
 
-Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people. Organization owners and **Admins** are exempt; see [Owners and Admins](#owners-and-admins).
+Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people or workspaces. Organization owners and **Admins** are exempt; see [Owners and Admins](#owners-and-admins).
 
 Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
@@ -129,7 +129,7 @@ To let only a few people create personal API keys, restrict **API Keys** in the 
 
 ## How enforcement applies
 
-A workspace's group applies to everything done there: in the app, through personal, workspace, and organization API keys, and through OAuth apps. Workspace and organization API keys never carry a person's grants. Workflow restrictions are checked when the workflow runs, whether from the editor, API, schedule, or webhook.
+A workspace's group applies to everything done there: in the app, through personal, workspace, and organization API keys, and through OAuth apps. Workspace and organization API keys use the workspace's grants, never a person's. Workflow restrictions are checked when the workflow runs, whether from the editor, API, schedule, or webhook.
 
 Chat leaves restricted blocks out of what it builds. A step that uses a restricted tool still fails when it runs. If an existing workflow fails after a change, remove the restricted item or change the group.
 
@@ -138,29 +138,51 @@ Chat leaves restricted blocks out of what it builds. A step that uses a restrict
 No permission group restricts an organization owner or **Admin** in their own organization. They can use every model, block, tool, and platform feature, including **Search API**, in the app, in Chat and Chat tasks they scheduled, through their own API keys and OAuth apps, and in workflows they run themselves.
 
 - Only the organization role counts. A workspace **Admin** who is an organization **Member** or an external member follows the workspace's group.
-- Workflow runs started by a schedule, webhook, workspace API key, or public chat follow the group, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
+- Workflow runs started by a schedule, webhook, workspace API key, public API call, or public chat follow the group and the workspace's grants, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
 - When an owner or Admin runs a workflow, steps and agent tools the group blocks for members do run, whoever built it. Don't rely on a group as a workflow's only safeguard: add a condition or an approval step.
 - `ALLOWED_INTEGRATIONS` and other instance-wide settings still apply to them.
 
 ## Grants
 
-A grant gives named people more than their workspace's group allows, without changing the group.
+A grant gives people, or whole workspaces, more than the permission group allows, without changing the group.
 
-Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and its people: members you add, plus optionally one [SCIM](/platform/enterprise/scim) group whose members follow your directory. It applies everywhere or only in chosen workspaces, and can end on a date (the last day of access, in UTC) for the whole grant or for one person.
+Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and an optional end date (the last day of access, in UTC). Choose who it is for when you create it. You can't change that later.
+
+- **People**: members you add, plus optionally one [SCIM](/platform/enterprise/scim) group whose members follow your directory. It applies everywhere or only in chosen workspaces, and each person can have their own end date.
+- **Workspaces**: everyone working in the workspaces you choose, including people from outside your organization, and every run there.
+
+| Who is acting | What applies |
+| --- | --- |
+| A person: in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls | The group, the workspace's grants, and their own grants. For an owner or **Admin**, no group |
+| A workflow run started by a schedule, webhook, workspace API key, public API call, or public chat | The group and the workspace's grants, even when it runs under a person's name |
 
 - A grant only unlocks items the group marks **Can request**. **Unavailable** items stay unavailable.
-- Search API, OAuth apps, and other account-level items need a grant that applies everywhere.
-- Grants apply only to organization members. Leaving the organization removes someone from every grant.
-- A grant applies only when that person is acting: in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls. Workflow runs started by a schedule, webhook, workspace API key, or public chat use the group alone, even when they run under the person's name.
+- Trigger blocks, such as **Schedule** and **Webhook Trigger**, and **Public API** need a workspace grant, because automated runs never use a person's grants.
+- Search API, OAuth apps, and other account-level items need a people grant that applies everywhere.
+- A people grant applies only to organization members. Leaving the organization removes someone from every grant.
 
 To see why a member has a setting, use **Check access** in **Settings → Grants**, or **View access** on a member. Grants are also available through the [API](/api-reference) and `sim grants`.
 
 ## Access requests
 
-Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. When approving, choose **Approve as**:
+Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. **Who needs this?** says who the request is for:
 
-- **Grant to this person** (default) gives only the requester access, with an optional end date. A request made outside a workspace is granted everywhere.
+- **This workspace**: everyone working there and its automated runs. Anyone who can edit the workspace can ask. Trigger blocks and **Public API** are always requested this way.
+- **Just me, in all my workspaces**: only the person asking, wherever the group marks the item **Can request**.
+
+Items only people use, such as **Tables**, are requested for the person asking.
+
+When someone has already asked for the same item for the workspace, others join with **Request too**. An administrator reviews them together, and one decision settles it for everyone who asked.
+
+When approving, choose **Approve as**. It starts on what was asked for:
+
+- **Grant to this person** gives only the requester access, in all their workspaces or only the one the request came from.
+- **Grant to this workspace** gives access to everyone working there and its automated runs.
 - **Allow for everyone under** *group* changes the group, so everyone it governs gets access.
+
+The two grants can have an end date. If you approve something other than what was asked for, the requester is told what they got. You can add a note, which they see in Sim.
+
+If Sim turned a schedule off while its trigger was locked, redeploy the workflow after approval to turn it back on.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Making an item **Unavailable** also blocks approval of pending requests for it.
 
