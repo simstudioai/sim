@@ -382,7 +382,7 @@ function truncateStringLine(line: string): string {
   const suffix = line.charCodeAt(line.length - 1) === 44 /* ',' */ ? '",' : '"'
   const truncated = line.slice(valueStart + 1, valueStart + 1 + MAX_TRUNCATED_STRING_LENGTH)
 
-  return `${prefix}${truncated}...${suffix}`
+  return `${prefix}${truncated}…${suffix}`
 }
 
 /**

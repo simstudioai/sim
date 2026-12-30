@@ -641,8 +641,11 @@ export function TabStrip({
     if (typeof ResizeObserver === 'undefined') {
       return () => node.removeEventListener('scroll', handleScroll)
     }
+    // The tabs too, not only the row: a title that loads after its tab opens widens the
+    // content without resizing the row, and the edge fade and the reveal must follow it.
     const observer = new ResizeObserver(updateLayout)
     observer.observe(node)
+    for (const tab of node.children) observer.observe(tab)
     return () => {
       observer.disconnect()
       node.removeEventListener('scroll', handleScroll)

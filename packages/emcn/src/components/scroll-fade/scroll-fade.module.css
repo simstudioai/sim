@@ -41,9 +41,6 @@
 /*
  * The same fade for a region that scrolls sideways — a tab row, a chip strip.
  * Same band, same rest state; the stops run left to right instead.
- * `--scroll-fade-inset-end` ends the right band that far before the edge and
- * keeps the strip after it opaque, so a region that also scrolls vertically
- * leaves its scrollbar unfaded.
  */
 .rootX {
   --scroll-fade-band: var(--overflow-fade-size, 16px);
@@ -56,16 +53,14 @@
     transparent var(--scroll-fade-left-start),
     black var(--scroll-fade-left-end),
     black var(--scroll-fade-right-start),
-    transparent var(--scroll-fade-right-end),
-    black var(--scroll-fade-right-end)
+    transparent var(--scroll-fade-right-end)
   );
   mask-image: linear-gradient(
     to right,
     transparent var(--scroll-fade-left-start),
     black var(--scroll-fade-left-end),
     black var(--scroll-fade-right-start),
-    transparent var(--scroll-fade-right-end),
-    black var(--scroll-fade-right-end)
+    transparent var(--scroll-fade-right-end)
   );
 }
 
@@ -75,8 +70,6 @@
 }
 
 .rootX[data-scroll-fade-right] {
-  --scroll-fade-right-start: calc(
-    100% - var(--scroll-fade-inset-end, 0px) - var(--scroll-fade-band)
-  );
-  --scroll-fade-right-end: calc(100% - var(--scroll-fade-inset-end, 0px));
+  --scroll-fade-right-start: calc(100% - var(--scroll-fade-band));
+  --scroll-fade-right-end: 100%;
 }
