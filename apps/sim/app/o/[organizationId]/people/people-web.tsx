@@ -218,7 +218,7 @@ function createWebView(
     const context = surface.getContext('2d')
     if (!state || !context) return
     const { people, tree, layout, focusIndex, matches, matched, path, anchors } = state
-    const { parent } = tree
+    const { parent, reportStart, reports } = tree
     const { x, y, listed, lines } = layout
     const count = parent.length
     const width = host.clientWidth
@@ -264,31 +264,54 @@ function createWebView(
       ratio * (height / 2 - camera.y * zoom)
     )
 
-    // Each line is four points from a manager down to a report; one wholly out of view is skipped.
-    const line = (child: number) => {
-      const at = child * 8
-      if (Number.isNaN(lines[at])) return
-      const fromX = Math.min(lines[at], lines[at + 6])
-      const toX = Math.max(lines[at], lines[at + 6])
-      if (toX < left || fromX > right || lines[at + 7] < top || lines[at + 1] > bottom) return
-      context.moveTo(lines[at], lines[at + 1])
-      context.lineTo(lines[at + 2], lines[at + 3])
-      context.lineTo(lines[at + 4], lines[at + 5])
-      context.lineTo(lines[at + 6], lines[at + 7])
+    // A manager's reports share its trunk, the rail above them and a stacked column's drop,
+    // so each is stroked once: a hairline darkens wherever two strokes overlap. A segment wholly
+    // out of view is skipped.
+    const segment = (fromX: number, fromY: number, toX: number, toY: number) => {
+      if (
+        Math.max(fromX, toX) < left ||
+        Math.min(fromX, toX) > right ||
+        Math.max(fromY, toY) < top ||
+        Math.min(fromY, toY) > bottom
+      )
+        return
+      context.moveTo(fromX, fromY)
+      context.lineTo(toX, toY)
+    }
+    const rails = new Map<number, [number, number]>()
+    const drops = new Map<number, [number, number]>()
+    const strokeLines = (strokeStyle: string, include: (child: number) => boolean) => {
+      context.strokeStyle = strokeStyle
+      context.beginPath()
+      for (let lead = 0; lead < count; lead++) {
+        let trunkEnd = Number.NaN
+        rails.clear()
+        drops.clear()
+        for (let report = reportStart[lead]; report < reportStart[lead + 1]; report++) {
+          const child = reports[report]
+          const at = child * 8
+          if (Number.isNaN(lines[at]) || !include(child)) continue
+          const rail = lines[at + 3]
+          const childX = lines[at + 6]
+          const childY = lines[at + 7]
+          trunkEnd = Number.isNaN(trunkEnd) ? rail : Math.max(trunkEnd, rail)
+          const span = rails.get(rail) ?? [x[lead], x[lead]]
+          rails.set(rail, [Math.min(span[0], childX), Math.max(span[1], childX)])
+          if (childY === rail) continue
+          const drop = drops.get(childX) ?? [rail, rail]
+          drops.set(childX, [Math.min(drop[0], rail), Math.max(drop[1], childY)])
+        }
+        if (Number.isNaN(trunkEnd)) continue
+        segment(x[lead], y[lead], x[lead], trunkEnd)
+        for (const [rail, [from, to]] of rails) segment(from, rail, to, rail)
+        for (const [dropX, [from, to]] of drops) segment(dropX, from, dropX, to)
+      }
+      context.stroke()
     }
     const traced = (child: number) => path.has(child) || parent[child] === focusIndex
     context.lineWidth = 1 / zoom
-    context.lineJoin = 'round'
-    context.strokeStyle = color('--border-control')
-    context.beginPath()
-    for (let child = 0; child < count; child++)
-      if (parent[child] !== -1 && !traced(child)) line(child)
-    context.stroke()
-    context.strokeStyle = color('--text-icon')
-    context.beginPath()
-    for (let child = 0; child < count; child++)
-      if (parent[child] !== -1 && traced(child)) line(child)
-    context.stroke()
+    strokeLines(color('--border-control'), (child) => !traced(child))
+    strokeLines(color('--text-icon'), traced)
 
     // Who is drawn as an element, placed as a map places its labels: the person picked and the
     // person walked to, then matches, then the anchors, then, zoomed in, everyone in view nearest
@@ -913,8 +936,10 @@ interface PersonNodeProps {
   row: boolean
   /** People folded under this lead, shown as a headcount. */
   hidden: number
-  /** A search match, highlighted. */
+  /** A search match, ringed in the accent its dot has zoomed out. */
   matched: boolean
+  /** The match the search is on, ringed more strongly and named in full ink. */
+  current: boolean
   nodeRef: RefCallback<HTMLButtonElement>
   onSelect: (memberId: string) => void
   onWalk: (key: string, index: number) => boolean
@@ -928,6 +953,7 @@ const PersonNode = memo(function PersonNode({
   row,
   hidden,
   matched,
+  current,
   nodeRef,
   onSelect,
   onWalk,
@@ -953,7 +979,12 @@ const PersonNode = memo(function PersonNode({
         if (onWalk(event.key, index)) event.preventDefault()
       }}
     >
-      <span className='pointer-events-auto grid flex-none rounded-full bg-[var(--bg)]'>
+      <span
+        className={cn(
+          'pointer-events-auto grid flex-none rounded-full bg-[var(--bg)]',
+          matched && cn('ring-[var(--selection)]', current ? 'ring-2' : 'ring-1')
+        )}
+      >
         <Avatar
           size={focused && !row ? 'md' : 'sm'}
           name={person.name}
@@ -978,7 +1009,7 @@ const PersonNode = memo(function PersonNode({
             'flex max-w-full min-w-0 justify-center rounded-md group-hover:text-[var(--text-primary)]',
             focused ? 'text-sm' : 'text-caption',
             'bg-[var(--bg)]',
-            focused || matched ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+            focused || current ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
           )}
         >
           <OverflowText label={person.name} focusTarget='nearest-interactive' />
@@ -1144,6 +1175,7 @@ export function PeopleWeb({
             row={layout.listed[index] === 1}
             hidden={layout.folded[index]}
             matched={state.matched.has(index)}
+            current={index === state.currentMatch}
             nodeRef={attacherOf(index)}
             onSelect={onSelect}
             onWalk={walk}
