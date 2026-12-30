@@ -435,7 +435,7 @@ describe('workspace grants', () => {
     )
   })
 
-  it('is named by Check access and by Who has this', async () => {
+  it('is named by Check access and by People with access', async () => {
     const grant = await workspaceGrant([TABLES])
     const access = await readMemberEffectiveAccess.execute({
       principal: admin,
