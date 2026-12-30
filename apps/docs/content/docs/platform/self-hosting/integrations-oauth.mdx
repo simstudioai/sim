@@ -359,7 +359,7 @@ Skip this if the people who will use Search are already in an organization. Othe
 <Step>
 #### Add sources and connect accounts
 
-An organization **Admin** adds each source under **Settings → Search sources → Add source**. Each person, including Admins, then connects their own account under **Integrations**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
+An organization **Admin** adds each source under **Settings → Search sources → Add source**. Each person, including Admins, then connects their own account under **Connect**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
 </Step>
 </Steps>
 
@@ -367,7 +367,7 @@ An organization **Admin** adds each source under **Settings → Search sources �
 
 Finding and reading documents works without Chat. To use these features, [turn on Chat](/platform/self-hosting/chat):
 
-- **Search → Assistant**, which answers questions with citations
+- **Home → Assistant**, which answers questions with citations
 - **Summarize** on a search result
 - The `chat` tool in [Search MCP](/search/mcp)
 - [Sim Search in Slack](/search/slack#use-sim-search-in-slack), which also needs Slack to reach your Sim URL over public HTTPS
@@ -376,17 +376,17 @@ Finding and reading documents works without Chat. To use these features, [turn o
 
 ### Verify Search [#verify]
 
-1. Open the organization and select **Search** in the sidebar.
+1. Open the organization's **Home** and choose **Search**.
 2. Search for a distinctive phrase from a document your connected account can open, then open the result.
 3. If you turned on Chat, ask about that document in **Assistant** and check the citation.
 
 | Symptom | Check |
 | --- | --- |
-| **Search** or **Settings → Search sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Search sources**. |
+| **Search** in **Home**, or **Settings → Search sources**, is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Search sources**. |
 | **Add source** shows **Unavailable in this deployment**, or adding the source reports that sign-in or authorization is not configured | Set the provider's credentials and recreate the app. |
 | Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
-| **Integrations** shows **Not set up by your organization** | For Slack, an **Admin** finishes the app setup in **Settings → Search sources**. For other providers, check that the credentials are still set. |
-| **Integrations** shows **Unavailable** | The provider's OAuth credentials are not set on this deployment, or its source is not offered to the organization. Set the provider's credentials and recreate the app. |
+| **Connect** shows **Not set up by your organization** | For Slack, an **Admin** finishes the app setup in **Settings → Search sources**. For other providers, check that the credentials are still set. |
+| **Connect** shows **Unavailable** | The provider's OAuth credentials are not set on this deployment, or its source is not offered to the organization. Set the provider's credentials and recreate the app. |
 | Adding a source fails with an error that names `ALLOWED_MCP_DOMAINS` or `ALLOWED_MODEL_PROVIDERS` | Your allowlist blocks it. Add the domain in the error to `ALLOWED_MCP_DOMAINS`, or set `KB_EMBEDDING_MODEL` to a model from an allowed provider. Search does not embed anything, but setting up some sources checks it. |
 | GitLab or Jama Connect on your private network can't be reached | [Allow the host](/platform/self-hosting/security#the-ssrf-boundary) with `EGRESS_ALLOWED_HOSTS`. |
 | Connecting an account, or searching GitLab, asks for a verified email or identity | See [Before you start](#before-you-start). For Jama Connect and Flow Engineering, the provider account must also use the same email as the Sim account. |
