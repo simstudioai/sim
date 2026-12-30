@@ -610,7 +610,7 @@ export function SsoProviderSettings({
             <SettingsPanel tabs={tabs} actions={ownerActions} />
           ))}
         <EmptyLine>
-          Couldn't read this provider's saved configuration; delete it and add it again
+          Couldn't read provider's saved configuration; delete it and add it again
         </EmptyLine>
       </div>
     )

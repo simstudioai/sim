@@ -38,7 +38,7 @@ export function ForkSyncDefaultToggle({
           updateDefault.mutate(
             { workspaceId, body: { excludeNewWorkflows: !sync } },
             {
-              onError: (error) => toastError("Couldn't update the fork sync default", error),
+              onError: (error) => toastError("Couldn't update fork sync default", error),
             }
           )
         }

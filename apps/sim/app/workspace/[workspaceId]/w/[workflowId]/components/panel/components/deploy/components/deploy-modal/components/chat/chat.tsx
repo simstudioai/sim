@@ -635,7 +635,7 @@ function AuthSelector({
           flush
           required={!hasExistingPassword}
           title='Password'
-          error={revealPasswordMutation.isError ? "Couldn't load the current password" : undefined}
+          error={revealPasswordMutation.isError ? "Couldn't load current password" : undefined}
         >
           <GeneratedPasswordInput
             value={password}

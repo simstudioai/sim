@@ -549,7 +549,7 @@ export function GroupDetail({
       }))
     } catch (error) {
       logger.error('Failed to toggle default group', error)
-      toastError("Couldn't update the default group", error)
+      toastError("Couldn't update default group", error)
     }
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { SIM_LINK_DRAFT_PATH } from '@sim/browser-extension-protocol'
 import { Chip, ChipLink } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
 import { SIM_NEW_TAB_PATH } from '@/lib/navigation/browser-extension'
@@ -106,7 +107,9 @@ function PanelSignIn({ expectedUserId }: ExtensionSignInProps) {
           >
             Sign in
           </ChipLink>
-          <Chip onClick={() => window.location.reload()}>{failed ? 'Try again' : 'Refresh'}</Chip>
+          <Chip leftIcon={RefreshCw} onClick={() => window.location.reload()}>
+            {failed ? 'Try again' : 'Refresh'}
+          </Chip>
         </>
       }
     />

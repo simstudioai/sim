@@ -460,6 +460,7 @@ export const Sidebar = memo(function Sidebar({
     regularWorkflows,
     workflowsLoading,
     workflowsFailed,
+    workflowsFetching,
     refetchWorkflows,
     isCreatingWorkflow,
     handleCreateWorkflow: createWorkflow,
@@ -1305,6 +1306,7 @@ export const Sidebar = memo(function Sidebar({
                                 noun='workflows'
                                 failed={workflowsFailed}
                                 onRetry={() => void refetchWorkflows()}
+                                isRetrying={workflowsFetching}
                                 inMenu
                               />
                             ) : (
@@ -1370,6 +1372,7 @@ export const Sidebar = memo(function Sidebar({
                               noun='workflows'
                               failed={workflowsFailed}
                               onRetry={() => void refetchWorkflows()}
+                              isRetrying={workflowsFetching}
                             />
                           ) : (
                             <WorkflowList
@@ -1411,6 +1414,7 @@ export const Sidebar = memo(function Sidebar({
                                   noun='chats'
                                   failed={chatsFailed}
                                   onRetry={refetchChats}
+                                  isRetrying={chatsQuery.isFetching}
                                   inMenu
                                 />
                               ) : (
@@ -1446,6 +1450,7 @@ export const Sidebar = memo(function Sidebar({
                                     noun='chats'
                                     failed={chatsFailed}
                                     onRetry={refetchChats}
+                                    isRetrying={chatsQuery.isFetching}
                                   />
                                 ) : null}
                                 {/* `selectChatOnly` populates `selectedChats` on every click, so

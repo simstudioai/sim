@@ -728,7 +728,7 @@ export function useCollaborativeWorkflow() {
         }
       } catch (error) {
         logger.error(`Failed to fetch workflow data after ${reason}`, { error })
-        failLatestReconciliation("Couldn't load the latest changes. Refresh the page")
+        failLatestReconciliation("Couldn't load latest changes. Refresh the page")
         return false
       }
 
@@ -739,7 +739,7 @@ export function useCollaborativeWorkflow() {
 
       if (!workflowState) {
         logger.error(`No state found in workflow data after ${reason}`, { workflowId })
-        failLatestReconciliation("Couldn't load the latest changes. Refresh the page")
+        failLatestReconciliation("Couldn't load latest changes. Refresh the page")
         return false
       }
 
@@ -903,7 +903,7 @@ export function useCollaborativeWorkflow() {
             diffStore.clearExternalUpdatePending(workflowId)
             diffStore.setWorkflowReconciliationError(
               workflowId,
-              "Couldn't save your changes, so the latest updates weren't loaded"
+              "Couldn't save changes, so the latest updates weren't loaded"
             )
             return
           }

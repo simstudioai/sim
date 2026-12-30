@@ -181,7 +181,7 @@ export function ForkWorkspaceModal({
           />
 
           {resources.isError ? (
-            <QueryLoadError query={resources} fallback="Couldn't load this workspace's resources" />
+            <QueryLoadError query={resources} fallback="Couldn't load workspace's resources" />
           ) : null}
 
           {availableKinds.length > 0 ? (

@@ -93,7 +93,7 @@ describe('PrivacySettings telemetry preference', () => {
     expect(getBrowserTelemetryPreference()).toBe(false)
     await act(async () => pending.reject(new Error('Unable to save')))
     expect(getBrowserTelemetryPreference()).toBe(true)
-    expect(toastError).toHaveBeenCalledWith("Couldn't save your telemetry preference", {
+    expect(toastError).toHaveBeenCalledWith("Couldn't save telemetry preference", {
       description: 'Unable to save',
     })
   })

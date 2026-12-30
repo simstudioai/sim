@@ -267,6 +267,7 @@ export const startSlackCredentialGroupConfigurationBodySchema = z
       .regex(/^T[A-Z0-9]+$/, 'Enter the Slack workspace ID')
       .max(64)
       .optional(),
+    /** Ignored: the server sets the scopes. Accepted so a tab open across a deploy still starts. */
     requiredScopes: z.array(z.string().trim().min(1).max(255)).min(1).max(100).optional(),
   })
   .strict()

@@ -55,7 +55,7 @@ export function ConnectorMemberEnrollment({
                 onSelect: () =>
                   enrollment.mutate(
                     { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
-                    { onError: (error) => toastError("Couldn't connect your account", error) }
+                    { onError: (error) => toastError("Couldn't connect account", error) }
                   ),
               },
             ]}

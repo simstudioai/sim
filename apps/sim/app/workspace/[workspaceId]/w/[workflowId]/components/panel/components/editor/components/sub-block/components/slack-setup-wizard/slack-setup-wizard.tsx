@@ -1,10 +1,11 @@
 'use client'
 
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
-import { Checkbox, Chip, ChipModalField, cn, Info, Label, Spinner, Wizard } from '@sim/emcn'
+import { Checkbox, Chip, ChipModalField, cn, Info, Label, Wizard } from '@sim/emcn'
 import { Check, ChevronRight } from '@sim/emcn/icons'
 import { useShallow } from 'zustand/react/shallow'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
+import { LoadingStatus } from '@/components/ui'
 import { buildSlackAppCreationUrl, getSlackAppNameError } from '@/lib/integrations/slack-manifest'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
@@ -261,13 +262,12 @@ function StepCreate({ manifestJson, canCopy, isLoading }: StepCreateProps) {
           </div>
           {!canCopy &&
             (isLoading ? (
-              <p role='status' className='mt-2'>
-                <Spinner />
-                <span className='sr-only'>Loading the webhook URL…</span>
-              </p>
+              <LoadingStatus inline className='mt-2 flex'>
+                Loading webhook URL…
+              </LoadingStatus>
             ) : (
               <p role='status' className='mt-2 text-sm text-[var(--text-muted)]'>
-                Couldn't load the webhook URL. Reload the workflow and try again
+                Couldn't load webhook URL. Reload the workflow and try again
               </p>
             ))}
         </SubStep>

@@ -6,7 +6,7 @@ import { createLogger } from '@sim/logger'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useParams, useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { ApplicationLoading } from '@/app/_shell/application-loading'
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
@@ -21,14 +21,8 @@ export default function WorkflowsPage() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
-  const {
-    data: workflows = [],
-    isLoading,
-    isError,
-    isFetching,
-    isPlaceholderData,
-    refetch,
-  } = useWorkflows(workspaceId)
+  const workflowsQuery = useWorkflows(workspaceId)
+  const { data: workflows = [], isLoading, isError, isPlaceholderData } = workflowsQuery
   const { handleCreateWorkflow, isCreatingWorkflow } = useWorkflowOperations({ workspaceId })
   const { hasEditRole } = useUserPermissionsContext()
 
@@ -72,11 +66,7 @@ export default function WorkflowsPage() {
           {loadFailed ? (
             // This is the landing route now, so a failed list fetch would
             // otherwise spin forever with nothing but a log line.
-            <ResourceLoadError
-              message="Couldn't load workflows"
-              isRetrying={isFetching}
-              onRetry={() => void refetch()}
-            />
+            <QueryLoadError query={workflowsQuery} fallback="Couldn't load workflows" />
           ) : isEmpty ? (
             <EmptyState
               title='No workflows yet'

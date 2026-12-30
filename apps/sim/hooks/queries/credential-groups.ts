@@ -36,11 +36,7 @@ export function useStartSlackCredentialGroupConfiguration() {
     }) =>
       requestJson(startOrganizationSlackConfigurationContract, {
         params: { id: organizationId, groupId: credentialGroupId },
-        body: {
-          appId: body.appId,
-          teamId: body.teamId,
-          requiredScopes: body.requiredScopes,
-        },
+        body: { appId: body.appId, teamId: body.teamId },
       }),
   })
 }

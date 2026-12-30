@@ -200,7 +200,7 @@ export function DashboardPanel({
         style={!timeSeries && barChartHeight !== null ? { height: barChartHeight } : undefined}
       >
         {query.isError && !data && (
-          <QueryLoadError query={query} fallback="Couldn't load this chart" inline />
+          <QueryLoadError query={query} fallback="Couldn't load chart" inline />
         )}
         {query.isPending
           ? !('stat' in block) && (

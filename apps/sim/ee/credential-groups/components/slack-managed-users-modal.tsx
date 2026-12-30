@@ -15,10 +15,7 @@ import { SlackIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
-import {
-  hasSlackSearchUserScopes,
-  SLACK_SEARCH_USER_SCOPES,
-} from '@/lib/credential-groups/slack-managed-user-scopes'
+import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
@@ -53,7 +50,7 @@ function getSlackManagedUsersFailureNotification(reason?: string): {
 } {
   return reason === 'provider_error'
     ? { message: 'Slack authorization canceled', variant: 'warning' }
-    : { message: "Couldn't verify the Slack app", variant: 'error' }
+    : { message: "Couldn't verify Slack app", variant: 'error' }
 }
 
 /** `optionActive` is undefined until the organization has a Slack sign-in option. */
@@ -149,7 +146,7 @@ export function SlackManagedUsersModal({
   const nativeAbort = useRef<AbortController | null>(null)
   const authorizationTimeout = useRef<number | null>(null)
 
-  const requiredScopes = selectedApp || sharedAppWithoutBot ? [...SLACK_SEARCH_USER_SCOPES] : []
+  const hasAuthorizationTarget = Boolean(selectedApp) || sharedAppWithoutBot
 
   const reset = () => {
     nativeAbort.current?.abort()
@@ -180,7 +177,7 @@ export function SlackManagedUsersModal({
       return
     }
     if (message.credentialGroupId !== credentialGroupId) {
-      toast.error("Couldn't verify the Slack app")
+      toast.error("Couldn't verify Slack app")
       return
     }
     void queryClient.invalidateQueries({
@@ -237,13 +234,10 @@ export function SlackManagedUsersModal({
       pending ||
       (sharedAppInstalled && !sharedAppNeedsUpdate) ||
       (sharedAppWithoutBot && !memberOnlyCanAuthorize) ||
-      !requiredScopes.length
+      !hasAuthorizationTarget
     )
       return
-    const body = {
-      ...(selectedApp ? { appId: selectedApp.appId, teamId: selectedApp.teamId } : {}),
-      requiredScopes,
-    }
+    const body = selectedApp ? { appId: selectedApp.appId, teamId: selectedApp.teamId } : {}
 
     if (isDesktopApp()) {
       const controller = new AbortController()
@@ -282,7 +276,7 @@ export function SlackManagedUsersModal({
     }
     const opened = window.open('about:blank', 'slack-managed-users', 'width=720,height=760')
     if (!opened) {
-      toast.error("Couldn't verify the Slack app", { description: 'Allow pop-ups for Sim' })
+      toast.error("Couldn't verify Slack app", { description: 'Allow pop-ups for Sim' })
       return
     }
     popup.current = opened
@@ -304,7 +298,7 @@ export function SlackManagedUsersModal({
         popup.current = null
         expectedState.current = null
         setPending(false)
-        toast.error("Couldn't verify the Slack app", { description: 'Authorization expired' })
+        toast.error("Couldn't verify Slack app", { description: 'Authorization expired' })
       }, AUTHORIZATION_TIMEOUT_MS)
     } catch (authorizationError) {
       if (popup.current !== opened) return
@@ -344,7 +338,7 @@ export function SlackManagedUsersModal({
     checkingSetup ||
     Boolean(failedSetup) ||
     (sharedAppWithoutBot && !memberOnlyCanAuthorize) ||
-    !requiredScopes.length
+    !hasAuthorizationTarget
 
   return (
     <>
@@ -363,7 +357,7 @@ export function SlackManagedUsersModal({
               <LoadingStatus>Checking the installed Slack app…</LoadingStatus>
             </ChipModalField>
           ) : failedSetup ? (
-            <QueryLoadError query={failedSetup} fallback="Couldn't check the installed Slack app" />
+            <QueryLoadError query={failedSetup} fallback="Couldn't check installed Slack app" />
           ) : sharedAppWithoutBot ? (
             <ChipModalField type='custom' title='Member accounts'>
               <p className='text-sm text-[var(--text-muted)]'>

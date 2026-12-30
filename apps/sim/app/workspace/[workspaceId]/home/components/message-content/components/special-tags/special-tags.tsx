@@ -2346,7 +2346,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
         toast.success(`Access to ${response.data.mount.name} granted`)
       }
     } catch {
-      toast.error("Couldn't open the folder picker")
+      toast.error("Couldn't open folder picker")
     } finally {
       setPicking(false)
     }

@@ -110,7 +110,7 @@ function WorkspaceBudgetContent({
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         !seeded && isError && !isFetching
-          ? getUserFacingErrorMessage(error, "Couldn't load the budget")
+          ? getUserFacingErrorMessage(error, "Couldn't load budget")
           : null
       }
       onRetry={() => void refetch()}
@@ -160,7 +160,7 @@ function WorkspaceBudgetForm({
     ? null
     : 'Enter a whole number of credits, or leave blank for no budget'
   const saveError = updateBudget.error
-    ? getUserFacingErrorMessage(updateBudget.error, "Couldn't update the budget. Try again")
+    ? getUserFacingErrorMessage(updateBudget.error, "Couldn't update budget. Try again")
     : null
 
   const save = (creditLimit: number | null) =>

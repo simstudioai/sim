@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect } from 'react'
 import { Chip, ChipLink, pageHeadingClassName } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ArrowLeft, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { useCanGoBack } from '@/hooks/use-can-go-back'
@@ -108,7 +108,7 @@ export function ErrorState({ error, reset, title, loggerName, children }: ErrorS
   return (
     <ErrorShell title={title}>
       {children}
-      <Chip variant='primary' onClick={reset}>
+      <Chip leftIcon={RefreshCw} variant='primary' onClick={reset}>
         Try again
       </Chip>
     </ErrorShell>

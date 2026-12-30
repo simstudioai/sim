@@ -1,10 +1,11 @@
 'use client'
 
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
-import { Chip, chipIconSlotClass, OverflowText, Spinner } from '@sim/emcn'
+import { Chip, chipIconSlotClass, OverflowText } from '@sim/emcn'
 import { HelpCircle, Link, RefreshCw, Settings, Sparkles } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
+import { LoadingStatus } from '@/components/ui'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
   CHAT_SEARCH_QUERY_MAX_LENGTH,
@@ -358,10 +359,9 @@ export function OrganizationSearchResults({
           pageResults.length > 0 ||
           matches.length > 0 ||
           showMoreRow) && (
-          <div role='status' className='px-3 py-2 text-sm text-[var(--text-muted)]'>
-            <Spinner />
-            <span className='sr-only'>Searching chats…</span>
-          </div>
+          <LoadingStatus inline className='flex px-3 py-2'>
+            Searching chats…
+          </LoadingStatus>
         )
       )}
       {navigationGroup}
@@ -400,10 +400,7 @@ export function OrganizationSearchResults({
             >
               <span aria-hidden className='size-4 shrink-0' />
               {search.isFetchingNextPage ? (
-                <span role='status'>
-                  <Spinner />
-                  <span className='sr-only'>Loading</span>
-                </span>
+                <LoadingStatus inline>Loading</LoadingStatus>
               ) : search.isFetchNextPageError ? (
                 "Couldn't load chats. Try again"
               ) : search.hasNextPage ? (

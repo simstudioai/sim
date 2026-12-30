@@ -104,7 +104,7 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
   }
   return (
     <SettingsPanel tabs={tabs}>
-      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load your import" /> : null}
+      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load import" /> : null}
     </SettingsPanel>
   )
 }
@@ -186,9 +186,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     start.mutate(body, {
       onError: (error) =>
         toastError(
-          body.action === 'preview'
-            ? "Couldn't look through your Glean"
-            : "Couldn't start the import",
+          body.action === 'preview' ? "Couldn't look through your Glean" : "Couldn't start import",
           error
         ),
     })
@@ -326,7 +324,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         !isConnectingWithheld &&
         canConnect &&
         !isReportMissing && (
-          <QueryLoadError query={accounts} fallback="Couldn't load your Glean connection" />
+          <QueryLoadError query={accounts} fallback="Couldn't load Glean connection" />
         )}
     </>
   )
@@ -435,7 +433,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (!report) {
       return reportQuery.isError ? (
         <ResourceLoadError
-          message="Couldn't load your items"
+          message="Couldn't load items"
           isRetrying={loads.some(({ isFetching }) => isFetching)}
           onRetry={() => {
             for (const load of loads) if (load.isError) void load.refetch()

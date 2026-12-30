@@ -10,6 +10,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
@@ -194,7 +195,7 @@ export function DirectorySyncForm({
                     </ChipLink>
                   )}
                   {!provisioning.isFetching && !scimReady && (
-                    <Chip onClick={() => void provisioning.refetch()}>
+                    <Chip leftIcon={RefreshCw} onClick={() => void provisioning.refetch()}>
                       {provisioning.isError ? 'Try again' : 'Refresh'}
                     </Chip>
                   )}

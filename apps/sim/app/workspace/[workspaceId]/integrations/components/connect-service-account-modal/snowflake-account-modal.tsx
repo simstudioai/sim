@@ -233,7 +233,7 @@ function SnowflakeAccountForm({
       setTokenError(
         SNOWFLAKE_DESCRIPTOR
           ? getTokenServiceAccountErrorMessage(SNOWFLAKE_DESCRIPTOR, code)
-          : "Couldn't verify the credential. Check the details and try again"
+          : "Couldn't verify credential. Check the details and try again"
       )
     }
   }

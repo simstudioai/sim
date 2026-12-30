@@ -89,7 +89,7 @@ export function Browser() {
   const { pending: downloadDirectoryPending, mutate: chooseDownloadDirectory } =
     useDesktopPreferenceMutation(
       (bridge) => bridge.settings.chooseBrowserDownloadDirectory(),
-      "Couldn't update the browser download location",
+      "Couldn't update browser download location",
       setPreferences
     )
 

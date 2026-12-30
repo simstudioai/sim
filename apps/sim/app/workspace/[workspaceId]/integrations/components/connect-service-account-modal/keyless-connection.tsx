@@ -215,7 +215,7 @@ export function KeylessTrustFields({
       )}
       {setup.error && (
         <ChipModalError>
-          {getUserFacingErrorMessage(setup.error, "Couldn't start a keyless connection. Try again")}
+          {getUserFacingErrorMessage(setup.error, "Couldn't start keyless connection. Try again")}
         </ChipModalError>
       )}
       {setup.trust && (
@@ -335,7 +335,7 @@ export function useSavedConnectionSubmit({
         codeMessage ??
           getUserFacingErrorMessage(
             submitError,
-            "Couldn't verify the credential. Check the details and try again"
+            "Couldn't verify credential. Check the details and try again"
           )
       )
     }

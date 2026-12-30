@@ -3255,7 +3255,7 @@ export function useChat(
               error: err.message,
             })
             if (streamGenRef.current === gen) {
-              setError(chatErrorFrom("Couldn't get a response", err))
+              setError(chatErrorFrom("Couldn't get response", err))
             }
             return false
           }
@@ -4021,7 +4021,7 @@ export function useChat(
               await pendingStop
             } else {
               const predecessor = queuedSendHandoff?.supersededStreamId
-              if (!predecessor) throw new Error("Couldn't identify the previous response")
+              if (!predecessor) throw new Error("Couldn't identify previous response")
               const stopped = await requestJson(mothershipChatAbortContract, {
                 keepalive: true,
                 signal: createTimeoutSignal(STOP_REQUEST_TIMEOUT_MS),
@@ -4084,7 +4084,7 @@ export function useChat(
               clearActiveTurn()
               setTransportIdle()
             }
-            setError(chatErrorFrom("Couldn't stop the previous response", err))
+            setError(chatErrorFrom("Couldn't stop previous response", err))
             /* Nothing was sent. Hand the message back so it stays in its chat's queue
                even if the user has switched chats since the Stop began. */
             return { userMessageId, reason: 'stop-failed', admissionUnknown }
@@ -4425,7 +4425,7 @@ export function useChat(
           return consumedByTranscript
         }
         if (isStreamSchemaValidationError(err)) {
-          setError(chatErrorFrom("Couldn't get a response", err))
+          setError(chatErrorFrom("Couldn't get response", err))
           if (gen !== undefined && streamGenRef.current === gen) {
             finalize({
               error: true,
@@ -4925,7 +4925,7 @@ export function useChat(
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
         }
-        setError(chatErrorFrom("Couldn't stop the previous response", err))
+        setError(chatErrorFrom("Couldn't stop previous response", err))
         rejectStopOperation(err)
         throw err
       }
@@ -5038,7 +5038,7 @@ export function useChat(
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
         }
-        setError(chatErrorFrom("Couldn't stop the previous response", err))
+        setError(chatErrorFrom("Couldn't stop previous response", err))
         rejectStopOperation(err)
         throw err
       }
@@ -5160,7 +5160,7 @@ export function useChat(
           invalidateChatQueries()
         }
         if (streamGenRef.current === stoppedGeneration) {
-          setError(chatErrorFrom("Couldn't stop the previous response", err))
+          setError(chatErrorFrom("Couldn't stop previous response", err))
         }
         rejectStopOperation(err)
         throw err

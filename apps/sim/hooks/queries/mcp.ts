@@ -720,7 +720,7 @@ export function useMcpServerTest() {
         ? ({
             success: false,
             message: 'Connection failed',
-            error: getUserFacingErrorMessage(mutation.error, "Couldn't reach the server"),
+            error: getUserFacingErrorMessage(mutation.error, "Couldn't reach server"),
           } as McpServerTestResult)
         : null),
     isTestingConnection: mutation.isPending,

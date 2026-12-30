@@ -37,7 +37,7 @@ export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
   const accessDenied = isApiClientError(error) && (error.status === 403 || error.status === 404)
   if (accessDenied) return <ExtensionUnavailable scope='workspace' onRetry={() => void refetch()} />
   const loadError = error && (
-    <QueryLoadError query={hostContext} fallback="Couldn't load this workspace" />
+    <QueryLoadError query={hostContext} fallback="Couldn't load workspace" />
   )
   if (!data) {
     return (

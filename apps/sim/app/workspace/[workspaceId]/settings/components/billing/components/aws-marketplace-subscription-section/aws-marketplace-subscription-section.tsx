@@ -30,10 +30,7 @@ export function AwsMarketplaceSubscriptionSection({
   const { error } = licensesQuery
   const licenses = readableData(licensesQuery)
   const errorState = error && (
-    <QueryLoadError
-      query={licensesQuery}
-      fallback="Couldn't load your AWS Marketplace subscription"
-    />
+    <QueryLoadError query={licensesQuery} fallback="Couldn't load AWS Marketplace subscription" />
   )
   if (!licenses?.length) return errorState
 

@@ -2830,7 +2830,7 @@ describe('useChat remount send recovery', () => {
           expect.objectContaining({ id: queued.id, content: queued.content }),
         ])
         expect(getResult().error).toEqual({
-          title: "Couldn't stop the previous response",
+          title: "Couldn't stop previous response",
           description: 'The previous response is still stopping',
         })
         const failed = allQueuedMessages()[0]
@@ -3124,7 +3124,7 @@ describe('useChat remount send recovery', () => {
         })
         expect(state.postBodies).toHaveLength(0)
         expect(getResult().error).toEqual({
-          title: "Couldn't stop the previous response",
+          title: "Couldn't stop previous response",
           description: 'The previous response is still stopping',
         })
         expect(readQueuedSendHandoffState()).toBeNull()

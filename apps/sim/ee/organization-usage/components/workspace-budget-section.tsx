@@ -81,11 +81,11 @@ export function BudgetSection({ label, action, budget, error, query }: BudgetSec
     <SettingsSection label={label} actions={action}>
       {!budget ? (
         error ? (
-          <QueryLoadError query={query} fallback="Couldn't load the budget" />
+          <QueryLoadError query={query} fallback="Couldn't load budget" />
         ) : null
       ) : (
         <div className='flex flex-col gap-3'>
-          {error ? <QueryLoadError query={query} fallback="Couldn't refresh the budget" /> : null}
+          {error ? <QueryLoadError query={query} fallback="Couldn't refresh budget" /> : null}
           {budget.creditLimit === null ? (
             <span className='text-caption text-[var(--text-muted)]'>No budget</span>
           ) : (

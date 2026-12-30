@@ -14,7 +14,7 @@ export function toastTimezoneEditBlocked(state: TimezoneState): boolean {
       description: 'Your timezone is still loading. Try again in a moment',
     })
   } else if (state.status === 'error') {
-    toast.error("Couldn't load your timezone", {
+    toast.error("Couldn't load timezone", {
       description: 'Try again before editing Date cells',
     })
   } else {

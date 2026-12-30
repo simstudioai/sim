@@ -272,7 +272,7 @@ function getDroppedFiles(dataTransfer: DataTransfer): File[] {
     if (item.kind !== 'file') continue
     const entry = item.webkitGetAsEntry?.()
     if (entry?.isDirectory) {
-      toast.error(`Couldn't upload the folder "${entry.name}"`, {
+      toast.error(`Couldn't upload folder "${entry.name}"`, {
         description: 'Create a folder in Files, then upload the files inside it',
       })
       continue
@@ -1276,7 +1276,7 @@ function FilesContent() {
         await triggerArchiveDownload({ workspaceId, ...selection })
       } catch (err) {
         logger.error('Failed to download selection:', err)
-        toastError("Couldn't download the selected files", err)
+        toastError("Couldn't download selected files", err)
       } finally {
         archiveDownloadInFlightRef.current = false
         setIsDownloadingArchive(false)

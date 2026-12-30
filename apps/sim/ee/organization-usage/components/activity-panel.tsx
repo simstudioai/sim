@@ -83,7 +83,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
             )}
           </div>
           {breakdown.error && (breakdownBlocked || !breakdown.isFetchNextPageError) && (
-            <QueryLoadError query={breakdown} fallback="Couldn't load the breakdown" />
+            <QueryLoadError query={breakdown} fallback="Couldn't load breakdown" />
           )}
           {!rows ? null : rows.length === 0 ? (
             <EmptyLine>No activity in this period</EmptyLine>

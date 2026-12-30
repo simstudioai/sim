@@ -31,7 +31,7 @@ interface WorkspaceListProps {
 }
 
 export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceListProps) {
-  const { workspaces, pinnedWorkspaceIds, isLoading, isFailed, refetch } =
+  const { workspaces, pinnedWorkspaceIds, isLoading, isFailed, isFetching, refetch } =
     useOrganizationWorkspaces(organizationId)
   const { mutate: togglePin } = useToggleWorkspacePin()
   const menu = useContextMenu()
@@ -59,6 +59,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           noun='workspaces'
           failed={isFailed}
           onRetry={refetch}
+          isRetrying={isFetching}
           inMenu={Boolean(flyout)}
         />
       )}

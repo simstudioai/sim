@@ -1,7 +1,6 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Spinner } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { LoadingStatus } from '@/components/ui'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
@@ -103,10 +102,7 @@ function LoadedResourceWorkspaceHost({
   const host = reachableHost(hostQuery, workspaceId, organizationId)
   if (isPending)
     return inline ? (
-      <span role='status' className='inline-flex'>
-        <Spinner />
-        <span className='sr-only'>Loading resource…</span>
-      </span>
+      <LoadingStatus inline>Loading resource…</LoadingStatus>
     ) : (
       <div className='flex h-full'>
         <LoadingStatus>Loading resource…</LoadingStatus>
