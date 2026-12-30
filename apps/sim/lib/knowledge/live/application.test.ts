@@ -89,7 +89,9 @@ vi.mock('@/lib/knowledge/live/accounts', () => ({
     account: listed,
   }),
 }))
-vi.mock('@/lib/knowledge/live/providers', () => ({
+vi.mock('@/lib/knowledge/live/providers', async (original) => ({
+  hasModifiedDate: (await original<typeof import('@/lib/knowledge/live/providers')>())
+    .hasModifiedDate,
   filtersByPerson: (provider: string) => provider !== 'notion',
   liveSearchGuidance: (providers: string[]) => `Live coverage: ${[...new Set(providers)]}`,
   searchNativeProvider: mocks.search,
@@ -1647,6 +1649,77 @@ describe('authorized live retrieval', () => {
         searchLiveKnowledge.execute({ principal, input: { ...input, involving: 'Jane Doe' } })
       ).rejects.toThrow()
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
+    })
+  })
+  describe('an updated-date filter reaching a source without updated dates', () => {
+    const zoom = {
+      ...account,
+      id: 'zoom-account',
+      provider: 'zoom' as const,
+      providerId: 'mcp:zoom',
+      type: 'managed_mcp' as const,
+      displayName: 'Meetings',
+    }
+    const updatedSince = { modifiedAfter: '2026-01-01T00:00:00Z' }
+    const zoomStatus = (result: Awaited<ReturnType<typeof searchLiveKnowledge.execute>>) =>
+      result.live?.accounts.find((row) => row.accountId === zoom.id)
+    beforeEach(() => {
+      setEnv({ ZOOM_SEARCH: true })
+      dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org' }])
+      mocks.accounts.mockResolvedValue([account, zoom])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === zoom.id ? zoom : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockResolvedValue({ meetings: [] })
+    })
+    it.each([
+      ['an updated-after bound', updatedSince],
+      ['an updated-before bound', { modifiedBefore: '2026-12-01T00:00:00Z' }],
+      ['updated and start bounds', { ...updatedSince, startDate: '2026-01-01T00:00:00Z' }],
+    ])(
+      'reports no matches from it without searching it or marking the search partial: %s',
+      async (_case, filters) => {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, filters },
+        })
+        expect(mocks.resolveAccount.mock.calls.map(([, , id]) => id)).toEqual([account.id])
+        expect(mocks.mcpCall).not.toHaveBeenCalled()
+        expect(zoomStatus(result)).toMatchObject({
+          status: 'ok',
+          message: expect.stringContaining('no updated date'),
+        })
+        expect(result.retrieval.status).toBe('complete')
+      }
+    )
+    it.each([
+      ['names it as the source', { filters: { ...updatedSince, source: 'zoom' } }],
+      [
+        'sends it a native query',
+        { filters: updatedSince, nativeQueries: [{ provider: 'zoom' as const, query: 'launch' }] },
+      ],
+    ])(
+      'still tells a search that %s that it cannot filter by updated date',
+      async (_case, aimed) => {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, ...aimed },
+        })
+        expect(mocks.mcpCall).not.toHaveBeenCalled()
+        expect(zoomStatus(result)).toMatchObject({
+          status: 'unavailable',
+          message: expect.stringContaining('start dates'),
+        })
+        expect(result.retrieval.status).toBe('partial')
+      }
+    )
+    it('still searches it by meeting start date', async () => {
+      await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, filters: { startDate: '2026-01-01T00:00:00Z' } },
+      })
+      expect(mocks.mcpCall).toHaveBeenCalledWith('search_meetings', expect.anything())
     })
   })
   it('rechecks revoked account access on every document read', async () => {

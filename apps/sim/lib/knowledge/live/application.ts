@@ -84,7 +84,11 @@ import { isManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-con
 import { joinMessages } from '@/lib/knowledge/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
-import { filtersByPerson, liveSearchGuidance } from '@/lib/knowledge/live/providers'
+import {
+  filtersByPerson,
+  hasModifiedDate,
+  liveSearchGuidance,
+} from '@/lib/knowledge/live/providers'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   type LiveAccount,
@@ -335,6 +339,9 @@ export const LIVE_OVER_ACCOUNT_LIMIT_MESSAGE = `Not searched: one search covers 
 /** Account status when a search filtered by person reaches a provider that cannot apply it. */
 export const LIVE_NO_PERSON_FILTER_MESSAGE =
   'Not searched: this source cannot filter by this person. Search it without involving.'
+/** Account status when an updated-date filter reaches a source whose items carry no updated date. */
+const LIVE_NO_MODIFIED_DATE_MESSAGE =
+  "No matches: this source's items have no updated date, so updated-date filters match none of them."
 /** Previews center on the query's longest matching term, like indexed passages. */
 const PREVIEW_CHARACTERS = 1800
 /**
@@ -719,8 +726,17 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         ...(await unreachedQueryStatus(query, input, filters?.source, allAccounts, approvals)),
       }))
     )
+    /**
+     * Updated-date bounds match nothing in a source without updated dates, so a search not aimed
+     * at that source skips it; one aimed at it still searches it to say why.
+     */
+    const undated =
+      queries || filters?.source || !(filters?.modifiedAfter || filters?.modifiedBefore)
+        ? []
+        : reachable.filter((account) => !hasModifiedDate(account.provider))
+    const dated = reachable.filter((account) => !undated.includes(account))
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
-    const eligible = reachable.filter(
+    const eligible = dated.filter(
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
@@ -1242,11 +1258,16 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         Boolean(input.involving)
       ),
     ].join('\n')
-    const unsearched: [LiveAccount[], string][] = [
-      [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE],
-      [reachable.filter((account) => !eligible.includes(account)), LIVE_NO_PERSON_FILTER_MESSAGE],
+    const unsearched: [LiveAccount[], string, 'ok' | 'unavailable'][] = [
+      [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE, 'unavailable'],
+      [
+        dated.filter((account) => !eligible.includes(account)),
+        LIVE_NO_PERSON_FILTER_MESSAGE,
+        'unavailable',
+      ],
+      [undated, LIVE_NO_MODIFIED_DATE_MESSAGE, 'ok'],
     ]
-    for (const [skipped, message] of unsearched)
+    for (const [skipped, message, status] of unsearched)
       for (const account of skipped)
         for (const { queryIndex } of nativesFor(account))
           accounts.push({
@@ -1254,7 +1275,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             provider: account.provider,
             displayName: account.displayName,
             ...(queryIndex === undefined ? {} : { queryIndex }),
-            status: 'unavailable',
+            status,
             message,
           })
     accounts.push(...(await unreachedStatuses))
