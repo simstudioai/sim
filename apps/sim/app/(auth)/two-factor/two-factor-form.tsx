@@ -58,6 +58,11 @@ type Step =
 
 type CodeMethod = 'totp' | 'backup'
 
+/** The shared two-factor messages are one-line product copy; this page writes sentences. */
+function asSentence(text: string): string {
+  return !text || /[.…?!]$/.test(text) ? text : `${text}.`
+}
+
 const CODE_INPUT_ID = 'two-factor-code'
 const TRUST_DEVICE_ID = 'two-factor-trust-device'
 /** The expired screen's title already says to sign in again, so its reasons stop short of that. */
@@ -125,12 +130,12 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           return
         }
         if (readTwoFactorErrorCode(setupError) === 'TWO_FACTOR_ALREADY_ENABLED') {
-          setNotice(describeTwoFactorError(setupError, ''))
+          setNotice(asSentence(describeTwoFactorError(setupError, '')))
           setStep({ kind: 'code' })
           return
         }
         logger.warn('Could not start required two-factor setup', { error: setupError })
-        setError(describeTwoFactorError(setupError, "Couldn't start setup. Try again."))
+        setError(asSentence(describeTwoFactorError(setupError, "Couldn't start setup. Try again.")))
       },
     })
   }
@@ -172,7 +177,9 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
             expire(verifyError)
             return
           }
-          setError(describeTwoFactorError(verifyError, "Couldn't verify the code. Try again."))
+          setError(
+            asSentence(describeTwoFactorError(verifyError, "Couldn't verify the code. Try again."))
+          )
           setCode('')
           requestAnimationFrame(() => document.getElementById(CODE_INPUT_ID)?.focus())
         },
