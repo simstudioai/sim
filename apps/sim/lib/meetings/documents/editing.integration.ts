@@ -288,6 +288,7 @@ describe('editing the summary', () => {
             endMs: 1,
           },
         ],
+        givenNames: [],
         transcriptFullAtMs: null,
         url: `https://sim.example/o/${organizationId}/meetings/${meetingId}`,
       }

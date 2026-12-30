@@ -9,6 +9,7 @@ import {
   meetingAttendee,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   organization,
   outboxEvent,
@@ -16,7 +17,7 @@ import {
 } from '@sim/db/schema'
 import type { MeetingDocPart } from '@sim/realtime-protocol/rooms'
 import { generateId } from '@sim/utils/id'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import type { List, Nodes } from 'mdast'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
@@ -29,6 +30,7 @@ import {
   appendMeetingLines,
   deleteMeeting,
   getMeeting,
+  nameMeetingSpeaker,
   recordMeetingHeartbeat,
   renameMeeting,
   restoreMeeting,
@@ -758,9 +760,9 @@ describe('the other voice in a meeting of two', () => {
     await db
       .insert(meetingAttendee)
       .values(invited.map((email) => ({ meetingId: id, email, name: email.split('@')[0] })))
-    answers(draft())
+    answers({ voices: [] }, draft())
     await run(id)
-    const prompt = String(requestOf(0).messages?.[0].content)
+    const prompt = String(requestOf(1).messages?.[0].content)
     return prompt.match(/<other-speaker-[\w-]+>\n(.*)\n/)?.[1] ?? null
   }
 
@@ -779,6 +781,99 @@ describe('the other voice in a meeting of two', () => {
 
   it('is nobody when the only person listed may be the owner, unrecognized', async () => {
     expect(await otherVoice(undefined, ['Speaker 1'], ['owner@calendar.test'])).toBeNull()
+  })
+})
+
+describe('naming the voices before the summary is written', () => {
+  /**
+   * A meeting where the owner asks Theo for something and Speaker 1 answers, Speaker 2 says their
+   * own name but the owner already named them Lee, and Speaker 3 was guessed during the call.
+   */
+  async function named(): Promise<string> {
+    const id = await start()
+    const said: Record<number, Partial<TranscriptLine>> = {
+      1: { text: 'Theo, can you take the pricing page?' },
+      2: { text: 'Sure, I will have it by Friday.' },
+      3: { text: 'Great, thanks.' },
+      8: { text: "I'm Robin, by the way." },
+    }
+    const batch = lines(14).map((each) => ({ ...each, ...said[each.seq] }))
+    await appendMeetingLines.execute({
+      principal: as(owner),
+      input: {
+        organizationId,
+        meetingId: id,
+        lines: batch,
+        speakers: batch
+          .filter(({ track }) => track === 'others')
+          .map(({ seq }) => ({
+            seq,
+            label: seq === 2 ? 'Speaker 1' : seq === 8 ? 'Speaker 2' : 'Speaker 3',
+          })),
+        speakerNames: [{ label: 'Speaker 3', name: 'Live Guess' }],
+      },
+    })
+    await nameMeetingSpeaker.execute({
+      principal: as(owner),
+      input: { organizationId, meetingId: id, label: 'Speaker 2', name: 'Lee' },
+    })
+    await stop(id)
+    await startsFinished()
+    return id
+  }
+  const names = (meetingId: string) =>
+    db
+      .select({
+        label: meetingSpeaker.label,
+        owner: meetingSpeaker.ownerName,
+        inferred: meetingSpeaker.inferredName,
+      })
+      .from(meetingSpeaker)
+      .where(eq(meetingSpeaker.meetingId, meetingId))
+      .orderBy(asc(meetingSpeaker.label))
+
+  it('keeps the names the transcript proves with the summary, never over the owner’s', async () => {
+    const id = await named()
+    answers(
+      {
+        voices: [
+          { label: 'Speaker 1', name: 'Theo', addressLine: 1, replyLine: 2, introLine: null },
+          { label: 'Speaker 2', name: 'Robin', addressLine: null, replyLine: null, introLine: 8 },
+        ],
+      },
+      draft()
+    )
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await names(id)).toEqual([
+      { label: 'Speaker 1', owner: null, inferred: 'Theo' },
+      { label: 'Speaker 2', owner: 'Lee', inferred: null },
+    ])
+    expect(requestOf(0).responseFormat?.name).toBe('meeting_speakers')
+    const transcript = String(requestOf(1).messages?.[0].content)
+    expect(transcript).toContain('Theo: Sure, I will have it by Friday.')
+    expect(transcript).toContain("Lee: I'm Robin, by the way.")
+    expect(transcript).not.toContain('Live Guess')
+    const charged = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
+    expect(charged.map(({ eventKey }) => eventKey?.split(':').at(-1)).sort()).toEqual([
+      'draft',
+      'speakers',
+    ])
+  })
+
+  it('leaves the names as they were, and still writes the summary, when naming fails', async () => {
+    const id = await named()
+    answers('not an answer', draft())
+
+    await run(id)
+
+    expect((await state(id)).status).toBe('ready')
+    expect(await names(id)).toEqual([
+      { label: 'Speaker 2', owner: 'Lee', inferred: null },
+      { label: 'Speaker 3', owner: null, inferred: 'Live Guess' },
+    ])
   })
 })
 

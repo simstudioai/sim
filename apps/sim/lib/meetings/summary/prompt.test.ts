@@ -31,6 +31,7 @@ const input = (values: Partial<SummaryInput>): SummaryInput => ({
   ownAddress: ADA.email,
   notes: null,
   lines: [said('me', null), said('others', 'Speaker 1'), said('others', 'Speaker 1')],
+  givenNames: [],
   transcriptFullAtMs: null,
   url: 'https://sim.example.com/meetings/m1',
   ...values,
