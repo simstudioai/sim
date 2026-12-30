@@ -25,11 +25,6 @@ export interface ChipEmailsInputProps {
   placeholder?: string
   /** Placeholder shown once at least one chip exists; defaults to `Add another`. */
   placeholderWithTags?: string
-  /**
-   * Chip surface. `'block'` is the taller multi-row form variant.
-   * @default 'block'
-   */
-  variant?: 'default' | 'block'
   /** Disables the input and hides the per-chip remove buttons. */
   disabled?: boolean
   /** Focus the input when the component mounts. */
@@ -60,7 +55,6 @@ export function ChipEmailsInput({
   allowDomains = false,
   placeholder,
   placeholderWithTags,
-  variant = 'block',
   disabled,
   autoFocus,
   id,
@@ -168,7 +162,7 @@ export function ChipEmailsInput({
 
   return (
     <TagInput
-      variant={variant}
+      variant='block'
       items={items}
       onAdd={handleAdd}
       onAddMany={handleAddMany}

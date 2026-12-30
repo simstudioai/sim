@@ -1,16 +1,10 @@
 import { ChevronDown } from '../../icons'
-import { cn } from '../../lib/cn'
 import { chipIconSlotClass } from './chrome'
-
-interface ChipChevronDownProps {
-  /** Layout-only extras (e.g. `ml-auto` to push the chevron flush right). Never chrome. */
-  className?: string
-}
 
 /**
  * Canonical trailing chevron adornment for chip-style dropdown triggers — a
  * 16px hidden-from-AT slot holding the 16px {@link ChevronDown} glyph in
- * `--text-icon`, matching the chevron `ChipDropdown` owns internally. Use it
+ * `--text-icon`, as `ChipDropdown` and `ChipDatePicker` render it. Use it
  * inside hand-built `chipVariants` triggers (breadcrumb dropdowns, header
  * "New column"-style buttons) instead of re-deriving the span + icon markup.
  *
@@ -20,9 +14,9 @@ interface ChipChevronDownProps {
  *   <ChipChevronDown />
  * </button>
  */
-export function ChipChevronDown({ className }: ChipChevronDownProps) {
+export function ChipChevronDown() {
   return (
-    <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]', className)}>
+    <span aria-hidden className={`${chipIconSlotClass} text-[var(--text-icon)]`}>
       <ChevronDown className='size-4' />
     </span>
   )

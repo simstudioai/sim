@@ -2,10 +2,30 @@
 
 import { type ComponentType, type ReactNode, useRef } from 'react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
+import { cva } from 'class-variance-authority'
 import { useScrollEdges } from '../../hooks/use-scroll-edges'
 import { cn } from '../../lib/cn'
-import { segmentedControlClass, segmentedControlItemVariants } from '../chip/segmented-control'
+import { chipVariants } from '../chip/chip'
+import { chipBorderShadowRing, chipFilledFillTokens, chipGeometryClass } from '../chip/chrome'
 import { scrollFadeAttributes, scrollFadeXClass } from '../scroll-fade/scroll-fade'
+
+/** The 30px chip geometry, including the inset around the segments. */
+const SWITCH_CLASS = cn(
+  chipGeometryClass,
+  chipFilledFillTokens,
+  'inline-flex w-fit max-w-full [scrollbar-width:none] gap-0 overflow-x-auto p-0.5 max-md:pointer-coarse:min-h-12 [&::-webkit-scrollbar]:hidden'
+)
+
+/** The selected segment keeps its raised surface through hover and keyboard focus. */
+const segmentVariants = cva('h-full shrink-0 justify-center rounded-sm whitespace-nowrap', {
+  variants: {
+    active: {
+      true: `bg-[var(--surface-raised)] text-[var(--text-body)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-raised)]`,
+      false:
+        'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
+    },
+  },
+})
 
 /**
  * One segment in a {@link ChipSwitch}. `label` accepts a `ReactNode` so callers
@@ -96,7 +116,7 @@ export function ChipSwitch<T extends string>({
       aria-describedby={ariaDescribedBy}
       aria-required={ariaRequired}
       aria-invalid={ariaInvalid}
-      className={cn(scrollFadeXClass, segmentedControlClass, className)}
+      className={cn(scrollFadeXClass, SWITCH_CLASS, className)}
     >
       {options.map((option) => {
         const Icon = option.icon
@@ -106,7 +126,10 @@ export function ChipSwitch<T extends string>({
             key={option.value}
             value={option.value}
             disabled={option.disabled}
-            className={cn(segmentedControlItemVariants({ active: isActive }))}
+            className={cn(
+              chipVariants({ active: isActive }),
+              segmentVariants({ active: isActive })
+            )}
           >
             {Icon ? <Icon className='size-4 shrink-0 text-[var(--text-icon)]' /> : null}
             {option.label}

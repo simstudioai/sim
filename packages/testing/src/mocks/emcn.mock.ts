@@ -60,9 +60,10 @@ export const emcnMockFns = {
 /**
  * Mock module for `@sim/emcn` covering ONLY its non-component surface: `toast`, `useToast`,
  * `ToastProvider` (renders `children`), `cn`, and the shared class strings (empty) that modules
- * read at load time. Components are deliberately absent — the local component shims differ per
- * test (what each renders and which props it forwards), so a test that renders emcn components
- * spreads this object and adds its own shims.
+ * read at load time, plus `Spinner` as a null shim (a loading indicator no test asserts on).
+ * Other components are deliberately absent — the local component shims differ per test (what
+ * each renders and which props it forwards), so a test that renders emcn components spreads this
+ * object and adds its own shims.
  *
  * @example
  * ```ts

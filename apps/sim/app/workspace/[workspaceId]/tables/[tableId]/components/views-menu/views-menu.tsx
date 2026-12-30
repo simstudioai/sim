@@ -90,7 +90,7 @@ export const ViewsMenu = memo(function ViewsMenu({
   }
 
   return (
-    <Popover size='md' open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type='button'
@@ -112,7 +112,6 @@ export const ViewsMenu = memo(function ViewsMenu({
         minWidth={240}
         maxWidth={320}
         maxHeight={420}
-        border
         className={POPOVER_ANIMATION_CLASSES}
       >
         <PopoverSection>Views</PopoverSection>

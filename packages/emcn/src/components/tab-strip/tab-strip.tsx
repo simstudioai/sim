@@ -163,17 +163,13 @@ export type TabStripSelectionSource = 'pointer' | 'keyboard'
 
 /**
  * The new-tab slot holds either the built-in button or a caller's own control,
- * never both — a supplied control owns its own label and limit, so `onNew`,
- * `newTabLabel` and `maxTabs` are not merely ignored alongside it, they are
- * rejected.
+ * never both — a supplied control owns its own action, so `onNew` is not
+ * merely ignored alongside it, it is rejected.
  */
 type TabStripNewTabProps =
   | {
       /** Omit to hide the new-tab button. */
       onNew?: () => void
-      newTabLabel?: string
-      /** Disables the new-tab button, with a tooltip explaining why. */
-      maxTabs?: number
       newTabControl?: never
     }
   | {
@@ -184,8 +180,6 @@ type TabStripNewTabProps =
        */
       newTabControl: ReactNode
       onNew?: never
-      newTabLabel?: never
-      maxTabs?: never
     }
 
 export type TabStripProps = TabStripBaseProps & TabStripNewTabProps
@@ -220,12 +214,6 @@ interface TabStripBaseProps {
   ) => void
   /** In-flow controls pinned to the far end; use `TabStripAction` for icon actions. */
   endActions?: ReactNode
-  /**
-   * Out-of-flow content that has to live inside the strip — a context menu
-   * anchored to a tab, say. Rendered last and contributing no layout, which is
-   * what separates it from {@link TabStripBaseProps.endActions}.
-   */
-  overlays?: ReactNode
   /** Defaults to `floating`. See {@link TabStripVariant}. */
   variant?: TabStripVariant
   /** Larger labels and targets for content navigation, such as dashboard sections. */
@@ -520,17 +508,13 @@ export function TabStrip({
   onNew,
   onReorder,
   onTabDragStart,
-  maxTabs,
-  newTabLabel = 'New tab',
   newTabControl,
   endActions,
-  overlays,
   variant = 'floating',
   dividers = true,
   className,
 }: TabStripProps) {
   const stripId = useId()
-  const atLimit = maxTabs !== undefined && tabs.length >= maxTabs
   const stripRef = useRef<HTMLDivElement>(null)
   const scrollNodeRef = useRef<HTMLDivElement>(null)
   const draggedIdRef = useRef<string | null>(null)
@@ -967,13 +951,7 @@ export function TabStrip({
           {newTabControl}
         </div>
       ) : onNew ? (
-        <TabStripAction
-          variant='ghost'
-          aria-label={newTabLabel}
-          disabled={atLimit}
-          disabledReason={`Maximum of ${maxTabs} tabs`}
-          onClick={onNew}
-        >
+        <TabStripAction variant='ghost' aria-label='New tab' onClick={onNew}>
           <Plus className='size-4' />
         </TabStripAction>
       ) : null}
@@ -982,7 +960,6 @@ export function TabStrip({
           {endActions}
         </div>
       )}
-      {overlays}
     </div>
   )
 }

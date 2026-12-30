@@ -182,7 +182,6 @@ export function TransferOwnershipDialog({
 
             {hasPaidSubscription && (
               <Banner
-                variant='default'
                 className='rounded-md px-3 py-2'
                 textClassName='text-[var(--text-primary)]'
                 actionLabel={isOpeningBillingPortal ? 'Opening…' : 'Open Stripe billing portal'}
