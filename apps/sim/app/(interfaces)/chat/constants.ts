@@ -9,7 +9,7 @@ export const CHAT_ERROR_MESSAGES = {
   GENERIC_ERROR: "Couldn't process your message. Try again.",
   CHAT_UNAVAILABLE: 'Try again later.',
   CONNECTION_FAILED: "Couldn't connect. Check your connection and try again.",
-  INCOMPLETE_REPLY: 'This reply was interrupted and may be incomplete. Try again.',
+  INCOMPLETE_REPLY: 'This reply was cut off. Try again.',
 } as const
 
 /** The one notice that is not a failure: the visitor stopped the reply themselves. */
@@ -26,7 +26,7 @@ export const CHAT_INCOMPLETE_NOTICE = {
  * own reasons are written for the chat's owner and can mention their billing.
  */
 export const CHAT_REFUSAL_MESSAGES: Partial<Record<number, string>> = {
-  401: 'Your access to this chat has expired. Refresh the page to sign in again.',
+  401: 'Your session expired. Refresh the page to sign in again.',
   402: "This chat can't reply right now. Try again later.",
   403: "This chat isn't available right now.",
   404: 'This chat is unavailable.',

@@ -86,7 +86,7 @@ export function QueuedMessages({
             const editBlocked = isDispatching || msg.admissionUnknown === true
             const editBlockedReason = isDispatching
               ? 'Sending now'
-              : 'May already be sent; editing could send a second message'
+              : 'May already be sent. Editing could send it twice'
             return (
               <div
                 key={msg.id}

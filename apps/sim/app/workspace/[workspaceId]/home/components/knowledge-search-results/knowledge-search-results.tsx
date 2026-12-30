@@ -144,7 +144,7 @@ function LiveSearchResults({
           <ActivityStatus label={isPending ? 'Searching' : 'Updating results'} isActive />
         </div>
       )}
-      {awaitingRange && <EmptyLine>Choose the days to search</EmptyLine>}
+      {awaitingRange && <EmptyLine>Select date range</EmptyLine>}
       {isError && <QueryLoadError query={search} fallback="Couldn't run search" />}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
       {foundNothing && (
@@ -166,9 +166,9 @@ function LiveSearchResults({
           {onAskAssistant && (
             <p>
               {questionLike ? (
-                <>Search matches keywords, so try fewer words or {askAssistant('ask Assistant')}</>
+                <>Try fewer keywords, or {askAssistant('ask Assistant')}</>
               ) : (
-                <>You can {askAssistant('ask Assistant')} instead</>
+                <>Or {askAssistant('ask Assistant')}</>
               )}
             </p>
           )}
@@ -193,12 +193,12 @@ function LiveSearchResults({
         <p role='status' className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
           {noneSearched
             ? "Couldn't search apps"
-            : "Some apps couldn't be searched, so results are partial"}
+            : "Some apps couldn't be searched. Results are partial"}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
         <p className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
-          Results are incomplete, so try a narrower search
+          Results are incomplete. Try a narrower search
         </p>
       )}
       <div
@@ -227,7 +227,7 @@ function LiveSearchResults({
       </div>
       {settled && onAskAssistant && documents.length > 0 && questionLike && (
         <p className='pt-3 pb-2 text-caption leading-4.5 text-[var(--text-muted)]'>
-          Search matches keywords, so {askAssistant('ask Assistant')} for a direct answer
+          For a direct answer, {askAssistant('ask Assistant')}
         </p>
       )}
     </div>

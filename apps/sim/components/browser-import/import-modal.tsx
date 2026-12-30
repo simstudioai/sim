@@ -82,7 +82,7 @@ export function ImportModal({
     >
       <ChipModalHeader
         onClose={() => onOpenChange(false)}
-        description='Copies cookies, saved passwords, and address-bar suggestions into Sim. Nothing is uploaded, and passwords stay encrypted on this device'
+        description='Copies cookies, saved passwords and address-bar suggestions. Nothing is uploaded, and passwords stay encrypted on this device'
       >
         Import from your browser
       </ChipModalHeader>

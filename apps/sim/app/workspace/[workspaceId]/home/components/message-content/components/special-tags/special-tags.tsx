@@ -1959,9 +1959,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }
   if (!workspaceId || (props.data.workspaceId && props.data.workspaceId !== workspaceId))
     return (
-      <InlineResourceUnavailable>
-        This resource belongs to a different workspace
-      </InlineResourceUnavailable>
+      <InlineResourceUnavailable>This resource is in another workspace</InlineResourceUnavailable>
     )
   return <WorkspaceResourceDisplayContent {...props} workspaceId={workspaceId} />
 }
@@ -2365,7 +2363,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
     >
       <FolderGrantIcon className='size-4 shrink-0' />
       <span className='flex-1 text-sm text-[var(--text-primary)]'>
-        {picking ? 'Choose a folder' : label}
+        {picking ? 'Choosing folder…' : label}
       </span>
       {grantedName === null && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
@@ -3301,8 +3299,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        This Generic secrets request isn't valid here. Ask again in an organization chat, without
-        naming a workspace.
+        Ask for Generic secrets in an organization chat, without naming a workspace
       </p>
     )
   const targeted = props.data.filter(
@@ -3331,7 +3328,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
     (organizationId && targeted.some((item) => !item.workspaceId)) ||
     (!organizationId && target && target !== workspaceId)
   if (invalid)
-    return <p role='status'>This credential request isn't valid here. Ask Sim to send it again.</p>
+    return <p role='status'>This credential request isn't valid here. Ask Sim to send it again</p>
   const content =
     organizationSecrets.length > 0 && !props.submitted && !props.abandoned ? (
       <OrganizationSecretInputHost organizationId={organizationId ?? ''}>

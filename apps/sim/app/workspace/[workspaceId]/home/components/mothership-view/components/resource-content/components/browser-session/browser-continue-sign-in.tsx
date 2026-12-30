@@ -78,19 +78,19 @@ function pendingMessage(
     return `Couldn't read ${browserLabel}'s sign-ins. Try again and choose Always Allow when macOS asks`
   }
   if (outcome?.error === 'unknown') {
-    return `Couldn't bring sign-in back from ${browserLabel}. Try again`
+    return `Couldn't import sign-in from ${browserLabel}. Try again`
   }
   if (outcome?.error === 'nothing-imported') {
     return `${browserLabel} has no working ${site} sign-in`
   }
   if (outcome?.error) return importErrorMessage(outcome.error)
   if (outcome?.cookiesImported === 0) {
-    return `${browserLabel} has no ${site} sign-in yet. Finish signing in there (choose “Stay signed in” if offered), then try again`
+    return `${browserLabel} has no ${site} sign-in yet. Sign in there (pick "Stay signed in" if offered), then try again`
   }
   if (broughtBack) {
-    return `Brought back ${site} from ${browserLabel}. Still signed out? Finish signing in there, then bring it back again`
+    return `Imported ${site} sign-in from ${browserLabel}. Still signed out? Sign in there, then import again`
   }
-  return `Finish signing in to ${site} in ${browserLabel}, then bring your sign-in back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow`
+  return `Sign in to ${site} in ${browserLabel}, then import your sign-in. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow`
 }
 
 /** After a failed or empty bring-back the next one is a retry. */
@@ -101,7 +101,7 @@ function bringBackLabel(
 ): string {
   if (importing) return `Checking ${browserLabel}…`
   if (outcome && (outcome.error || outcome.cookiesImported === 0)) return 'Try again'
-  return broughtBack ? 'Bring back again' : 'Bring sign-in back'
+  return broughtBack ? 'Import again' : 'Import sign-in'
 }
 
 interface BrowserContinueSignInNoticeProps {
@@ -150,9 +150,9 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
   const [onlyChoice] = profiles
   return (
     <BrowserNotice
-      message={`Signing in with a passkey? Finish in ${
+      message={`Using a passkey? Finish in ${
         profiles.length === 1 ? onlyChoice.browserLabel : 'your own browser'
-      } and bring your sign-in back`}
+      }, then import your sign-in`}
       actions={
         <>
           {profiles.length === 1 ? (
