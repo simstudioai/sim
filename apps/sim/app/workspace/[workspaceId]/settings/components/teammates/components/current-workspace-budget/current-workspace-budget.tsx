@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { CreditLimitRequestAction } from '@/components/access-requests/credit-limit-request-action'
+import { readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
@@ -27,7 +28,8 @@ export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetPr
   const budgetQuery = useWorkspaceBudget(workspaceId, {
     enabled: hosted,
   })
-  const { data, error, isError } = budgetQuery
+  const { error, isError } = budgetQuery
+  const data = readableData(budgetQuery)
   if (!hosted) return null
   if (data ? data.creditLimit === null : !isError) return null
 

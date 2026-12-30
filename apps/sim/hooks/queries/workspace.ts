@@ -29,6 +29,7 @@ import {
   type WorkspacesResponse,
   type WorkspaceSummary,
 } from '@/lib/api/contracts'
+import { apiKeysKeys } from '@/hooks/queries/api-key-list'
 import {
   normalizeWorkspacesResponse,
   WORKSPACE_LIST_STALE_TIME,
@@ -378,11 +379,11 @@ export function useDeleteWorkspace() {
 
 type UpdateWorkspaceParams = { workspaceId: string } & Pick<
   ContractBodyInput<typeof updateWorkspaceContract>,
-  'name' | 'logoUrl'
+  'name' | 'logoUrl' | 'allowPersonalApiKeys'
 >
 
 /**
- * Updates a workspace's properties (name, logo, etc.).
+ * Updates a workspace's name or logo, or re-allows personal API keys it refuses.
  * Invalidates both the workspace list and the specific workspace detail cache.
  */
 export function useUpdateWorkspace() {
@@ -393,8 +394,12 @@ export function useUpdateWorkspace() {
       const body = updates.name !== undefined ? { ...updates, name: updates.name.trim() } : updates
       return requestJson(updateWorkspaceContract, { params: { id: workspaceId }, body })
     },
-    onSettled: (_data, _error, variables) =>
-      invalidateWorkspaceIdentity(queryClient, variables.workspaceId),
+    onSettled: (_data, _error, variables) => {
+      invalidateWorkspaceIdentity(queryClient, variables.workspaceId)
+      if (variables.allowPersonalApiKeys) {
+        queryClient.invalidateQueries({ queryKey: apiKeysKeys.all })
+      }
+    },
   })
 }
 

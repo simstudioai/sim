@@ -33,9 +33,8 @@ interface UsageLimitFieldProps {
 /**
  * Editable usage-limit field. Seeds from the resolved limit and saves a
  * validated value to either the user or the organization on blur or Enter
- * (Escape or a blank value reverts) — matching the Subscription tab's edit logic. When the viewer
- * cannot edit (e.g. a non-admin team member) the resolved value is shown
- * read-only.
+ * (Escape or a blank value reverts). When the viewer cannot edit (e.g. a non-admin team
+ * member) the resolved value is shown read-only.
  */
 export function UsageLimitField({
   currentLimit,

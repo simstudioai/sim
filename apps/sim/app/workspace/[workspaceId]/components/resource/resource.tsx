@@ -30,7 +30,6 @@ import {
   scrollFadeAttributes,
   scrollFadeClass,
   Spinner,
-  Tooltip,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pin } from '@sim/emcn/icons'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -108,21 +107,6 @@ export interface SelectableConfig {
   onSelectAll: (checked: boolean) => void
   isAllSelected: boolean
   disabled?: boolean
-  /** Why the checkboxes are disabled, shown on hover; only with `disabled`. */
-  disabledReason?: string
-}
-
-/** A disabled checkbox takes no hover, so a wrapper carries its reason. */
-function withDisabledReason(checkbox: ReactNode, reason: string | undefined): ReactNode {
-  if (!reason) return checkbox
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <span className='inline-flex'>{checkbox}</span>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{reason}</Tooltip.Content>
-    </Tooltip.Root>
-  )
 }
 
 /**
@@ -216,10 +200,9 @@ const ROW_ACTIONS_TOUCH_LANE_WIDTH = 44
 const ROW_ACTIONS_TOUCH_LANE_QUERY = '(width < 768px), (pointer: coarse)'
 
 /**
- * Builds the shared CSS grid track list for the header and every body row from
- * the same first-column-weighted ratios the legacy `<colgroup>` used, so the
- * virtualized grid layout reproduces the exact column widths. The checkbox
- * column, when present, is a fixed leading track.
+ * Builds the shared CSS grid track list for the header and every body row: the first column
+ * weighs 2.5x the others (times each `widthMultiplier`), every column keeps a minimum width, and
+ * the checkbox and the ⋯ lane, when present, are fixed tracks at the start and the end.
  */
 function buildGridTemplateColumns(
   columns: readonly ResourceColumn[],
@@ -465,7 +448,7 @@ interface ResourceTableProps {
  * the rows use CSS grid for column alignment, and `display: grid` on a native
  * `<table>` strips its implicit table semantics, so the roles are declared
  * directly. Column widths come from a shared grid track list (see
- * {@link buildGridTemplateColumns}) reproducing the legacy `<colgroup>` ratios;
+ * {@link buildGridTemplateColumns});
  * columns that no longer clear their floors drop by `dropOrder` rather than scroll sideways.
  * When `virtualized`, the body windows with `@tanstack/react-virtual` so only
  * the visible row slice is in the DOM, bounding DOM size and memory on lists
@@ -606,24 +589,22 @@ const ResourceTable = memo(function ResourceTable({
               {hasCheckbox && (
                 <div role='columnheader' className='flex h-8 items-center max-md:h-11'>
                   {/* An empty list has nothing to select, so it draws no select-all. */}
-                  {rows.length > 0 &&
-                    withDisabledReason(
-                      <Checkbox
-                        size='sm'
-                        checked={
-                          selectable.isAllSelected
-                            ? true
-                            : selectable.selectedIds.size > 0
-                              ? 'indeterminate'
-                              : false
-                        }
-                        onCheckedChange={handleSelectAll}
-                        disabled={selectable.disabled}
-                        aria-label='Select all'
-                        className='max-md:before:inset-[-15px]'
-                      />,
-                      selectable.disabled ? selectable.disabledReason : undefined
-                    )}
+                  {rows.length > 0 && (
+                    <Checkbox
+                      size='sm'
+                      checked={
+                        selectable.isAllSelected
+                          ? true
+                          : selectable.selectedIds.size > 0
+                            ? 'indeterminate'
+                            : false
+                      }
+                      onCheckedChange={handleSelectAll}
+                      disabled={selectable.disabled}
+                      aria-label='Select all'
+                      className='max-md:before:inset-[-15px]'
+                    />
+                  )}
                 </div>
               )}
               {visibleColumns.map((col, index) => (
@@ -1024,18 +1005,15 @@ const DataRow = memo(function DataRow({
     >
       {hasCheckbox && selectable && (
         <div role='cell' className='flex items-center'>
-          {withDisabledReason(
-            <Checkbox
-              size='sm'
-              checked={isSelected}
-              onCheckedChange={handleSelectRow}
-              disabled={selectable.disabled}
-              aria-label={`Select ${rowName || 'row'}`}
-              className='max-md:before:inset-[-15px]'
-              onClick={handleSelectRowClick}
-            />,
-            selectable.disabled ? selectable.disabledReason : undefined
-          )}
+          <Checkbox
+            size='sm'
+            checked={isSelected}
+            onCheckedChange={handleSelectRow}
+            disabled={selectable.disabled}
+            aria-label={`Select ${rowName || 'row'}`}
+            className='max-md:before:inset-[-15px]'
+            onClick={handleSelectRowClick}
+          />
         </div>
       )}
       {columns.map((col, index) => {

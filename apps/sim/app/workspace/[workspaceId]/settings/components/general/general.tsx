@@ -8,7 +8,6 @@ import {
   ChipConfirmModal,
   ChipDropdown,
   ChipLink,
-  ChipModalError,
   cn,
   focusRingOutsetClass,
   OverflowText,
@@ -17,7 +16,6 @@ import {
   toast,
 } from '@sim/emcn'
 import { ArrowUpRight, Camera, LogOut, Pencil, Trash } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { getBrowserTimezone, getTimezoneOptions } from '@sim/utils/timezone'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
@@ -71,8 +69,6 @@ const OrganizationAccounts = dynamic(
     ),
   { loading: () => null }
 )
-
-const logger = createLogger('General')
 
 /** Human-friendly timezone options for the picker, common zones first. */
 const TIMEZONE_OPTIONS = getTimezoneOptions()
@@ -152,29 +148,6 @@ export function General() {
         message ? { description: message } : undefined
       ),
   })
-
-  const handleResetPasswordConfirm = () => {
-    if (!profile?.email) return
-
-    resetPassword.mutate(
-      {
-        email: profile.email,
-        redirectTo: `${getBaseUrl()}/reset-password`,
-      },
-      {
-        onSuccess: () => {
-          setTimeout(() => {
-            setShowResetPasswordModal(false)
-            resetPassword.reset()
-          }, 1500)
-        },
-        onError: (error) => {
-          logger.error('Error resetting password:', error)
-          setTimeout(() => resetPassword.reset(), 5000)
-        },
-      }
-    )
-  }
 
   const handleThemeChange = (value: (typeof THEME_OPTIONS)[number]['value']) => {
     updateSetting.mutate(
@@ -454,22 +427,17 @@ export function General() {
         ]}
         defaultAction='confirm'
         confirm={{
-          label: resetPassword.isSuccess ? 'Sent' : 'Send reset email',
+          label: 'Send reset email',
           variant: 'primary',
-          onClick: handleResetPasswordConfirm,
-          pending: resetPassword.isPending,
           pendingLabel: 'Sending…',
-          disabled: resetPassword.isSuccess,
+          onClick: () => {
+            if (!profile?.email) return
+            return resetPassword
+              .mutateAsync({ email: profile.email, redirectTo: `${getBaseUrl()}/reset-password` })
+              .then(() => toast.success('Reset email sent'))
+          },
         }}
-      >
-        <ChipModalError>
-          {resetPassword.error &&
-            getUserFacingErrorMessage(
-              resetPassword.error,
-              "Couldn't send the reset email. Try again"
-            )}
-        </ChipModalError>
-      </ChipConfirmModal>
+      />
 
       <RenameModal
         title='Rename profile'

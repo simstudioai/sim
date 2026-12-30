@@ -821,7 +821,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
-        className='mb-3 max-h-[200px] min-h-14 px-1 max-md:mb-1 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:min-h-0'
+        className='mb-3 max-h-50 min-h-14 px-1 max-md:mb-1 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:min-h-0'
       />
       <InputToolbar
         plan={requestMode === 'plan'}

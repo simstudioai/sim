@@ -192,7 +192,8 @@ export function TransferOwnershipDialog({
                   <>
                     <span className='block'>Your payment method stays on this organization</span>
                     <span className='block text-[var(--text-muted)]'>
-                      Future charges go to the card you added. Remove it in Stripe before you leave.
+                      Future charges go to the card you added
+                      {!staysAsAdmin && '. Remove it in Stripe before you leave'}
                     </span>
                   </>
                 }

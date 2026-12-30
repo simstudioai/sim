@@ -1,7 +1,7 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail-fallback'
+import { DetailsPage } from '@/components/details-header/details-header'
 
 /**
  * The integration detail page's Back while the route loads, so the segment does not inherit the
@@ -9,5 +9,5 @@ import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/in
  */
 export default function IntegrationBlockLoading() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
-  return <IntegrationBlockDetailFallback workspaceId={workspaceId} />
+  return <DetailsPage backHref={`/workspace/${workspaceId}/integrations`} />
 }

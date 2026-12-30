@@ -47,8 +47,7 @@ interface ManageCreditsModalProps {
  * "Credit limit" is editable, and blank follows the organization's default member
  * limit (no limit when it sets none, or for the owner, whom it never covers). When
  * a default covers the member, the footer can exempt them from it, or return one
- * with their own setting to it. Hosted-only feature — surfaced only from the
- * Organization tab, which already requires hosted + Team plan.
+ * with their own setting to it.
  */
 export function ManageCreditsModal({
   open,

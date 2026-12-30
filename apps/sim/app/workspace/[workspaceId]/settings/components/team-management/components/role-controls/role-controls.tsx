@@ -354,9 +354,9 @@ function useInvitationActions<T extends InvitationTarget>({
 const REVOKED_INVITATION_CONSEQUENCE = 'The link in their email stops working'
 
 /**
- * Resend and withdraw for one workspace's grant of an invitation, as row actions, plus the
- * confirm dialog Withdraw opens (render `dialog` once beside the list).
- * Withdrawing removes only this workspace, unlike revoking the whole invitation. Every people list
+ * Resend and revoke for one workspace's grant of an invitation, as row actions, plus the
+ * confirm dialog Revoke opens (render `dialog` once beside the list).
+ * Revoking here removes only this workspace, not the whole invitation. Every people list
  * of a workspace shares this set; a workspace outside an organization passes `null`.
  */
 export function useWorkspaceInvitationActions(organizationId: string | null) {

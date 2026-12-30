@@ -39,7 +39,7 @@ export interface PromptEditorProps extends PromptEditorKeyPolicy {
    */
   readOnly?: boolean
   /**
-   * Layout/sizing only — a height cap (`max-h-[200px]`) or fill (`flex-1`)
+   * Layout/sizing only — a height cap (`max-h-50`) or fill (`flex-1`)
    * for the scroll container. The text chrome is owned by the editor.
    */
   className?: string
@@ -150,7 +150,7 @@ export function PromptEditor({
       const mentionIconNode = matchingCtx ? (
         <ContextMentionIcon
           context={matchingCtx}
-          className='absolute inset-0 m-auto size-[12px] translate-y-[1.25px] text-[var(--text-icon)]'
+          className='absolute inset-0 m-auto size-3 translate-y-[1.25px] text-[var(--text-icon)]'
         />
       ) : null
 

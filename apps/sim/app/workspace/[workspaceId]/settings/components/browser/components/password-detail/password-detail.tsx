@@ -1,6 +1,6 @@
 'use client'
 
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import {
   Button,
@@ -17,11 +17,9 @@ import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getDesktopBridge } from '@/lib/desktop'
-import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { deleteAction, disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 
-/** The same focus-independent mask the Secrets page uses for values. */
-const MASKED_STYLE = { WebkitTextSecurity: 'disc' } as CSSProperties
 const MASK_PLACEHOLDER = '\u2022'.repeat(12)
 
 /**
@@ -110,6 +108,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
   }
 
   const site = siteLabel(credential.origin)
+  const busyState = disabledBy(busy ? 'Another action is running' : undefined)
   // Absent where the OS clipboard keeps history Sim cannot clear (Windows).
   const canCopy = typeof getDesktopBridge()?.browserCredentials?.copy === 'function'
   return (
@@ -117,7 +116,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       <SettingsPanel
         back={{ onSelect: onBack }}
         title={site}
-        actions={[deleteAction(() => setConfirmingDelete(true), { disabled: busy })]}
+        actions={[deleteAction(() => setConfirmingDelete(true), busyState)]}
       >
         <SettingsSection label='Login'>
           <SettingsField label='Site'>
@@ -138,7 +137,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
               readOnly
               aria-label='Password'
               value={revealed ?? MASK_PLACEHOLDER}
-              style={revealed ? undefined : MASKED_STYLE}
+              inputClassName={revealed ? undefined : '[-webkit-text-security:disc]'}
               autoComplete='off'
               spellCheck={false}
               endAdornment={
@@ -147,7 +146,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                     type='button'
                     variant='quiet'
                     size='icon-sm'
-                    disabled={busy}
+                    {...busyState}
                     onClick={() => void toggleReveal()}
                     aria-label={revealed ? 'Hide password' : 'Show password'}
                   >
@@ -158,7 +157,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
                       type='button'
                       variant='quiet'
                       size='icon-sm'
-                      disabled={busy}
+                      {...busyState}
                       onClick={() => void copy()}
                       aria-label='Copy password'
                     >

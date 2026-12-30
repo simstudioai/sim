@@ -3419,7 +3419,7 @@ function CredentialDisplayContent({
  * logs and support, just not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return <p className='text-sm text-[var(--text-muted)] not-italic'>{data.message}</p>
+  return <p className='text-sm text-[var(--text-muted)]'>{data.message}</p>
 }
 
 /** Warning notice over the shared card shell: the amber badge tint, control radius and padding. */

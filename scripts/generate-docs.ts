@@ -759,7 +759,7 @@ export async function generateIconMappings(): Promise<{
 /**
  * Adds a bare-name alias for each versioned block type (`github_v2` → `github`)
  * so lookups by base type resolve: trigger provider names on the docs side, and
- * template icon clusters (`otherBlockTypes` are base types) in the app.
+ * template icons (`alsoIntegrations` are base types) in the app.
  */
 function withBareNameAliases(iconMapping: Record<string, IconRef>): Record<string, IconRef> {
   const withAliases: Record<string, IconRef> = { ...iconMapping }

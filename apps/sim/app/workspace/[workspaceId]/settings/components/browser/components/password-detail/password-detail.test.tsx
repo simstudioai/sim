@@ -15,7 +15,6 @@ const { mockBridge, mockToast } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  ArrowLeft: () => <span />,
   Button: ({
     children,
     disabled,
@@ -34,11 +33,6 @@ vi.mock('@sim/emcn', () => ({
   Duplicate: () => <span />,
   Eye: () => <span />,
   EyeOff: () => <span />,
-  Tooltip: {
-    Root: ({ children }: { children: ReactNode }) => <>{children}</>,
-    Trigger: ({ children }: { children: ReactNode }) => <>{children}</>,
-    Content: ({ children }: { children: ReactNode }) => <>{children}</>,
-  },
   ChipConfirmModal: ({
     open,
     title,
@@ -54,10 +48,18 @@ vi.mock('@sim/emcn', () => ({
       </div>
     ) : null,
   ChipCopyInput: ({ value }: { value: string }) => <input readOnly value={value} />,
-  Key: () => <span />,
-  ChipInput: ({ value, endAdornment, ...props }: { value: string; endAdornment?: ReactNode }) => (
+  ChipInput: ({
+    value,
+    endAdornment,
+    inputClassName,
+    ...props
+  }: {
+    value: string
+    endAdornment?: ReactNode
+    inputClassName?: string
+  }) => (
     <>
-      <input readOnly value={value} {...props} />
+      <input readOnly value={value} className={inputClassName} {...props} />
       {endAdornment}
     </>
   ),

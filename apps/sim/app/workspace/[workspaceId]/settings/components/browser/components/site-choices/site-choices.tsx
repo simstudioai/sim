@@ -113,7 +113,11 @@ export function SiteChoices() {
           pendingLabel: 'Revoking…',
           onClick: () => {
             if (!revoking || !revokeAgentSignIn) return
-            return revokeAgentSignIn(revoking.origin, revoking.credentialId).then(setAgentSignIns)
+            return revokeAgentSignIn(revoking.origin, revoking.credentialId)
+              .then(setAgentSignIns)
+              .catch(() => {
+                throw new Error("Couldn't revoke sign-in")
+              })
           },
         }}
       />

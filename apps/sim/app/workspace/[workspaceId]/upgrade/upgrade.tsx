@@ -220,11 +220,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
 
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <div className={PAGE_HEADER_BAR}>
-        <Chip leftIcon={ArrowLeft} onClick={handleBack}>
-          Back
-        </Chip>
-      </div>
+      {backBar}
 
       <Resource.Body width='page' className='gap-8'>
         <div className='flex flex-col items-center gap-4'>

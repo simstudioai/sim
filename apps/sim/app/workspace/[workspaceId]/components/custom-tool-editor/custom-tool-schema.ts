@@ -37,10 +37,8 @@ export const SCHEMA_PLACEHOLDER = `{
 export const CODE_PLACEHOLDER = 'return schemaVariable + {{environmentVariable}}'
 
 /** Delete-confirmation copy, shared by both editing surfaces. */
-export const CUSTOM_TOOL_DELETE_CONFIRM_TEXT = [
-  { text: 'Workflows that use it can no longer run it.', error: true },
-  ' This cannot be undone',
-] as const
+export const CUSTOM_TOOL_DELETE_CONFIRM_TEXT =
+  'Workflows that use it can no longer run it. This cannot be undone'
 
 /** Validates the shape the executor and providers expect. */
 export function validateCustomToolSchema(schema: string): SchemaValidation {

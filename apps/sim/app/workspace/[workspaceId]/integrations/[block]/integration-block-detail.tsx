@@ -23,7 +23,6 @@ import {
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { credentialProviderMatchesService } from '@/lib/oauth'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
-import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail-fallback'
 import { IntegrationSkillsSection } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-skills-section'
 import { connectParam } from '@/app/workspace/[workspaceId]/integrations/[block]/search-params'
 import { ConnectPersonalTokenModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-personal-token-modal'
@@ -61,11 +60,12 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
     useIntegrationAccess(workspaceId)
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const access = getAccess(integration.type)
+  const integrationsHref = `/workspace/${workspaceId}/integrations`
 
   if (availabilityError) {
     return (
       <>
-        <IntegrationBlockDetailFallback workspaceId={workspaceId} />
+        <DetailsPage backHref={integrationsHref} />
         <QueryLoadError
           query={{
             error: availabilityError,
@@ -77,7 +77,7 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
       </>
     )
   }
-  if (access === undefined) return <IntegrationBlockDetailFallback workspaceId={workspaceId} />
+  if (access === undefined) return <DetailsPage backHref={integrationsHref} />
   if (isIntegrationPermitted(access)) {
     return <IntegrationBlockDetailContent integration={integration} workspaceId={workspaceId} />
   }
@@ -90,7 +90,7 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
   if (access === 'requestable' && !accessRequestsData) {
     return (
       <>
-        <IntegrationBlockDetailFallback workspaceId={workspaceId} />
+        <DetailsPage backHref={integrationsHref} />
         {accessRequestsError}
       </>
     )
@@ -103,7 +103,7 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
     <>
       {accessRequestsError}
       <DetailsPage
-        backHref={`/workspace/${workspaceId}/integrations`}
+        backHref={integrationsHref}
         subject={{
           title: integration.name,
           detail: integration.description,

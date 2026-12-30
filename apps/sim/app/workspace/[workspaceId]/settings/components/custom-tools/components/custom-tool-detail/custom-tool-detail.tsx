@@ -171,14 +171,7 @@ export function CustomToolDetail({
                 saveDisabled: !isSchemaValid,
                 creating: !isEditing,
               })),
-          ...(tool && !readOnly
-            ? [
-                deleteAction(() => setShowDeleteConfirm(true), {
-                  label: deleteTool.isPending ? 'Deleting…' : 'Delete',
-                  disabled: deleteTool.isPending,
-                }),
-              ]
-            : []),
+          ...(tool && !readOnly ? [deleteAction(() => setShowDeleteConfirm(true))] : []),
         ]}
       >
         <SettingsSection label='Schema'>

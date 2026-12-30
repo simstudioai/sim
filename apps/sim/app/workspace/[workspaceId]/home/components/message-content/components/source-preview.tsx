@@ -136,11 +136,7 @@ function SourcePreviewContent({ source }: Pick<SourcePreviewProps, 'source'>) {
         </ChipLink>
       </div>
       {preview?.image && (
-        <img
-          src={preview.image}
-          alt=''
-          className='max-h-[120px] w-full rounded-lg object-contain'
-        />
+        <img src={preview.image} alt='' className='max-h-30 w-full rounded-lg object-contain' />
       )}
       <div className='flex flex-col gap-1'>
         <p className='line-clamp-2 text-sm break-words text-[var(--text-primary)]'>{title}</p>
