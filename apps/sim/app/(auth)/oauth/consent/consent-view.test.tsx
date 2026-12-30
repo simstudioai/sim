@@ -74,7 +74,7 @@ describe('OAuth consent view', () => {
   })
 
   it('does not allow consent during sign-out and surfaces a failure under the original account', async () => {
-    let finish: (value: { error: { message: string } }) => void = () => {}
+    let finish: (value: { error: { status: number; message: string } }) => void = () => {}
     mocks.signOut.mockReturnValue(
       new Promise((resolve) => {
         finish = resolve
@@ -95,7 +95,7 @@ describe('OAuth consent view', () => {
     expect(accountButton().disabled).toBe(true)
     expect(accountButton().textContent).toContain('Signing out…')
     await act(async () => {
-      finish({ error: { message: 'Unable to end this session.' } })
+      finish({ error: { status: 400, message: 'Unable to end this session.' } })
       await vi.advanceTimersByTimeAsync(1)
     })
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
