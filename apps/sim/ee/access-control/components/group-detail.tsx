@@ -437,7 +437,7 @@ export function GroupDetail({
         description={
           editingConfig.invitationApproval === 'required' &&
           accessRequestSettings?.allowRequests === false
-            ? 'Access requests are paused, so only organization admins can add people'
+            ? 'Access requests are paused. Only organization admins can add people'
             : 'Organization admins approve the people members invite'
         }
       >

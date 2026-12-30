@@ -195,7 +195,7 @@ export default function WorkspacePage() {
         title='No workspace access yet'
         description={
           blockedPolicy.blockedReasonCode === 'organization-subscription-inactive'
-            ? "Your organization's subscription is inactive, so you can't create a workspace. Ask an organization owner to reactivate it."
+            ? "Your organization's subscription is inactive. Ask an organization owner to reactivate it to create a workspace."
             : blockedPolicy.blockedReasonCode === 'permission-group-denied'
               ? "You don't have a workspace, and your permission group doesn't allow creating one. Ask an organization admin for access."
               : blockedPolicy.workspaceMode === 'organization'

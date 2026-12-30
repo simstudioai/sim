@@ -384,7 +384,7 @@ export function ConnectorSettingsFields({
                     </Chip>
                   </div>
                   <p className='text-caption leading-snug text-[var(--text-muted)]'>
-                    Members and their documents are kept; the next sync restores their access
+                    Members and their documents are kept. The next sync restores their access
                   </p>
                 </div>
               ) : accessDirty && (!isContentCredentialChange || syncsPerMember) ? (

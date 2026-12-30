@@ -1168,5 +1168,6 @@
   "clickable-badge": {},
   "stable-action-id": {},
   "disabled-reason": {},
-  "shortcut-literal": {}
+  "shortcut-literal": {},
+  "copy-voice": {}
 }

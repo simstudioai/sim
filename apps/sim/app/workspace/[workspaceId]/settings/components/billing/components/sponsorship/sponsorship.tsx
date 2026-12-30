@@ -412,7 +412,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         <ChipModalField
           type='custom'
           title='First charge'
-          hint={`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatSponsorshipChangeCutoff(sponsorship.endsAt)}`}
+          hint={`Nothing is charged before ${firstCharge}. Paid continuation can be stopped until ${formatSponsorshipChangeCutoff(sponsorship.endsAt)}`}
         >
           <Value>
             {sponsorship.monthlyTotalDollars === null

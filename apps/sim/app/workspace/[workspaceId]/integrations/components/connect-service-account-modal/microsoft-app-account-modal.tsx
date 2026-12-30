@@ -186,7 +186,7 @@ function MicrosoftAppAccountForm({
           options={CLOUD_OPTIONS}
           placeholder='Select cloud'
           required
-          hint="Where the app is registered. Azure AD, SharePoint and Intune need the deployment's cloud; Power BI and Dataverse need Global; Azure Data Explorer accepts any"
+          hint="Where the app is registered. Azure AD, SharePoint and Intune need the deployment's cloud. Power BI and Dataverse need Global. Azure Data Explorer accepts any"
         />
         <ChipModalField
           type='input'

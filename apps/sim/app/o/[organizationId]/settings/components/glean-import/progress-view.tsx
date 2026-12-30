@@ -65,7 +65,8 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
         role='status'
       >
         {!isPaused && <Spinner className='mt-0.75' />}
-        Nothing is imported yet. This can take a few minutes. You can leave this page
+        Nothing is imported yet. This can take a few minutes. Scanning continues if you leave this
+        page
       </p>
       <ProgressRows
         rows={sections.map((section) => ({
@@ -107,7 +108,8 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
     <SettingsSection label='Importing from Glean' actions={account}>
       <div className='flex flex-col gap-3'>
         <p className='text-sm text-pretty text-[var(--text-primary)]'>
-          {formatCount(done)} of {countLabel(total, 'item')}. You can leave this page
+          {formatCount(done)} of {countLabel(total, 'item')}. Importing continues if you leave this
+          page
         </p>
         <div
           role='progressbar'

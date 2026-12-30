@@ -407,7 +407,7 @@ export function ConnectedCredentialDetail({
         open={showDeleteConfirmDialog}
         onOpenChange={setShowDeleteConfirmDialog}
         name={credential.displayName}
-        text={usage ? `${describeWorkflowUsage(usage.total)} You can reconnect later` : undefined}
+        text={usage ? `${describeWorkflowUsage(usage.total)} Reconnect any time` : undefined}
         onConfirm={handleConfirmDelete}
         disabled={checkingUsage}
         disabledReason='Checking which deployed workflows use this account'

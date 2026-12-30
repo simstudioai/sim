@@ -67,7 +67,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (issue.refusal === 'cross-session-form') {
     return {
       headline: 'Sim blocked this page',
-      detail: `A form can't be sent between Sim and another site, so it didn't reach ${hostname}.`,
+      detail: `A form can't be sent between Sim and another site. It didn't reach ${hostname}.`,
       suggestions: ['Going back to the previous page'],
       code: 'CROSS_SESSION_FORM_BLOCKED',
     }

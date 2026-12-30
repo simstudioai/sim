@@ -95,7 +95,7 @@ function LoadedSetup({
 
   const describeImporting = () => {
     if (enabled && !registered) {
-      return "Glean isn't set up, so nobody can sign in or import yet"
+      return "Glean isn't set up. Nobody can sign in or import yet"
     }
     if (!enabled && !registered) return 'Set up Glean first'
     return undefined
@@ -166,7 +166,7 @@ function LoadedSetup({
         {enabled && !personalWorkspacesEnabled && (
           <Banner
             role='status'
-            text='Personal workspaces are turned off for your organization, so documents, project files, agents, chats and projects are only imported for members who already have one. Contact support to turn them on'
+            text='Personal workspaces are turned off for your organization. Documents, project files, agents, chats and projects are imported only for members who already have one. Contact support to turn them on'
           />
         )}
         {/* Otherwise the notice above already says that the page did not load. */}

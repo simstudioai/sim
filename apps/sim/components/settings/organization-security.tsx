@@ -155,7 +155,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
                   },
                   ' are signed out and asked to set it up when they next sign in',
                 ]
-              : ['Every member has two-factor authentication set up, so nobody is signed out']
+              : ['Every member has two-factor authentication set up. Nobody is signed out']
         }
         confirm={{
           label: 'Require',

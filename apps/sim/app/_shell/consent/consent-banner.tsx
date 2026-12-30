@@ -72,8 +72,8 @@ export function ConsentBanner() {
             <p className='text-sm leading-5 text-[var(--text-primary)]'>Cookies</p>
             <p className='text-control text-[var(--text-muted)]'>
               Necessary cookies keep Sim working. Optional cookies help us understand usage, measure
-              campaigns, and personalize ads on other sites. You can change or withdraw consent at
-              any time in Privacy settings or through our{' '}
+              campaigns, and personalize ads on other sites. Change or withdraw consent at any time
+              in Privacy settings or through our{' '}
               <a
                 href={`${SIM_SITE_URL}/cookie-policy`}
                 target='_blank'
