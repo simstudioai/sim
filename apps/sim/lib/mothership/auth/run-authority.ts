@@ -1,4 +1,6 @@
+import type { Principal } from '@sim/auth/principal'
 import { OAUTH_API_READ_SCOPE } from '@/lib/auth/oauth-provider'
+import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import { withDelegatedApiScopes } from '@/lib/core/application/delegated-api-scopes'
 import {
   normalizeSecretMountPolicy,
@@ -41,6 +43,12 @@ export function runHasNoCaller(run: {
   userIsActing?: boolean
 }): boolean {
   return run.secretActorUserId === null && !run.userIsActing
+}
+
+/** {@link runHasNoCaller} for the run a principal was admitted for; false for any other principal. */
+export function principalHasNoCaller(principal: Principal): boolean {
+  const authority = copilotInvocationSecretAuthority(principal)
+  return authority !== undefined && runHasNoCaller(authority)
 }
 
 /**

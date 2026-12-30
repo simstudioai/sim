@@ -10,12 +10,11 @@ import {
   selectorRequestSchema,
 } from '@/lib/api/contracts/selectors/execute'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
-import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
-import { runHasNoCaller } from '@/lib/mothership/auth/run-authority'
+import { principalHasNoCaller } from '@/lib/mothership/auth/run-authority'
 import { type CredentialAuditRequest, recordCredentialAccess } from '@/lib/oauth/token-resolution'
 import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
@@ -409,8 +408,7 @@ const executeWorkspaceSelector = defineAuthorizedWorkspaceUseCase<
   },
   authorizeResource: ({ principal, input, context }) => {
     /** A selector resolves connections and secret references as the principal's user. */
-    const authority = copilotInvocationSecretAuthority(principal)
-    if (authority && runHasNoCaller(authority))
+    if (principalHasNoCaller(principal))
       throw new OrchestrationError(
         'forbidden',
         'Selectors are available only when a workspace member asks.'

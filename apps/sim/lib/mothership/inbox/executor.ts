@@ -1,4 +1,4 @@
-import { copilotChats, db, mothershipInboxTask, user, workspace } from '@sim/db'
+import { copilotChats, copilotRuns, db, mothershipInboxTask, user, workspace } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -362,11 +362,15 @@ export async function executeInboxTask(taskId: string): Promise<void> {
   }
 }
 
+/** Any run not recorded as having no caller (`runHasNoCaller`), one that recorded nothing included. */
+const RUN_HAD_CALLER = sql`(${copilotRuns.requestContext}->'secretAuthority' @> '{"secretActorUserId": null, "userIsActing": false}'::jsonb) IS NOT TRUE`
+
 /**
  * The chat a task continues, only when it is a live chat in the task's workspace that belongs to
  * this actor. An external sender runs as the workspace owner, so owning the chat is not enough: an
  * external run continues only a chat marked as external, and a member only one of their own. The mark
  * does not say which sender started the chat, so one holding another sender's mail is refused too.
+ * Nor does an external run continue a chat its owner has since used: those turns had their access.
  * Any other chat is dropped and the run starts a fresh one.
  */
 async function resolveContinuedChatId(
@@ -375,6 +379,7 @@ async function resolveContinuedChatId(
 ): Promise<string | null> {
   if (!inboxTask.chatId) return null
 
+  const external = actor.secretActorUserId === null
   const [chat] = await db
     .select({ id: copilotChats.id, standIn: standInSelection })
     .from(copilotChats)
@@ -394,11 +399,19 @@ async function resolveContinuedChatId(
                 ne(mothershipInboxTask.fromEmail, inboxTask.fromEmail)
               )
             )
-        )
+        ),
+        external
+          ? notExists(
+              db
+                .select({ id: copilotRuns.id })
+                .from(copilotRuns)
+                .where(and(eq(copilotRuns.chatId, copilotChats.id), RUN_HAD_CALLER))
+            )
+          : undefined
       )
     )
     .limit(1)
-  if (chat && chat.standIn === (actor.secretActorUserId === null)) return chat.id
+  if (chat && chat.standIn === external) return chat.id
 
   logger.warn("Dropping inbox task chat that is not the sender's live chat in this workspace", {
     taskId: inboxTask.id,
