@@ -309,7 +309,7 @@ async function run() {
       const dialog = await openRequest(pages.dana, 'Schedule')
       await expect(dialog.getByText('Antti', { exact: true })).toBeVisible()
       await capture(pages.dana, '2-join-request')
-      await dialog.getByRole('button', { name: 'Request too' }).click()
+      await dialog.getByRole('button', { name: 'Add my request' }).click()
       await expect(dialog).toHaveCount(0)
     })
 

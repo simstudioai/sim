@@ -58,12 +58,13 @@ export function decisionFromPreview(
  * of the workspace row (the role editor among them), so taking the workspace first deadlocks
  * against a role change for either of them.
  */
-export function lockApproverAndRequester(
+export async function lockApproverAndRequester(
   tx: DbTransaction,
   row: StoredAccessRequest,
   _target: StoredAccessRequestTarget,
   actor: AccessRequestActor
 ): Promise<undefined> {
+  await acquireOrganizationMutationLock(tx, row.organizationId)
   return lockApproverAnd(tx, row.organizationId, [row.requesterId], actor)
 }
 
@@ -102,13 +103,13 @@ export async function lockApproverAndRequesters(
   )
 }
 
+/** Locks the approver's and `requesterIds`' member rows; the caller holds the organization lock. */
 async function lockApproverAnd(
   tx: DbTransaction,
   organizationId: string,
   requesterIds: readonly string[],
   actor: AccessRequestActor
 ): Promise<undefined> {
-  await acquireOrganizationMutationLock(tx, organizationId)
   const approverId = actingUserId(actor)
   await lockOrganizationMemberRows(
     tx,

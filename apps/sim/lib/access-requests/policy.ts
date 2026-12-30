@@ -67,6 +67,16 @@ function configsByRequestedFor(
   }
 }
 
+/** The policy of a request no group can govern: outside an organization, or a budget request. */
+export const NO_ACCESS_REQUEST_POLICY = {
+  entitled: false,
+  group: null,
+  exempt: false,
+  configs: null,
+  everywhereKeys: [] as readonly string[],
+  limit: null,
+}
+
 /**
  * The group governing the request's place, and what each audience has there. The group alone is
  * what a `policy` approval changes; grants add to it. `exempt` says the group does not govern the
@@ -80,15 +90,7 @@ export async function loadAccessRequestPolicy(
   userId: string,
   entitledAtAdmission?: boolean
 ) {
-  if (!context.organizationId)
-    return {
-      entitled: false,
-      group: null,
-      exempt: false,
-      configs: null,
-      everywhereKeys: [],
-      limit: null,
-    }
+  if (!context.organizationId) return NO_ACCESS_REQUEST_POLICY
   const organizationId = context.organizationId
   const entitled =
     entitledAtAdmission !== false &&

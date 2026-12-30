@@ -64,7 +64,7 @@ function RequesterList({ requesters }: RequesterListProps) {
               </span>
             </span>
             <span className='break-words whitespace-pre-wrap text-[var(--text-muted)]'>
-              {person.reason || 'No reason given.'}
+              {person.reason || 'No reason given'}
             </span>
           </div>
         </li>
@@ -102,7 +102,10 @@ export function AccessRequestReview({
   const [newLimit, setNewLimit] = useState('')
   const [chosenPermission, setChosenPermission] = useState<PermissionType | null>(null)
   const loaded = preview.isSuccess ? preview.data : undefined
-  /** Starts on what was asked for, which only the first preview tells. */
+  /**
+   * Starts on what was asked for, which only a loaded preview tells. It is state because the
+   * outcome picks the preview that suggests it.
+   */
   const suggested =
     loaded?.resolutionKind === 'permission' &&
     loaded.request.requestedFor === 'workspace' &&

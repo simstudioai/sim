@@ -145,7 +145,8 @@ export function useOrganizationAccessRequests(
 /**
  * What approving a request would do. `outcome` only shapes a permission request's preview, as
  * `grant` (the people who asked, where `appliesIn` says), `workspace_grant` (the workspace) or
- * `policy` (their whole group); other requests ignore it. Switching outcome keeps the previous preview on screen until the new one answers.
+ * `policy` (their whole group); other requests ignore it. Switching outcome keeps the previous
+ * preview on screen until the new one answers.
  */
 export function useAccessRequestPreview(
   organizationId: string,

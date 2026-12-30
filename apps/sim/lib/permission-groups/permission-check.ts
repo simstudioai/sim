@@ -57,7 +57,6 @@ import {
   ungoverned,
 } from '@/lib/permission-groups/resolve.server'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
-import { getBlock, getBlockTypesByToolName } from '@/blocks/registry'
 import type { ExecutionContext } from '@/executor/types'
 import {
   getModelSuccessor,
@@ -65,7 +64,7 @@ import {
   isAutoModel,
   PROVIDER_DEFINITIONS,
 } from '@/providers/models'
-import { getProviderFromModel } from '@/providers/utils'
+import { filterBlacklistedModels, getProviderFromModel } from '@/providers/utils'
 
 /**
  * The permission-group resolution layer lives in `resolve.server.ts` because
@@ -332,21 +331,28 @@ interface PermissionSubject {
  * Whether a workspace grant could lift `item` here: the group withholds neither it nor a
  * prerequisite from requests, and the grant catalog offers it. That catalog
  * (`loadAccessRequestRegistryCatalog`) reads the database, so the parts that rule out an item a run
- * can name are repeated here from memory: custom blocks, retired and discovered models, and tools
- * that do not belong to exactly one integration. It words a refusal and decides nothing, so it must
- * not throw: that would replace the refusal.
+ * can name are repeated here from memory: custom blocks, retired, blacklisted and discovered
+ * models, and tools that do not belong to exactly one integration. It words a refusal and decides
+ * nothing, so it must not throw: that would replace the refusal. The block registry is loaded only
+ * for a refused tool, keeping it off the import graph of every route that checks a permission.
  */
-function canBeGranted(item: AccessItem, config: PermissionGroupConfig): boolean {
+async function canBeGranted(item: AccessItem, config: PermissionGroupConfig): Promise<boolean> {
   if (item.kind === 'integration' && isCustomBlockType(item.id)) return false
   if (item.kind === 'model') {
     const id = item.id.toLowerCase()
     const model = Object.keys(PROVIDER_DEFINITIONS)
       .flatMap(getStaticProviderModels)
       .find((candidate) => candidate.id.toLowerCase() === id)
-    if (!model || model.sunset?.status === 'deprecated') return false
+    if (
+      !model ||
+      model.sunset?.status === 'deprecated' ||
+      filterBlacklistedModels([model.id]).length === 0
+    )
+      return false
   }
   const tools: AccessRequestToolItem[] = []
   if (item.kind === 'tool') {
+    const { getBlock, getBlockTypesByToolName } = await import('@/blocks/registry')
     const owners = getBlockTypesByToolName(item.id).filter(
       (type) =>
         isAccessControlAllowlistRow(type) && getBlock(type)?.tools?.access?.includes(item.id)
@@ -401,16 +407,16 @@ type RunGate = (config: PermissionGroupConfig) => RunRefusal | null
  * when no grant could give the item. When only a person's exemption lets the call through, the
  * restriction it passes is noted instead.
  */
-function enforceGate(
+async function enforceGate(
   { config, lifted }: PermissionAccess,
   gate: RunGate,
   subject: PermissionSubject
-): void {
+): Promise<void> {
   const refusal = config && gate(config)
   if (refusal) {
     const { error, item, message, details } = refusal
     logger.warn(message, { ...subject, ...details })
-    if (subject.automated && item && canBeGranted(item, config))
+    if (subject.automated && item && (await canBeGranted(item, config).catch(() => false)))
       error.message += `. Automated runs don't use personal grants. Ask an admin to grant this to the workspace.`
     throw error
   }
@@ -551,7 +557,7 @@ export async function validateModelProvider(
 ): Promise<void> {
   if (!workspaceId) return
 
-  enforceGate(
+  await enforceGate(
     await getPermissionAccess(userId, workspaceId, ctx),
     (config) => modelRefusal(config, model, runsOn),
     runSubject(userId, workspaceId, ctx)
@@ -569,7 +575,7 @@ export async function validateBlockType(
     return
   }
 
-  enforceGate(
+  await enforceGate(
     await getPermissionAccess(userId, workspaceId, ctx, undefined, grantsWithoutRun),
     (config) => blockTypeRefusal(config, blockType),
     runSubject(userId, workspaceId, ctx)
@@ -855,5 +861,5 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
   const subject = ctx
     ? runSubject(req.userId, workspaceId, ctx)
     : { userId, workspaceId, automated: workspaceId !== undefined && !grants }
-  for (const gate of gates) enforceGate(access, gate, subject)
+  for (const gate of gates) await enforceGate(access, gate, subject)
 }

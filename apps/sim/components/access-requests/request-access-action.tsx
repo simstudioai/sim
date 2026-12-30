@@ -315,7 +315,7 @@ export function RequestAccessModal({
                 : createRequest.isPending
                   ? 'Sending...'
                   : openEntry
-                    ? 'Request too'
+                    ? 'Add my request'
                     : 'Send request',
           onClick: discovery.isError
             ? () => {

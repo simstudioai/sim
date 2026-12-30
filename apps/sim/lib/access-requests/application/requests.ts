@@ -41,7 +41,11 @@ import {
   insertAccessRequest,
   isStillWorkspaceAdminWhoFiled,
 } from '@/lib/access-requests/filing'
-import { evaluateAccessRequestTarget, loadAccessRequestPolicy } from '@/lib/access-requests/policy'
+import {
+  evaluateAccessRequestTarget,
+  loadAccessRequestPolicy,
+  NO_ACCESS_REQUEST_POLICY,
+} from '@/lib/access-requests/policy'
 import {
   listAccessRequestRecords,
   loadStoredAccessRequest,
@@ -260,14 +264,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       ),
       /** Only a budget is asked about: it reads no group policy, so none is loaded. */
       input.targetKind === 'workspace_usage_limit'
-        ? {
-            entitled: false,
-            group: null,
-            exempt: false,
-            configs: null,
-            everywhereKeys: [],
-            limit: null,
-          }
+        ? NO_ACCESS_REQUEST_POLICY
         : loadAccessRequestPolicy(executor, context, subjectUserId),
       executor
         .select({

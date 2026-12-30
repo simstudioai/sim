@@ -353,8 +353,9 @@ describe('discovery and request history', () => {
       config: { ...group.config, allowedIntegrations: [] },
     })
     const selected = { kind: 'integration', id: 'integration-124' } as const
-    const own = stored({ target: selected, targetKey: 'integration:integration-124' })
-    queueTableRows(permissionAccessRequest, [own])
+    queueTableRows(permissionAccessRequest, [
+      stored({ target: selected, targetKey: 'integration:integration-124' }),
+    ])
     const result = await discoverAccessRequests.execute({
       principal,
       input: {

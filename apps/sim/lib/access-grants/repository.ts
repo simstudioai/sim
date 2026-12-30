@@ -586,10 +586,12 @@ export async function insertAccessGrantRecord(
     if (await isAtPersonalAccessGrantCap(tx, organizationId, write.personalUserId))
       throw new OrchestrationError('conflict', PERSONAL_ACCESS_GRANT_CAP_MESSAGE)
   } else if (await isAtSharedAccessGrantCap(tx, organizationId)) {
-    throw new OrchestrationError(
-      'validation',
-      `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
-    )
+    throw write.fromRequests
+      ? new OrchestrationError('conflict', REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE)
+      : new OrchestrationError(
+          'validation',
+          `An organization can hold at most ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants; add people to an existing grant instead`
+        )
   }
   if (write.personalUserId && write.directoryGroupId) throw personalDirectoryGroupError()
   requireAudienceShape(write.audience, write)
@@ -978,6 +980,9 @@ async function replaceGrantScope(
       unique.map((workspaceId) => ({ id: generateId(), grantId, workspaceId, createdAt: now }))
     )
 }
+
+/** Why approving for a workspace cannot make the grant it needs: the organization is at its cap. */
+export const REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE = `The organization already holds ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants, the most it may hold. Delete one, or change the group instead.`
 
 /** Why approval can't make another personal grant for a member at the cap. */
 export const PERSONAL_ACCESS_GRANT_CAP_MESSAGE = `The requester already holds ${MAX_PERSONAL_ACCESS_GRANTS_PER_MEMBER} personal grants, the most a member may hold. Delete one of their personal grants, or add them to a shared grant.`

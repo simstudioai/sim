@@ -1,10 +1,7 @@
 import { workspace } from '@sim/db/schema'
-import { permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies } from '@sim/platform-authz/predicates'
 import { and, eq, isNull } from 'drizzle-orm'
-import {
-  MAX_ACCESS_GRANT_ITEMS,
-  MAX_ACCESS_GRANTS_PER_ORGANIZATION,
-} from '@/lib/access-grants/constants'
+import { MAX_ACCESS_GRANT_ITEMS } from '@/lib/access-grants/constants'
 import { expandAccessGrantItems, type ExpandedAccessGrantItem } from '@/lib/access-grants/items'
 import {
   findPersonalAccessGrant,
@@ -12,6 +9,7 @@ import {
   isAtPersonalAccessGrantCap,
   isAtSharedAccessGrantCap,
   PERSONAL_ACCESS_GRANT_CAP_MESSAGE,
+  REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE,
 } from '@/lib/access-grants/repository'
 import {
   isFiledMembership,
@@ -180,8 +178,6 @@ async function hasWorkspaceGrantRoom(
   return reusable !== null
 }
 
-const WORKSPACE_GRANT_CAP_MESSAGE = `The organization already holds ${MAX_ACCESS_GRANTS_PER_ORGANIZATION} grants, the most it may hold. Delete one, or change the group instead.`
-
 /**
  * What approving with a grant outcome would do. `grant` gives each of `requests`' people the item
  * and its prerequisites on their personal grant, in the request's workspace or everywhere: in
@@ -256,7 +252,7 @@ async function planGrantOutcome(
   }
   if (toWorkspace && row.workspaceId) {
     if (!(await hasWorkspaceGrantRoom(executor, row.organizationId, row.workspaceId, plan.items)))
-      plan.problem = WORKSPACE_GRANT_CAP_MESSAGE
+      plan.problem = REQUESTED_WORKSPACE_GRANT_CAP_MESSAGE
     return plan
   }
   for (const request of plan.recipients)
