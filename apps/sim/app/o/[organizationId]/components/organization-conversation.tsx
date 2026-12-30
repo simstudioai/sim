@@ -56,7 +56,6 @@ import {
   UserInput,
   type UserInputHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input'
-import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   getMothershipUseChatOptions,
   useChat,
@@ -186,18 +185,20 @@ function OrganizationConversationContent({
   const { q, source, updated, from, to } = searchParams
   const controller = useResourcePanelController({ ownsUrl: active })
   const queryClient = useQueryClient()
-  const showResolvedChat = (id: string) =>
+  /** Either mode's chat URL keeps Home's query and Search filters, so switching back restores them. */
+  const showResolvedChat = (id: string) => {
+    const routes = organizationRoutes(organization.id)
+    const assistant = destinationMode === 'assistant'
     window.history.replaceState(
       null,
       '',
-      destinationMode === 'assistant'
-        ? serializeSearchConversation(organizationRoutes(organization.id).searchChat(id), {
-            ...searchParams,
-            mode: 'assistant',
-            resource: controller.activeResourceState[0],
-          })
-        : chatUrl({ organizationId: organization.id }, id, destinationMode)
+      serializeSearchConversation(assistant ? routes.searchChat(id) : routes.chat(id), {
+        ...searchParams,
+        mode: assistant ? 'assistant' : 'agent',
+        resource: controller.activeResourceState[0],
+      })
     )
+  }
   /** A chat admitted while its mode is hidden takes the URL only once that mode is shown again. */
   const hiddenResolvedChatId = useRef<string | null>(null)
   const chat = useChat({ organizationId: organization.id }, chatId, {

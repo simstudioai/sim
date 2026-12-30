@@ -185,8 +185,8 @@ it('isolates saved drafts by user, organization, and conversation', async () => 
   expect(new Set([chatA, otherUser, otherOrganization]).size).toBe(3)
 })
 
-it('keeps the shown mode in the URL when a hidden conversation admits its chat', async () => {
-  window.history.replaceState(null, '', '/o/organization-a/home?mode=search')
+it('keeps the shown mode and its query in the URL when a hidden conversation admits its chat', async () => {
+  window.history.replaceState(null, '', '/o/organization-a/home?mode=search&q=Launch')
   const admitted: Array<(chatId: string) => void> = []
   mocks.chat.mockImplementation(
     (
@@ -215,9 +215,9 @@ it('keeps the shown mode in the URL when a hidden conversation admits its chat',
 
   await show('agent', false)
   await act(async () => admitted.at(-1)?.('agent-chat'))
-  expect(location()).toBe('/o/organization-a/home?mode=search')
+  expect(location()).toBe('/o/organization-a/home?mode=search&q=Launch')
   await show('agent', true)
-  expect(location()).toBe('/o/organization-a/chat/agent-chat')
+  expect(location()).toBe('/o/organization-a/chat/agent-chat?q=Launch&mode=agent')
 
   await act(async () => root.unmount())
   root = createRoot(container)

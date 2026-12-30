@@ -21,7 +21,7 @@ export function InlineChip({ children, muted }: InlineChipProps) {
     <Badge
       variant='mono'
       className={cn(
-        'inline-flex max-w-40 -translate-y-px bg-[var(--surface-2)] align-middle shadow-[inset_0_0_0_1px_var(--border)]',
+        'inline-flex max-w-40 -translate-y-px border border-[var(--border)] bg-[var(--surface-2)] align-middle',
         muted && 'text-[var(--text-muted)]'
       )}
     >
