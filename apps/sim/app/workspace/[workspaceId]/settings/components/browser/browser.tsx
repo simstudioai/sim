@@ -50,14 +50,14 @@ const DATA_ROWS: DataRow[] = [
   {
     kind: 'cookies',
     label: 'Cookies',
-    description: 'Sign the browser out of every site',
+    description: 'Signs you out of every site',
     action: 'Delete cookies',
     consequence: 'signs the browser out of every site it is currently signed into',
   },
   {
     kind: 'site-data',
     label: 'Site data',
-    description: 'Erase drafts and preferences sites store',
+    description: 'Removes drafts and preferences that sites save',
     action: 'Delete site data',
     consequence: 'erases the data sites have stored locally, such as drafts and preferences',
   },

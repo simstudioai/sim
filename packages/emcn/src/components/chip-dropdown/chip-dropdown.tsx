@@ -297,6 +297,8 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
     [groups, options]
   )
   const allOptions = useMemo(() => sections.flatMap((group) => group.options), [sections])
+  /** When the options carry icons, the reset row holds an empty icon slot so its label lines up. */
+  const optionsHaveIcons = allOptions.some((option) => option.icon || option.iconElement)
 
   const filteredSections = useMemo(() => {
     if (!searchable || !search.trim()) return sections
@@ -472,6 +474,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
               if (isMultiple) props.onChange?.([])
             }}
           >
+            {optionsHaveIcons && <span aria-hidden className='size-4 shrink-0' />}
             <DropdownMenuItemLabel label={allLabel} />
             {selectedValues.length === 0 ? (
               <Check aria-hidden className={MENU_STYLES.selectionIcon} />

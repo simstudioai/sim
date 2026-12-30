@@ -19,6 +19,7 @@ export default function OrganizationUsageEventsError({ error, reset }: ErrorBoun
       <ChipLink
         href={organizationRoutes(organizationId).settingsSection('usage')}
         leftIcon={ArrowLeft}
+        size='md'
       >
         Back
       </ChipLink>

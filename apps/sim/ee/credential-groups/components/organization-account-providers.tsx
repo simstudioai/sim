@@ -97,7 +97,7 @@ export function OrganizationAccountProviders({
   const options = getOrganizationAccountUpdateOptions(group)
   const reapplyConfiguration = async () => {
     await update.mutateAsync({ organizationId, groupId: group.id, update: { options } })
-    toast.success('App configuration re-applied')
+    toast.success('OAuth settings refreshed')
   }
   const addProvider = (choice: OrganizationAccountProviderAddChoice) => {
     if (choice.kind === 'mcp') {
@@ -200,7 +200,7 @@ export function OrganizationAccountProviders({
     ...(options.length > 0
       ? [
           {
-            label: 'Re-apply app configuration',
+            label: 'Refresh OAuth settings',
             icon: RefreshCw,
             disabled: pending,
             disabledReason: busyReason,
@@ -312,11 +312,11 @@ export function OrganizationAccountProviders({
           onOpenChange={(open) => {
             if (!open) setReapplyOpen(false)
           }}
-          title='Re-apply app configuration'
-          text='Every integration is updated. Some accounts may need to reconnect'
+          title='Refresh OAuth settings'
+          text='Every integration takes its current OAuth app and scopes. Some accounts may need to reconnect'
           confirm={{
-            label: 'Re-apply',
-            pendingLabel: 'Re-applying…',
+            label: 'Refresh',
+            pendingLabel: 'Refreshing…',
             variant: 'primary',
             onClick: reapplyConfiguration,
           }}

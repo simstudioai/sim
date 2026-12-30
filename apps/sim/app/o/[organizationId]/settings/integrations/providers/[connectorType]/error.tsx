@@ -19,6 +19,7 @@ export default function OrganizationProviderError({ error, reset }: ErrorBoundar
       <ChipLink
         href={organizationRoutes(organizationId).settingsSection('integrations')}
         leftIcon={ArrowLeft}
+        size='md'
       >
         Back
       </ChipLink>

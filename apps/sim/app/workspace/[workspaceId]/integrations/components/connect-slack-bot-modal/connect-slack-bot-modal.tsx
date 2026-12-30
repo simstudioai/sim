@@ -410,7 +410,7 @@ function StepConfigure({
           title='Additional permissions'
           hint={
             allSelected
-              ? 'The bot can read messages, react, access files and users, and people can authorize it through Connections'
+              ? 'The bot can read messages, react, and access files and users. People can authorize it through Connections'
               : undefined
           }
         >

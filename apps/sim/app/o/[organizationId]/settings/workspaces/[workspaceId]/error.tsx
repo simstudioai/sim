@@ -19,6 +19,7 @@ export default function OrganizationWorkspaceError({ error, reset }: ErrorBounda
       <ChipLink
         href={organizationRoutes(organizationId).settingsSection('workspaces')}
         leftIcon={ArrowLeft}
+        size='md'
       >
         Back
       </ChipLink>

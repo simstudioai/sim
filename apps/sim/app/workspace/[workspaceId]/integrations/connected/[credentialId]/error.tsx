@@ -15,7 +15,7 @@ export default function ConnectedAccountError({ error, reset }: ErrorBoundaryPro
       title="Couldn't load account"
       loggerName='ConnectedAccountError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

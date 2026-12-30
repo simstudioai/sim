@@ -276,7 +276,7 @@ export function General() {
             <Chip
               variant='border-shadow'
               rightIcon={Pencil}
-              aria-label={`Rename profile: ${profile?.name ?? ''}`}
+              aria-label={`Edit name: ${profile?.name ?? ''}`}
               onClick={() => setShowNameModal(true)}
             >
               {profile?.name ? (
@@ -440,7 +440,7 @@ export function General() {
       />
 
       <RenameModal
-        title='Rename profile'
+        title='Edit name'
         errorFallback="Couldn't save name"
         open={showNameModal}
         onOpenChange={setShowNameModal}

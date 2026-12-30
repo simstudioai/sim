@@ -10,7 +10,7 @@ export default function TestError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load test" loggerName='TestError'>
-      <ChipLink href={`/workspace/${workspaceId}/tests`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/tests`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

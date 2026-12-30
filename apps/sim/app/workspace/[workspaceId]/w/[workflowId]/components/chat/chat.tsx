@@ -9,10 +9,9 @@ import {
   EmptyLine,
   Input,
   RowActionsMenu,
-  Tooltip,
   Trash,
 } from '@sim/emcn'
-import { CircleAlert, Download, Upload, X } from '@sim/emcn/icons'
+import { CircleAlert, Download, Plus, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
@@ -919,36 +918,23 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'
           onMouseDown={(e) => e.stopPropagation()}
         >
-          {shouldShowConfigureStartInputsButton &&
-            (editPausedReason ? (
-              <Chip
-                size='default'
-                variant='border-shadow'
-                className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
-                disabled
-                disabledReason={editPausedReason}
-              >
-                Add inputs
-              </Chip>
-            ) : (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Chip
-                    size='default'
-                    variant='border-shadow'
-                    className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleConfigureStartInputs()
-                    }}
-                  >
-                    Add inputs
-                  </Chip>
-                </Tooltip.Trigger>
-                <Tooltip.Content>Add chat inputs to Start block</Tooltip.Content>
-              </Tooltip.Root>
-            ))}
+          {shouldShowConfigureStartInputsButton && (
+            <Chip
+              size='default'
+              variant='border-shadow'
+              iconOnly
+              leftIcon={Plus}
+              aria-label='Add inputs to Start block'
+              className='flex-none'
+              disabled={Boolean(editPausedReason)}
+              disabledReason={editPausedReason}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleConfigureStartInputs()
+              }}
+            />
+          )}
 
           {/* Shrinks and truncates before the header's buttons lose their gap. */}
           <div className='min-w-0'>

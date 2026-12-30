@@ -15,7 +15,7 @@ export default function SkillCreateError({ error, reset }: ErrorBoundaryProps) {
       title="Couldn't load skill editor"
       loggerName='SkillCreateError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/skills`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/skills`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

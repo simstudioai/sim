@@ -15,7 +15,7 @@ export default function WorkspaceCreditUsageError({ error, reset }: ErrorBoundar
       title="Couldn't load credit usage"
       loggerName='WorkspaceCreditUsageError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/settings/billing`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/settings/billing`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

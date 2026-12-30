@@ -13,7 +13,7 @@ const RANGE_DAYS = [7, 30, 90] as const
 type RangeDays = (typeof RANGE_DAYS)[number]
 const RANGE_OPTIONS = RANGE_DAYS.map((days) => ({
   value: String(days),
-  label: `Last ${days} days`,
+  label: `Past ${days} days`,
 }))
 /** One read of daily buckets covers every range the menu offers. */
 const READ_DAYS = RANGE_DAYS[RANGE_DAYS.length - 1]
