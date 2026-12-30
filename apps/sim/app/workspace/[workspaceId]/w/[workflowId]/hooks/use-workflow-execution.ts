@@ -101,7 +101,6 @@ function isReconnectNonRetryable(error: unknown): boolean {
 
 interface DebugValidationResult {
   isValid: boolean
-  error?: string
 }
 
 function ownsScopedPersistenceExecution(
@@ -491,18 +490,7 @@ export function useWorkflowExecution() {
    * Validates debug state before performing debug operations
    */
   const validateDebugState = useCallback((): DebugValidationResult => {
-    if (!executor || !debugContext || pendingBlocks.length === 0) {
-      const missing = []
-      if (!executor) missing.push('executor')
-      if (!debugContext) missing.push('debugContext')
-      if (pendingBlocks.length === 0) missing.push('pendingBlocks')
-
-      return {
-        isValid: false,
-        error: `Cannot perform debug operation - missing: ${missing.join(', ')}. Try restarting debug mode.`,
-      }
-    }
-    return { isValid: true }
+    return { isValid: Boolean(executor && debugContext && pendingBlocks.length > 0) }
   }, [executor, debugContext, pendingBlocks])
 
   /**

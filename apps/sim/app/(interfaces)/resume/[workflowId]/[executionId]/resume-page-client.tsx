@@ -804,7 +804,7 @@ export default function ResumeExecutionPage({
             ) : !selectedContextId ? (
               <EmptyLine>No pause point selected</EmptyLine>
             ) : !selectedDetail ? (
-              detailLoadNotice
+              detailLoadNotice || <EmptyLine>Pause point not found</EmptyLine>
             ) : (
               <>
                 {detailLoadNotice}

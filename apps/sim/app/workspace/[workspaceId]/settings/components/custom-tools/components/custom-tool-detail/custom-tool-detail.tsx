@@ -7,7 +7,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   CUSTOM_TOOL_DELETE_CONFIRM_TEXT,
   CustomToolCodeField,
@@ -144,7 +144,7 @@ export function CustomToolDetail({
       }
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      setSchemaError(getUserFacingErrorMessage(error, "Couldn't save tool. Try again"))
+      toastError("Couldn't save tool", error)
     }
   }
 

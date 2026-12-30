@@ -1025,6 +1025,7 @@ const ONE_LINE_PROPS = new Set([
   'description',
   'disabledReason',
   'emptyLabel',
+  'error',
   'fallback',
   'hint',
   'label',
@@ -1035,9 +1036,12 @@ const ONE_LINE_PROPS = new Set([
   'title',
 ])
 
-/** A local named for the one line of copy it holds: `seatLimitReason`, `emailsHint`, `emptyLabel`. */
+/**
+ * A local named for the one line of copy it holds: `seatLimitReason`, `emailsHint`, `emptyLabel`,
+ * `creationUrlError`. Only text is read, so a local holding an `Error` adds nothing.
+ */
 const ONE_LINE_BINDING =
-  /^[a-z][A-Za-z0-9]*(?:Hint|Reason|Description|Placeholder|Fallback|Label|Title)$/
+  /^[a-z][A-Za-z0-9]*(?:Hint|Reason|Description|Placeholder|Fallback|Label|Title|Error)$/
 
 /** Elements whose own text is one line of copy: an inline error, an empty line, a status. */
 const ONE_LINE_ELEMENTS = new Set([
@@ -1093,9 +1097,12 @@ function copyStarts(node: Node | undefined): string[] {
 
 /**
  * A function named for the copy it returns: `importErrorMessage`,
- * `workspaceMemberRemovalLockReason`, `statusLabel`. Components (PascalCase) return JSX and are not read.
+ * `workspaceMemberRemovalLockReason`, `statusLabel`, `getDescriptionError` (an inline error).
+ * Components (PascalCase) return JSX and are not read; only text is, so a helper building an
+ * `Error` adds nothing.
  */
-const COPY_HELPER = /^[a-z][A-Za-z0-9]*(?:Message|Reason|Label|Text|Hint|Notice|Title|Description)$/
+const COPY_HELPER =
+  /^[a-z][A-Za-z0-9]*(?:Message|Reason|Label|Text|Hint|Notice|Title|Description|Error)$/
 
 /** A constant map named for the copy its values hold: `IMPORT_ERROR_MESSAGES`, `ROLE_LABELS`. */
 const COPY_MAP =

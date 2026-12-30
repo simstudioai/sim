@@ -968,7 +968,7 @@ export function FileUpload({
 
       {showCloudStorageWarning && (
         <div className='mb-2 text-caption text-[var(--text-muted)]'>
-          File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob.
+          File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob
         </div>
       )}
 

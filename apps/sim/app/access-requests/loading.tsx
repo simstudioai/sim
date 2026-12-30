@@ -1,9 +1,13 @@
 import { LoadingStatus } from '@/components/ui'
+import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 
 export default function AccessRequestsLoading() {
   return (
-    <main className='flex h-dvh bg-[var(--bg)] p-6'>
-      <LoadingStatus>Loading requests…</LoadingStatus>
+    <main className='desktop-title-bar-page flex flex-col bg-[var(--bg)]'>
+      <DesktopTitleBarLane />
+      <div className='p-6'>
+        <LoadingStatus>Loading requests…</LoadingStatus>
+      </div>
     </main>
   )
 }
