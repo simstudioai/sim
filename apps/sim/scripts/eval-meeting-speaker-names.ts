@@ -1,8 +1,9 @@
 /**
  * Names the voices of meeting transcripts with the pass a summary runs first, and scores the names
- * against the ones each transcript says are right. Opt-in: it calls the model with the
- * ANTHROPIC_API_KEY_1 in the environment, and needs nothing else running. Transcripts stay outside
- * the repository, since real ones belong to the people in them.
+ * against the ones each transcript says are right. Opt-in: it calls an Anthropic model, the
+ * deployment's default unless MEETING_SPEAKER_NAMES_MODEL names another, with the
+ * ANTHROPIC_API_KEY_1 in the environment, and needs nothing else running: no database, no saved
+ * keys. Transcripts stay outside the repository, since real ones belong to the people in them.
  *
  *   MEETING_SPEAKER_NAMES_DATA=/path/to/transcripts \
  *   MEETING_SPEAKER_NAMES_REPORT_PATH=/path/to/report.json \
@@ -16,10 +17,14 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
-import { hasRotatingApiKey } from '@/lib/core/config/api-keys'
+import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
+import { hasUnnamedVoice } from '@/lib/meetings/summary/names'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
-import { nameSpeakers } from '@/lib/meetings/summary/write'
+import { proveSpeakerNames, type SummaryModel } from '@/lib/meetings/summary/write'
 import { comparable, namesGoneBy } from '@/lib/meetings/voice-names'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { getMaxOutputTokensForModel } from '@/providers/models'
+import { getProviderFromModel } from '@/providers/utils'
 
 const meetingSchema = z.object({
   ownerName: z.string(),
@@ -52,6 +57,18 @@ if (!dataDir || !reportPath) {
 if (!hasRotatingApiKey('anthropic')) {
   process.stderr.write('Set ANTHROPIC_API_KEY_1 to run this.\n')
   process.exit(1)
+}
+const model = process.env.MEETING_SPEAKER_NAMES_MODEL || resolveDeploymentDefaultModel()
+if (getProviderFromModel(model) !== 'anthropic') {
+  process.stderr.write(`${model} is not an Anthropic model; set MEETING_SPEAKER_NAMES_MODEL.\n`)
+  process.exit(1)
+}
+const target: SummaryModel = {
+  model,
+  provider: 'anthropic',
+  apiKey: getRotatingApiKey('anthropic'),
+  isBYOK: false,
+  maxTokens: Math.min(20_000, getMaxOutputTokensForModel(model)),
 }
 
 /** One spelling of a name is the other, or a name it goes by, as "Theo" is of "Theo Marchetti". */
@@ -86,20 +103,22 @@ for (const file of files) {
       transcriptFullAtMs: null,
       url: 'https://sim.example/meetings/eval',
     }
-    const names = await nameSpeakers(input, {
-      organizationId: 'eval',
-      payer: { billingEntity: { type: 'organization', id: 'eval' }, payerSubscription: null },
-      signal: AbortSignal.timeout(240_000),
-      onUsage: async (_call, response) => {
-        cost += response.cost?.total ?? 0
-      },
-    })
-    if (names === null) throw new Error('The naming pass did not run or failed')
+    // Every voice named already leaves nothing to ask the model, and nothing to score.
+    const names = hasUnnamedVoice(input.lines, input.givenNames)
+      ? await proveSpeakerNames(input, {
+          target,
+          signal: AbortSignal.timeout(240_000),
+          onUsage: async (_call, response) => {
+            cost += response.cost?.total ?? 0
+          },
+        })
+      : []
+    if (names === null) throw new Error('The naming pass failed')
     const scored = names.map(({ label, name }) => {
       const expected = meeting.expected[label] ?? null
       return { label, name, expected, right: expected !== null && isSamePerson(name, expected) }
     })
-    const named = new Set(names.map(({ label }) => label))
+    const named = new Set([...names, ...meeting.givenNames].map(({ label }) => label))
     const missed = Object.entries(meeting.expected).flatMap(([label, expected]) =>
       expected !== null && !named.has(label) ? [{ label, expected }] : []
     )

@@ -30,6 +30,7 @@ import {
 } from '@/lib/meetings/refine/lines'
 import { queueBatchUsage } from '@/lib/meetings/refine/usage'
 import { assignAppNames } from '@/lib/meetings/speaker-turns'
+import { forgetInferredNames } from '@/lib/meetings/speakers'
 import { requestSummary } from '@/lib/meetings/summary/request'
 import { startSummary } from '@/lib/meetings/summary/start'
 
@@ -107,9 +108,9 @@ async function holdAwaitingMeeting(
 }
 
 /**
- * Forgets the names of voices no line holds any more, once a capture's lines were replaced. A name
- * its owner gave stays, heard or not, so nothing they typed is lost. Whatever is worked out from
- * labels must be worked out again once this has run.
+ * Forgets the inferred names of voices no line holds any more, once a capture's lines were
+ * replaced. A name its owner or the meeting app gave stays, heard or not, so nothing they typed is
+ * lost. Whatever is worked out from labels must be worked out again once this has run.
  */
 async function forgetUnheardSpeakers(tx: DbTransaction, meetingId: string): Promise<void> {
   const heard = tx
@@ -122,15 +123,11 @@ async function forgetUnheardSpeakers(tx: DbTransaction, meetingId: string): Prom
         eq(meetingSegment.speakerLabel, meetingSpeaker.label)
       )
     )
-  await tx
-    .delete(meetingSpeaker)
-    .where(
-      and(
-        eq(meetingSpeaker.meetingId, meetingId),
-        isNull(meetingSpeaker.ownerName),
-        notExists(heard)
-      )
-    )
+  await forgetInferredNames(
+    tx,
+    and(eq(meetingSpeaker.meetingId, meetingId), notExists(heard)),
+    new Date()
+  )
 }
 
 /**

@@ -89,6 +89,69 @@ describe('verifyNames', () => {
     ).toEqual([{ label: 'Speaker 1', name: 'Theo' }])
   })
 
+  it.each([
+    ['speaks of them', 'I sent Theo the deck yesterday.', 'Theo'],
+    ['tells someone about them', 'Theo will send it, he said.', 'Theo'],
+    ['names them in a list', 'We have Ana, Theo and Bo on it.', 'Theo'],
+    ['speaks of what is theirs', "Thanks, James'.", 'James'],
+  ])('refuses a name someone %s rather than says to them', (_case, text, name) => {
+    const lines = conversation(['me', text], ['Speaker 1', 'Sure.'])
+    expect(verify(lines, [addressed('Speaker 1', name, 1, 2)])).toEqual([])
+  })
+
+  it.each([
+    ['after a lead-in', 'So Theo, do you know?'],
+    ['at the end of a question', 'Can you take it, Theo?'],
+    ['on its own', 'Theo?'],
+    ['after thanks', 'Thanks Theo.'],
+  ])('takes a name said to someone %s', (_case, text) => {
+    const lines = conversation(['me', text], ['Speaker 1', 'Sure.'])
+    expect(verify(lines, [addressed('Speaker 1', 'Theo', 1, 2)])).toEqual([
+      { label: 'Speaker 1', name: 'Theo' },
+    ])
+  })
+
+  it('keeps a name’s apostrophe and hyphen as the transcript writes them', () => {
+    const lines = conversation(
+      ['me', "Siobhan O'Connor, can you take it?"],
+      ['Speaker 1', 'Sure.'],
+      ['me', 'Jean-Luc, and you?'],
+      ['Speaker 2', 'Yes.']
+    )
+    expect(
+      verify(lines, [
+        addressed('Speaker 1', 'Siobhan O’Connor', 1, 2),
+        addressed('Speaker 2', 'Jean Luc', 3, 4),
+      ])
+    ).toEqual([
+      { label: 'Speaker 1', name: "Siobhan O'Connor" },
+      { label: 'Speaker 2', name: 'Jean-Luc' },
+    ])
+  })
+
+  it('keeps every part of a hyphenated owner’s name off other voices', () => {
+    const lines = conversation(['Speaker 1', 'Kate, is the deck ready?'], ['Speaker 2', 'Almost.'])
+    expect(
+      verify(lines, [addressed('Speaker 2', 'Kate', 1, 2)], { ownerName: 'Mary-Kate Stone' })
+    ).toEqual([])
+  })
+
+  it('reads the lines in the order they were said, not the order they arrived', () => {
+    const lines = conversation(['Speaker 1', 'Sure, I will.'], ['me', 'Theo, can you take it?'])
+    lines[0] = { ...lines[0], startMs: 6_000, endMs: 8_000 }
+    lines[1] = { ...lines[1], startMs: 0, endMs: 4_000 }
+    expect(verify(lines, [addressed('Speaker 1', 'Theo', 2, 1)])).toEqual([
+      { label: 'Speaker 1', name: 'Theo' },
+    ])
+  })
+
+  it('refuses a reply that started before the name was said', () => {
+    const lines = conversation(['me', 'Theo, can you take it?'], ['Speaker 1', 'Sure.'])
+    lines[0] = { ...lines[0], startMs: 1_000, endMs: 4_000 }
+    lines[1] = { ...lines[1], startMs: 0, endMs: 2_000 }
+    expect(verify(lines, [addressed('Speaker 1', 'Theo', 1, 2)])).toEqual([])
+  })
+
   it('refuses a name the voice itself said to someone else', () => {
     const lines = conversation(
       ['Speaker 1', 'Theo, are you there?'],

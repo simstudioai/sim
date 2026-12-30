@@ -59,8 +59,11 @@ function upsertInferredNames(
     })
 }
 
-/** Takes the inferred name from the voices `where` picks. */
-async function forgetInferredNames(tx: DbTransaction, where: SQL | undefined, now: Date) {
+/**
+ * Takes the inferred name from the voices `where` picks; one with no name the owner or the meeting
+ * app gave goes.
+ */
+export async function forgetInferredNames(tx: DbTransaction, where: SQL | undefined, now: Date) {
   // A voice with no other name has nothing left to be called; a row must keep some name.
   await tx
     .delete(meetingSpeaker)

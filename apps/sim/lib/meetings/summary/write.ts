@@ -73,8 +73,11 @@ interface SummaryServices {
   onUsage: (call: string, response: ProviderResponse, isBYOK: boolean) => Promise<void>
 }
 
+/** What one model call needs: the model, and how to stop it and meter it. */
+type ModelCall = Pick<SummaryServices, 'signal' | 'onUsage'> & { target: SummaryModel }
+
 /** The model a summary runs on, with the credentials and output budget for it. */
-interface SummaryModel {
+export interface SummaryModel {
   model: string
   provider: string
   apiKey: string
@@ -170,7 +173,7 @@ async function ask<T>(
   { name, schema }: { name: string; schema: z.ZodType<T> },
   systemPrompt: string,
   prompt: string,
-  { signal, onUsage, target }: SummaryServices & { target: SummaryModel }
+  { signal, onUsage, target }: ModelCall
 ): Promise<T> {
   // Strict structured output (OpenAI, Azure OpenAI) refuses a `default` keyword; the parse below still applies the defaults.
   const { $schema: _draft, ...jsonSchema } = z.toJSONSchema(schema, {
@@ -247,9 +250,9 @@ async function answer(
  * with the lines that show them, and {@link verifyNames} keeps those the lines prove. Null when
  * there is nobody to name or the pass failed, which leaves the names as they are.
  */
-async function proveSpeakerNames(
+export async function proveSpeakerNames(
   input: SummaryInput,
-  services: SummaryServices & { target: SummaryModel }
+  services: ModelCall
 ): Promise<SpeakerName[] | null> {
   if (!hasUnnamedVoice(input.lines, input.givenNames)) return null
   const signal = AbortSignal.any([services.signal, AbortSignal.timeout(NAMING_TIMEOUT_MS)])
@@ -277,14 +280,6 @@ async function proveSpeakerNames(
     })
     return null
   }
-}
-
-/** What the voices nobody named are called, as {@link proveSpeakerNames} finds; for evaluating it. */
-export async function nameSpeakers(
-  input: SummaryInput,
-  services: SummaryServices
-): Promise<SpeakerName[] | null> {
-  return proveSpeakerNames(input, { ...services, target: await selectSummaryModel(services) })
 }
 
 /** Writes a meeting's summary. */

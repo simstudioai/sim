@@ -309,9 +309,17 @@ export function comparable(name: string): string {
     .toLocaleLowerCase('en-US')
 }
 
+/** A run of letters, marks and digits: "O'Connor" and "Jean-Luc" are two words each. */
+export const NAME_WORD = /[\p{L}\p{M}\p{N}]+/gu
+
+/** The words of a name, as {@link comparable} spells them. */
+export function nameWords(name: string): string[] {
+  return (name.match(NAME_WORD) ?? []).map(comparable)
+}
+
 /** Every name a person goes by, as {@link comparable} spells it: the whole name and each word of it. */
 export function namesGoneBy(name: string): Set<string> {
-  return new Set([name, ...name.split(/\s+/)].map(comparable).filter(Boolean))
+  return new Set([comparable(name), ...nameWords(name)].filter(Boolean))
 }
 
 function overlap(a: Span, b: Span): number {

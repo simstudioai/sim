@@ -570,6 +570,28 @@ describe('replacing a capture’s lines', () => {
     ])
   })
 
+  it('keeps the meeting app’s name for a voice no line holds any more, and forgets only guesses', async () => {
+    const id = await start()
+    await db.insert(meetingSpeaker).values([
+      { meetingId: id, label: 'Speaker 7', appName: 'Zoe App', inferredName: 'Zoe Guess' },
+      { meetingId: id, label: 'Speaker 8', inferredName: 'Only A Guess' },
+    ])
+    answerWith(REFINED)
+    await stop(id)
+    await upload(id)
+    await refine(id)
+    const names = await db
+      .select({
+        label: meetingSpeaker.label,
+        app: meetingSpeaker.appName,
+        inferred: meetingSpeaker.inferredName,
+      })
+      .from(meetingSpeaker)
+      .where(eq(meetingSpeaker.meetingId, id))
+      .orderBy(asc(meetingSpeaker.label))
+    expect(names).toEqual([{ label: 'Speaker 7', app: 'Zoe App', inferred: null }])
+  })
+
   it('names the voices it labels anew after who the meeting app showed speaking', async () => {
     const id = await start()
     await appendMeetingLines.execute({

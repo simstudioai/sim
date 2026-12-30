@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { SpeakerName } from '@/lib/meetings/speakers'
 import { singleLine, type SummaryLine } from '@/lib/meetings/summary/prompt'
-import { comparable, namesGoneBy } from '@/lib/meetings/voice-names'
+import { comparable, NAME_WORD, namesGoneBy, nameWords } from '@/lib/meetings/voice-names'
 
 /**
  * What the model answers with: a name for a voice, with the lines that show it. Nothing it says is
@@ -35,7 +35,7 @@ const REPLY_MAX_LINES = 3
 /** ...and starts within this long of its end. */
 const REPLY_MAX_MS = 30_000
 /** More words than this is a phrase, not a name. */
-const NAME_MAX_WORDS = 3
+const NAME_MAX_WORDS = 4
 const NAME_MAX_CHARS = 60
 /** What someone says right before their own name, as {@link comparable} words. */
 const INTRO_CUES = [
@@ -45,9 +45,33 @@ const INTRO_CUES = [
   ['call', 'me'],
 ]
 
-const WORD = /[\p{L}\p{M}\p{N}]+/gu
+/**
+ * Words that may come before a name said to someone, at the start of what is said to them: "so
+ * Theo, do you know?", "thanks Theo."
+ */
+const LEAD_INS = new Set([
+  'hi',
+  'hey',
+  'hello',
+  'thanks',
+  'thank',
+  'you',
+  'so',
+  'and',
+  'ok',
+  'okay',
+  'well',
+  'yes',
+  'yeah',
+  'right',
+  'alright',
+  'oh',
+])
 /** A name starts with a capital letter, or a letter of a script without letter case. */
 const NAME_START = /^[\p{Lu}\p{Lt}\p{Lo}]/u
+/** What may join the words of one name: "Jean-Luc", "O'Connor", "Mary Jane". */
+const WITHIN_NAME = /^(?:\s+|['’‐-])$/u
+const SENTENCE_END = /[.!?…]/u
 
 export interface NamingContext {
   lines: readonly SummaryLine[]
@@ -69,51 +93,87 @@ function speakerOf(line: SummaryLine): string | null {
   return line.speakerLabel === null ? null : voiceKey(line.speakerLabel)
 }
 
+interface Token {
+  raw: string
+  /** As {@link comparable} spells it. */
+  word: string
+  start: number
+  end: number
+}
+
 interface Mention {
-  /** Where the name starts among the line's {@link comparable} words. */
+  /** Where the name starts among the line's tokens. */
   at: number
-  /** The name as the line spells it. */
+  /** The name exactly as the line writes it. */
   spelled: string
+  /**
+   * Whether it is said to someone: at the start of a sentence, after at most a lead-in such as
+   * "so", followed by a comma or the sentence's end, or at the end of a sentence after a comma.
+   */
+  isAddress: boolean
+}
+
+function tokenize(text: string): Token[] {
+  return [...text.matchAll(NAME_WORD)].map((match) => ({
+    raw: match[0],
+    word: comparable(match[0]),
+    start: match.index,
+    end: match.index + match[0].length,
+  }))
 }
 
 /**
- * Where a line says the name, word for word, with the line's {@link comparable} words. A name in a
- * script with letter case is said capitalized: "dana" in "dana, can you" may be a misheard word,
- * and is not taken.
+ * Where a line says the name, word for word. A name in a script with letter case is said
+ * capitalized: "dana" in "dana, can you" may be a misheard word, and is not taken. Nor is a name
+ * someone's thing belongs to: "Dana's" or "James'".
  */
-function mentions(text: string, name: readonly string[]): { words: string[]; found: Mention[] } {
-  const said = text.match(WORD) ?? []
-  const words = said.map(comparable)
+function mentions(text: string, name: readonly string[]): { tokens: Token[]; found: Mention[] } {
+  const tokens = tokenize(text)
+  const gap = (index: number) =>
+    text.slice(tokens[index - 1]?.end ?? 0, tokens[index]?.start ?? text.length)
   const found: Mention[] = []
-  for (let i = 0; i + name.length <= words.length; i++) {
-    if (!NAME_START.test(said[i])) continue
-    if (name.every((word, j) => words[i + j] === word))
-      found.push({ at: i, spelled: said.slice(i, i + name.length).join(' ') })
+  for (let at = 0; at + name.length <= tokens.length; at++) {
+    const last = at + name.length - 1
+    if (!NAME_START.test(tokens[at].raw)) continue
+    if (!name.every((word, j) => tokens[at + j].word === word)) continue
+    if (!name.slice(1).every((_, j) => WITHIN_NAME.test(gap(at + j + 1)))) continue
+    const before = gap(at)
+    const after = gap(last + 1)
+    if (/^['’]/u.test(after)) continue
+    let sentenceStart = at
+    while (sentenceStart > 0 && !SENTENCE_END.test(gap(sentenceStart))) sentenceStart--
+    const leadsIn = tokens.slice(sentenceStart, at).every(({ word }) => LEAD_INS.has(word))
+    const endsSentence = last + 1 === tokens.length || SENTENCE_END.test(after)
+    found.push({
+      at,
+      spelled: text.slice(tokens[at].start, tokens[last].end).replace(/\s+/g, ' '),
+      isAddress:
+        (leadsIn && (endsSentence || after.trimStart().startsWith(','))) ||
+        (before.includes(',') && endsSentence),
+    })
   }
-  return { words, found }
+  return { tokens, found }
 }
 
 /**
- * The name as the voice says it in the line, introducing itself: "I'm Dana", "my name is Dana",
- * never "I'm Dana's". Null when it does not.
+ * The name as the voice says it in the line, introducing itself: "I'm Dana", "my name is Dana".
+ * Null when it does not.
  */
 function introduced(claim: NameClaim, name: string[], speech: Speech, index: number) {
   const line = speech[index]
   if (speakerOf(line) !== voiceKey(claim.label)) return null
-  const { words, found } = mentions(line.text, name)
-  const mention = found.find(
-    ({ at }) =>
-      words[at + name.length] !== 's' &&
-      INTRO_CUES.some((cue) => cue.every((word, j) => words[at - cue.length + j] === word))
+  const { tokens, found } = mentions(line.text, name)
+  const mention = found.find(({ at }) =>
+    INTRO_CUES.some((cue) => cue.every((word, j) => tokens[at - cue.length + j]?.word === word))
   )
   return mention?.spelled ?? null
 }
 
 /**
  * The name as someone else says it to the voice, which answers within a few lines and seconds, or
- * null when that is not what the lines show. No other voice
- * on the other people's track speaks before whoever said the name speaks again: when two answer,
- * it is unclear which was named, and the first to speak is often not the one.
+ * null when that is not what the lines show. No other voice on the other people's track speaks
+ * before whoever said the name speaks again: when two answer, it is unclear which was named, and
+ * the first to speak is often not the one.
  */
 function answered(
   claim: NameClaim,
@@ -124,11 +184,12 @@ function answered(
 ): string | null {
   const voice = voiceKey(claim.label)
   const address = speech[from]
+  const reply = speech[to]
   const addresser = speakerOf(address)
-  if (addresser === null || addresser === voice || speakerOf(speech[to]) !== voice) return null
+  if (addresser === null || addresser === voice || speakerOf(reply) !== voice) return null
   if (to <= from || to - from > REPLY_MAX_LINES) return null
-  if (speech[to].startMs - address.endMs > REPLY_MAX_MS) return null
-  const [mention] = mentions(address.text, name).found
+  if (reply.startMs <= address.startMs || reply.startMs - address.endMs > REPLY_MAX_MS) return null
+  const mention = mentions(address.text, name).found.find(({ isAddress }) => isAddress)
   if (!mention) return null
   for (let index = from + 1; index <= from + REPLY_MAX_LINES && index < speech.length; index++) {
     const line = speech[index]
@@ -145,7 +206,7 @@ function answered(
 function attendeeSpelling(name: string[], attendees: NamingContext['attendees']): string | null {
   const spellings = attendees.flatMap(({ name: theirs }) => {
     if (!theirs?.trim()) return []
-    const words = (theirs.match(WORD) ?? []).map(comparable)
+    const words = nameWords(theirs)
     const same =
       words.length === name.length
         ? words.every((word, i) => word === name[i])
@@ -167,7 +228,10 @@ export function verifyNames(
   claims: readonly NameClaim[],
   { lines, ownerName, givenNames, attendees }: NamingContext
 ): SpeakerName[] {
-  const speech = lines.filter(({ kind }) => kind === 'speech')
+  // Lines arrive in numbered order from two tracks; what answers what is told by when it was said.
+  const speech = lines
+    .filter(({ kind }) => kind === 'speech')
+    .sort((a, b) => a.startMs - b.startMs || a.seq - b.seq)
   const indexOf = new Map(speech.map(({ seq }, index) => [seq, index]))
   const lineAt = (seq: number | null) => (seq === null ? undefined : indexOf.get(seq))
   const heard = new Set(speech.map(speakerOf))
@@ -179,7 +243,7 @@ export function verifyNames(
   const namesByLabel = new Map<string, Map<string, string>>()
   for (const claim of claims) {
     if (!heard.has(voiceKey(claim.label)) || given.has(claim.label)) continue
-    const name = (claim.name.match(WORD) ?? []).map(comparable)
+    const name = nameWords(claim.name)
     if (name.length === 0 || name.length > NAME_MAX_WORDS) continue
     const intro = lineAt(claim.introLine)
     const from = lineAt(claim.addressLine)
