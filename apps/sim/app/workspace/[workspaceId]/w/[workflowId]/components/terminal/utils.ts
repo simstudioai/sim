@@ -93,27 +93,31 @@ export function getBlockColor(blockType: string): string {
   return '#6b7280'
 }
 
+const TEXT_INPUT_ROLES = new Set(['textbox', 'combobox'])
+/** Widgets that move their own selection with arrow keys, such as the Input/Output switch. */
+const ARROW_KEY_WIDGET_ROLES = new Set([
+  'radiogroup',
+  'tablist',
+  'listbox',
+  'menu',
+  'menubar',
+  'slider',
+])
+
 /**
- * Determines if a keyboard event originated from a text-editable element
+ * Whether a keyboard event belongs to the element it came from: any key in a text field, or an
+ * arrow key in a widget that moves its own selection with them.
  */
-export function isEventFromEditableElement(e: KeyboardEvent): boolean {
-  const target = e.target as HTMLElement | null
-  if (!target) return false
-
-  const isEditable = (el: HTMLElement | null): boolean => {
-    if (!el) return false
-    if (el instanceof HTMLInputElement) return true
-    if (el instanceof HTMLTextAreaElement) return true
-    if ((el as HTMLElement).isContentEditable) return true
+export function isEventFromKeyHandlingElement(e: KeyboardEvent): boolean {
+  const target = e.target
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const isArrowKey = e.key.startsWith('Arrow')
+  for (let el: HTMLElement | null = target; el; el = el.parentElement) {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return true
     const role = el.getAttribute('role')
-    if (role === 'textbox' || role === 'combobox') return true
-    return false
-  }
-
-  let el: HTMLElement | null = target
-  while (el) {
-    if (isEditable(el)) return true
-    el = el.parentElement
+    if (!role) continue
+    if (TEXT_INPUT_ROLES.has(role) || (isArrowKey && ARROW_KEY_WIDGET_ROLES.has(role))) return true
   }
   return false
 }

@@ -29,6 +29,7 @@ export function ChatHeader({ owner, chatId, onNew, newPending = false }: ChatHea
           leftIcon={Plus}
           aria-label='New chat'
           disabled={newPending}
+          disabledReason='Starting a new chat'
           mobileCompact
           onClick={onNew}
         >
