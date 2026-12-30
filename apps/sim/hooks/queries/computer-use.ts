@@ -73,8 +73,10 @@ export function useRevokeComputerUseApp() {
   return useMutation({
     mutationFn: async (bundleId: string) => {
       const bridge = getDesktopBridge()?.computerUse
-      if (!bridge) throw new Error('The desktop app is not available')
-      await bridge.revokeApp(bundleId)
+      if (!bridge) throw new Error("Couldn't revoke app")
+      await bridge.revokeApp(bundleId).catch((error: unknown) => {
+        throw new Error("Couldn't revoke app", { cause: error })
+      })
     },
     onSettled: async () => {
       await queryClient.cancelQueries({ queryKey: approvedAppKeys.all })

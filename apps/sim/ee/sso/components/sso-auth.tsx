@@ -75,7 +75,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
       const ssoUrl = `/sso?email=${encodeURIComponent(email)}&callbackUrl=${encodeURIComponent(callbackUrl)}`
       router.push(ssoUrl)
     } catch (error) {
-      if (!isApiClientError(error)) logger.error('SSO authentication error:', error)
+      if (!isApiClientError(error)) logger.error('SSO authentication error', { error })
       setEmailErrors([getUserFacingErrorMessage(error, "Couldn't sign in. Try again.")])
       setShowEmailValidationError(true)
       setIsLoading(false)

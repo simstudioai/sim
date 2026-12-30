@@ -1,4 +1,3 @@
-import { toast } from '@sim/emcn'
 import {
   keepPreviousData,
   queryOptions,
@@ -6,7 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { extractValidationIssues, getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { extractValidationIssues } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
 import {
@@ -532,9 +532,7 @@ export function useUpdateWorkspacePermissions() {
        * authored message lives on both that path and the server's `details`.
        */
       const issue = extractValidationIssues(error)[0]?.message
-      toast.error("Couldn't update role", {
-        description: issue ?? getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update role", error, { description: issue })
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({

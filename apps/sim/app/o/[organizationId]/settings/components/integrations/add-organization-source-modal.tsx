@@ -13,13 +13,14 @@ interface AddOrganizationSourceModalProps {
     meta: Pick<ConnectorMeta, 'name' | 'icon'>
     access: { admin: boolean; members: boolean }
     availabilityStatus?: 'loading' | 'error'
+    /** The row's detail once the source is available. */
+    description: string
   }[]
   pending: boolean
   ready: boolean
   feedback: ReactNode
   onClose: () => void
   onSelect: (type: string, accessMode: 'admin' | 'members') => void
-  descriptions: Readonly<Record<string, string>>
 }
 
 export function AddOrganizationSourceModal({
@@ -29,11 +30,10 @@ export function AddOrganizationSourceModal({
   feedback,
   onClose,
   onSelect,
-  descriptions,
 }: AddOrganizationSourceModalProps) {
   const list = (
     <SettingsList empty='No sources available'>
-      {sources.map(({ type, meta, access, availabilityStatus }) => {
+      {sources.map(({ type, meta, access, availabilityStatus, description }) => {
         const available = access.admin || access.members
         const sourceReady = ready && !availabilityStatus
         return (
@@ -48,7 +48,7 @@ export function AddOrganizationSourceModal({
                   ? 'Checking availability…'
                   : !available
                     ? 'Unavailable in this deployment'
-                    : descriptions[type]
+                    : description
             }
             disabled={pending || !sourceReady || !available}
             onOpen={() => onSelect(type, access.admin ? 'admin' : 'members')}

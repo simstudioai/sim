@@ -136,7 +136,7 @@ export function AddMembersModal({
       <ChipModalHeader onClose={() => onOpenChange(false)}>Add members</ChipModalHeader>
       <ChipModalBody>
         {everyoneAdded ? (
-          <p className='px-2 text-sm text-[var(--text-muted)]'>{everyoneAddedLabel}</p>
+          <EmptyLine inset='row'>{everyoneAddedLabel}</EmptyLine>
         ) : (
           <ChipModalField type='custom' title='Members' submitOnEnter={false}>
             <div className='flex flex-col gap-3'>

@@ -6,12 +6,10 @@ import { eq } from 'drizzle-orm'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { assertOperationPrincipal, type OperationUseCase } from '@/lib/core/application/operation'
 import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
-import { authorizeWorkspaceOperation } from '@/lib/core/application/workspace-authorization'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type ResourceScope,
-  resourceScopeFields,
   resourceScopeFromOwner,
   sameResourceScope,
 } from '@/lib/core/resource-scope'
@@ -25,58 +23,46 @@ import {
   exchangeAndConfigureSlackManagedUsers,
   loadSlackManagedUsersAttempt,
 } from '@/lib/credential-groups/slack-managed-users'
-import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
+/** Authorizes an organization's Slack setup for one of its own credential groups. */
 async function authorizeSlackConfiguration(
   principal: Principal,
   operation:
     | typeof credentialGroupOperations.startSlackConfiguration
     | typeof credentialGroupOperations.completeSlackConfiguration,
-  scope: ResourceScope
+  organizationId: string,
+  credentialGroupId: string
 ) {
   assertOperationPrincipal(principal, operation)
-  if (scope.kind === 'organization') {
-    await requireOrganizationMembership(
-      principal,
-      scope.organizationId,
-      operation.minimumRole,
-      operation.capability
-    )
-  } else {
-    const context = await loadActiveWorkspaceApplicationContext(scope.workspaceId)
-    if (!context) throw new OrchestrationError('not_found', 'Workspace not found')
-    await authorizeWorkspaceOperation(principal, operation, context)
-  }
-  if (!(await isScopedCredentialGroupsAvailable(scope))) {
-    throw new OrchestrationError('not_found', 'Credential Groups are not available')
-  }
-}
-
-async function resolveCredentialGroup(groupId: string, assertedScope: ResourceScope) {
   const [group] = await db
     .select({
-      id: credentialGroup.id,
       workspaceId: credentialGroup.workspaceId,
       organizationId: credentialGroup.organizationId,
     })
     .from(credentialGroup)
-    .where(eq(credentialGroup.id, groupId))
+    .where(eq(credentialGroup.id, credentialGroupId))
     .limit(1)
-  if (!group || !sameResourceScope(resourceScopeFromOwner(group), assertedScope)) {
+  const scope: ResourceScope = { kind: 'organization', organizationId }
+  if (!group || !sameResourceScope(resourceScopeFromOwner(group), scope)) {
     throw new OrchestrationError('not_found', 'Credential group not found')
   }
-  return resourceScopeFromOwner(group)
+  await requireOrganizationMembership(
+    principal,
+    organizationId,
+    operation.minimumRole,
+    operation.capability
+  )
+  if (!(await isScopedCredentialGroupsAvailable(scope))) {
+    throw new OrchestrationError('not_found', 'Credential Groups are not available')
+  }
+  await requireOrganizationAccountsSetup(organizationId, credentialGroupId)
 }
 
 export interface StartSlackCredentialGroupConfigurationInput {
   organizationId: string
   credentialGroupId: string
-  slackBotCredentialId?: string
   appId?: string
   teamId?: string
-  clientId?: string
-  clientSecret?: string
-  requiredScopes?: string[]
 }
 
 export const startSlackCredentialGroupConfiguration: OperationUseCase<
@@ -86,30 +72,20 @@ export const startSlackCredentialGroupConfiguration: OperationUseCase<
 > = {
   operation: credentialGroupOperations.startSlackConfiguration,
   async execute({ principal, input }) {
-    assertOperationPrincipal(principal, credentialGroupOperations.startSlackConfiguration)
-    const scope = await resolveCredentialGroup(
-      input.credentialGroupId,
-      resourceScopeFromOwner({ organizationId: input.organizationId })
-    )
+    const { organizationId, credentialGroupId } = input
     await authorizeSlackConfiguration(
       principal,
       credentialGroupOperations.startSlackConfiguration,
-      scope
+      organizationId,
+      credentialGroupId
     )
-    if (scope.kind === 'organization')
-      await requireOrganizationAccountsSetup(scope.organizationId, input.credentialGroupId)
-    const owner = resourceScopeFields(scope)
-    return withResourceOutboundScope(owner, () =>
+    return withResourceOutboundScope({ organizationId }, () =>
       createSlackManagedUsersAttempt({
-        ...owner,
+        organizationId,
         userId: principal.userId,
-        credentialGroupId: input.credentialGroupId,
-        slackBotCredentialId: input.slackBotCredentialId,
+        credentialGroupId,
         appId: input.appId,
         teamId: input.teamId,
-        clientId: input.clientId,
-        clientSecret: input.clientSecret,
-        requiredScopes: input.requiredScopes,
       })
     )
   },
@@ -146,26 +122,20 @@ export const completeSlackCredentialGroupConfiguration: OperationUseCase<
         'Authorization must be completed by the user who started it'
       )
     }
-    const scope = await resolveCredentialGroup(
-      pending.credentialGroupId,
-      resourceScopeFromOwner(pending)
-    )
+    const { organizationId } = pending
     await authorizeSlackConfiguration(
       principal,
       credentialGroupOperations.completeSlackConfiguration,
-      scope
+      organizationId,
+      pending.credentialGroupId
     )
-    if (scope.kind === 'organization')
-      await requireOrganizationAccountsSetup(scope.organizationId, pending.credentialGroupId)
     const attempt = await consumeSlackManagedUsersAttempt(input.state)
     if (
       !attempt ||
-      !sameResourceScope(resourceScopeFromOwner(attempt), scope) ||
+      attempt.organizationId !== organizationId ||
       attempt.userId !== pending.userId ||
       attempt.credentialGroupId !== pending.credentialGroupId ||
       attempt.credentialGroupUpdatedAt !== pending.credentialGroupUpdatedAt ||
-      attempt.slackBotCredentialId !== pending.slackBotCredentialId ||
-      attempt.slackBotCredentialUpdatedAt !== pending.slackBotCredentialUpdatedAt ||
       attempt.expectedAppId !== pending.expectedAppId ||
       attempt.expectedTeamId !== pending.expectedTeamId ||
       attempt.appRevision !== pending.appRevision ||
@@ -183,12 +153,12 @@ export const completeSlackCredentialGroupConfiguration: OperationUseCase<
     if (input.providerError) return { ok: false as const, reason: 'provider_error' as const }
     const code = input.code
     if (!code) throw new OrchestrationError('validation', 'Authorization code is missing')
-    const result = await withResourceOutboundScope(resourceScopeFields(scope), () =>
+    const result = await withResourceOutboundScope({ organizationId }, () =>
       exchangeAndConfigureSlackManagedUsers({ attempt, code })
     )
     recordProjectedUseCaseAuditEntries(
       credentialGroupOperations.completeSlackConfiguration,
-      scope.kind === 'workspace' ? scope.workspaceId : undefined,
+      undefined,
       principal,
       request,
       [
@@ -199,15 +169,14 @@ export const completeSlackCredentialGroupConfiguration: OperationUseCase<
           resourceName: result.credentialGroupName,
           description: 'Configured Slack for connected accounts',
           metadata: {
-            ...resourceScopeFields(scope),
-            slackBotCredentialId: result.slackBotCredentialId,
+            organizationId,
             slackAppId: result.appId,
             slackTeamId: result.teamId,
             requiredScopes: result.requiredScopes,
           },
         },
       ],
-      scope.kind === 'organization' ? scope.organizationId : undefined
+      organizationId
     )
     return { ok: true, reason: 'authorized', result }
   },

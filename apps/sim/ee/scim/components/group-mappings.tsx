@@ -153,7 +153,12 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   return (
     <>
       {error && <QueryLoadError query={mappings} fallback="Couldn't load directory groups" />}
-      {groups?.length === 0 && <SettingsList title='Group mappings' empty='No groups yet' />}
+      {groups?.length === 0 && (
+        <SettingsList
+          title='Group mappings'
+          empty='Groups appear once your identity provider pushes them'
+        />
+      )}
       {groups?.map((group) => (
         <div key={group.id} className='flex flex-col gap-3'>
           <SettingsList

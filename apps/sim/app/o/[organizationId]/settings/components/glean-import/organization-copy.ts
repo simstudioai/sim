@@ -81,9 +81,9 @@ export function describeImported(
 }
 
 export const BLOCKED_TEXT: Record<GleanOrganizationBlock, string> = {
-  imports_off: 'Turn on Import into Sim first.',
-  links_off: 'Sim Links is turned off for your organization, so there is nowhere to put them.',
-  not_registered: 'Set up Glean first.',
+  imports_off: 'Turn on Import into Sim first',
+  links_off: 'Sim Links is turned off for your organization, so there is nowhere to put them',
+  not_registered: 'Set up Glean first',
   not_signed_in: 'Connect your own Glean first. Sim finds the links with your sign-in.',
   needs_reauth: 'Your Glean sign-in ended. Reconnect first, so Sim can find the links with it.',
 }
@@ -110,9 +110,8 @@ export const LISTING_ERROR_TEXT: Record<GleanRunError, string> = {
   not_signed_in: 'Your Glean was disconnected while Sim looked. Connect it again first.',
   needs_reauth: 'Your Glean sign-in ended while Sim looked. Reconnect first.',
   different_glean_host:
-    'You are signed in to a different Glean than the one your organization brought links from before.',
-  different_glean_person:
-    'You are signed in to a different Glean account than the one used before.',
+    'You are signed in to a different Glean than the one your organization brought links from before',
+  different_glean_person: 'You are signed in to a different Glean account than the one used before',
   not_an_admin: 'Whoever started looking is no longer an admin. Look again to see the links.',
   missing_permission:
     "Your Glean sign-in doesn't let Sim read go links. Ask your Glean admin to allow it and to turn on Glean's memory tools, then disconnect Glean in My import and connect it again.",

@@ -58,7 +58,10 @@ describe('OAuth provider hooks', () => {
   })
 
   it.each([
-    [{ data: null, error: { message: 'The request has expired.' } }, 'The request has expired.'],
+    [
+      { data: null, error: { status: 400, message: 'The request has expired.' } },
+      'The request has expired.',
+    ],
     [{ data: {}, error: null }, ''],
   ])('rejects a failed or incomplete consent response', async (response, message) => {
     mocks.consent.mockResolvedValue(response)
@@ -69,7 +72,9 @@ describe('OAuth provider hooks', () => {
   })
 
   it('rejects failed sign-out so the view cannot continue under the old account', async () => {
-    mocks.signOut.mockResolvedValue({ error: { message: 'Unable to end this session.' } })
+    mocks.signOut.mockResolvedValue({
+      error: { status: 400, message: 'Unable to end this session.' },
+    })
     const hook = renderHook(useOAuthSwitchAccount)
     await act(async () => {
       await expect(hook.result().mutateAsync()).rejects.toThrow('Unable to end this session.')

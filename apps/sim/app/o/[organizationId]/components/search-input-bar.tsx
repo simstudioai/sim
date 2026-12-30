@@ -77,7 +77,6 @@ export function SearchInputBar({
 
   useLayoutEffect(() => {
     const elements = [scrollerRef.current, leadingRef.current, trailingRef.current]
-    measure()
     const observer = new ResizeObserver(() => measure())
     for (const element of elements) if (element) observer.observe(element)
     return () => observer.disconnect()

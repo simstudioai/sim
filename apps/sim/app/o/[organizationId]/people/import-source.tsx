@@ -8,6 +8,7 @@ import {
 } from '@sim/emcn'
 import { ArrowRight, ShieldCheck, Table } from '@sim/emcn/icons'
 import { MicrosoftIcon, OktaIcon } from '@/components/icons'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { serializeSsoSettings } from '@/app/o/[organizationId]/settings/components/sso/search-params'
 import type { useScimConnection } from '@/hooks/queries/scim'
@@ -149,7 +150,7 @@ export function ProvisioningSource({
               ? 'Enable SCIM provisioning and assign accounts in your provider to import their profiles'
               : directory.userCount === 0
                 ? 'Assign accounts to Sim in your identity provider, then refresh'
-                : `Your connection has ${directory.userCount} provisioned ${directory.userCount === 1 ? 'account' : 'accounts'}`}
+                : `Your connection has ${countLabel(directory.userCount, 'provisioned account')}`}
       </ChipModalDescription>
       <div className='flex flex-wrap gap-1 px-2'>
         {canOpenSettings && !connection.isLoading && !connection.error && (
