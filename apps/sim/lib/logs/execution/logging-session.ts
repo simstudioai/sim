@@ -115,6 +115,7 @@ function structuralBlockLog(log: BlockLog): BlockLog {
     output: _output,
     error: _error,
     childTraceSpans: _childTraceSpans,
+    handlerCost: _handlerCost,
     displayResolvedSecretTraceProvenance: _displayResolvedSecretTraceProvenance,
     ...structural
   } = log

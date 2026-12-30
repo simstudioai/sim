@@ -1449,6 +1449,29 @@ test.describe('browser tools', () => {
     }
   })
 
+  test('still lists and reopens tabs after a page crashes', async ({ tools, toolsSite }) => {
+    const { origin, site } = toolsSite
+    const crashed = [`${site}/landing`, `${origin}/f/quiz`]
+    for (const url of crashed) await tools.run('browser_open_tab', { url })
+    await tools.run('browser_open_tab', { url: `${site}/other` })
+    const list = () => tools.run('browser_list_tabs') as Promise<BrowserTabsState>
+    // Listing reads every page, as it would before one crashes.
+    await list()
+    await tools.app.evaluate(({ webContents }, urls) => {
+      for (const contents of webContents.getAllWebContents()) {
+        if (urls.includes(contents.getURL())) contents.forcefullyCrashRenderer()
+      }
+    }, crashed)
+
+    for (const url of crashed) {
+      const find = async () => (await list()).tabs.find((tab) => tab.url === url)
+      await expect.poll(async () => (await find())?.issue?.kind).toBe('crashed')
+      const tabId = (await find())?.tabId
+      expect(await tools.run('browser_switch_tab', { tabId })).toMatchObject({ tabId, url })
+      await expect.poll(() => tools.pollPage(url, 'document.readyState')).toBe('complete')
+    }
+  })
+
   test('keeps the history of a site tab whose link leads back into Sim', async ({
     tools,
     toolsSite,

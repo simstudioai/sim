@@ -322,7 +322,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Select Trigger environment
@@ -690,7 +690,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Configure AWS credentials
@@ -1277,7 +1277,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Create release

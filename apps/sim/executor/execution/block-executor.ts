@@ -281,12 +281,13 @@ export class BlockExecutor {
     /**
      * Cost of a handler that already finished, kept for the catch below.
      *
-     * A Function block's sandbox is paid for the moment it completes, but the
-     * steps after the handler returns — base64 hydration, and large-value
-     * redaction that deliberately throws rather than emit unredacted data — can
-     * still fail the block. The error those raise carries no cost of its own, so
-     * without holding it here the completed sandbox would go unbilled. Hoisted
-     * for the same reason `streamingPartialOutput` above is.
+     * A Function block's sandbox or an Evaluator's model call is paid for the
+     * moment it completes, but the steps after the handler returns — base64
+     * hydration, and large-value redaction that deliberately throws rather than
+     * emit unredacted data — can still fail the block. The error those raise
+     * carries no cost of its own, so without holding it here the completed work
+     * would go unbilled. Hoisted for the same reason `streamingPartialOutput`
+     * above is.
      */
     let completedHandlerCost: TrustedExecutionCost | undefined
     const testHooks = this.contextExtensions.testHooks
@@ -451,6 +452,9 @@ export class BlockExecutor {
         blockLog.durationMs = duration
         blockLog.success = true
         blockLog.output = filterOutputForLog(block.metadata?.id || '', normalizedOutput, { block })
+        if (completedHandlerCost && !isRecordLike(normalizedOutput.cost)) {
+          blockLog.handlerCost = completedHandlerCost
+        }
         if (compacted.childTraceSpans) {
           blockLog.childTraceSpans = compacted.childTraceSpans
         }

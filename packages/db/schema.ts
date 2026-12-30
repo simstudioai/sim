@@ -5634,6 +5634,24 @@ export const document = pgTable(
       .where(
         sql`${table.userExcluded} = false AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL`
       ),
+    /**
+     * Readable-document counts, read without the table and grouped by connector. The predicate
+     * mirrors `documentAccessFollowsConnector` in `lib/knowledge/access/predicate.ts`; keep the
+     * two in step.
+     */
+    connectorScopedAccessCountIdx: index('doc_kb_connector_scoped_access_count_idx')
+      .on(table.knowledgeBaseId, table.connectorId, table.tokenCount, table.id)
+      .concurrently()
+      .where(
+        sql`${table.userExcluded} = false AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL AND ${table.acl} = ARRAY['ws']::text[] AND ${table.aclRequirements} = '[]'::jsonb`
+      ),
+    /** Every other live document, which readable-document counts check one at a time. */
+    documentScopedAccessCountIdx: index('doc_kb_document_scoped_access_count_idx')
+      .on(table.knowledgeBaseId)
+      .concurrently()
+      .where(
+        sql`${table.userExcluded} = false AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL AND NOT (${table.acl} = ARRAY['ws']::text[] AND ${table.aclRequirements} = '[]'::jsonb)`
+      ),
     // KB file-access liveness: exact lookup by canonical storage key
     storageKeyIdx: index('doc_storage_key_idx')
       .on(table.storageKey)
@@ -7089,8 +7107,9 @@ export const ssoProvider = pgTable(
      * When an owner approved the identity provider this row trusts, or null while none
      * has. Admins manage providers, and one they control could assert the owner's
      * address, so the owner signs in only through a callback this approval covers from
-     * start to finish. Every save decides it, and a change of trust never keeps it; defaults to now so providers from before the
-     * rule, and operator-registered ones, keep signing owners in.
+     * start to finish. Every save decides it, and a change of trust never keeps it. Defaults
+     * to now so providers from before the rule, and operator-registered ones, keep signing
+     * owners in.
      */
     ownerApprovedAt: timestamp('owner_approved_at').defaultNow(),
   },

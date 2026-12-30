@@ -8,6 +8,7 @@ import { executeCopilotCredentialUseCase } from '@/lib/mothership/application/ex
 import { resolveCopilotOrganizationPersonalToken } from '@/lib/mothership/application/resolve-organization-personal-token'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import type { CopilotExecutionContext } from '@/lib/mothership/auth/application-delegation'
+import { CALLER_FIXABLE_CREDENTIAL_REFUSALS } from '@/lib/oauth/credential-refusal'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   type CredentialTokenPayload,
@@ -140,9 +141,12 @@ export async function resolveExecutorCredentialToken(
       throw new CredentialRevokedError(message)
     }
     // An uncoded 403 is the caller not being a member of the credential, which only its admin can
-    // change; a coded one (a missing managed-credential delegation) is Sim's own context failing.
-    const failure =
-      result.status === 403 && !result.code ? new UserFailure(message) : new Error(message)
+    // change, and a caller-fixable code is the selection or an admin's policy refusing it. Any other
+    // code (a missing managed-credential delegation, say) is Sim's own context failing.
+    const callerFixable = result.code
+      ? CALLER_FIXABLE_CREDENTIAL_REFUSALS.has(result.code)
+      : result.status === 403
+    const failure = callerFixable ? new UserFailure(message) : new Error(message)
     logger[failureLogLevel(failure)]('Credential token resolution failed', {
       requestId,
       status: result.status,

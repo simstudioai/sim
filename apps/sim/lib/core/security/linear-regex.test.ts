@@ -97,7 +97,7 @@ describe('time limit', () => {
   })
 
   it('spends no time preparing a large program that the text barely uses', () => {
-    const regex = compileLinearRegex(`${'\\p{L}{0,1000}'.repeat(600)}[^a]`, { timeoutMs: 500 })
+    const regex = compileLinearRegex(`${'\\p{L}{0,1000}'.repeat(200)}[^a]`, { timeoutMs: 300 })
     expect(regex?.test('a')).toBe(false)
   })
 

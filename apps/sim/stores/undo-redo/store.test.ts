@@ -236,6 +236,18 @@ describe('useUndoRedoStore', () => {
       expect(getStackSizes(workflowId, userId).undoSize).toBe(1)
     })
 
+    it('keeps a removal undoable when only some of its blocks were removed', () => {
+      const { push, pruneInvalidEntries, getStackSizes } = useUndoRedoStore.getState()
+      const entry = createRemoveBlockEntry('removed', null, { workflowId, userId })
+      const kept = createBlock({ id: 'kept' })
+      entry.inverse.data.blockSnapshots.push(kept)
+      push(workflowId, userId, entry)
+
+      pruneInvalidEntries(workflowId, userId, { blocksById: { kept }, edgesById: {} })
+
+      expect(getStackSizes(workflowId, userId).undoSize).toBe(1)
+    })
+
     it('should remove redo entries with non-applicable operations', () => {
       const { push, undo, pruneInvalidEntries, getStackSizes } = useUndoRedoStore.getState()
 

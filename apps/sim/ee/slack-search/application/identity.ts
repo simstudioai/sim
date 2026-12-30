@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { credential, credentialGroupEnrollment, member, user } from '@sim/db/schema'
 import { and, eq, or, sql } from 'drizzle-orm'
+import { requireActableMember } from '@/lib/internal/principals/standing'
 import {
   findLinkedSlackAccounts,
   findSlackAccountOwners,
@@ -32,18 +33,37 @@ interface SlackSearchSender {
 }
 
 /**
- * The organization member behind a Slack account. In a customer's own app they are known only by the
- * Slack account they connected to Sim; their email then only tells them which setup step is missing.
+ * The organization member behind a Slack account, who must still have a verified email and an
+ * account that is neither banned nor suspended.
  */
 export async function resolveSlackSearchMember(sender: SlackSearchSender): Promise<string> {
-  if (sender.appKind === 'shared') return resolveMemberByEmail(sender)
+  const userId = await (sender.appKind === 'shared'
+    ? resolveMemberByEmail(sender)
+    : resolveMemberBySlackAccount(sender))
+  await requireActableMember(userId, sender.organizationId, 'The person asking')
+  return userId
+}
+
+/**
+ * In a customer's own app a member is known only by the Slack account they connected to Sim; their
+ * email then only tells them which setup step is missing.
+ */
+async function resolveMemberBySlackAccount(sender: SlackSearchSender): Promise<string> {
   const [userId, ...others] = await findSlackAccountOwners(
     sender.organizationId,
     sender.teamId,
     sender.slackUserId
   )
   if (others.length > 0) throw new SlackSearchIdentityError('identity_conflict')
-  if (userId) return userId
+  if (userId) {
+    const [owner] = await db
+      .select({ emailVerified: user.emailVerified })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1)
+    if (!owner?.emailVerified) throw new SlackSearchIdentityError('verify_email')
+    return userId
+  }
   await resolveMemberByEmail(sender)
   throw new SlackSearchIdentityError('slack_account_required')
 }

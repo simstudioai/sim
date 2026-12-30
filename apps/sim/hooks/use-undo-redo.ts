@@ -9,7 +9,6 @@ declare global {
 }
 
 import {
-  BLOCK_OPERATIONS,
   BLOCKS_OPERATIONS,
   EDGE_OPERATIONS,
   EDGES_OPERATIONS,
@@ -875,33 +874,12 @@ export function useUndoRedo() {
             }
 
             addToQueue({
-              id: generateId(),
-              operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_POSITION,
-                target: OPERATION_TARGETS.BLOCK,
-                payload: {
-                  id: blockId,
-                  position: newPosition,
-                  commit: true,
-                  isUndo: true,
-                  originalOpId: entry.id,
-                },
-              },
-              workflowId: activeWorkflowId,
-              userId,
-            })
-
-            addToQueue({
               id: opId,
               operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_PARENT,
-                target: OPERATION_TARGETS.BLOCK,
+                operation: BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT,
+                target: OPERATION_TARGETS.BLOCKS,
                 payload: {
-                  id: blockId,
-                  parentId: newParentId || '',
-                  extent: 'parent',
-                  isUndo: true,
-                  originalOpId: entry.id,
+                  updates: [{ id: blockId, parentId: newParentId || '', position: newPosition }],
                 },
               },
               workflowId: activeWorkflowId,
@@ -1475,33 +1453,12 @@ export function useUndoRedo() {
             }
 
             addToQueue({
-              id: generateId(),
-              operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_POSITION,
-                target: OPERATION_TARGETS.BLOCK,
-                payload: {
-                  id: blockId,
-                  position: newPosition,
-                  commit: true,
-                  isRedo: true,
-                  originalOpId: entry.id,
-                },
-              },
-              workflowId: activeWorkflowId,
-              userId,
-            })
-
-            addToQueue({
               id: opId,
               operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_PARENT,
-                target: OPERATION_TARGETS.BLOCK,
+                operation: BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT,
+                target: OPERATION_TARGETS.BLOCKS,
                 payload: {
-                  id: blockId,
-                  parentId: newParentId || '',
-                  extent: 'parent',
-                  isRedo: true,
-                  originalOpId: entry.id,
+                  updates: [{ id: blockId, parentId: newParentId || '', position: newPosition }],
                 },
               },
               workflowId: activeWorkflowId,

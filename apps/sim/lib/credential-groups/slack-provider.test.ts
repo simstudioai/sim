@@ -1,4 +1,5 @@
 import type { CredentialGroupOptionConfig } from '@sim/db/schema'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { resetUrlsMock, urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,6 +29,8 @@ import {
   SLACK_SEARCH_USER_SCOPES,
 } from '@/lib/credential-groups/slack-managed-user-scopes'
 import { slackCredentialGroupProviderAdapter as adapter } from '@/lib/credential-groups/slack-provider'
+
+const { error: logError } = getMockLogger('SlackCredentialGroupProvider')
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.fixture.test')
 afterAll(resetUrlsMock)
@@ -169,10 +172,10 @@ describe('Slack member scope policy', () => {
   })
 
   it.each([
-    { name: 'missing permissions', grant: { scopes: [...SLACK_SEARCH_USER_SCOPES] } },
-    { name: 'a different team', grant: { teamId: 'T2' } },
-    { name: 'a different app', grant: { appId: 'A2' } },
-  ])('still rejects $name and revokes the grant', async ({ grant }) => {
+    { name: 'missing permissions', grant: { scopes: [...SLACK_SEARCH_USER_SCOPES] }, loud: false },
+    { name: 'a different team', grant: { teamId: 'T2' }, loud: false },
+    { name: 'a different app', grant: { appId: 'A2' }, loud: true },
+  ])('still rejects $name and revokes the grant', async ({ grant, loud }) => {
     const current = context(SLACK_MANAGED_USER_SCOPES)
     const policy = await adapter.getPolicy(current.option, {
       workspaceId: current.workspaceId,
@@ -196,6 +199,8 @@ describe('Slack member scope policy', () => {
       })
     ).rejects.toMatchObject({ statusCode: 403 })
     expect(mocks.revoke).toHaveBeenCalledExactlyOnceWith('fixture-token')
+    // The callback warns on every 403; only a misconfigured app is logged at error.
+    expect(logError).toHaveBeenCalledTimes(loud ? 1 : 0)
   })
 
   it('requires reconfiguration when the configured app lacks a scope in the option', async () => {

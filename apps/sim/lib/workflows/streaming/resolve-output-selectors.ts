@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
+import { type BlockState, isSubflowType, type WorkflowState } from '@sim/workflow-types/workflow'
 import { getWorkflowInvocationTarget } from '@/lib/workflows/streaming/nested-output-options'
 import {
   formatInternalOutputSelector,
@@ -31,12 +31,21 @@ export function getReturnedBlockIds(
   const responses = enabled.filter((block) => block.type === BlockType.RESPONSE)
   if (responses.length > 0) return new Set(responses.map((block) => block.id))
 
-  const roots = enabled.filter((block) => !block.data?.parentId)
-  const rootIds = new Set(roots.map((block) => block.id))
-  const continued = new Set(
-    edges.filter((edge) => rootIds.has(edge.target)).map((edge) => edge.source)
+  const enabledById = new Map(enabled.map((block) => [block.id, block]))
+  const continued = new Set<string>()
+  for (const { source, target } of edges) {
+    const targetBlock = enabledById.get(target)
+    if (!targetBlock) continue
+    /** A container's edge to its own first block does not lead past the container. */
+    const entersContainer =
+      targetBlock.data?.parentId === source && isSubflowType(blocks[source]?.type)
+    if (!entersContainer) continued.add(source)
+  }
+  return new Set(
+    enabled
+      .filter((block) => !block.data?.parentId && !continued.has(block.id))
+      .map((block) => block.id)
   )
-  return new Set(roots.filter((block) => !continued.has(block.id)).map((block) => block.id))
 }
 
 /**

@@ -1217,7 +1217,7 @@ async function handleBlocksOperationTx(
       const deletableIds = ids.filter((id) => !isWorkflowBlockProtected(id, blocksById))
       if (deletableIds.length === 0) {
         logger.info('All requested blocks are protected, skipping deletion')
-        return
+        return true
       }
 
       if (deletableIds.length < ids.length) {
@@ -1295,7 +1295,8 @@ async function handleBlocksOperationTx(
       logger.info(
         `Successfully batch removed ${blockIdsArray.length} blocks from workflow ${workflowId}`
       )
-      break
+      // A locked block that went with its unlocked container was removed as asked, not refused.
+      return ids.some((id) => blocksById[id] && !allBlocksToDelete.has(id))
     }
 
     case BLOCKS_OPERATIONS.BATCH_TOGGLE_ENABLED: {
@@ -1323,6 +1324,10 @@ async function handleBlocksOperationTx(
       const blocksById: Record<string, BlockRecord> = Object.fromEntries(
         allBlocks.map((b: BlockRecord) => [b.id, b])
       )
+      // `previousStates` also names the contained blocks the sender saw as unlocked and changed.
+      const refused = [...blockIds, ...Object.keys(payload.previousStates ?? {})].some((id) =>
+        isWorkflowBlockProtected(id, blocksById)
+      )
       const blocksToToggle = new Set<string>()
 
       for (const id of blockIds) {
@@ -1341,10 +1346,10 @@ async function handleBlocksOperationTx(
       }
 
       // Determine target enabled state based on first toggleable block
-      if (blocksToToggle.size === 0) break
+      if (blocksToToggle.size === 0) return refused
       const firstToggleableId = Array.from(blocksToToggle)[0]
       const firstBlock = blocksById[firstToggleableId]
-      if (!firstBlock) break
+      if (!firstBlock) return refused
       const targetEnabled = !firstBlock.enabled
 
       for (const blockId of blocksToToggle) {
@@ -1359,7 +1364,7 @@ async function handleBlocksOperationTx(
 
       applied.blocksUpdated = blocksToToggle.size
       logger.debug(`Batch toggled enabled state for ${blocksToToggle.size} blocks`)
-      break
+      return refused
     }
 
     case BLOCKS_OPERATIONS.BATCH_TOGGLE_HANDLES: {
@@ -1385,12 +1390,13 @@ async function handleBlocksOperationTx(
         allBlocks.map((b: HandleBlockRecord) => [b.id, b])
       )
 
+      const refused = blockIds.some((id) => isWorkflowBlockProtected(id, blocksById))
       const blocksToToggle = blockIds.filter(
         (id) => blocksById[id] && !isWorkflowBlockProtected(id, blocksById)
       )
       if (blocksToToggle.length === 0) {
         logger.info('All requested blocks are protected, skipping handles toggle')
-        break
+        return refused
       }
 
       for (const blockId of blocksToToggle) {
@@ -1405,7 +1411,7 @@ async function handleBlocksOperationTx(
       }
 
       logger.debug(`Batch toggled handles for ${blocksToToggle.length} blocks`)
-      break
+      return refused
     }
 
     case BLOCKS_OPERATIONS.BATCH_TOGGLE_LOCKED: {

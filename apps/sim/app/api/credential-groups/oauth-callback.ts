@@ -179,7 +179,10 @@ export async function handleCredentialGroupOAuthCallback({
               ? 'application'
               : 'unexpected'
     const unexpectedError = errorClass === 'unexpected' ? describeError(error) : undefined
-    logger.error('Managed OAuth authorization failed', {
+    // The provider granted less than the connection requires, because the person declined a
+    // requested permission or authorized another workspace: theirs to redo, so warn, not error.
+    const level = status === 'permissions_required' ? 'warn' : 'error'
+    logger[level]('Managed OAuth authorization failed', {
       provider,
       failure: status,
       errorClass,
