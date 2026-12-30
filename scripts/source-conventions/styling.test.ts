@@ -132,12 +132,16 @@ describe('size-shorthand', () => {
       "const b = 'h-full min-h-0 w-full'",
       "const c = '[&_[role=slider]]:h-4 [&_[role=slider]]:w-4'",
       "const d = 'h-[30px] w-[30px]'",
+      "const e = 'h-4! w-4!'",
+      "const f = 'md:h-3! md:w-3!'",
     ].join('\n')
     expect(hits(COMPONENT, source, 'size-shorthand')).toEqual([
       'h-4 w-4 → size-4',
       'h-full w-full → size-full',
       '[&_[role=slider]]:h-4 [&_[role=slider]]:w-4 → [&_[role=slider]]:size-4',
       'h-[30px] w-[30px] → size-[30px]',
+      'h-4! w-4! → size-4!',
+      'md:h-3! md:w-3! → md:size-3!',
     ])
   })
 
@@ -148,6 +152,7 @@ describe('size-shorthand', () => {
       "const c = 'h-screen w-screen'",
       "const d = 'min-h-full w-full'",
       "const e = 'size-4'",
+      "const f = 'h-4! w-4'",
     ].join('\n')
     expect(hits(COMPONENT, source, 'size-shorthand')).toEqual([])
   })

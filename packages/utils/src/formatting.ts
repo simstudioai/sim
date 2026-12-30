@@ -213,7 +213,8 @@ export function formatRelativeTime(
 
 /**
  * When a message arrived, the way an inbox lists it: the time for today's (`2:15 PM`), the
- * weekday within six days (`Tue`), then {@link formatDay}. An invalid date reads as nothing.
+ * weekday for the six calendar days before (`Tue`), then {@link formatDay}. An invalid date reads
+ * as nothing.
  */
 export function formatReceivedAt(
   value: Date | string | number,
@@ -222,10 +223,15 @@ export function formatReceivedAt(
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const today = new Date(now)
-  if (today.toDateString() === date.toDateString()) {
+  const daysAgo = Math.round(
+    (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() -
+      new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()) /
+      DAY_MS
+  )
+  if (daysAgo === 0) {
     return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
   }
-  if (today.getTime() - date.getTime() < 6 * DAY_MS) {
+  if (daysAgo > 0 && daysAgo < 7) {
     return date.toLocaleDateString('en-US', { weekday: 'short' })
   }
   return formatDay(date, now)

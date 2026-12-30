@@ -199,8 +199,9 @@ export function readErrorBodyMessage(body: unknown): string | undefined {
 /**
  * The message to show a person for a failed request: the message a 4xx response body carries (a
  * name already taken, a limit reached) or a client-side error the code raised on purpose, and
- * `fallback` ("Couldn't … Try again.") otherwise: a server fault, a dropped connection, a 4xx with
- * no message, or a response that failed its contract, whose text is not written for people.
+ * `fallback` otherwise: a server fault, a dropped connection, a 4xx with no message, or a response
+ * that failed its contract, whose text is not written for people. `fallback` is the caller's own
+ * copy (`Couldn't <verb> <noun>`), or `''` when the caller shows only its title.
  */
 export function getUserFacingErrorMessage(error: unknown, fallback: string): string {
   if (isApiClientError(error)) {

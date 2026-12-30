@@ -138,7 +138,8 @@ const TagInputTag = React.memo(function TagInputTag({
 
   const tag = (
     <Badge
-      variant={item.isValid ? 'field' : 'red'}
+      variant='field'
+      invalid={!item.isValid}
       className='max-w-full min-w-0'
       rightIcon={disabled ? undefined : X}
       onRightIconClick={disabled ? undefined : handleRemove}

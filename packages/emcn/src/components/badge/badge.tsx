@@ -62,11 +62,19 @@ const badgeVariants = cva(
         light: '',
         dark: '',
       },
+      invalid: {
+        true: '',
+      },
     },
     compoundVariants: [
       {
         variant: ['mono', 'field', 'workflow', 'brand'],
         className: 'min-h-5 gap-0.75 px-1 text-sm leading-5',
+      },
+      {
+        variant: 'field',
+        invalid: true,
+        className: 'bg-[var(--badge-error-bg)] text-[var(--badge-error-text)]',
       },
       {
         variant: 'workflow',
@@ -127,6 +135,8 @@ interface BadgeProps
   rightIconLabel?: string
   /** Provider fill for the `brand` variant. */
   brandColor?: CSSProperties['background']
+  /** Paints a `field` tag in the error tint, at the field geometry, for a value that failed validation. */
+  invalid?: boolean
 }
 
 /**
@@ -143,6 +153,7 @@ function Badge({
   tone,
   brandForeground,
   brandColor,
+  invalid = false,
   dot = false,
   leftIcon: LeftIcon,
   rightIcon: RightIcon,
@@ -155,13 +166,13 @@ function Badge({
   const resolvedVariant = variant ?? 'gray'
   const iconClass = cn(
     'size-3.5 shrink-0',
-    ICON_INK_VARIANTS.has(resolvedVariant) && 'text-[var(--text-icon)]'
+    ICON_INK_VARIANTS.has(resolvedVariant) && !invalid && 'text-[var(--text-icon)]'
   )
   const resolvedStyle = resolvedVariant === 'brand' ? { ...style, background: brandColor } : style
 
   return (
     <span
-      className={cn(badgeVariants({ variant, tone, brandForeground }), className)}
+      className={cn(badgeVariants({ variant, tone, brandForeground, invalid }), className)}
       style={resolvedStyle}
       {...props}
     >

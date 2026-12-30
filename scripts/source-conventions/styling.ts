@@ -48,6 +48,7 @@ import {
   stringValue,
   unwrap,
   utilityOf,
+  variantPrefixOf,
   type Violation as SourceViolation,
   walk,
 } from './core'
@@ -178,11 +179,6 @@ const SIZE_VALUE = /^(?:\d+(?:\.\d+)?|\d+\/\d+|full|auto|px|fit|min|max|\[[^\]]+
 
 const RAW_Z_INDEX = /^-?z-(?:\d+|\[\d+\])$/
 
-/** The variant prefix of a class token, kept so `md:h-4` and `w-4` are not one size. */
-function variantsOf(token: string): string {
-  return token.slice(0, token.length - utilityOf(token).length).replace(/!$/, '')
-}
-
 function findRawColours(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   for (const { text, line } of stringChunks(program)) {
@@ -199,23 +195,25 @@ function findRawColours(file: string, program: Node): Violation[] {
 function findSizePairs(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   for (const { text, line } of stringChunks(program)) {
-    const heights = new Map<string, { token: string; line: number }>()
+    const heights = new Map<string, { token: string; line: number; size: string }>()
     const widths = new Map<string, string>()
     for (const entry of classTokens(text, line)) {
       const match = /^([hw])-(.+)$/.exec(utilityOf(entry.token))
       if (!match || !SIZE_VALUE.test(match[2])) continue
-      const key = `${variantsOf(entry.token)}|${match[2]}|${entry.token.endsWith('!')}`
-      if (match[1] === 'h') heights.set(key, entry)
-      else widths.set(key, entry.token)
+      const prefix = variantPrefixOf(entry.token)
+      const important = /^!|!$/.test(entry.token.slice(prefix.length)) ? '!' : ''
+      const size = `${prefix}size-${match[2]}${important}`
+      if (match[1] === 'h') heights.set(size, { ...entry, size })
+      else widths.set(size, entry.token)
     }
-    for (const [key, height] of heights) {
-      const width = widths.get(key)
+    for (const [size, height] of heights) {
+      const width = widths.get(size)
       if (width === undefined) continue
       violations.push({
         rule: 'size-shorthand',
         file,
         line: height.line,
-        detail: `${height.token} ${width} → ${variantsOf(height.token)}size-${key.split('|')[1]}`,
+        detail: `${height.token} ${width} → ${height.size}`,
       })
     }
   }
@@ -264,7 +262,7 @@ function findClassTokenRules(file: string, program: Node): Violation[] {
         violations.push({ rule: 'hover-reveal', file, line: tokenLine, detail: token })
       }
       const utility = utilityOf(token)
-      if (HOVER_VARIANT.test(variantsOf(token)) && HOVER_MOTION.test(utility)) {
+      if (HOVER_VARIANT.test(variantPrefixOf(token)) && HOVER_MOTION.test(utility)) {
         violations.push({ rule: 'hover-scale', file, line: tokenLine, detail: token })
       }
       const value = ARBITRARY_RADIUS_SHADOW.exec(utility)?.[1]

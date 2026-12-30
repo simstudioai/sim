@@ -192,8 +192,8 @@ export function boundName(node: Node): string | undefined {
     : undefined
 }
 
-/** The utility a class token applies once its variants (`md:`, `[&_svg]:`) and `!` are dropped. */
-export function utilityOf(token: string): string {
+/** Where a class token's utility starts: just past its last top-level `:` variant separator. */
+function utilityStart(token: string): number {
   let depth = 0
   let start = 0
   for (let index = 0; index < token.length; index++) {
@@ -202,7 +202,17 @@ export function utilityOf(token: string): string {
     else if (char === ']' || char === ')') depth--
     else if (char === ':' && depth === 0) start = index + 1
   }
-  return token.slice(start).replace(/^!|!$/g, '')
+  return start
+}
+
+/** The utility a class token applies once its variants (`md:`, `[&_svg]:`) and `!` are dropped. */
+export function utilityOf(token: string): string {
+  return token.slice(utilityStart(token)).replace(/^!|!$/g, '')
+}
+
+/** The variant prefix of a class token (`md:` in `md:h-4!`), empty when it has none. */
+export function variantPrefixOf(token: string): string {
+  return token.slice(0, utilityStart(token))
 }
 
 /** Each whitespace-separated class token of a string chunk, with the line it sits on. */

@@ -481,10 +481,7 @@ const CollapseButton = memo(function CollapseButton({ isCollapsed, onClick }: Co
       aria-label={isCollapsed ? 'Expand' : 'Collapse'}
     >
       <ChevronRight
-        className={cn(
-          'h-[12px]! w-[12px]! transition-transform duration-100',
-          !isCollapsed && 'rotate-90'
-        )}
+        className={cn('size-3! transition-transform duration-100', !isCollapsed && 'rotate-90')}
       />
     </button>
   )
