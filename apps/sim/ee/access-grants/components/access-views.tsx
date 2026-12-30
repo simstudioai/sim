@@ -310,7 +310,7 @@ export function ItemHolders({
           onWorkspaceChange={onWorkspaceChange}
         />
       </div>
-      {holders.isError && <QueryLoadError query={holders} fallback="Couldn't load who has this" />}
+      {holders.isError && <QueryLoadError query={holders} fallback="Couldn't load access" />}
       {!data ? null : (
         <>
           <SettingsSection label='Permission groups'>
