@@ -238,7 +238,7 @@ export function CalendarTimeline({ calendar, timeZone, now }: CalendarTimelinePr
           <span
             data-now
             aria-label='Current time'
-            className='pointer-events-none col-[1/-1] flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
+            className='pointer-events-none relative col-[1/-1] flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
             style={{ gridRow: gridRow(nowMinute) }}
           >
             <span className='w-12 shrink-0 tabular-nums'>

@@ -1,17 +1,23 @@
-import { cn } from '@sim/emcn'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 
 /**
- * Coloured text, as a run's status is on Logs: work in progress in the accent, a live recording
- * or a failure in error ink, a pause in warning ink, an upload in muted ink.
+ * Each state's tone, as a run's status is on Logs: work in progress in the accent, a live
+ * recording or a failure in error ink, a pause or an upload in muted ink.
  */
-const STATUS = {
-  recording: { textClass: 'text-[var(--text-error)]', label: 'Recording' },
-  paused: { textClass: 'text-[var(--warning)]', label: 'Paused' },
-  saving: { textClass: 'text-[var(--text-muted)]', label: 'Saving transcript' },
-  processing: { textClass: 'text-[var(--brand-blue)]', label: 'Summarizing' },
-  failed: { textClass: 'text-[var(--text-error)]', label: 'Summary failed' },
-} as const
+const STATUS: Record<
+  Exclude<MeetingStatusProps['status'], 'ready'>,
+  { tone: StatusTone; label: string }
+> = {
+  recording: { tone: 'failed', label: 'Recording' },
+  paused: { tone: 'settled', label: 'Paused' },
+  saving: { tone: 'settled', label: 'Saving transcript' },
+  processing: { tone: 'active', label: 'Summarizing' },
+  failed: { tone: 'failed', label: 'Summary failed' },
+}
 
 interface MeetingStatusProps {
   /** `saving`: this Mac stopped recording the meeting and is still uploading it. */
@@ -21,6 +27,6 @@ interface MeetingStatusProps {
 /** What a meeting is waiting for; nothing once it is ready. */
 export function MeetingStatus({ status }: MeetingStatusProps) {
   if (status === 'ready') return null
-  const { textClass, label } = STATUS[status]
-  return <span className={cn('shrink-0 whitespace-nowrap', textClass)}>{label}</span>
+  const { tone, label } = STATUS[status]
+  return <StatusText tone={tone}>{label}</StatusText>
 }

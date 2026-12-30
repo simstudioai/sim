@@ -226,8 +226,10 @@ export function OrganizationSearchResults({
     const turn = { requestMode: 'assistant' as const, assistantSearch: { documentIds: [row.id] } }
     close()
     if (sendMothershipMessage({ content: message, ...turn })) return
-    if (!MothershipHandoffStorage.store({ message, ...turn }, { organizationId })) return
-    router.push(serializeOrganizationHome(routes.home, { mode: 'assistant' }))
+    useSettingsDirtyStore.getState().requestLeave(() => {
+      if (!MothershipHandoffStorage.store({ message, ...turn }, { organizationId })) return
+      router.push(serializeOrganizationHome(routes.home, { mode: 'assistant' }))
+    })
   }
   const resultActions = (selected: string) => {
     const row = searchRows.find((entry) => `${RESULT_PREFIX}${entry.id}` === selected)

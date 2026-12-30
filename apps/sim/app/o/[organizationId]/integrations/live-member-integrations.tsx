@@ -127,7 +127,7 @@ export function LiveMemberIntegrations({
     if (selected && !status) {
       return (
         <IntegrationDetail
-          key={selected.id}
+          key={`${selected.id}:${account ?? ''}`}
           organizationId={organizationId}
           integration={selected}
           accountId={account}

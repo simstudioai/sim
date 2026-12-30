@@ -8,14 +8,12 @@ interface OrganizationSlackAccountRemovalProps {
   organizationId: string
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   onClose: () => void
-  onRemoved: () => void
 }
 
 export function OrganizationSlackAccountRemoval({
   organizationId,
   group,
   onClose,
-  onRemoved,
 }: OrganizationSlackAccountRemovalProps) {
   const update = useUpdateOrganizationAccounts()
   return (
@@ -30,8 +28,8 @@ export function OrganizationSlackAccountRemoval({
         label: 'Remove',
         pendingLabel: 'Removing…',
         variant: 'destructive',
-        onClick: async () => {
-          await update.mutateAsync({
+        onClick: () =>
+          update.mutateAsync({
             organizationId,
             groupId: group.id,
             update: {
@@ -39,9 +37,7 @@ export function OrganizationSlackAccountRemoval({
                 .filter((option) => option.provider !== 'slack')
                 .map(({ id, provider, label, required }) => ({ id, provider, label, required })),
             },
-          })
-          onRemoved()
-        },
+          }),
       }}
     />
   )

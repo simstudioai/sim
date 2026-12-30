@@ -119,7 +119,7 @@ export function People({ organizationId }: PeopleProps) {
     enabled: searchesServer && serverQuery.length > 0,
   })
   const serverMatches = searchesServer
-    ? found.data?.pages.flatMap((page) => page.people)
+    ? readableData(found)?.pages.flatMap((page) => page.people)
     : undefined
 
   const pick = (memberId: string) =>
@@ -268,9 +268,10 @@ export function People({ organizationId }: PeopleProps) {
       )}
       {searchesServer ? (
         <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-page-inline'>
-          {found.error && !found.isFetchNextPageError ? (
+          {found.error && !found.isFetchNextPageError && (
             <QueryLoadError query={found} fallback="Couldn't search people" />
-          ) : serverMatches?.length === 0 ? (
+          )}
+          {serverMatches?.length === 0 ? (
             <EmptyLine>
               <ResourceNoResults
                 noun='people'
@@ -304,12 +305,14 @@ export function People({ organizationId }: PeopleProps) {
               />
             </>
           ) : (
-            <LoadingStatus>Searching people…</LoadingStatus>
+            !found.error && <LoadingStatus>Searching people…</LoadingStatus>
           )}
         </div>
       ) : people && tree ? (
         people.length ? (
-          <div className='@container/stage relative flex min-h-0 flex-1'>
+          // On a window wider than the page's column, the stage keeps to the column plus the
+          // chart's 3rem fade, as it does on a narrower one where the gutter is that 3rem.
+          <div className='@container/stage relative flex min-h-0 flex-1 md:px-[calc(var(--spacing-page-inline)-3rem)]'>
             {/* The card comes first so its box is in place when the chart frames people clear of
                 it; it still sits at the chart's end. */}
             {people[focusIndex] && (

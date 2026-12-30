@@ -50,6 +50,16 @@ export const recordSearchHistoryContract = defineRouteContract({
   body: recordSearchHistoryBodySchema,
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
+/**
+ * Clears the viewer's Recents, for tabs from before Recents were removed one chip at a time.
+ * Remove after the next release.
+ */
+export const clearSearchHistoryContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/search/history',
+  params: searchHistoryParamsSchema,
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
+})
 export const removeSearchHistorySourcesContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/organizations/[id]/search/history/sources',
