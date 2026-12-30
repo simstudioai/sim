@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ActivityRow, Avatar, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { ActivityRow, Avatar, cn, focusRingOutsetClass, OverflowText, Section } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import type { Person, PersonSummary } from '@/lib/api/contracts/people'
@@ -38,6 +38,8 @@ const linkClass = cn(
 
 interface PersonDetailsProps {
   person: Person
+  /** The heading's size: `sm` in the chart's card, as its other sections are. */
+  size?: 'sm' | 'default'
   /** Where the manager's name leads: their profile, or their place in the chart. */
   managerHref: (memberId: string) => string
   /** Moves to someone in place on a plain click; the link still opens in a new tab. */
@@ -60,10 +62,10 @@ function pickLinkProps(memberId: string, onPick?: (memberId: string) => void) {
 }
 
 /**
- * A person's details as the profile and the chart's card both list them: one label and value per
- * line, and only what is recorded.
+ * A person's details as the profile and the chart's card both list them, under a "Details"
+ * heading: one label and value per line, and only what is recorded.
  */
-export function PersonDetails({ person, managerHref, onPick }: PersonDetailsProps) {
+export function PersonDetails({ person, size, managerHref, onPick }: PersonDetailsProps) {
   const rows: [string, ReactNode][] = []
   const add = (label: string, value: ReactNode) => {
     if (value) rows.push([label, value])
@@ -93,16 +95,19 @@ export function PersonDetails({ person, managerHref, onPick }: PersonDetailsProp
   add('Cost center', person.costCenter)
   add('Division', person.division)
   add('Employee type', person.employeeType)
+  add('Joined Sim', person.joinedAt && formatDate(new Date(person.joinedAt)))
   add('Synced from', person.directorySource && SOURCE_NAMES[person.directorySource])
   return (
-    <dl className='grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm'>
-      {rows.map(([label, value]) => (
-        <div key={label} className='contents'>
-          <dt className='text-[var(--text-muted)]'>{label}</dt>
-          <dd className='min-w-0 break-words text-[var(--text-primary)]'>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <Section label='Details' size={size} bleed empty={null}>
+      <dl className='grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-4 gap-y-2.5 px-2 text-sm'>
+        {rows.map(([label, value]) => (
+          <div key={label} className='contents'>
+            <dt className='text-[var(--text-muted)]'>{label}</dt>
+            <dd className='min-w-0 break-words text-[var(--text-primary)]'>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
   )
 }
 
