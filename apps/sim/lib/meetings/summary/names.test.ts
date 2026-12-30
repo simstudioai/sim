@@ -227,6 +227,21 @@ describe('verifyNames', () => {
     ).toEqual([])
   })
 
+  it('names neither voice when both are proven to have one name, however its apostrophe is written', () => {
+    const lines = conversation(
+      ['me', "Siobhan O'Connor, can you take the pricing page?"],
+      ['Speaker 1', 'Sure.'],
+      ['me', 'Siobhan O’Connor, and the launch plan?'],
+      ['Speaker 2', 'That one too.']
+    )
+    expect(
+      verify(lines, [
+        addressed('Speaker 1', "Siobhan O'Connor", 1, 2),
+        addressed('Speaker 2', 'Siobhan O’Connor', 3, 4),
+      ])
+    ).toEqual([])
+  })
+
   it('names no voice proven to have two names', () => {
     const lines = conversation(
       ['Speaker 1', "Hi, I'm Theo."],

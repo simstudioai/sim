@@ -255,7 +255,13 @@ export async function proveSpeakerNames(
   services: ModelCall
 ): Promise<SpeakerName[] | null> {
   if (!hasUnnamedVoice(input.lines, input.givenNames)) return null
-  const signal = AbortSignal.any([services.signal, AbortSignal.timeout(NAMING_TIMEOUT_MS)])
+  // One part failing fails the pass, so the parts still asking are stopped with it.
+  const failed = new AbortController()
+  const signal = AbortSignal.any([
+    services.signal,
+    AbortSignal.timeout(NAMING_TIMEOUT_MS),
+    failed.signal,
+  ])
   const chunks = chunkLines(formatNamingLines(input))
   try {
     const answers = await Promise.all(
@@ -267,7 +273,10 @@ export async function proveSpeakerNames(
           NAMES_SYSTEM_PROMPT,
           namesPrompt(input, chunk, part),
           { ...services, signal }
-        )
+        ).catch((error: unknown) => {
+          failed.abort()
+          throw error
+        })
       })
     )
     return verifyNames(

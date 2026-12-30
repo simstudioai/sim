@@ -317,9 +317,14 @@ export function nameWords(name: string): string[] {
   return (name.match(NAME_WORD) ?? []).map(comparable)
 }
 
-/** Every name a person goes by, as {@link comparable} spells it: the whole name and each word of it. */
+/** A name as two spellings of it share: its {@link nameWords}, "O’Connor" and "O'Connor" alike. */
+export function nameKey(name: string): string {
+  return nameWords(name).join(' ')
+}
+
+/** Every name a person goes by, as {@link nameKey} spells it: the whole name and each word of it. */
 export function namesGoneBy(name: string): Set<string> {
-  return new Set([comparable(name), ...nameWords(name)].filter(Boolean))
+  return new Set([nameKey(name), ...nameWords(name)].filter(Boolean))
 }
 
 function overlap(a: Span, b: Span): number {

@@ -21,7 +21,7 @@ import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys
 import { hasUnnamedVoice } from '@/lib/meetings/summary/names'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import { proveSpeakerNames, type SummaryModel } from '@/lib/meetings/summary/write'
-import { comparable, namesGoneBy } from '@/lib/meetings/voice-names'
+import { nameWords } from '@/lib/meetings/voice-names'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import { getMaxOutputTokensForModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
@@ -71,11 +71,14 @@ const target: SummaryModel = {
   maxTokens: Math.min(20_000, getMaxOutputTokensForModel(model)),
 }
 
-/** One spelling of a name is the other, or a name it goes by, as "Theo" is of "Theo Marchetti". */
+/**
+ * The same name, word for word, or one side is a single word of the other: "Theo" is "Theo
+ * Marchetti", but "Theo Lindqvist" is not.
+ */
 function isSamePerson(named: string, expected: string): boolean {
-  return (
-    namesGoneBy(named).has(comparable(expected)) || namesGoneBy(expected).has(comparable(named))
-  )
+  const [a, b] = [nameWords(named), nameWords(expected)]
+  if (a.length === b.length) return a.every((word, i) => word === b[i])
+  return (a.length === 1 && b.includes(a[0])) || (b.length === 1 && a.includes(b[0]))
 }
 
 const files = readdirSync(dataDir)

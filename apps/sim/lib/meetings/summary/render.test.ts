@@ -24,6 +24,7 @@ const input: SummaryInput = {
   ownAddress: null,
   notes: 'call the vendor',
   lines: [spoken(1, 60_000), spoken(2, 120_000), spoken(3, 180_000)],
+  givenNames: [],
   transcriptFullAtMs: null,
   url: 'https://sim.test/m/1',
 }

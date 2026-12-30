@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { SpeakerName } from '@/lib/meetings/speakers'
 import { singleLine, type SummaryLine } from '@/lib/meetings/summary/prompt'
-import { comparable, NAME_WORD, namesGoneBy, nameWords } from '@/lib/meetings/voice-names'
+import { comparable, NAME_WORD, nameKey, namesGoneBy, nameWords } from '@/lib/meetings/voice-names'
 
 /**
  * What the model answers with: a name for a voice, with the lines that show it. Nothing it says is
@@ -213,7 +213,7 @@ function attendeeSpelling(name: string[], attendees: NamingContext['attendees'])
         : name.length === 1 && words[0] === name[0]
     return same ? [singleLine(theirs)] : []
   })
-  return new Set(spellings.map(comparable)).size === 1 ? spellings[0] : null
+  return new Set(spellings.map(nameKey)).size === 1 ? spellings[0] : null
 }
 
 /**
@@ -255,10 +255,9 @@ export function verifyNames(
     if (said === null) continue
     const spelled = attendeeSpelling(name, attendees) ?? said
     if (spelled.length > NAME_MAX_CHARS) continue
-    if ([...namesGoneBy(said), ...namesGoneBy(spelled), ...name].some((each) => taken.has(each)))
-      continue
+    if ([...namesGoneBy(said), ...namesGoneBy(spelled)].some((each) => taken.has(each))) continue
     const names = namesByLabel.get(claim.label) ?? new Map<string, string>()
-    names.set(comparable(spelled), spelled)
+    names.set(nameKey(spelled), spelled)
     namesByLabel.set(claim.label, names)
   }
 

@@ -18,7 +18,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { type MeetingActor, ownedMeetings } from '@/lib/meetings/access'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { speakerNameColumn } from '@/lib/meetings/lines'
-import { comparable, namesGoneBy } from '@/lib/meetings/voice-names'
+import { nameKey, namesGoneBy } from '@/lib/meetings/voice-names'
 
 export interface SpeakerName {
   label: string
@@ -93,7 +93,8 @@ export async function storeInferredNames(
   const rejected = new Set<string>()
   for (const { label, name } of names) {
     const bare = name.replace(REPEAT_MARK, '').trim()
-    if (bare && !ownersNames.has(comparable(bare))) {
+    const key = nameKey(bare)
+    if (key && !ownersNames.has(key)) {
       named.set(label, bare)
       rejected.delete(label)
     } else {
@@ -131,7 +132,7 @@ export async function storeInferredNames(
     for (const { label, name, capture } of held) {
       // A name this call takes away is no longer the voice's, so it shares nothing.
       if (name === null || rejected.has(label)) continue
-      const key = `${capture}:${comparable(name)}`
+      const key = `${capture}:${nameKey(name)}`
       const labels = labelsByName.get(key) ?? new Set<string>()
       labels.add(label)
       labelsByName.set(key, labels)
@@ -174,7 +175,7 @@ export async function replaceInferredNames(
   const givenLabels = new Set(given.map(({ label }) => label))
   const taken = new Set(given.flatMap(({ name }) => [...namesGoneBy(name)]))
   const kept = names.filter(
-    ({ label, name }) => !givenLabels.has(label) && !taken.has(comparable(name))
+    ({ label, name }) => !givenLabels.has(label) && !taken.has(nameKey(name))
   )
   const now = new Date()
   const named = kept.map(({ label }) => label)
