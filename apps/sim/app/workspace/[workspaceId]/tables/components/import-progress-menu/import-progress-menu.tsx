@@ -89,7 +89,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
         align='end'
         sideOffset={6}
         className={cn(
-          'flex max-h-[400px] max-w-[min(420px,calc(100vw-16px))] min-w-[320px] flex-col overflow-auto',
+          'flex max-h-100 max-w-[min(420px,calc(100vw-16px))] min-w-80 flex-col overflow-auto',
           POPOVER_ANIMATION_CLASSES
         )}
       >

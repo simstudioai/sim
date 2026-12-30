@@ -475,7 +475,7 @@ const CollapseButton = memo(function CollapseButton({ isCollapsed, onClick }: Co
       type='button'
       onClick={onClick}
       className={cn(
-        'relative flex h-[21px] w-[12px] cursor-pointer items-center justify-center border-none bg-transparent p-0 text-[var(--text-muted)] before:absolute before:inset-[-10px] before:content-[""] hover-hover:text-[var(--text-secondary)]',
+        'relative flex h-5.25 w-3 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-[var(--text-muted)] before:absolute before:inset-[-10px] before:content-[""] hover-hover:text-[var(--text-secondary)]',
         focusRingOutsetClass
       )}
       aria-label={isCollapsed ? 'Expand' : 'Collapse'}
@@ -539,7 +539,7 @@ function Container({ children, className, style, onDragOver, onDrop }: CodeConta
     <div
       className={cn(
         // Base container styling
-        'group relative min-h-[100px] rounded-sm border border-[var(--border)]',
+        'group relative min-h-25 rounded-sm border border-[var(--border)]',
         'bg-[var(--surface-1)] font-mono text-sm transition-colors',
         'dark:bg-[var(--code-bg)]',
         // Overflow handling for long content
@@ -602,7 +602,7 @@ export function getCodeEditorProps(options?: { isPreview?: boolean; disabled?: b
       'bg-transparent font-[inherit] text-[inherit]',
       'text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
       'leading-5.25 outline-hidden focus:outline-hidden',
-      'min-h-[106px]',
+      'min-h-26.5',
       disabled && 'cursor-not-allowed opacity-40'
     ),
     textareaClassName: cn(

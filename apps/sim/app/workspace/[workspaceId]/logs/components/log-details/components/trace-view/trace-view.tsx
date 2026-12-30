@@ -543,7 +543,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
             icon={BlockIcon ?? undefined}
             bgColor={bgColor}
             size='lg'
-            className='mt-[2px]'
+            className='mt-0.5'
           />
         )}
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>

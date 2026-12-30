@@ -259,7 +259,7 @@ export const DataRow = React.memo(function DataRow({
             tabIndex={0}
             aria-checked={isRowSelected}
             aria-label={`Select row ${rowIndex + 1}`}
-            className='group/checkbox flex h-[20px] shrink-0 items-center justify-center'
+            className='group/checkbox flex h-5 shrink-0 items-center justify-center'
             style={{ width: numRegionWidth }}
             onMouseDown={(e) => {
               if (e.button !== 0) return

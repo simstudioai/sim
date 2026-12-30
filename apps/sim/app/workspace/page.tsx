@@ -55,7 +55,7 @@ function WorkspaceStatusCard({
       <DesktopTitleBarLane />
       <div className='flex max-w-md flex-col items-center gap-3 text-center'>
         <div className='flex size-10 items-center justify-center rounded-full bg-[var(--surface-3)]'>
-          <CircleAlert className='size-[18px] text-[var(--text-icon)]' aria-hidden />
+          <CircleAlert className='size-4.5 text-[var(--text-icon)]' aria-hidden />
         </div>
         <div className='space-y-1'>
           <h1 className={pageHeadingClassName}>{title}</h1>

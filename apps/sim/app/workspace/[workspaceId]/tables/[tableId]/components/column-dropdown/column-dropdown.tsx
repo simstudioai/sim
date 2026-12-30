@@ -19,7 +19,7 @@ import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/table
 import { LOCK_TOOLTIPS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 
 const CELL_HEADER =
-  'border-[var(--border)] border-r border-b bg-[var(--bg)] px-2 py-[7px] text-left align-middle'
+  'border-[var(--border)] border-r border-b bg-[var(--bg)] px-2 py-1.75 text-left align-middle'
 
 interface ColumnDropdownProps {
   columns: readonly ColumnDefinition[]

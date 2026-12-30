@@ -15,14 +15,13 @@ export const COL_WIDTH = 160
 /** Width of the "add column" placeholder column in pixels. */
 export const ADD_COL_WIDTH = 120
 
-export const CELL =
-  'border-[var(--border)] border-r border-b px-2 py-[7px] align-middle select-none'
+export const CELL = 'border-[var(--border)] border-r border-b px-2 py-1.75 align-middle select-none'
 /** `z-6` is load-bearing: the remote-selection overlay splits its layers around it so a
  *  peer's selection scrolled behind this cell is hidden by paint order. */
 export const CELL_CHECKBOX =
-  'sticky left-0 z-6 border-[var(--border)] border-r border-b bg-[var(--bg)] px-0 py-[7px] align-middle select-none'
+  'sticky left-0 z-6 border-[var(--border)] border-r border-b bg-[var(--bg)] px-0 py-1.75 align-middle select-none'
 export const CELL_HEADER_CHECKBOX =
-  'sticky left-0 z-12 border-[var(--border)] border-r border-b bg-[var(--bg)] px-0 py-[7px] align-middle'
+  'sticky left-0 z-12 border-[var(--border)] border-r border-b bg-[var(--bg)] px-0 py-1.75 align-middle'
 /** Fixed height (not min-) so every row is one height: the row virtualizer measures one row and reuses it. */
 export const CELL_CONTENT =
   'relative flex h-5.5 min-w-0 items-center overflow-clip text-ellipsis whitespace-nowrap text-control'

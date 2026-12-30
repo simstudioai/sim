@@ -791,11 +791,7 @@ export function AddConnectorModal({
 
         <ChipModalBody
           className={
-            step === 'select-type'
-              ? 'max-h-[520px] pb-0'
-              : slackSetupRequired
-                ? undefined
-                : 'max-h-[560px]'
+            step === 'select-type' ? 'max-h-130 pb-0' : slackSetupRequired ? undefined : 'max-h-140'
           }
         >
           {step === 'select-type' ? (
@@ -805,7 +801,7 @@ export function AddConnectorModal({
                 value={searchTerm}
                 onChange={setSearchTerm}
               />
-              <div className='max-h-[390px] min-h-0 [scrollbar-gutter:stable] overflow-y-auto'>
+              <div className='max-h-97.5 min-h-0 [scrollbar-gutter:stable] overflow-y-auto'>
                 <ul className='m-0 flex list-none flex-col gap-0.5 p-0 pt-2.5 pr-1 pb-4.5'>
                   {availableEntries.map(([type, config]) => (
                     <ConnectorTypeCard

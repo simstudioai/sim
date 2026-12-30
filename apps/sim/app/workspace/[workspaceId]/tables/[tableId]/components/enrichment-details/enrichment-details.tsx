@@ -287,8 +287,8 @@ function EnrichmentDetailsContent({
                       </span>
                     )}
                   </div>
-                  <div className='px-2 pt-[3px] pb-1.5'>
-                    <div className='relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--border)]'>
+                  <div className='px-2 pt-0.75 pb-1.5'>
+                    <div className='relative h-0.75 w-full overflow-hidden rounded-full bg-[var(--border)]'>
                       {widthPct > 0 && (
                         <div
                           className='absolute h-full rounded-full bg-[var(--text-muted)]'

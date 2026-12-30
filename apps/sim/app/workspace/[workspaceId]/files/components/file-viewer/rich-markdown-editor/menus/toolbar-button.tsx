@@ -52,5 +52,5 @@ export function ToolbarButton({
 
 /** Thin vertical separator between groups of {@link ToolbarButton}s. */
 export function ToolbarDivider() {
-  return <div className='mx-0.5 h-6 w-px bg-[var(--border)] sm:h-[18px]' />
+  return <div className='mx-0.5 h-6 w-px bg-[var(--border)] sm:h-4.5' />
 }

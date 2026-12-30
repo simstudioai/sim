@@ -281,7 +281,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                     className='overflow-hidden rounded-md border border-[var(--border)]'
                     key={image.preview}
                   >
-                    <div className='relative flex max-h-[120px] min-h-[80px] w-full items-center justify-center'>
+                    <div className='relative flex max-h-30 min-h-20 w-full items-center justify-center'>
                       <Image
                         src={image.preview}
                         alt={`Preview ${index + 1}`}
