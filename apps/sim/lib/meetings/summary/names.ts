@@ -68,7 +68,18 @@ const LEAD_INS = new Set([
   'right',
   'alright',
   'oh',
+  'sorry',
+  'great',
+  'perfect',
+  'cool',
+  'nice',
+  'sure',
+  'please',
+  'no',
+  'morning',
 ])
+/** Words a sentence may start with when a self-introduction follows its comma: "hi all, I'm Dana". */
+const GREETINGS = new Set(['hi', 'hey', 'hello', 'good', 'morning', 'afternoon', 'evening'])
 /** Titles after which a name is spoken of, not to: "I talked to Mr. Smith, and he agreed". */
 const TITLES = new Set(['mr', 'mrs', 'ms', 'mx', 'dr', 'prof', 'st'])
 /** Words a name between commas is said to, mid-sentence: "the next one is yours, Theo, actually". */
@@ -146,12 +157,24 @@ function mentions(text: string, name: readonly string[]): Mention[] {
     text.slice(tokens[index - 1]?.end ?? 0, tokens[index]?.start ?? text.length)
   const isCapitalized = (index: number) =>
     tokens[index] !== undefined && NAME_START.test(tokens[index].raw) && tokens[index].word !== 'i'
-  /** Whether everything said from the start of the sentence, or the clause, to `to` is a lead-in. */
-  const leadsIn = (to: number, clause: boolean) => {
-    let from = to
+  /** Where the sentence, or the clause, that `index` is in starts. */
+  const startOf = (index: number, clause: boolean) => {
+    let from = index
     while (from > 0 && !SENTENCE_END.test(gap(from)) && !(clause && CLAUSE_END.test(gap(from))))
       from--
-    return tokens.slice(from, to).every(({ word }) => LEAD_INS.has(word))
+    return from
+  }
+  /** Whether everything said from the start of the sentence, or the clause, to `to` is a lead-in. */
+  const leadsIn = (to: number, clause = false) =>
+    tokens.slice(startOf(to, clause), to).every(({ word }) => LEAD_INS.has(word))
+  /** Whether a capitalized run from `index` ends where a list item does: at a comma, "and" or the end. */
+  const endsListItem = (index: number) => {
+    let end = index
+    while (isCapitalized(end + 1) && /^\s+$/u.test(gap(end + 1))) end++
+    const following = tokens[end + 1]
+    return (
+      following === undefined || /[,.!?…]/u.test(gap(end + 1)) || LIST_JOINERS.has(following.word)
+    )
   }
   const found: Mention[] = []
   for (let at = 0; at + name.length <= tokens.length; at++) {
@@ -171,10 +194,10 @@ function mentions(text: string, name: readonly string[]): Mention[] {
     const listedAfter =
       before.includes(',') &&
       isCapitalized(at - 1) &&
-      (gap(at - 1).includes(',') ||
-        (at > 1 && !SENTENCE_END.test(gap(at - 1)) && leadsIn(at - 1, false)))
+      !LEAD_INS.has(previous.word) &&
+      (gap(at - 1).includes(',') || leadsIn(at - 1))
     const listedBefore =
-      (commaAfter && isCapitalized(last + 1)) ||
+      (commaAfter && isCapitalized(last + 1) && endsListItem(last + 1)) ||
       (LIST_JOINERS.has(next?.word ?? '') && isCapitalized(last + 2))
     const saidToYou =
       COMMA_ONLY.test(before) &&
@@ -187,14 +210,17 @@ function mentions(text: string, name: readonly string[]): Mention[] {
         !TITLES.has(previous?.word ?? '') &&
         !listedAfter &&
         !listedBefore &&
-        ((leadsIn(at, false) && (endsSentence || commaAfter)) ||
+        ((leadsIn(at) && (endsSentence || commaAfter)) ||
           (before.includes(',') && endsSentence) ||
           saidToYou),
-      isIntro: INTRO_CUES.some(
-        (cue) =>
-          cue.every((word, j) => tokens[at - cue.length + j]?.word === word) &&
-          leadsIn(at - cue.length, true)
-      ),
+      isIntro: INTRO_CUES.some((cue) => {
+        const cueAt = at - cue.length
+        if (!cue.every((word, j) => tokens[cueAt + j]?.word === word)) return false
+        return (
+          leadsIn(cueAt) ||
+          (leadsIn(cueAt, true) && GREETINGS.has(tokens[startOf(cueAt, false)]?.word ?? ''))
+        )
+      }),
     })
   }
   return found
@@ -259,7 +285,7 @@ function attendeeSpelling(name: string[], attendees: NamingContext['attendees'])
  * voice saying its own name. It takes the name as the transcript, or someone invited by it, spells
  * it. A voice the owner or the meeting app named keeps that name, and no voice takes a name with
  * any part of the owner's, or of another named voice's, in it. A name proven for two voices names
- * neither, and a voice with two names takes none.
+ * neither, and a voice with two names takes none, unless one is part of the other.
  */
 export function verifyNames(
   claims: readonly NameClaim[],
@@ -284,8 +310,8 @@ export function verifyNames(
     if (!heard.has(voiceKey(claim.label)) || given.has(claim.label)) continue
     const name = nameWords(claim.name)
     if (name.length === 0 || name.length > NAME_MAX_WORDS) continue
-    // Not a name: "So Theo", "Theo and Dana".
-    if (name.some((word) => LEAD_INS.has(word) || LIST_JOINERS.has(word))) continue
+    // Not a name: "So Theo", "Theo and Dana". A later word may be: "Daniel Oh".
+    if (LEAD_INS.has(name[0]) || name.some((word) => LIST_JOINERS.has(word))) continue
     const intro = lineAt(claim.introLine)
     const from = lineAt(claim.addressLine)
     const to = lineAt(claim.replyLine)
@@ -307,9 +333,13 @@ export function verifyNames(
   for (const names of namesByLabel.values())
     for (const key of names.keys()) labelsByName.set(key, (labelsByName.get(key) ?? 0) + 1)
   return [...namesByLabel].flatMap(([label, names]) => {
-    const [only, ...more] = names
-    return only && more.length === 0 && labelsByName.get(only[0]) === 1
-      ? [{ label, name: only[1] }]
+    // "Theo" and "Theo Marchetti" proven for one voice are one name; "Theo" and "Dana" are two.
+    const [longest, spelled] = [...names].reduce((a, b) =>
+      b[0].split(' ').length > a[0].split(' ').length ? b : a
+    )
+    const runs = namesGoneBy(longest)
+    return [...names.keys()].every((key) => runs.has(key) && labelsByName.get(key) === 1)
+      ? [{ label, name: spelled }]
       : []
   })
 }

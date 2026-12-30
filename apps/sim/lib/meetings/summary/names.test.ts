@@ -110,6 +110,7 @@ describe('verifyNames', () => {
     ['names them first in a list', 'Theo, Bo and I will take it.', 'Theo'],
     ['names them first in a list with and', 'Can you, Theo, and Dana take it?', 'Theo'],
     ['names them after someone greeted', 'Hi Ana, Theo.', 'Theo'],
+    ['names two people', 'Ana, Theo.', 'Theo'],
     ['describes them between commas', 'I told my manager, Theo, about it.', 'Theo'],
     ['stops mid-sentence after it', 'It is in your thread, Theo,', 'Theo'],
   ])('refuses a name someone %s rather than says to them', (_case, text, name) => {
@@ -124,6 +125,7 @@ describe('verifyNames', () => {
     ['after thanks', 'Thanks Theo.'],
     ['between commas after you', 'The next one is yours, Theo, actually.'],
     ['before what they say of themselves', 'Theo, I need the deck.'],
+    ['before someone they speak of', 'Theo, Maria is waiting for your approval.'],
     ['after a word that starts the sentence', 'Sorry, Theo.'],
   ])('takes a name said to someone %s', (_case, text) => {
     const lines = conversation(['me', text], ['Speaker 1', 'Sure.'])
@@ -328,7 +330,9 @@ describe('verifyNames', () => {
       ['Speaker 2', "I'm Theo's manager."],
       ['Speaker 3', 'This is Marisol, she joined Monday.'],
       ['Speaker 4', 'You can call me Tuesday.'],
-      ['Speaker 5', "I think I'm Canadian."]
+      ['Speaker 5', "I think I'm Canadian."],
+      ['Speaker 6', "She goes, I'm Rachel."],
+      ['Speaker 7', 'My name is Daniel Oh.']
     )
     expect(
       verify(lines, [
@@ -338,8 +342,26 @@ describe('verifyNames', () => {
         introduced('Speaker 2', 'Dana', 1),
         introduced('Speaker 4', 'Tuesday', 4),
         introduced('Speaker 5', 'Canadian', 5),
+        introduced('Speaker 6', 'Rachel', 6),
+        introduced('Speaker 7', 'Daniel Oh', 7),
       ])
-    ).toEqual([{ label: 'Speaker 1', name: 'Dana' }])
+    ).toEqual([
+      { label: 'Speaker 1', name: 'Dana' },
+      { label: 'Speaker 7', name: 'Daniel Oh' },
+    ])
+  })
+
+  it('takes the full name of a voice called by its first name that says its full name', () => {
+    const lines = conversation(
+      ['me', 'Theo, can you take it?'],
+      ['Speaker 1', "Sure. I'm Theo Marchetti, by the way."]
+    )
+    expect(
+      verify(lines, [
+        addressed('Speaker 1', 'Theo', 1, 2),
+        introduced('Speaker 1', 'Theo Marchetti', 2),
+      ])
+    ).toEqual([{ label: 'Speaker 1', name: 'Theo Marchetti' }])
   })
 })
 
