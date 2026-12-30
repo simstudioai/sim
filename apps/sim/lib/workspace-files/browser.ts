@@ -1,6 +1,10 @@
 import { getFileExtension, resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
-import { isSupportedExtension } from '@/lib/uploads/utils/validation'
+import {
+  isSupportedExtension,
+  SUPPORTED_ARCHIVE_MIME_TYPES,
+  SUPPORTED_CODE_EXTENSIONS,
+} from '@/lib/uploads/utils/validation'
 
 export const FILE_BROWSER_SORTS = ['name', 'size', 'type', 'created', 'owner', 'updated'] as const
 export type FileBrowserSort = (typeof FILE_BROWSER_SORTS)[number]
@@ -91,13 +95,46 @@ export function fileBrowserKinds(storedType: string, filename: string): Set<File
   return kinds
 }
 
+/** Code extensions whose files show the code mark; Markdown and chart files keep their own. */
+export const CODE_MARK_EXTENSIONS: readonly string[] = SUPPORTED_CODE_EXTENSIONS.filter(
+  (extension) => extension !== 'mdx' && extension !== 'chart'
+)
+
+/** Types a code extension never outranks: a media, archive or chart type names its own kind. */
+const NON_CODE_MIME_PREFIXES = ['audio/', 'image/'] as const
+export const NON_CODE_MIME_TYPES: readonly string[] = [
+  ...SUPPORTED_ARCHIVE_MIME_TYPES,
+  'text/x-sim-chart',
+]
+
 /**
- * A file's Type column label: a specific label for its effective MIME type, else its media
- * family (Audio, Video, Image), else its extension uppercased, else the stored type. The SQL
- * twin is `fileTypeLabelSql`, which the browsers' Type sorts order by.
+ * Whether a file reads as code: the code mark in `getDocumentIcon` and the Code Type label. A
+ * code extension outranks the generic type a browser guesses for it (`.ts` uploads as
+ * `video/mp2t` or `text/plain`) and any type without a label of its own (`text/typescript`).
+ * `mimeType` is the file's effective MIME type ({@link fileBrowserMimeType}). The SQL twin is
+ * `fileTypeLabelSql`.
+ */
+export function readsAsCode(mimeType: string, filename: string): boolean {
+  // A name without a dot (`Dockerfile`, `Makefile`) is matched whole.
+  const extension = getFileExtension(filename) || filename.toLowerCase()
+  if (!CODE_MARK_EXTENSIONS.includes(extension)) return false
+  if (mimeType === 'text/plain' || mimeType.startsWith('video/')) return true
+  return (
+    !Object.hasOwn(FILE_BROWSER_MIME_LABELS, mimeType) &&
+    !NON_CODE_MIME_PREFIXES.some((prefix) => mimeType.startsWith(prefix)) &&
+    !NON_CODE_MIME_TYPES.includes(mimeType)
+  )
+}
+
+/**
+ * A file's Type column label: Code for a file that {@link readsAsCode}, else a specific label for
+ * its effective MIME type, else its media family (Audio, Video, Image), else its extension
+ * uppercased, else the stored type. The SQL twin is `fileTypeLabelSql`, which the browsers' Type
+ * sorts order by.
  */
 export function fileBrowserTypeLabel(storedType: string, filename: string): string {
   const mimeType = fileBrowserMimeType(storedType, filename)
+  if (readsAsCode(mimeType, filename)) return 'Code'
   // Own keys only, as the SQL twin's `jsonb ->>` reads them: `constructor` is no label.
   if (Object.hasOwn(FILE_BROWSER_MIME_LABELS, mimeType)) return FILE_BROWSER_MIME_LABELS[mimeType]
   if (mimeType.startsWith('audio/')) return 'Audio'

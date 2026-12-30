@@ -129,7 +129,7 @@ export async function queryFileBrowserItems(
     ),
     items as (
       select id, 'file'::text as kind, name, parent_id, size,
-        ${fileTypeLabelSql(sql`mime`, sql`extension`, sql`content_type`)} as type,
+        ${fileTypeLabelSql(sql`mime`, sql`extension`, sql`content_type`, sql`name`)} as type,
         user_id, trunc(extract(epoch from uploaded_at) * 1000) as created_ms,
         trunc(extract(epoch from updated_at) * 1000) as updated_ms, extension, mime
       from effective_files

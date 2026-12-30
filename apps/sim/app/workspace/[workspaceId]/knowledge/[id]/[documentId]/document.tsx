@@ -394,7 +394,7 @@ export function Document({
   const knowledgeBaseCrumbLabel = knowledgeBase?.name || knowledgeBaseName || PENDING_CRUMB_LABEL
   const documentCrumbLabel = documentData?.filename || documentName || PENDING_CRUMB_LABEL
   const isCompleted = documentData?.processingStatus === 'completed'
-  /** The chunk list's search and checkbox lane, also kept while the document loads so nothing shifts when it arrives. */
+  /** The chunk list's search, checkbox lane and actions lane, also kept while the document loads so nothing shifts when it arrives. */
   const showsChunkControls = isCompleted || !documentData
   /** A completed image with no chunks held nothing searchable, such as a logo or an icon. */
   const isImageWithNothingToIndex =
@@ -1379,7 +1379,7 @@ export function Document({
           }
           onRowClick={isCompleted ? handleChunkClick : undefined}
           onRowHover={isCompleted ? prefetchChunkEditor : undefined}
-          onRowContextMenu={isCompleted ? handleChunkContextMenu : undefined}
+          onRowContextMenu={showsChunkControls ? handleChunkContextMenu : undefined}
           pagination={tablePagination}
         />
       </Resource>
