@@ -4604,10 +4604,20 @@ export const workspaceFiles = pgTable(
     folderIdIdx: index('workspace_files_folder_id_idx').on(table.folderId),
     contextIdx: index('workspace_files_context_idx').on(table.context),
     chatIdIdx: index('workspace_files_chat_id_idx').on(table.chatId),
-    deletedAtIdx: index('workspace_files_deleted_at_idx').on(table.deletedAt),
+    /**
+     * Retention looks up each owner's expired files. Do not index `deleted_at` alone: it matches these
+     * lookups too, and the planner picks it and reads every owner's deleted files. The organization
+     * index repeats its lookup's `workspace_id IS NULL`, or the planner reads the workspace index's
+     * null entries instead.
+     */
     workspaceDeletedAtPartialIdx: index('workspace_files_workspace_deleted_partial_idx')
       .on(table.workspaceId, table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
+    organizationDeletedAtPartialIdx: index('workspace_files_organization_deleted_partial_idx')
+      .on(table.organizationId, table.deletedAt)
+      .where(
+        sql`${table.organizationId} IS NOT NULL AND ${table.workspaceId} IS NULL AND ${table.deletedAt} IS NOT NULL`
+      ),
   })
 )
 
