@@ -971,6 +971,16 @@ jobs:
       - name: Migration safety (zero-downtime) audit
         run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}"
 
+      # A release applies every migration staging has and main lacks in one run, so a COMMIT in an
+      # earlier one makes each later one replay on failure. Only a diff against main sees them all.
+      - name: Migration safety audit against main
+        if: >-
+          github.base_ref == 'staging' ||
+          github.event.merge_group.base_ref == 'refs/heads/staging'
+        run: |
+          .github/scripts/git-fetch.sh 30 --depth=1 origin main
+          bun run check:migrations origin/main
+
       # A builder name is public API once a workflow file uses it, so blocks/sdk-names is add-only.
       - name: Frozen SDK names audit
         run: bun run check:sdk-names-frozen "${{ steps.audit_base.outputs.ref }}"
