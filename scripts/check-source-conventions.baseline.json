@@ -410,7 +410,6 @@
   "text-size-literal": {},
   "static-inline-style": {
     "apps/sim/app/workspace/[workspaceId]/components/presence/presence-avatars.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/settings/components/mcp/components/mcp-server-inputs/mcp-server-inputs.tsx": 1,
     "apps/sim/components/icons.tsx": 9
   },
   "api-db-import": {
