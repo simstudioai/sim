@@ -1,13 +1,12 @@
+import { createRouteContext } from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
+import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
-vi.mock('@/components/emails', () => ({
-  getRequestConfirmationSubject: () => 'Received',
-  renderHelpConfirmationEmail: async () => '<p>Received</p>',
-}))
+vi.mock('@/components/emails', () => emailTemplatesMock)
 
 import { POST } from '@/app/api/help/route'
 
@@ -25,7 +24,6 @@ function helpRequest(image: File): NextRequest {
 
 describe('POST /api/help', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
     authMockFns.mockGetSession.mockResolvedValue({
       user: { id: 'user-1', email: 'person@example.test' },
     })
@@ -37,7 +35,7 @@ describe('POST /api/help', () => {
       type: 'image/png',
     })
 
-    const response = await POST(helpRequest(page))
+    const response = await POST(helpRequest(page), createRouteContext({}))
 
     expect(response.status).toBe(400)
     expect(emailMailerMockFns.mockSendEmail).not.toHaveBeenCalled()
@@ -46,7 +44,7 @@ describe('POST /api/help', () => {
   it('forwards a real image under the type and extension its bytes show', async () => {
     const image = new File([PNG], 'screenshot.exe', { type: 'application/octet-stream' })
 
-    const response = await POST(helpRequest(image))
+    const response = await POST(helpRequest(image), createRouteContext({}))
 
     expect(response.status).toBe(200)
     const [helpEmail] = emailMailerMockFns.mockSendEmail.mock.calls[0]

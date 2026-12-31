@@ -56,7 +56,7 @@ export async function sniffCsvDelimiterFromStream(
   // so an oversized final chunk can't inflate this allocation past CSV_DELIMITER_SNIFF_BYTES.
   const sample = Buffer.concat(chunks, Math.min(size, CSV_DELIMITER_SNIFF_BYTES))
   // Every table import reads its head here, so a file that is not CSV or TSV text stops here.
-  if (sample.length > 0 && sniffFileKind(sample, 'csv') !== 'text') {
+  if (sample.length > 0 && sniffFileKind(sample) !== 'text') {
     source.destroy()
     throw new OrchestrationError('validation', 'The file is not CSV or TSV text')
   }

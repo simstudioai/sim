@@ -764,6 +764,7 @@ describe('upload sessions', () => {
     expect(mockDeleteObjectVersion).toHaveBeenCalledWith(
       expect.objectContaining({ key: FINAL_KEY, version: 'version-1' })
     )
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'aborted' }))
   })
 
   it('lets a workflow run upload any file as its input', async () => {

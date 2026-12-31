@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assertFileContentAllowed,
-  assertFileNameAllowed,
-} from '@/lib/uploads/server/content-policy'
+import { refusedFileContent, refusedFileName } from '@/lib/uploads/server/content-policy'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46])
@@ -18,70 +15,73 @@ function windowsProgram(): Buffer {
   return bytes
 }
 
-describe('assertFileContentAllowed', () => {
+describe('refusedFileContent', () => {
   it('refuses a program renamed to an image or an unknown extension', () => {
-    expect(() => assertFileContentAllowed('holiday.png', windowsProgram())).toThrow(
+    expect(refusedFileContent('holiday.png', windowsProgram())).toMatch(/Programs and installers/)
+    expect(refusedFileContent('build.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]))).toMatch(
       /Programs and installers/
     )
-    expect(() =>
-      assertFileContentAllowed('build.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]))
-    ).toThrow(/Programs and installers/)
-    expect(() =>
-      assertFileContentAllowed('tool', Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]))
-    ).toThrow(/Programs and installers/)
+    expect(refusedFileContent('tool', Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]))).toMatch(
+      /Programs and installers/
+    )
   })
 
   it('refuses program extensions whatever the bytes', () => {
-    expect(() => assertFileContentAllowed('setup.exe', Buffer.from('hello'))).toThrow(/\.exe/)
-    expect(() => assertFileNameAllowed('Install.MSI')).toThrow(/\.msi/)
-    expect(() => assertFileNameAllowed('run.ps1')).toThrow(/\.ps1/)
+    expect(refusedFileContent('setup.exe', Buffer.from('hello'))).toMatch(/\.exe/)
+    expect(refusedFileName('Install.MSI')).toMatch(/\.msi/)
+    expect(refusedFileName('run.ps1')).toMatch(/\.ps1/)
+    expect(refusedFileName('notes-acme.com')).toBeNull()
   })
 
   it('refuses bytes that are not the format the extension names', () => {
-    expect(() => assertFileContentAllowed('photo.png', JPEG)).toThrow(/valid \.png/)
-    expect(() => assertFileContentAllowed('report.pdf', HTML)).toThrow(/valid \.pdf/)
-    expect(() => assertFileContentAllowed('slides.pptx', HTML)).toThrow(/valid \.pptx/)
+    expect(refusedFileContent('photo.png', HTML)).toMatch(/valid \.png/)
+    expect(refusedFileContent('report.pdf', HTML)).toMatch(/valid \.pdf/)
+    expect(refusedFileContent('slides.pptx', HTML)).toMatch(/valid \.pptx/)
+    expect(refusedFileContent('clip.mp4', Buffer.from([0, 0, 0, 0, 1, 2, 3, 4]))).toMatch(
+      /valid \.mp4/
+    )
+  })
+
+  it('accepts the real-world variants of a format', () => {
+    // An image saved under another image format's extension still displays.
+    expect(refusedFileContent('photo.jpg', PNG, 'image/jpeg')).toBeNull()
+    // A password-protected or legacy Office file is an OLE container, not a ZIP.
+    const ole = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+    expect(refusedFileContent('budget.xlsx', ole)).toBeNull()
+    // Generated documents are stored as the source text they compile from.
+    const source = Buffer.from('const pptx = new PptxGenJS()\npptx.addSlide()\n')
+    expect(refusedFileContent('deck.pptx', source, 'text/x-pptxgenjs')).toBeNull()
+    expect(refusedFileContent('report.pdf', source, 'application/pdf')).toBeNull()
+    expect(refusedFileContent('take.wav', Buffer.from('RF64\0\0\0\0WAVEds64', 'latin1'))).toBeNull()
+    expect(refusedFileContent('song.flac', Buffer.from('ID3\x04\0\0\0\0', 'latin1'))).toBeNull()
+    expect(refusedFileContent('clip.mp4', Buffer.from('\0\0\0\x08freeftyp', 'latin1'))).toBeNull()
   })
 
   it('refuses bytes that are not the format the declared type names', () => {
-    expect(() => assertFileContentAllowed('avatar', HTML, 'image/png; charset=utf-8')).toThrow(
+    expect(refusedFileContent('avatar', HTML, 'image/png; charset=utf-8')).toMatch(
       /valid image\/png/
     )
   })
 
   it('accepts files whose bytes match their extension', () => {
-    expect(() => assertFileContentAllowed('photo.PNG', PNG, 'image/png')).not.toThrow()
-    expect(() => assertFileContentAllowed('photo.jpeg', JPEG)).not.toThrow()
-    expect(() => assertFileContentAllowed('notes.docx', ZIP)).not.toThrow()
-    expect(() =>
-      assertFileContentAllowed('clip.mp4', Buffer.from('\0\0\0\x18ftypmp42', 'latin1'))
-    ).not.toThrow()
-    expect(() =>
-      assertFileContentAllowed(
-        'scan.pdf',
-        Buffer.concat([Buffer.alloc(200, 0x20), Buffer.from('%PDF-1.7')])
-      )
-    ).not.toThrow()
+    expect(refusedFileContent('photo.PNG', PNG, 'image/png')).toBeNull()
+    expect(refusedFileContent('photo.jpeg', JPEG)).toBeNull()
+    expect(refusedFileContent('notes.docx', ZIP)).toBeNull()
+    expect(refusedFileContent('clip.mp4', Buffer.from('\0\0\0\x18ftypmp42', 'latin1'))).toBeNull()
+    const pdfAfterBlankLines = Buffer.concat([Buffer.alloc(200, 0x20), Buffer.from('%PDF-1.7')])
+    expect(refusedFileContent('scan.pdf', pdfAfterBlankLines)).toBeNull()
   })
 
   it('stores formats it has no signature for, and text that merely starts with MZ', () => {
-    expect(() =>
-      assertFileContentAllowed('scene.blend', Buffer.from([0x42, 0x4c, 0x45, 0x4e, 0x44, 0]))
-    ).not.toThrow()
-    expect(() =>
-      assertFileContentAllowed('main.tf', Buffer.from('resource "x" "y" {}'))
-    ).not.toThrow()
-    expect(() =>
-      assertFileContentAllowed(
-        'names.txt',
-        Buffer.from(`MZ Mazda, Zoe\n${'Ada Lovelace\n'.repeat(20)}`)
-      )
-    ).not.toThrow()
+    expect(
+      refusedFileContent('scene.blend', Buffer.from([0x42, 0x4c, 0x45, 0x4e, 0x44, 0]))
+    ).toBeNull()
+    expect(refusedFileContent('main.tf', Buffer.from('resource "x" "y" {}'))).toBeNull()
+    const names = Buffer.from(`MZ Mazda, Zoe\n${'Ada Lovelace\n'.repeat(20)}`)
+    expect(refusedFileContent('names.txt', names)).toBeNull()
   })
 
   it('lets a file be created empty before it is written', () => {
-    expect(() =>
-      assertFileContentAllowed('draft.pdf', Buffer.alloc(0), 'application/pdf')
-    ).not.toThrow()
+    expect(refusedFileContent('draft.pdf', Buffer.alloc(0), 'application/pdf')).toBeNull()
   })
 })

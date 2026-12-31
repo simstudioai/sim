@@ -215,8 +215,9 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       return NextResponse.json({ error: errorMessage }, { status: 409 })
     }
 
-    if (asOrchestrationError(error)?.code === 'validation') {
-      return NextResponse.json({ error: errorMessage }, { status: 400 })
+    const classified = asOrchestrationError(error)
+    if (classified?.code === 'validation') {
+      return NextResponse.json({ error: classified.message }, { status: 400 })
     }
 
     logger.error('Error uploading file:', error)

@@ -132,14 +132,18 @@ import {
   uploadFile,
 } from '@/lib/uploads/core/storage-service'
 import { finishFileContentEffects } from '@/lib/uploads/server/content-effects'
-import { assertFileContentAllowed, CONTENT_CHECK_BYTES } from '@/lib/uploads/server/content-policy'
+import {
+  CONTENT_CHECK_BYTES,
+  refusedFileContent,
+  refusedFileName,
+} from '@/lib/uploads/server/content-policy'
 import { enqueueFileLiveDocReconciliation } from '@/lib/uploads/server/live-doc-outbox'
 import { getWorkspaceFileSize, MAX_WORKSPACE_FILE_SIZE } from '@/lib/uploads/shared/types'
 import {
   getVerifiedUploadSessionObject,
   type UploadSessionRecord,
 } from '@/lib/uploads/upload-session/service'
-import { isMarkdownFile } from '@/lib/uploads/utils/file'
+import { getFileExtension, isMarkdownFile } from '@/lib/uploads/utils/file'
 import type { ServableFile } from '@/lib/uploads/utils/file.server'
 import {
   decodeVfsPathSegments,
@@ -598,9 +602,10 @@ export async function stageFileContent(args: {
 }): Promise<StagedFileContent> {
   args.signal?.throwIfAborted()
   const name = normalizeWorkspaceFileItemName(args.name, 'File')
-  if (!args.copiedFromStoredFile) {
-    assertFileContentAllowed(name, args.content.subarray(0, CONTENT_CHECK_BYTES), args.contentType)
-  }
+  const refusal = args.copiedFromStoredFile
+    ? null
+    : refusedFileContent(name, args.content.subarray(0, CONTENT_CHECK_BYTES), args.contentType)
+  if (refusal) throw new OrchestrationError('validation', refusal)
   const owner = Object.freeze({ ...args.owner })
   const storageName = args.storageName ?? name
   const key =
@@ -3277,6 +3282,7 @@ export async function updateWorkspaceFileContent(
       contentType: nextContentType,
       content,
       folderId: fileRecord.folderId,
+      copiedFromStoredFile: options.version.source === 'revert',
     })
 
     const finalized = await finalizeStagedFileContent(staged, async (tx) => {
@@ -3447,6 +3453,11 @@ export async function renameFileInTx(
     .limit(1)
   if (!file) throw new OrchestrationError('not_found', 'File not found')
   if (file.originalName === name) return file
+  // Renaming a stored file into a program would bypass the upload check; a stored one keeps its kind.
+  const refusedName = refusedFileName(name)
+  if (refusedName && getFileExtension(name) !== getFileExtension(file.originalName)) {
+    throw new OrchestrationError('validation', refusedName)
+  }
   const [conflict] = await tx
     .select({ id: workspaceFiles.id })
     .from(workspaceFiles)

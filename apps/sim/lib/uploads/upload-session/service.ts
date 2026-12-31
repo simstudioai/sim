@@ -27,9 +27,9 @@ import { generateWorkspaceFileKey } from '@/lib/uploads/contexts/workspace'
 import type { WorkspaceFileSecretProvenance } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { buildStorageKeySegment } from '@/lib/uploads/core/storage-key'
 import {
-  assertFileContentAllowed,
-  assertFileNameAllowed,
   CONTENT_CHECK_BYTES,
+  refusedFileContent,
+  refusedFileName,
 } from '@/lib/uploads/server/content-policy'
 import {
   ASSISTANT_IMAGE_MAX_BYTES,
@@ -987,7 +987,7 @@ export async function completeUploadSession<T>(params: {
 
     // A recovered finalization passed this check before it reached the finalizing phase.
     if (!recoveringFinalization && checksContent(claimed.purpose)) {
-      await assertUploadedContentAllowed(claimed)
+      await assertUploadedContentAllowed(claimed, leaseId)
     }
 
     phase = 'finalizing'
@@ -1518,21 +1518,34 @@ function checksContent(purpose: UploadSessionPurpose): boolean {
 
 /**
  * Refuses an uploaded object its name or leading bytes do not allow, before any purpose can use
- * it. The refused object is deleted, so completing the session again cannot publish it.
+ * it. The object is deleted and the session aborted, so neither a retry nor cleanup can publish
+ * or trip over it.
  */
-async function assertUploadedContentAllowed(session: UploadSessionRecord): Promise<void> {
+async function assertUploadedContentAllowed(
+  session: UploadSessionRecord,
+  leaseId: string
+): Promise<void> {
   const head = await readProviderObjectHead({
-    provider: session.storageProvider,
     key: session.finalKey,
     context: session.storageContext,
     length: Math.min(session.fileSize, CONTENT_CHECK_BYTES),
   })
-  try {
-    assertFileContentAllowed(session.fileName, head, session.contentType)
-  } catch (error) {
-    await discardIncompleteProviderState(session)
-    throw new UploadSessionError('validation', getErrorMessage(error))
-  }
+  const refusal = refusedFileContent(session.fileName, head, session.contentType)
+  if (!refusal) return
+  await discardIncompleteProviderState(session)
+  const abortedAt = new Date()
+  await db
+    .update(uploadSession)
+    .set({
+      status: 'aborted',
+      processingLeaseId: null,
+      processingLeaseExpiresAt: null,
+      completedAt: abortedAt,
+      error: refusal,
+      updatedAt: abortedAt,
+    })
+    .where(and(eq(uploadSession.id, session.id), eq(uploadSession.processingLeaseId, leaseId)))
+  throw new UploadSessionError('validation', refusal)
 }
 
 async function discardIncompleteProviderState(session: UploadSessionRecord): Promise<void> {
@@ -1578,13 +1591,8 @@ function validateFile(params: CreateUploadSessionParams): void {
   if (!params.fileName.trim()) {
     throw new UploadSessionError('validation', 'fileName must not be empty')
   }
-  if (checksContent(params.purpose)) {
-    try {
-      assertFileNameAllowed(params.fileName)
-    } catch (error) {
-      throw new UploadSessionError('validation', getErrorMessage(error))
-    }
-  }
+  const refusedName = checksContent(params.purpose) ? refusedFileName(params.fileName) : null
+  if (refusedName) throw new UploadSessionError('validation', refusedName)
   if (!params.contentType.trim()) {
     throw new UploadSessionError('validation', 'contentType must not be empty')
   }

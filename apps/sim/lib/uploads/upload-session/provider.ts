@@ -453,17 +453,16 @@ export async function headProviderObject(params: {
 
 /** The first `length` bytes of an uploaded object, read without fetching the rest. */
 export async function readProviderObjectHead(params: {
-  provider: UploadStorageProvider
   key: string
   context: StorageContext
   length: number
 }): Promise<Buffer> {
   if (params.length <= 0) return Buffer.alloc(0)
-  const range = { start: 0, end: params.length - 1 }
-  const stream =
-    params.provider === 'local'
-      ? createReadStream(localObjectPath(params.key), range)
-      : await downloadFileStream({ key: params.key, context: params.context, range })
+  const stream = await downloadFileStream({
+    key: params.key,
+    context: params.context,
+    range: { start: 0, end: params.length - 1 },
+  })
   const chunks: Buffer[] = []
   for await (const chunk of stream) chunks.push(Buffer.from(chunk))
   return Buffer.concat(chunks)
