@@ -1,4 +1,4 @@
-import { createRouteContext } from '@sim/testing'
+import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'

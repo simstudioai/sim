@@ -181,8 +181,9 @@ export function refusedFileName(name: string): string | null {
  * will. Programs and installers are refused by extension and by executable header. A file whose
  * extension or declared type names one of the formats in {@link SIGNATURE_BY_EXTENSION} (images,
  * PDF, Office and OpenDocument files, ZIP and EPUB archives, audio and video) must look like that
- * kind of file: an image extension needs a raster image, an Office extension a ZIP or OLE
- * container or the source text Sim compiles generated documents from. Every other file, from code
+ * kind of file: an image extension needs a raster image, a PDF extension a PDF, an Office extension a
+ * ZIP or OLE container, and either may also hold the source text Sim compiles generated documents
+ * from. Every other file, from code
  * to 3D and game assets, is stored as it is, since stored files are only ever served as downloads
  * or type-checked previews.
  */
