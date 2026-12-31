@@ -5,6 +5,7 @@ import { ChipModal, ChipModalHeader, cn, FieldError, toast } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { EmptyChatHeading } from '@/components/home'
 import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
 import { ExtensionHeader } from '@/app/extension/[workspaceId]/header'
@@ -141,11 +142,7 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
         {composer.captureError && (
           <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
         )}
-        {!selectedChatId && chat.messages.length === 0 && (
-          <div className='flex flex-1 items-center justify-center px-5'>
-            <h1 className='text-lg font-medium'>How can I help?</h1>
-          </div>
-        )}
+        {!selectedChatId && chat.messages.length === 0 && <EmptyChatHeading />}
         <MothershipChat
           onNavigateToChat={selectChat}
           workspaceId={workspaceId}

@@ -133,7 +133,12 @@ export function HomeWidgets({ choices }: HomeWidgetsProps) {
     <div className={cn('grid grid-cols-1 items-start gap-x-8 gap-y-6', both && 'md:grid-cols-2')}>
       {left && (
         <div className='flex min-w-0 flex-col gap-6'>
-          {shown.includes('Activity') && <ActivityWidget organizationId={organization.id} />}
+          {shown.includes('Activity') && (
+            <ActivityWidget
+              organizationId={organization.id}
+              onHide={() => choices.hide('Activity')}
+            />
+          )}
           {email && (
             <EmailWidget
               organizationId={organization.id}

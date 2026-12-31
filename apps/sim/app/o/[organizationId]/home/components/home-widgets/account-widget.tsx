@@ -1,18 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import {
-  Chip,
-  ChipDropdown,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  MenuActionItems,
-  OverflowText,
-  RowActionsTrigger,
-} from '@sim/emcn'
-import { EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
+import { Chip, ChipDropdown, OverflowText } from '@sim/emcn'
+import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
@@ -296,8 +286,8 @@ interface AccountWidgetFrameProps {
 /**
  * The frame both account widgets share: the provider's mark before the title, then one muted line
  * for every state but the content (connect, not allowed, reconnect), with the action that state
- * calls for (Connect, Reconnect) in the header rather than in the line. The header's `⋯` always
- * offers Hide, then the widget's own items once a read worked. A failed read, or an account whose
+ * calls for (Connect, Reconnect) in the header rather than in the line. The shared widget `⋯`
+ * offers Hide, then this widget's own items once a read worked. A failed read, or an account whose
  * provider could not be reached, is the shared load error with its own Try again. Until the first
  * read settles only the header shows.
  */
@@ -329,31 +319,14 @@ export function AccountWidgetFrame({
             account.state === 'needs_reauth' && connection.reconnectIds.has(account.credentialId)
         )
       : []
-  const menu = (
-    <DropdownMenu onOpenChange={ready ? onMenuOpenChange : undefined}>
-      <DropdownMenuTrigger asChild>
-        <RowActionsTrigger aria-label={`Actions for ${label}`} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' width='menu' className='max-h-80 overflow-y-auto'>
-        <MenuActionItems actions={[{ label: `Hide ${noun}`, icon: EyeOff, onSelect: onHide }]} />
-        {ready && menuItems && (
-          <>
-            <DropdownMenuSeparator />
-            {menuItems}
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
   const action = (
-    <div className='flex items-center gap-1'>
+    <>
       {state === 'empty' && <ConnectAction targets={connection.targets} />}
       {lapsed.map((account) => (
         <ReconnectChip key={account.credentialId} account={account} named={lapsed.length > 1} />
       ))}
       {(ready || state === 'unavailable') && toolbar}
-      {menu}
-    </div>
+    </>
   )
   const line = {
     pending: null,
@@ -372,6 +345,7 @@ export function AccountWidgetFrame({
   return (
     <div className='flex min-w-0 flex-col gap-1'>
       <Widget
+        name={label}
         label={
           <span className='flex min-w-0 items-center gap-2'>
             {Mark && <Mark className='size-4 shrink-0' />}
@@ -379,6 +353,9 @@ export function AccountWidgetFrame({
           </span>
         }
         action={action}
+        onHide={onHide}
+        menuItems={ready ? menuItems : undefined}
+        onMenuOpenChange={ready ? onMenuOpenChange : undefined}
         empty={line}
       >
         {ready && children}

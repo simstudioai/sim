@@ -36,10 +36,11 @@ export function useTasksRunSummary(organizationId: string, enabled = true) {
 
 interface ActivityWidgetProps {
   organizationId: string
+  onHide: () => void
 }
 
 /** Tasks run: the organization's workflow and chat runs per day, read from usage tracking. */
-export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
+export function ActivityWidget({ organizationId, onHide }: ActivityWidgetProps) {
   const [range, setRange] = useState<RangeDays>(RANGE_DAYS[0])
   const { summary } = useTasksRunSummary(organizationId)
   const data = readableData(summary)
@@ -50,7 +51,8 @@ export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
   const total = points.reduce((sum, point) => sum + point.value, 0)
   return (
     <Widget
-      label='Tasks run'
+      name='Tasks run'
+      onHide={onHide}
       figure={data ? formatCount(total) : undefined}
       action={
         <ChipDropdown
