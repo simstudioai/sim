@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { FILE_DOC_SEED, FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
-import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
+import { idbKeyvalMock } from '@sim/testing/mocks/idb-keyval.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Socket } from 'socket.io-client'
