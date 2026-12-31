@@ -29,6 +29,7 @@ import { captureEvent } from '@/lib/posthog/client'
 import { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
+import { PanelSectionHeader } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/panel-section-header'
 import {
   type DragItemInfo,
   ToolbarItemContextMenu,
@@ -876,13 +877,10 @@ export const Toolbar = memo(
         className='flex h-full flex-col'
       >
         {/* Header */}
-        <div
+        <PanelSectionHeader
           role='button'
           tabIndex={0}
-          className={cn(
-            '-mx-px flex shrink-0 cursor-pointer items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5',
-            focusRingClass
-          )}
+          className={cn('cursor-pointer', focusRingClass)}
           onClick={focusSearch}
           onKeyDown={(event) => handleKeyboardActivation(event, focusSearch)}
         >
@@ -908,7 +906,7 @@ export const Toolbar = memo(
               />
             )}
           </div>
-        </div>
+        </PanelSectionHeader>
 
         {requestedBlock && workspaceId && (
           <RequestAccessModal
