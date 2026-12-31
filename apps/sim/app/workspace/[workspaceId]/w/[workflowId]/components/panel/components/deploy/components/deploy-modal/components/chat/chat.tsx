@@ -55,8 +55,7 @@ interface ChatDeployProps {
   onRefetchChat: () => Promise<void>
   chatSubmitting: boolean
   setChatSubmitting: (submitting: boolean) => void
-  onValidationChange?: (isValid: boolean) => void
-  /** Why Launch chat is disabled: the first required field still missing, or null. */
+  /** Why Launch chat is disabled (the first thing still missing), or null when it can launch. */
   onDisabledReasonChange?: (reason: string | null) => void
   showDeleteConfirmation?: boolean
   setShowDeleteConfirmation?: (show: boolean) => void
@@ -96,7 +95,6 @@ export function ChatDeploy({
   onRefetchChat,
   chatSubmitting,
   setChatSubmitting,
-  onValidationChange,
   onDisabledReasonChange,
   showDeleteConfirmation: externalShowDeleteConfirmation,
   setShowDeleteConfirmation: externalSetShowDeleteConfirmation,
@@ -173,19 +171,7 @@ export function ChatDeploy({
     return Object.keys(newErrors).length === 0
   }
 
-  const isFormValid =
-    isIdentifierValid &&
-    Boolean(formData.title.trim()) &&
-    formData.selectedOutputBlocks.length > 0 &&
-    !isPasswordRequired(formData.authType, formData.password, existingPassword) &&
-    (formData.authType !== 'password' || !isWhitespaceOnlyPassword(formData.password)) &&
-    ((formData.authType !== 'email' && formData.authType !== 'sso') || formData.emails.length > 0)
-
-  useEffect(() => {
-    onValidationChange?.(isFormValid)
-  }, [isFormValid, onValidationChange])
-
-  // A URL that is set but checking or taken is explained by its own field.
+  /** Why Launch chat can't run yet, or null when the form is ready. */
   const disabledReason = !formData.identifier.trim()
     ? 'Add a URL'
     : !formData.title.trim()
@@ -199,7 +185,9 @@ export function ChatDeploy({
             : (formData.authType === 'email' || formData.authType === 'sso') &&
                 formData.emails.length === 0
               ? 'Add at least one email or domain'
-              : null
+              : !isIdentifierValid
+                ? 'Choose an available URL'
+                : null
 
   useEffect(() => {
     onDisabledReasonChange?.(disabledReason)
