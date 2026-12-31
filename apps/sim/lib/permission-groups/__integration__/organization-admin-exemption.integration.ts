@@ -17,10 +17,13 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { sha256Base64Url } from '@sim/security/hash'
+import { createMockRequest } from '@sim/testing'
 import {
   createDelegatedPrincipal,
   createPersonalApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
+import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { envFlagsMock, envFlagsMockFns } from '@sim/testing/mocks/env-flags.mock'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -38,6 +41,7 @@ vi.mock('@/lib/core/config/env-flags', () => ({
   isCredentialGroupsEnabled: true,
   isForkingEnabled: true,
 }))
+vi.mock('@/lib/auth', () => authMock)
 
 import { readEffectiveAccess } from '@/lib/access-grants/effective-access'
 import { personalKeyScopesRefusal } from '@/lib/api-key/application/personal-key-scopes'
@@ -91,6 +95,9 @@ import {
   WorkspaceCreationCapabilityWithheldError,
 } from '@/lib/workspaces/policy'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import { POST as approveCliSignIn } from '@/app/api/cli/auth/approve/route'
+import { POST as pollCliSignIn } from '@/app/api/cli/auth/poll/route'
+import { GET as listWorkspaces } from '@/app/api/workspaces/route'
 import { approveSearchIntegration } from '@/ee/sim-search/application/search-integrations'
 import { previewWorkspaceFork } from '@/ee/workspace-forking/application/create-and-sync'
 import { DAGExecutor } from '@/executor/execution/executor'
@@ -108,8 +115,18 @@ const workspaceAdminId = generateId()
 /** Administers the workspace, and is an admin of a different organization. */
 const foreignAdminId = generateId()
 /** Acts in one test only, so its audit entries are that test's alone. */
-const soloAdminIds = [generateId(), generateId(), generateId(), generateId()] as const
-const userIds = [ownerId, adminId, workspaceAdminId, foreignAdminId, ...soloAdminIds]
+const soloAdminIds = [generateId(), generateId(), generateId(), generateId(), generateId()] as const
+/** Owns an organization with no workspaces, whose default group withholds creating one. */
+const emptyOrganizationId = generateId()
+const emptyOrganizationOwnerId = generateId()
+const userIds = [
+  ownerId,
+  adminId,
+  workspaceAdminId,
+  foreignAdminId,
+  emptyOrganizationOwnerId,
+  ...soloAdminIds,
+]
 const workspaceGroupId = generateId()
 const fixtureDomain = `${generateId()}.exemption.test`
 
@@ -156,6 +173,14 @@ const session = (userId: string): SessionPrincipal => ({
   userId,
   sessionId: generateId(),
 })
+/** The context a route with no path parameters is called with. */
+const NO_PARAMS = { params: Promise.resolve({}) }
+/** Signs `userId` in for the next route that reads the session. */
+const signIn = (userId: string) =>
+  authMockFns.mockGetSession.mockResolvedValueOnce({
+    user: { id: userId, name: 'Exemption fixture' },
+    session: { id: generateId() },
+  })
 const invitee = () => `${generateId()}@${fixtureDomain}`
 
 function inviteFromChat(userId: string, email: string) {
@@ -274,7 +299,7 @@ describe('organization admins under a group that restricts members', () => {
       }))
     )
     await db.insert(organization).values(
-      [organizationId, otherOrganizationId].map((id) => ({
+      [organizationId, otherOrganizationId, emptyOrganizationId].map((id) => ({
         id,
         name: 'Exemption fixture',
         slug: id,
@@ -291,6 +316,7 @@ describe('organization admins under a group that restricts members', () => {
           ...soloAdminIds.map((userId) => ({ userId, organizationId, role: 'admin' })),
           { userId: workspaceAdminId, organizationId, role: 'member' },
           { userId: foreignAdminId, organizationId: otherOrganizationId, role: 'owner' },
+          { userId: emptyOrganizationOwnerId, organizationId: emptyOrganizationId, role: 'owner' },
         ].map((row) => ({ ...row, id: generateId(), createdAt: now }))
       )
     await insertWorkspaceFixture(db, {
@@ -326,6 +352,14 @@ describe('organization admins under a group that restricts members', () => {
         createdBy: ownerId,
         config: WORKSPACE_RESTRICTIONS,
       },
+      {
+        id: generateId(),
+        organizationId: emptyOrganizationId,
+        name: 'Everyone',
+        createdBy: emptyOrganizationOwnerId,
+        isDefault: true,
+        config: { disableWorkspaceCreation: true },
+      },
     ])
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),
@@ -342,7 +376,7 @@ describe('organization admins under a group that restricts members', () => {
     await db.delete(project).where(inArray(project.ownerId, userIds))
     await db
       .delete(organization)
-      .where(inArray(organization.id, [organizationId, otherOrganizationId]))
+      .where(inArray(organization.id, [organizationId, otherOrganizationId, emptyOrganizationId]))
     await db.delete(user).where(inArray(user.id, userIds))
   })
 
@@ -585,6 +619,58 @@ describe('organization admins under a group that restricts members', () => {
       ])
     })
     expect(await allExemptionEntries(workspaceAdminId)).toEqual([])
+  })
+
+  it('records the default workspace a first load creates for an owner', async () => {
+    signIn(emptyOrganizationOwnerId)
+    const response = await listWorkspaces(
+      createMockRequest('GET', undefined, undefined, `${ORIGIN}/api/workspaces?scope=active`),
+      NO_PARAMS
+    )
+    expect((await response.json()).workspaces).toMatchObject([
+      { organizationId: emptyOrganizationId },
+    ])
+    await vi.waitFor(async () =>
+      expect(await exemptionEntries(emptyOrganizationOwnerId, 'workspace.create')).toMatchObject([
+        { metadata: { operation: organizationWorkspaceOperations.create.id } },
+      ])
+    )
+  })
+
+  it('records the API key a CLI sign-in mints for an admin at the poll that mints it, not at approval', async () => {
+    const [, , , , actorId] = soloAdminIds
+    const requestId = sha256Base64Url(generateId())
+    const verifier = sha256Base64Url(generateId())
+    /** The poll refuses a caller whose address it cannot tell. */
+    const post = (body: object) =>
+      createMockRequest(
+        'POST',
+        body,
+        { 'x-forwarded-for': '203.0.113.7' },
+        `${ORIGIN}/api/cli/auth`
+      )
+    signIn(actorId)
+    const approved = await approveCliSignIn(
+      post({
+        request: requestId,
+        challenge: sha256Base64Url(verifier),
+        scope: 'platform',
+      }),
+      NO_PARAMS
+    )
+    expect(approved.status).toBe(200)
+    const polled = await pollCliSignIn(post({ request: requestId, verifier }), NO_PARAMS)
+    expect(await polled.json()).toMatchObject({ status: 'complete' })
+    await vi.waitFor(async () =>
+      expect(await exemptionEntries(actorId, 'api_keys.manage')).toMatchObject([
+        {
+          metadata: {
+            operation: 'cli.sign_in',
+            context: { requestId: polled.headers.get('x-request-id') },
+          },
+        },
+      ])
+    )
   })
 
   it('records every blocked integration in a workflow an admin saves', async () => {
