@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { MEETING_SEARCH_MAX_LENGTH } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
@@ -80,9 +81,15 @@ export function OrganizationRecentlyDeleted({
   const chatsQuery = useOrganizationMothershipChats(organizationId, 'archived', {
     enabled: showChats,
   })
-  const meetingsQuery = useMeetings(organizationId, 'deleted', searchTerm, {
-    enabled: showMeetings,
-  })
+  // The meetings list refuses a longer search; past the cap no title or summary could match anyway.
+  const meetingsQuery = useMeetings(
+    organizationId,
+    'deleted',
+    searchTerm.slice(0, MEETING_SEARCH_MAX_LENGTH),
+    {
+      enabled: showMeetings,
+    }
+  )
   const shownQueries = [
     ...(showChats ? [chatsQuery] : []),
     ...(showMeetings ? [meetingsQuery] : []),

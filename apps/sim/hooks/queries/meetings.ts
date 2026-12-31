@@ -35,7 +35,7 @@ import {
 } from '@/lib/api/contracts/meetings'
 import { MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 
-export type MeetingView = 'mine' | 'shared' | 'deleted'
+type MeetingView = 'mine' | 'shared' | 'deleted'
 
 const MEETINGS_STALE_TIME = 30 * 1000
 /** Read again whenever they are shown, since people leave to connect a calendar and come back. */

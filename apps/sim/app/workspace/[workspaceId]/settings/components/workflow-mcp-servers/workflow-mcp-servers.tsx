@@ -364,7 +364,7 @@ function ServerDetailView({
         workspaceId,
         serverId,
         name: draft.name.trim(),
-        description: draft.description.trim() || undefined,
+        description: draft.description.trim() || null,
         isPublic: draft.isPublic,
       })
       setDraft(null)
