@@ -1,5 +1,5 @@
 import { PlaneIcon } from '@/components/icons'
-import { configuredOrigin } from '@/connectors/key-destination'
+import { configuredBaseUrl } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 export const planeConnectorMeta: ConnectorMeta = {
@@ -12,7 +12,7 @@ export const planeConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Token',
     placeholder: 'Enter your Plane personal access token',
-    keyDestination: ({ baseUrl }) => configuredOrigin(baseUrl, 'api.plane.so'),
+    keyDestination: ({ baseUrl }) => configuredBaseUrl(baseUrl, 'api.plane.so'),
   },
   configFields: [
     {

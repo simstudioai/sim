@@ -1,5 +1,6 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { SentryIcon } from '@/components/icons'
-import { configuredHttpsOrigin } from '@/connectors/key-destination'
+import { configuredBaseUrl } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 /**
@@ -25,6 +26,22 @@ import type { ConnectorMeta } from '@/connectors/types'
  */
 export const DEFAULT_QUERY = 'is:unresolved'
 
+const DEFAULT_HOST = 'sentry.io'
+
+/**
+ * Normalizes the host config value: trims whitespace, strips any protocol prefix,
+ * trailing slashes, and a pasted `/api` or `/api/0` suffix (the connector appends
+ * `/api/0` itself), and falls back to sentry.io when empty. Genuine path prefixes
+ * (e.g. `company.com/sentry` for subpath self-hosted installs) are preserved.
+ */
+export function normalizeSentryHost(rawHost: unknown): string {
+  const host = typeof rawHost === 'string' ? rawHost.trim() : ''
+  if (!host) return DEFAULT_HOST
+  return stripTrailingSlashes(
+    stripTrailingSlashes(host.replace(/^https?:\/\//i, '')).replace(/\/api(\/0)?$/i, '')
+  ).trim()
+}
+
 export const sentryConnectorMeta: ConnectorMeta = {
   id: 'sentry',
   name: 'Sentry',
@@ -36,7 +53,8 @@ export const sentryConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Auth Token',
     placeholder: 'Enter your Sentry auth token',
-    keyDestination: ({ baseUrl }) => configuredHttpsOrigin(baseUrl, 'sentry.io'),
+    keyDestination: ({ baseUrl }) =>
+      configuredBaseUrl(`https://${normalizeSentryHost(baseUrl)}/api/0`),
   },
 
   configFields: [
