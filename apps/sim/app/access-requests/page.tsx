@@ -80,7 +80,8 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
   const access = await getOrganizationSettingsAccess(params.organizationId, session.user.id)
   const meta = ORGANIZATION_SETTINGS_ITEMS.find((item) => item.id === 'requests')!
   return (
-    <div className='desktop-title-bar-page flex flex-col bg-[var(--bg)]'>
+    // No app chrome here names the page on a phone, so the settings header keeps its title.
+    <div data-settings-unframed='' className='desktop-title-bar-page flex flex-col bg-[var(--bg)]'>
       <DesktopTitleBarLane />
       <SettingsHeaderProvider>
         <SettingsHeaderShell meta={toSettingsHeaderMeta(meta)}>
