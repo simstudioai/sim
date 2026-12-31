@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { textLinkClass } from '@sim/emcn'
+import { cn, focusRingOutsetClass, titleLinkClass } from '@sim/emcn'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { PublicPageHeader, PublicPageLogo } from '@/components/public-page'
 import { LoadingStatus } from '@/components/ui'
@@ -19,7 +19,15 @@ export function ResumeFrame({ children }: ResumeFrameProps) {
       </PublicPageHeader>
       <main className='flex flex-1 flex-col'>{children}</main>
       <footer className='pb-8 text-center text-caption text-[var(--text-muted)]'>
-        <a href={`mailto:${SIM_SUPPORT_EMAIL}`} className={textLinkClass}>
+        {/* Muted like the auth pages' support link, which this page's footer mirrors. */}
+        <a
+          href={`mailto:${SIM_SUPPORT_EMAIL}`}
+          className={cn(
+            titleLinkClass,
+            'rounded-sm transition-colors hover-hover:text-[var(--text-primary)]',
+            focusRingOutsetClass
+          )}
+        >
           Contact support
         </a>
       </footer>
