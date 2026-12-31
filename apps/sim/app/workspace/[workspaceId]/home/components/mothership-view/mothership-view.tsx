@@ -281,59 +281,73 @@ export const MothershipView = memo(function MothershipView({
   )
 })
 
-function ScopedResourceContent({
-  workspaceId,
-  organizationId,
-  onSummarize,
-  ...props
-}: Omit<ComponentProps<typeof ResourceContent>, 'workspaceId'> & {
+type ScopedResourceContentProps = Omit<ComponentProps<typeof ResourceContent>, 'workspaceId'> & {
   workspaceId?: string
   organizationId?: string
+  desktopScopeId: string
   onSummarize: (message: string, filters: WorkspaceSearchFilters) => void
-}) {
-  if (props.resource.type === 'search')
-    return <SearchResourceContent resource={props.resource} onSummarize={onSummarize} />
-  if (props.resource.type === 'file' && props.resource.owner?.entityType === 'project')
-    return (
-      <EmbeddedProjectFile
-        projectId={props.resource.owner.entityId}
-        fileId={props.resource.id}
-        enableFind={props.visible ?? true}
-      />
-    )
-  if (!workspaceId) {
-    if (props.resource.type === 'generic') return <GenericResourceContent />
-    // Organization chat's composer takes no added context, so a live page or shell offers none.
-    if (props.resource.type === 'browser')
+  /** Registers the active browser's targeted renderer-overlay handshake. */
+  onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
+  /** Opens a terminal tab from a blank browser tab's page; without it the page offers none. */
+  onOpenTerminal?: () => void
+}
+
+/**
+ * Renders a resource in its scope. Search, generic, project files and the live browser and
+ * terminal need no workspace; everything else renders under the resource's workspace, loaded as its
+ * host in organization chat. Organization chat's composer takes no added context, so a live page or
+ * shell there offers none. Memoized so the kept-mounted browser and terminal skip the panel's
+ * re-renders.
+ */
+const ScopedResourceContent = memo(function ScopedResourceContent({
+  workspaceId,
+  organizationId,
+  desktopScopeId,
+  onSummarize,
+  onBrowserOverlayControllerChange,
+  onOpenTerminal,
+  ...props
+}: ScopedResourceContentProps) {
+  const { resource, visible = true } = props
+  switch (resource.type) {
+    case 'search':
+      return <SearchResourceContent resource={resource} onSummarize={onSummarize} />
+    case 'generic':
+      return <GenericResourceContent />
+    case 'browser':
       return (
         <BrowserSession
-          scopeId={props.desktopScopeId}
-          visible={props.visible ?? true}
+          scopeId={desktopScopeId}
+          visible={visible}
           addsToChat={!organizationId}
-          onOverlayControllerChange={props.onBrowserOverlayControllerChange}
-          onOpenTerminal={props.onOpenTerminal}
+          onOverlayControllerChange={onBrowserOverlayControllerChange}
+          onOpenTerminal={onOpenTerminal}
         />
       )
-    if (props.resource.type === 'terminal')
+    case 'terminal':
       return (
-        <TerminalSession
-          scopeId={props.desktopScopeId}
-          visible={props.visible ?? true}
-          addsToChat={!organizationId}
-        />
+        <TerminalSession scopeId={desktopScopeId} visible={visible} addsToChat={!organizationId} />
       )
-    return <ResourceUnavailable noun={getResourceConfig(props.resource.type).noun} />
   }
+  if (resource.type === 'file' && resource.owner?.entityType === 'project')
+    return (
+      <EmbeddedProjectFile
+        projectId={resource.owner.entityId}
+        fileId={resource.id}
+        enableFind={visible}
+      />
+    )
+  if (!workspaceId) return <ResourceUnavailable noun={getResourceConfig(resource.type).noun} />
   if (!organizationId) return <ResourceContent workspaceId={workspaceId} {...props} />
   return (
     <ResourceWorkspaceHost
       workspaceId={workspaceId}
       organizationId={organizationId}
-      workflowId={props.resource.type === 'workflow' ? props.resource.id : undefined}
-      isFileViewer={props.resource.type === 'file'}
-      noun={getResourceConfig(props.resource.type).noun}
+      workflowId={resource.type === 'workflow' ? resource.id : undefined}
+      isFileViewer={resource.type === 'file'}
+      noun={getResourceConfig(resource.type).noun}
     >
       <ResourceContent workspaceId={workspaceId} {...props} />
     </ResourceWorkspaceHost>
   )
-}
+})
