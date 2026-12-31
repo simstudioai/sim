@@ -20,7 +20,7 @@ SSO handles sign-in. It can add people to the organization on first sign-in, but
 
 ## Configure a provider
 
-Open **Settings → Organization → Single sign-on**:
+Open **Settings → Single sign-on**:
 
 | Tab | Configure |
 | --- | --- |
@@ -239,7 +239,7 @@ An active SCIM connection can override **Join automatically** with **Disable jus
 
 In **Sign-in requirement**, turn on **Require SSO**. This needs an identity provider on a verified domain.
 
-- It applies at sign-in, so current sessions stay active. To end them, use **Sign out all members** in **Settings → Organization → Security**.
+- It applies at sign-in, so current sessions stay active. To end them, use **Sign out all members** in **Settings → Security**.
 - Members who try password, email code, or social sign-in are sent to the identity provider.
 - Organization owners retain the deployment's other enabled sign-in methods for recovery. An owner who has only used SSO can set a password through **Forgot password** and turn off the requirement if the provider fails.
 - It stops applying if no provider remains on a verified domain or the organization loses SSO entitlement.
