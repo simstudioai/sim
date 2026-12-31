@@ -657,8 +657,6 @@ html[data-sim-desktop-title-bar="inset"]
     --caution: #856404;
 
     /* Terminal status badges */
-    --terminal-status-error-bg: #fef2f2;
-    --terminal-status-error-border: #f87171;
 
     /* Badge semantic colors */
     --badge-success-bg: #e7fcee;
@@ -790,8 +788,6 @@ html[data-sim-desktop-title-bar="inset"]
     --caution: #edb27b;
 
     /* Terminal status badges */
-    --terminal-status-error-bg: #491515;
-    --terminal-status-error-border: #883827;
 
     /* Badge semantic colors */
     --badge-success-bg: #20382a;
@@ -909,8 +905,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-foreground: #1a1a1a;
     --code-line-number: #737373;
     --caution: #f59e0b;
-    --terminal-status-error-bg: #fef2f2;
-    --terminal-status-error-border: #f87171;
     --badge-success-bg: #bbf7d0;
     --badge-success-text: #15803d;
     --badge-error-bg: #fecaca;
@@ -990,8 +984,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-foreground: #eeeeee;
     --code-line-number: #a8a8a8;
     --caution: #f59e0b;
-    --terminal-status-error-bg: #491515;
-    --terminal-status-error-border: #883827;
     --badge-success-bg: rgba(34, 197, 94, 0.2);
     --badge-success-text: #86efac;
     --badge-error-bg: #551a1a;
