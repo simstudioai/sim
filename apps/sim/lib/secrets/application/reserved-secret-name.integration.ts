@@ -35,7 +35,10 @@ import {
 } from '@/lib/credentials/application/crud'
 import { upsertCredentialMemberUseCase } from '@/lib/credentials/application/members'
 import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
-import { createWorkspaceEnvCredentials } from '@/lib/credentials/environment'
+import {
+  createWorkspaceEnvCredentials,
+  getUnsetWorkspaceEnvKeys,
+} from '@/lib/credentials/environment'
 import { setSecretUseCase } from '@/lib/secrets/application/use-cases'
 import { GET, PUT } from '@/app/api/workspaces/[id]/environment/route'
 
@@ -64,15 +67,21 @@ async function credentialRoles(name: string): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((row) => [row.userId, row.role]))
 }
 
-async function valueShownTo(userId: string, name: string): Promise<string | undefined> {
+async function environmentShownTo(userId: string) {
   authMockFns.mockGetSession.mockResolvedValue({
     user: { id: userId },
     session: { id: generateId() },
   })
   const response = await GET(createMockRequest('GET'), createRouteContext({ id: workspaceId }))
   expect(response.status).toBe(200)
-  const body = (await response.json()) as { data: { workspace: Record<string, string> } }
-  return body.data.workspace[name]
+  const body = (await response.json()) as {
+    data: { workspace: Record<string, string>; unsetWorkspace: string[] }
+  }
+  return body.data
+}
+
+async function valueShownTo(userId: string, name: string): Promise<string | undefined> {
+  return (await environmentShownTo(userId)).workspace[name]
 }
 
 function saveInSettings(userId: string, variables: Record<string, string>) {
@@ -221,6 +230,40 @@ describe('workspace secret names reserved before they have a value', () => {
   afterAll(async () => {
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(user).where(inArray(user.id, [adminId, writerId, teammateId]))
+  })
+
+  it('lists a name with no value only to people who can see its record, until it has one', async () => {
+    expect((await saveInSettings(adminId, { OTHER_KEY: 'other-value' })).status).toBe(200)
+    await reserveAsWriter(RESERVED)
+    expect((await environmentShownTo(teammateId)).unsetWorkspace).toEqual([RESERVED])
+
+    const { id } = await credentialRecord(RESERVED)
+    await db
+      .delete(credentialMember)
+      .where(
+        and(
+          eq(credentialMember.credentialId, id),
+          inArray(credentialMember.userId, [adminId, teammateId])
+        )
+      )
+
+    expect((await environmentShownTo(writerId)).unsetWorkspace).toEqual([RESERVED])
+    expect((await environmentShownTo(adminId)).unsetWorkspace).toEqual([RESERVED])
+    expect((await environmentShownTo(teammateId)).unsetWorkspace).toEqual([])
+    const allUnset = () =>
+      getUnsetWorkspaceEnvKeys(workspaceId, adminId, { isWorkspaceAdmin: true })
+    expect(await allUnset()).toEqual([RESERVED])
+
+    expect((await saveInSettings(writerId, { [RESERVED]: VALUE })).status).toBe(200)
+
+    expect(await allUnset()).toEqual([])
+
+    for (const userId of [writerId, adminId]) {
+      expect(await environmentShownTo(userId)).toMatchObject({
+        workspace: { [RESERVED]: VALUE },
+        unsetWorkspace: [],
+      })
+    }
   })
 
   it('hides the value from everyone the reserver made admin when an admin sets it through the secrets API', async () => {
