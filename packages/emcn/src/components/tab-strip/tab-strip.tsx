@@ -539,6 +539,9 @@ export function TabStrip({
   const activeRegularId = regularTabs.find((tab) => tab.active)?.id ?? null
   const regularTabOrder = regularTabs.map((tab) => tab.id).join('\u0000')
   const activeIndex = tabs.findIndex((tab) => tab.active)
+  // Floating tabs sit a control gap apart, as the panel's header does; a hairline divider needs
+  // twice that to stand centred between two of them.
+  const tabGap = variant === 'floating' && !dividers ? 'gap-1' : 'gap-2'
 
   const updateOverflow = useCallback(() => {
     const node = scrollNodeRef.current
@@ -885,8 +888,7 @@ export function TabStrip({
       // `var()` calls, so a caller resizes the strip by setting a property
       // rather than by passing a utility class that has to out-merge this one.
       className={cn(
-        'flex h-[var(--tab-strip-height,34px)] shrink-0 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
-        variant === 'floating' ? 'gap-0.5' : 'gap-1',
+        'flex h-[var(--tab-strip-height,34px)] shrink-0 gap-1 bg-transparent pr-[var(--tab-strip-inline-end,8px)] pl-[var(--tab-strip-inline-start,8px)] select-none',
         size === 'large' && '[--tab-strip-band:42px] [&_[data-tab-strip-button]]:text-md',
         size === 'large' && '[--tab-strip-height:42px]',
         dividers && 'border-b border-[var(--border)]',
@@ -924,9 +926,9 @@ export function TabStrip({
           className='sr-only'
         />
       )}
-      <div className='flex min-w-0 shrink items-center gap-2'>
+      <div className={cn('flex min-w-0 shrink items-center', tabGap)}>
         {pinnedTabs.length > 0 && (
-          <div className='flex shrink-0 items-center gap-2'>
+          <div className={cn('flex shrink-0 items-center', tabGap)}>
             <AnimatePresence initial={false} mode='popLayout'>
               {pinnedTabs.map(renderTab)}
             </AnimatePresence>
@@ -937,7 +939,8 @@ export function TabStrip({
             ref={scrollNodeRef}
             {...scrollFadeAttributes({ left: canScrollLeft, right: canScrollRight })}
             className={cn(
-              'flex min-w-0 shrink [scrollbar-width:none] items-center gap-2 overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
+              'flex min-w-0 shrink [scrollbar-width:none] items-center overflow-x-auto select-none [&::-webkit-scrollbar]:hidden',
+              tabGap,
               scrollFadeXClass
             )}
           >
