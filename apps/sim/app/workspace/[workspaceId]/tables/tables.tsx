@@ -1203,7 +1203,7 @@ function TablesContent() {
       })
       const tableId = result?.data?.table?.id
       if (tableId) {
-        router.push(`/workspace/${workspaceId}/tables/${tableId}`)
+        router.push(`/workspace/${workspaceId}/tables/${tableId}?new=true`)
       }
     } catch (err) {
       logger.error('Failed to create table:', err)

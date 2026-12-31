@@ -51,6 +51,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
+import { useFixRunInChat } from '@/app/workspace/[workspaceId]/logs/hooks/use-fix-run-in-chat'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
 import {
   LOG_COLUMNS,
@@ -515,6 +516,12 @@ export default function Logs() {
     retryLog(contextMenuLog)
   }, [contextMenuLog, retryLog])
 
+  const { canFixInChat, fixInChat } = useFixRunInChat(workspaceId)
+
+  const handleFixInChat = useCallback(() => {
+    if (contextMenuLog) fixInChat(contextMenuLog)
+  }, [contextMenuLog, fixInChat])
+
   const handleRetrySidebarExecution = useCallback(() => {
     retryLog(selectedLog)
   }, [selectedLog, retryLog])
@@ -796,6 +803,8 @@ export default function Logs() {
         onOpenWorkflow={handleOpenWorkflow}
         onCancelExecution={handleCancelExecution}
         onRetryExecution={handleRetryExecution}
+        onFixInChat={handleFixInChat}
+        canFixInChat={contextMenuLog !== null && canFixInChat(contextMenuLog)}
         canEdit={userPermissions.hasEditRole}
         isCancelPending={cancelExecution.isPending}
         cancelPendingExecutionId={cancelExecution.variables?.executionId}

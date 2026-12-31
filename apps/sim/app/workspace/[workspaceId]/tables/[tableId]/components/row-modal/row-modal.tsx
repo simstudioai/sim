@@ -19,6 +19,7 @@ import { resolveCurrencyCode } from '@sim/table-cells/currency'
 import { formatCount } from '@sim/utils/formatting'
 import { useParams } from 'next/navigation'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import type { ColumnDefinition, TableInfo, TableRow } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 import { columnTypeOf } from '@/lib/table/column-types'
@@ -225,7 +226,7 @@ export function RowModal({
         open={isOpen}
         onOpenChange={handleClose}
         title={`Delete ${isSingleRow ? 'row' : `${formatCount(deleteCount)} rows`}`}
-        text='This cannot be undone'
+        text={`Undo with ${formatShortcut('Z')}`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,

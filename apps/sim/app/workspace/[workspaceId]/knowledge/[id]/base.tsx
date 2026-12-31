@@ -11,7 +11,6 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalHeader,
-  cn,
   FloatingTooltip,
   isTextClipped,
   Spinner,
@@ -76,6 +75,7 @@ import {
 import {
   type StatusIcon,
   StatusText,
+  type StatusTone,
 } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
@@ -102,6 +102,7 @@ import {
   DocumentContextMenu,
   KnowledgeSelectionActions,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components'
+import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
 import {
   DOCUMENT_COLUMNS,
   DOCUMENTS_SEARCH_PLACEHOLDER,
@@ -207,6 +208,13 @@ const DOCUMENT_STATUSES: Partial<Record<string, { label: string; icon: StatusIco
 }
 
 const UNKNOWN_DOCUMENT_STATUS = { label: 'Unknown', icon: HelpCircle }
+
+/** A source chip's state in words, for the states that need the reader's attention. */
+const SOURCE_CHIP_STATE: Partial<Record<string, { label: string; tone: StatusTone }>> = {
+  error: { label: 'Sync failed', tone: 'failed' },
+  paused: { label: 'Paused', tone: 'settled' },
+  disabled: { label: 'Disabled', tone: 'settled' },
+}
 
 interface TagValue {
   slot: AllTagSlot
@@ -1079,36 +1087,38 @@ export function KnowledgeBase({
         {connectors.map((connector) => {
           const def = CONNECTOR_META_REGISTRY[connector.connectorType]
           const ConnectorIcon = def?.icon
-          const syncInFlight = isConnectorSyncingOrPending(connector)
-          return (
+          const { syncInFlight, effectiveStatus, lastSyncError } = getConnectorSyncState(connector)
+          const state = syncInFlight ? undefined : SOURCE_CHIP_STATE[effectiveStatus]
+          const chip = (
             <Chip
               key={connector.id}
               onClick={() => setShowConnectorsModal(true)}
-              className='max-w-45'
+              className='max-w-60'
               leftAdornment={
-                <span className='relative flex size-3.5 shrink-0 items-center justify-center'>
+                <span className='flex size-3.5 shrink-0 items-center justify-center'>
                   {syncInFlight ? (
                     <Spinner />
                   ) : (
                     ConnectorIcon && <BrandIcon icon={ConnectorIcon} className='size-3.5' />
                   )}
-                  {connector.status !== 'active' && !syncInFlight && (
-                    <span
-                      className={cn(
-                        'absolute -top-0.5 -right-0.5 size-1.5 rounded-full border border-[var(--surface-2)]',
-                        connector.status === 'error'
-                          ? 'bg-[var(--text-error)]'
-                          : connector.status === 'disabled'
-                            ? 'bg-[var(--caution)]'
-                            : 'bg-[var(--text-muted)]'
-                      )}
-                    />
-                  )}
                 </span>
               }
             >
               {def?.name || connector.connectorType}
+              {state && (
+                <>
+                  {' · '}
+                  <StatusText tone={state.tone}>{state.label}</StatusText>
+                </>
+              )}
             </Chip>
+          )
+          if (!state || !lastSyncError) return chip
+          return (
+            <Tooltip.Root key={connector.id}>
+              <Tooltip.Trigger asChild>{chip}</Tooltip.Trigger>
+              <Tooltip.Content>{lastSyncError}</Tooltip.Content>
+            </Tooltip.Root>
           )
         })}
         {restorableConnectors.length > 0 && (

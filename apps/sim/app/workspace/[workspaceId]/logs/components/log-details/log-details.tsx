@@ -1,16 +1,9 @@
 'use client'
 
-import {
-  memo,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react'
+import { memo, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Button,
+  Chip,
   ChipSwitch,
   cn,
   CopyButton,
@@ -23,7 +16,7 @@ import { ChevronDown, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
@@ -35,16 +28,17 @@ import {
   dollarsToCredits,
   formatCreditsLabel,
 } from '@/lib/billing/credits/conversion'
-import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { formatDayTime } from '@/lib/core/utils/date-display'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
-import { sendMothershipMessage } from '@/lib/mothership/events'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
 import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
-import { TraceView } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view'
+import {
+  findLeafErrorSpan,
+  TraceView,
+} from '@/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view'
+import { useFixRunInChat } from '@/app/workspace/[workspaceId]/logs/hooks/use-fix-run-in-chat'
 import {
   logDetailsTabParam,
   logDetailsTabUrlKeys,
@@ -61,7 +55,6 @@ import {
 import { useLogTraceSpans } from '@/hooks/queries/logs'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { formatCost } from '@/providers/utils'
-import type { ChatContext } from '@/stores/panel'
 
 /**
  * Renders an already-apportioned integer credit value. `dollars` is only used
@@ -78,6 +71,25 @@ function finishedRunOf(log: WorkflowLogRow) {
   if (!log.workflowId || !log.executionId || !log.status) return undefined
   if (!isTerminalWorkflowExecutionStatus(log.status)) return undefined
   return { workflowId: log.workflowId, executionId: log.executionId }
+}
+
+/**
+ * Why a failed run failed, in words: the run's own error, else the failing span's once the trace
+ * has loaded.
+ */
+function runFailureMessage(
+  finalOutput: unknown,
+  traceSpans: TraceSpan[] | undefined
+): string | null {
+  if (isRecordLike(finalOutput) && typeof finalOutput.error === 'string') {
+    const error = finalOutput.error.trim()
+    if (error) return error
+  }
+  const span = traceSpans ? findLeafErrorSpan(traceSpans) : null
+  if (!span) return null
+  if (span.errorMessage?.trim()) return span.errorMessage.trim()
+  const spanError = isRecordLike(span.output) ? span.output.error : undefined
+  return typeof spanError === 'string' && spanError.trim() ? spanError.trim() : null
 }
 
 const WorkflowOutputSection = memo(
@@ -102,29 +114,28 @@ const LOG_DETAILS_TABS: { value: LogDetailsTab; label: string }[] = [
 interface LogDetailsContentProps {
   log: WorkflowLogRow
   onActiveTabChange?: (tab: LogDetailsTab) => void
-  /**
-   * The side panel's own controls (retry, previous, next, close). Given, the content renders the
-   * panel header with the run's actions before them; without it (embedded in Chat) the run's
-   * actions sit beside the tabs.
-   */
+  /** The side panel's own controls (previous, next, close). Given, the content renders the panel header. */
   panelControls?: ReactNode
+  /** Run again; left out for someone who can't edit, which hides the action. */
+  onRetryExecution?: () => void
+  isRetryPending?: boolean
 }
 
 export function LogDetailsContent({
   log,
   onActiveTabChange,
   panelControls,
+  onRetryExecution,
+  isRetryPending = false,
 }: LogDetailsContentProps) {
   const [activeTab, setActiveTab] = useQueryState(logDetailsTabParam.key, {
     ...logDetailsTabParam.parser,
     ...logDetailsTabUrlKeys,
   })
-  const { chatEnabled } = useDeploymentShape()
-
   const scrollAreaRef = useRef<HTMLDivElement>(null)
 
-  const router = useRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
+  const { canFixInChat, fixInChat } = useFixRunInChat(workspaceId)
 
   const { isCapabilityAllowed } = usePermissionConfig()
   const canViewTrace = isCapabilityAllowed('logs.trace_spans')
@@ -232,77 +243,31 @@ export function LogDetailsContent({
 
   const logStatus = getDisplayStatus(log.status)
 
-  /**
-   * Troubleshooting hands the failed run off to Chat, tagging it by
-   * `executionId`. A real Chat run can't be debugged from inside itself, so
-   * mothership-triggered logs are excluded — `isLikelyExecution` already encodes
-   * "has an executionId and isn't a mothership run".
-   */
-  const canTroubleshoot = chatEnabled && log.status === 'failed' && isLikelyExecution
-
-  /**
-   * Hands the failed run to Chat. When a chat is already mounted (e.g. the run
-   * is being viewed inside Chat's resource panel) it consumes the tagged
-   * message directly; otherwise a one-shot handoff is persisted and we navigate
-   * to a fresh chat that picks it up on mount. Navigation is gated on a
-   * successful store, so a failed write never strands the user on an empty chat.
-   */
-  const handleTroubleshoot = useCallback(() => {
-    if (!log.executionId) return
-    const workflowName = log.workflow?.name?.trim() || null
-    const context: ChatContext = {
-      kind: 'logs',
-      executionId: log.executionId,
-      label: workflowName ?? 'this run',
-    }
-    const message = workflowName
-      ? `The "${workflowName}" workflow run failed. Investigate the error in this run and help me fix it.`
-      : 'This workflow run failed. Investigate the error in this run and help me fix it.'
-    if (sendMothershipMessage({ content: message, contexts: [context] })) return
-    if (MothershipHandoffStorage.store({ message, contexts: [context] }, workspaceId)) {
-      router.push(`/workspace/${workspaceId}/home`)
-    }
-  }, [log.executionId, log.workflow?.name, workspaceId, router])
-
-  const runActions = (
-    <>
-      {canTroubleshoot && (
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          onClick={handleTroubleshoot}
-          aria-label='Fix in chat'
-        >
-          <Wrench className='size-3.5' />
-        </Button>
-      )}
-    </>
-  )
+  const canTroubleshoot = canFixInChat(log)
+  const canRunAgain = !!onRetryExecution && isRetryableLog(log)
+  const failureMessage =
+    log.status === 'failed' && canViewTrace
+      ? runFailureMessage(log.executionData?.finalOutput, traceSpans)
+      : null
+  const showFailure =
+    log.status === 'failed' && (!!failureMessage || canTroubleshoot || canRunAgain)
 
   return (
     <>
       {panelControls !== undefined && (
         <div className='flex items-center justify-between'>
           <h2 className='text-sm text-[var(--text-primary)]'>Log details</h2>
-          <div className='flex items-center gap-0.5'>
-            {runActions}
-            {panelControls}
-          </div>
+          <div className='flex items-center gap-0.5'>{panelControls}</div>
         </div>
       )}
       <div className='mt-4 flex min-h-0 flex-1 flex-col'>
-        <div className='flex shrink-0 items-center justify-between gap-2'>
-          <ChipSwitch
-            className='shrink-0'
-            options={showTraceTab ? LOG_DETAILS_TABS : LOG_DETAILS_TABS.slice(0, 1)}
-            value={resolvedTab}
-            onChange={setActiveTab}
-            aria-label='Log details view'
-          />
-          {panelControls === undefined && (
-            <div className='flex items-center gap-0.5'>{runActions}</div>
-          )}
-        </div>
+        <ChipSwitch
+          className='shrink-0 self-start'
+          options={showTraceTab ? LOG_DETAILS_TABS : LOG_DETAILS_TABS.slice(0, 1)}
+          value={resolvedTab}
+          onChange={setActiveTab}
+          aria-label='Log details view'
+        />
 
         {/* Overview Tab */}
         {resolvedTab === 'overview' && (
@@ -347,6 +312,36 @@ export function LogDetailsContent({
                   )}
                 </div>
               </div>
+
+              {showFailure && (
+                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
+                  <span className='text-caption text-[var(--text-error)]'>Error</span>
+                  {failureMessage && (
+                    <p className='max-h-30 overflow-y-auto text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+                      {failureMessage}
+                    </p>
+                  )}
+                  {(canTroubleshoot || canRunAgain) && (
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      {canTroubleshoot && (
+                        <Chip size='sm' leftIcon={Wrench} onClick={() => fixInChat(log)}>
+                          Fix in chat
+                        </Chip>
+                      )}
+                      {canRunAgain && (
+                        <Chip
+                          size='sm'
+                          leftIcon={Redo}
+                          onClick={onRetryExecution}
+                          disabled={isRetryPending}
+                        >
+                          {isRetryPending ? 'Starting…' : 'Run again'}
+                        </Chip>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Details Section */}
               <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
@@ -546,20 +541,10 @@ export const LogDetails = memo(function LogDetails({
         <div className='flex h-full flex-col px-3.5 pt-3'>
           <LogDetailsContent
             log={log}
+            onRetryExecution={onRetryExecution}
+            isRetryPending={isRetryPending}
             panelControls={
               <>
-                {onRetryExecution && isRetryableLog(log) && (
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    onClick={onRetryExecution}
-                    disabled={isRetryPending}
-                    disabledReason='Starting run'
-                    aria-label='Run again'
-                  >
-                    <Redo className='size-3.5' />
-                  </Button>
-                )}
                 <Button
                   variant='ghost'
                   size='icon-sm'

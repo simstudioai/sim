@@ -1,1 +1,1 @@
-export { TraceView } from './trace-view'
+export { findLeafErrorSpan, TraceView } from './trace-view'

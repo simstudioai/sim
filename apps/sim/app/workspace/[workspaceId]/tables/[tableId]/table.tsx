@@ -14,6 +14,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { RunLimit, RunMode, TableViewWire } from '@/lib/api/contracts/tables'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { captureEvent } from '@/lib/posthog/client'
 import type {
   ColumnDefinition,
@@ -119,6 +120,8 @@ import {
 import {
   ALL_VIEW_PARAM,
   DEFAULT_TABLE_DETAIL_SORT_DIRECTION,
+  newTableParsers,
+  newTableUrlKeys,
   tableDetailParsers,
   tableDetailUrlKeys,
 } from './search-params'
@@ -278,6 +281,7 @@ export function Table({
 
   const [{ sort: sortColumn, dir: sortDirection, view: activeViewId }, setTableParams] =
     useQueryStates(tableDetailParsers, tableDetailUrlKeys)
+  const [{ new: isNewTable }, setNewTableParams] = useQueryStates(newTableParsers, newTableUrlKeys)
 
   // Read-only mirrors for the resolve effect and replaceFilter's echo check:
   // both must read the current values without re-running when they change.
@@ -1174,6 +1178,13 @@ export function Table({
     if (data) tableHeaderRename.startRename(tableId, data.name)
   }, [tableHeaderRename.startRename, tableId])
 
+  const tableLoaded = tableData !== undefined
+  useEffect(() => {
+    if (embedded || !isNewTable || !tableLoaded) return
+    handleStartTableRename()
+    void setNewTableParams({ new: null })
+  }, [embedded, isNewTable, tableLoaded, handleStartTableRename, setNewTableParams])
+
   const handleAddColumnOfType = (type: ColumnDefinition['type']) => {
     onOpenColumnConfig({ mode: 'create', proposedName: generateColumnName(columns), type })
   }
@@ -1901,7 +1912,7 @@ export function Table({
         }
         text={
           deletingColumns && deletingColumns.length > 1
-            ? 'All data in these columns is removed. This can be undone'
+            ? `All data in these columns is removed. Undo with ${formatShortcut('Z')}`
             : [
                 'All data in ',
                 {
@@ -1912,7 +1923,7 @@ export function Table({
                     'this column',
                   bold: true,
                 },
-                ' is removed. This can be undone',
+                ` is removed. Undo with ${formatShortcut('Z')}`,
               ]
         }
         confirm={{
