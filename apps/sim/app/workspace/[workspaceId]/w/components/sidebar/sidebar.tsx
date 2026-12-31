@@ -1405,6 +1405,7 @@ export const Sidebar = memo(function Sidebar({
                           isCollapsed ? undefined : (
                             <Button
                               aria-label='New chat'
+                              data-closes-navigation
                               variant='quiet'
                               size='icon-sm'
                               onClick={startNewChat}
