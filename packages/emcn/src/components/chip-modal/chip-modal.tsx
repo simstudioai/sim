@@ -39,7 +39,6 @@
 'use client'
 
 import * as React from 'react'
-import { readErrorBodyMessage } from '@sim/utils/errors'
 import { Eye, EyeOff, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
@@ -1753,6 +1752,13 @@ function getConfirmErrorMessage(error: unknown, fallback: string): string {
   if (!('status' in error) || typeof error.status !== 'number') return error.message || fallback
   if (error.status < 400 || error.status >= 500 || !('body' in error)) return fallback
   return readErrorBodyMessage(error.body) ?? fallback
+}
+
+function readErrorBodyMessage(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null) return undefined
+  const message =
+    ('message' in body ? body.message : undefined) ?? ('error' in body ? body.error : undefined)
+  return typeof message === 'string' && message.length > 0 ? message : undefined
 }
 
 /**
