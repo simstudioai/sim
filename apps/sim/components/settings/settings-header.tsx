@@ -355,11 +355,16 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
               className={cn(
                 'flex flex-wrap justify-between gap-x-4 gap-y-2',
                 // Centred on the title, so a phone's taller touch chip stays level with it.
-                dataLine ? 'items-start' : 'items-center'
+                dataLine ? 'items-start' : 'items-center',
+                // A phone's top bar already names a top-level page, so its heading stays for
+                // screen readers only, and a row holding nothing else takes no room.
+                !back && !actions?.length && 'max-md:sr-only'
               )}
             >
               <div className='flex min-w-0 flex-1 basis-40 flex-col gap-2'>
-                {title && <h1 className={pageHeadingClassName}>{title}</h1>}
+                {title && (
+                  <h1 className={cn(pageHeadingClassName, !back && 'max-md:sr-only')}>{title}</h1>
+                )}
                 {dataLine && (
                   <p className='text-control leading-5 text-[var(--text-muted)]'>{dataLine}</p>
                 )}
