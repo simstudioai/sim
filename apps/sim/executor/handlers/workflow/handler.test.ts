@@ -11,6 +11,7 @@ import {
   customBlockOperationsMockFns,
 } from '@sim/testing/mocks/custom-block-operations.mock'
 import { encryptionMock } from '@sim/testing/mocks/encryption.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
   LoggingSessionMock,
   loggingSessionMock,
@@ -18,7 +19,13 @@ import {
 } from '@sim/testing/mocks/logging-session.mock'
 import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
 import { usersQueriesMock, usersQueriesMockFns } from '@sim/testing/mocks/users-queries.mock'
+import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { InvalidInternalDelegationBindingError } from '@/lib/auth/internal-delegation'
+import {
+  DelegatedWorkspaceAuthorizationError,
+  NoWorkspaceAccessError,
+} from '@/lib/core/application'
 import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
 import { createTimeoutAbortController, getExecutionDeadlineAt } from '@/lib/core/execution-limits'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -191,6 +198,32 @@ vi.mock('@/lib/logs/execution/snapshot/service', () => ({
 }))
 
 vi.mock('@/lib/auth/internal', () => authInternalMock)
+
+const LEAKED_SQL = 'select "state" from "workflow_deployment_version" where "secret_column" = $1'
+const LEAKED_PARAM = 'bound-parameter-value'
+
+const databaseFailure = () =>
+  new DrizzleQueryError(
+    LEAKED_SQL,
+    [LEAKED_PARAM],
+    Object.assign(new Error('connection to db-internal-host lost'), { code: '08006' })
+  )
+
+/** Every message, stack and own field a surface could read off `error` or anything in its cause chain. */
+function readableText(error: unknown): string {
+  const links: string[] = []
+  for (let link = error; link instanceof Error; link = link.cause) {
+    links.push(link.message, link.stack ?? '', JSON.stringify(link))
+  }
+  return links.join('\n')
+}
+
+function expectNoQueryDetails(error: unknown) {
+  const text = readableText(error)
+  expect(text).not.toContain('secret_column')
+  expect(text).not.toContain(LEAKED_PARAM)
+  expect(text).not.toContain('db-internal-host')
+}
 
 describe('WorkflowBlockHandler', () => {
   let handler: WorkflowBlockHandler
@@ -382,6 +415,74 @@ describe('WorkflowBlockHandler', () => {
       })
       expect(mockExecutorExecute).not.toHaveBeenCalled()
     })
+
+    const runDeployed = () =>
+      handler
+        .execute({ ...mockContext, isDeployedContext: true }, mockBlock, {
+          workflowId: 'child-workflow-id',
+        })
+        .catch((error: unknown) => error)
+
+    it('says a deleted child was not found, not that it needs deploying', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockRejectedValue(
+        new OrchestrationError('not_found', 'Workflow not found')
+      )
+
+      expect(await runDeployed()).toMatchObject({
+        message: '"child-workflow-id" failed: Child workflow child-workflow-id not found',
+      })
+    })
+
+    it('says a child that failed to load can be retried, without the database error', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockRejectedValue(databaseFailure())
+
+      const failure = await runDeployed()
+
+      expect(failure).toMatchObject({
+        message:
+          '"child-workflow-id" failed: Child workflow child-workflow-id couldn\'t be loaded. Try running it again.',
+      })
+      expectNoQueryDetails(failure)
+      const logged = JSON.stringify(getMockLogger('WorkflowBlockHandler').error.mock.calls)
+      expect(logged).toContain('08006')
+      expect(logged).not.toContain(LEAKED_PARAM)
+    })
+
+    it('does not call a workflow that calls itself missing when its run is what is gone', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockRejectedValue(
+        new InvalidInternalDelegationBindingError()
+      )
+
+      const failure = await handler
+        .execute(
+          {
+            ...mockContext,
+            isDeployedContext: true,
+            executorDelegationOrigin: {
+              subjectUserId: 'user-1',
+              workflowId: 'child-workflow-id',
+              executionId: 'execution-1',
+            },
+          },
+          mockBlock,
+          { workflowId: 'child-workflow-id' }
+        )
+        .catch((error: unknown) => error)
+
+      expect(failure).toMatchObject({ message: expect.stringContaining("couldn't be loaded") })
+    })
+
+    it.each([
+      ['the run may not read', new DelegatedWorkspaceAuthorizationError()],
+      ['the person who started the run may not read', new NoWorkspaceAccessError()],
+    ])('refuses a child %s without suggesting a retry', async (_, refusal) => {
+      mockReadWorkflowDefinitionAsExecutor.mockRejectedValue(refusal)
+
+      expect(await runDeployed()).toMatchObject({
+        message:
+          '"child-workflow-id" failed: Child workflow child-workflow-id is not in this workspace, or this run may no longer read it: a workflow block runs only workflows of its own workspace.',
+      })
+    })
   })
 
   describe('a child that pauses', () => {
@@ -437,6 +538,7 @@ describe('WorkflowBlockHandler', () => {
       const output = await handler.execute(deployedCtx(), mockBlock, inputs)
 
       expect(output).toMatchObject({ childDeploymentVersionId: 'dv-7' })
+      expect(mockReadWorkflowDefinitionAsExecutor).toHaveBeenCalledTimes(1)
     })
 
     it('records the version on a deployed child that reports a failure', async () => {
@@ -1494,6 +1596,55 @@ describe('WorkflowBlockHandler', () => {
       expect(error.message).not.toContain('internal detail')
       expect(error.consumerFacing.errorType).toBe('execution_failed')
       expect(error.childWorkflowName).toBe('Published Block')
+    })
+
+    it.each([
+      {
+        name: 'an undeployed source',
+        read: () =>
+          mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+            workflow: { id: 'source-workflow-id', name: 'Source Workflow', variables: {} },
+            workspaceId: 'workspace-source',
+            state: null,
+          }),
+        errorType: 'not_deployed',
+        message: 'This block’s workflow is not deployed. Redeploy it to use this block.',
+        failureKind: 'user',
+      },
+      {
+        name: 'a deleted source',
+        read: () =>
+          mockReadWorkflowDefinitionAsExecutor.mockRejectedValue(
+            new InvalidInternalDelegationBindingError()
+          ),
+        errorType: 'unavailable',
+        message: 'This custom block is no longer available',
+        failureKind: 'user',
+      },
+      {
+        name: 'a source that failed to load',
+        read: () => mockReadWorkflowDefinitionAsExecutor.mockRejectedValue(databaseFailure()),
+        errorType: 'execution_failed',
+        message: 'Custom block execution failed',
+        failureKind: 'internal',
+      },
+    ])('tells the consumer about $name without naming it', async (expected) => {
+      expected.read()
+
+      const error = await handler
+        .execute(customBlockContext(), customBlock(), {})
+        .catch((e: unknown) => e)
+
+      expect(error).toMatchObject({
+        message: expected.message,
+        childWorkflowName: 'Published Block',
+        consumerFacing: { errorType: expected.errorType, message: expected.message },
+      })
+      expect(classifyFailure(error)).toBe(expected.failureKind)
+      expectNoQueryDetails(error)
+      expect(readableText(error)).not.toContain('source-workflow-id')
+      expect(readableText(error)).not.toContain('Source Workflow')
+      expect(mockExecutorExecute).not.toHaveBeenCalled()
     })
 
     it('fails loudly on a legacy row with no curated outputs', async () => {

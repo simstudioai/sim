@@ -1,10 +1,10 @@
 import { createLogger } from '@sim/logger'
-import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
+import { describeError, findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import type { Variable, WorkflowState } from '@sim/workflow-types/workflow'
+import { InvalidInternalDelegationBindingError } from '@/lib/auth/internal-delegation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
-import { DelegatedWorkspaceAuthorizationError } from '@/lib/core/application'
 import {
   inheritFailureMarks,
   markFailureKind,
@@ -89,6 +89,9 @@ const logger = createLogger('WorkflowBlockHandler')
  * tell who used their block apart from their own nested runs.
  */
 const CUSTOM_BLOCK_TRIGGER = 'custom_block'
+
+/** What a consumer reads when the block, or the workflow behind it, is gone. */
+const CUSTOM_BLOCK_UNAVAILABLE_MESSAGE = 'This custom block is no longer available'
 
 /** Read a dot-path (e.g. `content.text`) out of a block output object. */
 function getValueAtPath(source: unknown, path: string): unknown {
@@ -199,7 +202,7 @@ type WorkflowTraceSpan = TraceSpan & {
  * copied across workspaces). Any other error is returned as it is.
  */
 function childReadError(error: unknown, workflowId: string): unknown {
-  if (!(error instanceof DelegatedWorkspaceAuthorizationError)) return error
+  if (asOrchestrationError(error)?.code !== 'forbidden') return error
   return new Error(
     `Child workflow ${workflowId} is not in this workspace, or this run may no longer read it: a workflow block runs only workflows of its own workspace.`,
     { cause: error }
@@ -289,7 +292,7 @@ export class WorkflowBlockHandler implements BlockHandler {
         throw this.buildBoundaryFailure(
           new BoundarySafeError({
             errorType: 'unavailable',
-            message: 'This custom block is no longer available',
+            message: CUSTOM_BLOCK_UNAVAILABLE_MESSAGE,
           }),
           block,
           instanceId,
@@ -385,39 +388,43 @@ export class WorkflowBlockHandler implements BlockHandler {
         workflowReadDelegationOrigin = ctx.executorDelegationOrigin
       }
       if (!isCustomBlock) childExecutorDelegationOrigin = workflowReadDelegationOrigin
-      // A custom block runs the source's latest deployment; if the source has been
-      // undeployed there's nothing to run. `BoundarySafeError` marks the message as
-      // safe to cross the invocation boundary verbatim (it names no source
-      // internals), so the catch forwards it instead of the generic failure.
-      if (isCustomBlock) {
-        const { deployed } = await this.readChildDeployment(
-          workflowId,
-          workflowReadDelegationOrigin
-        )
-        if (!deployed) {
-          throw new BoundarySafeError({
-            errorType: 'not_deployed',
-            message: 'This block’s workflow is not deployed. Redeploy it to use this block.',
-          })
-        }
-      }
 
-      if (useDeployed && !isCustomBlock) {
-        const deployment = await this.readChildDeployment(workflowId, workflowReadDelegationOrigin)
-        if (!deployment.deployed) {
-          if (deployment.name) childWorkflowName = deployment.name
-          const child = deployment.name ? `"${deployment.name}" (${workflowId})` : workflowId
+      let childWorkflow
+      if (useDeployed) {
+        const definition = await this.readDeployedChild(
+          workflowId,
+          workflowReadDelegationOrigin,
+          ctx.executionId
+        )
+        if (definition?.state === null) {
+          // `BoundarySafeError` marks the message as safe to cross the invocation boundary
+          // verbatim (it names no source internals), so the catch forwards it instead of
+          // the generic failure.
+          if (isCustomBlock) {
+            throw new BoundarySafeError({
+              errorType: 'not_deployed',
+              message: 'This block’s workflow is not deployed. Redeploy it to use this block.',
+            })
+          }
+          const { name } = definition.workflow
+          if (name) childWorkflowName = name
+          const child = name ? `"${name}" (${workflowId})` : workflowId
           throw new Error(
             `Child workflow ${child} is not deployed. A deployed run calls the deployed version of each child workflow: deploy ${child}, then run again.`
           )
         }
+        childWorkflow = definition && this.buildDeployedChild(workflowId, definition)
+      } else {
+        childWorkflow = await this.loadChildWorkflow(workflowId, workflowReadDelegationOrigin)
       }
 
-      const childWorkflow = useDeployed
-        ? await this.loadChildWorkflowDeployed(workflowId, workflowReadDelegationOrigin)
-        : await this.loadChildWorkflow(workflowId, workflowReadDelegationOrigin)
-
       if (!childWorkflow) {
+        if (isCustomBlock) {
+          throw new BoundarySafeError({
+            errorType: 'unavailable',
+            message: CUSTOM_BLOCK_UNAVAILABLE_MESSAGE,
+          })
+        }
         throw new Error(`Child workflow ${workflowId} not found`)
       }
 
@@ -1424,47 +1431,48 @@ export class WorkflowBlockHandler implements BlockHandler {
   }
 
   /**
-   * Whether the child has an active deployment, and its name when the read found the workflow, so
-   * a refusal can say which child to deploy.
+   * The child's deployed definition: `null` when the workflow is gone, and a `null` state when it
+   * has no active deployment. A custom block reads as its own source workflow, so a deleted source
+   * fails the delegation binding before the read can report it missing; with an `executionId`, that
+   * failure is about the run instead. Any other failure is logged here and replaced by an error
+   * with neither its text nor its `cause`, since a database failure carries SQL and bound parameters.
    */
-  private async readChildDeployment(
+  private async readDeployedChild(
     workflowId: string,
-    origin: ExecutorDelegationOrigin
-  ): Promise<{ deployed: boolean; name?: string }> {
+    origin: ExecutorDelegationOrigin,
+    executionId: string | undefined
+  ) {
     try {
-      const definition = await readWorkflowDefinitionAsExecutor({
-        origin,
-        workflowId,
-        state: 'deployed',
-      })
-      return { deployed: definition.state !== null, name: definition.workflow.name || undefined }
+      return await readWorkflowDefinitionAsExecutor({ origin, workflowId, state: 'deployed' })
     } catch (error) {
-      if (error instanceof DelegatedWorkspaceAuthorizationError) {
-        throw childReadError(error, workflowId)
+      const code = asOrchestrationError(error)?.code
+      if (code === 'not_found') return null
+      if (
+        error instanceof InvalidInternalDelegationBindingError &&
+        !origin.executionId &&
+        origin.workflowId === workflowId
+      ) {
+        return null
       }
-      logger.error('Failed to check child deployment', {
-        errorName: toError(error).name,
-        hasWorkflowId: workflowId.length > 0,
+      if (code === 'forbidden') throw childReadError(error, workflowId)
+      logger.error('Failed to load deployed child workflow', {
+        executionId,
+        workflowId,
+        cause: describeError(error),
       })
-      return { deployed: false }
+      const failure = inheritFailureMarks(
+        new Error(`Child workflow ${workflowId} couldn't be loaded. Try running it again.`),
+        error
+      )
+      markFailureLogged(failure)
+      throw failure
     }
   }
 
-  private async loadChildWorkflowDeployed(workflowId: string, origin: ExecutorDelegationOrigin) {
-    let definition
-    try {
-      definition = await readWorkflowDefinitionAsExecutor({
-        origin,
-        workflowId,
-        state: 'deployed',
-      })
-    } catch (error) {
-      if (asOrchestrationError(error)?.code === 'not_found') {
-        return null
-      }
-      throw childReadError(error, workflowId)
-    }
-
+  private buildDeployedChild(
+    workflowId: string,
+    definition: Awaited<ReturnType<typeof readWorkflowDefinitionAsExecutor>>
+  ) {
     const deployedState = definition.state
     if (
       !deployedState ||
