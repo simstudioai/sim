@@ -11,12 +11,13 @@ import {
   RowActionsMenu,
   Trash,
 } from '@sim/emcn'
-import { CircleAlert, Download, Plus, Upload, X } from '@sim/emcn/icons'
+import { Download, Plus, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
 import { AttachedFilesList, type ChatDraftAttachment } from '@/components/chat/attached-files-list'
 import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -287,12 +288,9 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
 
   const {
     chatFiles,
-    uploadErrors,
     isDragOver,
     removeFile,
-    reportUploadError,
     clearFiles,
-    clearErrors,
     handleFileInputChange,
     handleDragEnter,
     handleDragOver,
@@ -684,8 +682,6 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
     const sentMessage = chatMessage.trim()
     const conversationId = getConversationId(activeWorkflowId)
 
-    clearErrors()
-
     try {
       const workflowInput: {
         input: string
@@ -731,7 +727,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
       handleWorkflowResponse(result)
     } catch (error) {
       if (error instanceof WorkflowAttachmentUploadError) {
-        reportUploadError(error.message)
+        toastError("Couldn't upload files", error)
       } else {
         logger.error('Error in handleSendMessage:', error)
       }
@@ -750,9 +746,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
     handleRunWorkflow,
     handleWorkflowResponse,
     focusInput,
-    reportUploadError,
     clearFiles,
-    clearErrors,
   ])
 
   /**
@@ -919,12 +913,10 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           onMouseDown={(e) => e.stopPropagation()}
         >
           {shouldShowConfigureStartInputsButton && (
-            <Chip
-              size='default'
-              variant='border-shadow'
-              iconOnly
-              leftIcon={Plus}
+            <Button
               aria-label='Add inputs to Start block'
+              variant='quiet'
+              size='icon-sm'
               className='flex-none'
               disabled={Boolean(editPausedReason)}
               disabledReason={editPausedReason}
@@ -933,7 +925,9 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
                 e.stopPropagation()
                 handleConfigureStartInputs()
               }}
-            />
+            >
+              <Plus className='size-3.5' />
+            </Button>
           )}
 
           {/* Shrinks and truncates before the header's buttons lose their gap. */}
@@ -1015,34 +1009,11 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           onDragLeave={!activeWorkflowId || isExecuting ? undefined : handleDragLeave}
           onDrop={!activeWorkflowId || isExecuting ? undefined : handleDrop}
         >
-          {/* Error messages */}
-          {uploadErrors.length > 0 && (
-            <div>
-              <div className='mb-2 rounded-lg border border-[var(--terminal-status-error-border)] bg-[var(--terminal-status-error-bg)] p-2'>
-                <div className='flex items-start gap-2'>
-                  <CircleAlert className='size-4 shrink-0 text-[var(--text-error)]' />
-                  <div className='flex-1'>
-                    <div className='mb-1 text-caption text-[var(--text-error)]'>
-                      File upload error
-                    </div>
-                    <div className='space-y-1'>
-                      {uploadErrors.map((err, idx) => (
-                        <div key={idx} className='text-caption text-[var(--text-error)]'>
-                          {err}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Combined input container */}
           <div
             className={cn(
-              'rounded-lg border bg-[var(--surface-5)] py-0 pr-1.5 pl-1 transition-colors',
-              isDragOver ? 'border-[var(--brand-blue)]' : 'border-[var(--border-control)]'
+              'rounded-composer border bg-[var(--surface-popup)] py-0 pr-1.5 pl-1 transition-colors',
+              isDragOver ? 'border-[var(--brand-blue)]' : 'border-[var(--border)]'
             )}
           >
             {attachedFiles.length > 0 && (
@@ -1071,8 +1042,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
                 <Chip
                   shape='round'
                   iconOnly
-                  leftIcon={Upload}
-                  aria-label='Upload files'
+                  leftIcon={Plus}
+                  aria-label='Add files'
                   disabled={!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES}
                   disabledReason={
                     isExecuting

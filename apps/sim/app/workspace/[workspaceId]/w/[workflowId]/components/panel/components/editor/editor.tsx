@@ -44,6 +44,7 @@ import {
   useEditorSubblockLayout,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks'
 import { ActiveSearchTargetProvider } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
+import { PanelSectionHeader } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/panel-section-header'
 import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/loop/loop-config'
 import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { getSubBlockStableKey } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/utils'
@@ -421,7 +422,7 @@ export function Editor() {
     <ActiveSearchTargetProvider value={activeSearchTargetForCurrentBlock}>
       <div className='flex h-full flex-col'>
         {/* Header */}
-        <div className='-mx-px flex shrink-0 items-center justify-between rounded-none border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+        <PanelSectionHeader>
           <div className='flex min-w-0 flex-1 items-center gap-2'>
             {currentBlock && (blockConfig || isSubflow) && (
               <BlockTile blockType={currentBlock.type} size='lg' />
@@ -440,11 +441,11 @@ export function Editor() {
                     handleCancelRename()
                   }
                 }}
-                className='min-w-0 flex-1 truncate bg-transparent pr-2 text-sm text-[var(--text-primary)] outline-hidden'
+                className='min-w-0 flex-1 truncate bg-transparent text-sm text-[var(--text-primary)] outline-hidden'
               />
             ) : (
               <h2
-                className='min-w-0 flex-1 cursor-pointer pr-2 text-sm text-[var(--text-primary)] select-none'
+                className='min-w-0 flex-1 cursor-pointer text-sm text-[var(--text-primary)] select-none'
                 onDoubleClick={handleStartRename}
                 onMouseDown={(e) => {
                   if (e.detail === 2) {
@@ -510,7 +511,7 @@ export function Editor() {
               <BookOpen className='size-3.5' />
             </Button>
           </div>
-        </div>
+        </PanelSectionHeader>
 
         {!currentBlockId || !currentBlock ? (
           <EmptyLine className='px-2.5 pt-3'>No block selected</EmptyLine>

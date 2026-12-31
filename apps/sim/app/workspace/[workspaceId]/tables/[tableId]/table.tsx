@@ -1369,7 +1369,7 @@ export function Table({
       ...(hasAdminRole
         ? [
             {
-              label: 'Table security',
+              label: 'Security',
               icon: Lock,
               onSelect: () => setShowLockSettings(true),
             },
@@ -1455,7 +1455,7 @@ export function Table({
         description: text,
         ...(hasAdminRole
           ? {
-              action: { label: 'Table security', onClick: () => setShowLockSettings(true) },
+              action: { label: 'Security', onClick: () => setShowLockSettings(true) },
               // An action would otherwise pin the toast open until dismissed.
               duration: BLOCKED_TOAST_MS,
             }
