@@ -201,7 +201,12 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   } = chat
   useChatErrorToast({ error })
   const panel = useChatResourcePanel(chat, controller, { receivesAddedContext: true })
-  const { isResourceCollapsed, addResourceFromUser, prepareResourceViewForAgentTurn } = panel
+  const {
+    isResourceCollapsed,
+    addResourceFromUser,
+    addResourceFromComposer,
+    prepareResourceViewForAgentTurn,
+  } = panel
 
   useEffect(() => {
     wasSendingRef.current = false
@@ -355,7 +360,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   function handleContextAdd(context: ChatContext) {
     const resolved = resolveResourceFromContext(context)
     if (resolved) {
-      addResourceFromUser({ ...resolved, title: resourceTitleForContext(context) })
+      addResourceFromComposer({ ...resolved, title: resourceTitleForContext(context) })
     }
   }
 

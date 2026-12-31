@@ -2,7 +2,7 @@
 
 import type { ReactNode, Ref } from 'react'
 import { Button, cn, TabStripAction } from '@sim/emcn'
-import { Expand, PanelLeft, Shrink } from '@sim/emcn/icons'
+import { ArrowLeft, Expand, PanelLeft, Shrink } from '@sim/emcn/icons'
 import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
@@ -98,14 +98,17 @@ export function ChatPanelLayout({
 
 interface ChatPanelControlsProps {
   fullscreen: boolean
-  /** Absent on a phone or where the chat area has no room for a split, so the panel stays whole. */
+  /**
+   * Absent on a phone or where the chat area has no room for a split, so the panel stays whole and
+   * covers the chat: close then reads as the way back to it.
+   */
   onToggleFullscreen?: () => void
   onClose: () => void
 }
 
 /**
  * The open panel's own commands at the end of its tab row: expand to the whole chat area (or
- * back to half) and close.
+ * back to half) and close, which reads "Back to chat" where the panel covers the chat.
  */
 export function ChatPanelControls({
   fullscreen,
@@ -126,9 +129,15 @@ export function ChatPanelControls({
           )}
         </TabStripAction>
       )}
-      <TabStripAction aria-label='Close panel' onClick={onClose}>
-        <PanelLeft className={cn(RESOURCE_TAB_ICON_CLASS, '-scale-x-100')} />
-      </TabStripAction>
+      {onToggleFullscreen ? (
+        <TabStripAction aria-label='Close panel' onClick={onClose}>
+          <PanelLeft className={cn(RESOURCE_TAB_ICON_CLASS, '-scale-x-100')} />
+        </TabStripAction>
+      ) : (
+        <TabStripAction aria-label='Back to chat' onClick={onClose}>
+          <ArrowLeft className={RESOURCE_TAB_ICON_CLASS} />
+        </TabStripAction>
+      )}
     </>
   )
 }
