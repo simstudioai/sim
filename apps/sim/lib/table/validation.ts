@@ -211,9 +211,7 @@ export function validateTableName(name: string): ValidationResult {
   }
 
   if (!NAME_PATTERN.test(name)) {
-    errors.push(
-      'Table name must start with letter or underscore, followed by alphanumeric or underscore'
-    )
+    errors.push('Use only letters, numbers and underscores, starting with a letter or underscore')
   }
 
   return { valid: errors.length === 0, errors }

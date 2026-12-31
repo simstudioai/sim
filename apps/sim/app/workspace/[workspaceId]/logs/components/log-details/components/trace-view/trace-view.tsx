@@ -174,7 +174,7 @@ function collectAllIds(spans: TraceSpan[]): string[] {
  * span has errored children, we recurse into those children first; we only
  * return the current span if none of its descendants are also errored.
  */
-function findLeafErrorSpan(spans: TraceSpan[]): TraceSpan | null {
+export function findLeafErrorSpan(spans: TraceSpan[]): TraceSpan | null {
   for (const span of spans) {
     if (span.status === 'error') {
       const children = getDisplayChildren(span)
