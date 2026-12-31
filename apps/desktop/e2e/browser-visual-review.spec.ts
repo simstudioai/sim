@@ -14,10 +14,11 @@ import { serveSignedIn } from './session-fixture'
 
 /**
  * Captures Sim's browser chrome in light and dark for visual review: the address field idle and
- * with suggestions, a load with Stop, a page issue, the find bar, the downloads menu, the tab strip
- * (loading, audible, unloaded and agent tabs), Ask about this page, the agent's wait card, and the
- * narrowest panel, whose toolbar and divider geometry are also measured. The screenshots are
- * uploaded as `desktop-visual-review-*`; nothing is compared against a baseline.
+ * with suggestions, a load with Stop, a page issue, a new tab's start page, the find bar, the
+ * downloads menu, the tab strip (loading, audible, unloaded and agent tabs), Ask about this page,
+ * the agent's wait card, and the narrowest panel, whose toolbar and divider geometry are also
+ * measured. The screenshots are uploaded as `desktop-visual-review-*`; nothing is compared against
+ * a baseline.
  */
 
 const FIXTURE = fileURLToPath(
@@ -540,6 +541,19 @@ async function captureTheme(
       await expect(shell.getByRole('menuitem', { name: 'Browser settings' })).toBeVisible()
     } finally {
       await shell.keyboard.press('Escape')
+    }
+  })
+
+  await reviewStep('new tab', async () => {
+    const before = new Set((await browser.tabs()).tabs.map((tab) => tab.tabId))
+    await browser.act({ action: 'new-tab' })
+    const opened = (await browser.tabs()).tabs.find((tab) => !before.has(tab.tabId))
+    if (!opened) throw new Error('No new tab opened')
+    try {
+      await expect(shell.getByRole('region', { name: 'New tab' })).toBeVisible()
+      await browser.capture(`${theme}-new-tab`, { page: false })
+    } finally {
+      await browser.act({ action: 'close-tab', tabId: opened.tabId })
     }
   })
 }

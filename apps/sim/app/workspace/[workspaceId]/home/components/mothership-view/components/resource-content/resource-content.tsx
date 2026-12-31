@@ -119,6 +119,8 @@ interface ResourceContentProps {
   visible?: boolean
   /** Registers the active browser's targeted renderer-overlay handshake. */
   onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
+  /** Opens a terminal tab from a blank browser tab's page; without it the page offers none. */
+  onOpenTerminal?: () => void
   /** Called once a log's read confirms it no longer exists, so the chat drops its tab. */
   onNotFound?: (resource: MothershipResource) => void
 }
@@ -180,6 +182,7 @@ export const ResourceContent = memo(function ResourceContent({
   previewContextKey,
   visible = true,
   onBrowserOverlayControllerChange,
+  onOpenTerminal,
   onNotFound,
 }: ResourceContentProps) {
   const observedTableViewRef = useRef<{ tableId: string; viewId?: string } | null>(null)
@@ -362,6 +365,7 @@ export const ResourceContent = memo(function ResourceContent({
           scopeId={desktopScopeId}
           visible={visible}
           onOverlayControllerChange={onBrowserOverlayControllerChange}
+          onOpenTerminal={onOpenTerminal}
         />
       )
 

@@ -30,7 +30,7 @@ import { getChatResourceSelectionId } from '@/lib/mothership/resources/types'
 import { requestTerminalFocus } from '@/lib/terminal/focus'
 import { terminalIdFromResourceId, terminalResourceId } from '@/lib/terminal/resource-id'
 import { terminalTabTitle, terminalTooltip } from '@/lib/terminal/tab-label'
-import { closeTerminal, openTerminal, reorderTerminal } from '@/lib/terminal/transport'
+import { closeTerminal, openTerminalTab, reorderTerminal } from '@/lib/terminal/transport'
 import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
 import { AddResourceDropdown } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
@@ -339,13 +339,9 @@ export function ResourceTabs({
         return
       }
       if (resource.type === 'terminal') {
-        void openTerminal(undefined, desktopScopeId)
-          .then((state) => {
-            if (!state.activeTerminalId) return
-            selectResource(terminalResourceId(state.activeTerminalId))
-            requestTerminalFocus(state.activeTerminalId)
-          })
-          .catch(() => toast.error("Couldn't open terminal"))
+        void openTerminalTab(desktopScopeId, selectResource).catch(() =>
+          toast.error("Couldn't open terminal")
+        )
         return
       }
       // The chat owner handles optimistic state and its single ordered persistence queue.
