@@ -199,6 +199,12 @@ describe('readUserFileContent', () => {
     await expect(
       readUserFileContent(file, { ...scope, workspaceId: 'foreign', fileKeys: [key] })
     ).rejects.toThrow()
+    await expect(
+      readUserFileContent(file, { ...scope, workspaceId: 'foreign', executionId: 'old-run' })
+    ).rejects.toThrow()
+    await expect(
+      readUserFileContent(file, { ...scope, workspaceId: undefined, executionId: 'old-run' })
+    ).rejects.toThrow()
     expect(mockDownloadServableFileFromStorage).toHaveBeenCalledTimes(1)
   })
 

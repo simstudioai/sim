@@ -2536,6 +2536,29 @@ describe('executeTool Function', () => {
     )
   })
 
+  it('lets a child run read only the files its invoking run may, whatever the model asks for', async () => {
+    mockRunWorkflowTool.mockResolvedValueOnce({ success: true, output: { ok: true } })
+
+    await executeTool(
+      'workflow_executor_child-workflow',
+      { workflowId: 'child-workflow', _context: { largeValueExecutionIds: ['model-injected'] } },
+      {
+        executionContext: createToolExecutionContext({
+          largeValueExecutionIds: ['source-run'],
+          fileKeys: ['execution/ws/wf/older-run/report.txt'],
+        }),
+      }
+    )
+
+    expect(mockRunWorkflowTool).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        largeValueExecutionIds: ['source-run'],
+        fileKeys: ['execution/ws/wf/older-run/report.txt'],
+      })
+    )
+  })
+
   it('copies the env map so a child run cannot corrupt the parent context', async () => {
     mockRunWorkflowTool.mockResolvedValueOnce({ success: true, output: { ok: true } })
     const executionContext = createToolExecutionContext({
