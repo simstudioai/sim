@@ -1,4 +1,4 @@
-import type { Principal, SessionPrincipal } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
@@ -15,7 +15,10 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createDelegatedPrincipal,
+  createSessionPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { and, eq, inArray } from 'drizzle-orm'
@@ -277,22 +280,21 @@ describe('fork and sync honor the custom tools capability', () => {
 
   it("records the owner's exemption for a copy, and nothing for its preview", async () => {
     await addGroup(true)
-    const owner: SessionPrincipal = {
-      kind: 'session',
-      userId: ownerId,
-      sessionId: generateId(),
-    }
+    const owner = createSessionPrincipal({ userId: ownerId })
     const recorded = async () => {
       const rows = await db
         .select({ workspaceId: auditLog.workspaceId, metadata: auditLog.metadata })
         .from(auditLog)
         .where(and(eq(auditLog.actorId, ownerId), eq(auditLog.action, 'access.exemption_used')))
       return rows
-        .map(({ workspaceId, metadata }) => ({ workspaceId, ...toRecord(metadata) }))
-        .filter((row) => 'restriction' in row && row.restriction === 'custom_tools.use')
+        .filter(({ metadata }) => toRecord(metadata).restriction === 'custom_tools.use')
+        .map(({ workspaceId, metadata }) => ({
+          workspaceId,
+          operation: toRecord(metadata).operation,
+        }))
     }
     const sides = (operation: string, workspaceIds: (string | null)[]) =>
-      workspaceIds.map((workspaceId) => expect.objectContaining({ workspaceId, operation }))
+      workspaceIds.map((workspaceId) => ({ workspaceId, operation }))
     const expectRecorded = (expected: unknown[]) =>
       vi.waitFor(async () => {
         const rows = await recorded()
