@@ -36,8 +36,16 @@ interface TestTarget {
 /** Tests run here against the deployed workflows; Sim runs drafts while it edits them. */
 const VERSION = 'deployed' as const
 
+interface TestDetailProps extends TestTarget {
+  /**
+   * Rendered as a chat resource tab: no page header and no Run, as the table does. The tab row
+   * opens the test's page.
+   */
+  embedded?: boolean
+}
+
 /** The test's page: the shared view under a control bar that switches its mode and runs it. */
-export function TestDetail({ workspaceId, name }: TestTarget) {
+export function TestDetail({ workspaceId, name, embedded = false }: TestDetailProps) {
   const router = useRouter()
   const query = useWorkflowTest(workspaceId, name)
   const run = useTestRunAction({ workspaceId, name, running: isRunning(query.data) })
@@ -45,19 +53,21 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
   const { hasEditRole } = useUserPermissionsContext()
   const viewOptions = previewModeOptions({ canEdit: hasEditRole, split: true })
 
-  if (isNotFoundRead(query)) return <ErrorShell title='Test not found' />
+  if (!embedded && isNotFoundRead(query)) return <ErrorShell title='Test not found' />
 
   return (
     <Resource>
-      <Resource.Header
-        breadcrumbs={[
-          {
-            label: 'Tests',
-            onClick: () => router.push(`/workspace/${workspaceId}/tests`),
-          },
-          { label: query.data?.test.title ?? (query.isPending ? PENDING_CRUMB_LABEL : name) },
-        ]}
-      />
+      {!embedded && (
+        <Resource.Header
+          breadcrumbs={[
+            {
+              label: 'Tests',
+              onClick: () => router.push(`/workspace/${workspaceId}/tests`),
+            },
+            { label: query.data?.test.title ?? (query.isPending ? PENDING_CRUMB_LABEL : name) },
+          ]}
+        />
+      )}
       <Resource.Options
         inert={!query.data}
         aside={
@@ -68,7 +78,7 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
             onChange={setPreviewMode}
           />
         }
-        actions={run ? [run] : undefined}
+        actions={run && !embedded ? [run] : undefined}
       />
       <TestView workspaceId={workspaceId} name={name} previewMode={previewMode} />
     </Resource>
@@ -114,11 +124,11 @@ interface TestViewProps extends TestTarget {
 
 /**
  * A test file shown the way an HTML file is: its source, its results as the preview, or both
- * side by side. The results are what the file declared at its last save. Shared by the test page
- * and its resource tab in Chat. Every save is checked on the server; a refused save keeps the
- * edit and says why in a notification that stays until a save lands.
+ * side by side. The results are what the file declared at its last save. Every save is checked on
+ * the server; a refused save keeps the edit and says why in a notification that stays until a save
+ * lands.
  */
-export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
+function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   const canEdit = useUserPermissionsContext().hasEditRole
   const query = useWorkflowTest(workspaceId, name)
   const refreshTest = useRefreshWorkflowTest(workspaceId, name)
