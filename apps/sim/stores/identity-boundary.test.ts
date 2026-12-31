@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { flushMacrotask } from '@sim/testing'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockErase } = vi.hoisted(() => ({ mockErase: vi.fn(async () => {}) }))

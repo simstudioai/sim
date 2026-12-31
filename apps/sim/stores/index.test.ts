@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { flushMacrotask } from '@sim/testing'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import {
   identityBoundaryMock,
