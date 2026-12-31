@@ -1,5 +1,5 @@
-import { createParser, parseAsArrayOf, parseAsString, parseAsStringLiteral } from 'nuqs/server'
-import { createSortParams } from '@/lib/url-state'
+import { parseAsArrayOf, parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import { createSortParams, parseAsNewFlag } from '@/lib/url-state'
 import { FILE_BROWSER_SIZES, FILE_BROWSER_TYPES } from '@/lib/workspace-files/browser'
 import {
   type WorkspaceFileListParams,
@@ -22,20 +22,6 @@ const FILE_SORT_FIELDS: Record<FileSortColumn, WorkspaceFileListSortBy> = {
   owner: 'owner',
   updated: 'updatedAt',
 }
-
-/**
- * Parser for the `new` flag. Preserves the prior `?new=1` wire format on
- * serialize while tolerantly accepting the legacy `1`/`true` tokens on parse, so
- * existing shared links keep opening the editor in compose mode.
- */
-const parseAsNewFlag = createParser<boolean>({
-  parse(value) {
-    return value === '1' || value === 'true'
-  },
-  serialize(value) {
-    return value ? '1' : ''
-  },
-})
 
 /**
  * Co-located, typed URL query-param definitions for the Files feature. The
