@@ -366,6 +366,56 @@ describe('copilot tool executor fallback', () => {
     )
   })
 
+  describe('a run with no caller, such as an outside inbox sender', () => {
+    const context = {
+      userId: 'owner-1',
+      workflowId: '',
+      workspaceId: 'ws-1',
+      userPermission: 'read',
+      secretActorUserId: null,
+      userIsActing: false,
+    }
+
+    it("cannot use an integration through the owner's connections, even to read", async () => {
+      isKnownTool.mockReturnValue(false)
+      isSimExecuted.mockReturnValue(false)
+
+      const result = await executeTool('gmail_read_v2', { credentialId: 'owner-cred' }, context)
+
+      expect(result.success).toBe(false)
+      expect(executeAppTool).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['search_workspace', false],
+      ['sim_cli', true],
+    ])("holds Sim's own %s to what reads the workspace", async (toolId, allowed) => {
+      isKnownTool.mockReturnValue(true)
+      isSimExecuted.mockReturnValue(true)
+      registerHandler(toolId, async () => ({ success: true }))
+
+      expect((await executeTool(toolId, {}, context)).success).toBe(allowed)
+    })
+  })
+
+  it.each([
+    ['a read-only member', { userPermission: 'read', userIsActing: true }],
+    ['a scheduled run', { secretActorUserId: 'user-1', userIsActing: false }],
+    ['a person whose turn mounts no secrets', { secretActorUserId: null, userIsActing: true }],
+  ])('keeps integration tools for %s', async (_case, authority) => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValueOnce({ success: true, output: {} })
+
+    const result = await executeTool(
+      'gmail_send_v2',
+      { credentialId: 'own-credential' },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1', ...authority }
+    )
+
+    expect(result.success).toBe(true)
+  })
+
   it('holds app tools to the turn secret authority over a model-supplied _context', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)
@@ -379,7 +429,13 @@ describe('copilot tool executor fallback', () => {
     await executeTool(
       'a2a_send_message',
       { agentUrl: 'https://agent.example', apiKey: '{{OPENAI_API_KEY}}', _context: modelContext },
-      { userId: 'owner-1', workflowId: '', workspaceId: 'ws-1', secretActorUserId: null }
+      {
+        userId: 'user-1',
+        workflowId: '',
+        workspaceId: 'ws-1',
+        secretActorUserId: null,
+        userIsActing: true,
+      }
     )
     await executeTool(
       'a2a_send_message',
@@ -687,6 +743,31 @@ describe('organization direct tool targets', () => {
       'selected'
     )
     expect(registry.isComplete()).toBe(true)
+  })
+  it('never makes the stand-in of a run with no caller its secret actor in the target', async () => {
+    getToolEntry.mockReturnValue(undefined)
+    const handler = vi.fn().mockResolvedValue({ success: true })
+    registerHandler('provider_operation', handler)
+    registerHandler('dashboards', handler)
+    const context = {
+      userId: 'stand-in',
+      workflowId: '',
+      organizationId: 'org',
+      chatId: 'chat',
+      requestMode: 'agent',
+      targetWorkspaceId: 'selected',
+      secretActorUserId: null,
+      userIsActing: false,
+    }
+
+    expect((await executeTool('provider_operation', {}, context)).success).toBe(false)
+    expect(targets.environment).not.toHaveBeenCalled()
+
+    await executeTool('dashboards', {}, context)
+    expect(handler).toHaveBeenCalledExactlyOnceWith(
+      {},
+      expect.objectContaining({ workspaceId: 'selected', secretActorUserId: null })
+    )
   })
   it('keeps a workspace run’s cap when it names its own workspace as the target', async () => {
     const handler = vi.fn().mockResolvedValue({ success: true })

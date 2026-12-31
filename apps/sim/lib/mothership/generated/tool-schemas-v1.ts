@@ -2761,6 +2761,27 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
     },
     resultSchema: undefined,
   },
+  refresh_source: {
+    parameters: {
+      type: 'object',
+      properties: {
+        ref: {
+          type: 'string',
+        },
+      },
+      required: ['ref'],
+    },
+    resultSchema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'string',
+          enum: ['refreshed', 'unchanged', 'not_available'],
+        },
+      },
+      required: ['status'],
+    },
+  },
   run: {
     parameters: {
       properties: {

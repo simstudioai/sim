@@ -2,7 +2,20 @@ import { permissionAccessRequest, user } from '@sim/db/schema'
 import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
+import {
+  and,
+  count,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notInArray,
+  or,
+  type SQL,
+} from 'drizzle-orm'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
 import type { AccessRequestActor } from '@/lib/access-requests/application/principal'
 import {
@@ -15,6 +28,7 @@ import {
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
 } from '@/lib/access-requests/notification-events'
 import type { StoredAccessRequest } from '@/lib/access-requests/repository'
+import { workspaceEntryScopeKey } from '@/lib/access-requests/requested-for'
 import {
   type AccessRequestDecision,
   storedAccessRequestTargetSchema,
@@ -88,6 +102,41 @@ export async function findPendingAccessRequest(
 }
 
 /**
+ * Moves open requests for an item only a workspace can use into the workspace's entry, where they
+ * belong: ones stored before requests could be for a workspace name only their requester. Runs
+ * under the filing lock.
+ */
+export async function adoptWorkspaceOnlyRequests(
+  executor: DbTransaction,
+  entry: { organizationId: string; workspaceId: string; targetKey: string }
+): Promise<void> {
+  const open = (scopeKey: string) =>
+    and(
+      eq(permissionAccessRequest.organizationId, entry.organizationId),
+      eq(permissionAccessRequest.scopeKey, scopeKey),
+      eq(permissionAccessRequest.targetKey, entry.targetKey),
+      eq(permissionAccessRequest.status, 'pending')
+    )
+  const scopeKey = workspaceEntryScopeKey(entry.workspaceId)
+  await executor
+    .update(permissionAccessRequest)
+    .set({ requestedFor: 'workspace', scopeKey })
+    .where(
+      and(
+        open(accessRequestScopeKey({ kind: 'workspace', workspaceId: entry.workspaceId })),
+        /** One already in the entry keeps that request; both are decided together. */
+        notInArray(
+          permissionAccessRequest.requesterId,
+          executor
+            .select({ id: permissionAccessRequest.requesterId })
+            .from(permissionAccessRequest)
+            .where(open(scopeKey))
+        )
+      )
+    )
+}
+
+/**
  * The workspace's pending request for a higher credit budget, whoever filed it: a workspace has
  * at most one, which filing serializes under the organization's filing lock.
  */
@@ -143,7 +192,7 @@ export function isAccessRequestExpired(
   return row.expiresAt !== null && row.expiresAt <= now
 }
 
-interface AccessRequestOutcome {
+export interface AccessRequestOutcome {
   status: Exclude<StoredAccessRequest['status'], 'pending'>
   decisionReason?: string
   /** What fulfilling the request applied. */
@@ -405,13 +454,15 @@ function webhookFiler(row: StoredAccessRequest) {
 }
 
 /**
- * Inserts a request within the requester's caps and notifies the organization's reviewers.
- * `filedFor` words a refusal for whoever the request is for: the caller, or someone else.
+ * Inserts a request within the requester's caps and notifies the organization's reviewers, who
+ * were already told of an entry it `joins`. `filedFor` words a refusal for whoever the request is
+ * for: the caller, or someone else.
  */
 export async function insertAccessRequest(
   executor: DbTransaction,
   values: NewAccessRequest,
-  filedFor: 'self' | 'other'
+  filedFor: 'self' | 'other',
+  joins = false
 ): Promise<StoredAccessRequest> {
   const subject = filedFor === 'self' ? 'You have' : 'The member has'
   const requesterRequests = and(
@@ -454,9 +505,10 @@ export async function insertAccessRequest(
     .insert(permissionAccessRequest)
     .values({ id: generateId(), ...values })
     .returning()
-  await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
-    requestId: row.id,
-  })
+  if (!joins)
+    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
+      requestId: row.id,
+    })
   await emitOrganizationWebhookEventTx(executor, {
     organizationId: row.organizationId,
     type: 'access_request.created',
@@ -465,6 +517,7 @@ export async function insertAccessRequest(
         id: row.id,
         requesterId: row.requesterId,
         workspaceId: row.workspaceId,
+        requestedFor: row.requestedFor,
         target: storedAccessRequestTargetSchema.parse(row.target),
         status: 'pending',
         filedBy: webhookFiler(row),

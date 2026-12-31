@@ -9,6 +9,7 @@ import {
   SANDBOX_NETWORK_GATE_PORT_ENV,
   sandboxAgentPathError,
 } from '@sim/sandbox-agent-protocol'
+import { stripTrailingSlashes } from '@sim/utils/string'
 
 /** Everything the agent reads from its environment, captured once at startup. */
 export interface AgentConfig {
@@ -39,7 +40,7 @@ function parseUserDirectories(raw: string | undefined): string[] {
     if (error) {
       throw new Error(`${SANDBOX_AGENT_USER_DIRS_ENV} entry ${JSON.stringify(entry)}: ${error}`)
     }
-    directories.add(directory.replace(/\/+$/, '') || '/')
+    directories.add(stripTrailingSlashes(directory) || '/')
   }
   return [...directories]
 }

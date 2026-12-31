@@ -400,6 +400,7 @@ describe('Project foundation at the database and application boundary', () => {
           const row = await buildNewWorkflowRow(tx, {
             id: generateId(),
             userId: f.ownerId,
+            ownerIsStandIn: false,
             workspaceId: f.ids[0],
             folderId: null,
             name: 'Late workflow',

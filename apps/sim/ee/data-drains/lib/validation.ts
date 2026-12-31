@@ -35,12 +35,11 @@ function validateGcsBucketComponents(v: string): string | null {
 const AZURE_ACCOUNT_NAME_RE = /^[a-z0-9]{3,24}$/
 /** Azure container: 3-63 chars, lowercase alnum + single hyphens. */
 const AZURE_CONTAINER_NAME_RE = /^[a-z0-9]([a-z0-9]|-(?!-))+[a-z0-9]$/
-/** Azure Blob Storage endpoint suffixes (Public, US Gov, China, Germany). */
+/** Azure Blob Storage endpoint suffixes (Public, US Gov, China). */
 const AZURE_ENDPOINT_SUFFIXES = [
   'blob.core.windows.net',
   'blob.core.usgovcloudapi.net',
   'blob.core.chinacloudapi.cn',
-  'blob.core.cloudapi.de',
 ] as const
 /** BigQuery project / dataset / table identifiers. */
 const BQ_PROJECT_ID_RE = /^([a-z][a-z0-9.-]{0,61}[a-z0-9]:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$/
@@ -346,7 +345,8 @@ const webhookCredentialsBodySchema = z.object({
  * Discriminated body shape used by both create and update. Each destination
  * variant carries its own typed `destinationConfig` and optional
  * `destinationCredentials`. On update, omitting `destinationCredentials`
- * leaves the encrypted blob in place.
+ * leaves the encrypted blob in place, so an update that changes where they are
+ * sent must include them.
  */
 const dataDrainDestinationBodySchema = z.discriminatedUnion('destinationType', [
   z.object({

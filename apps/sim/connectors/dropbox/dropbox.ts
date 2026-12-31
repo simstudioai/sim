@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -105,7 +106,7 @@ function normalizeFolderPath(raw: unknown): string {
   const trimmed = typeof raw === 'string' ? raw.trim() : ''
   if (!trimmed || trimmed === '/') return ''
   const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-  return withLeadingSlash.replace(/\/+$/, '')
+  return stripTrailingSlashes(withLeadingSlash)
 }
 
 /**

@@ -46,6 +46,7 @@ import {
   capabilityRefusal,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import {
   assertActiveWorkspaceAccess,
   isWorkspaceAccessDeniedError,
@@ -187,11 +188,13 @@ export const POST = withRouteHandler(
        * it, and answering later only ever conceals more: a caller with no reach
        * into the workspace is refused without learning how it is configured.
        */
-      const credentialRefusal = await userCredentialRefusalError(principal, {
-        workspaceId,
-        workspaceOrganizationId: workspaceAccess.workspace?.organizationId ?? null,
-        allowPersonalApiKeys: workspaceAccess.workspace?.allowPersonalApiKeys ?? false,
-      })
+      const credentialRefusal = await withNamedAttempt(chatOperations.send.id, () =>
+        userCredentialRefusalError(principal, {
+          workspaceId,
+          workspaceOrganizationId: workspaceAccess.workspace?.organizationId ?? null,
+          allowPersonalApiKeys: workspaceAccess.workspace?.allowPersonalApiKeys ?? false,
+        })
+      )
       if (credentialRefusal) {
         return v2Error('FORBIDDEN', credentialRefusal.message, {
           details: forbiddenErrorDetails(credentialRefusal),
@@ -217,7 +220,10 @@ export const POST = withRouteHandler(
       const sendCapability = chatOperations.send.capability
       if (
         sendCapability !== 'none' &&
-        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability, { grants: true }))
+        (await isWorkspaceCapabilityWithheld(userId, workspaceId, sendCapability, {
+          grants: true,
+          attempt: chatOperations.send.id,
+        }))
       ) {
         return v2Error('FORBIDDEN', capabilityRefusal(sendCapability), {
           details: { code: CAPABILITY_RULES[sendCapability].detailCode },

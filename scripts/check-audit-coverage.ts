@@ -81,6 +81,7 @@ export const RETIRED_ACTIONS: readonly string[] = [
 /** Entries written on the way to a change, about something other than the change. */
 const INCIDENTAL_ACTIONS = new Set([
   'ACCESS_DENIED',
+  'ACCESS_EXEMPTION_USED',
   'CREDENTIAL_ACCESSED',
   'CREDENTIAL_REFRESH_FAILED',
   'OVERAGE_BILLED',

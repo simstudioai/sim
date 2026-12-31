@@ -1075,6 +1075,9 @@ try {
   await check(
     'Search-only members can reopen assistant history without access to Home chat',
     async () => {
+      /** Permission groups govern members only, so the seeded owner is restricted as a member. */
+      await sql`update member set role = 'member'
+        where organization_id = ${organizationId} and user_id = ${userId}`
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
       values (${generateId()}, ${organizationId}, 'Search only',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
@@ -1112,6 +1115,8 @@ try {
       await capture('search-mcp-allowed-apps')
       await page.keyboard.press('Escape')
 
+      await sql`update member set role = 'owner'
+        where organization_id = ${organizationId} and user_id = ${userId}`
       await page.goto(
         `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
       )

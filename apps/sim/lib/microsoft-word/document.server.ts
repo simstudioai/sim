@@ -94,14 +94,14 @@ function parseContentBlocks(content: string): ContentBlock[] {
     const line = rawLine.trimEnd()
     if (line.trim().length === 0) continue
 
-    const heading = line.match(/^(#{1,3})\s+(.*)$/)
+    const heading = line.match(/^(#{1,3})\s+(?!\s)(.*)$/)
     if (heading) {
       const kind = (['heading1', 'heading2', 'heading3'] as const)[heading[1].length - 1]
       blocks.push({ kind, runs: parseInlineRuns(heading[2]) })
       continue
     }
 
-    const bullet = line.match(/^\s*[-*]\s+(.*)$/)
+    const bullet = line.match(/^\s*[-*]\s+(?!\s)(.*)$/)
     if (bullet) {
       blocks.push({ kind: 'bullet', runs: parseInlineRuns(bullet[1]) })
       continue
@@ -287,8 +287,18 @@ interface TextNode {
   text: string
 }
 
-const TEXT_NODE_PATTERN = /<w:t(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/w:t>)/g
-const PARAGRAPH_PATTERN = /<w:p(?:\s[^>]*?)?>[\s\S]*?<\/w:p>/g
+const TEXT_NODE_PATTERN = /<w:t(?:\s[^<>]*?)?(?:\/>|>([\s\S]*?)<\/w:t>)/g
+const PARAGRAPH_PATTERN = /<w:p(?:\s[^<>]*?)?>[\s\S]*?<\/w:p>/g
+
+/**
+ * `xml` up to its last `closingTag`, or nothing without one. The patterns above run on this part
+ * only: an element opened after it is never closed, so each one would scan to the end of the part
+ * and fail, which is quadratic in a document of unclosed tags.
+ */
+function throughLastClosingTag(xml: string, closingTag: '</w:p>' | '</w:t>'): string {
+  const start = xml.lastIndexOf(closingTag)
+  return start === -1 ? '' : xml.slice(0, start + closingTag.length)
+}
 
 /** Renders a `<w:t>` element that preserves surrounding whitespace. */
 function renderTextNode(text: string): string {
@@ -297,22 +307,12 @@ function renderTextNode(text: string): string {
 
 /** Collects the `<w:t>` elements inside one paragraph, in document order. */
 function collectTextNodes(paragraph: string): TextNode[] {
-  const nodes: TextNode[] = []
-  TEXT_NODE_PATTERN.lastIndex = 0
-
-  for (
-    let match = TEXT_NODE_PATTERN.exec(paragraph);
-    match !== null;
-    match = TEXT_NODE_PATTERN.exec(paragraph)
-  ) {
-    nodes.push({
-      start: match.index,
-      end: match.index + match[0].length,
-      text: decodeXmlText(match[1] ?? ''),
-    })
-  }
-
-  return nodes
+  const closed = throughLastClosingTag(paragraph, '</w:t>')
+  return Array.from(closed.matchAll(TEXT_NODE_PATTERN), (match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+    text: decodeXmlText(match[1] ?? ''),
+  }))
 }
 
 function countOccurrences(haystack: string, pattern: RegExp): number {
@@ -378,15 +378,15 @@ function replaceInPart(
   replacement: string
 ): { xml: string; occurrences: number } {
   let occurrences = 0
-  PARAGRAPH_PATTERN.lastIndex = 0
+  const closed = throughLastClosingTag(xml, '</w:p>')
 
-  const next = xml.replace(PARAGRAPH_PATTERN, (paragraph) => {
+  const next = closed.replace(PARAGRAPH_PATTERN, (paragraph) => {
     const result = replaceInParagraph(paragraph, pattern, replacement)
     occurrences += result.occurrences
     return result.paragraph
   })
 
-  return { xml: next, occurrences }
+  return { xml: next + xml.slice(closed.length), occurrences }
 }
 
 /**

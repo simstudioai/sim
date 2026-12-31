@@ -101,7 +101,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           node-version: ''
 
       - name: Validate Project migration database prerequisites

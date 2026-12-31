@@ -2075,6 +2075,9 @@ describe('GitLab group sources searched together', () => {
 
       expect(await current.verify({ ...document, container: '43' })).toBe(true)
       expect(mocks.grant).toHaveBeenCalledWith('source-b', 'project:43', own)
+      // A link names its project by path, in whatever case its author wrote it.
+      expect(await current.verify({ ...document, container: 'OPS/Repo-43' })).toBe(true)
+      expect(await current.verify({ ...document, container: 'OPS/Repo-44' })).toBe(false)
       expect(await current.verify({ ...document, container: '44' })).toBe(false)
       expect(await current.verify({ ...document, container: '99' })).toBe(false)
       await expect(current.read({ ...document, container: '99' })).rejects.toThrow('not available')

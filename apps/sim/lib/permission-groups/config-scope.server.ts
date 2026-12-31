@@ -1,10 +1,11 @@
 import { cache } from 'react'
 import type { DbOrTx } from '@/lib/db/types'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import type { PermissionGroupScopeKey } from '@/lib/permission-groups/request-scope.server'
 import { getPermissionGroupConfigStore } from '@/lib/permission-groups/request-scope.server'
 import {
-  getUserPermissionConfig,
+  getUserPermissionAccess,
   type PermissionResolutionOptions,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
@@ -20,20 +21,16 @@ const resolveCached = cache(
     workspaceId: string,
     organizationId: string | null | undefined,
     grants: boolean
-  ): Promise<PermissionGroupConfig | null> =>
+  ): Promise<PermissionAccess> =>
     organizationId === undefined
-      ? await getUserPermissionConfig(userId, workspaceId, { grants })
-      : (
-          await resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, {
-            grants,
-          })
-        ).config
+      ? getUserPermissionAccess(userId, workspaceId, { grants })
+      : resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, { grants })
 )
 
 /**
  * The permission-group config governing `userId` in `workspaceId`, resolved at
  * most once per scope. `null` for `userId` is the workspace acting with no person, so the group
- * alone applies. An explicit executor bypasses both caches so transaction
+ * and the workspace's grants apply. An explicit executor bypasses both caches so transaction
  * reauthorization cannot reuse policy read before acquiring its locks.
  *
  * Caches the promise rather than the value, so concurrent callers share one
@@ -59,23 +56,39 @@ const resolveCached = cache(
  * this workspace, so nothing restricts); that is a call-site invariant, which
  * is why the parameter is documented as "already loaded" rather than free.
  */
-export function resolvePermissionGroupConfig(
+export async function resolvePermissionGroupConfig(
   userId: string | null,
   workspaceId: string,
   organizationId: string | null | undefined,
   options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
+  return (
+    await resolvePermissionGroupAccess(userId, workspaceId, organizationId, options, executor)
+  ).config
+}
+
+/**
+ * {@link resolvePermissionGroupConfig} with the group the person's exemption lifted, for a gate
+ * that refuses: it notes what an exemption let through.
+ */
+export function resolvePermissionGroupAccess(
+  userId: string | null,
+  workspaceId: string,
+  organizationId: string | null | undefined,
+  options: PermissionResolutionOptions,
+  executor?: DbOrTx
+): Promise<PermissionAccess> {
   if (executor) {
     return organizationId === undefined
-      ? getUserPermissionConfig(userId, workspaceId, options, executor)
+      ? getUserPermissionAccess(userId, workspaceId, options, executor)
       : resolveVerifiedUserAccessControlContext(
           userId,
           workspaceId,
           organizationId,
           options,
           executor
-        ).then((context) => context.config)
+        )
   }
   const { grants } = options
   const store = getPermissionGroupConfigStore()

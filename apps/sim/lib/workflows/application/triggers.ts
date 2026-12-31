@@ -2,8 +2,9 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { workspaceCapabilitySubject } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { requireCapabilityAllowed } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   type ActiveWorkflowApplicationContext,
@@ -147,23 +148,25 @@ function nextScheduledRun(
 }
 
 /**
- * Whether the acting principal's group withholds webhook triggers in the
- * workspace. A workspace key is held to the workspace's group, never its
+ * What decides whether the acting principal may make webhook triggers live in
+ * the workspace (`triggers.webhook`), or `null` when no one's group applies. A workspace key is held to the workspace's group, never its
  * creator's grants. The one statement of the
  * rule for every path that makes a Generic Webhook trigger live
  * ({@link isGenericWebhookRow}): resuming one here, publishing one through a
  * deploy or a version activation.
  */
-export async function isWebhookTriggerWithheld(
+export async function webhookTriggerAccess(
   principal: Principal,
   workspace: { workspaceId: string; workspaceOrganizationId?: string | null }
-): Promise<boolean> {
+): Promise<PermissionAccess | null> {
   const subject = workspaceCapabilitySubject(principal)
-  if (!subject) return false
-  return isWorkspaceCapabilityWithheld(subject.userId, workspace.workspaceId, 'triggers.webhook', {
-    grants: subject.grants,
-    organizationId: workspace.workspaceOrganizationId,
-  })
+  if (!subject) return null
+  return resolvePermissionGroupAccess(
+    subject.userId,
+    workspace.workspaceId,
+    workspace.workspaceOrganizationId,
+    { grants: subject.grants }
+  )
 }
 
 /**
@@ -178,7 +181,8 @@ async function assertWebhookEnableAllowed(
   principal: Principal,
   context: TriggerTargetContext
 ): Promise<void> {
-  if (await isWebhookTriggerWithheld(principal, context)) refuseCapability('triggers.webhook')
+  const access = await webhookTriggerAccess(principal, context)
+  if (access) requireCapabilityAllowed('triggers.webhook', access)
 }
 
 /**

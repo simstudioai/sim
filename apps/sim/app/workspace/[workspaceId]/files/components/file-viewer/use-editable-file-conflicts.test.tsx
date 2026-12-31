@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, createRef } from 'react'
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -16,9 +17,6 @@ const mocks = vi.hoisted(() => ({
   },
   save: vi.fn(),
   reload: vi.fn(),
-  readDraft: vi.fn(),
-  writeDraft: vi.fn(),
-  deleteDraft: vi.fn(),
 }))
 vi.mock('@/hooks/queries/workspace-files', () => ({
   useWorkspaceFileContent: () => ({
@@ -30,11 +28,7 @@ vi.mock('@/hooks/queries/workspace-files', () => ({
   useUpdateWorkspaceFileContent: () => ({ mutateAsync: mocks.save }),
   useReloadWorkspaceFileContent: () => ({ mutateAsync: mocks.reload, isPending: false }),
 }))
-vi.mock('idb-keyval', () => ({
-  get: mocks.readDraft,
-  set: mocks.writeDraft,
-  del: mocks.deleteDraft,
-}))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 const V1 = '2026-09-03T20:00:00.000Z'
 const V2 = '2026-09-03T20:00:01.000Z'
@@ -89,9 +83,9 @@ beforeEach(() => {
   isAgentEditing = false
   mocks.query.content = 'original'
   mocks.query.encoding = 'utf-8'
-  mocks.readDraft.mockResolvedValue(undefined)
-  mocks.writeDraft.mockResolvedValue(undefined)
-  mocks.deleteDraft.mockResolvedValue(undefined)
+  idbKeyvalMockFns.mockGet.mockResolvedValue(undefined)
+  idbKeyvalMockFns.mockSet.mockResolvedValue(undefined)
+  idbKeyvalMockFns.mockDel.mockResolvedValue(undefined)
   mocks.save.mockResolvedValue({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
   container = document.createElement('div')
   root = createRoot(container)
@@ -124,7 +118,7 @@ describe('versioned solo-file editing', () => {
     expect(latest.isStreamInteractionLocked).toBe(true)
     await act(async () => root.unmount())
     root = createRoot(container)
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'trailing draft',
       savedContent: 'first draft',
     })
@@ -139,7 +133,7 @@ describe('versioned solo-file editing', () => {
     expect(latest.isStreamInteractionLocked).toBe(true)
     await act(async () => root.unmount())
     root = createRoot(container)
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local not yet persisted',
       savedContent: 'original',
     })
@@ -156,7 +150,7 @@ describe('versioned solo-file editing', () => {
     expect(latest.isStreamInteractionLocked).toBe(true)
     await advance()
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local unsaved',
       savedContent: 'original',
     })
@@ -203,7 +197,7 @@ describe('versioned solo-file editing', () => {
     await advance()
     await act(async () => latest.saveImmediately())
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local continuing',
       savedContent: 'original',
     })
@@ -223,7 +217,7 @@ describe('versioned solo-file editing', () => {
     await act(async () => root.unmount())
     root = createRoot(container)
     expect(mocks.save).toHaveBeenCalledTimes(1)
-    expect(mocks.writeDraft).toHaveBeenCalledWith(
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ content: 'local newer' })
     )
@@ -451,7 +445,7 @@ describe('stored text encoding', () => {
     'recovers a local draft of "%s" for download after the file stops being UTF-8',
     async (savedContent) => {
       mocks.query.encoding = 'unsupported'
-      mocks.readDraft.mockResolvedValue({ content: 'unsaved draft', savedContent })
+      idbKeyvalMockFns.mockGet.mockResolvedValue({ content: 'unsaved draft', savedContent })
       await render()
       await advance()
       expect(latest.content).toBe('unsaved draft')
@@ -470,7 +464,7 @@ describe('stored text encoding', () => {
     expect(latest.content).toBe('local')
     expect(latest.hasConflict).toBe(true)
     expect(mocks.save).not.toHaveBeenCalled()
-    expect(mocks.writeDraft).toHaveBeenCalledWith(expect.any(String), {
+    expect(idbKeyvalMockFns.mockSet).toHaveBeenCalledWith(expect.any(String), {
       content: 'local',
       savedContent: 'original',
     })

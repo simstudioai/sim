@@ -84,6 +84,10 @@ export function buildCustomBlockExecutionContext(
     unrecordedModelCost?: UnrecordedModelCost
     /** The invoking run's side-effect policy, which the child's writes follow. */
     sideEffects?: SideEffectPolicy
+    /** The other runs whose files and large values the invoking run may read. */
+    largeValueExecutionIds?: string[]
+    /** The stored files the invoking run may read by exact key. */
+    fileKeys?: string[]
   }
 ): ExecutionContext {
   // Prefer the invoking agent run's ids so correlation and cancellation both
@@ -108,6 +112,8 @@ export function buildCustomBlockExecutionContext(
     piiBlockOutputRedaction: options.piiBlockOutputRedaction,
     unrecordedModelCost: options.unrecordedModelCost,
     sideEffects: options.sideEffects,
+    largeValueExecutionIds: options.largeValueExecutionIds,
+    fileKeys: options.fileKeys,
     blockStates: new Map(),
     executedBlocks: new Set(),
     blockLogs: [],

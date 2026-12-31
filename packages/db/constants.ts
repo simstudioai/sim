@@ -47,6 +47,12 @@ export const TAG_SLOTS = [
   ...BOOLEAN_TAG_SLOTS,
 ] as const
 
+/** What a meeting recorder does before it starts, so the others in the call know. */
+export const MEETING_CALL_NOTICES = ['off', 'remind', 'post'] as const
+
+/** The apps whose call chat a meeting recorder can post its notice in. */
+export const MEETING_CALL_SURFACES = ['zoom', 'meet', 'teams'] as const
+
 /**
  * The products that content can be imported from. The database keeps no list of them, so a
  * new one needs no migration.

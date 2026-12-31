@@ -2,6 +2,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { ConversationMode } from '@/lib/mothership/chat/intent'
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 
 /**
  * The conversation modes a member may open now, as `authorizeOrganizationChat` decides it:
@@ -12,7 +13,7 @@ export async function openableConversationModes(
   context: Parameters<typeof requireOrganizationBuildPermission>[0]
 ): Promise<{ organization: ConversationMode[]; workspace: ConversationMode[] }> {
   const [canBuild, planEnabled] = await Promise.all([
-    requireOrganizationBuildPermission(context).then(
+    withoutExemptionListener(() => requireOrganizationBuildPermission(context)).then(
       () => true,
       (error: unknown) => {
         if (error instanceof OrchestrationError && error.code === 'forbidden') return false

@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, omit, toRecord } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   type WindchillOperationResponse,
   windchillOperationResponseSchema,
@@ -222,7 +223,7 @@ export function windchillPageInfo(value: unknown, pageCount: number) {
 }
 
 export function normalizeServiceRoot(baseUrl: string): string {
-  const trimmed = baseUrl.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(baseUrl.trim())
   const parsed = new URL(trimmed)
   if (parsed.protocol !== 'https:') throw new Error('Windchill base URL must use HTTPS')
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {

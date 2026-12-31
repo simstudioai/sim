@@ -50,6 +50,24 @@ export function getConfiguredConversationToolBinding(tool: ProviderToolConfig): 
     .digest('hex')
 }
 
+/** The deployment's own server for a provider that has one, used when the request names none. */
+function getDeploymentEndpoint(providerId: ProviderId): string | undefined {
+  switch (providerId) {
+    case 'azure-openai':
+      return env.AZURE_OPENAI_ENDPOINT
+    case 'azure-anthropic':
+      return env.AZURE_ANTHROPIC_ENDPOINT
+    case 'vllm':
+      return env.VLLM_BASE_URL
+    case 'litellm':
+      return env.LITELLM_BASE_URL
+    case 'ollama':
+      return getOllamaUrl()
+    default:
+      return undefined
+  }
+}
+
 /** Only the digest is retained; private continuation is bound to account, endpoint and request configuration. */
 export function getConversationBinding(providerId: ProviderId, request: ProviderRequest): string {
   return createHash('sha256')
@@ -58,16 +76,7 @@ export function getConversationBinding(providerId: ProviderId, request: Provider
         providerId,
         model: request.model,
         endpoint:
-          request.byokBaseUrl ??
-          request.azureEndpoint ??
-          (providerId === 'azure-openai' ? env.AZURE_OPENAI_ENDPOINT : undefined) ??
-          (providerId === 'vllm'
-            ? env.VLLM_BASE_URL
-            : providerId === 'litellm'
-              ? env.LITELLM_BASE_URL
-              : providerId === 'ollama'
-                ? getOllamaUrl()
-                : undefined),
+          request.byokBaseUrl ?? (request.azureEndpoint || getDeploymentEndpoint(providerId)),
         apiVersion:
           request.azureApiVersion ??
           (providerId === 'azure-openai' ? env.AZURE_OPENAI_API_VERSION : undefined),

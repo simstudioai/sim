@@ -89,7 +89,9 @@ vi.mock('@/lib/knowledge/live/accounts', () => ({
     account: listed,
   }),
 }))
-vi.mock('@/lib/knowledge/live/providers', () => ({
+vi.mock('@/lib/knowledge/live/providers', async (original) => ({
+  hasModifiedDate: (await original<typeof import('@/lib/knowledge/live/providers')>())
+    .hasModifiedDate,
   filtersByPerson: (provider: string) => provider !== 'notion',
   liveSearchGuidance: (providers: string[]) => `Live coverage: ${[...new Set(providers)]}`,
   searchNativeProvider: mocks.search,
@@ -101,6 +103,7 @@ vi.mock('@/executor/utils/resolved-secret-content-projection', () => ({
   projectResolvedSecretModelContent: (value: string) => ({ safe: true, value }),
 }))
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import {
   createLiveReadBatch,
@@ -1648,6 +1651,77 @@ describe('authorized live retrieval', () => {
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
     })
   })
+  describe('an updated-date filter reaching a source without updated dates', () => {
+    const zoom = {
+      ...account,
+      id: 'zoom-account',
+      provider: 'zoom' as const,
+      providerId: 'mcp:zoom',
+      type: 'managed_mcp' as const,
+      displayName: 'Meetings',
+    }
+    const updatedSince = { modifiedAfter: '2026-01-01T00:00:00Z' }
+    const zoomStatus = (result: Awaited<ReturnType<typeof searchLiveKnowledge.execute>>) =>
+      result.live?.accounts.find((row) => row.accountId === zoom.id)
+    beforeEach(() => {
+      setEnv({ ZOOM_SEARCH: true })
+      dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org' }])
+      mocks.accounts.mockResolvedValue([account, zoom])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === zoom.id ? zoom : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockResolvedValue({ meetings: [] })
+    })
+    it.each([
+      ['an updated-after bound', updatedSince],
+      ['an updated-before bound', { modifiedBefore: '2026-12-01T00:00:00Z' }],
+      ['updated and start bounds', { ...updatedSince, startDate: '2026-01-01T00:00:00Z' }],
+    ])(
+      'reports no matches from it without searching it or marking the search partial: %s',
+      async (_case, filters) => {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, filters },
+        })
+        expect(mocks.resolveAccount.mock.calls.map(([, , id]) => id)).toEqual([account.id])
+        expect(mocks.mcpCall).not.toHaveBeenCalled()
+        expect(zoomStatus(result)).toMatchObject({
+          status: 'ok',
+          message: expect.stringContaining('no updated date'),
+        })
+        expect(result.retrieval.status).toBe('complete')
+      }
+    )
+    it.each([
+      ['names it as the source', { filters: { ...updatedSince, source: 'zoom' } }],
+      [
+        'sends it a native query',
+        { filters: updatedSince, nativeQueries: [{ provider: 'zoom' as const, query: 'launch' }] },
+      ],
+    ])(
+      'still tells a search that %s that it cannot filter by updated date',
+      async (_case, aimed) => {
+        const result = await searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, ...aimed },
+        })
+        expect(mocks.mcpCall).not.toHaveBeenCalled()
+        expect(zoomStatus(result)).toMatchObject({
+          status: 'unavailable',
+          message: expect.stringContaining('start dates'),
+        })
+        expect(result.retrieval.status).toBe('partial')
+      }
+    )
+    it('still searches it by meeting start date', async () => {
+      await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, filters: { startDate: '2026-01-01T00:00:00Z' } },
+      })
+      expect(mocks.mcpCall).toHaveBeenCalledWith('search_meetings', expect.anything())
+    })
+  })
   it('rechecks revoked account access on every document read', async () => {
     const search = await searchLiveKnowledge.execute({ principal, input })
     mocks.resolveAccount.mockRejectedValue(new NativeSearchError('reconnect', 'Revoked'))
@@ -1719,6 +1793,37 @@ describe('authorized live retrieval', () => {
         },
       })
     ).rejects.toMatchObject(expected)
+  })
+  it("attributes a Drive owner's download block to Google, not Sim, when the read fails", async () => {
+    const search = await searchLiveKnowledge.execute({ principal, input })
+    mocks.read.mockImplementationOnce((_provider, client) => readDrive(client, 'doc'))
+    mocks.json.mockImplementation(async (path: string) =>
+      path.endsWith('/comments')
+        ? { comments: [] }
+        : {
+            id: 'doc',
+            name: 'Launch',
+            mimeType: 'application/vnd.google-apps.document',
+            webViewLink: document.url,
+            capabilities: { canDownload: false },
+          }
+    )
+    const failure = await readLiveDocument
+      .execute({
+        principal,
+        input: {
+          workspaceId: 'workspace',
+          documentId: search.results[0]?.documentId ?? '',
+          limit: 1,
+          resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+        },
+      })
+      .catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      retryable: false,
+      message: 'The file owner has disabled downloading for viewers. Open the source.',
+    })
+    expect(classifyFailure(failure)).toBe('third_party_client')
   })
   it.each([
     ['a stop reason', 'user_stop:test'],
@@ -2061,10 +2166,40 @@ describe('authorized live retrieval', () => {
       )
       expect(await failure(file)).toBe(forbidden)
       expect(await failure('https://gitlab.example.com/team/repo/-/issues/7')).toBe(forbidden)
-      expect(forbidden).toContain('cannot open this link')
+      expect(forbidden).toContain('isn’t available to you in Search')
       expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
         'not on a site, workspace or host'
       )
+    })
+
+    it('says the same when the reader’s own GitLab account finds no project an organization source holds', async () => {
+      const personal = { ...account, id: 'personal-gitlab', provider: 'gitlab', type: 'oauth' }
+      const source = {
+        ...account,
+        id: 'gitlab-source:s1',
+        provider: 'gitlab',
+        type: 'admin_source',
+      }
+      mocks.accounts.mockResolvedValue([personal, source])
+      mocks.holding.mockResolvedValue(new Set())
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id: string) =>
+        id === personal.id
+          ? { account: personal, accessToken: 'own-token', origin: 'https://gitlab.example.com' }
+          : {
+              account: source,
+              accessToken: 'admin-token',
+              origin: 'https://gitlab.example.com',
+              adminSource: { id: 's1', config: {} },
+            }
+      )
+      mocks.read.mockRejectedValue(
+        new NativeSearchError('unavailable', 'Not found', undefined, 404)
+      )
+      mocks.adminVerify.mockResolvedValue(false)
+      await expect(read('https://gitlab.example.com/team/repo/-/issues/7')).rejects.toMatchObject({
+        code: 'not_found',
+        message: expect.stringContaining('isn’t available to you in Search'),
+      })
     })
 
     describe('a GitLab link with more sources than one read tries', () => {

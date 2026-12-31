@@ -58,7 +58,11 @@ export function callTargets(apps: readonly string[]): CallTarget[] {
   if (apps.includes('Zoom'))
     targets.push({ surface: 'zoom', bundleIds: ['us.zoom.xos'], hosts: [] })
   if (apps.includes('Microsoft Teams')) {
-    targets.push({ surface: 'teams', bundleIds: ['com.microsoft.teams2'], hosts: TEAMS_HOSTS })
+    targets.push({
+      surface: 'teams',
+      bundleIds: ['com.microsoft.teams2', 'com.microsoft.teams'],
+      hosts: TEAMS_HOSTS,
+    })
   }
   const browsers = apps.flatMap((app) => (BROWSERS[app] ? [BROWSERS[app]] : []))
   if (browsers.length > 0) targets.push({ surface: 'meet', bundleIds: browsers, hosts: MEET_HOSTS })

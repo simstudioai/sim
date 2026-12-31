@@ -1,3 +1,4 @@
+import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   type PinnedConnectionPool,
@@ -81,14 +82,18 @@ export class NativeRefusal extends NativeSearchError {
 /**
  * Google's refusal to export or download a file whose owner, shared drive or data-loss policy
  * disabled downloading for this user, with the provider's HTTP status when Google itself refused.
+ * Attributed to the provider: Google decided it from the file's own settings, never Sim.
  */
 export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
-  return new NativeSearchError(
-    'unavailable',
-    'The file owner has disabled downloading for viewers. Open the source.',
-    undefined,
-    httpStatus,
-    'provider_policy'
+  return markFailureKind(
+    new NativeSearchError(
+      'unavailable',
+      'The file owner has disabled downloading for viewers. Open the source.',
+      undefined,
+      httpStatus,
+      'provider_policy'
+    ),
+    'third_party_client'
   )
 }
 

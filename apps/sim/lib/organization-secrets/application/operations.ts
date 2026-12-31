@@ -24,6 +24,7 @@ export const organizationSecretOperations = {
   }),
   read: defineOrganizationOperation({
     id: 'organization_secrets.read',
+    pageRead: true,
     minimumRole: 'member',
     requiresSeat: true,
     principalKinds: ['session'],

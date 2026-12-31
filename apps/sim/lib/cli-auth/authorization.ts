@@ -16,6 +16,9 @@ export interface CliHandoff {
   access: ApiKeyAccess
 }
 
+/** Names the sign-in in the audit entry for an admin exemption. */
+const ATTEMPT = 'cli.sign_in'
+
 export interface CliHandoffRefusal {
   status: 403 | 404
   error: string
@@ -28,7 +31,9 @@ export interface CliHandoffRefusal {
  *
  * The approve route asks while the person is present, and the poll asks again
  * just before it mints, so a role or permission group changed after approval
- * stops the key instead of minting it from the stored consent.
+ * stops the key instead of minting it from the stored consent. The approval
+ * mints nothing, so only the poll's check records an admin exemption it lets
+ * through.
  *
  * permission-group-enforced: cli.use, api_keys.manage — a device-auth handoff owns no workspace resource for the authorization funnel to authorize.
  */
@@ -62,6 +67,7 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
     await isCapabilityWithheldForUser(userId, 'cli.use', {
       grants: true,
       workspaceId: workspaceId ?? undefined,
+      attempt: ATTEMPT,
     })
   ) {
     return { status: 403, error: capabilityRefusal('cli.use') }
@@ -74,7 +80,11 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
   if (handoff.scope !== 'platform') return null
   const mintWithheld =
     workspaceBound && workspaceId
-      ? await isCapabilityWithheldForUser(userId, 'api_keys.manage', { grants: true, workspaceId })
-      : (await generalPersonalKeyRefusal(userId, handoff.access)) !== null
+      ? await isCapabilityWithheldForUser(userId, 'api_keys.manage', {
+          grants: true,
+          workspaceId,
+          attempt: ATTEMPT,
+        })
+      : (await generalPersonalKeyRefusal(userId, handoff.access, ATTEMPT)) !== null
   return mintWithheld ? { status: 403, error: capabilityRefusal('api_keys.manage') } : null
 }

@@ -69,6 +69,7 @@ const billingAttribution: BillingAttributionSnapshot = {
 const workflow = {
   id: 'workflow-1',
   userId: 'owner-1',
+  ownerIsStandIn: false,
   workspaceId: 'workspace-1',
   variables: {},
 }

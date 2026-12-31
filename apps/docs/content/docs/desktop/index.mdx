@@ -111,6 +111,8 @@ The app has its own session. Signing out of the app does not sign you out of Sim
 | **Control Center** | Open recent chats from Sim's menu-bar icon. |
 | **Launch at login** | Open Sim when you sign in to your Mac. The app reopens where you left off. |
 
+In Browser, Chat can't use your Sim account's own pages, such as settings. On Sim's address it can use shared files, deployed chats, and the public website, and read workspace files.
+
 Browser and Terminal are enabled by default. Turn them off with **Let Chat browse the web** or **Let Chat run commands** in their Settings sections.
 
 ### Local file access
@@ -145,6 +147,23 @@ Remove a saved app approval with **Revoke** under **Approved apps**. Signing out
 Terminal commands run with your macOS account's permissions and can change files outside your approved folders; folder grants don't confine the shell. Turn off **Let Chat run commands** in **Settings → Terminal** to remove this capability.
 
 With tool approvals on, Chat waits for your approval before running a command unless you've auto-allowed the tool. Noninteractive runs don't wait for approval.
+
+## Meetings
+
+Sim Desktop transcribes a call from your Mac without joining it, so the call app doesn't show the others that it's being recorded. Organization Admins choose how they're told under **Settings → Meetings → Let others in the call know before recording**:
+
+| Choice | Behavior |
+| --- | --- |
+| **Off** | Recording starts right away. |
+| **Remind the person recording** | Before recording starts, Sim asks you to tell everyone. **Copy notice** copies a short notice to paste into the call chat. This is the default. |
+| **Post a notice in the call chat** | Sim posts the notice in the Zoom, Microsoft Teams, or Google Meet chat before recording starts. If it can't, such as when the call's chat can't be found or Sim doesn't have Accessibility access, it asks you to tell everyone instead. The meeting's owner sees where the notice was posted. Not offered everywhere yet, and it needs a current Sim Desktop; on an older one, Sim reminds the person recording instead. |
+
+Sim never speaks or posts in your meeting, except this notice when your Admin turns it on.
+
+Sim doesn't ask each person in the call to agree. If your organization needs that, Zoom and Teams can ask everyone for consent when a meeting is recorded or transcribed in the app itself:
+
+- **Zoom**: Admins set the **Recording notifications - Zoom clients** disclaimer. See [Customizing the recording consent disclaimer](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0068402).
+- **Microsoft Teams**: Admins set `-ExplicitRecordingConsent Enabled` on a Teams meeting policy. See [Manage Teams recording policies](https://learn.microsoft.com/en-us/microsoftteams/meeting-recording).
 
 ## Settings
 

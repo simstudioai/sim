@@ -32,6 +32,7 @@ export async function stageFiles<Name extends string>(
     await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', {
       grants: true,
       organizationId,
+      attempt: 'glean.import',
     })
   ) {
     throw new GleanFilesOffError()

@@ -154,6 +154,7 @@ export const knowledgeOperations = {
   readGitHubSetup: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.github.setup.read',
+      pageRead: true,
       minimumRole: 'admin',
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
@@ -199,6 +200,7 @@ export const knowledgeOperations = {
   listGitHubInstallations: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.github.installations.list',
+      pageRead: true,
       minimumRole: 'admin',
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
@@ -253,6 +255,7 @@ export const knowledgeOperations = {
   listSlackInstallations: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.slack.list',
+      pageRead: true,
       minimumRole: 'admin',
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
@@ -319,6 +322,7 @@ export const knowledgeOperations = {
   export: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.export',
+      pageRead: false,
       oauthScope: 'api:read',
       minimumRole: 'read',
       workspaceApiKey: 'allow',

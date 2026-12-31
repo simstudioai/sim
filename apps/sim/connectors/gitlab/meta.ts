@@ -1,4 +1,5 @@
 import { GitLabIcon } from '@/components/icons'
+import { configuredHttpsOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 export const gitlabConnectorMeta: ConnectorMeta = {
@@ -27,6 +28,7 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Personal Access Token',
     placeholder: 'Enter your GitLab PAT',
+    keyDestination: ({ host }) => configuredHttpsOrigin(host, 'gitlab.com'),
   },
 
   configFields: [

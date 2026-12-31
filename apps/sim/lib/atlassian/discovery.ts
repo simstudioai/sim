@@ -1,5 +1,6 @@
 import { sha256Hex } from '@sim/security/hash'
 import { parseRetryAfter } from '@sim/utils/retry'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { LRUCache } from 'lru-cache'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
@@ -101,6 +102,7 @@ const ATLASSIAN_DISCOVERY_RETRY_OPTIONS: RetryOptions = {
 interface AccessibleResource {
   id: string
   url: string
+  scopes?: string[]
 }
 
 function isAccessibleResource(value: unknown): value is AccessibleResource {
@@ -131,10 +133,7 @@ const cloudIdCache = createAtlassianDiscoveryCache()
  * `accessible-resources` reports in its `url` field.
  */
 export function normalizeAtlassianSiteUrl(domain: string): string {
-  return `https://${domain
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')}`.toLowerCase()
+  return `https://${stripTrailingSlashes(domain.trim().replace(/^https?:\/\//i, ''))}`.toLowerCase()
 }
 
 /**
@@ -194,6 +193,26 @@ function fetchAccessibleResources(
     `Failed to fetch ${product} accessible resources`,
     retryOptions
   )
+}
+
+/**
+ * The hosts of the Atlassian sites a credential reaches for one product. A site is reported once
+ * per product, with that product's scopes.
+ */
+export async function listAtlassianSiteHosts(
+  accessToken: string,
+  product: 'Jira' | 'Confluence'
+): Promise<string[]> {
+  const resources: unknown = await fetchAccessibleResources(accessToken, product, undefined)
+  if (!Array.isArray(resources) || !resources.every(isAccessibleResource)) {
+    throw new Error(`Invalid ${product} accessible-resources response`)
+  }
+  const ofProduct = resources.filter(
+    ({ scopes }) =>
+      Array.isArray(scopes) &&
+      scopes.some((scope) => typeof scope === 'string' && scope.includes(product.toLowerCase()))
+  )
+  return [...new Set(ofProduct.map(({ url }) => new URL(normalizeAtlassianSiteUrl(url)).hostname))]
 }
 
 /**

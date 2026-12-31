@@ -62,6 +62,7 @@ export const createWorkflow = defineAuthorizedWorkflowUseCase({
     })
     const transition = await performCreateWorkflowTransition({
       userId: attribution.attributedUserId,
+      ownerIsStandIn: attribution.isStandIn,
       workspaceId: context.workspaceId,
       name: input.name,
       description: input.description,

@@ -1,12 +1,20 @@
 /**
  * @vitest-environment jsdom
  */
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
+import {
+  identityBoundaryMock,
+  identityBoundaryMockFns,
+} from '@sim/testing/mocks/identity-boundary.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockModuleLoaded, mockResetAllStores } = vi.hoisted(() => ({
   mockModuleLoaded: vi.fn(),
   mockResetAllStores: vi.fn(),
 }))
+
+vi.mock('@/stores/identity-boundary', () => identityBoundaryMock)
 
 vi.mock('@/stores/reset-all-stores', () => {
   mockModuleLoaded()
@@ -123,5 +131,34 @@ describe('clearUserData', () => {
     expect(browserAction.signal.aborted).toBe(true)
     localRead.release()
     browserAction.release()
+  })
+})
+
+describe('telling other tabs', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', new EnumerableStorage())
+    vi.stubGlobal('sessionStorage', new EnumerableStorage())
+    mockResetAllStores.mockReset()
+    identityBoundaryMockFns.mockAnnounceIdentityBoundary.mockClear()
+  })
+
+  it('tells other tabs once, and only after the session has ended', async () => {
+    const sessionEnded = createDeferred<boolean>()
+
+    const cleared = clearUserData({ notifyOtherTabsIf: sessionEnded.promise })
+    await vi.waitFor(() => expect(mockResetAllStores).toHaveBeenCalledOnce())
+    await flushMacrotask()
+    expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).not.toHaveBeenCalled()
+
+    sessionEnded.resolve(true)
+    await cleared
+    expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).toHaveBeenCalledOnce()
+  })
+
+  it('keeps other tabs as they are when the session did not end', async () => {
+    await clearUserData({ notifyOtherTabsIf: Promise.resolve(false) })
+
+    expect(mockResetAllStores).toHaveBeenCalledOnce()
+    expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).not.toHaveBeenCalled()
   })
 })

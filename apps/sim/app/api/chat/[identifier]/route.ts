@@ -21,6 +21,7 @@ import type { DeploymentAuthResult } from '@/lib/core/security/deployment-creden
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
+import { chatSsoClaim } from '@/lib/internal/principals/run-person-claim'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { ChatFiles } from '@/lib/uploads'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
@@ -346,6 +347,7 @@ export const POST = withRouteHandler(
            * chat resolve a pointer that every other trigger had already repaired.
            */
           userId: workflowRecord.userId,
+          ownerIsStandIn: workflowRecord.ownerIsStandIn,
           workspaceId,
           isDeployed: workflowRecord?.isDeployed ?? false,
           variables: (workflowRecord?.variables as Record<string, unknown>) ?? undefined,
@@ -394,6 +396,7 @@ export const POST = withRouteHandler(
                       }
                     : {}),
                 },
+                personClaim: chatSsoClaim(authResult.authenticatedUserId),
                 selectedOutputs,
                 isSecureMode: true,
                 workflowTriggerType: 'chat',

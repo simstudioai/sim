@@ -42,6 +42,7 @@ const context: ServerToolContext = {
   toolCallId: 'call',
   copilotToolExecution: true,
   requestMode: 'agent',
+  userIsActing: true,
 }
 const principal = createTrustedOrganizationCopilotPrincipal(
   {
@@ -117,6 +118,7 @@ describe('organization workspace creation through the real tool router', () => {
       })
       expect(readPolicy).toHaveBeenCalledExactlyOnceWith({
         userId: 'actor',
+        grants: true,
         activeOrganizationId: 'org',
         pinOrganization: true,
       })
@@ -124,6 +126,7 @@ describe('organization workspace creation through the real tool router', () => {
         name: 'Research',
         skipDefaultWorkflow: skipDefaultWorkflow ?? false,
         userId: 'actor',
+        grants: true,
         organizationId: 'org',
         workspaceMode: 'organization',
         billedAccountUserId: 'billing-owner',

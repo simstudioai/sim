@@ -52,8 +52,24 @@ let sessionReads: number
 /** Sim refuses everything, as it does once a session is over. */
 let sessionOver: boolean
 let recording: DesktopMeetingRecording | null
-let policy: { consentReminder: boolean; keepsAudio?: boolean } | 'forbidden' | 'unreadable'
+/** As Sim answers: one from before `callNotice` says only `consentReminder`. */
+let policy:
+  | { consentReminder?: boolean; callNotice?: string; keepsAudio?: boolean }
+  | 'forbidden'
+  | 'unreadable'
 let started: string[]
+/** Where each start or resume said the notice was posted. */
+let postedIn: unknown[]
+/** Where the notice is posted, when it is; and what each post was told of the audio. */
+let posting: 'zoom' | 'meet' | 'teams' | undefined
+let posts: boolean[]
+/** Whether each reminder said the notice could not be posted. */
+let toldNotPosted: boolean[]
+/** Holds back the answer to a start, and to a post. */
+let startGate: Promise<void> | null
+let postGate: Promise<void> | null
+/** Sim says this person is recording on another Mac, until a start takes over. */
+let elsewhere: boolean
 /** The consent reminder: how often it was shown, and how the person answers it. */
 let reminders: number
 let organizations: { id: string; name: string }[]
@@ -79,7 +95,26 @@ async function simFetch(url: string, init?: RequestInit): Promise<Response> {
   }
   if (offline) throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
   const body = JSON.parse(String(init?.body))
-  if (url.endsWith('/meetings') || url.endsWith('/resume')) started.push(url)
+  if (url.endsWith('/meetings') && elsewhere && !body.takeover) {
+    return Response.json(
+      {
+        error: 'Recording elsewhere',
+        reason: 'recording_elsewhere',
+        activeMeeting: {
+          id: 'other',
+          title: 'Other',
+          startedAt: new Date().toISOString(),
+          onThisDevice: false,
+        },
+      },
+      { status: 409 }
+    )
+  }
+  if (url.endsWith('/meetings') || url.endsWith('/resume')) {
+    started.push(url)
+    postedIn.push(body.callNoticePostedIn)
+    await startGate
+  }
   if (url.endsWith('/segments')) {
     for (const { text } of body.lines) uploads.push({ userId, text })
     return Response.json({
@@ -107,11 +142,17 @@ function launch(): void {
     accountDataAvailable: () => true,
     readOrganizationId: async () => ORG.organizationId,
     readOrganizations: async () => organizations,
-    askConsent: (signal, organization, keepsAudio) => {
+    askConsent: (signal, organization, keepsAudio, notPosted) => {
       reminders += 1
       named = organization
       toldKeepsAudio.push(keepsAudio)
+      toldNotPosted.push(notPosted)
       return answerConsent(signal)
+    },
+    postNotice: async (keepsAudio) => {
+      posts.push(keepsAudio)
+      await postGate
+      return posting
     },
     onAccess: (next) => {
       access = next
@@ -160,6 +201,13 @@ beforeEach(async () => {
   recording = null
   policy = { consentReminder: false }
   started = []
+  postedIn = []
+  posting = undefined
+  posts = []
+  toldNotPosted = []
+  startGate = null
+  postGate = null
+  elsewhere = false
   reminders = 0
   organizations = []
   named = null
@@ -466,5 +514,103 @@ describe('the consent reminder', () => {
     expect(reminders).toBe(2)
     expect(started).toHaveLength(1)
     expect(recording?.phase).toBe('stopped')
+  })
+})
+
+describe('the notice the organization has posted in the call', () => {
+  beforeEach(() => {
+    policy = { callNotice: 'post', consentReminder: true }
+  })
+
+  it('stands in for the reminder once posted, telling of the audio, and the meeting says where', async () => {
+    posting = 'zoom'
+    policy = { callNotice: 'post', consentReminder: true, keepsAudio: true }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(posts).toEqual([true])
+    expect(page.keptAudio).toEqual([true])
+    expect(reminders).toBe(0)
+    expect(postedIn).toEqual(['zoom'])
+  })
+
+  it('leaves the person to tell the others when it could not be posted, and a no records nothing', async () => {
+    answerConsent = async () => false
+    expect(await service.record(ORG)).toEqual({ ok: false, reason: 'cancelled' })
+    expect(toldNotPosted).toEqual([true])
+    expect(started).toEqual([])
+
+    answerConsent = async () => true
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(postedIn).toEqual([undefined])
+  })
+
+  it('is posted only where the organization asks for it', async () => {
+    posting = 'teams'
+    policy = { callNotice: 'remind', consentReminder: true }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    await service.stop()
+    policy = { callNotice: 'off', consentReminder: false }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    await service.stop()
+    policy = 'unreadable'
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(posts).toEqual([])
+    expect(toldNotPosted).toEqual([false, false])
+  })
+
+  it('is posted again for a start that follows one that failed, never taken as already told', async () => {
+    posting = 'zoom'
+    offline = true
+    expect(await service.record(ORG)).not.toEqual({ ok: true })
+    offline = false
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(posts).toHaveLength(2)
+  })
+
+  it('is posted once, however often Record is pressed while the start is under way', async () => {
+    posting = 'zoom'
+    let answer = () => {}
+    startGate = new Promise((resolve) => {
+      answer = resolve
+    })
+    const first = service.record(ORG)
+    await vi.waitFor(() => expect(started).toHaveLength(1))
+    expect(await service.record(ORG)).toEqual({ ok: false, reason: 'already_recording' })
+    answer()
+    expect(await first).toEqual({ ok: true })
+    expect(posts).toHaveLength(1)
+  })
+
+  it('is posted again for the takeover of a recording on another Mac, as the call may have changed', async () => {
+    posting = 'zoom'
+    elsewhere = true
+    expect(await service.record(ORG)).toMatchObject({ reason: 'recording_elsewhere' })
+    posting = 'meet'
+    expect(await service.record({ ...ORG, takeover: true })).toEqual({ ok: true })
+    expect(posts).toHaveLength(2)
+    expect(postedIn).toEqual(['meet'])
+  })
+
+  it('asks and starts nothing for someone signed out while it was being posted', async () => {
+    let posted = () => {}
+    postGate = new Promise((resolve) => {
+      posted = resolve
+    })
+    const pending = service.record(ORG)
+    await vi.waitFor(() => expect(posts).toHaveLength(1))
+    await service.signOut()
+    posted()
+    expect(await pending).toEqual({ ok: false, reason: 'cancelled' })
+    expect(reminders).toBe(0)
+    expect(started).toEqual([])
+  })
+
+  it('is posted again when a stopped meeting is resumed later, and kept with it', async () => {
+    posting = 'zoom'
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    await service.stop()
+    await vi.waitFor(() => expect(recording?.resumableUntil).not.toBeNull())
+    expect(await service.resume()).toEqual({ ok: true })
+    expect(posts).toHaveLength(2)
+    expect(postedIn).toEqual(['zoom', 'zoom'])
   })
 })

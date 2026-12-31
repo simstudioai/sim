@@ -44,4 +44,13 @@ describe('exposed integration tool invariants', () => {
     expect(withheld).toEqual([])
     expect(exposed.has('http_request')).toBe(true)
   })
+
+  /** Chat meters hosted keys and its own tools, and would run one of these for free. */
+  it('withholds every tool whose reported cost the caller must bill', () => {
+    const unmetered = getExposedIntegrationTools()
+      .filter((tool) => tool.config.callerBillsCost)
+      .map((tool) => tool.toolId)
+
+    expect(unmetered).toEqual([])
+  })
 })

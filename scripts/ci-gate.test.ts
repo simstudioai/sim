@@ -16,7 +16,6 @@ type Job =
   | 'docs-content'
   | 'type-check'
   | 'test'
-  | 'test-types'
   | 'build'
 type Results = Partial<Record<Job, Result>>
 
@@ -27,7 +26,6 @@ const GATED: Job[] = [
   'e2e-production',
   'desktop-live',
   'test',
-  'test-types',
   'build',
 ]
 const ALL_FALSE = {
@@ -36,7 +34,6 @@ const ALL_FALSE = {
   production: 'false',
   e2e_build: 'false',
   test: 'false',
-  test_app: 'false',
   build: 'false',
   desktop_live: 'false',
 }
@@ -141,7 +138,6 @@ describe('CI gate', () => {
         'e2e-production: skipped',
         'e2e: skipped',
         'integration: skipped',
-        'test-types: skipped',
         'test: skipped',
       ],
     },
@@ -156,7 +152,6 @@ describe('CI gate', () => {
         'e2e-production: skipped',
         'e2e: skipped',
         'integration: skipped',
-        'test-types: skipped',
         'test: skipped',
       ],
     },
@@ -172,7 +167,6 @@ describe('CI gate', () => {
         'e2e-production: skipped',
         'e2e: skipped',
         'integration: skipped',
-        'test-types: skipped',
         'test: skipped',
       ],
     },

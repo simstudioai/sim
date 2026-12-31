@@ -147,6 +147,20 @@ function createInput(projectId: string, content = 'Project architecture') {
   }
 }
 
+/** Fixture text behind a PNG signature, as a `.png` must start to be stored. */
+const pngBytes = (text: string) =>
+  Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(text)])
+
+/** {@link createInput} for an image whose bytes are {@link pngBytes}. */
+function createImageInput(projectId: string, text: string) {
+  return {
+    ...createInput(projectId, pngBytes(text).toString('base64')),
+    encoding: 'base64' as const,
+    name: 'image.png',
+    contentType: 'image/png',
+  }
+}
+
 async function keys(projectId: string) {
   return readdir(join(localStorageRoot, 'project', projectId)).catch(() => [])
 }
@@ -579,9 +593,7 @@ describe('Project archive download and Markdown snapshot export', () => {
     const image = await createProjectFile.execute({
       principal: f.principal,
       input: {
-        ...createInput(f.projectId, 'image bytes'),
-        name: 'image.png',
-        contentType: 'image/png',
+        ...createImageInput(f.projectId, 'image bytes'),
       },
     })
     const principal: Principal = {
@@ -921,18 +933,16 @@ describe('Project archive download and Markdown snapshot export', () => {
       const image = await createProjectFile.execute({
         principal: f.principal,
         input: {
-          ...createInput(f.projectId, 'same-owner image bytes'),
+          ...createImageInput(f.projectId, 'same-owner image bytes'),
           name: 'diagram.png',
-          contentType: 'image/png',
           secretProvenance: secret,
         },
       })
       const foreign = await createProjectFile.execute({
         principal: other.principal,
         input: {
-          ...createInput(other.projectId, 'foreign image bytes'),
+          ...createImageInput(other.projectId, 'foreign image bytes'),
           name: 'secret.png',
-          contentType: 'image/png',
         },
       })
       const source = await createProjectFile.execute({
@@ -965,7 +975,9 @@ describe('Project archive download and Markdown snapshot export', () => {
           .filter((entry) => !entry.dir)
           .map((entry) => entry.name)
       ).toEqual(['architecture.md', 'assets/diagram.png'])
-      expect(await zip.file('assets/diagram.png')?.async('string')).toBe('same-owner image bytes')
+      expect(await zip.file('assets/diagram.png')?.async('nodebuffer')).toEqual(
+        pngBytes('same-owner image bytes')
+      )
       expect(await zip.file('architecture.md')?.async('string')).toBe(
         visible.replace(`sim:file/${image.file.id}?project=${f.projectId}`, './assets/diagram.png')
       )
@@ -1010,9 +1022,8 @@ describe('Project archive download and Markdown snapshot export', () => {
       const image = await createProjectFile.execute({
         principal: f.principal,
         input: {
-          ...createInput(f.projectId, 'bundled asset'),
+          ...createImageInput(f.projectId, 'bundled asset'),
           name: '.\r.',
-          contentType: 'image/png',
         },
       })
       const source = await createProjectFile.execute({
@@ -1038,7 +1049,7 @@ describe('Project archive download and Markdown snapshot export', () => {
         ).toBe(true)
       }
       const asset = entries.find((entry) => entry.name.startsWith('assets/'))
-      expect(await asset?.async('string')).toBe('bundled asset')
+      expect(await asset?.async('nodebuffer')).toEqual(pngBytes('bundled asset'))
     }
   )
 
@@ -1051,9 +1062,8 @@ describe('Project archive download and Markdown snapshot export', () => {
       const image = await createProjectFile.execute({
         principal: f.principal,
         input: {
-          ...createInput(f.projectId, 'image before'),
+          ...createImageInput(f.projectId, 'image before'),
           name: 'diagram.png',
-          contentType: 'image/png',
         },
       })
       const source = await createProjectFile.execute({
@@ -1071,8 +1081,8 @@ describe('Project archive download and Markdown snapshot export', () => {
             input: {
               projectId: f.projectId,
               fileId: image.file.id,
-              content: 'image after',
-              encoding: 'utf-8',
+              content: pngBytes('image after').toString('base64'),
+              encoding: 'base64',
             },
           })
         }

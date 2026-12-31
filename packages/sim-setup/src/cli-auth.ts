@@ -5,7 +5,7 @@ import { sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import * as p from './prompter'
 import { link, theme } from './theme'
 import { SETUP_USER_AGENT } from './version'
@@ -60,7 +60,7 @@ function normalizeAuthOrigin(origin: string): string {
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('Chat authorization origin cannot contain credentials, a query, or a fragment.')
   }
-  const prefix = parsed.pathname.replace(/\/+$/, '')
+  const prefix = stripTrailingSlashes(parsed.pathname)
   return `${parsed.origin}${prefix}`
 }
 

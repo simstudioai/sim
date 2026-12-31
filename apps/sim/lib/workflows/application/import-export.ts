@@ -106,6 +106,7 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       description: input.description,
       workflow: input.workflow,
       userId: attribution.attributedUserId,
+      ownerIsStandIn: attribution.isStandIn,
       capabilityUserId,
       capabilityHoldsGrants:
         capabilityUserId !== null && principalHoldsGrants(principal, capabilityUserId),

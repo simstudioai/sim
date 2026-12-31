@@ -261,7 +261,7 @@ function capabilityGovernedUserId(principal: TableAccessPrincipal): string | nul
  * modules the organization withholds.
  *
  * A workspace key, which `/api/v1/tables/**` passes here, is gated by the
- * workspace's group alone; see {@link TableAccessPrincipal}.
+ * workspace's group and grants; see {@link TableAccessPrincipal}.
  *
  * Nothing here exempts the executor, and that is question 1 of the two in
  * {@link capabilityGovernedUserId}: an internal JWT presents the run's actor, so
@@ -310,6 +310,8 @@ export async function checkAccess(
       {
         grants: principal.kind === 'user' && principal.grants,
         organizationId: access.workspace?.organizationId ?? null,
+        // Pages read tables as they load, so only a change is an attempt to use them.
+        ...(level === 'read' ? {} : { attempt: 'tables.change' }),
       }
     ))
   ) {

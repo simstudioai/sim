@@ -17,7 +17,7 @@ const HUMAN_PRINCIPAL_POLICY = {
 /**
  * Discovering and running a server's tools: a workflow run, Chat, or a person calling the tools API
  * with their own key or login. Each connects with the MCP credentials of the person it acts as
- * (`requireMcpCredentialUserId`). A workspace key acts as no one, so it has none and stays denied.
+ * (`requireMcpCredentialIdentity`). A workspace key acts as no one, so it has none and stays denied.
  */
 const SERVER_TOOL_PRINCIPAL_POLICY = {
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],

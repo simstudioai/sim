@@ -60,6 +60,16 @@ export type CaptureEvent =
   | { type: 'speaker-names'; session: string; names: Record<string, string> }
   /** How well a session that told speakers apart did, once it is over. */
   | ({ type: 'speaker-stats'; session: string } & SpeakerStats)
+  /** A speech-to-text session Sim gave never became ready: it `timed-out`, or was `closed` first. */
+  | { type: 'session-failed'; track: DesktopMeetingTrack; reason: 'timed-out' | 'closed' }
+  /** What a track transcribed, once it is over: the lines it made, of how many sessions, how loud. */
+  | {
+      type: 'speech-summary'
+      track: DesktopMeetingTrack
+      lines: number
+      sessions: number
+      loudestSample: number
+    }
   /** Speech-to-text kept the key terms it had. */
   | { type: 'keyterms-rejected'; track: DesktopMeetingTrack; reason: string }
   /** A track's sound stopped by itself, and it should be opened again in a moment. */

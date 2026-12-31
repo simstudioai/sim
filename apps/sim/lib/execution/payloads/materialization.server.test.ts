@@ -35,6 +35,7 @@ vi.mock(
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   assertUserFileContentAccess,
+  ExecutionFileAccessError,
   readUserFileContent,
   readUserFileContentWithContributors,
 } from '@/lib/execution/payloads/materialization.server'
@@ -141,6 +142,7 @@ describe('readUserFileContent', () => {
           getForDocuments: expect.any(Function),
         }),
         workspaceId: 'workspace-1',
+        personalFiles: true,
       }
     )
   })
@@ -198,6 +200,12 @@ describe('readUserFileContent', () => {
     await expect(
       readUserFileContent(file, { ...scope, workspaceId: 'foreign', fileKeys: [key] })
     ).rejects.toThrow()
+    await expect(
+      readUserFileContent(file, { ...scope, workspaceId: 'foreign', executionId: 'old-run' })
+    ).rejects.toThrow(ExecutionFileAccessError)
+    await expect(
+      readUserFileContent(file, { ...scope, workspaceId: undefined, executionId: 'old-run' })
+    ).rejects.toThrow(ExecutionFileAccessError)
     expect(mockDownloadServableFileFromStorage).toHaveBeenCalledTimes(1)
   })
 
@@ -408,7 +416,7 @@ describe('readUserFileContent', () => {
         'reader',
         undefined,
         'workspace',
-        { knowledgeAccess: undefined, workspaceId: 'workspace-1' }
+        { knowledgeAccess: undefined, workspaceId: 'workspace-1', personalFiles: true }
       )
     }
   )

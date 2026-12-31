@@ -28,6 +28,7 @@ import { listOrganizationWorkspaceNamesForUser } from '@/lib/workspaces/utils'
  */
 const searchOrganizationMentionsOperation = defineOrganizationOperation({
   id: 'organization.mentions.search',
+  pageRead: true,
   minimumRole: 'member',
   capability: 'copilot.use',
   principalKinds: ['session'],

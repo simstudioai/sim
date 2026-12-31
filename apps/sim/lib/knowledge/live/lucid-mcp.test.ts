@@ -157,6 +157,25 @@ describe('searchLucidMcp', () => {
       expect(page.partial).toBe(false)
     })
 
+    it('reads every candidate it lists in one round, not one slow read after another', async () => {
+      const client = searchClient(ELEVEN_IDS, () => undefined)
+      const answer = client.call.bind(client)
+      const metadataStarted = vi.fn()
+      const release = createDeferred<void>()
+      client.call = async (name, args) => {
+        if (name === 'lucid_get_document_metadata') {
+          metadataStarted()
+          await release.promise
+        }
+        return answer(name, args)
+      }
+      const page = searchLucidMcp(client, { query: 'roadmap', limit: 10, scopes: [] })
+      await flushMacrotask()
+      expect(metadataStarted).toHaveBeenCalledTimes(10)
+      release.resolve()
+      expect((await page).documents).toHaveLength(10)
+    })
+
     it('treats a start date as complete, since Lucid applies it to the search itself', async () => {
       const client = searchClient(ELEVEN_IDS, () => undefined)
       const call = vi.spyOn(client, 'call')

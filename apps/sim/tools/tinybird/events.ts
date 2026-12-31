@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { TINYBIRD_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { TinybirdEventsParams, TinybirdEventsResponse } from '@/tools/tinybird/types'
 import type { ToolConfig } from '@/tools/types'
@@ -66,7 +67,7 @@ export const eventsTool: ToolConfig<TinybirdEventsParams, TinybirdEventsResponse
 
   request: {
     url: (params) => {
-      const baseUrl = params.base_url.trim().replace(/\/+$/, '')
+      const baseUrl = stripTrailingSlashes(params.base_url.trim())
       const url = new URL(`${baseUrl}/v0/events`)
       url.searchParams.set('name', params.datasource.trim())
       // Tinybird selects JSON parsing via the `format=json` query parameter, not the

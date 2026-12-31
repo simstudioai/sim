@@ -66,7 +66,7 @@ function TranscriptRowContent({
     >
       <Button
         variant='ghost-secondary'
-        className='w-12 shrink-0 justify-start self-start p-0 text-caption leading-5 tabular-nums focus-visible:underline'
+        className='w-14 shrink-0 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >
@@ -75,7 +75,8 @@ function TranscriptRowContent({
       <div className='min-w-0 flex-1'>
         {speaker && (
           <div className='flex text-caption leading-5 text-[var(--text-muted)]'>
-            {renderSpeaker?.(speaker, line) ?? speaker}
+            {renderSpeaker?.(speaker, line) ??
+              (search ? <SearchHighlight text={speaker} searchQuery={search} /> : speaker)}
           </div>
         )}
         <p className='text-sm leading-5 break-words text-[var(--text-body)]'>
@@ -94,6 +95,8 @@ interface TranscriptListProps {
   onLineSelect: (seq: number) => void
   loadMoreRef: (sentinel: HTMLDivElement | null) => void
   isLoadingMore: boolean
+  /** Whether every row is here; until then screen readers are told the total is unknown. */
+  complete: boolean
   /** Keeps to the latest line, until the reader scrolls up to read another. */
   follow?: boolean
   renderSpeaker?: RenderSpeaker
@@ -108,6 +111,7 @@ export function TranscriptList({
   onLineSelect,
   loadMoreRef,
   isLoadingMore,
+  complete,
   follow = false,
   renderSpeaker,
   children,
@@ -202,6 +206,8 @@ export function TranscriptList({
                 ref={virtualizer.measureElement}
                 data-index={item.index}
                 role='listitem'
+                aria-setsize={complete ? rows.length : -1}
+                aria-posinset={item.index + 1}
                 aria-current={item.index === selectedIndex || undefined}
                 className='absolute inset-x-0 top-0'
                 style={{ transform: `translateY(${item.start}px)` }}

@@ -1,7 +1,9 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
-import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { isCapabilityRefused } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import { noteExemptionUse } from '@/lib/permission-groups/exemption-use.server'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
@@ -43,29 +45,43 @@ export async function findWithheldBlockType(params: {
   workspaceId: string
   blocks: Iterable<{ type?: string }>
 }): Promise<string | null> {
-  const permissionConfig = await resolvePermissionGroupConfig(
+  const { config, lifted } = await resolvePermissionGroupAccess(
     params.userId,
     params.workspaceId,
     undefined,
     { grants: params.grants }
   )
-  const allowed = toAccessControlAllowlist(permissionConfig?.allowedIntegrations ?? null)
+  for (const withheld of withheldBlockTypes(config, params.blocks)) return withheld
+
+  if (lifted)
+    for (const passed of withheldBlockTypes(lifted.config, params.blocks))
+      noteExemptionUse({
+        group: lifted,
+        restriction: `integration:${resolveAccessControlBlockType(passed).toLowerCase()}`,
+      })
+  return null
+}
+
+/** The type of each block the config's integration allowlist does not name. */
+function* withheldBlockTypes(
+  config: PermissionGroupConfig | null,
+  blocks: Iterable<{ type?: string }>
+): Generator<string> {
+  const allowed = toAccessControlAllowlist(config?.allowedIntegrations ?? null)
 
   /**
    * Hoisted out of the loop: an unrestricted group is the common case, and every
    * workflow save in every ungoverned workspace would otherwise pay two registry
    * lookups per block to reach the same answer.
    */
-  if (allowed === null) return null
+  if (allowed === null) return
 
-  for (const block of params.blocks) {
+  for (const block of blocks) {
     const blockType = block.type
     if (!blockType || CONTAINER_BLOCK_TYPES.has(blockType)) continue
     if (isBlockTypeAccessControlExempt(blockType)) continue
-    if (!allowed.has(resolveAccessControlBlockType(blockType).toLowerCase())) return blockType
+    if (!allowed.has(resolveAccessControlBlockType(blockType).toLowerCase())) yield blockType
   }
-
-  return null
 }
 
 /** The refusal text every persist path renders for a withheld block type. */
@@ -88,7 +104,7 @@ export function withheldBlockTypeMessage(blockType: string): string {
  * workspace creation seeding a starter workflow. No group governs those, because
  * the writer is the platform. `subjectUserId` is `null` for an authoring writer
  * with no person, such as a workspace API key, held to the workspace's group
- * alone.
+ * and grants.
  */
 export interface WorkflowPersistGovernance {
   /** Canonical workspace whose permission group governs the write, or `null` when none does. */
@@ -143,7 +159,10 @@ export async function isCustomToolLibraryWithheld(
 ): Promise<boolean> {
   const { workspaceId, subjectUserId } = governance
   if (!workspaceId) return false
-  return isWorkspaceCapabilityWithheld(subjectUserId, workspaceId, 'custom_tools.use', {
-    grants: governance.subjectHoldsGrants,
-  })
+  return isCapabilityRefused(
+    'custom_tools.use',
+    await resolvePermissionGroupAccess(subjectUserId, workspaceId, undefined, {
+      grants: governance.subjectHoldsGrants,
+    })
+  )
 }

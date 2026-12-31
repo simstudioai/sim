@@ -64,6 +64,7 @@ describe('lockWorkspaceCreationContext', () => {
     await expect(
       lockWorkspaceCreationContext(tx, {
         userId: 'user-1',
+        grants: true,
         organizationId: 'org-1',
         observedOrganizationId: 'org-1',
         governingPermissionGroupOrganizationId: null,
@@ -95,6 +96,7 @@ describe('lockWorkspaceCreationContext', () => {
     await expect(
       lockWorkspaceCreationContext(tx, {
         userId: 'creator-1',
+        grants: true,
         organizationId: 'org-1',
         observedOrganizationId: 'org-1',
         governingPermissionGroupOrganizationId: null,
@@ -119,6 +121,7 @@ describe('lockWorkspaceCreationContext', () => {
     await expect(
       lockWorkspaceCreationContext(tx, {
         userId: 'creator-1',
+        grants: true,
         organizationId: null,
         observedOrganizationId: 'org-1',
         governingPermissionGroupOrganizationId: 'org-1',
@@ -143,6 +146,7 @@ describe('lockWorkspaceCreationContext', () => {
     await expect(
       lockWorkspaceCreationContext(tx, {
         userId: 'creator-1',
+        grants: true,
         organizationId: null,
         observedOrganizationId: 'org-1',
         governingPermissionGroupOrganizationId: 'org-1',
@@ -174,7 +178,7 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(member, [{ role: 'member' }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(false)
     expect(result.status).toBe(403)
@@ -201,7 +205,11 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(member, [{ role: 'member' }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', pinOrganization: true })
+    const result = await getWorkspaceCreationPolicy({
+      userId: 'user-1',
+      grants: true,
+      pinOrganization: true,
+    })
 
     expect(result.canCreate).toBe(false)
     expect(result.workspaceMode).toBe(WORKSPACE_MODE.PERSONAL)
@@ -211,7 +219,7 @@ describe('getWorkspaceCreationPolicy', () => {
   it('blocks free users once they already own one non-organization workspace', async () => {
     queueTableRows(workspace, [{ value: 1 }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(false)
     expect(result.workspaceMode).toBe(WORKSPACE_MODE.PERSONAL)
@@ -234,7 +242,7 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(member, [{ role: 'member' }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(false)
     expect(result.blockedReasonCode).toBe('organization-subscription-inactive')
@@ -261,7 +269,7 @@ describe('getWorkspaceCreationPolicy', () => {
     queueTableRows(member, [{ role: 'owner' }])
     queueTableRows(workspace, [{ value: 0 }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(true)
     expect(result.workspaceMode).toBe(WORKSPACE_MODE.PERSONAL)
@@ -279,7 +287,7 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(workspace, [{ value: 2 }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(true)
     expect(result.workspaceMode).toBe(WORKSPACE_MODE.PERSONAL)
@@ -310,7 +318,7 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(workspace, [{ value: 5 }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(true)
     expect(result.workspaceMode).toBe(WORKSPACE_MODE.PERSONAL)
@@ -325,7 +333,7 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(workspace, [{ value: 5 }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(true)
     expect(result.workspaceMode).toBe(WORKSPACE_MODE.PERSONAL)
@@ -349,6 +357,7 @@ describe('getWorkspaceCreationPolicy', () => {
 
     const result = await getWorkspaceCreationPolicy({
       userId: 'user-1',
+      grants: true,
       activeOrganizationId: 'org-1',
     })
 
@@ -365,7 +374,7 @@ describe('getWorkspaceCreationPolicy', () => {
     })
     queueTableRows(workspace, [{ value: 10 }])
 
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1', grants: true })
 
     expect(result.canCreate).toBe(false)
     expect(result.maxWorkspaces).toBe(10)
@@ -383,6 +392,7 @@ describe('getWorkspaceCreationPolicy', () => {
 
     const result = await getWorkspaceCreationPolicy({
       userId: 'user-1',
+      grants: true,
       activeOrganizationId: null,
       pinOrganization: true,
     })
@@ -408,6 +418,7 @@ describe('getWorkspaceCreationPolicy', () => {
 
     const result = await getWorkspaceCreationPolicy({
       userId: 'user-1',
+      grants: true,
       activeOrganizationId: 'org-1',
     })
 
@@ -422,6 +433,7 @@ describe('getWorkspaceCreationPolicy', () => {
 
     const result = await getWorkspaceCreationPolicy({
       userId: 'external-user-1',
+      grants: true,
       activeOrganizationId: 'org-1',
     })
 

@@ -5,6 +5,8 @@ import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
 interface NewWorkflowRowInput {
   id: string
   userId: string
+  /** See `workflow.ownerIsStandIn`: true when `userId` is not the person creating this. */
+  ownerIsStandIn: boolean
   workspaceId: string
   folderId: string | null
   name: string
@@ -26,6 +28,7 @@ export async function buildNewWorkflowRow(executor: DbTransaction, input: NewWor
   return {
     id: input.id,
     userId: input.userId,
+    ownerIsStandIn: input.ownerIsStandIn,
     workspaceId: input.workspaceId,
     folderId: input.folderId,
     name: input.name,

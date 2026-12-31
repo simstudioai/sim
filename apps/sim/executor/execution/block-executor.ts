@@ -37,6 +37,7 @@ import {
   isHumanInTheLoopBlock,
   isSentinelBlockType,
   isWorkflowBlockType,
+  returnsOutsideData,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
 import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
@@ -91,11 +92,13 @@ import {
 import {
   FUNCTION_BLOCK_CONTEXT_VARS_KEY,
   FUNCTION_BLOCK_DISPLAY_CODE_KEY,
+  isToolInputField,
   type VariableResolver,
 } from '@/executor/variables/resolver'
 import { createAgentStreamPump } from '@/providers/stream-pump'
 import { isRunAbortError } from '@/providers/streaming-tool-loop-shared'
 import type { SerializedBlock } from '@/serializer/types'
+import { projectBoundFunctionParams } from '@/tools/function/bound-code'
 import { redactSideEffectPayload } from '@/tools/side-effects'
 
 const logger = createLogger('BlockExecutor')
@@ -278,12 +281,13 @@ export class BlockExecutor {
     /**
      * Cost of a handler that already finished, kept for the catch below.
      *
-     * A Function block's sandbox is paid for the moment it completes, but the
-     * steps after the handler returns — base64 hydration, and large-value
-     * redaction that deliberately throws rather than emit unredacted data — can
-     * still fail the block. The error those raise carries no cost of its own, so
-     * without holding it here the completed sandbox would go unbilled. Hoisted
-     * for the same reason `streamingPartialOutput` above is.
+     * A Function block's sandbox or an Evaluator's model call is paid for the
+     * moment it completes, but the steps after the handler returns — base64
+     * hydration, and large-value redaction that deliberately throws rather than
+     * emit unredacted data — can still fail the block. The error those raise
+     * carries no cost of its own, so without holding it here the completed work
+     * would go unbilled. Hoisted for the same reason `streamingPartialOutput`
+     * above is.
      */
     let completedHandlerCost: TrustedExecutionCost | undefined
     const testHooks = this.contextExtensions.testHooks
@@ -448,15 +452,20 @@ export class BlockExecutor {
         blockLog.durationMs = duration
         blockLog.success = true
         blockLog.output = filterOutputForLog(block.metadata?.id || '', normalizedOutput, { block })
+        if (completedHandlerCost && !isRecordLike(normalizedOutput.cost)) {
+          blockLog.handlerCost = completedHandlerCost
+        }
         if (compacted.childTraceSpans) {
           blockLog.childTraceSpans = compacted.childTraceSpans
         }
-        const childExecutionId = normalizedOutput[CHILD_EXECUTION_ID_OUTPUT_KEY]
-        if (typeof childExecutionId === 'string' && childExecutionId) {
-          blockLog.childExecution = { executionId: childExecutionId }
-        }
-        if (normalizedOutput[CHILD_TRACE_DISABLED_OUTPUT_KEY] === true) {
-          blockLog.childTraceDisabled = true
+        if (isCustomBlockType(block.metadata?.id)) {
+          const childExecutionId = normalizedOutput[CHILD_EXECUTION_ID_OUTPUT_KEY]
+          if (typeof childExecutionId === 'string' && childExecutionId) {
+            blockLog.childExecution = { executionId: childExecutionId }
+          }
+          if (normalizedOutput[CHILD_TRACE_DISABLED_OUTPUT_KEY] === true) {
+            blockLog.childTraceDisabled = true
+          }
         }
       }
 
@@ -1011,6 +1020,7 @@ export class BlockExecutor {
       parallelId,
       iterationIndex,
       ...(parentIterations?.length && { parentIterations }),
+      ...(returnsOutsideData(block) && { outputIsData: true }),
     }
   }
 
@@ -1122,8 +1132,12 @@ export class BlockExecutor {
         continue
       }
 
-      if (key === 'tools' && Array.isArray(value)) {
-        result[key] = sanitizeTools(value)
+      if (Array.isArray(value) && (key === 'tools' || isToolInputField(block, key))) {
+        result[key] = sanitizeTools(value).map((tool) =>
+          isRecordLike(tool) && isRecordLike(tool.params)
+            ? { ...tool, params: projectBoundFunctionParams(tool.params) }
+            : tool
+        )
         continue
       }
 

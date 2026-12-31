@@ -1,3 +1,4 @@
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
 import { describe, expect, it } from 'vitest'
 import { convertMarkdownToHTML } from '@/tools/telegram/utils'
 
@@ -55,5 +56,30 @@ describe('convertMarkdownToHTML', () => {
     expect(convertMarkdownToHTML('<span class="tg-spoiler">a</span> <span id="x">b')).toBe(
       '<span class="tg-spoiler">a</span> &lt;span id="x"&gt;b'
     )
+  })
+
+  it('links the innermost label when a bracket before it is never closed', () => {
+    expect(convertMarkdownToHTML('[see [docs](https://x.com)')).toBe(
+      '[see <a href="https://x.com">docs</a>'
+    )
+  })
+
+  it.each([
+    ['link labels', '['],
+    ['link URLs', '[a]('],
+    ['underscore bold', ' __a'],
+    ['underscore italic', ' _a'],
+  ])('converts a run of unclosed %s in linear time', (_name, opener) => {
+    expectLinearGrowth((n) => {
+      const text = opener.repeat(n)
+      return () => convertMarkdownToHTML(text)
+    }, 2000)
+  })
+
+  it('escapes a spoiler span whose attributes never end in linear time', () => {
+    expectLinearGrowth((n) => {
+      const text = `<span ${'class=tg-spoiler '.repeat(n)}`
+      return () => convertMarkdownToHTML(text)
+    }, 1000)
   })
 })

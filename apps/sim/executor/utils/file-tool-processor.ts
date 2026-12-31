@@ -8,6 +8,7 @@ import {
   type InternalToolFile,
 } from '@/lib/internal/tool-operations/file-result'
 import { storeInternalToolFileResult } from '@/lib/internal/tool-operations/file-result.server'
+import { isToolCallOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { downloadFileFromUrl } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
@@ -197,9 +198,12 @@ export class FileToolProcessor {
     }
 
     if ((!buffer || buffer.length === 0) && typeof file.url === 'string' && file.url) {
+      // A tool can return the URL of any stored file, so the run itself must be allowed it.
       buffer = await downloadFileFromUrl(file.url, {
         maxBytes: remainingBytes,
         userId: context.userId,
+        workspaceId: context.workspaceId ?? null,
+        personalFiles: isToolCallOfUser(context),
         ...(signal ? { signal } : {}),
       })
     }

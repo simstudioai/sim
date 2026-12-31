@@ -14,6 +14,8 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getHelpEmailAddress } from '@/lib/messaging/email/utils'
 import { MAX_WORKSPACE_FORMDATA_FILE_SIZE } from '@/lib/uploads/shared/types'
+import { getExtensionFromMimeType } from '@/lib/uploads/utils/file'
+import { sniffImageContentType } from '@/lib/uploads/utils/validation'
 
 const logger = createLogger('HelpAPI')
 
@@ -72,12 +74,19 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       if (key.startsWith('image_') && typeof value !== 'string') {
         if (value && 'arrayBuffer' in value) {
           const buffer = Buffer.from(await value.arrayBuffer())
-          const filename = value.name || `image_${key.split('_')[1]}`
-
+          // The bytes decide the type and the name's extension; the declared type never does.
+          const contentType = sniffImageContentType(buffer)
+          if (!contentType) {
+            return NextResponse.json(
+              { error: 'Attach PNG, JPEG, GIF or WebP images only' },
+              { status: 400 }
+            )
+          }
+          const baseName = (value.name || `image_${key.split('_')[1]}`).replace(/\.[^.]*$/, '')
           images.push({
-            filename,
+            filename: `${baseName || 'image'}.${getExtensionFromMimeType(contentType)}`,
             content: buffer,
-            contentType: value.type || 'application/octet-stream',
+            contentType,
           })
         }
       }

@@ -30,6 +30,8 @@ const logger = createLogger('WorkspaceCreate')
 
 export interface CreateWorkspaceParams {
   userId: string
+  /** Whether `userId` is the person acting, so their access grants and admin exemption count. */
+  grants: boolean
   /** Membership observed by the creation-policy read. */
   observedOrganizationId: string | null
   name: string
@@ -119,6 +121,7 @@ export async function createWorkspaceWithProjectInTransaction(
   {
     projectName,
     userId,
+    grants,
     observedOrganizationId,
     name,
     skipDefaultWorkflow = false,
@@ -138,6 +141,7 @@ export async function createWorkspaceWithProjectInTransaction(
   const defaultWorkflowArtifacts = skipDefaultWorkflow ? null : buildDefaultWorkflowArtifacts()
   const lockedCreationContext = await lockWorkspaceCreationContext(tx, {
     userId,
+    grants,
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId: organizationGrant
@@ -206,6 +210,8 @@ export async function createWorkspaceWithProjectInTransaction(
     await insertNewWorkflowRow(tx, {
       id: workflowId,
       userId,
+      /** An organization's API creates managed workspaces, not the member they are recorded under. */
+      ownerIsStandIn: managed !== null,
       workspaceId,
       folderId: null,
       name: 'default-agent',
@@ -330,6 +336,7 @@ export async function createDefaultPersonalWorkspaceInTransaction(
 ): Promise<CreatedWorkspace> {
   return createWorkspaceInTransaction(tx, {
     userId: params.userId,
+    grants: true,
     observedOrganizationId: null,
     name: defaultWorkspaceName(params.userName),
     organizationId: null,

@@ -56,6 +56,7 @@
     "check:permission-group-enforcement": "bun run scripts/check-permission-group-enforcement.ts",
     "check:integration-access": "bun run scripts/check-integration-access.ts",
     "check:capability-subject": "bun run scripts/check-capability-subject.ts",
+    "check:run-person-claims": "bun run scripts/check-run-person-claims.ts",
     "check:audit-coverage": "bun run scripts/check-audit-coverage.ts",
     "check:principal-kind-parity": "bun run scripts/check-principal-kind-parity.ts",
     "check:application-graph": "bun run scripts/check-application-graph.ts",
@@ -199,7 +200,7 @@
     "tar": "7.5.24",
     "tedious": "20.4.4",
     "vite": "8.3.8",
-    "ws": "8.23.1"
+    "ws": "8.23.4"
   },
   "optionalDependencies": {
     "@next/swc-darwin-arm64": "16.5.3",
@@ -216,7 +217,7 @@
     "ajv": "8.20.0",
     "commander": "^15.1.0",
     "concurrently": "10.0.6",
-    "glob": "14.0.6",
+    "glob": "14.0.9",
     "husky": "9.1.7",
     "knip": "6.44.1",
     "pdf-lib": "1.17.1",
@@ -239,6 +240,7 @@
     "oracledb@7.0.1": "patches/oracledb@7.0.1.patch",
     "docx-preview@0.4.1": "patches/docx-preview@0.4.1.patch",
     "echarts@6.1.0": "patches/echarts@6.1.0.patch",
+    "mermaid@11.16.1": "patches/mermaid@11.16.1.patch",
     "next@16.5.3": "patches/next@16.5.3.patch",
     "zod@4.3.6": "patches/zod@4.3.6.patch"
   }

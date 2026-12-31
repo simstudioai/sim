@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { Principal } from '@sim/auth/principal'
+import type { ExecutorOrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
@@ -7,6 +7,7 @@ import { and, eq } from 'drizzle-orm'
 import { type AuthorizingUseCase, defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
+  CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
   credentialGroupDelegationPolicy,
   requireCredentialGroupWorkflowActor,
   requireCurrentWorkflow,
@@ -55,8 +56,11 @@ interface OrganizationAccountConnectionInput {
 }
 
 type AskerAccountInput = Omit<OrganizationAccountConnectionInput, 'email'> & {
-  /** The run's person as the executor confirmed them (with Slack, for a Slack asker). */
-  askerUserId: string
+  /**
+   * The run's person, as a second principal beside the run's workspace authority, never as an ID:
+   * the organization delegation `createExecutorOrganizationPrincipal` minted from `principal`.
+   */
+  asker: ExecutorOrganizationDelegatedPrincipal
 }
 
 interface OrganizationAccountConnectionStatusResult {
@@ -200,9 +204,29 @@ const ASKER_MISMATCH =
   'Sim could not match the person asking to their own organization accounts, so it used none.'
 
 /**
- * The asker's own enrollment, after checking that the person the executor confirmed is this run's
- * subject: the Sim user who started it, or the member whose connected Slack account sent the
- * message. A caller cannot name anyone else.
+ * The asker's user ID, from the organization delegation the executor minted out of the same
+ * binding as `principal`: one `delegationId`, audience and organization.
+ */
+function requireRunAsker(
+  principal: Principal,
+  asker: ExecutorOrganizationDelegatedPrincipal,
+  context: OrganizationAccountsWorkspaceContext
+): string {
+  if (
+    principal.kind !== 'delegated' ||
+    asker.kind !== 'organization_delegated' ||
+    asker.delegationId !== principal.delegationId ||
+    asker.audience !== CREDENTIAL_GROUP_DELEGATION_AUDIENCE ||
+    asker.organizationId !== context.organizationId ||
+    asker.resourceScope.workspaceId !== context.workspaceId
+  )
+    throw new OrchestrationError('forbidden', ASKER_MISMATCH)
+  return asker.subjectUserId
+}
+
+/**
+ * The asker's own enrollment, after checking that the asker is this run's subject: the Sim user
+ * who started it, or the member whose connected Slack account sent the message.
  */
 async function requireAskerEnrollment(
   principal: Principal,
@@ -243,6 +267,10 @@ async function requireVerifiedEmail(userId: string): Promise<string> {
  * Get Connection Status for the person who started the run instead of an email the workflow
  * supplies. Someone with no enrollment is never looked up by email, which could land on an
  * enrollment another person still holds.
+ *
+ * Two identities, each doing one job: `principal` is the run's executor delegation and authorizes
+ * the workspace as every Credential block operation does, and `input.asker` names the person,
+ * accepted only as a delegation minted from that same binding. No input can name anyone else.
  */
 export const getAskerAccountConnectionStatus = defineAuthorizedWorkspaceUseCase({
   operation: credentialGroupOperations.getConnectionStatus,
@@ -253,19 +281,20 @@ export const getAskerAccountConnectionStatus = defineAuthorizedWorkspaceUseCase(
     requireCredentialGroupWorkflowActor(principal)
     context.workspaceAccessPolicy = await requireOrganizationAccountsWorkspaceAccess(context)
   },
-  execute: async ({ principal, input, context }) => {
+  execute: async ({ principal, input: { asker, ...request }, context }) => {
     const { options } = requireAllowedProviderOptions(
       context,
       requireWorkspacePolicy(context),
-      input.providerId
+      request.providerId
     )
+    const askerUserId = requireRunAsker(principal, asker, context)
     const enrollment = await requireAskerEnrollment(
       principal,
       context.credentialGroupId,
-      input.askerUserId
+      askerUserId
     )
-    const email = await requireVerifiedEmail(input.askerUserId)
-    return connectionStatusFor(context, options, { ...input, email }, enrollment?.email ?? null)
+    const email = await requireVerifiedEmail(askerUserId)
+    return connectionStatusFor(context, options, { ...request, email }, enrollment?.email ?? null)
   },
 })
 

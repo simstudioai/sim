@@ -350,7 +350,8 @@ export interface CredentialUserOperation<
 
 function defineCredentialUserOperation<const Id extends string>(
   id: Id,
-  capability: OperationDeclarableCapability | 'none'
+  capability: OperationDeclarableCapability | 'none',
+  options?: Pick<ApplicationOperation, 'pageRead'>
 ): CredentialUserOperation<Id> {
   if (!id.trim()) throw new Error('Credential user operation ID must not be empty')
   if (capability === undefined) {
@@ -373,7 +374,12 @@ function defineCredentialUserOperation<const Id extends string>(
       )
     }
   }
-  return Object.freeze({ id, capability, principalKinds: Object.freeze(['session'] as const) })
+  return Object.freeze({
+    ...options,
+    id,
+    capability,
+    principalKinds: Object.freeze(['session'] as const),
+  })
 }
 
 /**
@@ -388,7 +394,8 @@ function defineCredentialUserOperation<const Id extends string>(
 export const credentialUserOperations = {
   listMemberships: defineCredentialUserOperation(
     'credentials.memberships.list',
-    'integrations.manage'
+    'integrations.manage',
+    { pageRead: true }
   ),
   leaveMembership: defineCredentialUserOperation(
     'credentials.memberships.leave',
@@ -396,11 +403,13 @@ export const credentialUserOperations = {
   ),
   listOAuthConnections: defineCredentialUserOperation(
     'credentials.oauth_connections.list',
-    'integrations.manage'
+    'integrations.manage',
+    { pageRead: true }
   ),
   listConnectedAccounts: defineCredentialUserOperation(
     'credentials.accounts.list',
-    'integrations.manage'
+    'integrations.manage',
+    { pageRead: true }
   ),
   disconnectOAuth: defineCredentialUserOperation(
     'credentials.oauth_connections.disconnect',

@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -31,7 +32,7 @@ export function getPostHogIngestBaseUrl(region?: 'us' | 'eu', host?: string): st
 }
 
 function normalizeHost(host: string): string {
-  const trimmed = host.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(host.trim())
   const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   const validation = validateExternalUrl(withProtocol, 'Self-hosted host', 'configuredEndpoint')
   if (!validation.isValid) {

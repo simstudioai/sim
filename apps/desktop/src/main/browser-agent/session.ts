@@ -96,6 +96,7 @@ import {
   keepSessionCookiesAcrossRestarts,
   withSessionCookieLifetime,
 } from '@/main/browser-agent/session-cookies'
+import { describeTabForAgent, isAccountDownload } from '@/main/browser-agent/sim-pages'
 import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import { attachClientHints } from '@/main/client-hints'
@@ -649,6 +650,11 @@ let browserAppTheme: BrowserTheme = 'system'
 let browserAppearanceTheme: DesktopAppearanceTheme = 'app'
 let browserDefaultZoom: DesktopZoomPercent = 100
 type TrackedBrowserDownload = BrowserDownloadInfo & {
+  /**
+   * Holds the user's account data, so the agent may not save it into the workspace. Absent on
+   * downloads saved before Sim recorded it, which the agent may not save either.
+   */
+  accountData?: boolean
   savePath?: string
   interruptionReason?: string
 }
@@ -726,7 +732,12 @@ function browserDownloadsState(scopeId: string): BrowserDownloadsState {
   return {
     scopeId: resolved,
     downloads: (browserDownloadsByScope.get(resolved) ?? []).map(
-      ({ savePath: _savePath, interruptionReason: _interruptionReason, ...item }) => ({ ...item })
+      ({
+        savePath: _savePath,
+        interruptionReason: _interruptionReason,
+        accountData: _accountData,
+        ...item
+      }) => ({ ...item })
     ),
   }
 }
@@ -864,6 +875,7 @@ function browserDownloadSizeLimitReasonForItem(item: DownloadItem): string | nul
 
 function createTrackedBrowserDownload(
   item: DownloadItem,
+  contents: WebContents,
   state: BrowserDownloadInfo['state'],
   interruptionReason?: string
 ): TrackedBrowserDownload {
@@ -876,6 +888,7 @@ function createTrackedBrowserDownload(
     totalBytes: Math.max(0, item.getTotalBytes()),
     startedAt: new Date().toISOString(),
     interruptionReason,
+    accountData: isAccountDownload(item, contents, browserAppSession?.origin),
   }
 }
 
@@ -1281,7 +1294,7 @@ export function showBrowserDownloadsMenu(
 export function completedBrowserDownload(
   scopeId: string,
   downloadId: string
-): { filename: string; savePath: string } | null {
+): { filename: string; savePath: string; accountData?: boolean } | null {
   const download = browserDownloadsByScope
     .get(resolveBrowserScopeId(scopeId))
     ?.find((candidate) => candidate.id === downloadId)
@@ -1293,7 +1306,8 @@ export function completedBrowserDownload(
   ) {
     return null
   }
-  return { filename: download.filename, savePath: download.savePath }
+  const { filename, savePath, accountData } = download
+  return { filename, savePath, accountData }
 }
 
 /** Reveals a completed download without launching the downloaded file. */
@@ -2107,7 +2121,7 @@ function configureBrowserDownloads(ses: Session): void {
     const admissionReason = browserDownloadAdmissionReason(scopeId, item)
     if (admissionReason) {
       item.cancel()
-      const rejected = createTrackedBrowserDownload(item, 'interrupted', admissionReason)
+      const rejected = createTrackedBrowserDownload(item, contents, 'interrupted', admissionReason)
       recordBrowserDownload(scopeId, rejected)
       withBrowserScope(scopeId, persistBrowserSession)
       logger.warn('Agent browser download rejected by a safety limit', {
@@ -2117,7 +2131,7 @@ function configureBrowserDownloads(ses: Session): void {
       return
     }
 
-    const download = createTrackedBrowserDownload(item, 'progressing')
+    const download = createTrackedBrowserDownload(item, contents, 'progressing')
     const { filename } = download
     const failDownloadSetup = (reason: string, message: string, error: unknown) => {
       download.interruptionReason = reason
@@ -4957,10 +4971,18 @@ export function getAutomationTabsState(): BrowserTabsState {
     scopeId: getBrowserScopeId(),
     tabs: listTabs().map((tab) => {
       const source = contentsById.get(tab.tabId)
+      const shown = describeTabForAgent(
+        {
+          url: agentSecrets.redact(tab.url, source),
+          title: agentSecrets.redact(tab.title, source),
+        },
+        source,
+        browserAppSession?.origin
+      )
       return {
         ...tab,
-        title: agentSecrets.redact(tab.title, source),
-        url: agentSecrets.redact(tab.url, source),
+        ...shown,
+        ...(tab.issue ? { issue: { ...tab.issue, url: shown.url } } : {}),
         active: tab.tabId === automationTabId,
       }
     }),

@@ -1,7 +1,7 @@
 import { isRecordLike } from '@sim/utils/object'
 import {
   citationResults,
-  isCitationTool,
+  citationToolOutput,
   isWebResearchTool,
   toCitationResult,
 } from '@/lib/mothership/chat/citation-evidence'
@@ -10,9 +10,15 @@ import {
  * Keeps only bounded display evidence when large retrieval results leave the live stream,
  * plus a partial-coverage marker so an empty timed-out search never reads as "No results".
  */
-export function compactRetrievalCitations(toolName: string, raw: unknown): unknown {
-  if (!isCitationTool(toolName)) return undefined
-  let output: unknown = raw
+export function compactRetrievalCitations(
+  name: string,
+  raw: unknown,
+  params?: Record<string, unknown>
+): unknown {
+  const ran = citationToolOutput(name, raw, params)
+  if (!ran) return undefined
+  const { toolName } = ran
+  let output: unknown = ran.output
   if (typeof output === 'string') {
     try {
       output = JSON.parse(output)

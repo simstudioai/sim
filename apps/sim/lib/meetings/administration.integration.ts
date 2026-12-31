@@ -4,7 +4,7 @@
  */
 import type { AdminPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { meeting, organization, permissionGroup } from '@sim/db/schema'
+import { meeting, type MeetingSettings, organization, permissionGroup } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
@@ -14,6 +14,8 @@ vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
 const state = vi.hoisted(() => ({
   userId: '',
   meetings: true,
+  /** Whether the organization may have the notice posted in the call's chat. */
+  callNotice: false,
   /** The flag document has never been read. */
   flagsUnread: false,
   hosted: false,
@@ -35,8 +37,11 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
-  const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, context) =>
-    flag === 'meetings' ? state.meetings : original.isFeatureEnabled(flag, context)
+  const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, context) => {
+    if (flag === 'meetings') return state.meetings
+    if (flag === 'meeting-call-notice') return state.callNotice
+    return original.isFeatureEnabled(flag, context)
+  }
   const isFeatureKnownEnabled: typeof original.isFeatureKnownEnabled = async (flag, context) =>
     flag === 'meetings' && state.flagsUnread ? null : isFeatureEnabled(flag, context)
   return { ...original, isFeatureEnabled, isFeatureKnownEnabled }
@@ -171,6 +176,7 @@ async function withholdRecording(disableMeetingRecording: boolean) {
 
 beforeEach(async () => {
   state.meetings = true
+  state.callNotice = false
   state.flagsUnread = false
   state.hosted = false
   organizationId = await addOrganization()
@@ -353,9 +359,7 @@ describe('where meeting notes are off', () => {
 })
 
 it('keeps reading a meeting apart from changing things', async () => {
-  const saves = await Promise.all(
-    Array.from({ length: 61 }, () => patch({ consentReminder: false }))
-  )
+  const saves = await Promise.all(Array.from({ length: 61 }, () => patch({ callNotice: 'off' })))
   expect(saves.filter(({ status }) => status === 429)).toHaveLength(1)
   /** Two tabs open on a three-hour meeting, for a minute. */
   const reads = await Promise.all(Array.from({ length: 70 }, () => call(listRoute, admin)))
@@ -409,15 +413,15 @@ describe('transcript retention', () => {
 describe('meeting settings', () => {
   it('are for admins only; members read just what their recorder needs', async () => {
     expect((await call(readSettings, recorder)).status).toBe(403)
-    expect((await patch({ consentReminder: false }, recorder)).status).toBe(403)
+    expect((await patch({ callNotice: 'off' }, recorder)).status).toBe(403)
     expect((await retain({ meetingTranscriptRetentionHours: 24 }, recorder)).status).toBe(403)
     expect(await stored()).toMatchObject({ meetingSettings: null, dataRetentionSettings: null })
 
-    await patch({ consentReminder: false })
+    await patch({ callNotice: 'off' })
     expect(await call(readRecordingPolicy, recorder)).toEqual({
       status: 200,
       // This deployment stores files locally, which ElevenLabs cannot read, so no audio is kept.
-      body: { policy: { consentReminder: false, keepsAudio: false } },
+      body: { policy: { callNotice: 'off', consentReminder: false, keepsAudio: false } },
     })
   })
 
@@ -429,12 +433,24 @@ describe('meeting settings', () => {
   })
 
   it('change one at a time, the other keeping its value or default', async () => {
-    expect((await patch({ consentReminder: false })).body).toEqual({
-      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: true },
+    expect((await patch({ callNotice: 'off' })).body).toEqual({
+      settings: {
+        transcriptSharing: true,
+        callNotice: 'off',
+        consentReminder: false,
+        transcriptRefinement: true,
+      },
+      canPostNotice: false,
     })
-    expect((await stored()).meetingSettings).toEqual({ consentReminder: false })
+    expect((await stored()).meetingSettings).toEqual({ callNotice: 'off', consentReminder: false })
     expect((await patch({ transcriptRefinement: false })).body).toEqual({
-      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: false },
+      settings: {
+        transcriptSharing: true,
+        callNotice: 'off',
+        consentReminder: false,
+        transcriptRefinement: false,
+      },
+      canPostNotice: false,
     })
     expect((await patch({})).status).toBe(400)
   })
@@ -445,17 +461,138 @@ describe('meeting settings', () => {
       .update(organization)
       .set({ meetingSettings: sql`${JSON.stringify(meetingSettings)}::jsonb` })
       .where(eq(organization.id, organizationId))
-    expect((await patch({ consentReminder: false })).status).toBe(500)
+    expect((await patch({ callNotice: 'off' })).status).toBe(500)
     expect((await stored()).meetingSettings).toEqual(meetingSettings)
   })
 
   it('both survive being saved at once by different people', async () => {
     for (const value of [false, true, false, true, false]) {
-      await Promise.all([patch({ transcriptSharing: value }), patch({ consentReminder: value })])
+      const callNotice = value ? 'remind' : 'off'
+      await Promise.all([patch({ transcriptSharing: value }), patch({ callNotice })])
       expect((await stored()).meetingSettings).toEqual({
         transcriptSharing: value,
+        callNotice,
         consentReminder: value,
       })
     }
+  })
+
+  it('read a reminder saved before there was a choice of notice as that choice', async () => {
+    const policy = async () => (await call(readRecordingPolicy, recorder)).body.policy
+    const shown = async () => (await call(readSettings, admin)).body.settings.callNotice
+    expect(await policy()).toEqual({
+      callNotice: 'remind',
+      consentReminder: true,
+      keepsAudio: false,
+    })
+    for (const [consentReminder, callNotice] of [
+      [false, 'off'],
+      [true, 'remind'],
+    ] as const) {
+      await db
+        .update(organization)
+        .set({ meetingSettings: { consentReminder } })
+        .where(eq(organization.id, organizationId))
+      expect(await shown()).toBe(callNotice)
+      expect(await policy()).toEqual({ callNotice, consentReminder, keepsAudio: false })
+    }
+  })
+
+  it('go on working for a page opened before there was a choice of notice', async () => {
+    expect((await patch({ consentReminder: false })).body.settings).toMatchObject({
+      callNotice: 'off',
+      consentReminder: false,
+    })
+    expect((await stored()).meetingSettings).toEqual({ callNotice: 'off', consentReminder: false })
+    expect((await patch({ consentReminder: true })).body.settings).toMatchObject({
+      callNotice: 'remind',
+      consentReminder: true,
+    })
+    expect(
+      (await patch({ consentReminder: false, callNotice: 'remind' })).body.settings
+    ).toMatchObject({ callNotice: 'remind', consentReminder: true })
+  })
+
+  it('follow a reminder turned off or on by a Sim from before the choice, once back', async () => {
+    const shown = async () => (await call(readSettings, admin)).body.settings.callNotice
+    const save = (meetingSettings: MeetingSettings) =>
+      db.update(organization).set({ meetingSettings }).where(eq(organization.id, organizationId))
+    await save({ callNotice: 'remind', consentReminder: false })
+    expect(await shown()).toBe('off')
+    expect((await call(readRecordingPolicy, recorder)).body.policy).toMatchObject({
+      callNotice: 'off',
+      consentReminder: false,
+    })
+    await save({ callNotice: 'off', consentReminder: true })
+    expect(await shown()).toBe('remind')
+    state.callNotice = true
+    await save({ callNotice: 'post', consentReminder: false })
+    expect(await shown()).toBe('off')
+    await save({ callNotice: 'post', consentReminder: true })
+    expect(await shown()).toBe('post')
+  })
+
+  it('offer posting the notice only where it may be chosen, and remind where it no longer may', async () => {
+    expect(await patch({ callNotice: 'post' })).toMatchObject({ status: 400 })
+    expect((await stored()).meetingSettings).toBeNull()
+    expect((await call(readSettings, admin)).body.canPostNotice).toBe(false)
+
+    state.callNotice = true
+    expect((await patch({ callNotice: 'post' })).body).toMatchObject({
+      settings: { callNotice: 'post' },
+      canPostNotice: true,
+    })
+    // A recorder from before the choice reads only the reminder, so it still reminds.
+    expect((await stored()).meetingSettings).toEqual({ callNotice: 'post', consentReminder: true })
+    expect((await call(readRecordingPolicy, recorder)).body.policy).toMatchObject({
+      callNotice: 'post',
+      consentReminder: true,
+    })
+
+    state.callNotice = false
+    expect((await call(readSettings, admin)).body).toMatchObject({
+      settings: { callNotice: 'remind' },
+      canPostNotice: false,
+    })
+    expect((await call(readRecordingPolicy, recorder)).body.policy).toMatchObject({
+      callNotice: 'remind',
+      consentReminder: true,
+    })
+  })
+})
+
+describe('the notice a recorder posted in the call', () => {
+  const post = (handler: unknown, meetingId: string, body: unknown) =>
+    call(handler, recorder, { method: 'POST', body, meetingId })
+  const recorded = async (meetingId: string) =>
+    (
+      await getMeeting.execute({
+        principal: as(recorder),
+        input: { organizationId, meetingId },
+      })
+    ).callNotice
+
+  it('is kept with the meeting where it was first posted', async () => {
+    const meetingId = generateId()
+    const started = await call(startRoute, recorder, {
+      method: 'POST',
+      body: { id: meetingId, timeZone: 'UTC', deviceId: MAC, callNoticePostedIn: 'zoom' },
+    })
+    expect(started.status).toBe(200)
+    expect(await recorded(meetingId)).toEqual({ postedIn: 'zoom', postedAt: expect.any(Date) })
+
+    expect(await post(stopRoute, meetingId, { capture: 1 })).toMatchObject({ status: 200 })
+    expect(
+      await post(resumeRoute, meetingId, { capture: 2, deviceId: MAC, callNoticePostedIn: 'meet' })
+    ).toMatchObject({ status: 200 })
+    expect(await recorded(meetingId)).toMatchObject({ postedIn: 'zoom' })
+  })
+
+  it('is recorded when first posted on a resume', async () => {
+    const { id: meetingId } = await start()
+    expect(await recorded(meetingId)).toBeNull()
+    await post(stopRoute, meetingId, { capture: 1 })
+    await post(resumeRoute, meetingId, { capture: 2, deviceId: MAC, callNoticePostedIn: 'teams' })
+    expect(await recorded(meetingId)).toMatchObject({ postedIn: 'teams' })
   })
 })

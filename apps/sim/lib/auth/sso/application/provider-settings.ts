@@ -82,6 +82,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
         organizationId: ssoProvider.organizationId,
         jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
         jitSeatClass: ssoProvider.jitSeatClass,
+        ownerApprovedAt: ssoProvider.ownerApprovedAt,
         domainVerified: ssoProvider.domainVerified,
         domainKey: ssoProviderDomainKey,
         isNamedPrimary,
@@ -104,6 +105,7 @@ async function loadProviders(principal: Principal, input: ProviderListInput) {
       organizationId: ssoProvider.organizationId,
       jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
       jitSeatClass: ssoProvider.jitSeatClass,
+      ownerApprovedAt: ssoProvider.ownerApprovedAt,
       domainVerified: ssoProvider.domainVerified,
       domainKey: ssoProviderDomainKey.as('domain_key'),
       isPrimary:
@@ -147,6 +149,7 @@ export interface SsoProviderSettings {
   organizationId: string | null
   jitProvisioningEnabled: boolean
   jitSeatClass: MemberSeatClass
+  ownerApprovedAt: Date | null
   domainVerified: boolean
   domainKey: string
   isPrimary: boolean

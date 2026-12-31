@@ -1,4 +1,5 @@
 import { isPlainRecord } from '@sim/utils/object'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
 
 export interface DesiredWebhookRegistrationIdentity {
@@ -25,7 +26,7 @@ type CanonicalValue =
 /** Normalizes a webhook path for desired-registration identity comparisons. */
 export function normalizeWebhookRegistrationPath(path: string | null): string | null {
   if (path === null) return null
-  return path.trim().replace(/^\/+|\/+$/g, '')
+  return stripSurroundingSlashes(path.trim())
 }
 
 function canonicalizeNumber(value: number): string {

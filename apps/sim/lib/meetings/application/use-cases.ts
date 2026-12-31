@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
+import type { MeetingCallSurface } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
@@ -23,6 +24,7 @@ import {
 } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { checkMeetingUsage } from '@/lib/meetings/billing'
+import type { CalendarEventReference } from '@/lib/meetings/calendar/events'
 import { deliverMeetingDocEvent } from '@/lib/meetings/documents/outbox'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import { readMeetingKeyterms } from '@/lib/meetings/keyterms'
@@ -55,6 +57,8 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
         timeZone: string
         deviceId: string
         takeover: boolean
+        calendarEvent?: CalendarEventReference
+        callNoticePostedIn?: MeetingCallSurface
       }
     >
   ) {
@@ -64,7 +68,9 @@ export const startMeeting = defineAuthorizedOrganizationUseCase({
     }
     const started = await recording.startRecording(call.context, call.input)
     if (started.isNew)
-      runDetached('meeting-calendar-link', () => linkStartingEvent(call, started.recording))
+      runDetached('meeting-calendar-link', () =>
+        linkStartingEvent(call, started.recording, call.input.calendarEvent)
+      )
     return started.recording
   },
 })
@@ -216,7 +222,9 @@ export const resumeMeeting = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { capture: number; deviceId: string }>) {
+  }: OrganizationUseCaseContext<
+    MeetingInput & { capture: number; deviceId: string; callNoticePostedIn?: MeetingCallSurface }
+  >) {
     const resumed = await recording.resumeRecording(await loadMeetingReader(context), input)
     return { ...resumed, ...(await recording.freeNumbers(resumed.id)) }
   },

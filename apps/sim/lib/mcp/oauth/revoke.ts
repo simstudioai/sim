@@ -6,7 +6,9 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { and, eq } from 'drizzle-orm'
 import { decryptSecret } from '@/lib/core/security/encryption'
+import { isSameSite } from '@/lib/mcp/oauth/sign-in-binding'
 import { loadOauthRow } from '@/lib/mcp/oauth/storage'
+import { isSafeOauthUrl } from '@/lib/mcp/oauth/url-validation'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 const logger = createLogger('McpOauthRevoke')
@@ -51,7 +53,9 @@ export async function revokeMcpOauthTokens(
     const metadata = info.authorizationServerMetadata as
       (Record<string, unknown> & { revocation_endpoint?: string }) | undefined
     const revocationEndpoint = metadata?.revocation_endpoint
-    if (!revocationEndpoint) return
+    if (!revocationEndpoint || !isSafeOauthUrl(new URL(revocationEndpoint))) return
+    const { tokenEndpoint } = row.tokens
+    if (tokenEndpoint && !isSameSite(revocationEndpoint, tokenEndpoint)) return
 
     const clientInfo = row.clientInformation
     const clientId = clientInfo?.client_id ?? server.oauthClientId ?? undefined

@@ -214,6 +214,7 @@ export const datadogDestination: DrainDestination<
   displayName: 'Datadog',
   configSchema: datadogConfigSchema,
   credentialsSchema: datadogCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   async test({ config, credentials, signal }) {
     const probe = [

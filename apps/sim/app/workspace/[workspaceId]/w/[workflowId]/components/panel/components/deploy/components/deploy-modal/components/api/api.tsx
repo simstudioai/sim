@@ -16,8 +16,13 @@ import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
+import type { OutputWorkflowState } from '@/lib/workflows/streaming/nested-output-options'
+import { resolveOutputSelectorsLeniently } from '@/lib/workflows/streaming/resolve-output-selectors'
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
+
+const NO_LIVE_STATE: OutputWorkflowState = { blocks: {}, edges: [] }
 
 interface WorkflowDeploymentInfo {
   isDeployed: boolean
@@ -32,6 +37,8 @@ interface WorkflowDeploymentInfo {
 interface ApiDeployProps {
   workflowId: string | null
   deploymentInfo: WorkflowDeploymentInfo | null
+  /** The live version, which is what the API checks a public caller's selection against. */
+  deployedState?: WorkflowState | null
   isLoading: boolean
   needsRedeployment: boolean
   getInputFormatExample: (includeStreaming?: boolean) => string
@@ -65,6 +72,7 @@ const LANGUAGE_SYNTAX: Record<CodeLanguage, 'python' | 'javascript' | 'json'> = 
 export function ApiDeploy({
   workflowId,
   deploymentInfo,
+  deployedState,
   isLoading,
   needsRedeployment,
   getInputFormatExample,
@@ -80,6 +88,7 @@ export function ApiDeploy({
   })
 
   const info = deploymentInfo ? { ...deploymentInfo, needsRedeployment } : null
+  const publicState = info?.isPublicApi ? (deployedState ?? NO_LIVE_STATE) : undefined
 
   /**
    * Thinking and tool frames come off the block's stream sink, independent of
@@ -108,8 +117,19 @@ export function ApiDeploy({
 
   const getStreamPayloadObject = (): Record<string, unknown> => {
     const payload: Record<string, unknown> = { ...getPayloadObject(), stream: true }
-    if (selectedStreamingOutputs && selectedStreamingOutputs.length > 0) {
-      payload.selectedOutputs = selectedStreamingOutputs
+    /** An output picked before access became public may be one the API refuses. */
+    const refused = publicState
+      ? resolveOutputSelectorsLeniently({
+          selectedOutputs: selectedStreamingOutputs,
+          currentBlocks: publicState.blocks,
+          publicAccess: { edges: publicState.edges },
+        }).rejected.map(({ selector }) => selector)
+      : []
+    const selectedOutputs = selectedStreamingOutputs.filter(
+      (selector) => !refused.includes(selector)
+    )
+    if (selectedOutputs.length > 0) {
+      payload.selectedOutputs = selectedOutputs
     }
     /** Paired with the protocol header, which the API requires alongside them. */
     if (hasAgentBlock) {
@@ -509,6 +529,7 @@ console.log(limits);`
               selectedOutputs={selectedStreamingOutputs}
               onOutputSelect={onSelectedStreamingOutputsChange}
               placeholder='Select outputs'
+              publicState={publicState}
               valueMode='label'
               align='end'
             />

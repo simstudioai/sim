@@ -78,7 +78,8 @@ timeout.
   organization lock; withdrawal uses the committed setting.
 - Managed-membership enforcement through the actual batch invitation and
   workspace permission APIs, including successful edits to unmanaged members.
-- Session revocation on deactivation and permanent OAuth grant revocation on
+- A used account keeping its address through a directory rename, session revocation on
+  deactivation, and permanent OAuth grant revocation on
   directory deletion, including an actual OAuth API request after deletion.
 - Membership retention, directory
   reactivation, manual suspension protection, owner protection, and account

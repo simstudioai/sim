@@ -2,12 +2,13 @@ import { db } from '@sim/db'
 import { member, outboxEvent, permissionAccessRequest, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
-import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import type { PermissionAccessRequestEmailKind } from '@/components/emails/notifications'
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
 import { getEmailSubject } from '@/components/emails/subjects'
 import { loadAccessRequestMembership } from '@/lib/access-requests/application/authorization'
+import { ACCESS_REQUEST_MAX_JOINED } from '@/lib/access-requests/constants'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
@@ -15,6 +16,8 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/lib/access-requests/notification-events'
+import { pendingEntryCondition, storedGrantedFor } from '@/lib/access-requests/repository'
+import { isApprovedWithChange } from '@/lib/access-requests/requested-for'
 import { isAccessRequestEnabled } from '@/lib/access-requests/settings'
 import { WORKSPACE_MEMBERSHIP_TARGET_KEY } from '@/lib/access-requests/targets'
 import { isAccountBlocked } from '@/lib/auth/ban'
@@ -44,10 +47,13 @@ async function loadRequest(requestId: string) {
       requesterId: permissionAccessRequest.requesterId,
       workspaceId: permissionAccessRequest.workspaceId,
       status: permissionAccessRequest.status,
+      decidedAt: permissionAccessRequest.decidedAt,
       membershipId: permissionAccessRequest.membershipId,
       targetKey: permissionAccessRequest.targetKey,
       filedByUserId: permissionAccessRequest.filedByUserId,
       decidedBy: permissionAccessRequest.decidedBy,
+      requestedFor: permissionAccessRequest.requestedFor,
+      decision: permissionAccessRequest.decision,
     })
     .from(permissionAccessRequest)
     .where(eq(permissionAccessRequest.id, requestId))
@@ -77,12 +83,49 @@ async function requesterHasCurrentAccess(request: NotificationRequest): Promise<
   const membership = await loadAccessRequestMembership(
     db,
     request.requesterId,
-    request.workspaceId && !isMembershipRequest(request)
+    request.workspaceId &&
+      !isMembershipRequest(request) &&
+      request.requestedFor !== 'requester_everywhere'
       ? { kind: 'workspace', workspaceId: request.workspaceId }
       : { kind: 'organization', organizationId: request.organizationId },
     request.organizationId
   )
   return membership?.membershipId === request.membershipId
+}
+
+/**
+ * The open request to tell reviewers about: the one filed or, once its requester withdrew it or
+ * lost their access, the oldest other request in its workspace entry. Joining an entry announces
+ * nothing, so nothing else tells them of it.
+ */
+async function loadReviewableRequest(requestId: string): Promise<NotificationRequest | null> {
+  const request = await loadRequest(requestId)
+  if (!request) return null
+  if (request.status === 'pending' && (await requesterHasCurrentAccess(request))) return request
+  if (request.requestedFor !== 'workspace' || !request.workspaceId) return null
+  const joined = await db
+    .select({ id: permissionAccessRequest.id })
+    .from(permissionAccessRequest)
+    .where(
+      and(
+        pendingEntryCondition(
+          {
+            organizationId: request.organizationId,
+            workspaceId: request.workspaceId,
+            targetKey: request.targetKey,
+          },
+          false
+        ),
+        ne(permissionAccessRequest.id, request.id)
+      )
+    )
+    .orderBy(asc(permissionAccessRequest.createdAt), asc(permissionAccessRequest.id))
+    .limit(ACCESS_REQUEST_MAX_JOINED)
+  for (const { id } of joined) {
+    const other = await loadRequest(id)
+    if (other?.status === 'pending' && (await requesterHasCurrentAccess(other))) return other
+  }
+  return null
 }
 
 /**
@@ -102,7 +145,8 @@ function requestLink(request: NotificationRequest, recipient: NotificationRecipi
   if (recipient === 'requester') {
     return new URL(
       getMyAccessRequestHref(
-        request.workspaceId
+        /** One for every workspace outlives the requester's place in the one it was filed from. */
+        request.workspaceId && request.requestedFor !== 'requester_everywhere'
           ? { kind: 'workspace', workspaceId: request.workspaceId }
           : { kind: 'organization', organizationId: request.organizationId },
         request.id
@@ -182,13 +226,8 @@ async function deliverNotification(
 export const permissionAccessRequestOutboxHandlers = {
   [PERMISSION_ACCESS_REQUEST_CREATED_EVENT]: async (rawPayload, context) => {
     const { requestId, afterMemberId } = createdPayloadSchema.parse(rawPayload)
-    const request = await loadRequest(requestId)
-    if (
-      !request ||
-      request.status !== 'pending' ||
-      !(await isAccessRequestEnabled(request.organizationId)) ||
-      !(await requesterHasCurrentAccess(request))
-    ) {
+    const request = await loadReviewableRequest(requestId)
+    if (!request || !(await isAccessRequestEnabled(request.organizationId))) {
       return
     }
     if (!hasEmailService()) {
@@ -226,14 +265,12 @@ export const permissionAccessRequestOutboxHandlers = {
   },
   [PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT]: async (rawPayload, context) => {
     const { requestId, recipientUserId } = adminPayloadSchema.parse(rawPayload)
-    const request = await loadRequest(requestId)
+    const request = await loadReviewableRequest(requestId)
     if (
       !request ||
-      request.status !== 'pending' ||
       recipientUserId === request.filedByUserId ||
       !hasEmailService() ||
-      !(await isAccessRequestEnabled(request.organizationId)) ||
-      !(await requesterHasCurrentAccess(request))
+      !(await isAccessRequestEnabled(request.organizationId))
     ) {
       return
     }
@@ -258,7 +295,17 @@ export const permissionAccessRequestOutboxHandlers = {
         .onConflictDoNothing({ target: outboxEvent.id })
     }
     if (isMembershipRequest(request) || !(await requesterHasCurrentAccess(request))) return
-    await deliverNotification(request, 'decided', request.requesterId, 'requester', context)
+    const changed = isApprovedWithChange({
+      requestedFor: request.requestedFor,
+      grantedFor: storedGrantedFor(request),
+    })
+    await deliverNotification(
+      request,
+      changed ? 'approved-with-change' : 'decided',
+      request.requesterId,
+      'requester',
+      context
+    )
   },
   /** The person who filed a request for the requester hears it was decided while they still review. */
   [PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT]: async (rawPayload, context) => {

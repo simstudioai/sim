@@ -84,7 +84,7 @@ describe('readWorkflowRun projection subject', () => {
     )
   })
 
-  it("judges a workspace API key by its workspace's group alone", async () => {
+  it("judges a workspace API key by its workspace's group and grants", async () => {
     const workspaceKey = createWorkspaceApiKeyPrincipal()
 
     await readWorkflowRun.execute({ principal: workspaceKey, input: input([]) })

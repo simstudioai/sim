@@ -11,7 +11,7 @@ import {
   accessRequestSettingsSearchParams,
   accessRequestUrlOptions,
 } from '@/components/access-requests/search-params'
-import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
+import { accessRequestStatusLabel } from '@/components/access-requests/status'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { ACCESS_REQUEST_CATALOG_KINDS } from '@/lib/access-requests/types'
@@ -74,6 +74,7 @@ export function AccessRequestsSettings({
   })
   const currentQuery = view === 'requests' ? requests : catalog
   const showCatalog = view === 'catalog' || (catalog.isSuccess && catalog.data.entries.length > 0)
+  const openRequest = (requestId: string) => void setParams({ requestId }, { history: 'push' })
   const requestsPaused =
     catalog.isSuccess && !catalog.data.enabled && Boolean(catalog.data.organizationId)
   return (
@@ -153,10 +154,8 @@ export function AccessRequestsSettings({
                   key={request.id}
                   title={request.targetLabel}
                   description={new Date(request.createdAt).toLocaleDateString()}
-                  badge={
-                    <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
-                  }
-                  onClick={() => void setParams({ requestId: request.id }, { history: 'push' })}
+                  badge={<ChipTag variant='gray'>{accessRequestStatusLabel(request)}</ChipTag>}
+                  onClick={() => openRequest(request.id)}
                   clickLabel={`View request for ${request.targetLabel}`}
                 />
               ))}
@@ -181,34 +180,58 @@ export function AccessRequestsSettings({
                   </div>
                 </SettingsEmptyState>
               )}
-              {catalog.data.entries.map((entry) => (
-                <SettingsResourceRow
-                  key={JSON.stringify(entry.target)}
-                  icon={entry.state === 'allowed' ? undefined : <Lock />}
-                  iconVariant='plain'
-                  title={entry.label}
-                  badge={
-                    entry.state === 'allowed' ? (
-                      <ChipTag variant='gray'>Available</ChipTag>
-                    ) : undefined
-                  }
-                  trailing={
-                    entry.state === 'requestable' &&
-                    (catalog.data.enabled || entry.pendingRequestId) ? (
-                      <RequestAccessAction
-                        scope={scope}
-                        target={entry.target}
-                        label={entry.label}
-                        pendingRequestId={entry.pendingRequestId}
-                        pendingRequestByAnother={entry.pendingRequestByAnother}
-                        onViewRequest={(requestId) =>
-                          void setParams({ requestId }, { history: 'push' })
-                        }
-                      />
-                    ) : undefined
-                  }
-                />
-              ))}
+              {catalog.data.entries.map((entry) => {
+                const open = entry.choices.filter(
+                  (choice) => choice.state === 'requestable' && !choice.pendingRequestId
+                )
+                /** Someone who can already use it may still ask for the workspace's runs. */
+                const forWorkspace =
+                  entry.state === 'allowed'
+                    ? open.find(({ requestedFor }) => requestedFor === 'workspace')
+                    : undefined
+                return (
+                  <SettingsResourceRow
+                    key={JSON.stringify(entry.target)}
+                    icon={entry.state === 'allowed' ? undefined : <Lock />}
+                    iconVariant='plain'
+                    title={entry.label}
+                    description={forWorkspace?.reason ?? undefined}
+                    badge={
+                      entry.state === 'allowed' ? (
+                        <ChipTag variant='gray'>Available</ChipTag>
+                      ) : undefined
+                    }
+                    trailing={
+                      <div className='flex items-center gap-2'>
+                        {catalog.data.enabled && entry.pendingRequestId && open[0] && (
+                          <RequestAccessAction
+                            scope={scope}
+                            target={entry.target}
+                            label={entry.label}
+                            requestedFor={open[0].requestedFor}
+                            onViewRequest={openRequest}
+                          />
+                        )}
+                        {(entry.pendingRequestId ||
+                          (catalog.data.enabled &&
+                            (entry.choices.length > 0
+                              ? open.length > 0
+                              : entry.state === 'requestable'))) && (
+                          <RequestAccessAction
+                            scope={scope}
+                            target={entry.target}
+                            label={entry.label}
+                            pendingRequestId={entry.pendingRequestId}
+                            pendingRequestByAnother={entry.pendingRequestByAnother}
+                            requestedFor={forWorkspace?.requestedFor}
+                            onViewRequest={openRequest}
+                          />
+                        )}
+                      </div>
+                    }
+                  />
+                )
+              })}
             </div>
           )}
           {(page > 0 || currentQuery.data?.hasMore) && (

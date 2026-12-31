@@ -84,7 +84,7 @@ Object names use the S3 layout above. `sim-*` object metadata uses `x-goog-meta-
 
 Supply **Account name** (3–24 lowercase characters), an existing **Container**, optional **Prefix**, and an **Account key** with write access. Each chunk becomes an NDJSON block blob using the same object layout. Metadata keys are lowercased for Azure.
 
-**Endpoint suffix** supports `blob.core.usgovcloudapi.net` for US Gov and `blob.core.chinacloudapi.cn` for China. The legacy Germany suffix `blob.core.cloudapi.de` is also accepted.
+**Endpoint suffix** supports `blob.core.usgovcloudapi.net` for US Gov and `blob.core.chinacloudapi.cn` for China.
 
 ### Microsoft Sentinel
 
@@ -275,7 +275,7 @@ Deleting source data or a drain doesn't delete what was already exported; manage
 
 ## Rotate credentials or delete a drain
 
-Destination credentials are encrypted and never returned. To rotate them, update the drain through the API with the full new credentials; this keeps its progress. Recreating a drain instead starts the backfill again and duplicates exported data. A drain's source and destination type can't be changed.
+Destination credentials are encrypted and never returned. To rotate them, update the drain through the API with the full new credentials; this keeps its progress. An update that changes a Splunk or webhook URL, or an S3 endpoint, must include the credentials again. Recreating a drain instead starts the backfill again and duplicates exported data. A drain's source and destination type can't be changed.
 
 **Delete** removes the drain and its run history, not exported data. Drain changes, manual runs, and connection tests are recorded in [audit logs](/platform/enterprise/audit-logs).
 

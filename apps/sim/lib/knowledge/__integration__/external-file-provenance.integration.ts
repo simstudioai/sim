@@ -48,7 +48,7 @@ const fetchSpy = vi.spyOn(inputValidation, 'secureFetchWithPinnedIP')
 const validateUrlSpy = vi.spyOn(inputValidation, 'validateUrlWithDNS')
 const EXTERNAL_IMAGE_URL = 'https://fixture.example.test/private/image.png'
 const FIXTURE_SECRET = 'fixture-sim-secret-not-a-live-credential'
-const IMAGE_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01])
+const IMAGE_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01])
 
 async function seed() {
   const ids = createKnowledgeAclFixtureIds()

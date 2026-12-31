@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 
@@ -15,7 +16,7 @@ const HEADER_INJECTION_RE = /[\r\n\0]/
  */
 export function splunkEventEndpoint(url: string): string {
   const parsed = new URL(url)
-  const prefix = parsed.pathname.replace(/\/+$/, '').replace(HEC_PATH_SUFFIX, '')
+  const prefix = stripTrailingSlashes(parsed.pathname).replace(HEC_PATH_SUFFIX, '')
   return `${parsed.origin}${prefix}${HEC_EVENT_PATH}`
 }
 

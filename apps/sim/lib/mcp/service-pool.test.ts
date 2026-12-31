@@ -81,6 +81,7 @@ vi.mock('@/lib/mcp/client', () => ({ McpClient: MockMcpClient }))
 
 const WORKSPACE_ID = 'ws-1'
 const USER_ID = 'user-1'
+const ACTING_USER = { userId: USER_ID, workspaceSecretsOnly: false }
 
 const SERVER_ROW = {
   id: 'server-1',
@@ -91,6 +92,7 @@ const SERVER_ROW = {
   authType: 'headers',
   workspaceId: WORKSPACE_ID,
   headers: {},
+  configuredBy: 'author-1',
   timeout: 30000,
   retries: 3,
   enabled: true,
@@ -184,11 +186,19 @@ describe('McpService connection reuse wiring', () => {
   })
 
   it('leases from the pool (keyed by server+workspace+user) and never disconnects on a hit', async () => {
-    await mcpService.executeTool(USER_ID, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
+    await mcpService.executeTool(
+      ACTING_USER,
+      'server-1',
+      { name: 'do', arguments: {} },
+      WORKSPACE_ID
+    )
 
     expect(mockAcquire).toHaveBeenCalledTimes(1)
     expect(mockAcquire).toHaveBeenCalledWith(
-      expect.objectContaining({ key: `server-1:${WORKSPACE_ID}:${USER_ID}`, serverId: 'server-1' })
+      expect.objectContaining({
+        key: expect.stringContaining(`server-1:${WORKSPACE_ID}:${USER_ID}`),
+        serverId: 'server-1',
+      })
     )
     expect(mockCallTool).toHaveBeenCalledTimes(1)
     expect(mockRelease).toHaveBeenCalledWith(false, false)
@@ -226,7 +236,7 @@ describe('McpService connection reuse wiring', () => {
     )
 
     await mcpService.executeTool(
-      USER_ID,
+      ACTING_USER,
       'server-1',
       { name: 'do', arguments: {} },
       WORKSPACE_ID,
@@ -247,7 +257,7 @@ describe('McpService connection reuse wiring', () => {
     }
     mockAcquire.mockResolvedValueOnce({ client: legacyClient, release: mockRelease })
 
-    await mcpService.discoverServerTools(USER_ID, 'server-1', WORKSPACE_ID, true, onProvenance)
+    await mcpService.discoverServerTools(ACTING_USER, 'server-1', WORKSPACE_ID, true, onProvenance)
 
     expect(mockListTools).toHaveBeenCalledTimes(1)
     expect(onProvenance).toHaveBeenCalledWith({
@@ -259,9 +269,15 @@ describe('McpService connection reuse wiring', () => {
   })
 
   it('bypasses the pool for calls carrying per-request headers', async () => {
-    await mcpService.executeTool(USER_ID, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID, {
-      Authorization: 'Bearer per-call',
-    })
+    await mcpService.executeTool(
+      ACTING_USER,
+      'server-1',
+      { name: 'do', arguments: {} },
+      WORKSPACE_ID,
+      {
+        Authorization: 'Bearer per-call',
+      }
+    )
 
     expect(mockAcquire).not.toHaveBeenCalled()
     expect(mockConnect).toHaveBeenCalledTimes(1)
@@ -273,7 +289,7 @@ describe('McpService connection reuse wiring', () => {
     mockCallTool.mockRejectedValue(new StreamableHTTPError(404, 'session gone'))
 
     await expect(
-      mcpService.executeTool(USER_ID, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
+      mcpService.executeTool(ACTING_USER, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
     ).rejects.toThrow()
 
     expect(mockRelease).toHaveBeenCalledWith(true, false)
@@ -288,7 +304,7 @@ describe('McpService connection reuse wiring', () => {
     mockCallTool.mockRejectedValue(new Error('Request timed out'))
 
     await expect(
-      mcpService.executeTool(USER_ID, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
+      mcpService.executeTool(ACTING_USER, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
     ).rejects.toThrow()
 
     expect(mockRelease).toHaveBeenCalledWith(false, true)
@@ -298,7 +314,7 @@ describe('McpService connection reuse wiring', () => {
     mockCallTool.mockRejectedValue(new UnauthorizedError('token rejected'))
 
     await expect(
-      mcpService.executeTool(USER_ID, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
+      mcpService.executeTool(ACTING_USER, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
     ).rejects.toThrow()
 
     expect(mockRelease).toHaveBeenCalledWith(true, false)
@@ -310,7 +326,7 @@ describe('McpService connection reuse wiring', () => {
       .mockResolvedValueOnce({ content: [] })
 
     const result = await mcpService.executeTool(
-      USER_ID,
+      ACTING_USER,
       'server-1',
       { name: 'do', arguments: {} },
       WORKSPACE_ID

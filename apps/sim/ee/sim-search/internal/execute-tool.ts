@@ -4,12 +4,14 @@ import { z } from 'zod'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
 import { trackSearchRequest } from '@/lib/billing/search-requests/track'
 import { SEARCH_TOOL_REQUEST_TYPES } from '@/lib/billing/search-requests/types'
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 import {
   ORGANIZATION_TOOL_CATALOG,
   organizationToolNameForId,
 } from '@/lib/internal/organization-search/catalog'
 import { createExecutorOrganizationPrincipal } from '@/lib/internal/principals/executor'
+import { ORGANIZATION_SEARCH_PERSONS } from '@/lib/internal/principals/run-person'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
@@ -33,8 +35,16 @@ function failureResponse(toolId: string, error: unknown): Response {
       { error: internalToolIdentityFaultMessage(identityFault) },
       { status: internalToolIdentityFaultStatus(identityFault) }
     )
-  if (error instanceof LiveReadError)
-    return Response.json({ error: error.message }, { status: error.retryable ? 503 : 502 })
+  if (error instanceof LiveReadError) {
+    // A provider refusing on the file's own settings (a Drive owner blocking downloads) is not
+    // Sim failing, so it answers 424 rather than a 5xx the tool layer would log as Sim's fault.
+    const status = error.retryable
+      ? 503
+      : classifyFailure(error) === 'third_party_client'
+        ? 424
+        : 502
+    return Response.json({ error: error.message }, { status })
+  }
   const classified = orchestrationFailureResponse(error, FAILURE_MESSAGE)
   if (classified) return classified
   logger.error('Organization Search tool failed', { toolId, error })
@@ -70,6 +80,7 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const principal = await createExecutorOrganizationPrincipal({
       context: request.context,
       audience: KNOWLEDGE_DELEGATION_AUDIENCE,
+      accepts: ORGANIZATION_SEARCH_PERSONS,
     })
     signal?.throwIfAborted()
     await requireOrganizationSearchAvailable(principal.organizationId)

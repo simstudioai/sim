@@ -2,6 +2,7 @@
 
 import { act } from 'react'
 import { FILE_DOC_SEED, FILE_DOC_TIMEOUTS } from '@sim/realtime-protocol/file-doc'
+import { idbKeyvalMock } from '@sim/testing/mocks/idb-keyval.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Socket } from 'socket.io-client'
@@ -14,7 +15,7 @@ import {
 
 const connection = vi.hoisted(() => ({ socket: null as Socket | null }))
 vi.mock('@/app/workspace/providers/socket-provider', () => ({ useSocket: () => connection }))
-vi.mock('idb-keyval', () => ({ get: async () => undefined, update: async () => {} }))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 import { LiveMarkdownDocument } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/live-markdown-document'
 

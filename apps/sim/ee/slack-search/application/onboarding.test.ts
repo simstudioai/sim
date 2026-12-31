@@ -29,6 +29,7 @@ vi.mock('@/ee/slack-search/lib/onboarding-state', () => ({
 }))
 vi.mock('@/ee/slack-search/lib/onboarding', () => ({
   SLACK_SEARCH_CONNECT_ACCOUNT: 'Create or connect your Sim account',
+  SLACK_SEARCH_CONNECT_SLACK: 'Connect your Slack account',
   SLACK_SEARCH_CONNECT_SOURCES: 'Connect your sources',
   slackSearchOnboardingUrl: (token: string) => `https://sim.test/slack-search/connect/${token}`,
 }))
@@ -100,7 +101,7 @@ const state = {
 }
 const context = {
   installation: { id: 'install1', organizationId: 'org1' },
-  secret: { botToken: 'bot-secret' },
+  secret: { appKind: 'shared', botToken: 'bot-secret' },
 }
 const viewer = { email: 'ALICE@example.com', emailVerified: true }
 const conversationKey = slackSearchConversationKey(

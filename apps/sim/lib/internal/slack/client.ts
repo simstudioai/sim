@@ -106,7 +106,10 @@ export async function requestSlackApi({
   signal?.throwIfAborted()
   if (!isRecordLike(parsed)) throw new Error('Slack API returned an invalid response')
   const scopeHeader = response.headers.get('x-oauth-scopes')
-  const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
+  const retryAfterMs = parseRetryAfter(
+    response.headers.get('retry-after'),
+    Number.POSITIVE_INFINITY
+  )
   return {
     data: parsed,
     status: response.status,

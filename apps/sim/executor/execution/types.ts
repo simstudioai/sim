@@ -3,6 +3,7 @@ import type { Edge } from '@xyflow/react'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { AsyncExecutionCorrelation } from '@/lib/core/async-jobs/types'
 import type { CustomPiiPattern } from '@/lib/guardrails/pii-entities'
+import type { RunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { NodeMetadata } from '@/executor/dag/types'
 import type {
   BlockLog,
@@ -10,7 +11,6 @@ import type {
   ExecutionResumer,
   ExecutorDelegationOrigin,
   NormalizedBlockOutput,
-  SlackAsk,
   StartBlockRunMetadata,
   StreamingExecution,
   UnrecordedModelCost,
@@ -44,7 +44,8 @@ export interface ExecutionMetadata {
   /** Immutable actor/payer decision captured before execution. */
   billingAttribution?: BillingAttributionSnapshot
   sessionUserId?: string
-  workflowUserId?: string
+  /** Whose personal variables a run with no caller reads; null when the workflow lends none. */
+  workflowUserId?: string | null
   triggerType: string
   triggerBlockId?: string
   useDraftState: boolean
@@ -68,8 +69,8 @@ export interface ExecutionMetadata {
   resumeHasPendingPauses?: boolean
   /** Who resumed this attempt, for operations that act as the run's person. */
   resumedBy?: ExecutionResumer
-  /** The Slack message that started the run, for operations that act as its author. */
-  slackAsk?: SlackAsk
+  /** See {@link ExecutorDelegationOrigin.personClaim}; read it through `readRunPersonClaim`. */
+  personClaim?: RunPersonClaim
   /** Original workflow block ID, before loop/parallel sentinel resolution. */
   stopAfterBlockId?: string
   /** A resumed pause completed the stop target before the engine starts. */

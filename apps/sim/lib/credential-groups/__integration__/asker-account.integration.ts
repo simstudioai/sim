@@ -7,7 +7,8 @@
  * that names someone who did not write the message; a run with no person borrowing an account;
  * someone with no enrollment being looked up by email and landing on another person's; a
  * disconnected or expired account reported as connected; a workspace outside the Access tab
- * reading anyone's status.
+ * reading anyone's status; a caller substituting the asker through input, a rewritten asker
+ * principal, or one minted for another run.
  */
 import { db } from '@sim/db'
 import {
@@ -37,7 +38,11 @@ import { getAskerAccountConnectionStatus } from '@/lib/credential-groups/applica
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
 import { connectRequestHandle } from '@/lib/credential-groups/connect-request-handle'
 import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
-import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import {
+  createExecutorOrganizationPrincipal,
+  createExecutorPrincipalFromExecutionContext,
+} from '@/lib/internal/principals/executor'
+import { ASKER_ACCOUNT_PERSONS } from '@/lib/internal/principals/run-person'
 import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { SELECTOR_DELEGATION_AUDIENCE } from '@/lib/selectors/application/operations'
@@ -331,7 +336,7 @@ const fromSlack = (sender: string): ExecutorDelegationOrigin => ({
   },
   executionId: deployedRunId,
   currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
-  slackAsk: ask(),
+  personClaim: { proof: 'slack_ask', ask: ask() },
 })
 const startedInSim = (userId: string): ExecutorDelegationOrigin => ({
   workflowId,
@@ -346,6 +351,20 @@ const scheduled: ExecutorDelegationOrigin = {
   executionId: deployedRunId,
   currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
 }
+
+const fromChat = (visitorId: string): ExecutorDelegationOrigin => ({
+  workflowId,
+  principal: {
+    kind: 'system',
+    serviceId: 'chat',
+    workspaceId,
+    workflowId,
+    subject: { kind: 'authenticated_email', email: emailOf(visitorId) },
+  },
+  personClaim: { proof: 'chat_sso', userId: visitorId },
+  executionId: deployedRunId,
+  currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
+})
 
 const runContext = (
   executorDelegationOrigin: ExecutorDelegationOrigin,
@@ -394,17 +413,55 @@ describe("Get Asker's Account", () => {
     await expect(askerAccount(runContext(scheduled))).rejects.toThrow('this run has no person')
   })
 
-  it('refuses a caller that names someone other than the run’s person', async () => {
-    slackShows('UASKER')
-    const ctx = runContext(fromSlack('UASKER'))
-    const principal = await createExecutorPrincipalFromExecutionContext({
+  it('refuses a deployed chat, whose visitor asked a question but did not hand over an account', async () => {
+    await expect(askerAccount(runContext(fromChat(askerId)))).rejects.toThrow(
+      'this run has no person'
+    )
+  })
+
+  /** The run's workspace authority and the asker principal, minted from one binding as the block does. */
+  const principalsOf = async (ctx: ExecutionContext) => {
+    const audience = CREDENTIAL_GROUP_DELEGATION_AUDIENCE
+    const principal = await createExecutorPrincipalFromExecutionContext({ context: ctx, audience })
+    const asker = await createExecutorOrganizationPrincipal({
       context: ctx,
-      audience: CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
+      audience,
+      accepts: ASKER_ACCOUNT_PERSONS,
+      bound: principal,
     })
+    return { principal, asker }
+  }
+
+  it('acts as the asker principal’s person, whoever an input field names', async () => {
+    slackShows('UASKER')
+    const { principal, asker } = await principalsOf(runContext(fromSlack('UASKER')))
+    const injected = { askerUserId: ownerId }
+    const result = await getAskerAccountConnectionStatus.execute({
+      principal,
+      input: { ...injected, workspaceId, asker, providerId: JIRA },
+    })
+    expect(result).toMatchObject({ connected: true, credentialId: jiraCredentialOf[askerId] })
+  })
+
+  it('refuses an asker principal rewritten to name someone other than the run’s person', async () => {
+    slackShows('UASKER')
+    const { principal, asker } = await principalsOf(runContext(fromSlack('UASKER')))
     await expect(
       getAskerAccountConnectionStatus.execute({
         principal,
-        input: { workspaceId, askerUserId: ownerId, providerId: JIRA },
+        input: { workspaceId, asker: { ...asker, subjectUserId: ownerId }, providerId: JIRA },
+      })
+    ).rejects.toThrow('could not match the person asking')
+  })
+
+  it('refuses an asker principal minted for another run', async () => {
+    slackShows('UASKER')
+    const { principal } = await principalsOf(runContext(fromSlack('UASKER')))
+    const { asker } = await principalsOf(runContext(startedInSim(askerId)))
+    await expect(
+      getAskerAccountConnectionStatus.execute({
+        principal,
+        input: { workspaceId, asker, providerId: JIRA },
       })
     ).rejects.toThrow('could not match the person asking')
   })

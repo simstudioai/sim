@@ -109,7 +109,10 @@ export interface DesktopSettings {
   meetingWindowDocked?: boolean
   /** The microphone meetings hear the person through; absent is this Mac's default. */
   meetingMicrophone?: Microphone
-  /** Whether a call in another app brings the offer to record it; absent is on. */
+  /**
+   * Whether a call in another app, or a meeting on the person's calendar as it begins, brings the
+   * offer to record it; absent is on.
+   */
   meetingCallPrompt?: boolean
   /** The apps, by name, whose calls never bring that offer. */
   meetingCallPromptMuted?: string[]

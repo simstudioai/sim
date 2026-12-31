@@ -54,7 +54,7 @@ The setting applies to future runs. A failure shows consumers only a reference I
 
 Published blocks appear under **Custom Blocks** in the workflow toolbar, subject to [permission groups](/platform/enterprise/access-control). Fill the inputs and reference the named outputs downstream.
 
-The block runs with the source owner's personal secrets and the source workspace's secrets, and its usage is billed to the source workspace. Consumers don't get those credentials or access to the source workspace; they only see the inputs and outputs you expose.
+The block runs with the source workspace's secrets and the personal secrets of whoever made the source workflow (none once they [leave the workspace](/platform/credentials#resolution-identity)), except that MCP server URLs and headers use only the source workspace's secrets. Its usage is billed to the source workspace. Consumers don't get those credentials or access to the source workspace; they only see the inputs and outputs you expose.
 
 ## Update, disable, or delete a block
 

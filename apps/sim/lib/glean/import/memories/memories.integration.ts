@@ -32,11 +32,13 @@ vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/permission-groups/resolve.server')>()
   return {
     ...actual,
-    getUserPermissionConfigForOrganization: async (
-      ...args: Parameters<typeof actual.getUserPermissionConfigForOrganization>
+    getUserPermissionAccessForOrganization: async (
+      ...args: Parameters<typeof actual.getUserPermissionAccessForOrganization>
     ) => {
-      const config = await actual.getUserPermissionConfigForOrganization(...args)
-      return chat.withheld ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideCopilot: true } : config
+      const access = await actual.getUserPermissionAccessForOrganization(...args)
+      return chat.withheld
+        ? { config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideCopilot: true }, lifted: null }
+        : access
     },
   }
 })

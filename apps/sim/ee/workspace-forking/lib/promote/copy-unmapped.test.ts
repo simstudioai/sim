@@ -212,6 +212,7 @@ describe('copyPromoteUnmappedResources - files + folder content-refs', () => {
       sourceWorkspaceId: 'src-ws',
       targetWorkspaceId: 'target-ws',
       userId: 'user-1',
+      userHoldsGrants: true,
       now: new Date(),
       selection: {
         customTools: [],

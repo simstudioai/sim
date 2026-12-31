@@ -1249,6 +1249,13 @@ describe('content reaching Chat is admitted per item', () => {
     }
   )
 
+  /** A `.png` reference must carry the PNG signature to be stored; the rest is the fixture text. */
+  const pngReference = (text: string) =>
+    Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from(text),
+    ])
+
   describe.each([
     ['image', generateImageServerTool],
     ['audio', generateAudioServerTool],
@@ -1277,7 +1284,7 @@ describe('content reaching Chat is admitted per item', () => {
               : classification === 'unrecorded'
                 ? { status: 'unrecorded' }
                 : { status: 'exact', entries: [] }
-        const bytes = Buffer.from(
+        const bytes = pngReference(
           classification === 'entries' ? CANARY.secret : 'ordinary reference bytes'
         )
         const file = await uploadWorkspaceFile(
@@ -1296,7 +1303,7 @@ describe('content reaching Chat is admitted per item', () => {
                   ws(),
                   file.id,
                   fixture.ids.aliceId,
-                  Buffer.from(CANARY.secret),
+                  pngReference(CANARY.secret),
                   undefined,
                   {
                     version: { source: 'api', authorUserId: fixture.ids.aliceId },

@@ -1,8 +1,9 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
-import { connectSpeech } from '@sim/speech-protocol'
+import { connectSpeech, loudestSample } from '@sim/speech-protocol'
 import type { AudioKeeper } from '@/renderer/recorder/audio-keeper'
 import { type AudioSource, openAudioSource } from '@/renderer/recorder/audio-source'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
+import type { SilenceWatch } from '@/renderer/recorder/silence'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CapturePageApi, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 import type { MeetingClock } from '@/shared/meeting-clock'
@@ -56,7 +57,9 @@ export class CaptureTrack {
     /** The meeting's key terms as Sim last gave them; null until it has. */
     private readonly keyterms: () => readonly string[] | null,
     /** What keeps its audio for Sim, when the organization has meetings transcribed again. */
-    private readonly keeper: AudioKeeper | null = null
+    private readonly keeper: AudioKeeper | null = null,
+    /** What tells when the meeting is heard as nothing. */
+    private readonly silence: SilenceWatch | null = null
   ) {}
 
   /** Opens its sound, unless it is open or being opened already. */
@@ -78,6 +81,11 @@ export class CaptureTrack {
     }
     this.inputs = inputs
     void this.settle()
+  }
+
+  /** Has what transcribes it try for speech-to-text again at once, if it had given up saying so. */
+  retryTranscription(): void {
+    this.speech?.retry()
   }
 
   /** Has what transcribes it listen for the meeting's key terms as they are now. */
@@ -145,8 +153,10 @@ export class CaptureTrack {
             if (!heard) return
             const durationMs = (samples.length / MEETING_SAMPLE_RATE) * 1_000
             const startMs = this.placer.place(durationMs, this.clock.now())
-            this.speech?.push(samples, startMs)
+            const loudest = loudestSample(samples)
+            this.speech?.push(samples, startMs, loudest)
             this.keeper?.push(samples, startMs)
+            this.silence?.hear(this.track, loudest, startMs + durationMs)
           },
           onEnded: () => {
             if (this.over || !opened || opened !== this.source) return

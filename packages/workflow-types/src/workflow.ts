@@ -215,6 +215,66 @@ function getWorkflowBlockParentId(block?: WorkflowLockBlock): string | undefined
 }
 
 /**
+ * The ids whose parent chain leads back to themselves. Each id is walked once: a walk stops at an
+ * id an earlier walk finished, and the ids from where it meets its own path onward are the cycle.
+ * Ids that only sit inside a cycle are not on it.
+ */
+export function findParentCycles(
+  ids: Iterable<string>,
+  parentOf: (id: string) => string | null | undefined
+): Set<string> {
+  const cyclic = new Set<string>()
+  const finished = new Set<string>()
+  for (const start of ids) {
+    const path = new Set<string>()
+    let current: string | null | undefined = start
+    while (current != null && !finished.has(current)) {
+      if (path.has(current)) {
+        const ordered = [...path]
+        for (const id of ordered.slice(ordered.indexOf(current))) cyclic.add(id)
+        break
+      }
+      path.add(current)
+      current = parentOf(current)
+    }
+    for (const id of path) finished.add(id)
+  }
+  return cyclic
+}
+
+/** The ids of `blocks` that are, through their `data.parentId` chain, inside themselves. */
+export function findBlocksOnParentCycles(blocks: Record<string, WorkflowLockBlock>): Set<string> {
+  return findParentCycles(Object.keys(blocks), (id) =>
+    Object.hasOwn(blocks, id) ? getWorkflowBlockParentId(blocks[id]) : undefined
+  )
+}
+
+/**
+ * Moves every block that is inside itself to the top level; what those blocks hold stays in them.
+ * Blocks are matched by their own `id`, the value persistence writes, not the record key. Returns
+ * `blocks` itself when nothing had to move.
+ */
+export function detachParentCycles<B extends { id: string; data?: BlockData }>(
+  blocks: Record<string, B>
+): { blocks: Record<string, B>; detachedIds: string[] } {
+  const parents = new Map(
+    Object.values(blocks).map((block) => [block.id, getWorkflowBlockParentId(block)])
+  )
+  const cyclic = findParentCycles(parents.keys(), (id) => parents.get(id))
+  if (cyclic.size === 0) return { blocks, detachedIds: [] }
+  return {
+    blocks: Object.fromEntries(
+      Object.entries(blocks).map(([key, block]) => {
+        if (!cyclic.has(block.id)) return [key, block]
+        const { parentId: _parentId, extent: _extent, ...data } = block.data ?? {}
+        return [key, { ...block, data }]
+      })
+    ),
+    detachedIds: [...cyclic],
+  }
+}
+
+/**
  * Checks whether any parent container in a block's ancestry is locked.
  */
 export function isWorkflowBlockAncestorLocked(

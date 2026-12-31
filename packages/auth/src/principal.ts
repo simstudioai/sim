@@ -893,6 +893,11 @@ export type PrincipalActor =
 export interface PrincipalAttribution {
   actor: PrincipalActor
   attributedUserId: string
+  /**
+   * True when `attributedUserId` did not act: the workspace billing owner filling in for nobody, or
+   * the subject of a Chat turn that only runs under their identity ({@link hasStandInSubject}).
+   */
+  isStandIn: boolean
 }
 
 /**
@@ -1163,25 +1168,35 @@ export function resolvePrincipalAttribution(
     case 'session':
     case 'personal_api_key':
     case 'oauth_access_token':
-      return { actor, attributedUserId: actor.userId }
+      return { actor, attributedUserId: actor.userId, isStandIn: false }
     case 'workspace_api_key': {
       const attributedUserId = context.workspaceBillingOwnerUserId
       if (!attributedUserId) {
         throw new Error('Workspace API key attribution requires a workspace billing owner')
       }
-      return { actor, attributedUserId }
+      return { actor, attributedUserId, isStandIn: true }
     }
     case 'system':
       throw new Error('System principals do not support user attribution')
     case 'resource_delegated':
     case 'organization_delegated':
-      return { actor, attributedUserId: actor.subjectUserId }
+      return {
+        actor,
+        attributedUserId: actor.subjectUserId,
+        isStandIn: hasStandInSubject(principal),
+      }
     case 'delegated': {
-      if (actor.subjectUserId) return { actor, attributedUserId: actor.subjectUserId }
+      if (actor.subjectUserId) {
+        return {
+          actor,
+          attributedUserId: actor.subjectUserId,
+          isStandIn: hasStandInSubject(principal),
+        }
+      }
       if (actor.serviceId !== 'executor') throw new PrincipalSubjectUserRequiredError(actor.kind)
       const attributedUserId = context.workspaceBillingOwnerUserId
       if (!attributedUserId) throw new PrincipalSubjectUserRequiredError(actor.kind)
-      return { actor, attributedUserId }
+      return { actor, attributedUserId, isStandIn: true }
     }
     case 'credential_group_enrollment':
     case 'scim_connection':

@@ -19,6 +19,7 @@ import {
   MAX_INLINE_MATERIALIZATION_BYTES,
 } from '@/lib/execution/payloads/limits'
 import { ExecutionResourceLimitError } from '@/lib/execution/resource-errors'
+import { isRunOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import { createKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import type { StorageContext } from '@/lib/uploads'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -55,6 +56,8 @@ export interface ExecutionMaterializationContext {
   fileKeys?: string[]
   allowLargeValueWorkflowScope?: boolean
   userId?: string
+  /** Whether `userId`'s personal files count. By default, only when `principal` is that user. */
+  personalFiles?: boolean
   requestId?: string
   logger?: Logger
 }
@@ -118,10 +121,12 @@ export function isValidLargeValueKey(ref: LargeValueRef): boolean {
 const LARGE_VALUE_UNAVAILABLE = 'Large execution value is not available in this execution.'
 
 /**
- * Admits a read of `ref` in `context`: the value belongs to the context's workflow, was written by
- * an execution the context may read (or under its workflow scope, or is a key it was granted), and
- * is in the context's workspace. A key naming another workspace is checked against its metadata
- * row, which a move of its workflow re-stamps (`isLargeValueInWorkspace`).
+ * Admits a read of `ref` in `context`: the value was written by an execution the context may read,
+ * or belongs to the context's workflow and is covered by its workflow scope or an exact key grant;
+ * and it is in the context's workspace. An execution's values may sit under several workflows,
+ * since a child workflow runs under its parent's execution id and stores under its own workflow. A
+ * key naming another workspace is checked against its metadata row, which a move of its workflow
+ * re-stamps (`isLargeValueInWorkspace`).
  */
 export async function assertLargeValueRefAccess(
   ref: LargeValueRef,
@@ -145,16 +150,17 @@ export async function assertLargeValueRefAccess(
     throw new Error('Large execution value requires workspace and workflow context.')
   }
   const key = getExecutionKeyParts(ref.key)
-  if (!key || key.workflowId !== context.workflowId) {
+  if (!key) {
     throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
-  // A granted key needs no prefix check: workflow and workspace are each checked on their own.
-  const granted =
-    context.largeValueKeys?.includes(ref.key) ||
-    context.allowLargeValueWorkflowScope ||
-    (allowedExecutionIds.has(key.executionId) &&
-      (!ref.executionId || allowedExecutionIds.has(ref.executionId)))
-  if (!granted) {
+  const writtenByReadableExecution =
+    allowedExecutionIds.has(key.executionId) &&
+    (!ref.executionId || allowedExecutionIds.has(ref.executionId))
+  // Key grants are collected from run data, so they are not trusted across workflows.
+  const grantedInWorkflow =
+    key.workflowId === context.workflowId &&
+    (context.allowLargeValueWorkflowScope || context.largeValueKeys?.includes(ref.key))
+  if (!writtenByReadableExecution && !grantedInWorkflow) {
     throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
   if (key.workspaceId !== context.workspaceId) {
@@ -277,7 +283,11 @@ function assertExecutionFileScope(key: string, options: ExecutionMaterialization
     return
   }
 
-  if (options.workflowId && parts.workflowId !== options.workflowId) {
+  /**
+   * A called workflow stores its files under its own workflow and the run's execution, so within a
+   * known workspace the execution decides, as for large values ({@link assertLargeValueRefAccess}).
+   */
+  if (!options.workspaceId && options.workflowId && parts.workflowId !== options.workflowId) {
     throw new ExecutionFileAccessError()
   }
 
@@ -370,9 +380,10 @@ export async function assertUserFileContentAccess(
 
   const { verifyFileAccess } = await import('@/app/api/files/authorization')
   /**
-   * A knowledge-base file is read as the principal behind the run, when there
-   * is one; `options.userId` alone may be the workflow owner standing in for an
-   * actorless run and must not widen what the run can read.
+   * `options.userId` alone may be the workflow owner standing in for an actorless
+   * run and must not widen what the run can read. With a principal behind the run,
+   * a knowledge-base file is read as it, and the user's personal files are read
+   * only when the user is its subject.
    */
   const knowledgeAccess =
     context === 'knowledge-base' && options.principal
@@ -381,6 +392,7 @@ export async function assertUserFileContentAccess(
   const hasAccess = await verifyFileAccess(file.key, options.userId, undefined, context, {
     knowledgeAccess,
     workspaceId: options.workspaceId,
+    personalFiles: options.personalFiles ?? isRunOfUser(options.principal, options.userId),
   })
   if (!hasAccess) {
     throw new Error('File is not available in this execution.')

@@ -15,6 +15,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { type AtlassianProduct, serviceAccountJsonSchema } from '@/lib/api/contracts/credentials'
 import {
@@ -150,10 +151,7 @@ type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 const FALLBACK_ERROR_MESSAGE = 'Failed to add service account. Try again.'
 
 function normalizeAtlassianDomain(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
+  return stripTrailingSlashes(raw.trim().replace(/^https?:\/\//i, ''))
 }
 
 function messageForAtlassianError(err: unknown, authMethod: AtlassianAuthMethod | null): string {

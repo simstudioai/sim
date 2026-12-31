@@ -1,4 +1,5 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
 import {
   readWorkspaceFileContentMock,
   readWorkspaceFileContentMockFns,
@@ -19,6 +20,7 @@ vi.mock('@/lib/workspace-files/page-document', () => ({
 }))
 
 import {
+  collectSimPageFileReferences,
   renderSimPageDocumentWithAssets,
   renderSimPageDocumentWithContributors,
 } from '@/lib/workspace-files/page-document.server'
@@ -160,5 +162,14 @@ describe('rendered page contributors', () => {
     expect(rendered.html.length).toBeLessThanOrEqual(source.length + Math.ceil((32 * MB * 4) / 3))
     expect(rendered.html).toContain('/api/files/view/image')
     expect(rendered.contributingFiles).toHaveLength(1)
+  })
+})
+
+describe('collectSimPageFileReferences', () => {
+  it('scans an image source whose quote never closes in linear time', () => {
+    expectLinearGrowth((n) => {
+      const html = `<div src="${'/api/files/view/'.repeat(n)}`
+      return () => collectSimPageFileReferences(html)
+    }, 1000)
   })
 })

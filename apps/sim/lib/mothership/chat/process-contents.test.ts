@@ -588,9 +588,13 @@ describe('processContextsServer - MCP contexts', () => {
       },
     ])
     expect(discoverServerTools).not.toHaveBeenCalled()
-    const { tools: catalog } = await buildMcpToolSchemas('user-1', 'ws-1', {
-      complete: ['mcp-server-1'],
-    })
+    const { tools: catalog } = await buildMcpToolSchemas(
+      { userId: 'user-1', userIsActing: true },
+      'ws-1',
+      {
+        complete: ['mcp-server-1'],
+      }
+    )
     expect(discoverServerTools).toHaveBeenCalledTimes(1)
     expect(discoverServerTools).toHaveBeenCalledWith({
       principal: expect.objectContaining({

@@ -1,4 +1,5 @@
 import type { ScimUserAttributes } from '@sim/db/schema'
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
 import { describe, expect, it } from 'vitest'
 import { scimPatchBodySchema } from '@/lib/api/contracts/scim'
 import { SCIM_PATCH_OP_SCHEMA } from '@/ee/scim/lib/protocol/constants'
@@ -87,6 +88,17 @@ describe('applyUserPatch', () => {
       ])
     )
     expect(next.emails).toContainEqual({ value: 'ada.k@acme.test', type: 'work', primary: false })
+  })
+
+  it.each([
+    ['email filter', 'emails'],
+    ['unmodeled attribute filter', 'phoneNumbers'],
+  ])('refuses a value key with a run of spaces in its %s in linear time', (_name, name) => {
+    expectLinearGrowth((n) => {
+      const key = `${name}[type eq${' '.repeat(n)}"`
+      const operations = parseOperations([{ op: 'replace', value: { [key]: 'x' } }])
+      return () => expect(() => applyUserPatch(baseUser(), operations)).toThrow(/is not supported/)
+    }, 20_000)
   })
 
   it('replaces the primary email through Entra’s primary filter', () => {

@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { vi } from 'vitest'
 import { envFlagsMock } from './env-flags.mock'
 import { envMockFns, mockEnvObject } from './env.mock'
@@ -32,7 +33,7 @@ function hasHttpProtocol(url: string): boolean {
 function normalizeBaseUrl(url: string): string {
   const protocol = envFlagsMock.isProd ? 'https://' : 'http://'
   const withProtocol = hasHttpProtocol(url) ? url : `${protocol}${url}`
-  return withProtocol.replace(/\/+$/, '')
+  return stripTrailingSlashes(withProtocol)
 }
 
 function getBaseUrlImpl(): string {

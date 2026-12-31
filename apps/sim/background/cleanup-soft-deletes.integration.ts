@@ -2,10 +2,13 @@
  * Retention cleanup of deleted owned bodies (test sources, release notes) against the disposable TEST_DATABASE_URL database:
  * the foreign keys, the storage ledger, and the deletes all run for real.
  */
+import { dbFor } from '@sim/db'
+import { explainCaptured } from '@sim/db/testing/explain'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { generateId } from '@sim/utils/id'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { prepareLegacyFileArchiveCleanup } from '@/lib/file-retention/legacy-archive'
 import { runCleanupSoftDeletes } from '@/background/cleanup-soft-deletes'
 
 const control = postgres(readTestDatabaseUrl(), { max: 2, onnotice: () => {} })
@@ -41,6 +44,8 @@ async function seedRelease(deletedAt: string | null, sizeBytes: number, patch: n
   return { fileId, releaseId }
 }
 
+afterAll(() => Promise.all([control.end(), dbFor('cleanup').$client.end()]))
+
 describe('Retention cleanup of deleted owned bodies', () => {
   beforeAll(async () => {
     await control.begin(async (tx) => {
@@ -56,15 +61,11 @@ describe('Retention cleanup of deleted owned bodies', () => {
   })
 
   afterAll(async () => {
-    try {
-      await control.begin(async (tx) => {
-        await tx`DELETE FROM workspace WHERE id = ${workspaceId}`
-        await tx`DELETE FROM project WHERE id = ${workspaceId} AND owner_id = ${userId}`
-        await tx`DELETE FROM "user" WHERE id = ${userId}`
-      })
-    } finally {
-      await control.end()
-    }
+    await control.begin(async (tx) => {
+      await tx`DELETE FROM workspace WHERE id = ${workspaceId}`
+      await tx`DELETE FROM project WHERE id = ${workspaceId} AND owner_id = ${userId}`
+      await tx`DELETE FROM "user" WHERE id = ${userId}`
+    })
   })
 
   it('purges an expired test with its source and releases the source bytes', async () => {
@@ -126,4 +127,63 @@ describe('Retention cleanup of deleted owned bodies', () => {
     >`SELECT storage_used_bytes::int FROM workspace WHERE id = ${workspaceId}`
     expect(ws.storage_used_bytes).toBe(before.storage_used_bytes + 10)
   })
+})
+
+describe('Retention lookup of expired files', () => {
+  const prefix = generateId()
+  /** Owners 1 to 50 hold only live files; 51 to 100 hold every expired one. */
+  const ids = Array.from({ length: 50 }, (_, index) => `${prefix}-${index + 1}`)
+
+  beforeAll(async () => {
+    await control.begin(async (tx) => {
+      const owners = tx`SELECT ${prefix} || '-' || n AS id FROM generate_series(1, 100) n`
+      await tx`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
+        VALUES (${prefix}, 'Retention lookup', ${`${prefix}@example.test`}, true, now(), now())`
+      await tx`INSERT INTO organization (id, name, slug) SELECT id, id, id FROM (${owners}) o`
+      await tx`INSERT INTO project (id, name, owner_id) SELECT id, id, ${prefix} FROM (${owners}) o`
+      await tx`INSERT INTO workspace (id, project_id, name, owner_id, billed_account_user_id)
+        SELECT id, id, id, ${prefix}, ${prefix} FROM (${owners}) o`
+      await tx`
+        INSERT INTO workspace_files (id, key, user_id, workspace_id, organization_id, context, original_name, content_type, deleted_at)
+        SELECT f.id, f.id, ${prefix}, CASE WHEN NOT f.org THEN f.owner END, CASE WHEN f.org THEN f.owner END,
+          'knowledge-base', f.id, 'text/plain', f.deleted_at
+        FROM (
+          SELECT ${prefix} || '-file-' || n AS id, n % 2 = 0 AS org,
+            ${prefix} || '-' || CASE WHEN n <= 5000 THEN 51 ELSE 1 END + (n / 2) % 50 AS owner,
+            CASE WHEN n <= 5000 THEN timestamp '2020-01-01' + n * interval '1 minute' END AS deleted_at
+          FROM generate_series(1, 25000) n
+        ) f`
+    })
+    await control`ANALYZE workspace_files`
+  })
+
+  afterAll(async () => {
+    await control.begin(async (tx) => {
+      await tx`DELETE FROM workspace_files WHERE user_id = ${prefix}`
+      await tx`DELETE FROM workspace WHERE owner_id = ${prefix}`
+      await tx`DELETE FROM project WHERE owner_id = ${prefix}`
+      await tx`DELETE FROM organization WHERE id LIKE ${`${prefix}-%`}`
+      await tx`DELETE FROM "user" WHERE id = ${prefix}`
+    })
+  })
+
+  it.each(['workspace', 'organization'] as const)(
+    "finds one %s batch without reading other owners' deleted files",
+    async (kind) => {
+      const nodes = await explainCaptured(
+        dbFor('cleanup'),
+        () =>
+          prepareLegacyFileArchiveCleanup(
+            { kind, ids },
+            { plan: 'free', cutoff: new Date('2020-06-01T00:00:00Z'), label: 'plan' }
+          ),
+        { match: /from "workspace_files"/, analyze: true }
+      )
+
+      const rowsRead = nodes.map(
+        (node) => (node['Actual Rows'] ?? 0) + (node['Rows Removed by Filter'] ?? 0)
+      )
+      expect(Math.max(...rowsRead)).toBe(0)
+    }
+  )
 })

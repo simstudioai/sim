@@ -9,18 +9,13 @@
 import { createLogger } from '@sim/logger'
 import { isPlainRecord, toRecord } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
-import {
-  isSensitiveKey,
-  REDACTED_MARKER,
-  redactExactSensitiveValues,
-} from '@/lib/core/security/redaction'
 import { isReadRequest } from '@/lib/core/utils/http-methods'
 import type { IsolatedFetchPolicy } from '@/lib/execution/isolated-vm'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
 import { readMcpToolOutputSchema } from '@/lib/mcp/output-schema'
 import { parseMcpToolArguments, RUN_CONTEXT_PARAMS } from '@/lib/mcp/tool-arguments'
+import { getPasswordParamIds } from '@/lib/workflows/tool-input/password-params'
 import { getBlock, getBlockByToolName, getBlockRegistry } from '@/blocks/registry'
-import type { BlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
 import type {
   SideEffectPolicy,
@@ -31,9 +26,9 @@ import type {
 } from '@/executor/execution/types'
 import type { ExecutionContext } from '@/executor/types'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
-import { isNonIdentifyingSecretLiteral } from '@/executor/utils/resolved-secret-match-policy'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { stripCloneSuffixes } from '@/executor/utils/subflow-node-id-codec'
+import { maskParamSecrets, SecretScanDepthError } from '@/tools/param-secrets'
 import { prepareToolRequest } from '@/tools/request-transport'
 import { type ExecutableToolConfig, isInternalToolConfig, type ToolResponse } from '@/tools/types'
 
@@ -173,61 +168,6 @@ export function describeToolRequest(
   return { method: prepared.method, url: prepared.url, body: readBody(prepared.body) }
 }
 
-/** Nesting a secret scan follows before it refuses to vouch for a payload. */
-const MAX_SCAN_DEPTH = 100
-
-class SecretScanDepthError extends Error {
-  constructor() {
-    super('Side-effect payload is nested too deeply to scan for secrets')
-    this.name = 'SecretScanDepthError'
-  }
-}
-
-function checkScanDepth(depth: number): void {
-  if (depth > MAX_SCAN_DEPTH) throw new SecretScanDepthError()
-}
-
-/** The secrets a call's params carry, as {@link callSecrets} finds them. */
-interface CallSecrets {
-  /** Values masked wherever they reappear. */
-  values: string[]
-  /**
-   * Password fields of the calling blocks, masked by name at the top level only: a nested field
-   * that shares a generic id (`projectId`, `url`) is row data, and the password's value is still
-   * masked wherever it reappears.
-   */
-  passwordFields: ReadonlySet<string>
-}
-
-/** Every credential-named or password field masked, and each secret value wherever it reappears. */
-function redactCredentials(value: unknown, secrets: CallSecrets, depth = 0): unknown {
-  checkScanDepth(depth)
-  if (typeof value === 'string') return redactExactSensitiveValues(value, secrets.values)
-  if (Array.isArray(value)) {
-    return value.map((item) => redactCredentials(item, secrets, depth + 1))
-  }
-  if (!isPlainRecord(value)) return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      isSensitiveKey(key) || (depth === 0 && secrets.passwordFields.has(key))
-        ? REDACTED_MARKER
-        : redactCredentials(item, secrets, depth + 1),
-    ])
-  )
-}
-
-/** The params a block's password fields fill: each field's id and canonical param. */
-function passwordParamsOf(block: BlockConfig | undefined): ReadonlySet<string> {
-  const params = new Set<string>()
-  for (const subBlock of block?.subBlocks ?? []) {
-    if (!subBlock.password) continue
-    params.add(subBlock.id)
-    if (subBlock.canonicalParamId) params.add(subBlock.canonicalParamId)
-  }
-  return params
-}
-
 /** The static block registry's password params, per block type a run's unsent writes named. */
 const registryPasswordParams = new Map<string, ReadonlySet<string>>()
 
@@ -235,54 +175,19 @@ const registryPasswordParams = new Map<string, ReadonlySet<string>>()
 function passwordParamsFor(blockType: string): ReadonlySet<string> {
   const cached = registryPasswordParams.get(blockType)
   if (cached) return cached
-  const params = passwordParamsOf(getBlock(blockType))
+  const params = getPasswordParamIds(getBlock(blockType)?.subBlocks)
   if (Object.hasOwn(getBlockRegistry(), blockType)) registryPasswordParams.set(blockType, params)
   return params
 }
 
-/**
- * The secrets in `params`: every string under a credential-named field at any depth (an access
- * token, a hosted key, an MCP argument named `apiKey`), and whatever was typed into a password
- * field of the blocks `blockTypes` names, whatever the field is called. A value too short to
- * identify a secret ({@link isNonIdentifyingSecretLiteral}) is masked only by its field, so a
- * one-letter `reset_token` column never rewrites the rest of a row.
- */
-function callSecrets(params: Record<string, unknown>, blockTypes: string[]): CallSecrets {
-  const passwordParams = blockTypes.map(passwordParamsFor)
-  const found = new Set<string>()
-  const collectStrings = (value: unknown, depth: number): void => {
-    checkScanDepth(depth)
-    if (typeof value === 'string') {
-      if (!isNonIdentifyingSecretLiteral(value)) found.add(value)
-    } else if (Array.isArray(value)) {
-      for (const item of value) collectStrings(item, depth + 1)
-    } else if (isPlainRecord(value)) {
-      for (const item of Object.values(value)) collectStrings(item, depth + 1)
-    }
-  }
-  const visit = (value: unknown, depth: number): void => {
-    checkScanDepth(depth)
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item, depth + 1)
-      return
-    }
-    if (!isPlainRecord(value)) return
-    for (const [key, item] of Object.entries(value)) {
-      const isPasswordParam = depth === 0 && passwordParams.some((fields) => fields.has(key))
-      if (isSensitiveKey(key) || isPasswordParam) collectStrings(item, depth + 1)
-      else visit(item, depth + 1)
-    }
-  }
-  visit(params, 0)
-  return {
-    values: [...found],
-    passwordFields: new Set(passwordParams.flatMap((fields) => [...fields])),
-  }
+/** The password fields of every block `blockTypes` names. */
+function passwordFieldsFor(blockTypes: string[]): ReadonlySet<string> {
+  return new Set(blockTypes.flatMap((blockType) => [...passwordParamsFor(blockType)]))
 }
 
 /**
  * `value` with every secret the run resolved masked by its registry, then the secrets `params`
- * carry ({@link callSecrets}) by field and by value. The registry goes first: a value masked inside
+ * carry ({@link maskParamSecrets}) by field and by value. The registry goes first: a value masked inside
  * a resolved secret would leave the rest of it unmatched. Null when the registry cannot vouch that
  * no secret remains.
  */
@@ -295,13 +200,11 @@ function maskSecrets(
 ): Record<string, unknown> | null {
   const projection = projectResolvedSecretModelContent(value, registry)
   if (!projection.safe || !isPlainRecord(projection.value)) return null
-  const secrets = callSecrets(params, blockTypes)
-  const masked = redactCredentials(projection.value, {
-    ...secrets,
-    values: [
-      ...secrets.values,
-      ...knownSecrets.filter((secret) => !isNonIdentifyingSecretLiteral(secret)),
-    ],
+  const masked = maskParamSecrets(projection.value, {
+    sources: [params],
+    passwordFields: passwordFieldsFor(blockTypes),
+    knownSecrets,
+    maskCredentialPatterns: true,
   })
   return isPlainRecord(masked) ? masked : null
 }

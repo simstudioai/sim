@@ -17,6 +17,7 @@ import {
   type TimeoutAbortController,
 } from '@/lib/core/execution-limits'
 import type { DbTransaction } from '@/lib/db/types'
+import { personalEnvLender } from '@/lib/environment/utils'
 import { subscribeToExecutionCancellation } from '@/lib/execution/cancellation'
 import {
   createExecutionEventWriter,
@@ -1555,6 +1556,8 @@ export class PauseResumeManager {
             ...stateCopy.blockLogs[blockLogIndex],
             blockId: stateBlockKey,
             output: filteredOutput,
+            // The submission is merged in here, also into a Wait block or a log saved unmarked.
+            outputIsData: true,
             durationMs: pauseDurationMs,
             endedAt: new Date().toISOString(),
           }
@@ -1758,6 +1761,8 @@ export class PauseResumeManager {
     if (preprocessingResult.actorUserId) {
       metadata.userId = preprocessingResult.actorUserId
     }
+    /** Read again, not from the snapshot: the owner may have been replaced while the run waited. */
+    metadata.workflowUserId = personalEnvLender(preprocessingResult.workflowRecord)
 
     logger.info('Invoking executeWorkflowCore for resume', {
       resumeExecutionId,

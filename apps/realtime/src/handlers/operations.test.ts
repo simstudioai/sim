@@ -56,6 +56,7 @@ function createRoomManager(socketId: string, role: string): IRoomManager {
     getRoomUsers: vi.fn().mockResolvedValue([{ socketId, userId: `user-${socketId}`, role }]),
     updateUserActivity: vi.fn().mockResolvedValue(undefined),
     updateRoomLastModified: vi.fn().mockResolvedValue(undefined),
+    emitToRoom: vi.fn(),
   } as unknown as IRoomManager
 }
 
@@ -72,11 +73,12 @@ function committedPositionUpdate() {
 
 function setup(id: string, role: string) {
   const { socket, handlers, toEmit } = createSocket(id)
+  const roomManager = createRoomManager(id, role)
   setupOperationsHandlers(
     socket as unknown as Parameters<typeof setupOperationsHandlers>[0],
-    createRoomManager(id, role)
+    roomManager
   )
-  return { socket, handlers, toEmit }
+  return { socket, handlers, toEmit, roomManager }
 }
 
 describe('workflow operation ACL', () => {
@@ -137,6 +139,40 @@ describe('workflow operation ACL', () => {
         WORKFLOW_ID,
         expect.objectContaining({ operation: 'update-position' })
       )
+    })
+
+    it.each([
+      {
+        operation: 'batch-update-parent',
+        payload: { updates: [{ id: BLOCK_ID, parentId: 'loop-1', position: { x: 0, y: 0 } }] },
+      },
+      { operation: 'batch-remove-blocks', payload: { ids: [BLOCK_ID] } },
+      {
+        operation: 'batch-toggle-enabled',
+        payload: { blockIds: [BLOCK_ID], previousStates: { [BLOCK_ID]: true } },
+      },
+      {
+        operation: 'batch-toggle-handles',
+        payload: { blockIds: [BLOCK_ID], previousStates: { [BLOCK_ID]: true } },
+      },
+    ])('tells the room to reload when $operation is refused', async ({ operation, payload }) => {
+      mockPersist.mockResolvedValue({ reconcile: true })
+      const { handlers, toEmit, roomManager } = setup(`sock-write-${operation}`, 'write')
+
+      await handlers['workflow-operation']({
+        operationId: 'op-2',
+        operation,
+        target: 'blocks',
+        timestamp: Date.now(),
+        payload,
+      })
+
+      expect(roomManager.emitToRoom).toHaveBeenCalledWith(
+        { type: 'workflow', id: WORKFLOW_ID },
+        'workflow-updated',
+        expect.objectContaining({ workflowId: WORKFLOW_ID })
+      )
+      expect(toEmit).not.toHaveBeenCalledWith('workflow-operation', expect.anything())
     })
   })
 })

@@ -374,6 +374,7 @@ export const revertProjectFileVersion = defineAuthorizedProjectFileUseCase({
       name: snapshot.file.originalName,
       contentType: snapshot.version.contentType,
       content,
+      copiedFromStoredFile: true,
     })
     return { snapshot, staged }
   },

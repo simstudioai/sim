@@ -538,6 +538,7 @@ export const workflowOperations = {
   // permission-group-exempt: an export returns the graph its reader can already open; logs.export withholds execution logs, not definitions
   export: defineWorkspaceOperation({
     id: 'workflows.export',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',
@@ -673,6 +674,7 @@ export const workflowOperations = {
   // permission-group-exempt: a run's own output bytes belong to the run its reader may already open; files.bulk_download withholds the workspace file store, and logs.trace_spans withholds the run's listed fields — including readRun's file list — not the right to fetch one named file
   downloadRunFile: defineWorkspaceOperation({
     id: 'workflows.download_run_file',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',

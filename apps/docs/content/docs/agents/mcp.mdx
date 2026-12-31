@@ -43,6 +43,17 @@ URL: https://api.example.com/mcp
 Authorization: Bearer {{MCP_API_TOKEN}}
 ```
 
+A reference resolves only to a secret that the person who last changed the URL or a header may use:
+
+- **Workspace secrets** work for everyone who may use them, as long as that person may use them too.
+- **Personal secrets** work only for that person. For per-person access on a shared server, use OAuth.
+
+If that person leaves the workspace, references stop resolving. To fix a server, someone who may use the secret adds any extra header and saves. They can remove that header afterwards. Saving without a change doesn't count.
+
+A forked workspace keeps the original person, so the references stop working there unless that person is a member of the fork. A server set up with a workspace API key can use workspace secrets only.
+
+Personal secrets also resolve only when a person runs the workflow or chats. Schedules, webhooks, tables, custom blocks, workspace API keys, public API calls and deployed chats use workspace secrets only, and fail if a reference exists only as a personal secret.
+
 Sim masks exact secret values in stored MCP tool-call traces unless the secret's visibility setting exempts them. See [Execution log protection](/platform/credentials#execution-log-protection).
 
 ### Connection identity

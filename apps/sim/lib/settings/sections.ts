@@ -63,14 +63,14 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       label: 'Permission groups',
       uiSection: 'access-control',
       guidance:
-        'A workspace follows the one non-default group that lists it, else the default group, else no restrictions. A group governs everyone in its workspaces, owners and Admins included, and names no people: to give someone more, use a grant. A workspace can be in one non-default group, so move it by removing it from the other group first. Updating workspaceIds replaces the whole list, so read the group’s workspaces first and send every one to keep. Creating personal API keys, Search API, and signing in to OAuth apps or the CLI follow the default group plus grants that apply everywhere; using those credentials in a workspace is also checked against that workspace’s group and the person’s grants there.',
+        'A workspace follows the one non-default group that lists it, else the default group, else no restrictions. A group governs everyone in its workspaces except organization owners and Admins acting for themselves, and names no people: to give someone more, use a grant. A workspace can be in one non-default group, so move it by removing it from the other group first. Updating workspaceIds replaces the whole list, so read the group’s workspaces first and send every one to keep. For everyone else, creating personal API keys, Search API, and signing in to OAuth apps or the CLI follow the default group plus grants that apply everywhere; using those credentials in a workspace is also checked against that workspace’s group, its grants, and the person’s grants there.',
     },
     {
       id: 'grants',
       label: 'Access grants and who has what',
       uiSection: 'grants',
       guidance:
-        'A grant gives the people it names, or a directory group’s members, more access, optionally until an end date. In a workspace it turns on only items that workspace’s group marks Can request, everywhere or in chosen workspaces. Account items such as Search API and OAuth apps need a grant that applies everywhere. It counts only when that person is the one acting, never in schedule, webhook, workspace API key or public chat runs. To explain what someone can use and what decided it, read their effective access.',
+        'A grant gives more access, optionally until an end date, and turns on only items a workspace’s group marks Can request. A `people` grant is for the people it names or a directory group’s members, everywhere or in chosen workspaces, and counts only when that person is the one acting. A `workspaces` grant is for everyone working in its workspaces and every run there; it is the only kind schedule, webhook, workspace API key and public chat runs use, so give trigger blocks such as Schedule, and the public API, with one. Its audience cannot change once created. Account items such as Search API and OAuth apps need a people grant that applies everywhere. To explain what someone can use and what decided it, read their effective access.',
     },
     {
       id: 'requests',

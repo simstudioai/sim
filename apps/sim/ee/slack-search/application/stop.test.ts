@@ -87,7 +87,10 @@ const job = {
 const stop = () => stopSlackSearchThread.execute({ principal, input })
 
 beforeEach(() => {
-  mocks.authorize.mockResolvedValue({ installation, secret: { botToken: 'token' } })
+  mocks.authorize.mockResolvedValue({
+    installation,
+    secret: { appKind: 'shared', botToken: 'token' },
+  })
   mocks.sender.mockResolvedValue({ email: 'member@fixture.test' })
   mocks.member.mockResolvedValue('member1')
   organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation.mockResolvedValue({
@@ -127,7 +130,13 @@ beforeEach(() => {
 describe('Slack native Stop', () => {
   it('authorizes the sender and cancels active and pending turns before clearing Slack status', async () => {
     await stop()
-    expect(mocks.member).toHaveBeenCalledWith('org1', 'T1', 'U1', 'member@fixture.test')
+    expect(mocks.member).toHaveBeenCalledWith({
+      appKind: 'shared',
+      organizationId: 'org1',
+      teamId: 'T1',
+      slackUserId: 'U1',
+      email: 'member@fixture.test',
+    })
     expect(
       organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation
     ).toHaveBeenCalledWith(
@@ -180,7 +189,7 @@ describe('Slack native Stop', () => {
   })
   it('does not deliver after the installation is disabled', async () => {
     mocks.authorize
-      .mockResolvedValueOnce({ installation, secret: { botToken: 'token' } })
+      .mockResolvedValueOnce({ installation, secret: { appKind: 'shared', botToken: 'token' } })
       .mockResolvedValueOnce(null)
     await stop()
     expect(mocks.abort).toHaveBeenCalledTimes(2)

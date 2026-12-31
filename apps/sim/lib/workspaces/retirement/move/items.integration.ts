@@ -956,8 +956,8 @@ describe('moving items out of a retired workspace', () => {
     })
 
     it('moves only with the images its content displays', async () => {
-      const image = await upload('png', 'chart.png', 'image/png')
-      const keyed = await upload('png', 'logo.png', 'image/png')
+      const image = await upload(PNG, 'chart.png', 'image/png')
+      const keyed = await upload(PNG, 'logo.png', 'image/png')
       const linked = await upload('text', 'appendix.txt')
       const markdown = await upload(
         [
@@ -994,9 +994,7 @@ describe('moving items out of a retired workspace', () => {
 
       await move([markdown, page, image, keyed])
       const opened = await open(page.key, recipientId)
-      expect(opened.body).toContain(
-        `data:image/png;base64,${Buffer.from('png').toString('base64')}`
-      )
+      expect(opened.body).toContain(`data:image/png;base64,${PNG.toString('base64')}`)
       expect(await workspaceOf(linked)).toBe(sourceId)
     })
 
@@ -2205,11 +2203,11 @@ describe('moving items out of a retired workspace', () => {
         .where(eq(executionLargeValues.key, ref.key ?? ''))
       expect(value).toEqual({ workspaceId: targetId })
 
-      /** The same pointer on another workflow's log reads nothing from the old workspace. */
+      /** The same pointer on the log of another workflow's own run reads nothing. */
       const other = await insertWorkflow({ workspaceId: targetId, userId: ownerId, name: 'Other' })
       const foreign = await materializeExecutionData(
         log?.executionData as Record<string, unknown>,
-        { workspaceId: targetId, workflowId: other, executionId }
+        { workspaceId: targetId, workflowId: other, executionId: generateId() }
       )
       expect(foreign).not.toHaveProperty('finalOutput')
     })
@@ -2598,7 +2596,7 @@ describe('moving items out of a retired workspace', () => {
         const liveBase = await insertKnowledgeBase({ name: 'Live only' })
         const child = await asItem({ name: 'Child' })
         const typedTable = await insertTable([], 'typed')
-        const image = await upload('png', 'logo.png', 'image/png')
+        const image = await upload(PNG, 'logo.png', 'image/png')
         await db.insert(workspaceEnvironment).values({
           id: generateId(),
           workspaceId: sourceId,
@@ -3254,7 +3252,7 @@ describe('moving items out of a retired workspace', () => {
     }
 
     it('lets a key with the write scope move items and names everything a refusal lacks', async () => {
-      const image = await upload('png', 'chart.png', 'image/png')
+      const image = await upload(PNG, 'chart.png', 'image/png')
       const file = await upload(
         `![chart](/api/files/view/${image.id})`,
         'report.md',
