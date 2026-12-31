@@ -23,6 +23,12 @@ describe('markdownToPlainText', () => {
     )
   })
 
+  it('keeps the link after an escaped exclamation mark, and still drops an image after an escaped backslash', () => {
+    expect(markdownToPlainText('Done\\![notes](https://example.com) \\\\![logo](l.png) end')).toBe(
+      'Done\\!notes \\\\ end'
+    )
+  })
+
   it('keeps the text around an unclosed image or link', () => {
     expect(markdownToPlainText('a ![b](c\nd [e](f\ng [h](i) ![j](k) l')).toBe(
       'a ![b](c d [e](f g h l'
