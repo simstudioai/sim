@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { LoadingStatus } from '@/components/ui'
+import { Progress } from '@/components/ui/progress'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
@@ -120,20 +121,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
               )}
             </div>
           )}
-          {running && (
-            <div
-              role='progressbar'
-              aria-valuemin={0}
-              aria-valuemax={cases.length}
-              aria-valuenow={finished}
-              className='h-1 overflow-hidden rounded-full bg-[var(--surface-active)]'
-            >
-              <div
-                className='h-full rounded-full bg-[var(--brand-blue)] transition-[width] duration-500 ease-out'
-                style={{ width: `${cases.length === 0 ? 0 : (finished / cases.length) * 100}%` }}
-              />
-            </div>
-          )}
+          {running && <Progress size='sm' value={finished} max={cases.length} />}
           {viewedRunId && selected.error && (
             <QueryLoadError query={selected} fallback="Couldn't load run" />
           )}

@@ -35,6 +35,10 @@
  *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
  *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`). It owns the retired
  *   `shadow-[inset_0_-1px_0…]` line here; `check:source-text` reports that form everywhere else.
+ * - `selection-colour` (`sim-styling.md` "Color Tokens"): a `selection:bg-[var(--x)]` naming any
+ *   token but `--selection-muted`. Text selection is the one global `::selection` in globals.css
+ *   (translucent, no ink override), so a second selection colour is deleted, not re-tokened. Read
+ *   in UI modules, the shells and emcn's own source.
  * - `arbitrary-spacing` (`sim-styling.md` "Never"; ratcheted): a spacing or size utility with an
  *   arbitrary pixel value (`gap-[8px]`, `w-[354px]`, `-mt-[2px]`, `max-h-[320px]`). Tailwind v4's
  *   spacing scale has a step for every multiple of 0.25 (4px per unit), so each whole-pixel value
@@ -73,6 +77,8 @@ const FIXES = {
     'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
   'hover-scale':
     'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale, translate or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'selection-colour':
+    'Delete the selection override: text selection is the global `::selection` (`--selection-muted`, no ink override) in apps/sim/app/_styles/globals.css, the same on every surface (.claude/rules/sim-styling.md "Color Tokens").',
   'arbitrary-spacing':
     'Use the spacing scale: a step is 4px, so `N` px is `N / 4` (`gap-[8px]` → `gap-2`, `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`). An arbitrary value is for a token or a calc (`w-[var(--sidebar-width)]`), never a pixel literal (.claude/rules/sim-styling.md "Never").',
   'arbitrary-radius-shadow':
@@ -289,6 +295,25 @@ function findArbitrarySpacing(file: string, program: Node): Violation[] {
   return violations
 }
 
+const SELECTION_VARIANT = /(?:^|:)selection:/
+
+const SELECTION_FILL = /^bg-\[var\(--([\w-]+)\)\]$/
+
+/** A `selection:` fill naming a token other than the shared `--selection-muted`. */
+function findSelectionColours(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      if (!SELECTION_VARIANT.test(variantPrefixOf(token))) continue
+      const name = SELECTION_FILL.exec(utilityOf(token))?.[1]
+      if (name && name !== 'selection-muted') {
+        violations.push({ rule: 'selection-colour', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  return violations
+}
+
 /** Class-string tokens of a UI module: `hover-reveal`, `hover-scale`, `arbitrary-radius-shadow`. */
 function findClassTokenRules(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
@@ -338,6 +363,10 @@ const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) => f.styled && /hover[:/]|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(f.source),
     find: (f, program) => findClassTokenRules(f.path, program),
+  },
+  {
+    wants: (f) => (f.styled || f.chrome) && f.source.includes('selection:'),
+    find: (f, program) => findSelectionColours(f.path, program),
   },
   {
     wants: (f) => (f.styled || f.chrome) && /-\[\d+px\]/.test(f.source),

@@ -1,3 +1,4 @@
+import { CHART_TICK_FONT_SIZE } from '@sim/emcn'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import type { ChartTonePalette } from '@/lib/charts/annotations'
 import { CHART_BAR_MAX_WIDTH, mapTooltipEntries } from '@/lib/charts/option'
@@ -115,7 +116,14 @@ export function readChartTonePalette(element: HTMLElement): ChartTonePalette {
   }
 }
 
-/** Canvas cannot resolve CSS variables; read the same tokens as EMCN at its own container. */
+/** One `text-xs` line box (11px at the ambient 1.5), rounded up as emcn's chart tooltip does. */
+const CHART_LINE_HEIGHT = Math.ceil(CHART_TICK_FONT_SIZE * 1.5)
+
+/**
+ * Canvas cannot resolve CSS variables; read the same tokens as EMCN at its own container. Type,
+ * series colours and the tooltip match emcn's charts: 11px `CHART_TICK_FONT_SIZE`, the
+ * `--plot-1…6` series and the chart tooltip's popup surface, control edge and `rounded-xl`.
+ */
 export function readEmcnChartTheme(element: HTMLElement): Record<string, unknown> {
   const styles = getComputedStyle(element)
   const token = (name: string) => {
@@ -127,25 +135,26 @@ export function readEmcnChartTheme(element: HTMLElement): Record<string, unknown
   const muted = token('--text-muted')
   const border = token('--border')
   const fontFamily = styles.fontFamily
+  const fontSize = CHART_TICK_FONT_SIZE
   const axis = {
     axisLine: { show: false, lineStyle: { color: border } },
     axisTick: { show: false },
-    axisLabel: { color: muted, fontFamily, fontSize: 13, margin: 12, hideOverlap: true },
-    nameTextStyle: { color: muted, fontFamily, fontSize: 13 },
+    axisLabel: { color: muted, fontFamily, fontSize, margin: 12, hideOverlap: true },
+    nameTextStyle: { color: muted, fontFamily, fontSize },
     splitLine: { lineStyle: { color: border, width: 0.5, type: 'solid' } },
     splitNumber: 4,
   }
   return {
-    color: [text, token('--text-muted'), token('--surface-7'), token('--text-icon')],
+    color: [1, 2, 3, 4, 5, 6].map((step) => token(`--plot-${step}`)),
     backgroundColor: 'transparent',
     axisPointer: { shadowStyle: { color: text, opacity: 0.06 } },
     animationDuration: 0,
-    textStyle: { fontFamily, fontSize: 13, color: text },
+    textStyle: { fontFamily, fontSize, color: text },
     title: {
-      textStyle: { fontFamily, fontSize: 13, fontWeight: 'normal', color: text },
+      textStyle: { fontFamily, fontSize, fontWeight: 'normal', color: text },
     },
     legend: {
-      textStyle: { color: muted, fontFamily, fontSize: 13 },
+      textStyle: { color: muted, fontFamily, fontSize },
       itemWidth: 8,
       itemHeight: 8,
       itemGap: 16,
@@ -153,15 +162,21 @@ export function readEmcnChartTheme(element: HTMLElement): Record<string, unknown
     tooltip: {
       renderMode: 'richText',
       confine: true,
-      backgroundColor: token('--surface-1'),
-      borderColor: border,
+      backgroundColor: token('--surface-popup'),
+      borderColor: token('--border-control'),
       borderWidth: 1,
-      padding: [6, 12],
-      borderRadius: 6,
+      padding: [6, 8],
+      borderRadius: 10,
       shadowBlur: 0,
       shadowOffsetX: 0,
       shadowOffsetY: 0,
-      textStyle: { fontFamily, color: text, fontSize: 13, fontWeight: 'normal', lineHeight: 20 },
+      textStyle: {
+        fontFamily,
+        color: text,
+        fontSize,
+        fontWeight: 'normal',
+        lineHeight: CHART_LINE_HEIGHT,
+      },
     },
     categoryAxis: { ...axis, splitLine: { show: false } },
     valueAxis: axis,
@@ -170,14 +185,14 @@ export function readEmcnChartTheme(element: HTMLElement): Record<string, unknown
     line: { symbolSize: 4, lineStyle: { width: 1.5 }, showSymbol: false },
     bar: {
       barMaxWidth: CHART_BAR_MAX_WIDTH,
-      label: { fontFamily, fontSize: 13, color: text },
+      label: { fontFamily, fontSize, color: text },
       itemStyle: { borderRadius: 2 },
     },
     pie: {
       label: {
         fontFamily,
-        fontSize: 13,
-        lineHeight: 18,
+        fontSize,
+        lineHeight: CHART_LINE_HEIGHT,
         color: text,
         alignTo: 'edge',
         edgeDistance: 8,

@@ -139,9 +139,7 @@ function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
  * the live editor and the read-only {@link ReadOnlyPlaceholder} render into, so the two are
  * geometrically identical and the placeholder → live swap never reflows.
  */
-const EDITOR_SURFACE_CLASS = cn(
-  'flex w-full flex-1 flex-col px-4 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] md:px-page-inline'
-)
+const EDITOR_SURFACE_CLASS = 'flex w-full flex-1 flex-col px-4 py-6 md:px-page-inline'
 
 /** ProseMirror block positions do not correspond to markdown source line numbers. */
 function buildEditorSelectionContext(

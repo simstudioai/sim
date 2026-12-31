@@ -1,27 +1,24 @@
 import type React from 'react'
 import { Ban, CircleX, Repeat, Split, TriangleAlert, Workflow } from '@sim/emcn/icons'
+import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/loop/loop-config'
+import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { getBlock } from '@/blocks'
+import { DEFAULT_BLOCK_TILE_COLOR } from '@/blocks/accent'
 import { isSubExecutionBlockType } from '@/executor/constants'
 import { TERMINAL_BLOCK_COLUMN_WIDTH } from '@/stores/constants'
 import type { ConsoleEntry } from '@/stores/terminal'
 
 /**
- * Subflow colors matching the subflow tool configs
+ * Tile fills for the types with no registry config: the subflows, from their toolbar configs, and
+ * the terminal's synthesized error, validation and cancelled rows.
  */
-const SUBFLOW_COLORS = {
-  loop: '#2FB3FF',
-  parallel: '#FEE12B',
-  workflow: '#8b5cf6',
-} as const
-
-/**
- * Special block type colors for errors and system messages
- */
-const SPECIAL_BLOCK_COLORS = {
+const UNREGISTERED_BLOCK_COLORS: Record<string, string> = {
+  loop: LoopTool.bgColor,
+  parallel: ParallelTool.bgColor,
   error: '#ef4444',
   validation: '#f59e0b',
-  cancelled: '#6b7280',
-} as const
+  cancelled: DEFAULT_BLOCK_TILE_COLOR,
+}
 
 /**
  * Retrieves the icon component for a given block type
@@ -66,31 +63,9 @@ export function getBlockIcon(
  * Gets the background color for a block type
  */
 export function getBlockColor(blockType: string): string {
-  const blockConfig = getBlock(blockType)
-  if (blockConfig?.bgColor) {
-    return blockConfig.bgColor
-  }
-  // Use proper subflow colors matching the toolbar configs
-  if (blockType === 'loop') {
-    return SUBFLOW_COLORS.loop
-  }
-  if (blockType === 'parallel') {
-    return SUBFLOW_COLORS.parallel
-  }
-  if (blockType === 'workflow') {
-    return SUBFLOW_COLORS.workflow
-  }
-  // Special block types for errors and system messages
-  if (blockType === 'error') {
-    return SPECIAL_BLOCK_COLORS.error
-  }
-  if (blockType === 'validation') {
-    return SPECIAL_BLOCK_COLORS.validation
-  }
-  if (blockType === 'cancelled') {
-    return SPECIAL_BLOCK_COLORS.cancelled
-  }
-  return '#6b7280'
+  return (
+    getBlock(blockType)?.bgColor || UNREGISTERED_BLOCK_COLORS[blockType] || DEFAULT_BLOCK_TILE_COLOR
+  )
 }
 
 const TEXT_INPUT_ROLES = new Set(['textbox', 'combobox'])

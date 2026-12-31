@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import {
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MenuActionItems,
+  metricFigureClassName,
   RowActionsTrigger,
   Section,
 } from '@sim/emcn'
@@ -70,11 +72,7 @@ export function Widget({
       }
       empty={empty}
     >
-      {figure !== undefined && (
-        <p className='pl-2 text-2xl font-medium tracking-title text-[var(--text-primary)] tabular-nums'>
-          {figure}
-        </p>
-      )}
+      {figure !== undefined && <p className={cn('pl-2', metricFigureClassName)}>{figure}</p>}
       {children}
     </Section>
   )

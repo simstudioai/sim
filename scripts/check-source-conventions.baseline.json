@@ -664,6 +664,7 @@
   "hover-reveal": {},
   "hover-scale": {},
   "arbitrary-radius-shadow": {},
+  "selection-colour": {},
   "checkbox-row": {},
   "menu-width": {},
   "locale-format": {},
@@ -688,6 +689,7 @@
   "count-label": {},
   "toast-shape": {},
   "hand-rolled-state": {},
+  "hand-rolled-progress": {},
   "log-message-static": {
     "apps/sim/app/(auth)/components/social-login-buttons.tsx": 1,
     "apps/sim/app/(interfaces)/chat/components/message/components/file-download.tsx": 5,

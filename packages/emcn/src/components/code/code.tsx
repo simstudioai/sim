@@ -609,8 +609,6 @@ export function getCodeEditorProps(options?: { isPreview?: boolean; disabled?: b
       // Reset browser defaults
       'resize-none border-none bg-transparent outline-hidden',
       'focus:ring-0 focus:outline-hidden',
-      // Selection styling - light and dark modes
-      'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]',
       // Caret color - adapts to mode
       'caret-[var(--text-primary)] dark:caret-white',
       // Font smoothing

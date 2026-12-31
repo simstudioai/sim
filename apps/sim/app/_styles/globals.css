@@ -697,8 +697,6 @@ html[data-sim-desktop-title-bar="inset"]
      * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
     --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
     --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
-    --highlight-match-bg: #bae6fd;
-    --highlight-match-text: #0369a1;
 
     /* Selection */
     --selection-bg: #add6ff;
@@ -821,8 +819,6 @@ html[data-sim-desktop-title-bar="inset"]
      * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
     --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
     --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
-    --highlight-match-bg: rgba(51, 180, 255, 0.2);
-    --highlight-match-text: #7dd3fc;
 
     /* Selection */
     --selection-bg: #264f78;
@@ -927,8 +923,6 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-amber-text: #854d0e;
     --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
     --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
-    --highlight-match-bg: #bae6fd;
-    --highlight-match-text: #0369a1;
     --selection-bg: #add6ff;
     --indicator-seat-filled: #34b5ff;
     --scrollbar-thumb-color: #c0c0c0;
@@ -1009,8 +1003,6 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-amber-text: #fcd34d;
     --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
     --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
-    --highlight-match-bg: rgba(51, 180, 255, 0.2);
-    --highlight-match-text: #7dd3fc;
     --selection-bg: #264f78;
     --indicator-seat-filled: #34b5ff;
     --scrollbar-thumb-color: #5a5a5a;
