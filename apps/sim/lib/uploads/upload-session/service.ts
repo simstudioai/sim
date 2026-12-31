@@ -985,8 +985,7 @@ export async function completeUploadSession<T>(params: {
       assertObjectIdentity(claimed, finalObject, 'Completed')
     }
 
-    // A recovered finalization passed this check before it reached the finalizing phase.
-    if (!recoveringFinalization && checksContent(claimed.purpose)) {
+    if (checksContent(claimed.purpose)) {
       await assertUploadedContentAllowed(claimed, leaseId)
     }
 

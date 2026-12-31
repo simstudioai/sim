@@ -86,6 +86,7 @@ const isIsoMedia = (head: Buffer) =>
   ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip', 'pnot', 'styp', 'moof'].some((box) =>
     startsWith(head, box, 4)
   )
+const isAvi = (head: Buffer) => startsWith(head, 'RIFF') && startsWith(head, 'AVI ', 8)
 const isMatroska = (head: Buffer) => startsWith(head, '\x1a\x45\xdf\xa3')
 const isOgg = (head: Buffer) => startsWith(head, 'OggS')
 const isFlac = (head: Buffer) => startsWith(head, 'fLaC') || startsWith(head, 'ID3')
@@ -94,40 +95,41 @@ const isMp3 = (head: Buffer) =>
   startsWith(head, 'ID3') || (head.length >= 2 && head[0] === 0xff && (head[1] & 0xe0) === 0xe0)
 
 /** Formats with a signature reliable enough that a file without it is not that format. */
-const SIGNATURE_BY_EXTENSION: Record<string, (head: Buffer) => boolean> = {
-  png: isImage,
-  jpg: isImage,
-  jpeg: isImage,
-  gif: isImage,
-  webp: isImage,
-  pdf: isPdf,
-  docx: isOfficeDocument,
-  docm: isOfficeDocument,
-  dotx: isOfficeDocument,
-  xlsx: isOfficeDocument,
-  xlsm: isOfficeDocument,
-  xltx: isOfficeDocument,
-  pptx: isOfficeDocument,
-  pptm: isOfficeDocument,
-  potx: isOfficeDocument,
-  odt: isZipShaped,
-  ods: isZipShaped,
-  odp: isZipShaped,
-  epub: isZipShaped,
-  zip: isZipShaped,
-  wav: isWav,
-  mp4: isIsoMedia,
-  m4a: isIsoMedia,
-  m4v: isIsoMedia,
-  mov: isIsoMedia,
-  webm: isMatroska,
-  mkv: isMatroska,
-  ogg: isOgg,
-  oga: isOgg,
-  opus: isOgg,
-  flac: isFlac,
-  mp3: isMp3,
-}
+const SIGNATURE_BY_EXTENSION = new Map<string, (head: Buffer) => boolean>([
+  ['png', isImage],
+  ['jpg', isImage],
+  ['jpeg', isImage],
+  ['gif', isImage],
+  ['webp', isImage],
+  ['pdf', isPdf],
+  ['docx', isOfficeDocument],
+  ['docm', isOfficeDocument],
+  ['dotx', isOfficeDocument],
+  ['xlsx', isOfficeDocument],
+  ['xlsm', isOfficeDocument],
+  ['xltx', isOfficeDocument],
+  ['pptx', isOfficeDocument],
+  ['pptm', isOfficeDocument],
+  ['potx', isOfficeDocument],
+  ['odt', isZipShaped],
+  ['ods', isZipShaped],
+  ['odp', isZipShaped],
+  ['epub', isZipShaped],
+  ['zip', isZipShaped],
+  ['wav', isWav],
+  ['mp4', isIsoMedia],
+  ['m4a', isIsoMedia],
+  ['m4v', isIsoMedia],
+  ['mov', isIsoMedia],
+  ['webm', isMatroska],
+  ['mkv', isMatroska],
+  ['ogg', isOgg],
+  ['oga', isOgg],
+  ['opus', isOgg],
+  ['flac', isFlac],
+  ['mp3', isMp3],
+  ['avi', isAvi],
+])
 
 /** Why a file with this name may not be stored, known before any of its bytes arrive; null if it may. */
 export function refusedFileName(name: string): string | null {
@@ -141,9 +143,11 @@ export function refusedFileName(name: string): string | null {
  * Why Sim will not store a file, judged on the server from its name and leading bytes
  * ({@link CONTENT_CHECK_BYTES} of them), never from its size or declared type alone; null if it
  * will. Programs and installers are refused by extension and by executable header. A file whose
- * extension or declared type names a format with a reliable signature must carry it: a `.png` must
- * be a PNG, a `.docx` a ZIP container. Every other file, from code to 3D and game assets, is stored
- * as it is, since stored files are only ever served as downloads or type-checked previews.
+ * extension or declared type names a format with a reliable signature must look like that kind of
+ * file: an image extension needs a raster image, an Office extension a ZIP or OLE container or the
+ * source text Sim compiles generated documents from, a video extension a video container. Every
+ * other file, from code to 3D and game assets, is stored as it is, since stored files are only ever
+ * served as downloads or type-checked previews.
  */
 export function refusedFileContent(
   name: string,
@@ -156,11 +160,11 @@ export function refusedFileContent(
   if (head.length === 0) return null
   if (isExecutable(head)) return `Programs and installers can't be uploaded: ${name}`
   const extension = getFileExtension(name)
-  if (SIGNATURE_BY_EXTENSION[extension]?.(head) === false) {
+  if (SIGNATURE_BY_EXTENSION.get(extension)?.(head) === false) {
     return `${name} isn't a valid .${extension} file`
   }
   const typeExtension = declaredType ? getExtensionFromMimeType(declaredType) : null
-  if (typeExtension && SIGNATURE_BY_EXTENSION[typeExtension]?.(head) === false) {
+  if (typeExtension && SIGNATURE_BY_EXTENSION.get(typeExtension)?.(head) === false) {
     return `${name} isn't a valid ${declaredType} file`
   }
   return null

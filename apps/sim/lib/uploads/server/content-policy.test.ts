@@ -81,6 +81,13 @@ describe('refusedFileContent', () => {
     expect(refusedFileContent('names.txt', names)).toBeNull()
   })
 
+  it('checks AVI video, and leaves names that look like object internals alone', () => {
+    expect(refusedFileContent('clip.avi', Buffer.from('RIFF\0\0\0\0AVI LIST', 'latin1'))).toBeNull()
+    expect(refusedFileContent('clip.avi', HTML)).toMatch(/valid \.avi/)
+    expect(refusedFileContent('notes.__proto__', HTML)).toBeNull()
+    expect(refusedFileContent('notes.constructor', HTML)).toBeNull()
+  })
+
   it('lets a file be created empty before it is written', () => {
     expect(refusedFileContent('draft.pdf', Buffer.alloc(0), 'application/pdf')).toBeNull()
   })

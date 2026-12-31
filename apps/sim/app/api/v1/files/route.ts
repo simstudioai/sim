@@ -207,17 +207,17 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       return NextResponse.json({ error: error.message }, { status: 413 })
     }
 
+    const classified = asOrchestrationError(error)
+    if (classified?.code === 'validation') {
+      return NextResponse.json({ error: classified.message }, { status: 400 })
+    }
+
     const errorMessage = getErrorMessage(error, 'Failed to upload file')
     const isDuplicate =
       error instanceof FileConflictError || errorMessage.includes('already exists')
 
     if (isDuplicate) {
       return NextResponse.json({ error: errorMessage }, { status: 409 })
-    }
-
-    const classified = asOrchestrationError(error)
-    if (classified?.code === 'validation') {
-      return NextResponse.json({ error: classified.message }, { status: 400 })
     }
 
     logger.error('Error uploading file:', error)
