@@ -75,7 +75,7 @@ export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
             accessibleName='Tasks run per day'
             unit='runs'
             data={points}
-            color='var(--text-muted)'
+            color='var(--plot-1)'
             height={CHART_HEIGHT}
           />
         </ChartFrame>

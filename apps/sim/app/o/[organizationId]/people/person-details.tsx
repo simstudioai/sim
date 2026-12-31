@@ -3,6 +3,7 @@ import { ActivityRow, Avatar, cn, focusRingOutsetClass, OverflowText, Section } 
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import type { Person, PersonSummary } from '@/lib/api/contracts/people'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 const SOURCE_NAMES = {
   scim: 'SCIM provisioning',
@@ -26,7 +27,7 @@ function describeStartDate(startDate: string): string {
         ? 'new'
         : months < 12
           ? `${months} mo`
-          : `${Math.floor(months / 12)} yr${months >= 24 ? 's' : ''}`
+          : countLabel(Math.floor(months / 12), 'yr')
   // Read as local midnight, so the calendar date reads the same in every time zone.
   return `${formatDate(new Date(`${startDate}T00:00:00`))} · ${tenure}`
 }
