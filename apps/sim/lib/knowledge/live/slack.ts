@@ -69,6 +69,28 @@ function slackResult(value: unknown) {
   return data
 }
 
+/**
+ * Slack's rate limit on a search, told in Slack's terms so the caller paces its next search. Any
+ * other failure, Sim's own request admission included, passes through unchanged.
+ */
+function slackSearchRefusal(error: unknown): never {
+  if (!(error instanceof NativeSearchError) || error.diagnosticCode !== 'provider_rate_limited')
+    throw error
+  throw new NativeSearchError(
+    error.status,
+    `Slack rate limit reached: Slack allows each member about 10 searches a minute, and each page of results counts as one. ${
+      error.retryAfterSeconds
+        ? `Search Slack again in ${error.retryAfterSeconds} seconds.`
+        : 'Wait about a minute before searching Slack again.'
+    }`,
+    error.retryAfterSeconds,
+    error.httpStatus,
+    error.diagnosticCode,
+    error.providerMessages,
+    error.refusedQuery
+  )
+}
+
 /** Channels a search names in its status, so the client can filter on one with `in:<#ID>`. */
 const MAX_LISTED_CHANNELS = 5
 
@@ -523,33 +545,35 @@ async function searchSlackPage(
    */
   const listChannels = Boolean(nativeText(input)) && !cursor && !person
   const data = slackResult(
-    await client.json('/api/assistant.search.context', {
-      body: {
-        query: [nativeText(input) || dateModifiers, input.native?.modifiers, person]
-          .filter(Boolean)
-          .join(' '),
-        channel_types: channels,
-        include_archived_channels: input.policy?.includeArchived ?? true,
-        content_types: [
-          'messages',
-          ...(input.scopes.includes('search:read.files') ? ['files'] : []),
-          ...(listChannels ? ['channels'] : []),
-        ],
-        include_context_messages: context,
-        limit: Math.min(limit, SLACK_PAGE_SIZE),
-        ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
-        ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),
-        ...(dateSortDirection(input.filters)
-          ? { sort: 'timestamp', sort_dir: dateSortDirection(input.filters) }
-          : {}),
-        ...(cursor ? { cursor } : {}),
-        ...(input.native?.termClauses ? { term_clauses: input.native.termClauses } : {}),
-        ...(modifiers ? { modifiers } : {}),
-        ...(input.native?.keywordOnly || !nativeText(input)
-          ? { disable_semantic_search: true }
-          : {}),
-      },
-    })
+    await client
+      .json('/api/assistant.search.context', {
+        body: {
+          query: [nativeText(input) || dateModifiers, input.native?.modifiers, person]
+            .filter(Boolean)
+            .join(' '),
+          channel_types: channels,
+          include_archived_channels: input.policy?.includeArchived ?? true,
+          content_types: [
+            'messages',
+            ...(input.scopes.includes('search:read.files') ? ['files'] : []),
+            ...(listChannels ? ['channels'] : []),
+          ],
+          include_context_messages: context,
+          limit: Math.min(limit, SLACK_PAGE_SIZE),
+          ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
+          ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),
+          ...(dateSortDirection(input.filters)
+            ? { sort: 'timestamp', sort_dir: dateSortDirection(input.filters) }
+            : {}),
+          ...(cursor ? { cursor } : {}),
+          ...(input.native?.termClauses ? { term_clauses: input.native.termClauses } : {}),
+          ...(modifiers ? { modifiers } : {}),
+          ...(input.native?.keywordOnly || !nativeText(input)
+            ? { disable_semantic_search: true }
+            : {}),
+        },
+      })
+      .catch(slackSearchRefusal)
   )
   const messages = array(object(data.results).messages)
   const users = new Map<string, string>()
