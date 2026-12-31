@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest'
-import { parseRequestHeader, pathPatterns, resolveSite, siteUrl } from '@/connectors/website/site'
+import {
+  inputValidationMock,
+  inputValidationMockFns,
+} from '@sim/testing/mocks/input-validation.mock'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
+
+import {
+  fetchRobotsText,
+  parseRequestHeader,
+  pathPatterns,
+  resolveSite,
+  siteUrl,
+} from '@/connectors/website/site'
 
 describe('website request header', () => {
   it('accepts one service header, or none', () => {
@@ -54,4 +67,27 @@ describe('website scope', () => {
     const plain = { ...secure, origin: 'http://example.com', protocol: 'http:' }
     expect(siteUrl('https://example.com/a', 'http://example.com/', plain)).not.toBeNull()
   })
+})
+
+describe('website robots.txt', () => {
+  beforeEach(() => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockReset()
+  })
+
+  it('parses a file that stalls at the size limit without waiting for the rest', async () => {
+    const rules = `User-agent: *\n${'Disallow: /a\n'.repeat(50_000)}`.slice(0, 500 * 1024)
+    const endless = new Response(
+      new ReadableStream({ start: (controller) => controller.enqueue(Buffer.from(rules)) })
+    )
+    inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: endless.headers,
+      body: endless.body,
+    })
+
+    const text = await fetchRobotsText({ site: resolveSite('https://example.com'), headers: {} })
+
+    expect(text?.startsWith('User-agent: *\nDisallow: /a\n')).toBe(true)
+  }, 2_000)
 })
