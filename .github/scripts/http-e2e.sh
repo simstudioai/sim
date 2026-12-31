@@ -458,7 +458,7 @@ JS
     SIGN_OUT_STORAGE_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     SIGN_OUT_STORAGE_E2E_DATABASE_URL="$DATABASE_URL" \
     SIGN_OUT_STORAGE_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-    SIGN_OUT_STORAGE_E2E_REPORT_PATH="$report_dir/sign-out-storage-report.json" \
+    SIGN_OUT_STORAGE_E2E_REPORT_PATH="$report_dir/sign-out-storage-ui-report.json" \
       bun run test:sign-out-storage:e2e
     ;;
 

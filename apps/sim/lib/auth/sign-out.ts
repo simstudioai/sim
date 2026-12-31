@@ -27,16 +27,18 @@ export async function signOutAndRedirect(
     if (unsaved.editors > 0 || unsaved.otherTabs > 0) {
       logger.warn('Signing out before every editor saved', unsaved)
     }
-    let signedOut = false
-    try {
-      await signOut()
-      signedOut = true
-    } catch (error) {
-      logger.error('Error signing out:', { error })
-    }
-    // Other tabs reload once the data is cleared, so the session must already be gone.
-    const inMemoryResetSucceeded = await clearUserData()
-    canNavigateInApp = signedOut && inMemoryResetSucceeded
+    const signedOut = (async () => {
+      try {
+        await signOut()
+        return true
+      } catch (error) {
+        logger.error('Error signing out:', { error })
+        return false
+      }
+    })()
+    // Other tabs reload once told, so they hear only after the session is gone.
+    const inMemoryResetSucceeded = await clearUserData({ notifyOtherTabsAfter: signedOut })
+    canNavigateInApp = (await signedOut) && inMemoryResetSucceeded
   } catch (error) {
     logger.error('Error clearing user data on sign-out:', { error })
   }

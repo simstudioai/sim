@@ -153,6 +153,26 @@ describe('identity boundaries across tabs', () => {
     otherTab.close()
   })
 
+  it('tells other tabs only once the session has ended', async () => {
+    const otherTab = new BroadcastChannel('sim-identity-boundary')
+    const notices: unknown[] = []
+    otherTab.onmessage = (event) => notices.push(event.data)
+    let endSession = () => {}
+    const sessionEnded = new Promise<void>((resolve) => {
+      endSession = resolve
+    })
+
+    const cleared = clearUserData({ notifyOtherTabsAfter: sessionEnded })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(mockResetAllStores).toHaveBeenCalledOnce()
+    expect(notices).toEqual([])
+
+    endSession()
+    await cleared
+    await vi.waitFor(() => expect(notices).toHaveLength(1))
+    otherTab.close()
+  })
+
   it("clears this tab's data when another tab crosses a boundary", async () => {
     localStorage.setItem('private-cache', 'remove-me')
     const unfollow = followIdentityBoundariesInOtherTabs()

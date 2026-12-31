@@ -79,6 +79,8 @@ const marker = `confidential-${generateShortId()}`
 const firstTabEdit = ` first-tab-${marker}`
 const secondTabEdit = ` second-tab-${marker}`
 let fileId = ''
+/** The file the second tab edits; one file open in two tabs would put saving on hold. */
+let secondFileId = ''
 
 const checks: {
   name: string
@@ -181,7 +183,7 @@ async function createTextFile(user: Fixture, name: string): Promise<string> {
  * Writes `records` into the app's IndexedDB store, if given, then lists every key and whether any
  * stored value holds A's marker, all in the page's own origin and one transaction.
  */
-async function useStore(
+async function inspectStore(
   page: Page,
   records: Record<string, unknown> = {}
 ): Promise<{ keys: string[]; holdsMarker: boolean }> {
@@ -264,7 +266,7 @@ async function typeAtEnd(page: Page, text: string) {
 }
 
 async function draftWritten(page: Page, user: Fixture, id: string): Promise<boolean> {
-  const { keys } = await useStore(page)
+  const { keys } = await inspectStore(page)
   return keys.includes(`autosave-draft:${user.workspaceId}:${id}`)
 }
 
@@ -276,6 +278,7 @@ try {
     await seedUser(userA)
     await seedUser(userB)
     fileId = await createTextFile(userA, 'sign-out-notes.txt')
+    secondFileId = await createTextFile(userA, 'second-tab-notes.txt')
   })
 
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
@@ -290,7 +293,7 @@ try {
   secondTab.on('dialog', (dialog) => void dialog.dismiss())
 
   const releaseFirstTabSave = await holdSaves(firstTab, fileContentPath(userA, fileId))
-  await holdSaves(secondTab, fileContentPath(userA, fileId))
+  await holdSaves(secondTab, fileContentPath(userA, secondFileId))
 
   await check(
     'the editor keeps an unsaved draft in IndexedDB beside other records',
@@ -299,7 +302,7 @@ try {
       await openFile(firstTab, userA, fileId)
       await typeAtEnd(firstTab, firstTabEdit)
       await expect.poll(() => draftWritten(firstTab, userA, fileId)).toBe(true)
-      const before = await useStore(firstTab, confidentialRecords())
+      const before = await inspectStore(firstTab, confidentialRecords())
       storage.beforeSignOut = before.keys
       assert(before.holdsMarker, "A's records hold the marker before sign-out")
     }
@@ -309,9 +312,9 @@ try {
     'a second tab has its own unsaved edit when the first signs out',
     secondTab,
     async () => {
-      await openFile(secondTab, userA, fileId)
+      await openFile(secondTab, userA, secondFileId)
       await typeAtEnd(secondTab, secondTabEdit)
-      await expect.poll(() => draftWritten(secondTab, userA, fileId)).toBe(true)
+      await expect.poll(() => draftWritten(secondTab, userA, secondFileId)).toBe(true)
       // Any "Leave site?" guard must not keep this tab on A's page once A signs out elsewhere.
       await secondTab.evaluate(() =>
         window.addEventListener('beforeunload', (event) => event.preventDefault())
@@ -354,7 +357,7 @@ try {
   )
 
   await check("no record of A's is left after sign-out", firstTab, async () => {
-    const after = await useStore(firstTab)
+    const after = await inspectStore(firstTab)
     storage.afterSignOut = after.keys
     assert.deepEqual(after.keys, [], 'The store is empty')
     assert.equal(after.holdsMarker, false)
@@ -363,7 +366,7 @@ try {
   await check('reloading the signed-out pages restores nothing', firstTab, async () => {
     await firstTab.reload({ waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS })
     await secondTab.reload({ waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS })
-    const after = await useStore(firstTab)
+    const after = await inspectStore(firstTab)
     storage.afterReload = after.keys
     assert.equal(after.holdsMarker, false)
     assert(!after.keys.some((key) => key.startsWith('autosave-draft:')), 'No draft came back')
@@ -383,7 +386,7 @@ try {
       await expect(firstTab.getByRole('button', { name: userB.name })).toBeVisible({
         timeout: PAGE_LOAD_TIMEOUT_MS,
       })
-      const after = await useStore(firstTab)
+      const after = await inspectStore(firstTab)
       storage.afterNextUser = after.keys
       assert.equal(after.holdsMarker, false)
       assert(
