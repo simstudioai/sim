@@ -289,7 +289,9 @@ export function useChatResourcePanel(
     activeResourceParamRef,
     isResourceCollapsed,
     setResourceCollapsed,
+    skipResourceTransition,
     setSkipResourceTransition,
+    resourceActivityIds,
     setResourceActivityIds,
     isResourceCollapsedRef,
     resourceCollapseOwnedByUser,
@@ -298,6 +300,7 @@ export function useChatResourcePanel(
     effectiveActiveResourceIdRef,
     panelFits,
     panelFitsRef,
+    chatAreaRef,
     onDesktopTabEvent,
   } = controller
   /** Whether the open panel takes the whole chat area; every open starts at half. */
@@ -458,7 +461,10 @@ export function useChatResourcePanel(
   }, [resources])
 
   return {
-    ...controller,
+    chatAreaRef,
+    isResourceCollapsed,
+    skipResourceTransition,
+    resourceActivityIds,
     initialScrollBlocked:
       resources.length > 0 &&
       !resourceCollapseOwnedByUser &&
