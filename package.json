@@ -111,6 +111,7 @@
     "check:ee-imports": "bun run scripts/check-ee-imports.ts",
     "check:file-names": "bun run scripts/check-file-names.ts",
     "check:route-boundaries": "bun run scripts/check-route-boundaries.ts",
+    "check:docs-retired-terms": "bun run scripts/check-docs-retired-terms.ts",
     "check:docs-settings-paths": "bun run scripts/check-docs-settings-paths.ts",
     "check:source-conventions": "bun run scripts/check-source-conventions.ts",
     "check:deleted-styles": "bun run scripts/check-deleted-styles.ts",
