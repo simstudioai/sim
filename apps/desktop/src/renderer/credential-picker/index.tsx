@@ -130,10 +130,10 @@ function FillList({ configuration, api }: FillListProps) {
       const result = await api.select(id)
       if (result === 'filled') api.dismiss()
       else if (result === 'stale-target')
-        setError({ message: 'The form changed. Select the field again.', stale: true })
-      else setError({ message: "Couldn't fill this form. Try another account.", stale: false })
+        setError({ message: 'The form changed. Select the field again', stale: true })
+      else setError({ message: "Couldn't fill form. Try another account", stale: false })
     } catch {
-      setError({ message: "Couldn't fill this form. Try another account.", stale: false })
+      setError({ message: "Couldn't fill form. Try another account", stale: false })
     } finally {
       setPending(false)
     }
@@ -326,12 +326,12 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
       </div>
       {configuration.kind === 'agent-sign-in' && (
         <p className='text-caption text-[var(--text-muted)]'>
-          Applies to all chats. Change it in Settings → Browser → Passwords.
+          Applies to all chats. Change it in Settings → Browser → Passwords
         </p>
       )}
       {error && (
         <p role='alert' className='text-caption text-[var(--text-error)]'>
-          Something went wrong. Try again.
+          Something went wrong. Try again
         </p>
       )}
       <div className='flex justify-end gap-2'>{actions}</div>

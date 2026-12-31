@@ -996,3 +996,33 @@ describe('hand-rolled-state loading and destructured reads', () => {
     expect(hits(COMPONENT, source, 'hand-rolled-state')).toEqual([])
   })
 })
+
+describe('product copy in the extension and desktop shells', () => {
+  const SHELLS = [
+    'apps/sim/app/extension/sign-in.tsx',
+    'apps/extension/src/site-access.tsx',
+    'apps/desktop/src/renderer/credential-picker/index.tsx',
+  ]
+
+  it('holds the extension pages and both shells to copy-period, client-error-copy and failure articles', () => {
+    for (const file of SHELLS) {
+      expect(
+        hits(
+          file,
+          "const a = <Notice description='Ask your admin to turn on Links.' />",
+          'copy-period'
+        )
+      ).toHaveLength(1)
+      expect(
+        hits(file, "throw new Error('The page didn\\'t respond.')", 'client-error-copy')
+      ).toHaveLength(1)
+      expect(hits(file, 'const a = "Couldn\'t read the selection"', 'ui-copy')).toHaveLength(1)
+    }
+  })
+
+  it('leaves shell tests and the desktop main process alone', () => {
+    const source = "const a = <Notice description='Ask your admin to turn on Links.' />"
+    expect(hits('apps/extension/src/site-access.test.tsx', source, 'copy-period')).toEqual([])
+    expect(hits('apps/desktop/src/main/updater.ts', source, 'copy-period')).toEqual([])
+  })
+})

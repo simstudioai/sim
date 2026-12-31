@@ -448,9 +448,7 @@ test.describe('saved password autofill', () => {
     const menu = await picker()
     // A failed fill keeps the picker open to show why.
     await accounts(menu).first().click()
-    await expect(menu.getByRole('alert')).toHaveText(
-      "Couldn't fill this form. Try another account."
-    )
+    await expect(menu.getByRole('alert')).toHaveText("Couldn't fill form. Try another account")
     // One rejected account leaves the others available.
     await expect(accounts(menu).nth(1)).toBeEnabled()
     expect(await pageScript('document.getElementById("pass").value')).toBe('')

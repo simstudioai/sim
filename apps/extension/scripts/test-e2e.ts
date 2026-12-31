@@ -576,7 +576,7 @@ try {
         await chrome.storage.session.set({ [`captureIntent:${pending.windowId}:expired`]: pending })
       }, intent)
       await expect(panel.getByRole('status')).toHaveText(
-        'The page attachment expired. Attach it again.'
+        'The page attachment expired. Attach it again'
       )
       assert((await snapshots()).length === before, 'Expired toolbar intent delivered content')
     }
@@ -803,7 +803,7 @@ try {
       delete document.body.dataset.ignoreCaptures
     })
     await ready()
-    await expect(panel.getByRole('status')).toHaveText('The chat changed. Attach the page again.')
+    await expect(panel.getByRole('status')).toHaveText('The chat changed. Attach the page again')
     await expect
       .poll(() =>
         worker.evaluate(
@@ -848,7 +848,7 @@ try {
     await capture()
     await panel
       .getByRole('status')
-      .filter({ hasText: 'Wait for the page attachment, then try again.' })
+      .filter({ hasText: 'Wait for the page attachment, then try again' })
       .waitFor()
     assert((await snapshots()).length === 5, 'A stale receipt released the pending capture')
     await receipt(receiverSessionId)
@@ -1060,7 +1060,7 @@ try {
       await page.goto(`${origin}${path}`)
       await page.bringToFront()
       await capture()
-      await panel.getByRole('status').filter({ hasText: "This page can't be attached." }).waitFor()
+      await panel.getByRole('status').filter({ hasText: "This page can't be attached" }).waitFor()
       assert((await snapshots()).length === before, 'An excluded Sim path was captured')
     }
   })
