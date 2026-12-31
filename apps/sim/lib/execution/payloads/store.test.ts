@@ -490,14 +490,14 @@ describe('large execution payload store', () => {
     ).resolves.toEqual({ value: { ok: true }, bytes: 11 })
   })
 
+  const unrelatedKey =
+    'execution/workspace-1/workflow-2/unrelated-execution/large-value-lv_ABCDEFGHIJKL.json'
   it.each([
     ['a workflow-scoped read', { allowLargeValueWorkflowScope: true }],
     [
       'an exact key grant',
       {
-        largeValueKeys: [
-          'execution/workspace-1/workflow-2/unrelated-execution/large-value-lv_ABCDEFGHIJKL.json',
-        ],
+        largeValueKeys: [unrelatedKey],
       },
     ],
   ])('never lets %s reach an unrelated run of another workflow', async (_, grant) => {
@@ -509,7 +509,7 @@ describe('large execution payload store', () => {
           id: 'lv_ABCDEFGHIJKL',
           kind: 'object',
           size: 11,
-          key: 'execution/workspace-1/workflow-2/unrelated-execution/large-value-lv_ABCDEFGHIJKL.json',
+          key: unrelatedKey,
           executionId: 'unrelated-execution',
         },
         {

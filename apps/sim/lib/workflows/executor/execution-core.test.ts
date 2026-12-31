@@ -1044,14 +1044,19 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     ] as const)(
       'masks cached manifest content with %s access and stores it under the new execution',
       async (mode) => {
-        const isResume = mode === 'resume' || mode === 'child workflow resume'
-        const manifest =
-          mode === 'child workflow resume'
-            ? createManifest('workspace-1', 'child-workflow')
-            : createManifest()
+        const isChildResume = mode === 'child workflow resume'
+        const isResume = mode === 'resume' || isChildResume
+        const manifest = createManifest(
+          'workspace-1',
+          isChildResume ? 'child-workflow' : 'workflow-1'
+        )
         const state = createRestoredState(manifest)
-        if (mode === 'child workflow resume')
-          state.trustedLargeValueAccess!.executionIds = ['source-execution']
+        if (isChildResume)
+          state.trustedLargeValueAccess = {
+            executionIds: ['source-execution'],
+            largeValueKeys: [],
+            fileKeys: [],
+          }
         if (mode === 'trusted key')
           state.trustedLargeValueAccess!.largeValueKeys = [manifest.chunks[0].ref.key!]
         const snapshot = createPiiSnapshot(
@@ -1125,12 +1130,12 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     })
 
     it.each([
-      ['another workspace', 'workspace-2', 'workflow-1', 'source-execution'],
-      ['an unauthorized execution', 'workspace-1', 'workflow-1', 'unrelated-execution'],
+      ['another workspace', 'workspace-2', 'source-execution'],
+      ['an unauthorized execution', 'workspace-1', 'unrelated-execution'],
     ])(
       'refuses cached manifest content from %s before reading storage',
-      async (_, workspaceId, workflowId, executionId) => {
-        const state = createRestoredState(createManifest(workspaceId, workflowId, executionId))
+      async (_, workspaceId, executionId) => {
+        const state = createRestoredState(createManifest(workspaceId, 'workflow-1', executionId))
         await expect(
           executeWorkflowCore({
             snapshot: createPiiSnapshot(),

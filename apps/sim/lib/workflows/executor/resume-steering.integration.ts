@@ -39,6 +39,7 @@ import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
+import { setUploadDirServer, uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
 import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import { eq, inArray } from 'drizzle-orm'
@@ -54,18 +55,13 @@ import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/util
 import { POST as sendChatMessage } from '@/app/api/chat/[identifier]/route'
 import type { SerializedSnapshot } from '@/executor/types'
 
-const storage = vi.hoisted(() => ({ root: '' }))
-
 vi.mock('@/lib/auth', () => authMock)
-vi.mock('@/lib/uploads/core/setup.server', () => ({
-  get UPLOAD_DIR_SERVER() {
-    return storage.root
-  },
-}))
+vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 
+const uploadDir = mkdtempSync(path.join(tmpdir(), 'sim-resume-steering-'))
 const organizationId = generateId()
 const starterId = generateId()
 const colleagueId = generateId()
@@ -289,7 +285,7 @@ async function pausedChatRun(workflowId: string) {
 }
 
 beforeAll(async () => {
-  storage.root = mkdtempSync(path.join(tmpdir(), 'sim-resume-steering-'))
+  setUploadDirServer(uploadDir)
   const now = new Date()
   await db.insert(user).values(
     [starterId, colleagueId].map((id) => ({
@@ -366,7 +362,7 @@ afterAll(async () => {
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(organization).where(eq(organization.id, organizationId))
   await db.delete(user).where(inArray(user.id, [starterId, colleagueId]))
-  await rm(storage.root, { recursive: true, force: true })
+  await rm(uploadDir, { recursive: true, force: true })
   await db.$client.end()
 })
 

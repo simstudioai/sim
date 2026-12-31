@@ -156,7 +156,7 @@ export async function assertLargeValueRefAccess(
   const writtenByReadableExecution =
     allowedExecutionIds.has(key.executionId) &&
     (!ref.executionId || allowedExecutionIds.has(ref.executionId))
-  // Key grants are collected from run data, so on their own they never reach another workflow.
+  // Key grants are collected from run data, so they are not trusted across workflows.
   const grantedInWorkflow =
     key.workflowId === context.workflowId &&
     (context.allowLargeValueWorkflowScope || context.largeValueKeys?.includes(ref.key))
