@@ -1104,12 +1104,14 @@ export function KnowledgeBase({
                 </span>
               }
             >
-              {def?.name || connector.connectorType}
-              {state && (
+              {state ? (
                 <>
+                  {def?.name || connector.connectorType}
                   {' · '}
                   <StatusText tone={state.tone}>{state.label}</StatusText>
                 </>
+              ) : (
+                def?.name || connector.connectorType
               )}
             </Chip>
           )

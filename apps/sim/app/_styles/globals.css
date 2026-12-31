@@ -656,8 +656,6 @@ html[data-sim-desktop-title-bar="inset"]
     /* Status / semantic colors */
     --caution: #856404;
 
-    /* Terminal status badges */
-
     /* Badge semantic colors */
     --badge-success-bg: #e7fcee;
     --badge-success-text: #15803d;
@@ -786,8 +784,6 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Status / semantic (dark overrides where needed) */
     --caution: #edb27b;
-
-    /* Terminal status badges */
 
     /* Badge semantic colors */
     --badge-success-bg: #20382a;
