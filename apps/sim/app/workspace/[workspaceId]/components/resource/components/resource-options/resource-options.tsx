@@ -236,9 +236,10 @@ export const ResourceOptions = memo(function ResourceOptions({
               <div
                 className={cn(
                   'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/toolbar:flex-nowrap',
-                  // On its own row its first chip's label lands on the search's edge.
+                  // On its own row its first chip's label lands on the search's edge. On a
+                  // phone it stays directly under the search, above the actions' row.
                   search &&
-                    '@max-4xl/toolbar:order-last @max-4xl/toolbar:-ml-2 @max-4xl/toolbar:basis-full'
+                    '@max-4xl/toolbar:order-last @max-4xl/toolbar:-ml-2 @max-4xl/toolbar:basis-full @max-lg/toolbar:order-1'
                 )}
               >
                 {aside}
@@ -313,7 +314,8 @@ export const ResourceOptions = memo(function ResourceOptions({
             className={cn(
               'flex shrink-0 items-center gap-1 md:-mr-2 @max-lg/toolbar:mr-0',
               !menusRight && 'ml-auto',
-              search && '@max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
+              search &&
+                '@max-lg/toolbar:order-2 @max-lg/toolbar:basis-full @max-lg/toolbar:justify-end'
             )}
           >
             {trailing}
