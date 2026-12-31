@@ -42,6 +42,9 @@ export function useComputerUseAvailability(owner: ComputerUseOwner | null) {
   })
 }
 
+/** Always re-read on mount: the user grants and revokes apps in the desktop shell. */
+const APPROVED_APPS_STALE_TIME = 0
+
 const approvedAppKeys = {
   all: ['computer-use-approved-apps'] as const,
   /** Keyed by the running tool call: one that approves a new app re-reads the list as it ends. */
@@ -59,7 +62,7 @@ export function useApprovedComputerUseApps(activeToolCallId: string | null) {
     },
     enabled: Boolean(bridge),
     placeholderData: keepPreviousData,
-    staleTime: 0,
+    staleTime: APPROVED_APPS_STALE_TIME,
   })
 }
 

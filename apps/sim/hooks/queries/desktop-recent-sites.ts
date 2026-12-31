@@ -3,6 +3,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { getDesktopBridge } from '@/lib/desktop'
 
+/** Always re-read on mount: the shell answers from memory. */
+const DESKTOP_RECENT_SITES_STALE_TIME = 0
+
 const desktopRecentSiteKeys = {
   all: ['desktop-recent-sites'] as const,
 }
@@ -22,6 +25,6 @@ export function useDesktopRecentSites() {
     queryKey: desktopRecentSiteKeys.all,
     queryFn: fetchRecentSites,
     enabled: Boolean(getRecentSites),
-    staleTime: 0,
+    staleTime: DESKTOP_RECENT_SITES_STALE_TIME,
   })
 }
