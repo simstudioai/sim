@@ -1,5 +1,5 @@
-import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs/server'
-import { SORT_DIRECTIONS } from '@/lib/url-state'
+import { parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import { parseAsNewFlag, SORT_DIRECTIONS } from '@/lib/url-state'
 
 /** Default sort direction applied when a sort column is selected. */
 export const DEFAULT_TABLE_DETAIL_SORT_DIRECTION = 'asc'
@@ -69,7 +69,7 @@ export const tableDetailUrlKeys = {
  * once and stripped with a history replace, so Back and refresh never reopen the rename.
  */
 export const newTableParsers = {
-  new: parseAsBoolean.withDefault(false),
+  new: parseAsNewFlag.withDefault(false),
 } as const
 
 export const newTableUrlKeys = {
