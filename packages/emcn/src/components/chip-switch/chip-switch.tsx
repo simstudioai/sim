@@ -16,16 +16,23 @@ const SWITCH_CLASS = cn(
   'inline-flex w-fit max-w-full [scrollbar-width:none] gap-0 overflow-x-auto p-0.5 max-md:pointer-coarse:min-h-12 [&::-webkit-scrollbar]:hidden'
 )
 
-/** The selected segment keeps its raised surface through hover and keyboard focus. */
-const segmentVariants = cva('h-full shrink-0 justify-center rounded-sm whitespace-nowrap', {
-  variants: {
-    active: {
-      true: `bg-[var(--surface-raised)] text-[var(--text-body)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-raised)]`,
-      false:
-        'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
+/**
+ * The selected segment keeps its raised surface through hover and keyboard focus. At a
+ * phone's 44px touch size its corners follow the track's (8px less the 2px inset), so the
+ * taller segment stays nested in the track rather than reading as a box laid over it.
+ */
+const segmentVariants = cva(
+  'h-full shrink-0 justify-center rounded-sm whitespace-nowrap max-md:pointer-coarse:rounded-md',
+  {
+    variants: {
+      active: {
+        true: `bg-[var(--surface-raised)] text-[var(--text-body)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-raised)]`,
+        false:
+          'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
+      },
     },
-  },
-})
+  }
+)
 
 /**
  * One segment in a {@link ChipSwitch}. `label` accepts a `ReactNode` so callers
