@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { del, get, set } from 'idb-keyval'
+import { registerUnsavedWork } from '@/stores/unsaved-work-registry'
+import { userDataStorage } from '@/stores/user-data-storage'
 
 const logger = createLogger('Autosave')
 
@@ -142,7 +143,7 @@ export function useAutosave({
     const content = contentRef.current
     const savedContentSnapshot = savedContentRef.current
     void enqueueDraftOp(key, () =>
-      set(localDraftDbKey(key), {
+      userDataStorage.set(localDraftDbKey(key), {
         content,
         savedContent: savedContentSnapshot,
       } satisfies LocalDraft)
@@ -159,7 +160,7 @@ export function useAutosave({
     const key = draftKeyRef.current
     lastPersistedContentRef.current = null
     if (!key) return
-    void enqueueDraftOp(key, () => del(localDraftDbKey(key))).catch((error) => {
+    void enqueueDraftOp(key, () => userDataStorage.del(localDraftDbKey(key))).catch((error) => {
       logger.warn('IndexedDB draft delete failed', { key, error })
     })
   }, [])
@@ -288,7 +289,7 @@ export function useAutosave({
     if (!effectiveDraftKey || recoveredForKeyRef.current === effectiveDraftKey) return
     let cancelled = false
     void enqueueDraftOp(effectiveDraftKey, () =>
-      get<LocalDraft>(localDraftDbKey(effectiveDraftKey))
+      userDataStorage.get<LocalDraft>(localDraftDbKey(effectiveDraftKey))
     )
       .then((draft) => {
         if (cancelled) return
@@ -363,6 +364,20 @@ export function useAutosave({
     }
     await save()
   }, [save, runCorrection])
+
+  // Sign-out saves these edits first, then erases the local draft.
+  useEffect(
+    () =>
+      registerUnsavedWork({
+        hasUnsavedWork: () =>
+          !discardedRef.current &&
+          enabledRef.current &&
+          !pauseSavingRef.current &&
+          contentRef.current !== savedContentRef.current,
+        save: saveImmediately,
+      }),
+    [saveImmediately]
+  )
 
   const discard = useCallback(
     (options?: { correctInFlightSave?: boolean }) => {

@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useSession } from '@/lib/auth/client'
 import { SocketProvider } from '@/app/workspace/providers/socket-provider'
+import { followIdentityBoundariesInOtherTabs } from '@/stores'
 
 interface WorkspaceRootLayoutProps {
   children: React.ReactNode
@@ -9,6 +11,8 @@ interface WorkspaceRootLayoutProps {
 
 export default function WorkspaceRootLayout({ children }: WorkspaceRootLayoutProps) {
   const session = useSession()
+
+  useEffect(() => followIdentityBoundariesInOtherTabs(), [])
 
   const user = session.data?.user
     ? {

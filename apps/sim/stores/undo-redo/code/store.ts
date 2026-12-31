@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, devtools, persist } from 'zustand/middleware'
 import { codeUndoRedoStorage } from '@/stores/undo-redo/code/storage'
+import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 
 interface CodeUndoRedoEntry {
   id: string
@@ -149,3 +150,5 @@ export const useCodeUndoRedoStore = create<CodeUndoRedoState>()(
     { name: 'code-undo-redo-store' }
   )
 )
+
+registerUserDataReset('code-undo-redo', () => useCodeUndoRedoStore.setState({ stacks: {} }))

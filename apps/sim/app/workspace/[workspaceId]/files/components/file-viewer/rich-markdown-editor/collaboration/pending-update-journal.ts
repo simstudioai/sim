@@ -3,8 +3,8 @@
 import { createLogger } from '@sim/logger'
 import { FILE_DOC_LIMITS } from '@sim/realtime-protocol/file-doc'
 import type { FileDocOwner } from '@sim/realtime-protocol/file-doc-target'
-import { get, update as updateValue } from 'idb-keyval'
 import * as Y from 'yjs'
+import { userDataStorage } from '@/stores/user-data-storage'
 
 const logger = createLogger('PendingFileDocUpdateJournal')
 const JOURNAL_VERSION = 1
@@ -122,9 +122,10 @@ export class PendingFileDocUpdateJournal {
   async load(preferredDocId?: string): Promise<PendingDocumentRecovery | null> {
     try {
       await this.mutationQueue
-      const documents = liveDocuments(await get<unknown>(this.key), Date.now()).filter(
-        (document) => !document.quarantined
-      )
+      const documents = liveDocuments(
+        await userDataStorage.get<unknown>(this.key),
+        Date.now()
+      ).filter((document) => !document.quarantined)
       const recovered = preferredDocId
         ? (documents.find((document) => document.docId === preferredDocId) ?? null)
         : (documents[0] ?? null)
@@ -158,7 +159,7 @@ export class PendingFileDocUpdateJournal {
     return this.enqueue(
       async () => {
         let result = limited
-        await updateValue<unknown>(this.key, (value) => {
+        await userDataStorage.update<unknown>(this.key, (value) => {
           const now = Date.now()
           const documents = liveDocuments(value, now)
           const existing = documents.find(
@@ -220,7 +221,7 @@ export class PendingFileDocUpdateJournal {
   discard(docId: string): Promise<void> {
     return this.enqueue(
       () =>
-        updateValue<unknown>(this.key, (value) =>
+        userDataStorage.update<unknown>(this.key, (value) =>
           record(liveDocuments(value, Date.now()).filter((document) => document.docId !== docId))
         ),
       undefined
@@ -230,7 +231,7 @@ export class PendingFileDocUpdateJournal {
   clear(docId: string, acknowledgedUpdate: Uint8Array): Promise<void> {
     return this.enqueue(
       () =>
-        updateValue<unknown>(this.key, (value) => {
+        userDataStorage.update<unknown>(this.key, (value) => {
           const documents = liveDocuments(value, Date.now())
           return record(
             documents.filter(
@@ -249,7 +250,7 @@ export class PendingFileDocUpdateJournal {
   private quarantine(recovered: PendingDocumentRecovery): Promise<void> {
     return this.enqueue(
       () =>
-        updateValue<unknown>(this.key, (value) =>
+        userDataStorage.update<unknown>(this.key, (value) =>
           record(
             liveDocuments(value, Date.now()).map((document) =>
               document.docId === recovered.docId &&

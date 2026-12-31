@@ -35,6 +35,7 @@ import * as syncProtocol from 'y-protocols/sync'
 import * as Y from 'yjs'
 import { AGENT_STREAM_ORIGIN } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown'
 import { PendingFileDocUpdateJournal } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/pending-update-journal'
+import { registerUnsavedWork } from '@/stores/unsaved-work-registry'
 
 /**
  * Events emitted by {@link FileDocProvider}.
@@ -181,6 +182,7 @@ export class FileDocProvider extends ObservableV2<FileDocProviderEvents> {
   private recoveryQueued = false
   private beforeUnloadProtected = false
   private readonly journal: PendingFileDocUpdateJournal | null
+  private readonly unregisterUnsavedWork: () => void
   private recoveryLoad: {
     docId: string
     promise: ReturnType<PendingFileDocUpdateJournal['load']>
@@ -199,6 +201,9 @@ export class FileDocProvider extends ObservableV2<FileDocProviderEvents> {
     this.membershipKey = roomName(fileDocRoom({ fileId, owner: this.owner }))
     this.journal = new PendingFileDocUpdateJournal({ ...scope, fileId: this.fileId })
     this.registerActiveProvider()
+    this.unregisterUnsavedWork = registerUnsavedWork({
+      hasUnsavedWork: () => this.hasUnsyncedEdits(),
+    })
 
     // Restore an empty local awareness state if it has been cleared. A fresh
     // Awareness starts with `{}`, but a *reused* one whose local state was removed
@@ -1003,13 +1008,19 @@ export class FileDocProvider extends ObservableV2<FileDocProviderEvents> {
     event.returnValue = ''
   }
 
-  private updateBeforeUnloadProtection(): void {
-    if (typeof window === 'undefined') return
-    const shouldProtect =
+  /** Whether local edits are still waiting for the server to accept them. */
+  private hasUnsyncedEdits(): boolean {
+    return (
       !this.disposed &&
       (this.pendingUpdateBatch.length > 0 ||
         this.inFlightUpdate !== null ||
         this.updateFlushInProgress)
+    )
+  }
+
+  private updateBeforeUnloadProtection(): void {
+    if (typeof window === 'undefined') return
+    const shouldProtect = this.hasUnsyncedEdits()
     if (shouldProtect === this.beforeUnloadProtected) return
     this.beforeUnloadProtected = shouldProtect
     if (shouldProtect) window.addEventListener('beforeunload', this.handleBeforeUnload)
@@ -1156,6 +1167,7 @@ export class FileDocProvider extends ObservableV2<FileDocProviderEvents> {
     void this.persistPendingSnapshot()
     this.disposed = true
     this.updateBeforeUnloadProtection()
+    this.unregisterUnsavedWork()
     this.unregisterActiveProvider()
     this.clearReadinessTimer()
     this.clearJoinRetryTimer()

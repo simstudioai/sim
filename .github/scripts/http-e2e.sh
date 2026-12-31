@@ -454,6 +454,12 @@ JS
     WORKFLOW_CODE_UI_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
     WORKFLOW_CODE_UI_E2E_REPORT_PATH="$report_dir/workflow-code-ui-report.json" \
       bun run test:workflow-code-ui:e2e
+    # Sign-out erasing the user's IndexedDB data needs the same signed-in workspace and file editor.
+    SIGN_OUT_STORAGE_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    SIGN_OUT_STORAGE_E2E_DATABASE_URL="$DATABASE_URL" \
+    SIGN_OUT_STORAGE_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    SIGN_OUT_STORAGE_E2E_REPORT_PATH="$report_dir/sign-out-storage-report.json" \
+      bun run test:sign-out-storage:e2e
     ;;
 
   # The production build, so Better Auth's own sign-in limiter is on as it is for users.
