@@ -371,7 +371,14 @@ describe('McpService.discoverTools per-server caching', () => {
   it.each([
     [
       'environment variables the requester has not set',
-      () => mockResolveEnvVars.mockRejectedValue(new McpMissingEnvVarsError(['TOKEN'])),
+      () =>
+        mockResolveEnvVars.mockRejectedValue(
+          new McpMissingEnvVarsError(
+            ['TOKEN'],
+            { configuredBy: 'user-1' },
+            { userId: 'user-1', workspaceSecretsOnly: false }
+          )
+        ),
       McpMissingEnvVarsError,
     ],
     [

@@ -1146,6 +1146,7 @@ async function runWorkflowAndWriteTerminal(
             id: workflowRecord.id,
             // Workflow owner — drives personal env-var resolution + ownership.
             userId: workflowRecord.userId,
+            ownerIsStandIn: workflowRecord.ownerIsStandIn,
             workspaceId: workflowRecord.workspaceId,
             variables: (workflowRecord.variables as Record<string, unknown> | null) ?? {},
           },

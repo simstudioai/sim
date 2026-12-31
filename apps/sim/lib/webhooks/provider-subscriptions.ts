@@ -9,6 +9,7 @@ import {
   resolveBackgroundWebhookEnv,
   resolveWebhookProviderConfig,
   resolveWebhookRecordProviderConfig,
+  webhookOwnerOf,
 } from '@/lib/webhooks/env-resolver'
 import { getProviderHandler } from '@/lib/webhooks/providers'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
@@ -303,7 +304,10 @@ export async function cleanupExternalWebhook(
     }
 
     const workspaceId = typeof workflow.workspaceId === 'string' ? workflow.workspaceId : undefined
-    const envVars = await resolveBackgroundWebhookEnv(workflow.userId, workspaceId)
+    const envVars = await resolveBackgroundWebhookEnv(
+      webhookOwnerOf(workflow.userId, workflow),
+      workspaceId
+    )
     const resolvedWebhook = await resolveWebhookRecordProviderConfig(
       webhook,
       workflow.userId,

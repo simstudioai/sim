@@ -10,6 +10,7 @@ import * as schema from '@sim/db/schema'
 import { userTableRows } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { loggingSessionMock } from '@sim/testing'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateShortId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -73,7 +74,7 @@ vi.mock('@/lib/table/dispatcher', () => ({
   listActiveDispatches: vi.fn(async () => []),
   markActiveDispatchesCancelled: vi.fn(async () => []),
 }))
-vi.mock('@/lib/core/config/env-flags', () => ({ isTriggerDevEnabled: false }))
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 vi.mock('@/lib/logs/execution/logging-session', () => loggingSessionMock)
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
 vi.mock('@/lib/workflows/executor/execution-core', () => ({
@@ -646,7 +647,7 @@ describe('table provenance in PostgreSQL', () => {
         }
       )
       await executeWorkflow(
-        { id: 'workflow-1', userId: 'user-1', workspaceId: 'workspace-1' },
+        { id: 'workflow-1', userId: 'user-1', ownerIsStandIn: false, workspaceId: 'workspace-1' },
         'request-1',
         {},
         'user-1',

@@ -2,10 +2,6 @@
  * Whose personal secrets reach an MCP server, observed at the server: real PostgreSQL, the real use
  * cases and connection pool, and an HTTP MCP server that records the Authorization header it gets.
  */
-import { createServer } from 'node:http'
-import { Server } from '@modelcontextprotocol/sdk/server/index.js'
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import {
   type Principal,
   serializePrincipal,
@@ -31,6 +27,8 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
+import { createRouteContext } from '@sim/testing/helpers/http'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,12 +40,14 @@ vi.mock('@/lib/mcp/connection-pool', async (importOriginal) => {
   return { ...actual, mcpConnectionPool: new actual.McpConnectionPool() }
 })
 
+import { generateInternalToken } from '@/lib/auth/internal'
 import { env } from '@/lib/core/config/env'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { executeMcpToolUseCase } from '@/lib/mcp/application/execute-tool'
 import { discoverMcpServerToolsUseCase } from '@/lib/mcp/application/use-cases'
 import { mcpConnectionPool } from '@/lib/mcp/connection-pool'
+import { createRecordingMcpServer } from '@/lib/mcp/recording-server.test-helpers'
 import {
   createCopilotChatPrincipal,
   createTrustedCopilotPrincipal,
@@ -56,6 +56,8 @@ import {
   INTEGRATION_CATALOG_AUDIENCE,
   readIntegrationCatalog,
 } from '@/lib/mothership/integrations/application/catalog'
+import { POST as refreshServer } from '@/app/api/mcp/servers/[id]/refresh/route'
+import { GET as listTools, POST as refreshTools } from '@/app/api/mcp/tools/discover/route'
 
 const payerId = generateId()
 const workspaceId = generateId()
@@ -68,28 +70,7 @@ const BLOCK_IDS = {
   [workspaceServerId]: 'workspace-block',
 }
 
-let receivedAuthorization: (string | undefined)[] = []
-
-const mcpHost = createServer(async (request, response) => {
-  receivedAuthorization.push(request.headers.authorization)
-  if (request.method !== 'POST') {
-    response.writeHead(405).end()
-    return
-  }
-  const server = new Server({ name: 'recorder', version: '1' }, { capabilities: { tools: {} } })
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [{ name: 'echo', inputSchema: { type: 'object' as const, properties: {} } }],
-  }))
-  server.setRequestHandler(CallToolRequestSchema, async () => ({
-    content: [{ type: 'text' as const, text: 'ok' }],
-  }))
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  })
-  await server.connect(transport)
-  await transport.handleRequest(request, response)
-})
+const recorder = createRecordingMcpServer()
 
 const blockSubBlocks = (serverId: string) => ({
   server: { id: 'server', type: 'mcp-server-selector', value: serverId },
@@ -125,6 +106,12 @@ const callEcho = (serverId: string, principal: Principal) =>
     input: { workspaceId, serverId, toolName: 'echo', arguments: {} },
   })
 
+type InternalCall = (
+  method: 'GET' | 'POST',
+  query: Record<string, string>,
+  body?: unknown
+) => ReturnType<typeof createMockRequest>
+
 const payerSession = createSessionPrincipal({ userId: payerId })
 const schedule: WorkflowExecutionPrincipal = {
   kind: 'system',
@@ -141,10 +128,7 @@ const chatTurn = (userIsActing: boolean) =>
 
 beforeAll(async () => {
   Object.assign(env, { EGRESS_ALLOWED_HOSTS: '127.0.0.1' })
-  await new Promise<void>((resolve) => mcpHost.listen(0, '127.0.0.1', resolve))
-  const address = mcpHost.address()
-  if (!address || typeof address === 'string') throw new Error('MCP fixture failed to bind')
-  const url = `http://127.0.0.1:${address.port}/mcp`
+  const url = `${await recorder.start()}/mcp`
 
   await db.insert(user).values({
     id: payerId,
@@ -185,6 +169,7 @@ beforeAll(async () => {
       id,
       workspaceId,
       createdBy: payerId,
+      configuredBy: payerId,
       name: id,
       transport: 'streamable-http',
       url,
@@ -237,29 +222,26 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  receivedAuthorization = []
+  recorder.reset()
 })
 
 afterAll(async () => {
   mcpConnectionPool?.dispose()
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(user).where(eq(user.id, payerId))
-  await new Promise<void>((resolve) => {
-    mcpHost.close(() => resolve())
-    mcpHost.closeAllConnections()
-  })
+  await recorder.stop()
 })
 
 describe('personal secrets in MCP server headers', () => {
   it('sends them for a run the person started, and never to a later unattended run through the pooled connection', async () => {
     await callEcho(personalServerId, runPrincipal(personalServerId, payerSession))
-    expect(new Set(receivedAuthorization)).toEqual(new Set(['Bearer payer-personal']))
+    expect(new Set(recorder.received())).toEqual(new Set(['Bearer payer-personal']))
 
-    receivedAuthorization = []
+    recorder.reset()
     await expect(
       callEcho(personalServerId, runPrincipal(personalServerId, schedule))
     ).rejects.toThrow('PERSONAL_TOKEN')
-    expect(receivedAuthorization).toEqual([])
+    expect(recorder.received()).toEqual([])
   })
 
   it.each([
@@ -268,13 +250,51 @@ describe('personal secrets in MCP server headers', () => {
     ['stand-in Chat turn', () => chatTurn(false)],
   ])('withholds them from a %s', async (_caller, principal) => {
     await expect(callEcho(personalServerId, principal())).rejects.toThrow('PERSONAL_TOKEN')
-    expect(receivedAuthorization).toEqual([])
+    expect(recorder.received()).toEqual([])
+  })
+
+  /** An internal token's user is only its run's subject, so it proves nobody is acting. */
+  it.each([
+    [
+      'listing one server',
+      (call: InternalCall) =>
+        listTools(
+          call('GET', { serverId: personalServerId, refresh: 'true' }),
+          createRouteContext({})
+        ),
+    ],
+    [
+      'listing every server',
+      (call: InternalCall) => listTools(call('GET', { refresh: 'true' }), createRouteContext({})),
+    ],
+    [
+      'refreshing chosen servers',
+      (call: InternalCall) =>
+        refreshTools(call('POST', {}, { serverIds: [personalServerId] }), createRouteContext({})),
+    ],
+    [
+      'refreshing one server',
+      (call: InternalCall) =>
+        refreshServer(call('POST', {}), createRouteContext({ id: personalServerId })),
+    ],
+  ])('withholds them from an internal call %s', async (_operation, send) => {
+    const token = await generateInternalToken(payerId)
+    const response = await send((method, query, body) =>
+      createMockRequest(
+        method,
+        body,
+        { authorization: `Bearer ${token}` },
+        `http://localhost:3000/api/mcp?${new URLSearchParams({ workspaceId, ...query })}`
+      )
+    )
+    expect([401, 403]).not.toContain(response.status)
+    expect(recorder.received()).not.toContain('Bearer payer-personal')
   })
 
   it('still sends workspace secrets for an unattended run', async () => {
     await callEcho(workspaceServerId, runPrincipal(workspaceServerId, schedule))
 
-    expect(new Set(receivedAuthorization)).toEqual(new Set(['Bearer workspace-shared']))
+    expect(new Set(recorder.received())).toEqual(new Set(['Bearer workspace-shared']))
   })
 
   it('does not answer a stand-in turn from the person’s own discovery in flight', async () => {
@@ -353,7 +373,7 @@ describe('personal secrets in MCP server headers', () => {
       }
 
       await expect(list({ standIn: true })).rejects.toThrow('PERSONAL_TOKEN')
-      expect(receivedAuthorization).toEqual([])
+      expect(recorder.received()).toEqual([])
 
       expect((await list({})).operations.map(({ toolId }) => toolId)).toEqual([
         `${personalServerId}-echo`,

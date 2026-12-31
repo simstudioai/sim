@@ -45,6 +45,7 @@ function create(name: string, state: WorkflowState, targetWorkspaceId = workspac
   return createWorkflowWithState({
     id: generateId(),
     userId,
+    ownerIsStandIn: false,
     workspaceId: targetWorkspaceId,
     folderId: null,
     name,
@@ -95,6 +96,7 @@ describe('createWorkflowWithState against PostgreSQL', () => {
     const result = await createWorkflowWithState({
       id,
       userId,
+      ownerIsStandIn: false,
       workspaceId,
       folderId: null,
       name: 'Broken import',
@@ -114,10 +116,22 @@ describe('createWorkflowWithState against PostgreSQL', () => {
 
   check('reports a caller-supplied id that already exists as a conflict', async () => {
     const id = generateId()
-    const first = await performCreateWorkflow({ id, userId, workspaceId, name: 'Original' })
+    const first = await performCreateWorkflow({
+      id,
+      userId,
+      ownerIsStandIn: false,
+      workspaceId,
+      name: 'Original',
+    })
     if (!first.success) throw new Error(`Expected the first create to succeed: ${first.error}`)
 
-    const second = await performCreateWorkflow({ id, userId, workspaceId, name: 'Replay' })
+    const second = await performCreateWorkflow({
+      id,
+      userId,
+      ownerIsStandIn: false,
+      workspaceId,
+      name: 'Replay',
+    })
 
     expect(second).toEqual({
       success: false,
@@ -134,12 +148,19 @@ describe('createWorkflowWithState against PostgreSQL', () => {
     'reports a deduplicated create with a taken id as a conflict, not a name retry',
     async () => {
       const id = generateId()
-      const first = await performCreateWorkflow({ id, userId, workspaceId, name: 'Retried' })
+      const first = await performCreateWorkflow({
+        id,
+        userId,
+        ownerIsStandIn: false,
+        workspaceId,
+        name: 'Retried',
+      })
       if (!first.success) throw new Error(`Expected the first create to succeed: ${first.error}`)
 
       const second = await performCreateWorkflow({
         id,
         userId,
+        ownerIsStandIn: false,
         workspaceId,
         name: 'Retried',
         deduplicate: true,
@@ -150,10 +171,20 @@ describe('createWorkflowWithState against PostgreSQL', () => {
   )
 
   check('still reports an exact-name collision as a name conflict', async () => {
-    const first = await performCreateWorkflow({ userId, workspaceId, name: 'Taken name' })
+    const first = await performCreateWorkflow({
+      userId,
+      ownerIsStandIn: false,
+      workspaceId,
+      name: 'Taken name',
+    })
     if (!first.success) throw new Error(`Expected the first create to succeed: ${first.error}`)
 
-    const second = await performCreateWorkflow({ userId, workspaceId, name: 'Taken name' })
+    const second = await performCreateWorkflow({
+      userId,
+      ownerIsStandIn: false,
+      workspaceId,
+      name: 'Taken name',
+    })
 
     expect(second).toEqual({
       success: false,

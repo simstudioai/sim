@@ -442,6 +442,7 @@ async function duplicateWorkflowsInFolderTree(
       await duplicateWorkflow({
         sourceWorkflowId: sourceWorkflow.id,
         userId,
+        ownerIsStandIn: false,
         name: sourceWorkflow.name,
         description: sourceWorkflow.description || undefined,
         workspaceId: targetWorkspaceId,

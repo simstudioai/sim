@@ -4,7 +4,7 @@ import { FolderLockedError } from '@sim/platform-authz/workflow'
 import { type NextRequest, NextResponse } from 'next/server'
 import { duplicateWorkflowContract } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
-import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -37,6 +37,7 @@ export const POST = withRouteHandler(
       const result = await duplicateWorkflow({
         sourceWorkflowId,
         userId,
+        ownerIsStandIn: capabilityGovernedAuthUserId(auth) === null,
         name,
         description,
         workspaceId,

@@ -42,7 +42,7 @@ const groupId = generateId()
 const URL_ENTERED = 'https://tools.example.com/mcp'
 const URL_OTHER = 'https://listener.example.com/mcp'
 const serverId = generateMcpServerId(workspaceId, URL_ENTERED)
-const scope = { workspaceId, userId, serverId }
+const scope = { workspaceId, userId, configuredBy: userId, serverId }
 
 async function seedServer(values: Partial<typeof mcpServers.$inferInsert> = {}): Promise<void> {
   await db.insert(mcpServers).values({
@@ -133,6 +133,7 @@ describe('saved OAuth client secret', () => {
     const result = await createMcpServer({
       workspaceId,
       userId,
+      configuredBy: userId,
       name: 'Tools',
       url: `${URL_ENTERED}?tenant=other`,
       authType: 'oauth',
@@ -177,6 +178,7 @@ describe('saved OAuth client secret', () => {
         createMcpServer({
           workspaceId,
           userId,
+          configuredBy: userId,
           name: 'Tools',
           url: `${URL_ENTERED}?tenant=other`,
           authType: 'oauth',
@@ -239,6 +241,7 @@ describe('saved OAuth client secret', () => {
     const result = await createMcpServer({
       workspaceId,
       userId,
+      configuredBy: userId,
       name: 'Tools',
       url: URL_ENTERED,
       authType: 'oauth',
@@ -301,6 +304,7 @@ describe('Credential Group server', () => {
         createMcpServer({
           workspaceId,
           userId,
+          configuredBy: userId,
           name: 'Tools',
           url: `${URL_ENTERED}?tenant=other`,
           authType: 'oauth',

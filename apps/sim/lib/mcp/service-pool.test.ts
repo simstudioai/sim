@@ -92,6 +92,7 @@ const SERVER_ROW = {
   authType: 'headers',
   workspaceId: WORKSPACE_ID,
   headers: {},
+  configuredBy: 'author-1',
   timeout: 30000,
   retries: 3,
   enabled: true,

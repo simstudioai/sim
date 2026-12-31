@@ -315,6 +315,7 @@ export async function applyMappedWorkflowImport(
           workspaceId: context.workspaceId,
           folderId: prepared.resolution.folderId,
           userId: attribution.attributedUserId,
+          ownerIsStandIn: attribution.isStandIn,
           deduplicate: true,
         })
         await insertImportedInlineTools(

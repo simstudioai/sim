@@ -369,6 +369,7 @@ async function executeCopilotRun(params: {
       {
         id: params.context.workflowId,
         userId: params.context.workflow.userId,
+        ownerIsStandIn: params.context.workflow.ownerIsStandIn,
         workspaceId: params.context.workspaceId,
         variables: params.context.workflow.variables || {},
       },

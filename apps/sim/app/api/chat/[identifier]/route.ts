@@ -347,6 +347,7 @@ export const POST = withRouteHandler(
            * chat resolve a pointer that every other trigger had already repaired.
            */
           userId: workflowRecord.userId,
+          ownerIsStandIn: workflowRecord.ownerIsStandIn,
           workspaceId,
           isDeployed: workflowRecord?.isDeployed ?? false,
           variables: (workflowRecord?.variables as Record<string, unknown>) ?? undefined,

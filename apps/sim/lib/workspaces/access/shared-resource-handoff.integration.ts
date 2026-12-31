@@ -1021,6 +1021,7 @@ describe('shared resource retention across workspace departure and account erasu
       const row = await buildNewWorkflowRow(tx, {
         id: workflowId,
         userId: fixture.departingId,
+        ownerIsStandIn: false,
         workspaceId: fixture.workspaceId,
         folderId: null,
         name: 'Concurrent workflow',

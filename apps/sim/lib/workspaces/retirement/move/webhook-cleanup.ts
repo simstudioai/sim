@@ -25,6 +25,7 @@ const payloadSchema = z
     workflowId: z.string().min(1),
     workspaceId: z.string().min(1),
     ownerUserId: z.string().min(1),
+    ownerIsStandIn: z.boolean().default(false),
     webhookIds: z.array(z.string().min(1)),
     webhooks: z.array(
       z
@@ -63,6 +64,7 @@ export const movedWebhookCleanupOutboxHandlers = {
       ...(current ?? { id: payload.workflowId }),
       workspaceId: payload.workspaceId,
       userId: payload.ownerUserId,
+      ownerIsStandIn: payload.ownerIsStandIn,
     }
     const settled = new Set(payload.settled)
     const failures = { ...payload.failures }

@@ -447,6 +447,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
         targetWorkflowId,
         targetWorkspaceId: childWorkspaceId,
         userId,
+        ownerIsStandIn: !params.userHoldsGrants,
         mode: 'create',
         now,
         sourceState,
@@ -509,6 +510,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       await insertNewWorkflowRow(tx, {
         id: defaultWorkflowId,
         userId,
+        ownerIsStandIn: !params.userHoldsGrants,
         workspaceId: childWorkspaceId,
         folderId: null,
         name: 'default-agent',

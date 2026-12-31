@@ -86,6 +86,7 @@ export const GENERATED_SCHEMA_TABLES = {
   workflow: [
     'id',
     'userId',
+    'ownerIsStandIn',
     'workspaceId',
     'folderId',
     'sortOrder',
@@ -1668,6 +1669,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'managedConnectorId',
     'oauthConfigVersion',
     'createdBy',
+    'configuredBy',
     'name',
     'description',
     'transport',
