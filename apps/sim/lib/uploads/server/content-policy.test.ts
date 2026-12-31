@@ -84,6 +84,27 @@ describe('refusedFileContent', () => {
     expect(refusedFileContent('names.txt', names)).toBeNull()
   })
 
+  it('refuses universal Mach-O programs in either byte order, and PE headers past the bytes read', () => {
+    for (const magic of [0xcafebabf, 0xbebafeca, 0xbfbafeca]) {
+      const head = Buffer.alloc(8)
+      head.writeUInt32BE(magic, 0)
+      expect(refusedFileContent('tool', head)).toMatch(/Programs and installers/)
+    }
+    const farPe = Buffer.alloc(0x100)
+    farPe.write('MZ', 0, 'latin1')
+    farPe.writeUInt32LE(0x10000, 0x3c)
+    expect(refusedFileContent('setup.bin', farPe)).toMatch(/Programs and installers/)
+  })
+
+  it('checks the other raster formats, and FLAC behind an ID3 tag with a footer', () => {
+    expect(refusedFileContent('scan.tiff', Buffer.from('II*\0\x08\0\0\0', 'latin1'))).toBeNull()
+    expect(refusedFileContent('scan.bmp', HTML)).toMatch(/valid \.bmp/)
+    expect(refusedFileContent('photo.heic', Buffer.from('\0\0\0\x18ftypheic', 'latin1'))).toBeNull()
+    expect(refusedFileContent('favicon.ico', Buffer.from('\0\0\x01\0\x01\0', 'latin1'))).toBeNull()
+    const footed = Buffer.from('ID3\x04\0\x10\0\0\0\x02..0123456789fLaC', 'latin1')
+    expect(refusedFileContent('song.flac', footed)).toBeNull()
+  })
+
   it('checks AVI video, and leaves names that look like object internals alone', () => {
     expect(refusedFileContent('clip.avi', Buffer.from('RIFF\0\0\0\0AVI LIST', 'latin1'))).toBeNull()
     expect(refusedFileContent('clip.avi', HTML)).toMatch(/valid \.avi/)

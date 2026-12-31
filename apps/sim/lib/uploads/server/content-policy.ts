@@ -52,11 +52,16 @@ function startsWith(head: Buffer, signature: string, offset = 0): boolean {
   return head.toString('latin1', offset, offset + signature.length) === signature
 }
 
-/** Windows PE, ELF, Mach-O (thin and universal) and Java class files. */
+/** Windows PE, ELF, Mach-O (thin and universal, either byte order) and Java class files. */
 function isExecutable(head: Buffer): boolean {
   if (startsWith(head, 'MZ') && head.length >= 0x40) {
     const peOffset = head.readUInt32LE(0x3c)
-    if (peOffset + 4 <= head.length && startsWith(head, 'PE\0\0', peOffset)) return true
+    if (peOffset + 4 <= head.length) {
+      if (startsWith(head, 'PE\0\0', peOffset)) return true
+    } else if (sniffFileKind(head) === 'binary') {
+      // A binary DOS header pointing past the bytes read is treated as the program it claims to be.
+      return true
+    }
   }
   if (startsWith(head, '\x7fELF')) return true
   if (head.length < 4) return false
@@ -66,7 +71,10 @@ function isExecutable(head: Buffer): boolean {
     magic === 0xfeedfacf ||
     magic === 0xcefaedfe ||
     magic === 0xcffaedfe ||
-    magic === 0xcafebabe
+    magic === 0xcafebabe ||
+    magic === 0xcafebabf ||
+    magic === 0xbebafeca ||
+    magic === 0xbfbafeca
   )
 }
 
@@ -86,6 +94,9 @@ const isIsoMedia = (head: Buffer) =>
   ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip', 'pnot', 'styp', 'moof'].some((box) =>
     startsWith(head, box, 4)
   )
+const isBmp = (head: Buffer) => startsWith(head, 'BM')
+const isTiff = (head: Buffer) => startsWith(head, 'II*\0') || startsWith(head, 'MM\0*')
+const isIcon = (head: Buffer) => startsWith(head, '\0\0\x01\0') || startsWith(head, '\0\0\x02\0')
 const isAvi = (head: Buffer) => startsWith(head, 'RIFF') && startsWith(head, 'AVI ', 8)
 const isMatroska = (head: Buffer) => startsWith(head, '\x1a\x45\xdf\xa3')
 const isOgg = (head: Buffer) => startsWith(head, 'OggS')
@@ -93,7 +104,9 @@ const isOgg = (head: Buffer) => startsWith(head, 'OggS')
 function isFlac(head: Buffer): boolean {
   if (!startsWith(head, 'ID3')) return startsWith(head, 'fLaC')
   if (head.length < 10) return false
-  const tagEnd = 10 + ((head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9])
+  // The size excludes the 10-byte header, and the 10-byte footer ID3v2.4 flags in bit 4.
+  const footer = head[5] & 0x10 ? 10 : 0
+  const tagEnd = 10 + footer + ((head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9])
   return tagEnd + 4 > head.length || startsWith(head, 'fLaC', tagEnd)
 }
 /** An ID3 tag, or an MPEG audio frame sync. */
@@ -135,6 +148,13 @@ const SIGNATURE_BY_EXTENSION = new Map<string, (head: Buffer) => boolean>([
   ['flac', isFlac],
   ['mp3', isMp3],
   ['avi', isAvi],
+  ['bmp', isBmp],
+  ['tif', isTiff],
+  ['tiff', isTiff],
+  ['ico', isIcon],
+  ['heic', isIsoMedia],
+  ['heif', isIsoMedia],
+  ['avif', isIsoMedia],
 ])
 
 /** Why a file with this name may not be stored, known before any of its bytes arrive; null if it may. */
