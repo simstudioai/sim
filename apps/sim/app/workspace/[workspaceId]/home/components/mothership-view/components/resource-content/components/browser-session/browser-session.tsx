@@ -130,7 +130,6 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/url-suggestions'
 import { useContinueSignIn } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/use-continue-sign-in'
 import { ResourceZoomMenuItems } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/resource-zoom-menu-items'
-import { isMobileViewport } from '@/hooks/use-is-mobile'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -374,7 +373,7 @@ function describeAnchor(panel: HTMLElement | null): BrowserPanelAnchor | null {
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   if (viewportWidth <= 0 || viewportHeight <= 0) return null
-  const full = panel?.dataset.expanded !== undefined || isMobileViewport()
+  const full = panel?.dataset.expanded !== undefined
   return { viewportWidth, viewportHeight, widthRatio: full ? 1 : 0.5 }
 }
 
@@ -889,8 +888,8 @@ export function BrowserSession({
         width: Math.round(rect.width),
         height: Math.round(rect.height),
       }
-      // A zero-size host means the panel has visually collapsed (e.g. the
-      // w-0 transition finished). Report null so the native view — which
+      // A zero-size host means the panel has collapsed (it is `w-0` when
+      // closed). Report null so the native view — which
       // floats above all renderer content — hides now instead of lingering
       // at its last sliver of a rect until the visibility lease expires.
       if (bounds.width <= 0 || bounds.height <= 0) {
