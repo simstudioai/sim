@@ -161,9 +161,8 @@ export function McpEnvVarInput({
           cursorPosition={envVarQuery.cursorPosition}
           workspaceId={workspaceId}
           onClose={() => setEnvVarQuery(null)}
-          className='w-full'
+          className='top-full left-0'
           maxHeight='200px'
-          style={{ top: '100%', left: 0 }}
         />
       )}
     </div>
