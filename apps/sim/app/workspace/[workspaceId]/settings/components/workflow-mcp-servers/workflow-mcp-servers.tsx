@@ -8,20 +8,21 @@ import {
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
+  ChipLink,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSwitch,
   ChipTabs,
+  ChipTextarea,
   cn,
   type ComboboxOption,
   EmptyLine,
   focusRingOutsetClass,
   OverflowText,
 } from '@sim/emcn'
-import { Check, Plus, Server } from '@sim/emcn/icons'
+import { ArrowUpRight, Check, Plus, Server } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -29,6 +30,7 @@ import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -37,11 +39,12 @@ import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   mcpServerIdParam,
@@ -74,6 +77,18 @@ function mcpServerSlug(name: string): string {
     .toLowerCase()
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9-]/g, '')
+}
+
+const ACCESS_OPTIONS = [
+  { value: 'private', label: 'Private' },
+  { value: 'public', label: 'Public' },
+]
+
+/** A published server's editable settings. */
+interface ServerDraft {
+  name: string
+  description: string
+  isPublic: boolean
 }
 
 const SERVER_TABS = [
@@ -147,10 +162,7 @@ function ServerDetailView({
     Record<string, string>
   >({})
   const [showAddWorkflow, setShowAddWorkflow] = useState(false)
-  const [showEditServer, setShowEditServer] = useState(false)
-  const [editServerName, setEditServerName] = useState('')
-  const [editServerDescription, setEditServerDescription] = useState('')
-  const [editServerIsPublic, setEditServerIsPublic] = useState(false)
+  const [draft, setDraft] = useState<ServerDraft | null>(null)
   const [activeServerTab, setActiveServerTab] = useQueryState(serverTabParam.key, {
     ...serverTabParam.parser,
     ...serverTabUrlKeys,
@@ -322,23 +334,45 @@ function ServerDetailView({
     )
   }
 
-  const handleOpenEditServer = () => {
-    if (data?.server) {
-      setEditServerName(data.server.name)
-      setEditServerDescription(data.server.description || '')
-      setEditServerIsPublic(data.server.isPublic)
-      setShowEditServer(true)
+  const savedServer = data?.server
+  const originalDraft: ServerDraft | null = savedServer
+    ? {
+        name: savedServer.name,
+        description: savedServer.description || '',
+        isPublic: savedServer.isPublic,
+      }
+    : null
+  const currentDraft = draft ?? originalDraft
+  const isDirty = Boolean(
+    draft &&
+    originalDraft &&
+    (draft.name !== originalDraft.name ||
+      draft.description !== originalDraft.description ||
+      draft.isPublic !== originalDraft.isPublic)
+  )
+
+  // Called before every early return — a hook after a gate is skipped on gated renders.
+  const guard = useSettingsUnsavedGuard({
+    isDirty,
+    navigationBlocked: updateServerMutation.isPending,
+    onDiscard: () => setDraft(null),
+  })
+
+  const handleSaveServer = async () => {
+    if (!draft || !draft.name.trim()) return
+    try {
+      await updateServerMutation.mutateAsync({
+        workspaceId,
+        serverId,
+        name: draft.name.trim(),
+        description: draft.description.trim() || undefined,
+        isPublic: draft.isPublic,
+      })
+      setDraft(null)
+    } catch (error) {
+      toastError("Couldn't save server", error)
     }
   }
-
-  const saveServerEdit = () =>
-    updateServerMutation.mutateAsync({
-      workspaceId,
-      serverId,
-      name: editServerName.trim(),
-      description: editServerDescription.trim() || undefined,
-      isPublic: editServerIsPublic,
-    })
 
   const getCursorInstallUrl = (isPublic: boolean, serverName: string): string => {
     const safeName = mcpServerSlug(serverName)
@@ -351,13 +385,15 @@ function ServerDetailView({
     return `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent(safeName)}&config=${encodeURIComponent(base64Config)}`
   }
 
+  const back = { onSelect: () => guard.guardBack(onBack) }
+
   if (isLoading) {
-    return <SettingsPanel back={{ onSelect: onBack }} />
+    return <SettingsPanel back={back} />
   }
 
-  if (!data) {
+  if (!data || !currentDraft) {
     return (
-      <SettingsPanel back={{ onSelect: onBack }}>
+      <SettingsPanel back={back}>
         <QueryLoadError query={serverQuery} fallback="Couldn't load server details" />
       </SettingsPanel>
     )
@@ -368,7 +404,7 @@ function ServerDetailView({
   return (
     <>
       <SettingsPanel
-        back={{ onSelect: onBack }}
+        back={back}
         title={server.name}
         tabs={
           <ChipTabs
@@ -381,11 +417,9 @@ function ServerDetailView({
         actions={
           canManage
             ? [
-                editAction(handleOpenEditServer),
                 {
                   label: 'Add workflow',
                   icon: Plus,
-                  variant: 'primary',
                   onSelect: () => setShowAddWorkflow(true),
                   disabled: !canAddWorkflow,
                   disabledReason: canAddWorkflow
@@ -396,6 +430,16 @@ function ServerDetailView({
                         ? 'All deployed workflows are on this server'
                         : 'Deploy a workflow first',
                 },
+                ...saveDiscardActions({
+                  dirty: isDirty,
+                  saving: updateServerMutation.isPending,
+                  onSave: () => void handleSaveServer(),
+                  onDiscard: () => setDraft(null),
+                  saveDisabled: !currentDraft.name.trim(),
+                  saveDisabledReason: currentDraft.name.trim()
+                    ? undefined
+                    : 'Name the server first',
+                }),
                 ...(onDelete ? [deleteAction(onDelete)] : []),
               ]
             : []
@@ -447,11 +491,55 @@ function ServerDetailView({
         {activeServerTab === 'details' && (
           <>
             <SettingsSection label='Server'>
+              {canManage ? (
+                <>
+                  <SettingsField label='Name' htmlFor='workflow-mcp-server-name'>
+                    <ChipInput
+                      id='workflow-mcp-server-name'
+                      value={currentDraft.name}
+                      onChange={(e) => setDraft({ ...currentDraft, name: e.target.value })}
+                      disabled={updateServerMutation.isPending}
+                      autoComplete='off'
+                    />
+                  </SettingsField>
+                  <SettingsField label='Description' htmlFor='workflow-mcp-server-description'>
+                    <ChipTextarea
+                      id='workflow-mcp-server-description'
+                      rows={3}
+                      value={currentDraft.description}
+                      onChange={(e) => setDraft({ ...currentDraft, description: e.target.value })}
+                      disabled={updateServerMutation.isPending}
+                    />
+                  </SettingsField>
+                </>
+              ) : (
+                server.description?.trim() && (
+                  <SettingsField label='Description'>{server.description}</SettingsField>
+                )
+              )}
               <SettingsField label='Transport'>Streamable HTTP</SettingsField>
-              <SettingsField label='Access'>{server.isPublic ? 'Public' : 'Private'}</SettingsField>
-
-              {server.description?.trim() && (
-                <SettingsField label='Description'>{server.description}</SettingsField>
+              {canManage ? (
+                <SettingsRow
+                  label='Access'
+                  description={workflowMcpAccessHint(currentDraft.isPublic)}
+                >
+                  <div className='w-45'>
+                    <ChipDropdown
+                      aria-label='Access'
+                      fullWidth
+                      value={currentDraft.isPublic ? 'public' : 'private'}
+                      onChange={(value) =>
+                        setDraft({ ...currentDraft, isPublic: value === 'public' })
+                      }
+                      options={ACCESS_OPTIONS}
+                      disabled={updateServerMutation.isPending}
+                    />
+                  </div>
+                </SettingsRow>
+              ) : (
+                <SettingsField label='Access'>
+                  {server.isPublic ? 'Public' : 'Private'}
+                </SettingsField>
               )}
 
               <SettingsField label='URL' breakAll>
@@ -477,19 +565,14 @@ function ServerDetailView({
                               ? 'toml'
                               : 'json',
                         overlay: activeConfigTab === 'cursor' && (
-                          <a
+                          <ChipLink
                             href={getCursorInstallUrl(server.isPublic, server.name)}
-                            className={cn(
-                              'absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-tint)] ring-[length:var(--border-width)] ring-[var(--border)]',
-                              focusRingOutsetClass
-                            )}
+                            variant='border-shadow'
+                            leftIcon={ArrowUpRight}
+                            className='absolute top-1.5 right-2'
                           >
-                            <img
-                              src='https://cursor.com/deeplink/mcp-install-dark.svg'
-                              alt='Add to Cursor'
-                              className='h-6.5 rounded-md align-middle'
-                            />
-                          </a>
+                            Add to Cursor
+                          </ChipLink>
                         ),
                       }
                 }
@@ -721,66 +804,6 @@ function ServerDetailView({
         </ChipModal>
       )}
       {canManage && (
-        <ChipModal
-          open={showEditServer}
-          onOpenChange={(open) => {
-            if (!open) {
-              setShowEditServer(false)
-            }
-          }}
-          srTitle='Edit server'
-        >
-          <ChipModalHeader onClose={() => setShowEditServer(false)}>Edit server</ChipModalHeader>
-          <ChipModalBody>
-            <ChipModalField
-              type='input'
-              title='Server name'
-              required
-              value={editServerName}
-              onChange={setEditServerName}
-            />
-            <ChipModalField
-              type='textarea'
-              title='Description'
-              value={editServerDescription}
-              onChange={setEditServerDescription}
-              minHeight={60}
-            />
-            <ChipModalField
-              type='custom'
-              title='Access'
-              hint={workflowMcpAccessHint(editServerIsPublic)}
-            >
-              {(aria) => (
-                <ChipSwitch
-                  {...aria}
-                  value={editServerIsPublic ? 'public' : 'private'}
-                  onChange={(value) => setEditServerIsPublic(value === 'public')}
-                  options={[
-                    { value: 'private', label: 'Private' },
-                    { value: 'public', label: 'Public' },
-                  ]}
-                />
-              )}
-            </ChipModalField>
-          </ChipModalBody>
-          <ChipModalFooter
-            onCancel={() => setShowEditServer(false)}
-            primaryAction={{
-              label: 'Save',
-              pendingLabel: 'Saving…',
-              onClick: saveServerEdit,
-              errorFallback: "Couldn't save server. Try again",
-              disabled:
-                !editServerName.trim() ||
-                (editServerName === server.name &&
-                  editServerDescription === (server.description || '') &&
-                  editServerIsPublic === server.isPublic),
-            }}
-          />
-        </ChipModal>
-      )}
-      {canManage && (
         <CreateApiKeyModal
           open={showCreateApiKeyModal}
           onOpenChange={setShowCreateApiKeyModal}
@@ -886,6 +909,7 @@ export function WorkflowMcpServers() {
     return (
       <>
         <ServerDetailView
+          key={selectedServerId}
           canManage={canAdmin}
           workspaceId={workspaceId}
           serverId={selectedServerId}

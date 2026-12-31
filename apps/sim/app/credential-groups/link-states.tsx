@@ -27,43 +27,33 @@ interface CredentialGroupLinkActionsProps {
   slackPrimary?: boolean
   /** The account is connected: "Return to Slack" is primary and the tab may be closed. */
   connected?: boolean
-  align?: 'start' | 'end'
   className?: string
   children?: ReactNode
 }
 
 /**
- * The action row of a connect page. "Return to Slack" opens the Slack app, which does nothing
- * for someone using Slack in a browser, so once the account is connected it comes with "You can
- * close this tab."
+ * The action stack of a connect page: full-width buttons, primary first, like every auth status
+ * page. "Return to Slack" opens the Slack app, which does nothing for someone using Slack in a
+ * browser, so once the account is connected it comes with "You can close this tab."
  */
 export function CredentialGroupLinkActions({
   slackHref,
   slackPrimary = false,
   connected = false,
-  align = 'start',
   className,
   children,
 }: CredentialGroupLinkActionsProps) {
+  const slackIsPrimary = slackPrimary || connected
+  const returnToSlack = slackHref && (
+    <AuthLinkButton href={slackHref} variant={slackIsPrimary ? 'primary' : undefined}>
+      Return to Slack
+    </AuthLinkButton>
+  )
   return (
-    <div
-      className={cn(
-        'au:flex au:flex-col au:gap-3',
-        align === 'start' ? 'au:items-start' : 'au:items-end',
-        className
-      )}
-    >
-      <div className='au:flex au:gap-2'>
-        {slackHref && (
-          <AuthLinkButton
-            href={slackHref}
-            variant={slackPrimary || connected ? 'primary' : undefined}
-          >
-            Return to Slack
-          </AuthLinkButton>
-        )}
-        {children}
-      </div>
+    <div className={cn('au:flex au:flex-col au:gap-2', className)}>
+      {slackIsPrimary && returnToSlack}
+      {children}
+      {!slackIsPrimary && returnToSlack}
       {slackHref && connected && (
         <p className='au:text-[var(--auth-secondary)] au:text-caption'>You can close this tab.</p>
       )}

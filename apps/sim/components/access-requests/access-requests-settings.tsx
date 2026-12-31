@@ -1,7 +1,7 @@
 'use client'
 
 import { ActivityRow, Badge, ChipDropdown, ChipTabs, EmptyLine } from '@sim/emcn'
-import { ArrowLeft, Lock } from '@sim/emcn/icons'
+import { ArrowUpRight, Lock } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -58,7 +58,7 @@ export function AccessRequestsSettings({
 }: AccessRequestsSettingsProps) {
   const router = useRouter()
   const actions = standalone
-    ? [{ label: 'Back to Sim', icon: ArrowLeft, onSelect: () => router.push(APP_ENTRY_PATH) }]
+    ? [{ label: 'Open Sim', icon: ArrowUpRight, onSelect: () => router.push(APP_ENTRY_PATH) }]
     : undefined
   const [{ view: selectedView, search, kind }, setParams] = useQueryStates(
     accessRequestSettingsSearchParams,

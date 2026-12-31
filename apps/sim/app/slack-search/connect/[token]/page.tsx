@@ -1,4 +1,4 @@
-import { AuthLinkButton } from '@sim/auth-ui'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth'
@@ -30,29 +30,25 @@ export default async function SlackSearchOnboardingPage({
       {session?.user?.id ? (
         <SlackSearchOnboarding token={token} userId={session.user.id} />
       ) : (
-        <div className='au:flex au:flex-col au:gap-5'>
-          <h1 className='au:text-2xl'>Get started with Sim in Slack</h1>
-          <p className='au:text-[var(--auth-secondary)] au:text-body'>
-            Sign in or create an account using your Slack email. After setup, you can retry your
-            question in the same Slack thread.
-          </p>
-          <div className='au:flex au:gap-2'>
-            <AuthLinkButton
-              variant='primary'
-              href={buildAuthCrossLink('/signup', { callbackUrl, isInviteFlow: false })}
-            >
-              Create account
-            </AuthLinkButton>
-            <AuthLinkButton
-              href={buildAuthCrossLink('/login', { callbackUrl, isInviteFlow: false })}
-            >
-              Sign in
-            </AuthLinkButton>
-          </div>
-          <p className='au:text-[var(--auth-secondary)] au:text-body'>
-            Your organization's invitation and SSO requirements still apply.
-          </p>
-        </div>
+        <AuthStatusContent
+          title='Get started with Sim in Slack'
+          description='Sign in or create an account using your Slack email. After setup, you can retry your question in the same Slack thread.'
+          detail={
+            <p className='au:text-[var(--auth-secondary)] au:text-body'>
+              Your organization's invitation and SSO requirements still apply.
+            </p>
+          }
+        >
+          <AuthLinkButton
+            variant='primary'
+            href={buildAuthCrossLink('/signup', { callbackUrl, isInviteFlow: false })}
+          >
+            Create account
+          </AuthLinkButton>
+          <AuthLinkButton href={buildAuthCrossLink('/login', { callbackUrl, isInviteFlow: false })}>
+            Sign in
+          </AuthLinkButton>
+        </AuthStatusContent>
       )}
     </AuthShell>
   )
