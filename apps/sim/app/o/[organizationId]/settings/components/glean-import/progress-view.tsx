@@ -3,6 +3,7 @@ import { cn, Spinner } from '@sim/emcn'
 import { CircleCheck } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { Progress } from '@/components/ui/progress'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -111,19 +112,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
           {formatCount(done)} of {countLabel(total, 'item')}. Importing continues if you leave this
           page
         </p>
-        <div
-          role='progressbar'
-          aria-label='Importing from Glean'
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={done}
-          className='h-1.5 overflow-hidden rounded-full bg-[var(--surface-active)]'
-        >
-          <div
-            className='size-full origin-left rounded-full bg-[var(--brand-blue)] transition-transform duration-500'
-            style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
-          />
-        </div>
+        <Progress aria-label='Importing from Glean' value={done} max={total} />
       </div>
       <ProgressRows
         rows={rows.map((row) => ({

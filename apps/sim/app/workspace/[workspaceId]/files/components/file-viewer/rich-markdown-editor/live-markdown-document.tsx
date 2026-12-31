@@ -54,8 +54,7 @@ const SIZE_PROBLEMS: Record<NonNullable<DocumentSizeProblem>, string> = {
 }
 
 const PROSE_CLASS = 'rich-markdown-nodes sim-prose sim-prose-document'
-const SURFACE_CLASS =
-  'flex flex-1 flex-col selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]'
+const SURFACE_CLASS = 'flex flex-1 flex-col'
 
 /** Takes out what only a workspace can offer. */
 function leaveWorkspace(editor: Editor): void {

@@ -240,6 +240,39 @@ describe('alert-owner', () => {
   })
 })
 
+describe('hand-rolled-progress', () => {
+  const COMPONENT = 'apps/sim/ee/organization-usage/components/usage-credits.tsx'
+
+  it('flags a hand-built progress bar or meter, however its role is written', () => {
+    const source = [
+      "const a = <div role='progressbar' aria-valuenow={done}><div style={{ width }} /></div>",
+      'const b = <span role="meter" aria-valuenow={used} />',
+      "const c = <div role={'progressbar'} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hand-rolled-progress')).toEqual([
+      "<div role='progressbar'>",
+      "<span role='meter'>",
+      "<div role='progressbar'>",
+    ])
+  })
+
+  it('leaves the shared Progress, other roles and the indeterminate browser bar alone', () => {
+    const source = [
+      "const a = <Progress size='sm' value={used} max={limit} />",
+      "const b = <div role='status'>{notice}</div>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hand-rolled-progress')).toEqual([])
+    const bar = "const a = <div role='progressbar' aria-label='Loading page' />"
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-loading-bar.tsx',
+        bar,
+        'hand-rolled-progress'
+      )
+    ).toEqual([])
+  })
+})
+
 describe('chip-chrome', () => {
   const COMPONENT = 'apps/sim/components/ui/actions.tsx'
   const IMPORT = "import { Chip, ChipLink as Link } from '@sim/emcn'\n"

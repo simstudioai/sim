@@ -404,12 +404,7 @@ function LoadedRichMarkdownField({
       )}
       <EditorContent
         editor={editor}
-        className={cn(
-          'flex flex-1 flex-col',
-          isBare
-            ? proseClassName
-            : 'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]'
-        )}
+        className={cn('flex flex-1 flex-col', isBare && proseClassName)}
       />
     </div>
   )

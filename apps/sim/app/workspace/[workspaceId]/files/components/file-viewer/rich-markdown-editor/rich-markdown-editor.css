@@ -204,13 +204,13 @@
    A divider is a void <hr> (no pseudo-elements), so a box-shadow spreads the selection band around its
    hairline without shifting layout; an image rings instead. */
 .rich-markdown-nodes hr.rich-leaf-in-selection {
-  box-shadow: 0 0 0 0.4em var(--selection-bg);
+  box-shadow: 0 0 0 0.4em var(--selection-muted);
   border-radius: 1px;
 }
 
 .rich-markdown-nodes .rich-leaf-in-selection:has(img) img,
 .rich-markdown-nodes img.rich-leaf-in-selection {
-  outline: 2px solid var(--selection-bg);
+  outline: 2px solid var(--selection-muted);
   outline-offset: 2px;
   border-radius: 4px;
 }

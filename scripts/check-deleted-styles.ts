@@ -117,6 +117,8 @@ const DELETED_TOKENS = [
   'font-body',
   'font-season',
   'foreground',
+  'highlight-match-bg',
+  'highlight-match-text',
   'indicator-online',
   'input',
   'input-background',
@@ -156,7 +158,7 @@ const DELETED_TOKENS = [
 
 /** Replacements for the deleted tokens most likely to come back; the rest map by name in sim-styling.md. */
 const TOKEN_HINTS: Record<string, string> = {
-  'selection-dark': '`--selection-bg`',
+  'selection-dark': 'nothing (text selection is the global `::selection`)',
   'text-small': '`text-control`',
   'text-base': '`text-sm`',
   'shadow-card': 'nothing (a card has no shadow)',
