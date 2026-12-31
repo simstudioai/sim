@@ -460,6 +460,9 @@ export function useChatResourcePanel(
     })
   }, [resources])
 
+  /** A phone, or a chat area too narrow for the split: the open panel covers the conversation. */
+  const coversChat = isCompactLayout || !panelFits
+
   return {
     chatAreaRef,
     isResourceCollapsed,
@@ -472,9 +475,8 @@ export function useChatResourcePanel(
       panelFits &&
       isResourceCollapsed,
     desktopTabResourceOptions,
-    // Without room for a split, the open panel takes the whole chat area and offers no Restore.
-    isPanelFullscreen: !isResourceCollapsed && (isFullscreen || !panelFits),
-    togglePanelFullscreen: panelFits ? togglePanelFullscreen : undefined,
+    isPanelFullscreen: !isResourceCollapsed && (isFullscreen || coversChat),
+    togglePanelFullscreen: coversChat ? undefined : togglePanelFullscreen,
     closePanel,
     openPanel,
     selectResourceFromUser,
