@@ -1,4 +1,4 @@
-import { parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import { SORT_DIRECTIONS } from '@/lib/url-state'
 
 /** Default sort direction applied when a sort column is selected. */
@@ -62,4 +62,17 @@ export const tableDetailUrlKeys = {
   history: 'replace',
   clearOnDefault: true,
   urlKeys: { view: 'table-view' },
+} as const
+
+/**
+ * `new` marks a table New table just made, so the page opens with its name being renamed. Read
+ * once and stripped with a history replace, so Back and refresh never reopen the rename.
+ */
+export const newTableParsers = {
+  new: parseAsBoolean.withDefault(false),
+} as const
+
+export const newTableUrlKeys = {
+  history: 'replace',
+  clearOnDefault: true,
 } as const

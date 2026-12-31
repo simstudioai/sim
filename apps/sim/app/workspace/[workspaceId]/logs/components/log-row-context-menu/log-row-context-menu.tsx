@@ -2,7 +2,7 @@
 
 import { memo } from 'react'
 import { type MenuPosition, PositionedMenu, Redo } from '@sim/emcn'
-import { Square } from '@sim/emcn/icons'
+import { Square, Wrench } from '@sim/emcn/icons'
 import type { WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { copyLinkAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { isRetryableLog, resolveLogWorkflowId } from '@/app/workspace/[workspaceId]/logs/utils'
@@ -16,6 +16,9 @@ interface LogRowContextMenuProps {
   onOpenWorkflow: () => void
   onCancelExecution: () => void
   onRetryExecution: () => void
+  onFixInChat: () => void
+  /** Whether the run can be handed to Chat to fix: Chat is on and the run failed. */
+  canFixInChat: boolean
   /** Whether the viewer's role can edit the workspace: Stop run and Run again need it. */
   canEdit: boolean
   isCancelPending?: boolean
@@ -36,6 +39,8 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
   onOpenWorkflow,
   onCancelExecution,
   onRetryExecution,
+  onFixInChat,
+  canFixInChat,
   canEdit,
   isCancelPending = false,
   cancelPendingExecutionId,
@@ -81,6 +86,12 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
           icon: Redo,
           disabled: isRetryPending,
           onSelect: onRetryExecution,
+        },
+        canFixInChat && {
+          id: 'fix-in-chat',
+          label: 'Fix in chat',
+          icon: Wrench,
+          onSelect: onFixInChat,
         },
         showCancelAction && {
           id: 'stop',

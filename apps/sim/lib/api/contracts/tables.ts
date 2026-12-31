@@ -161,7 +161,7 @@ export const tableNameSchema = z
   )
   .regex(
     NAME_PATTERN,
-    'Name must start with a letter or underscore and contain only alphanumeric characters and underscores'
+    'Use only letters, numbers and underscores, starting with a letter or underscore'
   )
 
 export const columnNameSchema = z

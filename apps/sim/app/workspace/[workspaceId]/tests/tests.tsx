@@ -126,6 +126,7 @@ export function Tests({ workspaceId }: TestsProps) {
     placeholder: TESTS_SEARCH_PLACEHOLDER,
   }
   const sortConfig: SortConfig = { options: SORT_OPTIONS, active: activeSort, onSort, onClear }
+  const menuTest = testsData?.find((test) => test.name === menuTestName)
   const running = runTests.isPending || (testsData ?? []).some((test) => test.status === 'running')
 
   const listState = resourceListState({
@@ -175,7 +176,7 @@ export function Tests({ workspaceId }: TestsProps) {
         }}
         emptyState={
           listState === 'empty' ? (
-            'No tests yet'
+            'No tests yet. Ask Sim to write one'
           ) : listState === 'no-results' ? (
             <ResourceNoResults
               noun='tests'
@@ -186,17 +187,31 @@ export function Tests({ workspaceId }: TestsProps) {
           ) : undefined
         }
       />
-      {menuTestName && (
+      {menuTest && (
         <PositionedMenu
           open={contextMenu.isOpen}
           position={contextMenu.position}
           onClose={contextMenu.closeMenu}
-          actions={() => [
-            openInNewTabAction(() =>
-              window.open(testPath(menuTestName), '_blank', 'noopener,noreferrer')
-            ),
-            copyIdAction(() => copyRecordId(menuTestName)),
-          ]}
+          actions={() => {
+            const menuTestRunning = runTests.isPending || menuTest.status === 'running'
+            return [
+              openInNewTabAction(() =>
+                window.open(testPath(menuTest.name), '_blank', 'noopener,noreferrer')
+              ),
+              copyIdAction(() => copyRecordId(menuTest.name)),
+              hasEditRole && {
+                id: 'run',
+                label: menuTestRunning ? 'Running…' : 'Run',
+                icon: PlayOutline,
+                disabled: menuTestRunning,
+                onSelect: () =>
+                  runTests.mutate(
+                    { version: 'deployed', names: [menuTest.name] },
+                    { onError: (error) => toastError("Couldn't run test", error) }
+                  ),
+              },
+            ]
+          }}
         />
       )}
     </Resource>
