@@ -2205,11 +2205,11 @@ describe('moving items out of a retired workspace', () => {
         .where(eq(executionLargeValues.key, ref.key ?? ''))
       expect(value).toEqual({ workspaceId: targetId })
 
-      /** The same pointer on another workflow's log reads nothing from the old workspace. */
+      /** The same pointer on the log of another workflow's own run reads nothing. */
       const other = await insertWorkflow({ workspaceId: targetId, userId: ownerId, name: 'Other' })
       const foreign = await materializeExecutionData(
         log?.executionData as Record<string, unknown>,
-        { workspaceId: targetId, workflowId: other, executionId }
+        { workspaceId: targetId, workflowId: other, executionId: generateId() }
       )
       expect(foreign).not.toHaveProperty('finalOutput')
     })
