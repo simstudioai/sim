@@ -11,8 +11,8 @@
  *
  * - `ui-copy` (`sim-ui-copy.md`): an error toast's title (`toastError`, `toast.error`,
  *   `toast({ variant: 'error' })`; each branch of a conditional, a template's head) that does not
- *   open `Couldn't `, anywhere in `apps/sim` outside `app/api/`; and, anywhere in `apps/sim` outside
- *   tests and public pages, a string, template chunk or JSX text that reads `Couldn't <verb> the|a|
+ *   open `Couldn't `, anywhere in `apps/sim` outside `app/api/`; and, anywhere in `apps/sim` and the
+ *   extension and desktop windows outside tests and public pages, a string, template chunk or JSX text that reads `Couldn't <verb> the|a|
  *   an|that|this|your …`, the determiner straight after the verb or past one preposition or `-ing`
  *   word (`Couldn't import from that browser`; a failure reads `Couldn't <verb> <noun>`);
  *   and in UI modules, a copy prop (`title`, `label`, `description`, `fallback`, `disabledReason`,
@@ -74,7 +74,8 @@
  *   `toLocale*String()` with no arguments counts: it formats in the host's locale, so the server
  *   render and the browser can disagree.
  * - `copy-period` (`sim-ui-copy.md` "Wording"): one-line copy that ends in a period, in a UI module,
- *   a hook or a store: a copy prop or key (`description`, `disabledReason`, `emptyLabel`,
+ *   a hook, a store, or the extension and desktop windows (`apps/extension/src`,
+ *   `apps/desktop/src/renderer`, tests aside): a copy prop or key (`description`, `disabledReason`, `emptyLabel`,
  *   `error`, `fallback`, `hint`, `label`, `message`, `placeholder`, `reason`, `text`, `title`; each
  *   outcome of a conditional or `??`/`||`, a template's tail or, when it ends in an interpolation,
  *   that value's end, a segmented body's last segment), a local named for its copy
@@ -104,10 +105,11 @@
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
  *   A public page is a module under `app/` `(auth)`, `(interfaces)`, `f`, `invite`, `offers`,
  *   `desktop`, `oauth`, `oauth-error`, `cli`, `credential-groups`, `knowledge/github/setup`,
- *   `marketplace`, `unsubscribe`, `extension` or `access-requests`, the root `global-error.tsx`
+ *   `marketplace`, `unsubscribe` or `access-requests`, the root `global-error.tsx`
  *   and `not-found.tsx`, or any module that imports `@sim/auth-ui`.
  * - `client-error-copy` (`sim-ui-copy.md` "Inline error"): `new Error(…)` or another `new …Error(…)`
- *   in client code (a UI module, a hook, a store, or a `'use client'` module) whose message opens
+ *   in client code (a UI module, a hook, a store, a `'use client'` module, or the extension and
+ *   desktop windows) whose message opens
  *   `Failed to`, `Could not` or `Unable to`, or (outside a public page) ends in a period.
  *   `getUserFacingErrorMessage` shows a plain error's message as written, so it is copy.
  * - `count-label` (`sim-ui-copy.md` "Wording"): a function named `plural`/`pluralize` anywhere in
@@ -1776,8 +1778,9 @@ function isClientState(path: string, test: boolean): boolean {
 }
 
 /**
- * Client code: UI modules, hooks, stores, any other `'use client'` module in `apps/sim`, and an
- * `apps/sim` module that imports `@sim/emcn` (it runs in the browser to drive the UI).
+ * Client code: UI modules, hooks, stores, the extension and desktop windows, any other
+ * `'use client'` module in `apps/sim`, and an `apps/sim` module that imports `@sim/emcn` (it runs in
+ * the browser to drive the UI).
  */
 function isClientCode(f: {
   path: string
