@@ -1035,15 +1035,27 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       clearLargeValueCacheForTests()
     })
 
-    it.each(['source execution', 'trusted key', 'resume', 'input'] as const)(
+    it.each([
+      'source execution',
+      'trusted key',
+      'resume',
+      'child workflow resume',
+      'input',
+    ] as const)(
       'masks cached manifest content with %s access and stores it under the new execution',
       async (mode) => {
-        const manifest = createManifest()
+        const isResume = mode === 'resume' || mode === 'child workflow resume'
+        const manifest =
+          mode === 'child workflow resume'
+            ? createManifest('workspace-1', 'child-workflow')
+            : createManifest()
         const state = createRestoredState(manifest)
+        if (mode === 'child workflow resume')
+          state.trustedLargeValueAccess!.executionIds = ['source-execution']
         if (mode === 'trusted key')
           state.trustedLargeValueAccess!.largeValueKeys = [manifest.chunks[0].ref.key!]
         const snapshot = createPiiSnapshot(
-          mode === 'resume' ? state : undefined,
+          isResume ? state : undefined,
           mode === 'input' ? { result: manifest } : {}
         )
         if (mode === 'input') snapshot.metadata.largeValueExecutionIds = ['source-execution']
@@ -1051,7 +1063,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
           snapshot,
           callbacks: {},
           loggingSession: loggingSession as unknown as LoggingSession,
-          ...(mode === 'resume' || mode === 'input'
+          ...(isResume || mode === 'input'
             ? {}
             : {
                 runFromBlock: {
@@ -1114,7 +1126,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
 
     it.each([
       ['another workspace', 'workspace-2', 'workflow-1', 'source-execution'],
-      ['another workflow', 'workspace-1', 'workflow-2', 'source-execution'],
       ['an unauthorized execution', 'workspace-1', 'workflow-1', 'unrelated-execution'],
     ])(
       'refuses cached manifest content from %s before reading storage',

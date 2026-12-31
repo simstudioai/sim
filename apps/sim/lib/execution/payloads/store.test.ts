@@ -490,6 +490,39 @@ describe('large execution payload store', () => {
     ).resolves.toEqual({ value: { ok: true }, bytes: 11 })
   })
 
+  it.each([
+    ['a workflow-scoped read', { allowLargeValueWorkflowScope: true }],
+    [
+      'an exact key grant',
+      {
+        largeValueKeys: [
+          'execution/workspace-1/workflow-2/unrelated-execution/large-value-lv_ABCDEFGHIJKL.json',
+        ],
+      },
+    ],
+  ])('never lets %s reach an unrelated run of another workflow', async (_, grant) => {
+    await expect(
+      readLargeValueRefFromStorage(
+        {
+          __simLargeValueRef: true,
+          version: 1,
+          id: 'lv_ABCDEFGHIJKL',
+          kind: 'object',
+          size: 11,
+          key: 'execution/workspace-1/workflow-2/unrelated-execution/large-value-lv_ABCDEFGHIJKL.json',
+          executionId: 'unrelated-execution',
+        },
+        {
+          workspaceId: 'workspace-1',
+          workflowId: 'workflow-1',
+          executionId: 'execution-1',
+          ...grant,
+        }
+      )
+    ).rejects.toThrow('Large execution value is not available in this execution.')
+    expect(mockDownloadFile).not.toHaveBeenCalled()
+  })
+
   it('does not materialize forged keyless refs from another cached execution', () => {
     cacheLargeValue('lv_FORGEDCACHE1', { secret: true }, 16, {
       workspaceId: 'workspace-1',

@@ -3,8 +3,13 @@
  * pauses for approval, is resumed by someone, and then reaches an Organization Search block, which
  * acts as the person who started the run. A run another member resumed must refuse there, and keep
  * refusing after a later timer resume, which records no resumer of its own. What the caller or the
- * approver sends is data: it never sets what the run is billed.
+ * approver sends is data: it never sets what the run is billed. A resumed run also reads the large
+ * values its child workflows stored before the pause.
  */
+import { mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { db } from '@sim/db'
 import {
   chat,
@@ -39,6 +44,8 @@ import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
+import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
 import { executeWorkflowOperation } from '@/lib/workflows/application/execute-workflow'
 import { resumeWorkflowRun } from '@/lib/workflows/application/resume-run'
 import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-status'
@@ -47,7 +54,14 @@ import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/util
 import { POST as sendChatMessage } from '@/app/api/chat/[identifier]/route'
 import type { SerializedSnapshot } from '@/executor/types'
 
+const storage = vi.hoisted(() => ({ root: '' }))
+
 vi.mock('@/lib/auth', () => authMock)
+vi.mock('@/lib/uploads/core/setup.server', () => ({
+  get UPLOAD_DIR_SERVER() {
+    return storage.root
+  },
+}))
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
@@ -96,6 +110,27 @@ const wait = (id: string) =>
       timeValue: { id: 'timeValue', type: 'short-input', value: '1' },
       timeUnitLong: { id: 'timeUnitLong', type: 'dropdown', value: 'minutes' },
     },
+  })
+
+const code = (id: string, name: string, value: string) =>
+  createBlock({
+    id,
+    type: 'function',
+    name,
+    position: { x: 600, y: 0 },
+    subBlocks: {
+      language: { id: 'language', type: 'dropdown', value: 'javascript' },
+      code: { id: 'code', type: 'code', value },
+    },
+  })
+
+const callWorkflow = (id: string, workflowId: string) =>
+  createBlock({
+    id,
+    type: 'workflow',
+    name: 'Child',
+    position: { x: 300, y: 0 },
+    subBlocks: { workflowId: { id: 'workflowId', type: 'workflow-selector', value: workflowId } },
   })
 
 /** Deploys a chain of blocks, each running after the one before. */
@@ -254,6 +289,7 @@ async function pausedChatRun(workflowId: string) {
 }
 
 beforeAll(async () => {
+  storage.root = mkdtempSync(path.join(tmpdir(), 'sim-resume-steering-'))
   const now = new Date()
   await db.insert(user).values(
     [starterId, colleagueId].map((id) => ({
@@ -330,6 +366,7 @@ afterAll(async () => {
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(organization).where(eq(organization.id, organizationId))
   await db.delete(user).where(inArray(user.id, [starterId, colleagueId]))
+  await rm(storage.root, { recursive: true, force: true })
   await db.$client.end()
 })
 
@@ -497,4 +534,30 @@ it('bills only the execution fee when the caller and the approver both send a co
     .from(usageLog)
     .where(eq(usageLog.workflowId, workflowId))
   expect(billed).toEqual([{ category: 'fixed', description: 'execution_fee' }])
+})
+
+it('resumes a run holding a large value its child workflow stored', async () => {
+  const largeOutputChars = LARGE_VALUE_THRESHOLD_BYTES + 1
+  const childWorkflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    code(generateId(), 'Big', `return 'x'.repeat(${largeOutputChars})`),
+  ])
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    callWorkflow(generateId(), childWorkflowId),
+    approval(generateId()),
+    code(generateId(), 'Tail', 'return <child.result.result>.length'),
+  ])
+  const { executionId, contextId, row } = await pausedRun(workflowId)
+  const { snapshot } = row.executionSnapshot as SerializedSnapshot
+  expect(snapshot).toContain(`execution/${workspaceId}/${childWorkflowId}/${executionId}/`)
+
+  /** The resume then reads storage, as one in another process would. */
+  clearLargeValueCacheForTests()
+  const resumed = await approveAs(starterId, workflowId, executionId, contextId)
+  expect(resumed).toMatchObject({
+    kind: 'sync',
+    success: true,
+    output: { result: largeOutputChars },
+  })
 })

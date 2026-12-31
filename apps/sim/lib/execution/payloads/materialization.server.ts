@@ -121,10 +121,12 @@ export function isValidLargeValueKey(ref: LargeValueRef): boolean {
 const LARGE_VALUE_UNAVAILABLE = 'Large execution value is not available in this execution.'
 
 /**
- * Admits a read of `ref` in `context`: the value belongs to the context's workflow, was written by
- * an execution the context may read (or under its workflow scope, or is a key it was granted), and
- * is in the context's workspace. A key naming another workspace is checked against its metadata
- * row, which a move of its workflow re-stamps (`isLargeValueInWorkspace`).
+ * Admits a read of `ref` in `context`: the value was written by an execution the context may read,
+ * or belongs to the context's workflow and is covered by its workflow scope or an exact key grant;
+ * and it is in the context's workspace. An execution's values may sit under several workflows,
+ * since a child workflow runs under its parent's execution id and stores under its own workflow. A
+ * key naming another workspace is checked against its metadata row, which a move of its workflow
+ * re-stamps (`isLargeValueInWorkspace`).
  */
 export async function assertLargeValueRefAccess(
   ref: LargeValueRef,
@@ -148,16 +150,17 @@ export async function assertLargeValueRefAccess(
     throw new Error('Large execution value requires workspace and workflow context.')
   }
   const key = getExecutionKeyParts(ref.key)
-  if (!key || key.workflowId !== context.workflowId) {
+  if (!key) {
     throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
-  // A granted key needs no prefix check: workflow and workspace are each checked on their own.
-  const granted =
-    context.largeValueKeys?.includes(ref.key) ||
-    context.allowLargeValueWorkflowScope ||
-    (allowedExecutionIds.has(key.executionId) &&
-      (!ref.executionId || allowedExecutionIds.has(ref.executionId)))
-  if (!granted) {
+  const writtenByReadableExecution =
+    allowedExecutionIds.has(key.executionId) &&
+    (!ref.executionId || allowedExecutionIds.has(ref.executionId))
+  // Key grants are collected from run data, so on their own they never reach another workflow.
+  const grantedInWorkflow =
+    key.workflowId === context.workflowId &&
+    (context.allowLargeValueWorkflowScope || context.largeValueKeys?.includes(ref.key))
+  if (!writtenByReadableExecution && !grantedInWorkflow) {
     throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
   if (key.workspaceId !== context.workspaceId) {
