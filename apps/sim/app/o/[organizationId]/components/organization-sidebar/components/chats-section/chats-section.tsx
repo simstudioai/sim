@@ -162,6 +162,7 @@ export function ChatsSection({
               hover={hover}
               ariaLabel='Chats'
               isEditing={rename.editingId !== null}
+              primaryAction={{ label: 'New chat', onSelect: startNewChat }}
             >
               {isLoading ? (
                 <MenuLoadingRow />
