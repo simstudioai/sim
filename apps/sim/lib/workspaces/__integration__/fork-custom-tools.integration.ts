@@ -101,9 +101,9 @@ async function fork(ids: string[], actor: Principal = principal) {
   return result.workspace.id
 }
 
-async function push(childId: string, ids: string[], actor: Principal = principal) {
+async function push(childId: string, ids: string[]) {
   return syncWorkspace.execute({
-    principal: actor,
+    principal,
     input: {
       workspaceId: sourceWorkspaceId,
       otherWorkspaceId: childId,
@@ -311,16 +311,21 @@ describe('fork and sync honor the custom tools capability', () => {
     await expectRecorded(forked)
 
     const emptyChildId = await fork([], owner)
-    await previewWorkspaceSync.execute({
+    const sync = {
+      workspaceId: sourceWorkspaceId,
+      otherWorkspaceId: emptyChildId,
+      direction: 'push' as const,
+      copyResources: { customTools: [toolId] },
+    }
+    const { previewFingerprint } = await previewWorkspaceSync.execute({
       principal: owner,
-      input: {
-        workspaceId: sourceWorkspaceId,
-        otherWorkspaceId: emptyChildId,
-        direction: 'push',
-        copyResources: { customTools: [toolId] },
-      },
+      input: sync,
     })
-    await push(emptyChildId, [toolId], owner)
+    // Applying a preview checks the copy twice, which is still one use on each side.
+    await syncWorkspace.execute({
+      principal: owner,
+      input: { ...sync, requestId: generateId(), previewFingerprint },
+    })
     await expectRecorded([
       ...forked,
       ...sides(forkOperations.sync.id, [sourceWorkspaceId, emptyChildId]),

@@ -399,8 +399,16 @@ type SkillSkeletonInsert = Omit<typeof skill.$inferInsert, 'content'> & { conten
 export async function copyForkResourceContainers(
   params: CopyResourcesParams
 ): Promise<CopyResourcesResult> {
-  const { tx, sourceWorkspaceId, childWorkspaceId, userId, now, selection, workflowIdMap } = params
-  const { newWorkspaceOrganizationId } = params
+  const {
+    tx,
+    sourceWorkspaceId,
+    childWorkspaceId,
+    newWorkspaceOrganizationId,
+    userId,
+    now,
+    selection,
+    workflowIdMap,
+  } = params
   const referencedDocumentIds = params.referencedDocumentIds ?? []
   const resolveEnvName = params.resolveEnvName
   const idMap = new Map<ForkResourceType, Map<string, string>>()
