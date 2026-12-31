@@ -432,6 +432,7 @@ try {
     "an anonymous visitor's sign-in page creates no user database",
     undefined,
     async () => {
+      assert(browser, 'The browser must be launched first')
       const visitor = await browser.newContext()
       try {
         const page = await visitor.newPage()

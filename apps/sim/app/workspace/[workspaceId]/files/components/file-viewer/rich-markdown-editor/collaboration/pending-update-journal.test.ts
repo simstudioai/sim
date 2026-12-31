@@ -1,16 +1,10 @@
 import { FILE_DOC_LIMITS } from '@sim/realtime-protocol/file-doc'
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import { get, update as updateValue } from 'idb-keyval'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
-const storage = vi.hoisted(() => new Map<string, unknown>())
-
-vi.mock('idb-keyval', () => ({
-  get: vi.fn(async (key: string) => storage.get(key)),
-  update: vi.fn((key: string, updater: (value: unknown) => unknown) => {
-    storage.set(key, updater(storage.get(key)))
-  }),
-}))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 import {
   type PendingDocumentRecovery,
@@ -33,11 +27,11 @@ function updateWith(text: string): Uint8Array {
 
 describe('PendingFileDocUpdateJournal', () => {
   beforeEach(() => {
-    storage.clear()
+    idbKeyvalMockFns.store.clear()
     vi.mocked(updateValue)
       .mockReset()
       .mockImplementation(async (key, updater) => {
-        storage.set(String(key), updater(storage.get(String(key))))
+        idbKeyvalMockFns.store.set(String(key), updater(idbKeyvalMockFns.store.get(String(key))))
       })
   })
 
@@ -66,7 +60,7 @@ describe('PendingFileDocUpdateJournal', () => {
 
       await expect(subject.load('doc-1')).resolves.toBeNull()
       await expect(journal().load()).resolves.toBeNull()
-      expect([...storage.values()]).toEqual([
+      expect([...idbKeyvalMockFns.store.values()]).toEqual([
         expect.objectContaining({
           documents: [
             expect.objectContaining({
@@ -87,7 +81,7 @@ describe('PendingFileDocUpdateJournal', () => {
       await expect(subject.load('doc-1')).resolves.toMatchObject({ pendingUpdate: newUpdate })
       await subject.clear('doc-1', newUpdate)
       await expect(subject.load()).resolves.toBeNull()
-      expect([...storage.values()]).toEqual([
+      expect([...idbKeyvalMockFns.store.values()]).toEqual([
         expect.objectContaining({
           documents: [expect.objectContaining({ pendingUpdate: pending, quarantined: true })],
         }),
@@ -110,7 +104,9 @@ describe('PendingFileDocUpdateJournal', () => {
           field === 'recoverySnapshot' ? invalid : valid
         )
         const original = (
-          structuredClone([...storage.values()][0]) as { documents: PendingDocumentRecovery[] }
+          structuredClone([...idbKeyvalMockFns.store.values()][0]) as {
+            documents: PendingDocumentRecovery[]
+          }
         ).documents[0]
         await vi.advanceTimersByTimeAsync(1_000)
         const current = updateWith('current edits')
@@ -120,7 +116,7 @@ describe('PendingFileDocUpdateJournal', () => {
           pendingUpdate: current,
         })
         await expect(journal().load('doc-1')).resolves.toMatchObject({ pendingUpdate: current })
-        expect([...storage.values()]).toEqual([
+        expect([...idbKeyvalMockFns.store.values()]).toEqual([
           expect.objectContaining({
             documents: [
               expect.objectContaining({ pendingUpdate: current }),
@@ -141,7 +137,7 @@ describe('PendingFileDocUpdateJournal', () => {
 
         await peer.clear('doc-1', combined.pendingUpdate)
         await expect(subject.load('doc-1')).resolves.toBeNull()
-        expect([...storage.values()]).toEqual([
+        expect([...idbKeyvalMockFns.store.values()]).toEqual([
           expect.objectContaining({ documents: [{ ...original, quarantined: true }] }),
         ])
       } finally {
@@ -157,7 +153,7 @@ describe('PendingFileDocUpdateJournal', () => {
       const subject = journal()
       const existing = updateWith('existing valid history')
       await subject.save('doc-1', existing, existing)
-      const before = structuredClone([...storage.values()])
+      const before = structuredClone([...idbKeyvalMockFns.store.values()])
       const current = updateWith('current edits')
       const invalid = new Uint8Array([255])
 
@@ -169,7 +165,7 @@ describe('PendingFileDocUpdateJournal', () => {
         )
       ).resolves.toMatchObject({ status: 'unavailable' })
 
-      expect([...storage.values()]).toEqual(before)
+      expect([...idbKeyvalMockFns.store.values()]).toEqual(before)
       await expect(subject.load('doc-1')).resolves.toMatchObject({ pendingUpdate: existing })
     }
   )
@@ -178,8 +174,8 @@ describe('PendingFileDocUpdateJournal', () => {
     const subject = journal()
     const invalid = new Uint8Array([255])
     await subject.save('doc-1', invalid, invalid)
-    const stale = structuredClone([...storage.values()][0])
-    storage.clear()
+    const stale = structuredClone([...idbKeyvalMockFns.store.values()][0])
+    idbKeyvalMockFns.store.clear()
     const valid = updateWith('concurrent valid edits')
     await subject.save('doc-1', valid, valid)
     vi.mocked(get).mockResolvedValueOnce(stale)
@@ -201,7 +197,7 @@ describe('PendingFileDocUpdateJournal', () => {
     for (const docId of ['first', 'second', 'third']) {
       await expect(subject.load(docId)).resolves.toMatchObject({ docId })
     }
-    expect([...storage.values()]).toEqual([
+    expect([...idbKeyvalMockFns.store.values()]).toEqual([
       expect.objectContaining({
         documents: expect.arrayContaining([
           expect.objectContaining({ docId: 'first' }),
@@ -210,7 +206,9 @@ describe('PendingFileDocUpdateJournal', () => {
         ]),
       }),
     ])
-    expect((storage.values().next().value as { documents: unknown[] }).documents).toHaveLength(3)
+    expect(
+      (idbKeyvalMockFns.store.values().next().value as { documents: unknown[] }).documents
+    ).toHaveLength(3)
   })
 
   it('does not extend malformed recovery retention while quarantining it', async () => {
@@ -225,7 +223,7 @@ describe('PendingFileDocUpdateJournal', () => {
       const valid = updateWith('new edits')
       await subject.save('current', valid, valid)
 
-      expect([...storage.values()]).toEqual([
+      expect([...idbKeyvalMockFns.store.values()]).toEqual([
         expect.objectContaining({ documents: [expect.objectContaining({ docId: 'current' })] }),
       ])
     } finally {
