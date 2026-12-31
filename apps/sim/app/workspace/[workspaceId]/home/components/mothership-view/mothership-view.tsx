@@ -96,7 +96,6 @@ interface MothershipViewProps {
   isFullscreen: boolean
   onToggleFullscreen?: () => void
   onClose: () => void
-  className?: string
   previewSession?: FilePreviewSession | null
   isAgentResponding?: boolean
   onSummarize: (message: string, filters: WorkspaceSearchFilters) => void
@@ -120,7 +119,6 @@ export const MothershipView = memo(function MothershipView({
   isFullscreen,
   onToggleFullscreen,
   onClose,
-  className,
   previewSession,
   isAgentResponding,
   onSummarize,
@@ -180,9 +178,6 @@ export const MothershipView = memo(function MothershipView({
       collapsed={isCollapsed}
       fullscreen={isFullscreen}
       onInteraction={onUserInteraction}
-      // The native page follows every width the panel passes through, so animating a
-      // collapse would squeeze it down to a sliver and leave it laid out that way while hidden.
-      className={cn(className, active?.type === 'browser' && 'transition-none!')}
     >
       <div className='flex min-h-0 flex-1 flex-col'>
         <ResourceTabs
