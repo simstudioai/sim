@@ -6,7 +6,6 @@ import {
   Chip,
   ChipTabs,
   cn,
-  RowActionsMenu,
   scrollFadeAttributes,
   scrollFadeClass,
   useScrollEdges,
@@ -109,7 +108,6 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkingEvent, setLinkingEvent] = useState(false)
-  const renameOnClose = useRef(false)
   const rename = useRenameMeeting(organizationId)
   const regenerate = useSummarizeAgain(organizationId, meeting)
   const { editingId, editValue, isSaving, setEditValue, startRename, submitRename, cancelRename } =
@@ -222,38 +220,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
               {description}
             </span>
           ),
-          controls: meeting.isOwner ? (
-            <RowActionsMenu
-              label={`Actions for ${meeting.title}`}
-              // Rename starts once the menu has handed focus back, so the field keeps it.
-              onCloseAutoFocus={(event) => {
-                if (!renameOnClose.current) return
-                renameOnClose.current = false
-                event.preventDefault()
-                startRename(meeting.id, meeting.title)
-              }}
-              actions={() => [
-                renameAction(() => {
-                  renameOnClose.current = true
-                }),
-                canLinkEvent && {
-                  label: 'Link calendar event',
-                  icon: Calendar,
-                  onSelect: () => setLinkingEvent(true),
-                },
-                canRegenerate && {
-                  id: 'regenerate-summary',
-                  label: regenerate.isPending ? 'Regenerating…' : 'Regenerate summary',
-                  icon: RefreshCw,
-                  onSelect: regenerate.start,
-                  disabled: regenerate.isPending,
-                },
-                stopped && deleteAction(() => setDeleting(true)),
-              ]}
-            />
-          ) : (
-            panelToggles
-          ),
+          controls: meeting.isOwner ? undefined : panelToggles,
           actions: [
             ...(recorder && isBeingRecorded
               ? [
@@ -275,7 +242,35 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   },
                 ]
               : []),
-            ...(meeting.isOwner && stopped ? [shareAction(() => setSharing(true))] : []),
+            ...(meeting.isOwner
+              ? [
+                  renameAction(() => startRename(meeting.id, meeting.title)),
+                  ...(canLinkEvent
+                    ? [
+                        {
+                          id: 'link-calendar-event',
+                          label: 'Link calendar event',
+                          icon: Calendar,
+                          onSelect: () => setLinkingEvent(true),
+                        },
+                      ]
+                    : []),
+                  ...(canRegenerate
+                    ? [
+                        {
+                          id: 'regenerate-summary',
+                          label: regenerate.isPending ? 'Regenerating…' : 'Regenerate summary',
+                          icon: RefreshCw,
+                          onSelect: regenerate.start,
+                          disabled: regenerate.isPending,
+                        },
+                      ]
+                    : []),
+                  ...(stopped
+                    ? [shareAction(() => setSharing(true)), deleteAction(() => setDeleting(true))]
+                    : []),
+                ]
+              : []),
           ],
         }}
         tabs={
@@ -303,11 +298,11 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
         >
           <div
             ref={contentRef}
-            className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
+            className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto px-4 md:px-page-inline')}
             {...scrollFadeAttributes(contentEdges)}
           >
-            {/* The body starts on the subject's edge, as a details page's does, at a reading measure. */}
-            <div className='flex min-h-full w-full max-w-chat flex-col px-4 pt-4 pb-page-block md:px-page-inline'>
+            {/* The body starts on the subject's edge in a details page's column. */}
+            <div className='flex min-h-full w-full max-w-page flex-col pt-4 pb-page-block'>
               <MeetingEvent organizationId={organizationId} meeting={meeting} />
               {shownTab === 'notes' ? (
                 <MeetingDocument

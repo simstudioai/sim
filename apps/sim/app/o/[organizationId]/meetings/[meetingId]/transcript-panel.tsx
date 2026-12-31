@@ -23,7 +23,10 @@ import {
   transcriptText,
   type Voices,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
-import { TranscriptList } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
+import {
+  TIMESTAMP_COLUMN,
+  TranscriptList,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
 import { isInProgress, useMeetingTranscript } from '@/hooks/queries/meetings'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
@@ -48,7 +51,7 @@ function BeingSaid({ partials, voices }: BeingSaidProps) {
     (track) =>
       partials[track] && (
         <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
-          <span aria-hidden className='w-14 shrink-0' />
+          <span aria-hidden className={TIMESTAMP_COLUMN} />
           <div className='min-w-0 flex-1'>
             <p className='text-caption leading-5 text-[var(--text-muted)]'>
               {speakerName({ track, speakerLabel: null }, voices)}

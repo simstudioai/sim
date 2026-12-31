@@ -1,8 +1,8 @@
 'use client'
 
 import { type MouseEvent, useCallback, useMemo, useState } from 'react'
-import { Avatar, Chip, ChipTabs, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
-import { Undo } from '@sim/emcn/icons'
+import { Avatar, ChipTabs, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { Mic } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -25,6 +25,7 @@ import { formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingContextMenu } from '@/app/o/[organizationId]/meetings/meeting-context-menu'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import {
+  type MeetingListView,
   meetingsParsers,
   meetingsUrlKeys,
   serializeMeetingsView,
@@ -35,55 +36,22 @@ import {
   Resource,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  isRecording,
-  type MeetingView,
-  useMeetings,
-  useRenameMeeting,
-  useRestoreMeeting,
-} from '@/hooks/queries/meetings'
+import { isRecording, useMeetings, useRenameMeeting } from '@/hooks/queries/meetings'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
-interface RestoreMeetingProps {
-  organizationId: string
-  meeting: MeetingListItem
-}
-
-function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
-  const { mutate: restore, isPending } = useRestoreMeeting(organizationId)
-  return (
-    <Chip
-      variant='border-shadow'
-      leftIcon={Undo}
-      mobileCompact
-      className='shrink-0'
-      disabled={isPending}
-      aria-label={`Restore ${meeting.title}`}
-      onClick={() =>
-        restore(meeting.id, {
-          onError: (error) => toastError("Couldn't restore meeting", error),
-        })
-      }
-    >
-      {isPending ? 'Restoring…' : 'Restore'}
-    </Chip>
-  )
-}
-
-const EMPTY_LINE: Record<MeetingView, string> = {
+const EMPTY_LINE: Record<MeetingListView, string> = {
   mine: 'No meetings yet',
   shared: 'No meetings shared with you yet',
-  deleted: 'No deleted meetings',
 }
 
 interface MeetingsProps {
   organizationId: string
 }
 
-/** The meetings a person recorded, those shared with them, and those they deleted. */
+/** The meetings a person recorded and those shared with them. */
 export function Meetings({ organizationId }: MeetingsProps) {
   const router = useRouter()
   const [{ view, search }, setView] = useQueryStates(meetingsParsers, meetingsUrlKeys)
@@ -137,21 +105,21 @@ export function Meetings({ organizationId }: MeetingsProps) {
         id: meeting.id,
         cells: {
           title: {
+            icon: <Mic className='size-3.5' />,
             label: meeting.title,
-            content:
-              view === 'deleted' ? undefined : (
-                <Link
-                  href={serializeMeetingsView(meetingPath(meeting.id), { view, search: query })}
-                  prefetch={false}
-                  onClick={(event) => event.stopPropagation()}
-                  className={cn(
-                    'min-w-0 rounded-md text-[var(--text-primary)]',
-                    focusRingOutsetClass
-                  )}
-                >
-                  <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
-                </Link>
-              ),
+            content: (
+              <Link
+                href={serializeMeetingsView(meetingPath(meeting.id), { view, search: query })}
+                prefetch={false}
+                onClick={(event) => event.stopPropagation()}
+                className={cn(
+                  'min-w-0 rounded-md text-[var(--text-primary)]',
+                  focusRingOutsetClass
+                )}
+              >
+                <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
+              </Link>
+            ),
           },
           // A ready meeting has nothing to wait for, so its cell stays blank rather than a dash.
           status:
@@ -171,10 +139,6 @@ export function Meetings({ organizationId }: MeetingsProps) {
           },
           date: { label: formatDay(meeting.startedAt) },
           length: { label: formatMeetingLength(meeting.startedAt, meeting.endedAt) },
-          deleted: { label: meeting.deletedAt && formatDay(meeting.deletedAt) },
-          restore: {
-            content: <RestoreMeeting organizationId={organizationId} meeting={meeting} />,
-          },
         },
       }))
     )
@@ -266,8 +230,8 @@ export function Meetings({ organizationId }: MeetingsProps) {
         virtualized
         columns={MEETING_COLUMNS[view]}
         rows={rows}
-        onRowClick={view === 'deleted' ? undefined : openRow}
-        onRowContextMenu={view === 'deleted' ? undefined : openRowMenu}
+        onRowClick={openRow}
+        onRowContextMenu={openRowMenu}
         onLoadMore={loadMore}
         hasMore={meetings.hasNextPage}
         isLoadingMore={meetings.isFetchingNextPage}

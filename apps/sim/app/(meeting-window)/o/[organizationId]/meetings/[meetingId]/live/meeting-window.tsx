@@ -8,17 +8,7 @@ import {
   type SimMeetingWindowApi,
 } from '@sim/desktop-bridge'
 import { Badge, Button, Chip, ChipDropdown, ChipLink, cn } from '@sim/emcn'
-import {
-  CirclePause,
-  FileText,
-  MessageSquareText,
-  Mic,
-  Minus,
-  PanelLeft,
-  PlayOutline,
-  RefreshCw,
-  Square,
-} from '@sim/emcn/icons'
+import { FileText, MessageSquareText, Mic, Minus, PanelLeft, RefreshCw } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { PublicPageHeader, PublicPageTitle } from '@/components/public-page'
@@ -130,15 +120,11 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
         </Badge>
         <MicrophoneChoice meetings={meetings} />
         {phase === 'recording' ? (
-          <Chip leftIcon={CirclePause} onClick={() => void meetings.pause()}>
-            Pause
-          </Chip>
+          <Chip onClick={() => void meetings.pause()}>Pause</Chip>
         ) : (
-          <Chip leftIcon={PlayOutline} onClick={() => void resume()}>
-            Resume
-          </Chip>
+          <Chip onClick={() => void resume()}>Resume</Chip>
         )}
-        <Chip variant='primary' leftIcon={Square} onClick={() => void meetings.stop()}>
+        <Chip variant='primary' onClick={() => void meetings.stop()}>
           Stop
         </Chip>
       </div>
@@ -149,11 +135,7 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
       <Badge className='mr-auto whitespace-nowrap tabular-nums'>
         {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatElapsed(elapsed)}`}
       </Badge>
-      {recording.resumableUntil && (
-        <Chip leftIcon={PlayOutline} onClick={() => void resume()}>
-          Resume
-        </Chip>
-      )}
+      {recording.resumableUntil && <Chip onClick={() => void resume()}>Resume</Chip>}
       {openMeeting ? (
         <Chip variant='primary' onClick={() => openMeeting()}>
           Open meeting

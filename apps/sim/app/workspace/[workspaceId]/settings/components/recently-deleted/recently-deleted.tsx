@@ -13,6 +13,7 @@ import type { ServedFolderResourceType } from '@/lib/api/contracts/folders'
 import {
   RECENTLY_DELETED_TYPES_BY_FILTER,
   type RecentlyDeletedFilter,
+  type RecentlyDeletedItem,
 } from '@/lib/api/contracts/recently-deleted'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
@@ -20,7 +21,6 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 import {
   DeletedItemsList,
   type DeletedResource,
-  type DeletedResourceType,
 } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/deleted-items-list'
 import {
   recentlyDeletedParsers,
@@ -42,7 +42,24 @@ import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowFolder } from '@/stores/folders/types'
 
-function getResourceHref(workspaceId: string, type: DeletedResourceType, id: string): string {
+type WorkspaceDeletedResource = DeletedResource<RecentlyDeletedItem['type']>
+
+/** Labels for {@link RECENTLY_DELETED_FILTERS}, which owns the order. */
+const TABS: { value: RecentlyDeletedFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'chat', label: 'Chats' },
+  { value: 'table', label: 'Tables' },
+  { value: 'file', label: 'Files' },
+  { value: 'knowledge', label: 'Knowledge bases' },
+  { value: 'workflow', label: 'Workflows' },
+  { value: 'folder', label: 'Folders' },
+]
+
+function getResourceHref(
+  workspaceId: string,
+  type: RecentlyDeletedItem['type'],
+  id: string
+): string {
   const base = `/workspace/${workspaceId}`
   switch (type) {
     case 'workflow':
@@ -67,7 +84,7 @@ function getResourceHref(workspaceId: string, type: DeletedResourceType, id: str
 }
 
 interface RestoredResourceEntry {
-  resource: DeletedResource
+  resource: WorkspaceDeletedResource
   displayIndex: number
 }
 
@@ -79,11 +96,14 @@ const FOLDERED_RESOURCE_TREES = [
   { type: 'knowledge_folder', resourceType: 'knowledge_base' },
   { type: 'table_folder', resourceType: 'table' },
 ] as const satisfies readonly {
-  type: DeletedResourceType
+  type: RecentlyDeletedItem['type']
   resourceType: ServedFolderResourceType
 }[]
 
-function matchesActiveTab(resource: DeletedResource, activeTab: RecentlyDeletedFilter): boolean {
+function matchesActiveTab(
+  resource: WorkspaceDeletedResource,
+  activeTab: RecentlyDeletedFilter
+): boolean {
   return RECENTLY_DELETED_TYPES_BY_FILTER[activeTab].includes(resource.type)
 }
 
@@ -154,7 +174,7 @@ export function RecentlyDeleted() {
   const loadBlocked = isBlockingQueryError(deletedQuery)
 
   const filtered = useMemo(() => {
-    const items: DeletedResource[] = (deletedQuery.data?.pages ?? []).flatMap((page) =>
+    const items: WorkspaceDeletedResource[] = (deletedQuery.data?.pages ?? []).flatMap((page) =>
       page.items.map((item) => ({
         id: item.id,
         name: item.name,
@@ -180,7 +200,7 @@ export function RecentlyDeleted() {
 
   const showNoResults = debouncedSearch !== '' && filtered.length === 0
 
-  function handleView(resource: DeletedResource) {
+  function handleView(resource: WorkspaceDeletedResource) {
     if (resource.type === 'folder') {
       const setExpanded = useFolderStore.getState().setExpanded
       const byId = new Map<string, WorkflowFolder>()
@@ -198,7 +218,7 @@ export function RecentlyDeleted() {
     router.push(href)
   }
 
-  async function restore(resource: DeletedResource) {
+  async function restore(resource: WorkspaceDeletedResource) {
     switch (resource.type) {
       case 'workflow':
         await restoreWorkflow.mutateAsync({ workflowId: resource.id, workspaceId })
@@ -242,7 +262,7 @@ export function RecentlyDeleted() {
   }
 
   /** Table, file and file-folder restores toast their own failures; the rest report here. */
-  function reportRestoreFailure(resource: DeletedResource, error: unknown) {
+  function reportRestoreFailure(resource: WorkspaceDeletedResource, error: unknown) {
     if (
       resource.type === 'table' ||
       resource.type === 'file' ||
@@ -253,7 +273,7 @@ export function RecentlyDeleted() {
     toastError(`Couldn't restore ${resource.name}`, error)
   }
 
-  function handleRestore(resource: DeletedResource) {
+  function handleRestore(resource: WorkspaceDeletedResource) {
     const displayIndex = Math.max(
       0,
       filtered.findIndex((item) => item.id === resource.id)
@@ -274,7 +294,11 @@ export function RecentlyDeleted() {
         placeholder: 'Search deleted items…',
       }}
       sort={{ active: activeSort, onSort, onClear }}
-      tabs={{ value: activeTab, onChange: (tab) => setRecentlyDeletedFilters({ tab }) }}
+      tabs={{
+        options: TABS,
+        value: activeTab,
+        onChange: (tab) => setRecentlyDeletedFilters({ tab }),
+      }}
       items={filtered}
       isLoading={isLoading}
       isPlaceholderData={isPlaceholderData}

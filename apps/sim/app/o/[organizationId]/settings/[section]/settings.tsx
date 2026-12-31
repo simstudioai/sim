@@ -112,14 +112,18 @@ interface OrganizationSettingsProps {
 }
 
 export function OrganizationSettings({ section }: OrganizationSettingsProps) {
-  const { organization, viewer } = useOrganizationContext()
+  const { organization, viewer, meetingsAvailable } = useOrganizationContext()
   const organizationId = organization.id
   const meta = ORGANIZATION_SETTINGS_ITEMS.find(({ id }) => id === section)
 
   return (
     <SettingsSectionProvider section={section} meta={meta}>
       {section === 'recently-deleted' && (
-        <OrganizationRecentlyDeleted key={organizationId} organizationId={organizationId} />
+        <OrganizationRecentlyDeleted
+          key={organizationId}
+          organizationId={organizationId}
+          meetingsAvailable={meetingsAvailable}
+        />
       )}
       {section === 'knowledge-graphs' && <KnowledgeGraphs organizationId={organizationId} />}
       {section === 'integrations' && <LiveSearchSettings />}
