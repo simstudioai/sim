@@ -80,12 +80,15 @@ function isExecutable(head: Buffer): boolean {
 
 /** Any raster image: one saved under another image format's extension still displays. */
 const isImage = (head: Buffer) => sniffImageContentType(head) !== null
-/** Generated documents are stored as their source text and compiled when served. */
-const isText = (head: Buffer) => sniffFileKind(head) === 'text'
-const isPdf = (head: Buffer) => sniffFileKind(head, 'pdf') === 'pdf' || isText(head)
+/** Markup of any kind: generated document source is code, which never opens with a tag. */
+const startsWithMarkup = (head: Buffer) => head.toString('utf8', 0, 512).trimStart().startsWith('<')
+/** Generated documents are stored as the source text they compile from. */
+const isSourceText = (head: Buffer) => sniffFileKind(head) === 'text' && !startsWithMarkup(head)
+const isPdf = (head: Buffer) =>
+  isSourceText(head) || (!startsWithMarkup(head) && sniffFileKind(head, 'pdf') === 'pdf')
 /** A ZIP container, a password-protected or legacy (OLE) Office file, or generated source. */
 const isOfficeDocument = (head: Buffer) =>
-  isZipShaped(head) || isOle2Container(head) || isText(head)
+  isZipShaped(head) || isOle2Container(head) || isSourceText(head)
 const isWav = (head: Buffer) =>
   ['RIFF', 'RIFX', 'RF64', 'BW64'].some((chunk) => startsWith(head, chunk)) &&
   startsWith(head, 'WAVE', 8)

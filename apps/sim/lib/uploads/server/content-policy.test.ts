@@ -37,6 +37,12 @@ describe('refusedFileContent', () => {
     expect(refusedFileContent('photo.png', HTML)).toMatch(/valid \.png/)
     expect(refusedFileContent('report.pdf', HTML)).toMatch(/valid \.pdf/)
     expect(refusedFileContent('slides.pptx', HTML)).toMatch(/valid \.pptx/)
+    // Markup is never generated document source, however it opens.
+    const fragment = Buffer.from('<body><script>alert(1)</script></body>')
+    expect(refusedFileContent('report.docx', fragment)).toMatch(/valid \.docx/)
+    expect(refusedFileContent('report.pdf', fragment)).toMatch(/valid \.pdf/)
+    const pageMentioningPdf = Buffer.from('<html><p>%PDF-1.7</p></html>')
+    expect(refusedFileContent('report.pdf', pageMentioningPdf)).toMatch(/valid \.pdf/)
     expect(refusedFileContent('clip.mp4', Buffer.from([0, 0, 0, 0, 1, 2, 3, 4]))).toMatch(
       /valid \.mp4/
     )
