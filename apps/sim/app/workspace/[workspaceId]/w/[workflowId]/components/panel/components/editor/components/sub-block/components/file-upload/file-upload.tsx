@@ -1002,11 +1002,7 @@ export function FileUpload({
             <>
               {uploadingFiles.map(renderUploadingItem)}
               <div className='mt-1'>
-                <Progress
-                  value={uploadProgress}
-                  className='h-2 w-full'
-                  indicatorClassName='bg-[var(--text-primary)]'
-                />
+                <Progress value={uploadProgress} />
                 <div className='mt-1 text-center text-caption text-[var(--text-muted)]'>
                   {uploadProgress < 100 ? 'Uploading…' : 'Upload complete'}
                 </div>

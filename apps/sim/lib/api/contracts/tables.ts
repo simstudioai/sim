@@ -173,7 +173,7 @@ export const columnNameSchema = z
   )
   .regex(
     NAME_PATTERN,
-    'Column name must start with a letter or underscore and contain only alphanumeric characters and underscores'
+    'Use only letters, numbers and underscores in a column name, starting with a letter or underscore'
   )
 
 const descriptionSchema = z

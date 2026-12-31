@@ -263,7 +263,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
     else if (value === CONNECT_MODE.personalToken) setPersonalTokenOpen(true)
   }
 
-  const handleAddInChat = () => {
+  const handleAskSim = () => {
     storeCuratedPrompt(`Explore ${integration.name}. What can I do?`)
     router.push(`/workspace/${workspaceId}/home`)
   }
@@ -293,7 +293,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
             id: 'connect',
             label: `Ask Sim about ${integration.name}`,
             icon: Blimp,
-            onSelect: handleAddInChat,
+            onSelect: handleAskSim,
           }
         : undefined
 

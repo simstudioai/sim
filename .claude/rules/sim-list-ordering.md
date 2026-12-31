@@ -45,7 +45,7 @@ Open in new tab │─── Export, Duplicate │─── Rename, Lock │─�
 Open in new tab, Export, Duplicate, Rename, Lock │─── Delete
 ```
 
-The two-rule menus are the table row and column menus (a rule before `Insert row above` / `Insert column left`). A row menu never carries a page-wide command such as filtering by the row's workflow or clearing filters: the filter bar owns those. The **logs row menu** is `Open workflow, Copy link, Run again │ Stop run`; a run's ID is copied from its detail panel.
+The two-rule menus are the table row and column menus (a rule before `Insert row above` / `Insert column left`). A row menu never carries a page-wide command such as filtering by the row's workflow or clearing filters: the filter bar owns those. The **logs row menu** is `Open workflow, Copy link, Run again, Fix in chat │ Stop run`; a run's ID is copied from its detail panel.
 
 **Exception: menus that emulate a native menu** keep its banding (`Cut · Copy · Paste │ Select all`): the text-editor menu (`editor-context-menu.tsx`), the terminal menu (`terminal-context-menu.tsx`), and the browser page menu (`browser-session.tsx`). Our own resource, row and action menus take the single rule.
 
