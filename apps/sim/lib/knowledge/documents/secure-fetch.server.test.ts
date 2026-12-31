@@ -108,7 +108,9 @@ describe('a connection dropped while the body is read', () => {
     mocks.directFetch.mockImplementation(realFetch)
     const server = await startServer(Buffer.from(JSON.stringify({ pages: [1, 2, 3] })), 10)
 
-    await expect(fetchWithRetry(server.origin, {}, retries)).rejects.toThrow()
+    await expect(fetchWithRetry(server.origin, {}, retries)).rejects.toMatchObject({
+      cause: { code: 'UND_ERR_SOCKET' },
+    })
     expect(server.requests()).toBe(3)
   })
 
@@ -182,5 +184,40 @@ describe('a connection dropped while the body is read', () => {
     const response = await secureFetchWithRetry(url, { profile: 'configuredEndpoint' }, retries)
 
     expect(await response.json()).toEqual({ projects: [7] })
+  })
+
+  it('follows the caller’s own rule for what to retry', async () => {
+    const busy = new Error('provider is busy')
+    inputValidationMockFns.mockSecureFetchWithValidation
+      .mockResolvedValueOnce(
+        secureResponse(new ReadableStream({ pull: (controller) => controller.error(busy) }))
+      )
+      .mockResolvedValueOnce(secureResponse(new Blob(['done']).stream()))
+
+    const response = await secureFetchWithRetry(
+      url,
+      { profile: 'configuredEndpoint' },
+      { ...retries, retryCondition: (error) => error === busy }
+    )
+
+    expect(await response.text()).toBe('done')
+  })
+
+  it('stops retrying when the request is cancelled, though the retries have a signal too', async () => {
+    const request = new AbortController()
+    const dropped = Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' })
+    inputValidationMockFns.mockSecureFetchWithValidation.mockImplementation(async () => {
+      request.abort()
+      throw dropped
+    })
+
+    await expect(
+      secureFetchWithRetry(
+        url,
+        { profile: 'configuredEndpoint', signal: request.signal },
+        { ...retries, signal: new AbortController().signal }
+      )
+    ).rejects.toBeDefined()
+    expect(inputValidationMockFns.mockSecureFetchWithValidation).toHaveBeenCalledOnce()
   })
 })

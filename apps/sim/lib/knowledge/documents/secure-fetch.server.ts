@@ -27,7 +27,10 @@ const DEFAULT_READ_AHEAD_BYTES = 8 * 1024 * 1024
 async function readAhead(
   body: ReadableStream<Uint8Array>,
   headers: { get(name: string): string | null },
-  maxBytes = DEFAULT_READ_AHEAD_BYTES
+  {
+    maxBytes = DEFAULT_READ_AHEAD_BYTES,
+    isRetryable = isRetryableError,
+  }: { maxBytes?: number; isRetryable?: RetryOptions['retryCondition'] }
 ): Promise<ReadableStream<Uint8Array>> {
   if (Number(headers.get('content-length')) > maxBytes) return body
 
@@ -36,7 +39,7 @@ async function readAhead(
   let bytes = 0
   let done = false
   try {
-    while (!done && bytes <= maxBytes) {
+    while (!done && bytes < maxBytes) {
       const result = await reader.read()
       done = result.done
       if (result.value) {
@@ -45,7 +48,7 @@ async function readAhead(
       }
     }
   } catch (error) {
-    if (isRetryableError(error)) throw error
+    if (isRetryable(error)) throw error
   }
 
   return new ReadableStream<Uint8Array>({
@@ -56,6 +59,13 @@ async function readAhead(
     },
     cancel: (reason) => reader.cancel(reason),
   })
+}
+
+function eitherSignal(
+  first: AbortSignal | null | undefined,
+  second: AbortSignal | undefined
+): AbortSignal | undefined {
+  return first && second ? AbortSignal.any([first, second]) : (first ?? second)
 }
 
 export interface SecureFetchRetryOptions extends RetryOptions {
@@ -81,7 +91,7 @@ export async function secureFetchWithRetry(
   retryOptions: SecureFetchRetryOptions = {}
 ): Promise<SecureFetchResponse> {
   const { timeout, maxResponseBytes, readAheadBytes, ...backoff } = retryOptions
-  const retry = { ...backoff, signal: backoff.signal ?? options.signal }
+  const retry = { ...backoff, signal: eitherSignal(options.signal, backoff.signal) }
   return retryWithExponentialBackoff(async () => {
     const response = await secureFetchWithValidation(
       url,
@@ -106,7 +116,12 @@ export async function secureFetchWithRetry(
     }
     if (!response.ok || !response.body) return response
 
-    const buffered = new Response(await readAhead(response.body, response.headers, readAheadBytes))
+    const buffered = new Response(
+      await readAhead(response.body, response.headers, {
+        maxBytes: readAheadBytes,
+        isRetryable: retry.retryCondition,
+      })
+    )
     return {
       ...response,
       body: buffered.body,
@@ -127,12 +142,6 @@ export async function fetchWithRetry(
   options: RequestInit = {},
   retryOptions: RetryOptions = {}
 ): Promise<Response> {
-  const callerSignal = options.signal
-    ? retryOptions.signal
-      ? AbortSignal.any([options.signal, retryOptions.signal])
-      : options.signal
-    : retryOptions.signal
-
   return retryWithExponentialBackoff(
     async (signal, deadlineAt) => {
       /** The fetch deadline stays active while callers consume the returned response body. */
@@ -153,7 +162,12 @@ export async function fetchWithRetry(
       }
       if (!response.ok || !response.body) return response
 
-      return new Response(await readAhead(response.body, response.headers), response)
+      return new Response(
+        await readAhead(response.body, response.headers, {
+          isRetryable: retryOptions.retryCondition,
+        }),
+        response
+      )
     },
     {
       ...retryOptions,
@@ -163,7 +177,7 @@ export async function fetchWithRetry(
         retryOptions.retryBudgetMs ??
         retryOptions.maxDelayMs ??
         30_000,
-      signal: callerSignal,
+      signal: eitherSignal(options.signal, retryOptions.signal),
     }
   )
 }
