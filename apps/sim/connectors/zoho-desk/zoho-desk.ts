@@ -4,9 +4,9 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
-  containsAnyTag,
   htmlToPlainText,
   joinTagArray,
+  looksLikeHtml,
   parseMultiValue,
   parseTagDate,
 } from '@/connectors/utils'
@@ -237,7 +237,7 @@ function toPlainText(content: string | undefined, contentType: string | undefine
     const isHtml = normalized === 'html' || normalized.startsWith('text/html')
     return isHtml ? htmlToPlainText(content) : content
   }
-  return containsAnyTag(content) ? htmlToPlainText(content) : content
+  return looksLikeHtml(content) ? htmlToPlainText(content) : content
 }
 
 /**
