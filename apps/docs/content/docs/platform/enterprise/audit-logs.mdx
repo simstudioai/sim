@@ -3,20 +3,15 @@ title: Audit logs
 description: Investigate configuration and security events across your organization
 ---
 
-Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and **Admins** can investigate changes across the organization's workspaces, export CSV, or send events to a [data drain](/platform/enterprise/data-drains).
+Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and **Admins** can investigate changes across the organization's workspaces, export them as CSV, or send events to a [data drain](/platform/enterprise/data-drains).
 
 Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup). Workspace **Admins** can't see organization audit logs.
 
 ## Find events
 
-Open **Settings → Organization → Audit logs**. Search actions, actors, resource names, or descriptions, and filter by resource type and date.
+Open **Settings → Audit logs**. Search actions, actors, resource names, or descriptions, and filter by resource type and date.
 
-| Column | Content |
-| --- | --- |
-| **Timestamp** | Time of the recorded action. |
-| **Event** | Action identifier, such as `workflow.created`. |
-| **Description** | Human-readable action summary. |
-| **Actor** | Email or name when available; a system fallback for actions without one. |
+Each row shows the time, the event (such as **Workflow created**), a description, and the actor's email or name, or **System** when there is none. Select a row to see the resource, actor, and per-action details.
 
 The viewer and CSV export include everyone who acted on the organization: current and former members, external workspace members, Sim staff, and anonymous actions. API queries include only current members and anonymous actions unless they set `includeDeparted=true`.
 
@@ -24,7 +19,7 @@ An event belongs to the organization its workspace was in when Sim recorded it, 
 
 ## Export and integrate
 
-Download CSV from the viewer, paginate the API, or use an audit-log drain for scheduled export. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; per-action metadata; and outcome. The v2 API returns the same fields; the v1 API omits IP address, user agent, surface, and outcome.
+Select **Export** in the viewer for a CSV, paginate the API, or use an audit-log drain for scheduled export. To send events to Microsoft Sentinel, Datadog, or Splunk, see [Send logs to a SIEM](/platform/enterprise/siem). CSV includes resource, workspace, and actor IDs; IP address; user agent; surface; per-action metadata; and outcome. The v2 API returns the same fields; the v1 API omits IP address, user agent, surface, and outcome.
 
 CSV is capped at **10,000 rows or 64 MiB**. A partial download carries `X-Export-Truncated: 1`; narrow the filters and export again. Exports are themselves audited.
 

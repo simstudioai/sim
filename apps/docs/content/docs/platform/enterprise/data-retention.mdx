@@ -25,7 +25,7 @@ The file-version count limits below still apply everywhere. PII redaction is off
 
 ## Configure a policy
 
-1. Open **Settings → Organization → Data retention**.
+1. Open **Settings → Data retention**.
 2. Open the **Organization** default row, or choose **Add override** for selected workspaces.
 3. Choose retention periods and any PII redaction settings, then save.
 
@@ -66,7 +66,7 @@ Until then, most can be restored from **Settings → Recently deleted**. Permane
 
 ### Records of deleted member workspaces
 
-When a departed member's workspace is deleted, Sim keeps a record of the items it held: each item's name, kind, dates, basic details such as size or row count, and whether it was moved or deleted. Organization Admins see it under **Deleted** on the organization's **Workspaces** settings page, or through [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport).
+When a departed member's workspace is deleted, Sim keeps a record of the items it held: each item's name, kind, dates, basic details such as size or row count, and whether it was moved or deleted. Organization **Admins** see it under **Deleted** on the organization's **Workspaces** settings page, or through [Get retired workspace report](/api-reference/organizations/getRetiredWorkspaceReport).
 
 No retention setting removes these records. They last until the organization is deleted, so an item's name can outlive the item itself. If the organization's subscription ends, its workspaces leave the organization and the report of a deleted workspace can no longer be opened.
 
@@ -84,9 +84,9 @@ Edits are grouped into one version per editing session (up to ten minutes, endin
 
 Off by default. When set, knowledge base documents nobody has used for that period (in search results, chunk reads, or by opening the original) appear in a weekly email to their uploader, with a link to a review page. Documents synced from a connector are never included.
 
-**Keep** restarts the period and **Remove** archives the document. A document with no answer 30 days after its first email is archived. Archived documents are hidden from search, agents, and lists but still count toward storage; the uploader or a workspace admin can restore them from the review page.
+**Keep** restarts the period and **Remove** archives the document. A document with no answer 30 days after its first email is archived. Archived documents are hidden from search, agents, and lists but still count toward storage; the uploader or a workspace **Admin** can restore them from the review page.
 
-Documents added by a workspace API key or a workflow go to the workspace's billing account. If the uploader has left, has read-only access, or can't be emailed, workspace admins get the email instead. A document nobody can be emailed about is never archived, and with no email service configured nothing is.
+Documents added by a workspace API key or a workflow go to the workspace's billing account. If the uploader has left, has read-only access, or can't be emailed, workspace **Admins** get the email instead. A document nobody can be emailed about is never archived, and with no email service configured nothing is.
 
 ### Disconnected documents
 

@@ -16,7 +16,7 @@ Directory provisioning uses SCIM 2.0 to create, update, and deactivate organizat
 
 - On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
 - [Verify every email domain](/platform/enterprise/verified-domains) you will provision. Sim refuses to create an account in an unverified domain, or move one to it.
-- On self-hosted deployments, enable SSO to reach **Single sign-on → Provisioning**, and enable SCIM. `ENTERPRISE_ENABLED` enables both; individual setup uses `SSO_ENABLED` and `SCIM_ENABLED`. See [Self-hosted SSO setup](/platform/enterprise/sso#self-hosted-setup) and [Deployment and upgrades](#deployment-and-upgrades).
+- On self-hosted deployments, enable SSO to reach **Settings → Single sign-on → Provisioning**, and enable SCIM. `ENTERPRISE_ENABLED` enables both; individual setup uses `SSO_ENABLED` and `SCIM_ENABLED`. See [Self-hosted SSO setup](/platform/enterprise/sso#self-hosted-setup) and [Deployment and upgrades](#deployment-and-upgrades).
 
 ## Plan membership and access
 
@@ -71,13 +71,13 @@ If you delete someone from the directory and recreate them with a different emai
 <Step>
 ### Verify domains
 
-Verify each provisioned email domain under **Settings → Organization → Single sign-on → Domains**.
+Verify each provisioned email domain under **Settings → Single sign-on → Domains**.
 </Step>
 
 <Step>
 ### Enable the connection
 
-Open **Single sign-on → Provisioning** and turn on **Enable directory provisioning**. Copy the **Base URL** under **Connection**:
+Open **Settings → Single sign-on → Provisioning** and turn on **Enable directory provisioning**. Copy the **Base URL** under **Connection**:
 
 ```
 https://<your-sim-domain>/api/scim/v2
