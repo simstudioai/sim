@@ -10,10 +10,10 @@ const logger = createLogger('SignOut')
 const UNSAVED_WORK_TIMEOUT_MS = 3_000
 
 /**
- * Saves open editors' unsaved edits, signs out, then clears the user's browser data and opens
- * `href`; reloads the page instead if sign-out failed or any in-memory user state could not be
- * cleared. Edits the server still has not accepted after the wait are discarded with the rest
- * of the user's browser data.
+ * Saves the unsaved edits of open editors in every tab, signs out, then clears the user's browser
+ * data in every tab and opens `href`; reloads the page instead if sign-out failed or any in-memory
+ * user state could not be cleared. Edits the server has not accepted by the end of the wait are
+ * discarded with the rest of the user's browser data.
  */
 export async function signOutAndRedirect(
   navigate: (href: string) => void,
@@ -24,19 +24,21 @@ export async function signOutAndRedirect(
 
   try {
     const unsaved = await saveUnsavedWork(UNSAVED_WORK_TIMEOUT_MS)
-    if (unsaved > 0) logger.warn('Signing out before every editor saved', { unsaved })
+    if (unsaved.editors > 0 || unsaved.otherTabs > 0) {
+      logger.warn('Signing out before every editor saved', unsaved)
+    }
+    let signedOut = false
+    try {
+      await signOut()
+      signedOut = true
+    } catch (error) {
+      logger.error('Error signing out:', { error })
+    }
     // Other tabs reload once the data is cleared, so the session must already be gone.
-    const signedOut = await signOut().then(
-      () => true,
-      (error) => {
-        logger.error('Error signing out:', { error })
-        return false
-      }
-    )
     const inMemoryResetSucceeded = await clearUserData()
     canNavigateInApp = signedOut && inMemoryResetSucceeded
   } catch (error) {
-    logger.error('Error signing out:', { error })
+    logger.error('Error clearing user data on sign-out:', { error })
   }
 
   if (canNavigateInApp) navigate(href)

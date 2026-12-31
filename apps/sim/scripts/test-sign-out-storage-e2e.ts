@@ -154,46 +154,73 @@ async function api(user: Fixture, path: string, body?: Record<string, unknown>) 
     redirect: 'error',
     signal: AbortSignal.timeout(120_000),
   })
-  assert(response.ok, `${path}: HTTP ${response.status}: ${truncate(await response.text(), 500)}`)
+  if (!response.ok) {
+    throw new Error(`${path}: HTTP ${response.status}: ${truncate(await response.text(), 500)}`)
+  }
   return response
 }
 
-/** Every key and whether any stored value holds A's marker, read in the page's own origin. */
-async function readStore(page: Page): Promise<{ keys: string[]; holdsMarker: boolean }> {
+/** Creates a text file in the user's workspace and returns its id. */
+async function createTextFile(user: Fixture, name: string): Promise<string> {
+  const created = toRecord(
+    toRecord(
+      await (
+        await api(user, `/api/workspaces/${user.workspaceId}/files`, {
+          name,
+          content: 'Synthetic notes for the sign-out proof.',
+          contentType: 'text/plain',
+        })
+      ).json()
+    ).file
+  )
+  assert.equal(typeof created.id, 'string', 'The file was created')
+  return String(created.id)
+}
+
+/**
+ * Writes `records` into the app's IndexedDB store, if given, then lists every key and whether any
+ * stored value holds A's marker, all in the page's own origin and one transaction.
+ */
+async function useStore(
+  page: Page,
+  records: Record<string, unknown> = {}
+): Promise<{ keys: string[]; holdsMarker: boolean }> {
   return page.evaluate(
-    ({ name, store, marker }) =>
-      new Promise<{ keys: string[]; holdsMarker: boolean }>((resolveRead, rejectRead) => {
+    ({ name, store, marker, records }) =>
+      new Promise<{ keys: string[]; holdsMarker: boolean }>((resolveStore, rejectStore) => {
         const open = indexedDB.open(name)
         open.onupgradeneeded = () => open.result.createObjectStore(store)
-        open.onerror = () => rejectRead(open.error)
+        open.onerror = () => rejectStore(open.error)
         open.onsuccess = () => {
           const db = open.result
-          const transaction = db.transaction(store, 'readonly')
-          const keys = transaction.objectStore(store).getAllKeys()
-          const values = transaction.objectStore(store).getAll()
+          const transaction = db.transaction(store, 'readwrite')
+          const objects = transaction.objectStore(store)
+          for (const [key, value] of Object.entries(records)) objects.put(value, key)
+          const keys = objects.getAllKeys()
+          const values = objects.getAll()
           transaction.oncomplete = () => {
             db.close()
             const text = values.result.map((value) =>
               value instanceof Uint8Array ? new TextDecoder().decode(value) : JSON.stringify(value)
             )
-            resolveRead({
+            resolveStore({
               keys: keys.result.map(String).sort(),
               holdsMarker: text.some((value) => value.includes(marker)),
             })
           }
           transaction.onerror = () => {
             db.close()
-            rejectRead(transaction.error)
+            rejectStore(transaction.error)
           }
         }
       }),
-    { name: IDB_NAME, store: IDB_STORE, marker }
+    { name: IDB_NAME, store: IDB_STORE, marker, records }
   )
 }
 
 /** Synthetic records under the keys the app's code history, terminal and live documents use. */
-async function seedConfidentialRecords(page: Page) {
-  const records: Record<string, unknown> = {
+function confidentialRecords(): Record<string, unknown> {
+  return {
     'code-undo-redo-store': JSON.stringify({ state: { stacks: { proof: { undo: [marker] } } } }),
     'terminal-console-store': JSON.stringify({
       storageVersion: 1,
@@ -202,49 +229,26 @@ async function seedConfidentialRecords(page: Page) {
     [`sim:file-doc-pending:1:${baseUrl.origin}:${userA.userId}:${userA.workspaceId}:${fileId}`]:
       new TextEncoder().encode(marker),
   }
-  await page.evaluate(
-    ({ name, store, records }) =>
-      new Promise<void>((resolveWrite, rejectWrite) => {
-        const open = indexedDB.open(name)
-        open.onupgradeneeded = () => open.result.createObjectStore(store)
-        open.onerror = () => rejectWrite(open.error)
-        open.onsuccess = () => {
-          const db = open.result
-          const transaction = db.transaction(store, 'readwrite')
-          for (const [key, value] of Object.entries(records)) {
-            transaction.objectStore(store).put(value, key)
-          }
-          transaction.oncomplete = () => {
-            db.close()
-            resolveWrite()
-          }
-          transaction.onerror = () => {
-            db.close()
-            rejectWrite(transaction.error)
-          }
-        }
-      }),
-    { name: IDB_NAME, store: IDB_STORE, records }
-  )
 }
 
-const fileContentPath = () => `/api/workspaces/${userA.workspaceId}/files/${fileId}/content`
+const fileContentPath = (user: Fixture, id: string) =>
+  `/api/workspaces/${user.workspaceId}/files/${id}/content`
 
 /** Holds the editor's saves of the file until `release` is called. */
-async function holdSaves(page: Page): Promise<() => void> {
+async function holdSaves(page: Page, path: string): Promise<() => void> {
   let release = () => {}
   const released = new Promise<void>((resolveRelease) => {
     release = resolveRelease
   })
-  await page.route(`**${fileContentPath()}`, async (route) => {
+  await page.route(`**${path}`, async (route) => {
     if (route.request().method() === 'PUT') await released
     await route.continue().catch(() => {})
   })
   return release
 }
 
-async function openFile(page: Page) {
-  await page.goto(new URL(`/workspace/${userA.workspaceId}/files/${fileId}`, baseUrl).href, {
+async function openFile(page: Page, user: Fixture, id: string) {
+  await page.goto(new URL(`/workspace/${user.workspaceId}/files/${id}`, baseUrl).href, {
     waitUntil: 'domcontentloaded',
     timeout: PAGE_LOAD_TIMEOUT_MS,
   })
@@ -259,9 +263,9 @@ async function typeAtEnd(page: Page, text: string) {
   await page.keyboard.type(text)
 }
 
-async function draftWritten(page: Page): Promise<boolean> {
-  const { keys } = await readStore(page)
-  return keys.includes(`autosave-draft:${userA.workspaceId}:${fileId}`)
+async function draftWritten(page: Page, user: Fixture, id: string): Promise<boolean> {
+  const { keys } = await useStore(page)
+  return keys.includes(`autosave-draft:${user.workspaceId}:${id}`)
 }
 
 try {
@@ -271,19 +275,7 @@ try {
   await check('seed two users, each with a workspace and a session', undefined, async () => {
     await seedUser(userA)
     await seedUser(userB)
-    const created = toRecord(
-      toRecord(
-        await (
-          await api(userA, `/api/workspaces/${userA.workspaceId}/files`, {
-            name: 'sign-out-notes.txt',
-            content: 'Synthetic notes for the sign-out proof.',
-            contentType: 'text/plain',
-          })
-        ).json()
-      ).file
-    )
-    assert.equal(typeof created.id, 'string', 'The file was created')
-    fileId = String(created.id)
+    fileId = await createTextFile(userA, 'sign-out-notes.txt')
   })
 
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
@@ -294,20 +286,20 @@ try {
   firstTab.setDefaultTimeout(60_000)
   const secondTab = await context.newPage()
   secondTab.setDefaultTimeout(60_000)
-  secondTab.on('dialog', (dialog) => void dialog.accept())
+  // A prompt left standing would hold the tab on A's data; dismissing it keeps the tab there.
+  secondTab.on('dialog', (dialog) => void dialog.dismiss())
 
-  const releaseFirstTabSave = await holdSaves(firstTab)
-  await holdSaves(secondTab)
+  const releaseFirstTabSave = await holdSaves(firstTab, fileContentPath(userA, fileId))
+  await holdSaves(secondTab, fileContentPath(userA, fileId))
 
   await check(
     'the editor keeps an unsaved draft in IndexedDB beside other records',
     firstTab,
     async () => {
-      await openFile(firstTab)
+      await openFile(firstTab, userA, fileId)
       await typeAtEnd(firstTab, firstTabEdit)
-      await expect.poll(() => draftWritten(firstTab)).toBe(true)
-      await seedConfidentialRecords(firstTab)
-      const before = await readStore(firstTab)
+      await expect.poll(() => draftWritten(firstTab, userA, fileId)).toBe(true)
+      const before = await useStore(firstTab, confidentialRecords())
       storage.beforeSignOut = before.keys
       assert(before.holdsMarker, "A's records hold the marker before sign-out")
     }
@@ -317,9 +309,13 @@ try {
     'a second tab has its own unsaved edit when the first signs out',
     secondTab,
     async () => {
-      await openFile(secondTab)
+      await openFile(secondTab, userA, fileId)
       await typeAtEnd(secondTab, secondTabEdit)
-      await expect.poll(() => draftWritten(secondTab)).toBe(true)
+      await expect.poll(() => draftWritten(secondTab, userA, fileId)).toBe(true)
+      // Any "Leave site?" guard must not keep this tab on A's page once A signs out elsewhere.
+      await secondTab.evaluate(() =>
+        window.addEventListener('beforeunload', (event) => event.preventDefault())
+      )
     }
   )
 
@@ -331,7 +327,7 @@ try {
       const heldSave = firstTab.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' &&
-          new URL(response.url()).pathname === fileContentPath() &&
+          new URL(response.url()).pathname === fileContentPath(userA, fileId) &&
           (response.request().postData() ?? '').includes(firstTabEdit.trim())
       )
       await firstTab.getByRole('button', { name: userA.name }).click()
@@ -344,9 +340,11 @@ try {
         200,
         'The server accepted the edit made before sign-out'
       )
-      await firstTab.waitForURL((url) => url.pathname === '/login', {
-        timeout: PAGE_LOAD_TIMEOUT_MS,
-      })
+      // The query string survives only if this tab did not reload itself on its own notice.
+      await firstTab.waitForURL(
+        (url) => url.pathname === '/login' && url.searchParams.get('fromLogout') === 'true',
+        { timeout: PAGE_LOAD_TIMEOUT_MS }
+      )
       await secondTab.waitForURL((url) => url.pathname === '/login', {
         timeout: PAGE_LOAD_TIMEOUT_MS,
       })
@@ -356,7 +354,7 @@ try {
   )
 
   await check("no record of A's is left after sign-out", firstTab, async () => {
-    const after = await readStore(firstTab)
+    const after = await useStore(firstTab)
     storage.afterSignOut = after.keys
     assert.deepEqual(after.keys, [], 'The store is empty')
     assert.equal(after.holdsMarker, false)
@@ -365,33 +363,39 @@ try {
   await check('reloading the signed-out pages restores nothing', firstTab, async () => {
     await firstTab.reload({ waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS })
     await secondTab.reload({ waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS })
-    const after = await readStore(firstTab)
+    const after = await useStore(firstTab)
     storage.afterReload = after.keys
     assert.equal(after.holdsMarker, false)
     assert(!after.keys.some((key) => key.startsWith('autosave-draft:')), 'No draft came back')
   })
 
-  await check("user B signs in and finds none of A's records", firstTab, async () => {
-    await context.clearCookies()
-    await context.addCookies([
-      { name: 'better-auth.session_token', value: userB.cookie, url: baseUrl.origin },
-    ])
-    await firstTab.goto(new URL(`/workspace/${userB.workspaceId}/home`, baseUrl).href, {
-      waitUntil: 'domcontentloaded',
-      timeout: PAGE_LOAD_TIMEOUT_MS,
-    })
-    await expect(firstTab.getByRole('button', { name: userB.name })).toBeVisible({
-      timeout: PAGE_LOAD_TIMEOUT_MS,
-    })
-    const after = await readStore(firstTab)
-    storage.afterNextUser = after.keys
-    assert.equal(after.holdsMarker, false)
-    assert(
-      !after.keys.some((key) => key.includes(userA.userId) || key.includes(userA.workspaceId)),
-      "No key names A's account or workspace"
-    )
-    await screenshot(firstTab, 'next-user.png')
-  })
+  await check(
+    "user B signs in, finds none of A's records and keeps a draft",
+    firstTab,
+    async () => {
+      await context.clearCookies()
+      await context.addCookies([
+        { name: 'better-auth.session_token', value: userB.cookie, url: baseUrl.origin },
+      ])
+      const fileB = await createTextFile(userB, 'next-user-notes.txt')
+      await holdSaves(firstTab, fileContentPath(userB, fileB))
+      await openFile(firstTab, userB, fileB)
+      await expect(firstTab.getByRole('button', { name: userB.name })).toBeVisible({
+        timeout: PAGE_LOAD_TIMEOUT_MS,
+      })
+      const after = await useStore(firstTab)
+      storage.afterNextUser = after.keys
+      assert.equal(after.holdsMarker, false)
+      assert(
+        !after.keys.some((key) => key.includes(userA.userId) || key.includes(userA.workspaceId)),
+        "No key names A's account or workspace"
+      )
+      await screenshot(firstTab, 'next-user.png')
+      // The erase stops writes only on the page that ran it, so B's own draft is still saved.
+      await typeAtEnd(firstTab, ' next user edit')
+      await expect.poll(() => draftWritten(firstTab, userB, fileB)).toBe(true)
+    }
+  )
   await context.close()
 } catch (error) {
   logger.error(failureMessage(error))

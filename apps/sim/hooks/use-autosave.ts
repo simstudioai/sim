@@ -165,16 +165,17 @@ export function useAutosave({
     })
   }, [])
 
+  const hasSavableEdits = useCallback(
+    () =>
+      !discardedRef.current &&
+      enabledRef.current &&
+      !pauseSavingRef.current &&
+      contentRef.current !== savedContentRef.current,
+    []
+  )
+
   const save = useCallback(async () => {
-    if (
-      discardedRef.current ||
-      !enabledRef.current ||
-      pauseSavingRef.current ||
-      savingRef.current ||
-      contentRef.current === savedContentRef.current
-    ) {
-      return
-    }
+    if (savingRef.current || !hasSavableEdits()) return
     savingRef.current = true
     const generation = saveGenerationRef.current
     savingStartRef.current = Date.now()
@@ -215,7 +216,7 @@ export function useAutosave({
     })()
     inFlightRef.current = run
     await run
-  }, [])
+  }, [hasSavableEdits])
 
   useEffect(() => {
     if (!enabled || pauseSaving || !isDirty || savingRef.current) return
@@ -367,16 +368,8 @@ export function useAutosave({
 
   // Sign-out saves these edits first, then erases the local draft.
   useEffect(
-    () =>
-      registerUnsavedWork({
-        hasUnsavedWork: () =>
-          !discardedRef.current &&
-          enabledRef.current &&
-          !pauseSavingRef.current &&
-          contentRef.current !== savedContentRef.current,
-        save: saveImmediately,
-      }),
-    [saveImmediately]
+    () => registerUnsavedWork({ hasUnsavedWork: hasSavableEdits, save: saveImmediately }),
+    [hasSavableEdits, saveImmediately]
   )
 
   const discard = useCallback(

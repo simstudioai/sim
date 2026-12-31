@@ -1,33 +1,20 @@
-/**
- * @vitest-environment jsdom
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const idb = vi.hoisted(() => {
-  const store = new Map<string, unknown>()
-  return {
-    store,
-    failClear: false,
-    get: async (key: string) => store.get(key),
-    set: async (key: string, value: unknown) => {
-      store.set(key, value)
-    },
-    del: async (key: string) => {
-      store.delete(key)
-    },
-    update: async (key: string, updater: (value: unknown) => unknown) => {
-      store.set(key, updater(store.get(key)))
-    },
-  }
-})
+const idb = vi.hoisted(() => ({ store: new Map<string, unknown>(), clearFails: false }))
 
 vi.mock('idb-keyval', () => ({
-  get: idb.get,
-  set: idb.set,
-  del: idb.del,
-  update: idb.update,
+  get: async (key: string) => idb.store.get(key),
+  set: async (key: string, value: unknown) => {
+    idb.store.set(key, value)
+  },
+  del: async (key: string) => {
+    idb.store.delete(key)
+  },
+  update: async (key: string, updater: (value: unknown) => unknown) => {
+    idb.store.set(key, updater(idb.store.get(key)))
+  },
   clear: async () => {
-    if (idb.failClear) throw new Error('IndexedDB unavailable')
+    if (idb.clearFails) throw new Error('IndexedDB unavailable')
     idb.store.clear()
   },
 }))
@@ -40,8 +27,7 @@ async function loadStorage() {
 describe('userDataStorage', () => {
   beforeEach(() => {
     idb.store.clear()
-    idb.failClear = false
-    localStorage.clear()
+    idb.clearFails = false
   })
 
   it('writes nothing back after the erase, whatever queues the write', async () => {
@@ -56,28 +42,15 @@ describe('userDataStorage', () => {
     expect(await userDataStorage.get('autosave-draft:file-1')).toBeUndefined()
   })
 
-  it('finishes an erase the previous page could not, before the next page reads', async () => {
-    idb.failClear = true
-    const previousPage = await loadStorage()
-    await previousPage.userDataStorage.set('code-undo-redo-store', 'history')
-    await expect(previousPage.eraseUserDataStorage()).rejects.toThrow('IndexedDB unavailable')
+  it('stops reads and writes even when the erase itself fails', async () => {
+    const { eraseUserDataStorage, userDataStorage } = await loadStorage()
+    await userDataStorage.set('code-undo-redo-store', 'history')
+    idb.clearFails = true
 
-    idb.failClear = false
-    const nextPage = await loadStorage()
+    await expect(eraseUserDataStorage()).rejects.toThrow('IndexedDB unavailable')
+    await userDataStorage.set('terminal-console-store', 'rows')
 
-    expect(await nextPage.userDataStorage.get('code-undo-redo-store')).toBeUndefined()
-    expect(idb.store.size).toBe(0)
-    expect(localStorage.getItem('user-data-erase-pending')).toBeNull()
-  })
-
-  it('keeps the same user data across page loads when nothing was erased', async () => {
-    const firstPage = await loadStorage()
-    await firstPage.userDataStorage.set('autosave-draft:file-1', { content: 'draft' })
-
-    const nextPage = await loadStorage()
-
-    expect(await nextPage.userDataStorage.get('autosave-draft:file-1')).toEqual({
-      content: 'draft',
-    })
+    expect(await userDataStorage.get('code-undo-redo-store')).toBeUndefined()
+    expect(idb.store.has('terminal-console-store')).toBe(false)
   })
 })

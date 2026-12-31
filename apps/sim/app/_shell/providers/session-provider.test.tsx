@@ -8,7 +8,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const storage = vi.hoisted(() => ({
+  erase: vi.fn(async () => {}),
+  follow: vi.fn(() => () => {}),
+}))
+
 vi.mock('@/lib/auth/client', () => authClientMock)
+vi.mock('@/stores/user-data-storage', () => ({ eraseUserDataStorage: storage.erase }))
+vi.mock('@/stores', () => ({ followIdentityBoundariesInOtherTabs: storage.follow }))
 
 import type { AppSession } from '@/lib/auth/session-response'
 import {
@@ -239,6 +246,50 @@ describe('SessionProvider', () => {
     expect(invalidatedKeys()).toContainEqual(['subscription'])
 
     invalidateSpy.mockRestore()
+    h.unmount()
+  })
+})
+
+describe('SessionProvider browser data', () => {
+  beforeEach(() => {
+    storage.erase.mockClear()
+    storage.follow.mockClear()
+    setSearch('')
+  })
+
+  it('erases the browser data of a session that ended without a sign-out', async () => {
+    mockGetSession.mockResolvedValue({ data: null })
+
+    const h = renderProvider()
+    await flushUntil(() => storage.erase.mock.calls.length > 0)
+
+    expect(storage.erase).toHaveBeenCalledOnce()
+    expect(storage.follow).not.toHaveBeenCalled()
+    h.unmount()
+  })
+
+  it('keeps the browser data when the session cannot be read', async () => {
+    mockGetSession.mockResolvedValue({
+      data: null,
+      error: { status: 503, statusText: 'Service Unavailable', message: 'down' },
+    })
+
+    const h = renderProvider()
+    await flushUntil(() => h.ctx()?.error !== null && h.ctx()?.isPending === false)
+
+    expect(h.ctx()?.error).not.toBeNull()
+    expect(storage.erase).not.toHaveBeenCalled()
+    h.unmount()
+  })
+
+  it("follows other tabs' sign-outs while signed in", async () => {
+    mockGetSession.mockResolvedValue({ data: FRESH_SESSION })
+
+    const h = renderProvider()
+    await flushUntil(() => storage.follow.mock.calls.length > 0)
+
+    expect(storage.follow).toHaveBeenCalledOnce()
+    expect(storage.erase).not.toHaveBeenCalled()
     h.unmount()
   })
 })

@@ -12,26 +12,47 @@ export const RECENT_IMPERSONATIONS_STORAGE_KEY = 'recent-impersonations'
 /** Why desktop tools still running for the previous identity were cancelled. */
 const SIGNED_OUT_ABORT_REASON = 'identity_boundary:clearUserData'
 
-/**
- * This browser's other tabs share its cookies, so an identity boundary in one tab is theirs too:
- * each clears its own copy of the user's data and reloads as whoever is now signed in.
- */
-const IDENTITY_BOUNDARY_CHANNEL = 'sim-identity-boundary'
-
 interface ClearUserDataOptions {
   preserveRecentImpersonations?: boolean
-  /** False when this clear answers another tab's notice, which that tab already sent. */
-  notifyOtherTabs?: boolean
+}
+
+interface IdentityBoundaryNotice {
+  preserveRecentImpersonations?: unknown
 }
 
 /**
- * Clears browser and in-memory data at an authenticated identity boundary.
- * Returns whether the in-memory reset completed, so SPA callers can fall back
- * to a full document navigation when the reset chunk is unavailable.
+ * This browser's other tabs share its cookies, so an identity boundary in one tab is theirs too.
+ * Sending and listening share one channel object, which never receives its own messages.
+ */
+let identityChannel: BroadcastChannel | null | undefined
+
+function getIdentityChannel(): BroadcastChannel | null {
+  if (identityChannel === undefined) {
+    identityChannel =
+      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('sim-identity-boundary')
+  }
+  return identityChannel
+}
+
+/**
+ * Clears this tab's browser and in-memory user data at an authenticated identity boundary, then
+ * tells the browser's other tabs to do the same. Returns whether the in-memory reset completed, so
+ * SPA callers can fall back to a full document navigation when the reset chunk is unavailable.
  */
 export async function clearUserData(options: ClearUserDataOptions = {}): Promise<boolean> {
   if (typeof window === 'undefined') return true
+  const inMemoryResetSucceeded = await clearThisTab(options)
+  try {
+    getIdentityChannel()?.postMessage({
+      preserveRecentImpersonations: options.preserveRecentImpersonations === true,
+    } satisfies IdentityBoundaryNotice)
+  } catch (error) {
+    logger.error('Error notifying other tabs of the identity change:', { error })
+  }
+  return inMemoryResetSucceeded
+}
 
+async function clearThisTab(options: ClearUserDataOptions): Promise<boolean> {
   let cleanupFailed = false
   let inMemoryResetSucceeded = true
 
@@ -58,13 +79,10 @@ export async function clearUserData(options: ClearUserDataOptions = {}): Promise
   }
 
   // Erasing first stops the in-memory reset below from writing to IndexedDB again.
-  const indexedDbErased = eraseUserDataStorage().then(
-    () => true,
-    (error) => {
-      logger.error('Error erasing user data from IndexedDB:', { error })
-      return false
-    }
-  )
+  const indexedDbErased = eraseUserDataStorage().catch((error) => {
+    cleanupFailed = true
+    logger.error('Error erasing user data from IndexedDB:', { error })
+  })
 
   try {
     const { resetAllStores } = await import('@/stores/reset-all-stores')
@@ -75,37 +93,33 @@ export async function clearUserData(options: ClearUserDataOptions = {}): Promise
     logger.error('Error resetting in-memory user data:', { error })
   }
 
-  if (!(await indexedDbErased)) cleanupFailed = true
+  await indexedDbErased
 
   if (!cleanupFailed) logger.info('User data cleared successfully')
   useSettingsDirtyStore.getState().reset()
-  if (options.notifyOtherTabs !== false) notifyOtherTabs(options)
   return inMemoryResetSucceeded
 }
 
-function notifyOtherTabs({ preserveRecentImpersonations = false }: ClearUserDataOptions): void {
-  if (typeof BroadcastChannel === 'undefined') return
-  try {
-    const channel = new BroadcastChannel(IDENTITY_BOUNDARY_CHANNEL)
-    channel.postMessage({ preserveRecentImpersonations })
-    channel.close()
-  } catch (error) {
-    logger.error('Error notifying other tabs of the identity change:', { error })
-  }
+/** Keeps "Leave site?" prompts from holding a tab on data its session no longer owns. */
+function stopUnloadPrompts(event: BeforeUnloadEvent): void {
+  event.stopImmediatePropagation()
 }
 
 /**
- * Clears this tab's user data and reloads it when another tab of this browser crosses an
- * identity boundary. Returns the unsubscribe.
+ * While this tab is signed in, clears its user data and reloads it as whoever is now signed in
+ * once another tab of this browser crosses an identity boundary. Returns the unsubscribe.
  */
 export function followIdentityBoundariesInOtherTabs(): () => void {
-  if (typeof BroadcastChannel === 'undefined') return () => {}
-  const channel = new BroadcastChannel(IDENTITY_BOUNDARY_CHANNEL)
-  channel.onmessage = (event: MessageEvent<{ preserveRecentImpersonations?: unknown }>) => {
-    void clearUserData({
+  const channel = getIdentityChannel()
+  if (!channel) return () => {}
+  const follow = (event: MessageEvent<IdentityBoundaryNotice>) => {
+    void clearThisTab({
       preserveRecentImpersonations: event.data?.preserveRecentImpersonations === true,
-      notifyOtherTabs: false,
-    }).finally(() => window.location.reload())
+    }).finally(() => {
+      window.addEventListener('beforeunload', stopUnloadPrompts, { capture: true })
+      window.location.reload()
+    })
   }
-  return () => channel.close()
+  channel.addEventListener('message', follow)
+  return () => channel.removeEventListener('message', follow)
 }

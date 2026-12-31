@@ -12,6 +12,7 @@ import {
 } from '@/lib/auth/session-response'
 import { sessionKeys, useSessionQuery } from '@/hooks/queries/session'
 import { usePostHog } from '@/hooks/use-posthog'
+import { eraseUserDataStorage } from '@/stores/user-data-storage'
 
 export type SessionHookResult = {
   data: AppSession
@@ -129,6 +130,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
   }, [data, isPending, posthog])
+
+  const userId = data?.user?.id
+
+  useEffect(() => {
+    if (isPending || error) return
+    if (!userId) {
+      // No session, including one that expired without a sign-out: its browser data goes now,
+      // before anyone else signs in on this browser.
+      eraseUserDataStorage().catch((error) => {
+        logger.error('Failed to erase the previous session data', { error })
+      })
+      return
+    }
+    let cancelled = false
+    let unsubscribe: (() => void) | undefined
+    void import('@/stores').then(({ followIdentityBoundariesInOtherTabs }) => {
+      if (!cancelled) unsubscribe = followIdentityBoundariesInOtherTabs()
+    })
+    return () => {
+      cancelled = true
+      unsubscribe?.()
+    }
+  }, [isPending, error, userId])
 
   const value = useMemo<SessionHookResult>(
     () => ({

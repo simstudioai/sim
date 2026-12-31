@@ -14,7 +14,11 @@ vi.mock('@/stores/reset-all-stores', () => {
 })
 
 import { desktopToolSession } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
-import { clearUserData, RECENT_IMPERSONATIONS_STORAGE_KEY } from '@/stores'
+import {
+  clearUserData,
+  followIdentityBoundariesInOtherTabs,
+  RECENT_IMPERSONATIONS_STORAGE_KEY,
+} from '@/stores'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 expect(mockModuleLoaded).not.toHaveBeenCalled()
@@ -123,5 +127,42 @@ describe('clearUserData', () => {
     expect(browserAction.signal.aborted).toBe(true)
     localRead.release()
     browserAction.release()
+  })
+})
+
+describe('identity boundaries across tabs', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', new EnumerableStorage())
+    vi.stubGlobal('sessionStorage', new EnumerableStorage())
+    mockResetAllStores.mockReset()
+  })
+
+  it('tells other tabs without following its own notice', async () => {
+    const otherTab = new BroadcastChannel('sim-identity-boundary')
+    const received = new Promise<unknown>((resolve) => {
+      otherTab.onmessage = (event) => resolve(event.data)
+    })
+    const unfollow = followIdentityBoundariesInOtherTabs()
+
+    await clearUserData({ preserveRecentImpersonations: true })
+
+    expect(await received).toEqual({ preserveRecentImpersonations: true })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(mockResetAllStores).toHaveBeenCalledOnce()
+    unfollow()
+    otherTab.close()
+  })
+
+  it("clears this tab's data when another tab crosses a boundary", async () => {
+    localStorage.setItem('private-cache', 'remove-me')
+    const unfollow = followIdentityBoundariesInOtherTabs()
+    const otherTab = new BroadcastChannel('sim-identity-boundary')
+
+    otherTab.postMessage({ preserveRecentImpersonations: false })
+
+    await vi.waitFor(() => expect(mockResetAllStores).toHaveBeenCalledOnce())
+    expect(localStorage.getItem('private-cache')).toBeNull()
+    unfollow()
+    otherTab.close()
   })
 })
