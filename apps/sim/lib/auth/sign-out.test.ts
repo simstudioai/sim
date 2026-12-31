@@ -43,8 +43,8 @@ describe('signOutAndRedirect', () => {
   it('treats a sign-out the server refused as failed, and keeps other tabs as they are', async () => {
     mockSignOut.mockResolvedValue({ data: null, error: { message: 'Unavailable', status: 503 } })
     await signOutAndRedirect(navigate)
-    const [{ notifyOtherTabsIf }] = mocks.clearUserData.mock.calls[0]
-    expect(await notifyOtherTabsIf).toBe(false)
+    const [{ sessionEndedIf }] = mocks.clearUserData.mock.calls[0]
+    expect(await sessionEndedIf).toBe(false)
     expect(navigate).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith('/login?fromLogout=true')
   })
