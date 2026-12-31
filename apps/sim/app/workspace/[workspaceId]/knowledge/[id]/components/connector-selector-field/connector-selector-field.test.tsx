@@ -21,7 +21,6 @@ vi.mock('@/lib/selectors/context', () => ({ projectSelectorContext: mocks.projec
 vi.mock('@/lib/selectors/manifest', () => ({
   getSelectorManifestEntry: () => ({ resolvesUnknownIds: false }),
 }))
-vi.mock('@/hooks/use-debounce', () => ({ useDebounce: (value: string) => value }))
 vi.mock('@/hooks/queries/selectors', () => ({
   useSelectorOptions: () => ({
     data: [{ id: 'folder-b', label: 'Company docs', secret: 'not display metadata' }],
