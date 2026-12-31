@@ -33,7 +33,6 @@ import {
   FileViewer,
   fileViewModeOptions,
   type PreviewMode,
-  previewModeOptions,
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
@@ -46,13 +45,13 @@ import { LogDetailsContent } from '@/app/workspace/[workspaceId]/logs/components
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { Table } from '@/app/workspace/[workspaceId]/tables/[tableId]/table'
-import { TestsFeatureGate, TestView } from '@/app/workspace/[workspaceId]/tests/components'
+import { TestDetail, TestsFeatureGate } from '@/app/workspace/[workspaceId]/tests/components'
 import { useFolders } from '@/hooks/queries/folders'
 import { logKeys, useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
 import { useProjectFile } from '@/hooks/queries/projects'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { tableKeys } from '@/hooks/queries/utils/table-keys'
-import { useWorkflowTest, workflowTestKeys } from '@/hooks/queries/workflow-tests'
+import { workflowTestKeys } from '@/hooks/queries/workflow-tests'
 import { useWorkflowDetailIntoList, useWorkflows, workflowKeys } from '@/hooks/queries/workflows'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import {
@@ -288,7 +287,7 @@ export const ResourceContent = memo(function ResourceContent({
     case 'test':
       return (
         <TestsFeatureGate>
-          <EmbeddedTest key={resource.id} workspaceId={workspaceId} name={resource.id} />
+          <TestDetail key={resource.id} workspaceId={workspaceId} name={resource.id} embedded />
         </TestsFeatureGate>
       )
     case 'file':
@@ -639,34 +638,6 @@ function EmbeddedFile({
         collaborative={!isUpload}
         enableFind={enableFind}
       />
-    </Resource>
-  )
-}
-
-interface EmbeddedTestProps {
-  workspaceId: string
-  name: string
-}
-
-/** A test under the same view switch its page has: source, results, or both. */
-function EmbeddedTest({ workspaceId, name }: EmbeddedTestProps) {
-  const { hasEditRole } = useUserPermissionsContext()
-  const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
-  const query = useWorkflowTest(workspaceId, name)
-  return (
-    <Resource>
-      <Resource.Options
-        inert={!query.data}
-        aside={
-          <ChipSwitch
-            aria-label='View mode'
-            options={previewModeOptions({ canEdit: hasEditRole, split: true })}
-            value={previewMode}
-            onChange={setPreviewMode}
-          />
-        }
-      />
-      <TestView workspaceId={workspaceId} name={name} previewMode={previewMode} />
     </Resource>
   )
 }
