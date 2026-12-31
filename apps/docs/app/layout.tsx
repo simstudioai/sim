@@ -42,7 +42,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
             __html: serializeJsonLd({
               '@context': 'https://schema.org',
               '@type': 'WebSite',
-              name: 'Sim Documentation',
+              name: 'Sim documentation',
               description,
               url: DOCS_BASE_URL,
               inLanguage: 'en',
@@ -102,15 +102,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    siteName: 'Sim Documentation',
+    siteName: 'Sim documentation',
     title: 'Sim documentation',
     description,
     images: [
       {
-        url: '/api/og?title=Sim%20Documentation',
+        url: '/api/og?title=Sim%20documentation',
         width: 1200,
         height: 675,
-        alt: 'Sim Documentation',
+        alt: 'Sim documentation',
       },
     ],
   },
@@ -119,7 +119,7 @@ export const metadata: Metadata = {
     title: 'Sim documentation',
     description,
     site: '@simdotai',
-    images: ['/api/og?title=Sim%20Documentation'],
+    images: ['/api/og?title=Sim%20documentation'],
   },
   robots: {
     googleBot: { 'max-video-preview': -1, 'max-image-preview': 'large', 'max-snippet': -1 },

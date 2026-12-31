@@ -22,7 +22,7 @@ With the Palantir Foundry block, you can:
 - **Run builds**: Build datasets or start a schedule, then check or cancel the build.
 - **Explore the ontology**: List object types, links, actions, and queries with the exact names and parameters they use.
 
-In Sim, select **Add account** in the credential field, enter your Foundry URL, and choose how to sign in:
+In Sim, select **Add credential** in the credential field, enter your Foundry URL, and choose how to sign in:
 
 - **Application (recommended)**: In Foundry's Developer Console, create an application. Choose **Backend service** as the application type and **Application permissions**, then copy the client ID and secret. Sim acts as the application's service user, which starts with no access, so ask a Foundry administrator to grant it the ontology, object types, and datasets your workflows need. A restricted application must also allow the operations you use, such as `api:use-ontologies-read` and `api:use-ontologies-write` for objects and actions. Datasets, builds, and user lookup have their own.
 - **Personal token**: For testing, create a token in Foundry under **Account > Settings > Tokens**. Sim acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.

@@ -17,7 +17,7 @@ Members' email tasks run with their own workspace permissions. An allowed extern
 
 ## Enable the inbox [#getting-started]
 
-1. Open **Settings → Sim Mailer** and turn the inbox on. Enter an **Email prefix**, or leave it blank to generate one.
+1. Open **Settings → Sim Mailer** and turn on **Email tasks**. Enter an **Email prefix**, or leave it blank to generate one, then select **Enable**.
 2. Copy the address shown under **Sim's email**.
 3. Configure allowed senders and secret access.
 
@@ -25,7 +25,7 @@ Members' email tasks run with their own workspace permissions. An allowed extern
   Changing the address creates a new inbox, and the old address stops accepting tasks immediately. Update any forwarding rules that use it.
 </Callout>
 
-Turning the inbox off keeps existing conversations and task history.
+Turning **Email tasks** off deletes the address and can't be undone. Existing tasks and their conversations are kept.
 
 ## Configure allowed senders [#allowed-senders]
 
@@ -63,8 +63,8 @@ Received tasks are listed in **Settings → Sim Mailer**, with search and a stat
 | --- | --- |
 | **Received** | Accepted and queued for processing |
 | **Processing** | Sim is working on the task |
-| **Completed** | Sim finished the task successfully; the list badge reads **Complete** |
-| **Failed** | The task encountered an execution error |
+| **Completed** | Sim finished the task |
+| **Failed** | The task hit an error |
 | **Rejected** | The message was blocked; inspect its rejection reason |
 
 A completed task doesn't guarantee the reply email was delivered; check the linked conversation. Failed tasks may also get an email describing the error.

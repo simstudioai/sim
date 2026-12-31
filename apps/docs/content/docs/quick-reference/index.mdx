@@ -14,8 +14,8 @@ description: Look up workspace and workflow builder actions.
 | Invite teammates | Workspace dropdown → **Invite teammates**. Workspace Admin permission is required. Internal invites join the organization; external members receive workspace access only. See [Permissions](/platform/permissions). |
 | Pin a workspace | In the workspace dropdown, right-click the workspace → **Pin**. Pinned workspaces stay at the top. |
 | Rename a workspace or change its logo | **Settings → General**. Workspace Admin permission is required. |
-| Leave a workspace | **Settings → General** → **Leave**. The workspace owner and organization Admins can't leave. |
-| Delete a workspace | **Settings → General** → **Delete**, then type the workspace name to confirm. |
+| Leave a workspace | **Settings → General** → **Leave workspace**. The workspace owner and organization Admins can't leave. |
+| Delete a workspace | **Settings → General** → **Delete workspace**, then type the workspace name to confirm. |
 
 ## Workflows and folders
 
@@ -59,7 +59,7 @@ description: Look up workspace and workflow builder actions.
 | Task | How |
 | --- | --- |
 | Create a connection | Drag from the upstream block's output handle to the downstream block's input handle. |
-| Delete a connection | Select the edge → `Delete` or `Backspace`, or click **Delete connection** on the selected edge. |
+| Delete a connection | Select the edge → `Delete` or `Backspace`. |
 | Use an output in another block | In the downstream block's **Editor → Connections**, drag the upstream output field into the input. You can also insert its [reference](/workflows/connections). |
 
 ## Panels and views
@@ -69,19 +69,19 @@ description: Look up workspace and workflow builder actions.
 | Search Toolbar | `Mod` + `Alt` + `F` opens **Toolbar** and focuses its search. |
 | Search workspace resources and commands | `Mod` + `K` opens search. |
 | Enter a manual selector ID | Where offered, choose **Switch to manual ID**. Choose **Switch to selector** to return to the option list. |
-| Collapse or expand the sidebar | Click **Toggle sidebar**, or press `Mod` + `B` outside an editable field. |
+| Collapse or expand the sidebar | Click **Collapse sidebar** or **Expand sidebar**, or press `Mod` + `B` outside an editable field. |
 
 ## Run and inspect
 
-Workflow test chat runs the current workflow. The panel's **Chat** tab is where you ask Sim to help build it.
+The test chat runs the current workflow. The panel's **Chat** tab is for asking Sim to help build it.
 
 | Task | How |
 | --- | --- |
 | Run a workflow | Click **Run**, or `Mod` + `Enter` outside an editable field. |
 | Stop a running workflow | Click **Stop**, or `Mod` + `Enter` while it runs. |
-| Test with chat | Click **Open test chat** beside the workflow's More actions menu to open the test chat. |
-| Select outputs to display | In workflow test chat, open **Outputs** and choose the block and output fields. |
-| Clear test chat history | Workflow test chat → **Chat actions** (three dots) → **Clear**. |
+| Test with chat | Click **Open test chat** in the workflow panel header. |
+| Select outputs to display | In the test chat, open **Outputs** and choose the block and output fields. |
+| Clear test chat history | Test chat → **Chat actions** → **Clear chat**. |
 | Run from a block | Hover and click its run control, or right-click → **Run from block**. Run upstream blocks first to supply required outputs. Unavailable for notes and blocks inside subflows. |
 | Run until a block | Right-click → **Run until block**. Unavailable for triggers, notes, and blocks inside subflows. |
 | View execution logs | Expand **Logs** at the bottom, then select a block row to inspect its input and output. `Mod` + `L` opens the full Logs page. |

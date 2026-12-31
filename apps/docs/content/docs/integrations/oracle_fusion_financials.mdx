@@ -19,7 +19,7 @@ With the Oracle Fusion Financials block, you can:
 - **Submit expenses**: Create and update expense reports and expense lines, then submit reports and inspect Oracle's validation result.
 - **Report on accounting**: Read ledgers, journal batches, and ledger balances with bounded pagination.
 
-Select **Add account** in the credential field and enter your Fusion Applications URL and integration user's username and password. Sim saves this as a reusable credential. Use an Oracle-assigned Fusion Applications origin, not the Oracle Cloud Infrastructure console or an EPM URL. Your integration user needs the Oracle roles and business-unit access required by each operation. No shared OAuth application is required.
+Select **Add integration user** in the credential field and enter your Fusion Applications URL and integration user's username and password. Sim saves this as a reusable credential. Use an Oracle-assigned Fusion Applications origin, not the Oracle Cloud Infrastructure console or an EPM URL. Your integration user needs the Oracle roles and business-unit access required by each operation. No shared OAuth application is required.
 
 Use IDs returned by list operations in later steps. Preserve decimal identifiers as strings, and use the returned opaque keys for payables invoices and expense resources. Receipt application takes the installment's `InstallmentId` as `appliedPaymentScheduleId`. Provide an explicit `amountApplied` for a partial application; omitting it asks Oracle to apply the full open transaction balance.
 
