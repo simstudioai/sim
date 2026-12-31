@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, devtools, persist } from 'zustand/middleware'
 import { codeUndoRedoStorage } from '@/stores/undo-redo/code/storage'
+import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 
 interface CodeUndoRedoEntry {
   id: string
@@ -25,6 +26,7 @@ interface CodeUndoRedoState {
   undo: (workflowId: string, blockId: string, subBlockId: string) => CodeUndoRedoEntry | null
   redo: (workflowId: string, blockId: string, subBlockId: string) => CodeUndoRedoEntry | null
   clear: (workflowId: string, blockId: string, subBlockId: string) => void
+  reset: () => void
 }
 
 const DEFAULT_CAPACITY = 500
@@ -136,6 +138,7 @@ export const useCodeUndoRedoStore = create<CodeUndoRedoState>()(
           const { [key]: _, ...rest } = state.stacks
           set({ stacks: rest })
         },
+        reset: () => set({ stacks: {} }),
       }),
       {
         name: 'code-undo-redo-store',
@@ -149,3 +152,5 @@ export const useCodeUndoRedoStore = create<CodeUndoRedoState>()(
     { name: 'code-undo-redo-store' }
   )
 )
+
+registerUserDataReset('code-undo-redo', () => useCodeUndoRedoStore.getState().reset())

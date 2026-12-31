@@ -458,6 +458,7 @@ describe('CI task attribution through real Turborepo', () => {
   it.each([
     ['test-mobile-e2e.ts', 'mobile'],
     ['test-workflow-code-ui-e2e.ts', 'workflow-code-ui'],
+    ['test-sign-out-storage-e2e.ts', 'workflow-code-ui'],
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
     ['test-public-routes-e2e.ts', 'public-routes'],

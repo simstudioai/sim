@@ -2,7 +2,9 @@
 
 import { createLogger } from '@sim/logger'
 import { stopAllDesktopTools } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
+import { announceIdentityBoundary } from '@/stores/identity-boundary'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
+import { eraseUserDataStorage } from '@/stores/user-data-storage'
 
 const logger = createLogger('Stores')
 
@@ -13,11 +15,13 @@ const SIGNED_OUT_ABORT_REASON = 'identity_boundary:clearUserData'
 
 interface ClearUserDataOptions {
   preserveRecentImpersonations?: boolean
+  /** Tells other tabs only once this resolves true, such as the request ending the session. */
+  notifyOtherTabsIf?: Promise<boolean>
 }
 
 /**
- * Clears browser and in-memory data at an authenticated identity boundary.
- * Returns whether the in-memory reset completed, so SPA callers can fall back
+ * Clears browser and in-memory data at an authenticated identity boundary, then tells the
+ * browser's other tabs. Returns whether the in-memory reset completed, so SPA callers can fall back
  * to a full document navigation when the reset chunk is unavailable.
  */
 export async function clearUserData(options: ClearUserDataOptions = {}): Promise<boolean> {
@@ -48,6 +52,12 @@ export async function clearUserData(options: ClearUserDataOptions = {}): Promise
     logger.error('Error clearing tab-scoped user data:', { error })
   }
 
+  // Erasing first stops the in-memory reset below from writing to IndexedDB again.
+  const indexedDbErased = eraseUserDataStorage().catch((error) => {
+    cleanupFailed = true
+    logger.error('Error erasing user data from IndexedDB:', { error })
+  })
+
   try {
     const { resetAllStores } = await import('@/stores/reset-all-stores')
     await resetAllStores()
@@ -57,7 +67,11 @@ export async function clearUserData(options: ClearUserDataOptions = {}): Promise
     logger.error('Error resetting in-memory user data:', { error })
   }
 
+  await indexedDbErased
+
   if (!cleanupFailed) logger.info('User data cleared successfully')
   useSettingsDirtyStore.getState().reset()
+  const notify = (await options.notifyOtherTabsIf?.catch(() => false)) ?? true
+  if (notify) announceIdentityBoundary()
   return inMemoryResetSucceeded
 }

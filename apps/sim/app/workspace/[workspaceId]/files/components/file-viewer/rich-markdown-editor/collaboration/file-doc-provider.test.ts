@@ -8,6 +8,7 @@ import {
   type FileDocUpdateAck,
 } from '@sim/realtime-protocol/file-doc'
 import { flushMicrotasks } from '@sim/testing/helpers/async'
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import { update as updateJournalStorage } from 'idb-keyval'
 import * as decoding from 'lib0/decoding'
 import * as encoding from 'lib0/encoding'
@@ -19,24 +20,14 @@ import * as Y from 'yjs'
 import { FileDocProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-provider'
 import { PendingFileDocUpdateJournal } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/pending-update-journal'
 
-const journalStorage = vi.hoisted(() => new Map<string, unknown>())
-
-vi.mock('idb-keyval', () => ({
-  get: vi.fn((key: string) => journalStorage.get(key)),
-  update: vi.fn((key: string, updater: (value: unknown) => unknown) => {
-    journalStorage.set(key, updater(journalStorage.get(key)))
-  }),
-  del: vi.fn((key: string) => {
-    journalStorage.delete(key)
-  }),
-}))
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 const workspaceScope = {
   owner: { entityType: 'workspace', entityId: 'workspace-1' },
   userId: 'provider-user',
 } as const
 
-beforeEach(() => journalStorage.clear())
+beforeEach(() => idbKeyvalMockFns.store.clear())
 
 const UPDATE_BATCH_TEST_WINDOW_MS = 100
 
@@ -469,7 +460,7 @@ describe('FileDocProvider', () => {
   it.each(['acknowledged', 'legacy-offline', 'legacy-rejoining'] as const)(
     'recovers an unacknowledged %s edit after restart and clears it only after acceptance',
     async (mode) => {
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const scope = {
         owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
         userId: 'user-1',
@@ -732,7 +723,7 @@ describe('FileDocProvider', () => {
 
   it('preserves pending acknowledged edits across a downgrade without calling legacy sync an acceptance', async () => {
     vi.useFakeTimers()
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const browserWindow = new EventTarget()
     vi.stubGlobal('window', browserWindow)
     const scope = {
@@ -811,7 +802,7 @@ describe('FileDocProvider', () => {
   })
 
   it('protects a recovered pending journal even when the new relay has no acknowledged channel', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const browserWindow = new EventTarget()
     vi.stubGlobal('window', browserWindow)
     const scope = {
@@ -847,7 +838,7 @@ describe('FileDocProvider', () => {
   })
 
   it('journals an edit made while disconnected before page teardown', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -877,7 +868,7 @@ describe('FileDocProvider', () => {
   })
 
   it('preserves pending recovery through page teardown and destroy', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -915,7 +906,7 @@ describe('FileDocProvider', () => {
     'preserves new edits over malformed recovery on %s before joining',
     async (lifecycle) => {
       vi.useFakeTimers()
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const browserWindow = new EventTarget()
       vi.stubGlobal('window', browserWindow)
       const scope = {
@@ -945,7 +936,7 @@ describe('FileDocProvider', () => {
         Y.applyUpdate(restored, recovered!.pendingUpdate)
         expect(restored.getText('default').toString()).toBe('edits before reconnecting')
         expect(emit.mock.calls.some(([event]) => event === FILE_DOC_EVENTS.UPDATE)).toBe(false)
-        expect([...journalStorage.values()]).toEqual([
+        expect([...idbKeyvalMockFns.store.values()]).toEqual([
           expect.objectContaining({
             documents: expect.arrayContaining([
               expect.objectContaining({
@@ -969,7 +960,7 @@ describe('FileDocProvider', () => {
   )
 
   it('reopens the current generation without installing an incompatible recovery draft', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -1012,7 +1003,7 @@ describe('FileDocProvider', () => {
   it.each([false, true])(
     'does not install disk recovery without a negotiated identity (local identity: %s)',
     async (hasLocalIdentity) => {
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const scope = {
         owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
         userId: 'user-1',
@@ -1080,11 +1071,11 @@ describe('FileDocProvider', () => {
     'drains an edit being journaled and later edits before %s',
     async (navigation) => {
       vi.useFakeTimers()
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const storageGate = Promise.withResolvers<void>()
       vi.mocked(updateJournalStorage).mockImplementationOnce(async (key, updater) => {
         await storageGate.promise
-        journalStorage.set(String(key), updater(journalStorage.get(String(key))))
+        idbKeyvalMockFns.store.set(String(key), updater(idbKeyvalMockFns.store.get(String(key))))
       })
       const clear = vi.spyOn(PendingFileDocUpdateJournal.prototype, 'clear')
       const scope = {
@@ -1154,7 +1145,7 @@ describe('FileDocProvider', () => {
     'retains the final combined draft until its own %s acknowledgment',
     async (outcome) => {
       vi.useFakeTimers()
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const scope = {
         owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
         userId: 'user-1',
@@ -1216,7 +1207,7 @@ describe('FileDocProvider', () => {
     'keeps the final draft local when %s',
     async (state) => {
       vi.useFakeTimers()
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const scope = {
         owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
         userId: 'user-1',
@@ -1255,7 +1246,7 @@ describe('FileDocProvider', () => {
 
   it('delivers a rejoined legacy batch before leaving without treating it as acknowledged', async () => {
     vi.useFakeTimers()
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -1300,7 +1291,7 @@ describe('FileDocProvider', () => {
   })
 
   it('never falls back to a different document identity when loading local recovery', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -1340,7 +1331,7 @@ describe('FileDocProvider', () => {
 
   it('recovers the negotiated generation even when an incompatible draft is newer', async () => {
     vi.useFakeTimers()
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -1383,7 +1374,7 @@ describe('FileDocProvider', () => {
   })
 
   it('rejects an in-memory generation mismatch before applying a matching server draft', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -1411,7 +1402,7 @@ describe('FileDocProvider', () => {
   })
 
   it('syncs after malformed recovery without replaying it on subsequent mounts', async () => {
-    journalStorage.clear()
+    idbKeyvalMockFns.store.clear()
     const scope = {
       owner: { entityType: 'workspace' as const, entityId: 'workspace-1' },
       userId: 'user-1',
@@ -1636,7 +1627,7 @@ describe('FileDocProvider', () => {
     'warns before unloading pending edits and continues acknowledged saves when storage is %s',
     async (status) => {
       vi.useFakeTimers()
-      journalStorage.clear()
+      idbKeyvalMockFns.store.clear()
       const browserWindow = new EventTarget()
       vi.stubGlobal('window', browserWindow)
       const save = vi
