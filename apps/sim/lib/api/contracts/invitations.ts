@@ -173,6 +173,20 @@ const invitationJoinOutcomeSchema = z.enum(['will-join', 'already-member', 'exte
 
 export type InvitationJoinOutcome = z.output<typeof invitationJoinOutcomeSchema>
 
+/**
+ * Why a `blocked` preview will fail, named with the accept failure code it
+ * predicts so the screen can show that failure's own copy before accepting.
+ */
+const invitationBlockedReasonSchema = z.enum([
+  'already-in-organization',
+  'search-only-member',
+  'upgrade-required',
+  'external-requires-paid-plan',
+  'workspace-not-found',
+])
+
+export type InvitationBlockedReason = z.output<typeof invitationBlockedReasonSchema>
+
 const invitationActionBodySchema = z.object({
   token: z.string().min(1).optional(),
   /**
@@ -218,6 +232,8 @@ const invitationDetailsSchema = z.object({
 
 const invitationJoinPreviewSchema = z.object({
   outcome: invitationJoinOutcomeSchema,
+  /** Set only with a `blocked` outcome; absent from servers that predate it. */
+  blockedReason: invitationBlockedReasonSchema.optional(),
   /** Name of the organization acceptance will actually join. */
   organizationName: z.string().nullable(),
   workspacesToMove: z.array(z.string()).max(DISCLOSED_WORKSPACE_ID_LIMIT),
