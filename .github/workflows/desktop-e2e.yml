@@ -22,6 +22,8 @@ on:
       - 'apps/sim/scripts/fixtures/chat-panel.tsx'
       - 'apps/sim/scripts/fixtures/browser-visual.tsx'
       - 'apps/sim/app/workspace/**/resource-registry/browser-tab-icon.tsx'
+      - 'apps/sim/app/o/**/home/components/most-visited/**'
+      - 'apps/sim/hooks/queries/desktop-recent-sites.ts'
       - 'apps/sim/app/workspace/**/agent-group/wait-for-user-card.tsx'
       - 'apps/sim/app/workspace/**/user-input/components/prompt-editor/**'
       - 'apps/sim/app/workspace/**/user-input/mothership-context-event.ts'

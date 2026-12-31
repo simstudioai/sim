@@ -86,7 +86,7 @@ function shouldShowStreamingFilePanel(
 interface MothershipViewProps {
   workspaceId?: string
   organizationId?: string
-  allowBuildControls?: boolean
+  allowBuildControls: boolean
   chatId?: string
   desktopScopeId: string
   onTableViewContextChange?: (tableId: string, context: MothershipTableViewContext) => void
@@ -130,8 +130,6 @@ export const MothershipView = memo(function MothershipView({
   const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
   const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
   const { removeResource, selectResource } = useMothershipResources()
-  // A blank browser tab offers a terminal only where the strip's + does.
-  const canOpenTabs = allowBuildControls ?? !organizationId
   const openTerminal = useCallback(() => {
     void openTerminalTab(desktopScopeId, selectResource).catch(() =>
       toast.error("Couldn't open terminal")
@@ -252,7 +250,8 @@ export const MothershipView = memo(function MothershipView({
                   onSummarize={onSummarize}
                   visible={panelVisible}
                   onBrowserOverlayControllerChange={registerBrowserOverlayController}
-                  onOpenTerminal={canOpenTabs ? openTerminal : undefined}
+                  // A blank browser tab offers a terminal only where the strip's + does.
+                  onOpenTerminal={allowBuildControls ? openTerminal : undefined}
                 />
               </div>
             )
