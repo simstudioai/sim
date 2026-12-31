@@ -253,7 +253,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
 
   /**
    * Handles cross-surface send requests (terminal/console "Fix in Chat", the
-   * log "Troubleshoot in Chat" action). `preventDefault` claims the event so a
+   * log "Fix in chat" action). `preventDefault` claims the event so a
    * producer that dispatched it while this chat is mounted knows a live chat
    * consumed the message and skips its navigate-and-persist fallback.
    */
