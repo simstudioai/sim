@@ -20,9 +20,10 @@ const DEFAULT_READ_AHEAD_BYTES = 8 * 1024 * 1024
 /**
  * Reads `body` inside the attempt that requested it, so a connection dropped partway through throws
  * where it can still be retried instead of in the caller. A body past `maxBytes` is returned with
- * the rest still unread, and a drop in that rest is the caller's to handle. So is an error no retry
- * fixes, such as a body over the caller's size cap: it is raised where the caller reads, which is
- * where a connector turns it into a skipped file.
+ * the rest still unread, or wholly unread when its declared length already says so, and a drop in
+ * what is unread is the caller's to handle. So is an error no retry fixes, such as a body over the
+ * caller's size cap: it is raised where the caller reads, which is where a connector turns it into
+ * a skipped file.
  */
 async function readAhead(
   body: ReadableStream<Uint8Array>,
@@ -92,11 +93,12 @@ export async function secureFetchWithRetry(
 ): Promise<SecureFetchResponse> {
   const { timeout, maxResponseBytes, readAheadBytes, ...backoff } = retryOptions
   const retry = { ...backoff, signal: eitherSignal(options.signal, backoff.signal) }
-  return retryWithExponentialBackoff(async () => {
+  return retryWithExponentialBackoff(async (signal) => {
     const response = await secureFetchWithValidation(
       url,
       {
         ...options,
+        signal,
         ...(timeout !== undefined ? { timeout } : {}),
         ...(maxResponseBytes !== undefined ? { maxResponseBytes } : {}),
       },

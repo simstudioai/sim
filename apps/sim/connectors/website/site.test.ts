@@ -2,7 +2,7 @@ import {
   inputValidationMock,
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -70,6 +70,10 @@ describe('website scope', () => {
 })
 
 describe('website robots.txt', () => {
+  beforeEach(() => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockReset()
+  })
+
   it('parses a file that stalls at the size limit without waiting for the rest', async () => {
     const rules = `User-agent: *\n${'Disallow: /a\n'.repeat(50_000)}`.slice(0, 500 * 1024)
     const endless = new Response(

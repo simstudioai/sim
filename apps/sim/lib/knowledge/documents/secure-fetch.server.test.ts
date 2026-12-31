@@ -31,6 +31,7 @@ const noRetries = { maxRetries: 0, retryBudgetMs: 1_000 }
 
 beforeEach(() => {
   vi.stubGlobal('fetch', mocks.directFetch)
+  inputValidationMockFns.mockSecureFetchWithValidation.mockReset()
   mocks.route.mockResolvedValue({ kind: 'direct' })
   mocks.directFetch.mockImplementation(async () => new Response('direct'))
   mocks.gatewayFetch.mockImplementation(async () => new Response('gateway'))
@@ -186,6 +187,25 @@ describe('a connection dropped while the body is read', () => {
 
     expect(await response.json()).toEqual({ projects: [7] })
     expect(await response.text()).toBe('{"projects":[7]}')
+  })
+
+  it('closes a request whose body stalls until the retry budget runs out', async () => {
+    let requestSignal: AbortSignal | undefined
+    inputValidationMockFns.mockSecureFetchWithValidation.mockImplementation(
+      async (_url: string, options: { signal?: AbortSignal }) => {
+        requestSignal = options.signal
+        return secureResponse(new ReadableStream())
+      }
+    )
+
+    await expect(
+      secureFetchWithRetry(
+        url,
+        { profile: 'configuredEndpoint' },
+        { ...retries, retryBudgetMs: 50 }
+      )
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+    expect(requestSignal?.aborted).toBe(true)
   })
 
   it('follows the caller’s own rule for what to retry', async () => {
