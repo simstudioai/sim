@@ -205,6 +205,8 @@ export interface CopyResourcesParams {
   tx: DbOrTx
   sourceWorkspaceId: string
   childWorkspaceId: string
+  /** The organization (null for none) of a child that `tx` is creating; omitted when it exists. */
+  newWorkspaceOrganizationId?: string | null
   userId: string
   /** Whether `userId` is the person acting, so their access grants count. */
   userHoldsGrants: boolean
@@ -398,6 +400,7 @@ export async function copyForkResourceContainers(
   params: CopyResourcesParams
 ): Promise<CopyResourcesResult> {
   const { tx, sourceWorkspaceId, childWorkspaceId, userId, now, selection, workflowIdMap } = params
+  const { newWorkspaceOrganizationId } = params
   const referencedDocumentIds = params.referencedDocumentIds ?? []
   const resolveEnvName = params.resolveEnvName
   const idMap = new Map<ForkResourceType, Map<string, string>>()
@@ -442,7 +445,10 @@ export async function copyForkResourceContainers(
       executor: tx,
       toolIds: selection.customTools,
       sourceWorkspaceId,
-      target: { workspaceId: childWorkspaceId },
+      target:
+        newWorkspaceOrganizationId === undefined
+          ? { workspaceId: childWorkspaceId }
+          : { newWorkspaceOrganizationId },
       userId,
       userHoldsGrants: params.userHoldsGrants,
     })

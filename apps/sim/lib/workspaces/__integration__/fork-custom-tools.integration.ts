@@ -1,9 +1,10 @@
-import type { Principal } from '@sim/auth/principal'
+import type { Principal, SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
   accessGrantItem,
   accessGrantMember,
+  auditLog,
   customTools,
   member,
   organization,
@@ -16,10 +17,12 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { toRecord } from '@sim/utils/object'
+import { and, eq, inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import {
   createChild,
   createdWorkspaceIds,
@@ -98,9 +101,9 @@ async function fork(ids: string[], actor: Principal = principal) {
   return result.workspace.id
 }
 
-async function push(childId: string, ids: string[]) {
+async function push(childId: string, ids: string[], actor: Principal = principal) {
   return syncWorkspace.execute({
-    principal,
+    principal: actor,
     input: {
       workspaceId: sourceWorkspaceId,
       otherWorkspaceId: childId,
@@ -156,13 +159,15 @@ describe('fork and sync honor the custom tools capability', () => {
       allowPersonalApiKeys: true,
     })
     createdWorkspaceIds.push(sourceWorkspaceId)
-    await db.insert(permissions).values({
-      id: generateId(),
-      userId,
-      entityType: 'workspace',
-      entityId: sourceWorkspaceId,
-      permissionType: 'admin',
-    })
+    await db.insert(permissions).values(
+      [userId, ownerId].map((adminId) => ({
+        id: generateId(),
+        userId: adminId,
+        entityType: 'workspace',
+        entityId: sourceWorkspaceId,
+        permissionType: 'admin' as const,
+      }))
+    )
     await db.insert(customTools).values({
       id: toolId,
       workspaceId: sourceWorkspaceId,
@@ -179,6 +184,7 @@ describe('fork and sync honor the custom tools capability', () => {
   })
 
   afterAll(async () => {
+    await db.delete(auditLog).where(eq(auditLog.actorId, ownerId))
     await deleteWorkspaceFixture(db, inArray(workspace.id, createdWorkspaceIds))
     await db.delete(organization).where(eq(organization.id, organizationId))
     await db.delete(user).where(eq(user.id, ownerId))
@@ -267,5 +273,57 @@ describe('fork and sync honor the custom tools capability', () => {
 
     await expect(fork([toolId], turn(false))).rejects.toMatchObject(refused)
     expect(await toolTitles(await fork([toolId], turn(true)))).toEqual([TOOL_TITLE])
+  })
+
+  it("records the owner's exemption for a copy, and nothing for its preview", async () => {
+    await addGroup(true)
+    const owner: SessionPrincipal = {
+      kind: 'session',
+      userId: ownerId,
+      sessionId: generateId(),
+    }
+    const recorded = async () => {
+      const rows = await db
+        .select({ workspaceId: auditLog.workspaceId, metadata: auditLog.metadata })
+        .from(auditLog)
+        .where(and(eq(auditLog.actorId, ownerId), eq(auditLog.action, 'access.exemption_used')))
+      return rows
+        .map(({ workspaceId, metadata }) => ({ workspaceId, ...toRecord(metadata) }))
+        .filter((row) => 'restriction' in row && row.restriction === 'custom_tools.use')
+    }
+    const sides = (operation: string, workspaceIds: (string | null)[]) =>
+      workspaceIds.map((workspaceId) => expect.objectContaining({ workspaceId, operation }))
+    const expectRecorded = (expected: unknown[]) =>
+      vi.waitFor(async () => {
+        const rows = await recorded()
+        expect(rows).toHaveLength(expected.length)
+        expect(rows).toEqual(expect.arrayContaining(expected))
+      })
+    // A fork's new workspace is not committed yet, so its side is recorded for the organization.
+    const forked = sides(forkOperations.create.id, [sourceWorkspaceId, null])
+
+    await previewWorkspaceFork.execute({
+      principal: owner,
+      input: { workspaceId: sourceWorkspaceId, copy: { customTools: [toolId] } },
+    })
+    const childId = await fork([toolId], owner)
+    expect(await toolTitles(childId)).toEqual([TOOL_TITLE])
+    await expectRecorded(forked)
+
+    const emptyChildId = await fork([], owner)
+    await previewWorkspaceSync.execute({
+      principal: owner,
+      input: {
+        workspaceId: sourceWorkspaceId,
+        otherWorkspaceId: emptyChildId,
+        direction: 'push',
+        copyResources: { customTools: [toolId] },
+      },
+    })
+    await push(emptyChildId, [toolId], owner)
+    await expectRecorded([
+      ...forked,
+      ...sides(forkOperations.sync.id, [sourceWorkspaceId, emptyChildId]),
+    ])
   })
 })
