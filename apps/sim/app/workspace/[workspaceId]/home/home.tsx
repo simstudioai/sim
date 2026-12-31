@@ -5,7 +5,7 @@ import { cn, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
 import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
@@ -132,7 +132,6 @@ export function Home(props: HomeProps) {
 function HomeContent({ chatId, userName, userId, organizationContext }: HomeProps) {
   useOAuthReturnRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
-  const router = useRouter()
   const queryClient = useQueryClient()
   const controller = useResourcePanelController()
   const firstName = userName?.split(' ')[0] ?? ''
@@ -436,14 +435,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
       chat={chat}
       panel={panel}
       header={
-        showEmptyState ? undefined : (
-          <ChatHeader
-            owner={workspaceId}
-            chatId={resolvedChatId}
-            // Back on `/home`, useChat clears a chat started here, so New works from either route.
-            onNew={() => router.push(`/workspace/${workspaceId}/home`)}
-          />
-        )
+        showEmptyState ? undefined : <ChatHeader owner={workspaceId} chatId={resolvedChatId} />
       }
     >
       <div className='relative flex min-h-0 min-w-0 flex-1 flex-col md:min-w-[min(480px,50%)]'>
