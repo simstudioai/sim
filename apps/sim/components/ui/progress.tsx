@@ -19,7 +19,6 @@ interface ProgressProps extends Omit<
   size?: keyof typeof SIZE_CLASSES
   /** `error` fills with the error ink, for a meter past its limit. */
   tone?: keyof typeof TONE_CLASSES
-  indicatorClassName?: string
 }
 
 /**
@@ -27,10 +26,7 @@ interface ProgressProps extends Omit<
  * spans, so it can sit inside a row or a button as well as in a block.
  */
 const Progress = React.forwardRef<React.ElementRef<typeof ProgressPrimitive.Root>, ProgressProps>(
-  (
-    { className, value, max = 100, size = 'md', tone = 'default', indicatorClassName, ...props },
-    ref
-  ) => {
+  ({ className, value, max = 100, size = 'md', tone = 'default', ...props }, ref) => {
     /** Radix rejects a non-positive max or a value past it, so both are settled here. */
     const validMax = max > 0 ? max : 100
     const clamped = value == null ? value : Math.min(Math.max(value, 0), validMax)
@@ -48,8 +44,7 @@ const Progress = React.forwardRef<React.ElementRef<typeof ProgressPrimitive.Root
             <span
               className={cn(
                 'block size-full rounded-full transition-transform duration-500 ease-out',
-                TONE_CLASSES[tone],
-                indicatorClassName
+                TONE_CLASSES[tone]
               )}
               style={{ transform: `translateX(-${100 - percent}%)` }}
             />
