@@ -7,11 +7,11 @@ import { Callout } from '@/components/ui/callout'
 
 Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people or workspaces. Organization owners and **Admins** are exempt; see [Owners and Admins](#owners-and-admins).
 
-Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** manage groups under **Settings → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
 ## Create and configure a group
 
-1. Open **Settings → Organization → Permission groups** and click **New group**.
+1. Open **Settings → Permission groups** and click **New group**.
 2. Enter a name, then select its workspaces or make it the organization's **Default group**.
 3. Open the group and configure its **General**, **Model providers**, **Blocks**, and **Platform** tabs.
 4. Click **Save**.
@@ -171,7 +171,7 @@ Members can request items marked **Can request** from a locked feature or from *
 
 Items only people use, such as **Tables**, are requested for the person asking.
 
-When someone has already asked for the same item for the workspace, others join with **Request too**. An administrator reviews them together, and one decision settles it for everyone who asked.
+When someone has already asked for the same item for the workspace, others join with **Add my request**. An administrator reviews them together, and one decision settles it for everyone who asked.
 
 When approving, choose **Approve as**. It starts on what was asked for:
 
@@ -187,7 +187,7 @@ An organization **Admin** can pause requests in **Settings → Requests → Revi
 
 ## Upgrading from member-based groups
 
-Groups used to apply to the people listed on them. They now govern workspaces only. On upgrade, people whose group let them create personal API keys or use Search API keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other per-person exceptions are not carried over: a group that named people now governs everyone in its workspaces, or releases them. The audit log records which under **Permission group migration**; review those workspaces and add grants where needed.
+Groups govern workspaces only. On upgrade, people whose member-based group let them create personal API keys or use Search API keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other per-person exceptions are not carried over: review the group's workspaces and add grants where needed.
 
 <Callout type="warn">
 Self-hosted: if you are on a release earlier than v0.9.87, upgrade to v0.9.87 first and run the migration below. Later releases delete the old member lists for good and no longer include the migration.
