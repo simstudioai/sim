@@ -53,6 +53,7 @@ const listColumns = {
   startedAtCursor: preciseTimestampText(meeting.startedAt),
   endedAt: meeting.endedAt,
   deletedAt: meeting.deletedAt,
+  deletedAtCursor: preciseTimestampText(meeting.deletedAt),
   gist: meetingSummary.gist,
   ownerId: user.id,
   ownerName: user.name,
@@ -61,10 +62,17 @@ const listColumns = {
 interface MeetingListRow {
   id: string
   startedAtCursor: string
+  deletedAtCursor: string | null
 }
 
 const listKeys = [
   preciseTimestampKey(meeting.startedAt, (row) => row.startedAtCursor),
+  textKey(meeting.id, (row) => row.id),
+] as const satisfies readonly KeysetKey<MeetingListRow>[]
+
+/** Recently deleted reads newest deletion first, so its default sort holds across pages. */
+const deletedKeys = [
+  preciseTimestampKey(meeting.deletedAt, (row) => row.deletedAtCursor ?? ''),
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
@@ -101,7 +109,8 @@ async function viewCondition(actor: MeetingActor, view: MeetingView) {
 }
 
 /**
- * One page of a person's meetings, newest first unless asked otherwise; with a `search`, only those
+ * One page of a person's meetings, newest first unless asked otherwise (Recently deleted by when each
+ * was deleted); with a `search`, only those
  * whose title or summary holds it.
  */
 export async function listMeetings(
@@ -123,17 +132,18 @@ export async function listMeetings(
   const matches = search
     ? or(searchFilter(meeting.title, search), searchFilter(meetingSummary.gist, search))
     : undefined
+  const keys = view === 'deleted' ? deletedKeys : listKeys
   const rows = await db
     .select(listColumns)
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
     .where(
-      and(await viewCondition(actor, view), matches, resumeKeyset(listKeys, cursorKeys, sortOrder))
+      and(await viewCondition(actor, view), matches, resumeKeyset(keys, cursorKeys, sortOrder))
     )
-    .orderBy(...keysetOrderBy(listKeys, sortOrder))
+    .orderBy(...keysetOrderBy(keys, sortOrder))
     .limit(limit + 1)
-  return keysetPage(listKeys, rows, limit)
+  return keysetPage(keys, rows, limit)
 }
 
 /**
