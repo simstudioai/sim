@@ -1,6 +1,7 @@
+import { readErrorBodyMessage } from '@sim/utils/errors'
 import { CLIENT_ID_HEADER, getClientId } from '@/lib/api/client-id'
 import { CLIENT_INFO_HEADER, getClientInfoHeader } from '@/lib/api/client-info'
-import { ApiClientError, readErrorBodyMessage } from '@/lib/api/client/errors'
+import { ApiClientError } from '@/lib/api/client/errors'
 import type {
   AnyApiRouteContract,
   ApiSchema,
