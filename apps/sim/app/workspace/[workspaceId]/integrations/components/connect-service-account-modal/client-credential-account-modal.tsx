@@ -11,6 +11,7 @@ import {
   ChipTextarea,
   CopyButton,
   SecretInput,
+  textLinkClass,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
@@ -434,7 +435,7 @@ function ClientCredentialAccountModalForm({
                     href={error.link.href}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-[var(--brand-blue)] underline underline-offset-2'
+                    className={textLinkClass}
                   >
                     {error.link.label}
                   </a>

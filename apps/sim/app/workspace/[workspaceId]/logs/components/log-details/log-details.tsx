@@ -349,7 +349,7 @@ export function LogDetailsContent({
               </div>
 
               {/* Details Section */}
-              <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
+              <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
                 {log.executionId && (
                   <div className='flex h-10 min-w-0 items-center justify-between gap-4 px-3'>
                     <span className='shrink-0 text-caption text-[var(--text-muted)]'>Run ID</span>
@@ -400,7 +400,7 @@ export function LogDetailsContent({
 
               {/* Workflow input */}
               {isWorkflowExecutionLog && workflowInput && canViewTrace && (
-                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
+                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
                   <span className='text-caption text-[var(--text-muted)]'>Workflow input</span>
                   <WorkflowOutputSection output={workflowInput} />
                 </div>
@@ -408,7 +408,7 @@ export function LogDetailsContent({
 
               {/* Workflow output */}
               {isWorkflowExecutionLog && workflowOutput && canViewTrace && (
-                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
+                <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
                   <span
                     className={cn(
                       'text-caption',
@@ -428,7 +428,7 @@ export function LogDetailsContent({
 
               {/* Cost Breakdown */}
               {hasCostInfo && costBreakdown && (
-                <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
+                <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
                   {costBreakdown.rows.map((row) => (
                     <div key={row.key} className='flex h-10 items-center justify-between px-3'>
                       <span className='min-w-0 truncate text-caption text-[var(--text-muted)]'>

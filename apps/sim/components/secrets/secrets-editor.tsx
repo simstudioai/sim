@@ -65,7 +65,7 @@ const logger = createLogger('SecretsManager')
 const GRID_COLS =
   'grid grid-cols-[15rem_minmax(0,1fr)_2rem] items-center gap-x-3 gap-y-2 @max-[32.5rem]/section:-mt-3 @max-[32.5rem]/section:grid-cols-[minmax(0,1fr)_2rem] @max-[32.5rem]/section:gap-y-1'
 const NAME_CELL = 'font-mono @max-[32.5rem]/section:col-span-2 @max-[32.5rem]/section:mt-3'
-const ROW_MESSAGE = 'col-span-full -mt-1 text-caption leading-tight text-[var(--text-error)]'
+const ROW_MESSAGE = 'col-span-full -mt-1 text-caption leading-4.5 text-[var(--text-error)]'
 const MAX_ENV_PASTE_ROWS = 10_000
 
 /** Copies a secret's name and toasts the outcome. */

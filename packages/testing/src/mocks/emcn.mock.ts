@@ -79,5 +79,8 @@ export const emcnMock = {
   focusRingClass: '',
   focusRingOutsetClass: '',
   pageHeadingClassName: '',
+  sectionTitleClassName: '',
+  textLinkClass: '',
+  titleLinkClass: '',
   Spinner: (): null => null,
 }

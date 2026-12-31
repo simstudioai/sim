@@ -570,7 +570,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
       </div>
 
       {metaEntries.length > 0 && (
-        <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
+        <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
           {metaEntries.map((m) => (
             <MetaRow key={m.label} label={m.label} value={m.value} />
           ))}

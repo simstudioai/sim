@@ -117,8 +117,113 @@ describe('raw-colour', () => {
     ].join('\n')
     expect(hits(COMPONENT, source, 'raw-colour')).toEqual([])
     expect(hits('apps/sim/lib/x/colours.ts', "const a = 'bg-[#fff]'", 'raw-colour')).toEqual([])
+  })
+
+  it("reads emcn's own source, where a component's colour reaches every surface", () => {
     expect(
       hits('packages/emcn/src/components/badge/badge.tsx', "const a = 'bg-[#fff]'", 'raw-colour')
+    ).toEqual(['bg-[#fff]'])
+  })
+})
+
+describe('inline-link', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/logs/logs.tsx'
+
+  it('flags a hand-written underline at rest or on hover', () => {
+    const source = [
+      "const a = <a className='text-[var(--brand-blue)] underline underline-offset-2' />",
+      "const b = cn('text-sm', 'hover-hover:underline')",
+      "const c = 'hover:underline group-hover/row:underline'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'inline-link')).toEqual([
+      'underline',
+      'hover-hover:underline',
+      'hover:underline',
+      'group-hover/row:underline',
+    ])
+  })
+
+  it('leaves descendant marks, focus marks, values and emcn alone', () => {
+    const source = [
+      "const a = '[&_a]:hover-hover:underline [&::highlight(find)]:underline focus-visible:underline'",
+      "const b = 'no-underline underline-offset-2 decoration-2'",
+      "const c = <TabStrip variant='underline' />",
+      "const d = { textDecoration: 'underline' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'inline-link')).toEqual([])
+    expect(
+      hits(
+        'packages/emcn/src/components/chip/chrome.ts',
+        "const a = 'hover-hover:underline'",
+        'inline-link'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('stock-leading', () => {
+  const COMPONENT = 'apps/sim/components/secrets/secrets-editor.tsx'
+
+  it("flags Tailwind's stock leadings and a unitless arbitrary one, in the app and emcn", () => {
+    const source =
+      "const a = 'leading-tight md:leading-snug leading-relaxed leading-[1.5] leading-[.6]'"
+    expect(hits(COMPONENT, source, 'stock-leading')).toEqual([
+      'leading-tight',
+      'md:leading-snug',
+      'leading-relaxed',
+      'leading-[1.5]',
+      'leading-[.6]',
+    ])
+    expect(
+      hits(
+        'packages/emcn/src/components/chip/chip.tsx',
+        "const a = 'leading-normal'",
+        'stock-leading'
+      )
+    ).toEqual(['leading-normal'])
+  })
+
+  it('leaves the scale, a glyph box, a token and the mention chip alone', () => {
+    const source =
+      "const a = 'leading-4.5 leading-5.25 leading-body leading-none leading-[var(--x)]'"
+    expect(hits(COMPONENT, source, 'stock-leading')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/mention-chip.tsx',
+        "const a = 'leading-[1.5]'",
+        'stock-leading'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('scrim-colour', () => {
+  it('flags a raw black backdrop in the app and emcn', () => {
+    expect(
+      hits(
+        'packages/emcn/src/components/lightbox/lightbox.tsx',
+        "const a = 'bg-black/80'",
+        'scrim-colour'
+      )
+    ).toEqual(['bg-black/80'])
+    expect(
+      hits(
+        'apps/sim/components/ui/dialog.tsx',
+        "const a = 'data-[open]:bg-black bg-black/[.4]'",
+        'scrim-colour'
+      )
+    ).toEqual(['data-[open]:bg-black', 'bg-black/[.4]'])
+  })
+
+  it('leaves the scrim tokens, other blacks and the workflow canvas alone', () => {
+    const source = "const a = 'bg-[var(--scrim)] bg-[var(--scrim-media)] text-black bg-blacklist'"
+    expect(hits('apps/sim/components/ui/dialog.tsx', source, 'scrim-colour')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/note.tsx',
+        "const a = 'bg-black/10'",
+        'scrim-colour'
+      )
     ).toEqual([])
   })
 })

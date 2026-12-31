@@ -1,7 +1,15 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Badge, Chip, cn, EmptyLine, RowActionsMenu } from '@sim/emcn'
+import {
+  Badge,
+  Chip,
+  cn,
+  EmptyLine,
+  RowActionsMenu,
+  sectionTitleClassName,
+  textLinkClass,
+} from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { QueryLoadError } from '@/components/resource-states'
@@ -41,7 +49,9 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
       <div className='flex min-w-0 flex-col gap-6'>
         <div className='flex items-start gap-3'>
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-            <h2 className='text-lg leading-tight text-[var(--text-primary)]'>{release.title}</h2>
+            <h2 className={cn(sectionTitleClassName, 'text-[var(--text-primary)]')}>
+              {release.title}
+            </h2>
             <p className='text-sm text-[var(--text-muted)]'>{release.bumpReason}</p>
           </div>
           {canEdit &&
@@ -108,7 +118,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
                 {change.chatId ? (
                   <Link
                     href={`/workspace/${workspaceId}/chat/${change.chatId}`}
-                    className='min-w-0 flex-1 text-sm text-[var(--text-primary)] underline-offset-4 hover-hover:underline'
+                    className={cn('min-w-0 flex-1 text-sm', textLinkClass)}
                   >
                     {change.text}
                   </Link>

@@ -6,8 +6,9 @@ import {
   ChipModalBody,
   ChipModalHeader,
   cn,
-  focusRingOutsetClass,
   OverflowText,
+  textLinkClass,
+  titleLinkClass,
 } from '@sim/emcn'
 import Link from 'next/link'
 import type { ChangelogReleaseWorkflow } from '@/lib/api/contracts/changelog'
@@ -29,10 +30,7 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
       <button
         type='button'
         onClick={() => setOpen(true)}
-        className={cn(
-          'w-fit text-left text-sm text-[var(--text-muted)] underline-offset-4 transition-colors hover-hover:text-[var(--text-primary)] hover-hover:underline',
-          focusRingOutsetClass
-        )}
+        className={cn('w-fit text-left text-sm', textLinkClass)}
       >
         {label}
       </button>
@@ -47,7 +45,7 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
               >
                 <Link
                   href={`/workspace/${workspaceId}/w/${workflow.id}`}
-                  className='flex min-w-0 flex-1 underline-offset-4 hover-hover:underline'
+                  className={cn('flex min-w-0 flex-1', titleLinkClass)}
                 >
                   <OverflowText
                     label={workflow.name}

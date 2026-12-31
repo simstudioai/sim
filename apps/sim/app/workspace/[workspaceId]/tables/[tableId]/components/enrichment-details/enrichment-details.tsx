@@ -203,7 +203,7 @@ function EnrichmentDetailsContent({
               </div>
             </div>
 
-            <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
+            <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)]'>
               <DetailRow label='Status'>
                 <ResultStatusText detail={detail} />
               </DetailRow>
@@ -216,7 +216,7 @@ function EnrichmentDetailsContent({
             </div>
 
             {lastError && (
-              <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
+              <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
                 <span className='text-caption text-[var(--text-error)]'>Error</span>
                 <p className='text-caption break-words text-[var(--text-muted)]'>{lastError}</p>
               </div>

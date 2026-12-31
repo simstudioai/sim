@@ -1,10 +1,10 @@
 'use client'
 
 import { useConsentManager, useHeadlessConsentUI } from '@c15t/nextjs/headless'
-import { Chip } from '@sim/emcn'
+import { Chip, textLinkClass } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
+import { ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
 
 /** Shared expo-out easing and timings, matching the toast stack's motion. */
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -78,7 +78,7 @@ export function ConsentBanner() {
                 href={`${SIM_SITE_URL}/cookie-policy`}
                 target='_blank'
                 rel='noopener noreferrer'
-                className={CONSENT_LINK_CLASS}
+                className={textLinkClass}
               >
                 Cookie Policy
               </a>

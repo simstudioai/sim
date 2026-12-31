@@ -383,7 +383,7 @@ export function ConnectorSettingsFields({
                       {isSwitchingAccess ? 'Re-enabling…' : 'Re-enable per-member sync'}
                     </Chip>
                   </div>
-                  <p className='text-caption leading-snug text-[var(--text-muted)]'>
+                  <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
                     Members and their documents are kept. The next sync restores their access
                   </p>
                 </div>
@@ -410,7 +410,7 @@ export function ConnectorSettingsFields({
                       {accessSetupHint ? 'Edit settings' : 'Cancel'}
                     </Chip>
                   </div>
-                  <p className='text-caption leading-snug text-[var(--text-muted)]'>
+                  <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
                     {accessSetupHint ??
                       (isContentCredentialChange
                         ? 'The next sync uses this account. Members keep their connected accounts and source permissions'

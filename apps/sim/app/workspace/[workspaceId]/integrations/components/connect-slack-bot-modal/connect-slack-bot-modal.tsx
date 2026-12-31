@@ -9,6 +9,7 @@ import {
   ChipInput,
   ChipModalField,
   Spinner,
+  textLinkClass,
   Wizard,
 } from '@sim/emcn'
 import { Plus, RefreshCw, Trash } from '@sim/emcn/icons'
@@ -531,7 +532,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
             href='https://api.slack.com/apps'
             target='_blank'
             rel='noopener noreferrer'
-            className='text-[var(--brand-blue)] underline underline-offset-2'
+            className={textLinkClass}
           >
             Slack Apps page
           </a>

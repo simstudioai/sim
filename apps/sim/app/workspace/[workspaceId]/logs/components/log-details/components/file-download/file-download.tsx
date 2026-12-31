@@ -103,7 +103,7 @@ export function FileCards({ files, run }: FileCardsProps) {
   }
 
   return (
-    <div className='mt-1 flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
+    <div className='mt-1 flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-detail-card)] px-2.5 py-2'>
       <span className='text-caption text-[var(--text-muted)]'>Files ({files.length})</span>
       {files.map((file, index) => (
         <FileCard key={file.id || `file-${index}`} file={file} run={run} />

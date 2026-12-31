@@ -1,6 +1,6 @@
 'use client'
 
-import { cn, focusRingClass } from '@sim/emcn'
+import { textLinkClass } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { toggleEnabledAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -49,14 +49,7 @@ export function KnowledgeSelectionActions({
           {showSelectAllOption && (
             <>
               {' · '}
-              <button
-                type='button'
-                onClick={onSelectAll}
-                className={cn(
-                  'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
-                  focusRingClass
-                )}
-              >
+              <button type='button' onClick={onSelectAll} className={textLinkClass}>
                 Select all
               </button>
             </>
@@ -64,14 +57,7 @@ export function KnowledgeSelectionActions({
           {isAllSelected && onClearSelectAll && (
             <>
               {' · '}
-              <button
-                type='button'
-                onClick={onClearSelectAll}
-                className={cn(
-                  'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
-                  focusRingClass
-                )}
-              >
+              <button type='button' onClick={onClearSelectAll} className={textLinkClass}>
                 Clear
               </button>
             </>

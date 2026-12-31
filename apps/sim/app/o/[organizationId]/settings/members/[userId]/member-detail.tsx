@@ -1,7 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Badge, Chip, EmptyLine, OverflowText, toast } from '@sim/emcn'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  cn,
+  EmptyLine,
+  OverflowText,
+  titleLinkClass,
+  toast,
+} from '@sim/emcn'
 import { ArrowUpRight, Credit, Eye, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
@@ -226,7 +235,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                     <Link
                       href={routes.workspacePeople(access.workspaceId)}
                       prefetch={false}
-                      className='block min-w-0 focus-visible:underline hover-hover:underline'
+                      className={cn('block min-w-0', titleLinkClass)}
                     >
                       <OverflowText
                         label={access.workspaceName}

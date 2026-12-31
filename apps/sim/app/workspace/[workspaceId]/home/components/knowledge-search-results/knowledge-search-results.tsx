@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipLink, cn, EmptyLine, focusRingOutsetClass } from '@sim/emcn'
+import { ChipLink, EmptyLine, textLinkClass } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { ActivityStatus } from '@/components/ui/activity-status'
@@ -113,10 +113,7 @@ function LiveSearchResults({
       <button
         type='button'
         onClick={() => onAskAssistant(query, filters)}
-        className={cn(
-          'rounded-sm text-[var(--brand-blue)] transition-colors hover-hover:underline',
-          focusRingOutsetClass
-        )}
+        className={textLinkClass}
       >
         {label}
       </button>

@@ -557,6 +557,7 @@ html[data-sim-desktop-title-bar="inset"]
     ); /* the quiet resting tint of chips, notices, diff and block rows */
     --surface-field-tag: var(--surface-6); /* a field badge */
     --surface-tile: var(--surface-4); /* a resource tile */
+    --surface-detail-card: var(--surface-2); /* a bordered card on a details panel */
     --surface-code: var(--surface-4); /* a code block set on a details panel */
     --surface-raised: var(--surface-2); /* the selected segment, raised off its track */
     /* Hover and selected are the platform's translucent tints, not solid steps, so
@@ -586,6 +587,7 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
     --shadow-overlay: 0 20px 48px -12px #0000001f; /* modals */
     --scrim: #0000003b; /* behind a dialog or the ⌘K palette */
+    --scrim-media: #000000cc; /* behind a photo or video in the lightbox, in both themes */
     --shadow-tooltip: 0 2px 6px #00000026; /* tooltips */
     --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
     --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
@@ -723,6 +725,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-tint: var(--surface-4);
     --surface-field-tag: var(--surface-3);
     --surface-tile: var(--surface-5);
+    --surface-detail-card: transparent;
     --surface-code: var(--surface-3);
     --surface-raised: var(--surface-6);
     --surface-hover: #ffffff0f; /* hover state */
@@ -874,6 +877,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-tint: var(--surface-5);
     --surface-field-tag: var(--surface-6);
     --surface-tile: var(--surface-4);
+    --surface-detail-card: var(--surface-2);
     --surface-code: var(--surface-4);
     --surface-raised: var(--surface-2);
     --surface-hover: #f2f2f2;
@@ -954,6 +958,7 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-tint: var(--surface-4);
     --surface-field-tag: var(--surface-3);
     --surface-tile: var(--surface-5);
+    --surface-detail-card: transparent;
     --surface-code: var(--surface-3);
     --surface-raised: var(--surface-6);
     --surface-hover: #262626;

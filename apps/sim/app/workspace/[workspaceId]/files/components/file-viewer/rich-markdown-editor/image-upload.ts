@@ -1,4 +1,4 @@
-import { cn, focusRingOutsetClass } from '@sim/emcn'
+import { cn, textLinkClass } from '@sim/emcn'
 import { generateShortId } from '@sim/utils/id'
 import { type Editor, Extension, type Range } from '@tiptap/core'
 import type { Slice } from '@tiptap/pm/model'
@@ -40,7 +40,7 @@ function uploadDecoration({ id, from, label, side }: PendingImageUpload): Decora
         placeholder.textContent = `Uploading ${label}…`
         const cancel = document.createElement('button')
         cancel.type = 'button'
-        cancel.className = cn('ml-2 rounded-sm underline', focusRingOutsetClass)
+        cancel.className = cn('ml-2', textLinkClass)
         cancel.textContent = 'Cancel'
         cancel.setAttribute('aria-label', `Cancel inserting ${label}`)
         cancel.title = 'The upload may still finish in Files'

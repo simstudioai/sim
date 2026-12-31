@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ActivityRow, Avatar, cn, focusRingOutsetClass, OverflowText, Section } from '@sim/emcn'
+import { ActivityRow, Avatar, cn, OverflowText, Section, textLinkClass } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import type { Person, PersonSummary } from '@/lib/api/contracts/people'
@@ -32,10 +32,7 @@ function describeStartDate(startDate: string): string {
   return `${formatDate(new Date(`${startDate}T00:00:00`))} · ${tenure}`
 }
 
-const linkClass = cn(
-  'rounded-sm break-words text-[var(--text-primary)] hover-hover:underline',
-  focusRingOutsetClass
-)
+const linkClass = cn('break-words', textLinkClass)
 
 interface PersonDetailsProps {
   person: Person

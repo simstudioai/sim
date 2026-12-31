@@ -54,6 +54,7 @@ import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
 import { Modal, ModalContent, useModalDismissDisabled } from '../modal/modal'
 import { OverflowText } from '../overflow-text/overflow-text'
+import { sectionTitleClassName } from '../page-heading/page-heading'
 import { Spinner } from '../spinner/spinner'
 
 /**
@@ -64,9 +65,6 @@ import { Spinner } from '../spinner/spinner'
 export function ChipModalSeparator({ className }: { className?: string }) {
   return <div className={cn('h-px bg-[var(--border)]', className)} />
 }
-
-/** A dialog title: 18/28 at the medium weight, tracked -0.01em. */
-const CHIP_MODAL_TITLE_CLASS = 'text-lg leading-7 font-medium tracking-title'
 
 /** The footer's primary and confirm action: at least 96px wide, its label centred. */
 const MODAL_PRIMARY_CLASS = 'min-w-24 justify-center'
@@ -410,7 +408,7 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
               <span
                 className={cn(
                   'line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-[var(--text-body)]',
-                  CHIP_MODAL_TITLE_CLASS
+                  sectionTitleClassName
                 )}
               >
                 {children}
@@ -418,10 +416,10 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
             ) : typeof children === 'string' || typeof children === 'number' ? (
               <OverflowText
                 label={String(children)}
-                className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}
+                className={cn(chipContentLabelClass, sectionTitleClassName)}
               />
             ) : (
-              <span className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}>{children}</span>
+              <span className={cn(chipContentLabelClass, sectionTitleClassName)}>{children}</span>
             )}
           </div>
           <Button
