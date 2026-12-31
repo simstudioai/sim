@@ -34,7 +34,7 @@ export function BrowserStartPage({ onOpenSite, onOpenTerminal }: BrowserStartPag
   return (
     <section
       aria-label='New tab'
-      className='absolute inset-0 overflow-auto bg-[var(--bg)] [container-type:size]'
+      className='[container-type:size] absolute inset-0 overflow-auto bg-[var(--bg)]'
     >
       {empty ? (
         <EmptyState title='Browse the web' inset='page' />
