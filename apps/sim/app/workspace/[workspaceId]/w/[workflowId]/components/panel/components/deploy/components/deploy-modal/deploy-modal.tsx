@@ -287,7 +287,11 @@ export function DeployModal({
 
     const currentOutputs = selectedStreamingOutputsRef.current
     if (currentOutputs.length > 0) {
-      const blocks = Object.values(useWorkflowStore.getState().blocks)
+      const blocks = Object.values(
+        deploymentInfo?.isPublicApi && deployedState
+          ? deployedState.blocks
+          : useWorkflowStore.getState().blocks
+      )
       const validOutputs = currentOutputs.filter((outputId) => {
         if (startsWithUuid(outputId)) {
           const underscoreIndex = outputId.indexOf('_')

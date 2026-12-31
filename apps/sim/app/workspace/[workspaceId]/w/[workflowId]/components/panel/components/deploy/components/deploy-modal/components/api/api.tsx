@@ -16,13 +16,13 @@ import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
-import {
-  getReturnedBlockIds,
-  resolveOutputSelectorsLeniently,
-} from '@/lib/workflows/streaming/resolve-output-selectors'
+import type { OutputWorkflowState } from '@/lib/workflows/streaming/nested-output-options'
+import { resolveOutputSelectorsLeniently } from '@/lib/workflows/streaming/resolve-output-selectors'
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
+
+const NO_LIVE_STATE: OutputWorkflowState = { blocks: {}, edges: [] }
 
 interface WorkflowDeploymentInfo {
   isDeployed: boolean
@@ -88,6 +88,7 @@ export function ApiDeploy({
   })
 
   const info = deploymentInfo ? { ...deploymentInfo, needsRedeployment } : null
+  const publicState = info?.isPublicApi ? (deployedState ?? NO_LIVE_STATE) : undefined
 
   /**
    * Thinking and tool frames come off the block's stream sink, independent of
@@ -117,11 +118,11 @@ export function ApiDeploy({
   const getStreamPayloadObject = (): Record<string, unknown> => {
     const payload: Record<string, unknown> = { ...getPayloadObject(), stream: true }
     /** An output picked before access became public may be one the API refuses. */
-    const refused = info?.isPublicApi
+    const refused = publicState
       ? resolveOutputSelectorsLeniently({
           selectedOutputs: selectedStreamingOutputs,
-          currentBlocks: deployedState?.blocks ?? {},
-          publicAccess: { edges: deployedState?.edges ?? [] },
+          currentBlocks: publicState.blocks,
+          publicAccess: { edges: publicState.edges },
         }).rejected.map(({ selector }) => selector)
       : []
     const selectedOutputs = selectedStreamingOutputs.filter(
@@ -528,11 +529,7 @@ console.log(limits);`
               selectedOutputs={selectedStreamingOutputs}
               onOutputSelect={onSelectedStreamingOutputsChange}
               placeholder='Select outputs'
-              offeredBlockIds={
-                info.isPublicApi
-                  ? getReturnedBlockIds(deployedState?.blocks ?? {}, deployedState?.edges ?? [])
-                  : undefined
-              }
+              publicState={publicState}
               valueMode='label'
               align='end'
             />
