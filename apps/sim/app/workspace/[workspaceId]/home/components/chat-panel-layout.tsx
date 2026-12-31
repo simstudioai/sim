@@ -26,9 +26,8 @@ interface ChatPanelLayoutProps {
 
 /**
  * The chat beside its resource panel. The panel has two sizes, half the chat area or all of it,
- * so the conversation is either beside it or hidden behind it; below `md` an open panel always
- * covers the conversation. While the panel is closed its opener sits in the header's end corner,
- * marked when the agent has touched a resource since.
+ * so the conversation is either beside it or hidden behind it. While the panel is closed its opener
+ * sits in the header's end corner, marked when the agent has touched a resource since.
  */
 export function ChatPanelLayout({
   ref,
@@ -56,7 +55,7 @@ export function ChatPanelLayout({
       <div
         className={cn(
           header ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'contents',
-          !collapsed && (fullscreen ? 'hidden' : 'max-md:hidden')
+          !collapsed && fullscreen && 'hidden'
         )}
       >
         {header && <div className={RESOURCE_HEADER_CLASSES.content}>{header}</div>}
@@ -99,14 +98,14 @@ export function ChatPanelLayout({
 
 interface ChatPanelControlsProps {
   fullscreen: boolean
-  /** Absent where the chat area has no room for a split, so the panel stays whole. */
+  /** Absent on a phone or where the chat area has no room for a split, so the panel stays whole. */
   onToggleFullscreen?: () => void
   onClose: () => void
 }
 
 /**
  * The open panel's own commands at the end of its tab row: expand to the whole chat area (or
- * back to half) and close. Below `md` the panel already covers the chat, so expand hides.
+ * back to half) and close.
  */
 export function ChatPanelControls({
   fullscreen,
@@ -119,7 +118,6 @@ export function ChatPanelControls({
         <TabStripAction
           aria-label={fullscreen ? 'Restore split panel' : 'Expand panel'}
           onClick={onToggleFullscreen}
-          className='max-md:hidden'
         >
           {fullscreen ? (
             <Shrink className={RESOURCE_TAB_ICON_CLASS} />
@@ -165,9 +163,9 @@ export function ChatPanelContent({
       inert={collapsed}
       aria-hidden={collapsed || undefined}
       className={cn(
-        'relative z-10 flex h-full flex-none flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:absolute max-md:inset-0 max-md:w-full! max-md:border-l-0 max-md:transition-none',
+        'relative z-10 flex h-full flex-none flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:transition-none',
         collapsed
-          ? 'w-0 border-l-0 max-md:hidden'
+          ? 'w-0 border-l-0'
           : fullscreen
             ? 'w-full [--resource-panel-inline-start:var(--mobile-navigation-reserve,var(--resource-header-end-inset))]'
             : 'w-1/2 border-l',

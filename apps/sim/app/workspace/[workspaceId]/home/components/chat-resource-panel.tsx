@@ -1,7 +1,6 @@
 'use client'
 
 import { lazy, type ReactNode, Suspense, useCallback, useRef } from 'react'
-import { cn } from '@sim/emcn'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import { waitForUserReason } from '@/lib/mothership/tools/wait-for-user'
@@ -158,9 +157,9 @@ export function ChatResourcePanel({
               onUserInteraction={handleResourceInteraction}
               className={skipResourceTransition ? 'transition-none!' : undefined}
               notice={
-                pendingWait && (
-                  // Below md the open panel always covers the conversation; above it, only when whole.
-                  <div className={cn('px-4 pb-2', !isPanelFullscreen && 'md:hidden')}>
+                pendingWait &&
+                isPanelFullscreen && (
+                  <div className='px-4 pb-2'>
                     <WaitForUserCard
                       toolCallId={pendingWait.id}
                       reason={waitForUserReason(pendingWait.params)}
