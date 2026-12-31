@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipConfirmModal } from '@sim/emcn'
+import { Badge, ChipConfirmModal } from '@sim/emcn'
 import { UserPlus } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
@@ -66,15 +66,11 @@ interface Teammate {
   roleSource?: WorkspaceRoleSource
   isOrgAdmin?: boolean
   isBilledAccount?: boolean
-}
-
-/**
- * Marks collaborators who hold this workspace without belonging to its
- * organization. Shown on the status line rather than the role chip, which
- * carries the workspace permission — a separate axis from membership.
- */
-function withExternalLabel(status: string, isExternal: boolean | undefined): string {
-  return isExternal ? `${status} \u00b7 External` : status
+  /**
+   * Holds this workspace without belonging to its organization. A badge rather than the role
+   * chip, which carries the workspace permission — a separate axis from membership.
+   */
+  isExternal?: boolean
 }
 
 /** Display order: names compare as people read them, so `Teammate 9` precedes `Teammate 10`. */
@@ -153,15 +149,13 @@ export function Teammates() {
       name: member.name || member.email,
       image: member.image,
       role: member.permissionType,
-      status: withExternalLabel(
-        `Joined ${formatDate(new Date(member.joinedAt))}`,
-        member.isExternal
-      ),
+      status: `Joined ${formatDate(new Date(member.joinedAt))}`,
       isPending: false,
       userId: member.userId,
       roleSource: member.roleSource,
       isOrgAdmin: member.isOrgAdmin,
       isBilledAccount: member.isBilledAccount,
+      isExternal: member.isExternal,
     }))
 
     const pending: Teammate[] = (invitations ?? []).map((invitation) => ({
@@ -170,10 +164,11 @@ export function Teammates() {
       name: invitation.email,
       image: null,
       role: invitation.permissionType,
-      status: withExternalLabel('Invite pending', invitation.isExternal),
+      status: 'Invite pending',
       isPending: true,
       invitationId: invitation.invitationId,
       token: invitation.token,
+      isExternal: invitation.isExternal,
     }))
 
     const viewerId = permissions?.viewer?.userId
@@ -289,6 +284,7 @@ export function Teammates() {
                   email={teammate.email}
                   image={teammate.image}
                   status={teammate.status}
+                  badges={teammate.isExternal ? <Badge>External</Badge> : undefined}
                   role={
                     teammate.isPending && inviteId ? (
                       <InvitationGrantControl

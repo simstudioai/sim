@@ -1983,7 +1983,6 @@ export const ToolInput = memo(function ToolInput({
       <McpServerFormModal
         open={mcpModalOpen}
         onOpenChange={setMcpModalOpen}
-        mode='add'
         onSubmit={async (config) => {
           const result = await createMcpServer.mutateAsync({
             workspaceId,

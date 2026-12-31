@@ -1,7 +1,17 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ActivityRow, Badge, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  ChipInput,
+  cn,
+  SecretInput,
+  toast,
+  Tooltip,
+} from '@sim/emcn'
 import { Eye, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
@@ -11,6 +21,7 @@ import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -18,6 +29,7 @@ import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
@@ -31,10 +43,19 @@ import {
   type McpToolIssue,
 } from '@/lib/mcp/tool-validation'
 import type { McpTransport } from '@/lib/mcp/types'
-import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { mcpServerIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { McpServerFormModal } from '@/app/workspace/[workspaceId]/settings/components/mcp/components'
+import {
+  isMcpDomainAllowed,
+  MCP_CLIENT_ID_HINT,
+  McpEnvVarInput,
+  type McpHeaderEntry,
+  mcpHeaderRows,
+  McpHeadersInput,
+  mcpHeadersToRecord,
+  McpServerFormModal,
+} from '@/app/workspace/[workspaceId]/settings/components/mcp/components'
 import { getServerToolsLabel } from '@/app/workspace/[workspaceId]/settings/components/mcp/server-tools-label'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useMcpOauthPopup } from '@/hooks/mcp/use-mcp-oauth-popup'
@@ -46,6 +67,7 @@ import {
   useDeleteMcpServer,
   useForceRefreshMcpTools,
   useMcpServers,
+  useMcpServerTest,
   useMcpToolsQuery,
   useRefreshMcpServer,
   useStoredMcpTools,
@@ -149,22 +171,33 @@ function ServerRow({
   )
 }
 
-function buildEditInitialData(server: McpServer) {
-  const entries: { key: string; value: string }[] = server.headers
-    ? Object.entries(server.headers).map(([key, value]) => ({ key, value }))
-    : []
-  if (entries.length === 0) entries.push({ key: '', value: '' })
-  const last = entries[entries.length - 1]
-  if (last.key !== '' || last.value !== '') entries.push({ key: '', value: '' })
+/** A connection's editable settings. The client secret is write-only: blank keeps the saved one. */
+interface McpServerDraft {
+  name: string
+  url: string
+  headers: McpHeaderEntry[]
+  oauthClientId: string
+  oauthClientSecret: string
+}
 
+function draftFromServer(server: McpServer): McpServerDraft {
   return {
     name: server.name || '',
-    transport: (server.transport as McpTransport) || 'streamable-http',
     url: server.url || '',
-    timeout: 30000,
-    headers: entries,
-    oauthClientId: server.oauthClientId || undefined,
+    headers: mcpHeaderRows(server.headers),
+    oauthClientId: server.oauthClientId || '',
+    oauthClientSecret: '',
   }
+}
+
+function isDraftChanged(draft: McpServerDraft, original: McpServerDraft): boolean {
+  return (
+    draft.name !== original.name ||
+    draft.url !== original.url ||
+    draft.oauthClientId !== original.oauthClientId ||
+    draft.oauthClientSecret !== '' ||
+    JSON.stringify(draft.headers) !== JSON.stringify(original.headers)
+  )
 }
 
 export function MCP() {
@@ -179,10 +212,19 @@ export function MCP() {
   const selectedServerId = subview.id
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [showAddModal, setShowAddModal] = useState(false)
-  const [editingServerId, setEditingServerId] = useState<string | null>(null)
   const [serverToDeleteId, setServerToDeleteId] = useState<string | null>(null)
   const [expandedTools, setExpandedTools] = useState<Set<string>>(() => new Set())
-  const isServerFormOpen = showAddModal || editingServerId !== null
+  const [draft, setDraft] = useState<McpServerDraft | null>(null)
+  const needsServerForm = canEdit && (showAddModal || selectedServerId !== null)
+
+  // The draft belongs to the connection it was typed on. Browser Back changes the sub-view
+  // without going through Back, so without this the next connection opened would show, and
+  // save, the previous one's edits.
+  const [draftOwnerId, setDraftOwnerId] = useState(selectedServerId)
+  if (draftOwnerId !== selectedServerId) {
+    setDraftOwnerId(selectedServerId)
+    if (draft) setDraft(null)
+  }
 
   const serversQuery = useMcpServers(workspaceId)
   const { isLoading: serversLoading, error: serversError } = serversQuery
@@ -200,14 +242,15 @@ export function MCP() {
   const deleteServerMutation = useDeleteMcpServer()
   const refreshServerMutation = useRefreshMcpServer()
   const updateServerMutation = useUpdateMcpServer()
-  const availableEnvVars = useAvailableEnvVarKeys(workspaceId, { enabled: isServerFormOpen })
+  const { testConnection, isTestingConnection } = useMcpServerTest()
+  const availableEnvVars = useAvailableEnvVarKeys(workspaceId, { enabled: needsServerForm })
   const {
     data: allowedMcpDomains = null,
     isPending: allowedMcpDomainsPending,
     isError: allowedMcpDomainsFailed,
-  } = useAllowedMcpDomains({ enabled: isServerFormOpen })
+  } = useAllowedMcpDomains({ enabled: needsServerForm })
   const domainPolicyUnavailable =
-    isServerFormOpen && (allowedMcpDomainsPending || allowedMcpDomainsFailed)
+    needsServerForm && (allowedMcpDomainsPending || allowedMcpDomainsFailed)
   const domainPolicyError = allowedMcpDomainsFailed
     ? "Couldn't load MCP domain policy. Try again before saving this server"
     : undefined
@@ -261,6 +304,7 @@ export function MCP() {
   }
 
   const handleBackToList = () => {
+    setDraft(null)
     subview.close()
     setExpandedTools(new Set())
   }
@@ -318,15 +362,84 @@ export function MCP() {
     }
   }
 
-  const editingServer = editingServerId ? servers.find((s) => s.id === editingServerId) : undefined
-  const editInitialData = editingServer ? buildEditInitialData(editingServer) : undefined
-
   const selectedServer = (() => {
     if (!selectedServerId) return null
     const server = servers.find((s) => s.id === selectedServerId)
     if (!server) return null
     return { server, tools: toolsByServer[selectedServerId] ?? [] }
   })()
+
+  /** Managed connections are configured from Connections, never here. */
+  const editableServer =
+    canEdit && !selectedServer?.server.managedConnectorId ? (selectedServer?.server ?? null) : null
+  const originalDraft = editableServer ? draftFromServer(editableServer) : null
+  const currentDraft = draft ?? originalDraft
+  const isDirty = Boolean(draft && originalDraft && isDraftChanged(draft, originalDraft))
+  const saving = isTestingConnection || updateServerMutation.isPending
+
+  // Called before every early return — a hook after a gate is skipped on gated renders.
+  const guard = useSettingsUnsavedGuard({
+    isDirty,
+    navigationBlocked: saving || deleteServerMutation.isPending,
+    onDiscard: () => setDraft(null),
+  })
+
+  const isUrlBlocked =
+    !!currentDraft?.url.trim() && !isMcpDomainAllowed(currentDraft.url, allowedMcpDomains)
+  const saveDisabledReason = !currentDraft
+    ? undefined
+    : !currentDraft.name.trim()
+      ? 'Name the connection first'
+      : !currentDraft.url.trim()
+        ? 'Add the server URL first'
+        : isUrlBlocked
+          ? 'Domain not permitted by server policy'
+          : domainPolicyUnavailable
+            ? (domainPolicyError ?? "MCP domain policy hasn't loaded")
+            : undefined
+
+  /** Saves the way the add form does: the connection must answer (or ask for sign-in) first. */
+  const handleSave = async (server: McpServer) => {
+    if (!draft || saveDisabledReason) return
+    const name = draft.name.trim()
+    const transport = (server.transport as McpTransport) || 'streamable-http'
+    const headers = mcpHeadersToRecord(draft.headers)
+    const oauthClientId = draft.oauthClientId.trim()
+    try {
+      const connection = await testConnection({
+        name,
+        transport,
+        url: draft.url,
+        headers,
+        timeout: 30000,
+        workspaceId,
+      })
+      if (!connection.success && !connection.authRequired) {
+        toast.error("Couldn't connect to server", { description: connection.error })
+        return
+      }
+      await updateServerMutation.mutateAsync({
+        workspaceId,
+        serverId: server.id,
+        updates: {
+          name,
+          transport,
+          url: draft.url,
+          headers,
+          timeout: 30000,
+          authType: connection.authType,
+          oauthClientId:
+            oauthClientId !== (server.oauthClientId || '').trim() ? oauthClientId : undefined,
+          oauthClientSecret: draft.oauthClientSecret ? draft.oauthClientSecret.trim() : undefined,
+          enabled: server.enabled,
+        },
+      })
+      setDraft(null)
+    } catch (error) {
+      logger.error('Failed to save MCP server:', error)
+      toastError("Couldn't save MCP connection", error)
+    }
+  }
 
   const getStoredToolIssues = (
     serverId: string,
@@ -397,10 +510,10 @@ export function MCP() {
 
     return (
       <SettingsPanel
-        back={{ onSelect: handleBackToList }}
+        back={{ onSelect: () => guard.guardBack(handleBackToList) }}
         title={server.name || 'Unnamed server'}
         actions={
-          canEdit && !server.managedConnectorId
+          editableServer
             ? [
                 {
                   id: 'refresh-tools',
@@ -409,7 +522,14 @@ export function MCP() {
                   onSelect: () => handleRefreshServer(server.id),
                   disabled: refreshing,
                 },
-                editAction(() => setEditingServerId(server.id)),
+                ...saveDiscardActions({
+                  dirty: isDirty,
+                  saving,
+                  onSave: () => void handleSave(server),
+                  onDiscard: () => setDraft(null),
+                  saveDisabled: Boolean(saveDisabledReason),
+                  saveDisabledReason,
+                }),
                 deleteAction(() => handleRemoveServer(server.id)),
               ]
             : []
@@ -425,12 +545,89 @@ export function MCP() {
           />
         )}
         <SettingsSection label='Server'>
-          <SettingsField label='Transport'>{transportLabel}</SettingsField>
-
-          {server.url && (
-            <SettingsField label='URL' breakAll>
-              {server.url}
-            </SettingsField>
+          {currentDraft ? (
+            <>
+              <SettingsField label='Name' htmlFor='mcp-server-name'>
+                <ChipInput
+                  id='mcp-server-name'
+                  value={currentDraft.name}
+                  onChange={(e) => setDraft({ ...currentDraft, name: e.target.value })}
+                  disabled={saving}
+                  autoComplete='off'
+                />
+              </SettingsField>
+              <SettingsField label='Transport'>{transportLabel}</SettingsField>
+              <SettingsField
+                label='URL'
+                htmlFor='mcp-server-url'
+                error={isUrlBlocked ? 'Domain not permitted by server policy' : undefined}
+                hint={
+                  workspacePermissions.hasAdminRole
+                    ? undefined
+                    : 'Only workspace admins can change the server URL'
+                }
+              >
+                <McpEnvVarInput
+                  id='mcp-server-url'
+                  placeholder='https://mcp.server.dev/{{YOUR_API_KEY}}/sse'
+                  value={currentDraft.url}
+                  onChange={(url) => setDraft({ ...currentDraft, url })}
+                  workspaceId={workspaceId}
+                  availableEnvVars={availableEnvVars}
+                  disabled={saving || !workspacePermissions.hasAdminRole}
+                />
+              </SettingsField>
+              <SettingsField label='Headers'>
+                <McpHeadersInput
+                  headers={currentDraft.headers}
+                  onChange={(headers) => setDraft({ ...currentDraft, headers })}
+                  workspaceId={workspaceId}
+                  availableEnvVars={availableEnvVars}
+                  disabled={saving}
+                />
+              </SettingsField>
+              <SettingsField
+                label='Client ID'
+                htmlFor='mcp-server-client-id'
+                hint={MCP_CLIENT_ID_HINT}
+              >
+                <ChipInput
+                  id='mcp-server-client-id'
+                  value={currentDraft.oauthClientId}
+                  onChange={(e) => setDraft({ ...currentDraft, oauthClientId: e.target.value })}
+                  disabled={saving}
+                  name='mcp_oauth_client_id'
+                  autoComplete='off'
+                  autoCorrect='off'
+                  autoCapitalize='off'
+                  data-lpignore='true'
+                  data-form-type='other'
+                />
+              </SettingsField>
+              <SettingsField label='Client secret' htmlFor='mcp-server-client-secret'>
+                <SecretInput
+                  id='mcp-server-client-secret'
+                  value={currentDraft.oauthClientSecret}
+                  onChange={(oauthClientSecret) => setDraft({ ...currentDraft, oauthClientSecret })}
+                  disabled={saving}
+                  name='mcp_oauth_client_secret'
+                  autoComplete='new-password'
+                  autoCorrect='off'
+                  autoCapitalize='off'
+                  data-lpignore='true'
+                  data-form-type='other'
+                />
+              </SettingsField>
+            </>
+          ) : (
+            <>
+              <SettingsField label='Transport'>{transportLabel}</SettingsField>
+              {server.url && (
+                <SettingsField label='URL' breakAll>
+                  {server.url}
+                </SettingsField>
+              )}
+            </>
           )}
 
           {server.managedConnectorId && (
@@ -557,32 +754,6 @@ export function MCP() {
           })}
         </SettingsList>
 
-        {canEdit && (
-          <McpServerFormModal
-            open={editingServerId !== null}
-            onOpenChange={(open) => {
-              if (!open) setEditingServerId(null)
-            }}
-            mode='edit'
-            initialData={editInitialData}
-            onSubmit={async (config) => {
-              await updateServerMutation.mutateAsync({
-                workspaceId,
-                serverId: server.id,
-                updates: {
-                  ...config,
-                  enabled: server.enabled,
-                },
-              })
-            }}
-            workspaceId={workspaceId}
-            availableEnvVars={availableEnvVars}
-            allowedMcpDomains={allowedMcpDomains}
-            domainPolicyUnavailable={domainPolicyUnavailable}
-            domainPolicyError={domainPolicyError}
-            canChangeDestination={workspacePermissions.hasAdminRole}
-          />
-        )}
         {deleteConfirmModal}
       </SettingsPanel>
     )
@@ -652,7 +823,6 @@ export function MCP() {
         <McpServerFormModal
           open={showAddModal}
           onOpenChange={setShowAddModal}
-          mode='add'
           onSubmit={async (config) => {
             const result = await createServerMutation.mutateAsync({
               workspaceId,
