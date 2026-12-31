@@ -5,8 +5,8 @@ import type { ShellWindowApi } from '@/shared/shell'
 
 interface ServerModalProps {
   server: ShellWindowApi['server']
+  /** Missing when the shell couldn't read the current server. */
   configuration?: DesktopServerConfiguration
-  initialError?: string
 }
 
 function closeWindow() {
@@ -34,11 +34,13 @@ function mountServerModal(element: HTMLDivElement | null) {
   }
 }
 
-export function ServerModal({ server, configuration, initialError }: ServerModalProps) {
+export function ServerModal({ server, configuration }: ServerModalProps) {
   const requestInFlight = useRef(false)
   const [origin, setOrigin] = useState(configuration?.origin ?? '')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(initialError)
+  const [error, setError] = useState(
+    configuration ? undefined : "Couldn't read the current server."
+  )
   const [message, setMessage] = useState(
     configuration && configuration.origin !== configuration.defaultOrigin
       ? `This build defaults to ${configuration.defaultOrigin}`

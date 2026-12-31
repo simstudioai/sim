@@ -18,7 +18,7 @@ export function OrganizationAccountInviteModal({
   const invite = useInviteOrganizationAccountPeople()
   const [emails, setEmails] = useState<string[]>([])
   const [deliveryError, setDeliveryError] = useState<string | null>(null)
-  const canSubmit = emails.length > 0 && !invite.isPending
+  const canSubmit = !invite.isPending
 
   const handleEmailsChange = (next: string[]) => {
     setEmails(next)
@@ -30,13 +30,13 @@ export function OrganizationAccountInviteModal({
     if (!nextOpen) onClose()
   }
 
-  const handleSubmit = async () => {
-    if (!canSubmit) return
+  const handleSubmit = async (toSend: string[]) => {
+    if (!canSubmit || toSend.length === 0) return
     setDeliveryError(null)
     try {
       const result = await invite.mutateAsync({
         organizationId,
-        emails,
+        emails: toSend,
       })
       const failures = result.results.filter((item) => !item.success)
       if (failures.length === 0) {

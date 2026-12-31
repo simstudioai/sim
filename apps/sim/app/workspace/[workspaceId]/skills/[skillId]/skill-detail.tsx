@@ -48,7 +48,10 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const skillsLoading = isPending || isPlaceholderData
   const updateSkill = useUpdateSkill()
   const deleteSkill = useDeleteSkill()
-  const skill = skills.find((s) => s.id === skillId) ?? null
+  // A delete removes the row from the list at once; hold it here so the page and its confirm stay
+  // mounted until the delete settles, and a refused delete can show its error in the confirm.
+  const [deletingSkill, setDeletingSkill] = useState<(typeof skills)[number] | null>(null)
+  const skill = skills.find((s) => s.id === skillId) ?? deletingSkill
   const isBuiltin = !!skill?.readOnly
   const editors = useSkillEditorsController({
     skillId,
@@ -98,10 +101,12 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
   const handleConfirmDelete = async () => {
     if (!skill) return
+    setDeletingSkill(skill)
     try {
       await deleteSkill.mutateAsync({ workspaceId, skillId: skill.id })
       router.replace(skillsHref)
     } catch (error) {
+      setDeletingSkill(null)
       logger.error('Failed to delete skill', error)
       throw error
     }
@@ -120,10 +125,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       ]
     : undefined
 
-  // A delete is optimistic and settles before `router.replace` commits, so the row
-  // is gone for a few frames while this surface is still mounted — hold the loading
-  // frame through both phases instead of flashing "Skill not found" on the way out.
-  if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
+  if (skillsLoading && !skill) {
     return <DetailsPage backHref={skillsHref} />
   }
 
