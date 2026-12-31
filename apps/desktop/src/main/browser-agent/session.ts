@@ -650,7 +650,10 @@ let browserAppTheme: BrowserTheme = 'system'
 let browserAppearanceTheme: DesktopAppearanceTheme = 'app'
 let browserDefaultZoom: DesktopZoomPercent = 100
 type TrackedBrowserDownload = BrowserDownloadInfo & {
-  /** Holds the user's account data, so the agent may not save it into the workspace. */
+  /**
+   * Holds the user's account data, so the agent may not save it into the workspace. Absent on
+   * downloads saved before Sim recorded it, which the agent may not save either.
+   */
   accountData?: boolean
   savePath?: string
   interruptionReason?: string

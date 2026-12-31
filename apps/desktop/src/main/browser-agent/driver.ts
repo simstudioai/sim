@@ -3144,6 +3144,11 @@ async function executeToolInner(
         )
       }
       if (download.accountData) throw new SimPageRefusal()
+      if (download.accountData === undefined) {
+        throw new ToolError(
+          'Sim has no record of where this older download came from, so you cannot save it. Download it again, or ask the user to add the file themselves.'
+        )
+      }
       assertCurrentExecution()
       return saveDownloadToWorkspace({
         appSession: driverAppSession,
