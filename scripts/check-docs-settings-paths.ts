@@ -7,7 +7,9 @@
  * reader is sent somewhere that does not exist; nothing else ties the two together. So every
  * segment after `Settings` in a bold `**Settings → …**` path in `apps/docs/content/docs/**.mdx`
  * must name something the app shows. The first segment is a section or group of the settings
- * registry: a `label` or `title` literal in one of the {@link SECTION_SOURCES} navigation modules.
+ * registry: a `label` literal in one of the {@link SECTION_SOURCES} navigation modules. A sidebar
+ * group's `title` (Personal, Organization, Enterprise, …) is a heading, not a step, so a path that
+ * names one (`**Settings → Organization → Members**`) fails: the reader never clicks it.
  * Every segment must appear as a string literal, or as the text of a JSX element, in a source that renders
  * settings ({@link LABEL_SOURCES}): the settings registry and pages, the enterprise features they
  * mount, the desktop app's own settings, and the registries whose names settings lists show
@@ -43,7 +45,7 @@ const THIRD_PARTY: Record<string, string> = {
     "Chrome's own settings",
 }
 
-/** The settings registry: its sections and sidebar groups, the only places a path can open on. */
+/** The settings registry: its sections, the only places a path can open on. */
 const SECTION_SOURCES = [
   'apps/sim/components/settings/navigation.ts',
   'apps/sim/app/workspace/[workspaceId]/settings/navigation.ts',
@@ -62,9 +64,9 @@ const LABEL_SOURCES = [
   /^apps\/sim\/lib\/credential-groups\/managed-mcp-connectors\.ts$/,
 ]
 
-const SECTION_LABEL = /\b(?:label|title): '([^'\n]+)'/g
+const SECTION_LABEL = /\blabel: '([^'\n]+)'/g
 
-/** The section and group names a navigation module declares. */
+/** The section names a navigation module declares (its group titles are headings, not sections). */
 export function sectionLabelsIn(source: string): string[] {
   return [...source.matchAll(SECTION_LABEL)].map((match) => match[1])
 }
