@@ -140,7 +140,7 @@ function ServerRow({
   const statusText = server.managedConnectorId
     ? 'Managed by Connections'
     : isConnecting
-      ? 'Waiting for authorization…'
+      ? 'Waiting for sign-in…'
       : isRefreshing
         ? 'Refreshing…'
         : isLoadingTools && tools.length === 0
@@ -666,7 +666,7 @@ export function MCP() {
                     await startOauthForServer(server.id)
                   }}
                 >
-                  {connectingOauthServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
+                  {connectingOauthServers.has(server.id) ? 'Reopen sign-in' : 'Sign in'}
                 </Chip>
               </SettingsRow>
             )}

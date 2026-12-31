@@ -9,6 +9,7 @@ import {
   EmptyLine,
   Input,
   RowActionsMenu,
+  toast,
   Trash,
 } from '@sim/emcn'
 import { Download, Plus, X } from '@sim/emcn/icons'
@@ -71,6 +72,8 @@ import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('FloatingChat')
+
+const INPUT_NAME_LIST = new Intl.ListFormat('en', { type: 'conjunction' })
 
 function toChatMessageAttachments(
   uploadedAttachments: UploadedWorkflowAttachment[]
@@ -199,7 +202,7 @@ interface StartInputFormatField {
 interface ChatProps {
   /** False on a locked workflow, where the Start block can't take the chat inputs. */
   canEditWorkflow: boolean
-  /** Why edits are paused (offline); Add inputs stays, disabled. */
+  /** Why edits are paused (offline); Add chat inputs stays, disabled. */
   editPausedReason?: string
 }
 
@@ -361,11 +364,8 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
     )
   }, [startBlockId, startBlockInputFormat])
 
-  const shouldShowConfigureStartInputsButton =
-    canEditWorkflow &&
-    startBlockId !== null &&
-    !blocks[startBlockId]?.locked &&
-    missingStartReservedFields.length > 0
+  const canConfigureStartInputs =
+    canEditWorkflow && startBlockId !== null && !blocks[startBlockId]?.locked
 
   const { isFloatingLayout, updatePosition, updateDimensions } = useFloatLayout({
     ref: preventZoomRef,
@@ -817,6 +817,11 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
       return
     }
 
+    if (missingStartReservedFields.length === 0) {
+      toast({ message: 'Start already has the chat inputs' })
+      return
+    }
+
     try {
       const normalizedExisting = normalizeInputFormatValue(startBlockInputFormat)
 
@@ -855,6 +860,9 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
       })
 
       triggerWorkflowUpdate()
+      toast({
+        message: `Added ${INPUT_NAME_LIST.format(missingStartReservedFields)} to Start`,
+      })
     } catch (error) {
       logger.error('Failed to configure start block reserved inputs', error)
     }
@@ -906,30 +914,12 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
       >
         <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Test chat</span>
 
-        {/* Start inputs button and output selector - with max-width to prevent overflow */}
+        {/* Output selector - with max-width to prevent overflow */}
         <div
           role='presentation'
           className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'
           onMouseDown={(e) => e.stopPropagation()}
         >
-          {shouldShowConfigureStartInputsButton && (
-            <Button
-              aria-label='Add inputs to Start block'
-              variant='quiet'
-              size='icon-sm'
-              className='flex-none'
-              disabled={Boolean(editPausedReason)}
-              disabledReason={editPausedReason}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                handleConfigureStartInputs()
-              }}
-            >
-              <Plus className='size-3.5' />
-            </Button>
-          )}
-
           {/* Shrinks and truncates before the header's buttons lose their gap. */}
           <div className='min-w-0'>
             <OutputSelect
@@ -950,6 +940,17 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
           <RowActionsMenu
             label='Chat actions'
             actions={() => [
+              ...(canConfigureStartInputs
+                ? [
+                    {
+                      label: 'Add chat inputs to Start',
+                      icon: Plus,
+                      disabled: Boolean(editPausedReason),
+                      disabledReason: editPausedReason,
+                      onSelect: handleConfigureStartInputs,
+                    },
+                  ]
+                : []),
               {
                 label: 'Export CSV',
                 icon: Download,

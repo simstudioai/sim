@@ -124,6 +124,7 @@ export function DeployModal({
   const [isFinalizingDeploy, setIsFinalizingDeploy] = useState(false)
   const [isActivatingVersion, setIsActivatingVersion] = useState(false)
   const [isChatFormValid, setIsChatFormValid] = useState(false)
+  const [chatDisabledReason, setChatDisabledReason] = useState<string | null>(null)
   const [selectedStreamingOutputs, setSelectedStreamingOutputs] = useState<string[]>([])
 
   const [undeployTargetWorkflowId, setUndeployTargetWorkflowId] = useState<string | null>(null)
@@ -492,6 +493,7 @@ export function DeployModal({
     setActiveTab('general')
     setChatSubmitting(false)
     setIsChatFormValid(false)
+    setChatDisabledReason(null)
     setChatSuccess(false)
     setMcpToolSubmitting(false)
     setMcpToolCanSave(false)
@@ -581,6 +583,7 @@ export function DeployModal({
               versionsLoading={versionsLoading}
               isPromotingVersion={isActivatingVersion || activateVersionMutation.isPending}
               deployReadiness={deployReadiness}
+              needsRedeployment={needsRedeployment}
               onPromoteToLive={handlePromoteToLive}
               onLoadDeploymentComplete={handleCloseModal}
             />
@@ -607,6 +610,7 @@ export function DeployModal({
               chatSubmitting={chatSubmitting}
               setChatSubmitting={setChatSubmitting}
               onValidationChange={setIsChatFormValid}
+              onDisabledReasonChange={setChatDisabledReason}
               onDeploymentComplete={handleCloseModal}
               onDeployed={handleChatDeployed}
               onVersionActivated={() => {}}
@@ -684,6 +688,7 @@ export function DeployModal({
               type: 'submit',
               form: 'chat-deploy-form',
               disabled: chatSubmitting || !isChatFormValid,
+              disabledReason: chatSubmitting ? undefined : (chatDisabledReason ?? undefined),
             }}
           />
         )}

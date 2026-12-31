@@ -106,7 +106,7 @@ export function CredentialSelector({
     data: allWorkspaceCredentials = [],
     isFetching: allCredentialsLoading,
     refetch: refetchAllCredentials,
-  } = useWorkspaceCredentials({ workspaceId, enabled: isAllCredentials })
+  } = useWorkspaceCredentials({ workspaceId, enabled: isAllCredentials || Boolean(selectedId) })
 
   const credentialsLoading = isAllCredentials ? allCredentialsLoading : oauthCredentialsLoading
 
@@ -225,8 +225,11 @@ export function CredentialSelector({
       ]
 
   const refetch = useCallback(
-    () => (isAllCredentials ? refetchAllCredentials() : refetchCredentials()),
-    [isAllCredentials, refetchAllCredentials, refetchCredentials]
+    () =>
+      isAllCredentials
+        ? refetchAllCredentials()
+        : Promise.all([refetchCredentials(), selectedId ? refetchAllCredentials() : null]),
+    [isAllCredentials, refetchAllCredentials, refetchCredentials, selectedId]
   )
 
   useCredentialRefreshTriggers(refetch, effectiveProviderId, workspaceId)
@@ -242,11 +245,19 @@ export function CredentialSelector({
   const missingRequiredScopes = hasOAuthSelection
     ? getMissingRequiredScopes(selectedCredential!, requiredScopes || [])
     : []
+  const hasDataverseProblem =
+    dataversePolicy.hasInvalidEnvironment ||
+    (hasOAuthSelection && dataversePolicy.requiresSeparateCredential)
+  // The OAuth list doesn't carry connection status; the workspace list Integrations reads does.
+  const needsReconnect =
+    hasOAuthSelection &&
+    !hasDataverseProblem &&
+    Boolean(allWorkspaceCredentials.find((c) => c.id === selectedId)?.needsReconnect)
   const needsUpdate =
     !isServiceAccount &&
-    (dataversePolicy.hasInvalidEnvironment ||
-      (hasOAuthSelection &&
-        (missingRequiredScopes.length > 0 || dataversePolicy.requiresSeparateCredential))) &&
+    (hasDataverseProblem ||
+      needsReconnect ||
+      (hasOAuthSelection && missingRequiredScopes.length > 0)) &&
     !effectiveDisabled &&
     !isPreview &&
     !credentialsLoading
@@ -505,7 +516,7 @@ export function CredentialSelector({
         <div className='mt-2 flex flex-col gap-1 rounded-sm border bg-[var(--surface-2)] px-2 py-1.5'>
           <div className='flex items-center text-caption'>
             <span className='mr-1.5 inline-block size-1.5 rounded-xs bg-[var(--caution)]' />
-            {dataversePolicy.message}
+            {needsReconnect ? 'Reconnect needed' : dataversePolicy.message}
           </div>
           {!dataversePolicy.hasInvalidEnvironment &&
             (!dataversePolicy.requiresSeparateCredential || oauthConnectAvailable) && (
@@ -530,7 +541,7 @@ export function CredentialSelector({
                   setShowOAuthModal(true)
                 }}
               >
-                {dataversePolicy.actionLabel}
+                {needsReconnect ? 'Reconnect' : dataversePolicy.actionLabel}
               </Chip>
             )}
         </div>

@@ -56,6 +56,8 @@ interface ChatDeployProps {
   chatSubmitting: boolean
   setChatSubmitting: (submitting: boolean) => void
   onValidationChange?: (isValid: boolean) => void
+  /** Why Launch chat is disabled: the first required field still missing, or null. */
+  onDisabledReasonChange?: (reason: string | null) => void
   showDeleteConfirmation?: boolean
   setShowDeleteConfirmation?: (show: boolean) => void
   onDeploymentComplete?: () => void
@@ -95,6 +97,7 @@ export function ChatDeploy({
   chatSubmitting,
   setChatSubmitting,
   onValidationChange,
+  onDisabledReasonChange,
   showDeleteConfirmation: externalShowDeleteConfirmation,
   setShowDeleteConfirmation: externalSetShowDeleteConfirmation,
   onDeploymentComplete,
@@ -181,6 +184,26 @@ export function ChatDeploy({
   useEffect(() => {
     onValidationChange?.(isFormValid)
   }, [isFormValid, onValidationChange])
+
+  // A URL that is set but checking or taken is explained by its own field.
+  const disabledReason = !formData.identifier.trim()
+    ? 'Add a URL'
+    : !formData.title.trim()
+      ? 'Add a title'
+      : formData.selectedOutputBlocks.length === 0
+        ? 'Choose an output'
+        : isPasswordRequired(formData.authType, formData.password, existingPassword)
+          ? 'Add a password'
+          : formData.authType === 'password' && isWhitespaceOnlyPassword(formData.password)
+            ? 'Password cannot contain only whitespace'
+            : (formData.authType === 'email' || formData.authType === 'sso') &&
+                formData.emails.length === 0
+              ? 'Add at least one email or domain'
+              : null
+
+  useEffect(() => {
+    onDisabledReasonChange?.(disabledReason)
+  }, [disabledReason, onDisabledReasonChange])
 
   useEffect(() => {
     if (existingChat && !hasInitializedFormRef.current) {
