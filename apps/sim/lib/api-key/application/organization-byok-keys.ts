@@ -22,6 +22,7 @@ import {
 } from '@/lib/api-key/byok-endpoint'
 import { isOrganizationBYOKEntitled } from '@/lib/api-key/byok-entitlement'
 import {
+  byokBaseUrlToStore,
   byokKeyLimitMessage,
   isByokEndpointProvider,
   maxByokKeysForProvider,
@@ -291,6 +292,8 @@ export interface SaveOrganizationByokKeyInput {
   apiKey?: string
   /** Set only for an endpoint provider (the contract refuses it for any other). */
   baseUrl?: string
+  /** Set only for Scaleway (the contract refuses it for any other). */
+  projectId?: string
   keyId?: string
   name?: string
 }
@@ -303,8 +306,10 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
     principal,
     request,
   }: AuthorizedOrganizationByokExecuteArgs<SaveOrganizationByokKeyInput>) {
-    const baseUrl = isByokEndpointProvider(input.providerId) ? (input.baseUrl ?? null) : null
-    if (baseUrl) await assertByokEndpointAllowed(baseUrl)
+    const baseUrl = byokBaseUrlToStore(input)
+    if (baseUrl && isByokEndpointProvider(input.providerId)) {
+      await assertByokEndpointAllowed(baseUrl)
+    }
 
     if (input.keyId) {
       const [existingKey] = await db

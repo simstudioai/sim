@@ -41,8 +41,9 @@ export interface BYOKKeyResult {
    */
   scope: BYOKKeyScopeName
   /**
-   * The server stored with the key's entry, for an endpoint provider (`litellm`); null for every
-   * other provider. Untrusted: it must be validated and pinned before any connection.
+   * The server stored with the key's entry, for an endpoint provider (`litellm`), or the Project URL
+   * of a Scaleway key; null otherwise. Untrusted: an endpoint must be validated and pinned before any
+   * connection, and a Project URL resolved with `resolveScalewayBaseUrl`.
    */
   baseUrl: string | null
 }

@@ -16,6 +16,7 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
     together: { models: [], isLoading: false },
     baseten: { models: [], isLoading: false },
     'vercel-ai-gateway': { models: [], isLoading: false },
+    scaleway: { models: [], isLoading: false },
   },
   openRouterModelInfo: {},
 

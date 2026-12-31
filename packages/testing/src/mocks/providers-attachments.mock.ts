@@ -33,6 +33,7 @@ const ATTACHMENT_PROVIDER_BY_ID: Record<string, string> = {
   minimax: 'minimax',
   alibaba: 'alibaba',
   'vercel-ai-gateway': 'vercel-ai-gateway',
+  scaleway: 'scaleway',
 }
 
 const UNSUPPORTED_FILE_PROVIDERS = new Set([

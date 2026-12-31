@@ -108,6 +108,7 @@ export const providersModelsMockFns = {
   mockUpdateBasetenModels: vi.fn((_models: string[]): void => {}),
   mockUpdateOllamaCloudModels: vi.fn((_models: string[]): void => {}),
   mockUpdateVercelAIGatewayModels: vi.fn((_models: string[]): void => {}),
+  mockUpdateScalewayModels: vi.fn((_models: string[]): void => {}),
   mockUpdateOpenRouterModels: vi.fn((_models: string[]): void => {}),
   mockGetEmbeddingModelPricing: vi.fn(
     (modelId: string): MockModelPricing | null => EMBEDDING_MODEL_PRICING[modelId] || null
@@ -168,6 +169,7 @@ export const providersModelsMock = {
     'together',
     'baseten',
     'vercel-ai-gateway',
+    'scaleway',
   ] as const,
   SIM_AUTO_MODEL_ID: 'sim-auto',
   EMBEDDING_MODEL_PRICING,
@@ -204,6 +206,7 @@ export const providersModelsMock = {
   updateBasetenModels: providersModelsMockFns.mockUpdateBasetenModels,
   updateOllamaCloudModels: providersModelsMockFns.mockUpdateOllamaCloudModels,
   updateVercelAIGatewayModels: providersModelsMockFns.mockUpdateVercelAIGatewayModels,
+  updateScalewayModels: providersModelsMockFns.mockUpdateScalewayModels,
   updateOpenRouterModels: providersModelsMockFns.mockUpdateOpenRouterModels,
   getEmbeddingModelPricing: providersModelsMockFns.mockGetEmbeddingModelPricing,
   getRerankModelPricing: providersModelsMockFns.mockGetRerankModelPricing,

@@ -14,6 +14,7 @@ const PROVIDER_PREFIXES: Record<string, string[]> = {
   baseten: ['baseten/'],
   'ollama-cloud': ['ollama-cloud/'],
   'vercel-ai-gateway': ['vercel-ai-gateway/'],
+  scaleway: ['scaleway/'],
   groq: ['groq/'],
   kie: ['kie/'],
   openrouter: ['openrouter/'],

@@ -62,6 +62,7 @@ export const providersUtilsMockFns = {
   mockUpdateTogetherProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockUpdateBasetenProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockUpdateVercelAIGatewayProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
+  mockUpdateScalewayProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockGetBaseModelProviders: vi.fn((): Record<string, string> => ({})),
   mockGetProviderFromModel: vi.fn((_model: string): string => 'openai'),
   mockGetAllProviderIds: vi.fn((): string[] => []),
@@ -167,6 +168,7 @@ export const providersUtilsMock = {
   updateBasetenProviderModels: providersUtilsMockFns.mockUpdateBasetenProviderModels,
   updateVercelAIGatewayProviderModels:
     providersUtilsMockFns.mockUpdateVercelAIGatewayProviderModels,
+  updateScalewayProviderModels: providersUtilsMockFns.mockUpdateScalewayProviderModels,
   getBaseModelProviders: providersUtilsMockFns.mockGetBaseModelProviders,
   getProviderFromModel: providersUtilsMockFns.mockGetProviderFromModel,
   getAllProviderIds: providersUtilsMockFns.mockGetAllProviderIds,

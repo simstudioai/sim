@@ -19,6 +19,7 @@ import {
 } from '@/lib/api-key/byok-endpoint'
 import { workspaceByokErrorPolicy } from '@/lib/api-key/byok-error-policy'
 import {
+  byokBaseUrlToStore,
   byokKeyLimitMessage,
   byokProviderIdSchema,
   byokWorkspaceParamsSchema,
@@ -93,8 +94,8 @@ export const POST = withRouteHandler(
       const parsed = await parseRequest(upsertByokKeyContract, request, context)
       if (!parsed.success) return parsed.response
       const { providerId, apiKey, keyId, name } = parsed.data.body
-      const baseUrl = isByokEndpointProvider(providerId) ? (parsed.data.body.baseUrl ?? null) : null
-      if (baseUrl) await assertByokEndpointAllowed(baseUrl)
+      const baseUrl = byokBaseUrlToStore(parsed.data.body)
+      if (baseUrl && isByokEndpointProvider(providerId)) await assertByokEndpointAllowed(baseUrl)
 
       if (keyId) {
         const [existingKey] = await db

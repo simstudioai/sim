@@ -11,6 +11,7 @@ import {
   getOllamaProviderModelsContract,
   getOpenRouterEmbeddingModelsContract,
   getOpenRouterProviderModelsContract,
+  getScalewayProviderModelsContract,
   getTogetherProviderModelsContract,
   getVercelAIGatewayProviderModelsContract,
   getVllmProviderModelsContract,
@@ -107,6 +108,11 @@ async function requestProviderModels(
       })
     case 'vercel-ai-gateway':
       return requestJson(getVercelAIGatewayProviderModelsContract, {
+        query: { workspaceId },
+        signal,
+      })
+    case 'scaleway':
+      return requestJson(getScalewayProviderModelsContract, {
         query: { workspaceId },
         signal,
       })

@@ -11,6 +11,7 @@ import {
   updateOllamaCloudProviderModels,
   updateOllamaProviderModels,
   updateOpenRouterProviderModels,
+  updateScalewayProviderModels,
   updateTogetherProviderModels,
   updateVercelAIGatewayProviderModels,
   updateVLLMProviderModels,
@@ -76,6 +77,8 @@ function useSyncProvider(provider: ProviderName, enabled: boolean, workspaceId?:
         void updateBasetenProviderModels(data.models)
       } else if (provider === 'vercel-ai-gateway') {
         void updateVercelAIGatewayProviderModels(data.models)
+      } else if (provider === 'scaleway') {
+        void updateScalewayProviderModels(data.models)
       }
     } catch (syncError) {
       logger.warn(`Failed to sync provider definitions for ${provider}`, syncError as Error)
@@ -113,5 +116,6 @@ export function ProviderModelsLoader({
   useSyncProvider('together', shouldLoad, workspaceId)
   useSyncProvider('baseten', shouldLoad, workspaceId)
   useSyncProvider('vercel-ai-gateway', shouldLoad, workspaceId)
+  useSyncProvider('scaleway', shouldLoad, workspaceId)
   return null
 }

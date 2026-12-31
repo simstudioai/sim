@@ -16,6 +16,8 @@ import {
 import { Eye, EyeOff, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { scalewayProjectId } from '@/lib/api-key/scaleway-project'
+import { byokProjectIdSchema } from '@/lib/api/contracts/byok-keys'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
@@ -37,6 +39,8 @@ export interface BYOKManagerProvider {
    * required base URL (with this placeholder) and makes the API key optional.
    */
   baseUrlPlaceholder?: string
+  /** Set for a provider whose key can be scoped to a Project: the modal then offers an optional Project ID. */
+  projectIdPlaceholder?: string
   /** Optional decorative status shown beside the provider row. */
   badge?: ReactNode
 }
@@ -47,7 +51,7 @@ export interface BYOKManagerKey {
   name: string | null
   /** Empty when an endpoint entry stores no key. */
   maskedKey: string
-  /** The server an endpoint provider's entry points at; null for every other provider. */
+  /** The server an endpoint provider's entry points at, or a Scaleway key's Project URL; else null. */
   baseUrl: string | null
 }
 
@@ -124,6 +128,8 @@ interface BYOKMultiKeyModeProps {
     apiKey?: string
     /** Set only for an endpoint provider. */
     baseUrl?: string
+    /** Set only for a provider that takes a Project ID. */
+    projectId?: string
     keyId?: string
     name: string
   }) => Promise<void>
@@ -182,6 +188,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [baseUrlInput, setBaseUrlInput] = useState('')
+  const [projectIdInput, setProjectIdInput] = useState('')
   const [nameInput, setNameInput] = useState('')
   const [showApiKey, setShowApiKey] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -240,6 +247,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     setEditing({ providerId, keyId: key?.id })
     setApiKeyInput('')
     setBaseUrlInput(key?.baseUrl ?? '')
+    setProjectIdInput(scalewayProjectId(key?.baseUrl) ?? '')
     setNameInput(key?.name ?? '')
     setShowApiKey(false)
     setError(null)
@@ -249,6 +257,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     setEditing(null)
     setApiKeyInput('')
     setBaseUrlInput('')
+    setProjectIdInput('')
     setNameInput('')
     setShowApiKey(false)
     setError(null)
@@ -266,6 +275,15 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       return
     }
 
+    const projectId = editingMeta?.projectIdPlaceholder ? projectIdInput.trim() : ''
+    const projectIdIssue = projectId
+      ? byokProjectIdSchema.safeParse(projectId).error?.issues[0]
+      : undefined
+    if (projectIdIssue) {
+      setError(projectIdIssue.message)
+      return
+    }
+
     setError(null)
     try {
       if (props.multiKey) {
@@ -273,6 +291,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           providerId: editing.providerId,
           apiKey: apiKeyInput.trim() || undefined,
           baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
+          projectId: projectId || undefined,
           keyId: editing.keyId,
           name: nameInput.trim(),
         })
@@ -502,6 +521,20 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               }
             />
           </ChipModalField>
+          {editingMeta?.projectIdPlaceholder && (
+            <ChipModalField
+              type='input'
+              title='Project ID'
+              value={projectIdInput}
+              onChange={(value) => {
+                setProjectIdInput(value)
+                if (error) setError(null)
+              }}
+              placeholder={editingMeta.projectIdPlaceholder}
+              autoComplete='off'
+              maxLength={36}
+            />
+          )}
           {props.multiKey && (
             <ChipModalField
               type='input'

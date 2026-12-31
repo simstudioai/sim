@@ -43,6 +43,7 @@ type AttachmentProvider =
   | 'baseten'
   | 'nebius'
   | 'vercel-ai-gateway'
+  | 'scaleway'
   | 'ollama'
   | 'vllm'
   | 'litellm'
@@ -197,6 +198,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   baseten: 'images through image_url message parts on vision models',
   nebius: 'images through image_url message parts on vision models',
   'vercel-ai-gateway': 'images through image_url message parts on vision models',
+  scaleway: 'images through image_url message parts on vision models',
   ollama: 'images through image_url message parts on vision models',
   vllm: 'images through image_url message parts on multimodal models',
   litellm: 'images through image_url message parts on multimodal models',
@@ -226,6 +228,7 @@ function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvi
   if (providerId === 'baseten') return 'baseten'
   if (providerId === 'nebius') return 'nebius'
   if (providerId === 'vercel-ai-gateway') return 'vercel-ai-gateway'
+  if (providerId === 'scaleway') return 'scaleway'
   if (providerId === 'ollama' || providerId === 'ollama-cloud') return 'ollama'
   if (providerId === 'vllm') return 'vllm'
   if (providerId === 'litellm') return 'litellm'
@@ -448,6 +451,7 @@ function isMimeTypeSupportedByProvider(
     case 'baseten':
     case 'nebius':
     case 'vercel-ai-gateway':
+    case 'scaleway':
     case 'ollama':
     case 'vllm':
     case 'litellm':

@@ -8,6 +8,7 @@ export type ProviderName =
   | 'together'
   | 'baseten'
   | 'vercel-ai-gateway'
+  | 'scaleway'
   | 'base'
 
 export interface OpenRouterModelInfo {

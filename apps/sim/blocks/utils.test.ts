@@ -30,6 +30,7 @@ const { mockProviders } = vi.hoisted(() => ({
       together: { models: [] as string[], isLoading: false },
       baseten: { models: [] as string[], isLoading: false },
       'vercel-ai-gateway': { models: [] as string[], isLoading: false },
+      scaleway: { models: [] as string[], isLoading: false },
     },
   },
 }))
@@ -272,6 +273,7 @@ describe('getApiKeyCondition / shouldRequireApiKeyForModel', () => {
       together: { models: [], isLoading: false },
       baseten: { models: [], isLoading: false },
       'vercel-ai-gateway': { models: [], isLoading: false },
+      scaleway: { models: [], isLoading: false },
     }
     mockGetHostedModels.mockReturnValue([])
     mockGetProviderModels.mockReturnValue([])
@@ -400,6 +402,7 @@ describe('model options', () => {
       together: empty,
       baseten: empty,
       'vercel-ai-gateway': empty,
+      scaleway: empty,
     }
   })
 
