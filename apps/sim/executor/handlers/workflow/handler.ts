@@ -16,6 +16,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { getExecutionEnvironment } from '@/lib/environment/utils'
 import { buildNextCallChain, validateCallChain } from '@/lib/execution/call-chain'
 import { trackInFlightWork, waitForInFlightWork } from '@/lib/execution/in-flight-work'
+import { copyLargeValues } from '@/lib/execution/payloads/copy'
 import { readWorkflowDefinitionAsExecutor } from '@/lib/internal/workflows/read-definition'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
@@ -364,8 +365,6 @@ export class WorkflowBlockHandler implements BlockHandler {
     let childSessionStarted = false
     /** Set once the child's session reached a terminal state, so the catch doesn't re-complete it. */
     let childSessionFinalized = false
-    /** Large-value id list shared with the child (and any nested custom blocks). */
-    let sharedLargeValueIds: string[] | undefined
     let childCancellation: { signal: AbortSignal; dispose: () => void } | undefined
     let childExecutorDelegationOrigin: ExecutorDelegationOrigin | undefined
     /** Settled in `finally` once the child is fully done — see `trackInFlightWork`. */
@@ -724,19 +723,16 @@ export class WorkflowBlockHandler implements BlockHandler {
           })
         )
 
-        // Large values are scoped by execution id, so the parent must be able to
-        // read a large exposed output the child produced. ONE array is shared down
-        // the whole chain rather than copied per hop: a nested custom block pushes
-        // its own child id into this same list, so a grandchild's large output is
-        // still materializable at the top level. Copying would strand those ids at
-        // the depth that created them.
+        // Large values are scoped by execution id. ONE array is shared down the whole
+        // chain rather than copied per hop: a nested custom block pushes its own child
+        // id into this same list, so a trace that reaches a grandchild's values can
+        // still read them at the top level.
         ctx.largeValueExecutionIds ??= []
-        sharedLargeValueIds = ctx.largeValueExecutionIds
         for (const id of [ctx.executionId, childExecutionId]) {
-          if (id && !sharedLargeValueIds.includes(id)) sharedLargeValueIds.push(id)
+          if (id && !ctx.largeValueExecutionIds.includes(id)) ctx.largeValueExecutionIds.push(id)
         }
         childSession.setTraceLargeValueAccess({
-          largeValueExecutionIds: sharedLargeValueIds,
+          largeValueExecutionIds: ctx.largeValueExecutionIds,
           largeValueKeys: ctx.largeValueKeys,
           fileKeys: ctx.fileKeys,
           allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
@@ -911,11 +907,11 @@ export class WorkflowBlockHandler implements BlockHandler {
           principal: childExecutorDelegationOrigin?.principal ?? ctx.principal,
           executorDelegationOrigin: childExecutorDelegationOrigin,
           executionId: childExecutionId ?? ctx.executionId,
-          // Large values are cached per execution id, so a child running under its
-          // own id still needs the invoking run's id to read values in its inputs.
-          ...(childExecutionId && sharedLargeValueIds
-            ? { largeValueExecutionIds: sharedLargeValueIds }
-            : {}),
+          // A child may be handed any file this run can read, such as one from the run
+          // this one was restarted from.
+          largeValueExecutionIds: ctx.largeValueExecutionIds,
+          // Copied, as a run adds to its own list while it reads.
+          ...(isCustomBlock ? {} : { fileKeys: [...(ctx.fileKeys ?? [])] }),
           // Same-workspace children share the parent's frozen payer decision so
           // internal tool calls (knowledge, guardrails, MCP, Mothership) can
           // attach the required billing attribution header.
@@ -1042,7 +1038,30 @@ export class WorkflowBlockHandler implements BlockHandler {
       // failures surface identically; we just reshape the successful output. The
       // child's spend is billed by its own session, not rolled onto this block.
       if (isCustomBlock) {
-        const exposedOutput = this.projectCustomBlockOutput(executionResult, exposedOutputs)
+        const projectedOutput = this.projectCustomBlockOutput(executionResult, exposedOutputs)
+        const exposedOutput = await copyLargeValues(projectedOutput, {
+          from: {
+            workspaceId: childWorkspaceId,
+            workflowId,
+            executionId: childExecutionId,
+            largeValueExecutionIds: ctx.largeValueExecutionIds,
+            userId: childUserId,
+          },
+          to: {
+            workspaceId: ctx.workspaceId,
+            workflowId: ctx.workflowId,
+            executionId: ctx.executionId,
+            userId: ctx.userId,
+          },
+        }).catch((error) => {
+          // The child's log row already says it succeeded and the consumer sees only a reference,
+          // so this line is the one record of why the block failed.
+          logger.error('Failed to copy large values out of a custom block', {
+            childExecutionId,
+            error: getErrorMessage(error),
+          })
+          throw error
+        })
         if (ctx.resolvedSecretTraceRegistry && childResolvedSecretTraceRegistry) {
           const crossingProvenance =
             childResolvedSecretTraceRegistry.exportCommittedProvenanceForValue(exposedOutput, {

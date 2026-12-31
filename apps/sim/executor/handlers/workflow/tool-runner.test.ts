@@ -71,6 +71,23 @@ describe('runWorkflowTool execution context', () => {
     expect(ctxArg.metadata.principal).toEqual(trustedPrincipal)
   })
 
+  it('takes the files and runs a child may read only from trusted runner options', async () => {
+    const modelSuppliedContext = {
+      workspaceId: 'ws-1',
+      largeValueExecutionIds: ['model-injected'],
+      fileKeys: ['model-injected'],
+    }
+    const access = { largeValueExecutionIds: ['source-run'], fileKeys: ['granted-key'] }
+
+    await runWorkflowTool(
+      { workflowId: 'wf-child', _context: modelSuppliedContext },
+      { environmentVariables: {}, ...access }
+    )
+
+    const [ctxArg] = mockExecute.mock.calls[0]
+    expect(ctxArg).toMatchObject(access)
+  })
+
   it("hands the child the invoking run's unrecorded model total itself, not a copy", async () => {
     const unrecordedModelCost = { total: 1 }
 

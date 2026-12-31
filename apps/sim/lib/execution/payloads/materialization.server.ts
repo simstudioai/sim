@@ -283,7 +283,11 @@ function assertExecutionFileScope(key: string, options: ExecutionMaterialization
     return
   }
 
-  if (options.workflowId && parts.workflowId !== options.workflowId) {
+  /**
+   * A called workflow stores its files under its own workflow and the run's execution, so within a
+   * known workspace the execution decides, as for large values ({@link assertLargeValueRefAccess}).
+   */
+  if (!options.workspaceId && options.workflowId && parts.workflowId !== options.workflowId) {
     throw new ExecutionFileAccessError()
   }
 
