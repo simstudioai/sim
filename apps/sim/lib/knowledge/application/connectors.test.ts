@@ -1358,7 +1358,7 @@ describe('stored connector key destination', () => {
     ['gitlab', { host: '/' }, { host: 'gitlab.com' }],
     ['plane', { baseUrl: 'https://h.example/a' }, { baseUrl: 'https://H.example/a/' }],
     ['sentry', { baseUrl: 'http://h.example/a/api/0/' }, { baseUrl: 'h.example/a' }],
-    ['sentry', {}, { baseUrl: 'https://sentry.io/api/0' }],
+    ['sentry', { baseUrl: '/' }, { baseUrl: 'https://sentry.io/api/0' }],
     ['mintlify', { siteUrl: 'https://docs.example/a' }, { siteUrl: 'docs.example/b/' }],
     ['gitlab', { host: 'http://gitlab.example.com' }, { host: 'gitlab.example.com' }],
     ['zendesk', { subdomain: 'Acme ' }, { subdomain: 'acme' }],

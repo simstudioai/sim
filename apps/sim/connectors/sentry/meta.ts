@@ -31,15 +31,16 @@ const DEFAULT_HOST = 'sentry.io'
 /**
  * Normalizes the host config value: trims whitespace, strips any protocol prefix,
  * trailing slashes, and a pasted `/api` or `/api/0` suffix (the connector appends
- * `/api/0` itself), and falls back to sentry.io when empty. Genuine path prefixes
+ * `/api/0` itself), and falls back to sentry.io when nothing is left. Genuine path prefixes
  * (e.g. `company.com/sentry` for subpath self-hosted installs) are preserved.
  */
 export function normalizeSentryHost(rawHost: unknown): string {
   const host = typeof rawHost === 'string' ? rawHost.trim() : ''
-  if (!host) return DEFAULT_HOST
-  return stripTrailingSlashes(
-    stripTrailingSlashes(host.replace(/^https?:\/\//i, '')).replace(/\/api(\/0)?$/i, '')
-  ).trim()
+  return (
+    stripTrailingSlashes(
+      stripTrailingSlashes(host.replace(/^https?:\/\//i, '')).replace(/\/api(\/0)?$/i, '')
+    ).trim() || DEFAULT_HOST
+  )
 }
 
 export const sentryConnectorMeta: ConnectorMeta = {
