@@ -37,7 +37,7 @@
  *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`). It owns the retired
  *   `shadow-[inset_0_-1px_0…]` line here; `check:source-text` reports that form everywhere else.
  * - `selection-colour` (`sim-styling.md` "Color Tokens"): a `selection:bg-[var(--x)]` naming any
- *   token but `--selection-muted`. Text selection is the one global `::selection` in globals.css
+ *   token but `--selection-muted`, or any `selection:text-…` ink override. Text selection is the one global `::selection` in globals.css
  *   (translucent, no ink override), so a second selection colour is deleted, not re-tokened. Read
  *   in UI modules, the shells and emcn's own source.
  * - `arbitrary-spacing` (`sim-styling.md` "Never"; ratcheted): a spacing or size utility with an
@@ -321,14 +321,18 @@ const SELECTION_VARIANT = /(?:^|:)selection:/
 
 const SELECTION_FILL = /^bg-\[var\(--([\w-]+)\)\]$/
 
-/** A `selection:` fill naming a token other than the shared `--selection-muted`. */
+/**
+ * A `selection:` fill naming a token other than the shared `--selection-muted`, or any
+ * `selection:text-…` (the global selection keeps the text's own ink).
+ */
 function findSelectionColours(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   for (const { text, line } of stringChunks(program)) {
     for (const { token, line: tokenLine } of classTokens(text, line)) {
       if (!SELECTION_VARIANT.test(variantPrefixOf(token))) continue
-      const name = SELECTION_FILL.exec(utilityOf(token))?.[1]
-      if (name && name !== 'selection-muted') {
+      const utility = utilityOf(token)
+      const name = SELECTION_FILL.exec(utility)?.[1]
+      if ((name && name !== 'selection-muted') || utility.startsWith('text-')) {
         violations.push({ rule: 'selection-colour', file, line: tokenLine, detail: token })
       }
     }
