@@ -36,7 +36,7 @@ Enter **Regex Pattern**, for example an email pattern:
 ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
 ```
 
-Patterns use RE2's linear-time engine. Lookahead, lookbehind, and backreferences are unsupported and fail validation. To require that content does not contain a pattern, use a Condition or Function instead: a Regex Match that fails always takes the error port.
+Patterns use RE2's linear-time engine. Lookahead, lookbehind, and backreferences are unsupported and fail validation. To require that content does not contain a pattern, use a Condition or Function instead: a **Regex Match** that fails always takes the error port.
 
 ### Hallucination check
 
@@ -45,7 +45,7 @@ Select **Knowledge Base** and **Model**. There is no default model. The block re
 | Field | Behavior |
 | --- | --- |
 | **Confidence** | Minimum passing score from 0 to 10; default 3. |
-| **Top K** | Advanced number of retrieved chunks; default 5, maximum 20. More chunks add context, latency, and tokens. |
+| **Number of Chunks to Retrieve** | Under **Additional fields**; default 5, maximum 20. More chunks add context, latency, and tokens. |
 
 The scale runs from 0 (ungrounded) to 10 (fully supported according to the model). It is a model judgment, not proof that every claim is correct. No relevant retrieved context fails the check. Sim Cloud supplies credentials for supported hosted models; other models or deployments can require your own.
 

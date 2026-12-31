@@ -5,7 +5,7 @@ description: Connect external MCP servers and control which operations your work
 
 import { Callout } from '@/components/ui/callout'
 
-MCP, the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro), connects AI applications to external tools. Register a remote server in a workspace, authorize its connection, and give its operations to an **Agent** block or run them with an **MCP** block.
+MCP, the [Model Context Protocol](https://modelcontextprotocol.io/docs/getting-started/intro), connects AI applications to external tools. Register a remote server in a workspace, sign in if it uses OAuth, and give its operations to an **Agent** block or run them with an **MCP** block.
 
 Each workspace that needs a server registers it separately. To connect an external app to Sim itself, use the [Sim MCP server](/mcp/overview), [workflow deployment MCP](/workflows/deployment/mcp), or [Search MCP](/search/mcp).
 
@@ -58,7 +58,7 @@ Sim masks exact secret values in stored MCP tool-call traces unless the secret's
 
 ### Connection identity
 
-An OAuth server uses the connection of the person running the workflow, so each member may need to authorize their own account. Runs with no signed-in caller, such as schedules and webhooks, use the connection of the person the run is attributed to.
+An OAuth server uses the connection of the person running the workflow, so each member may need to sign in with their own account. Runs with no signed-in caller, such as schedules and webhooks, use the connection of the person the run is attributed to.
 
 A managed connection instead uses the account selected in [Credential groups](/platform/connected-accounts), and is configured in **Settings → Credential groups**.
 
@@ -77,7 +77,7 @@ The Agent decides when to call each tool and fills its arguments. Per-tool **Per
 
 ### Dynamic server attachment
 
-Select **MCP Server (Advanced)** to enter a server or managed-connection ID, or a reference to an upstream value. **Tool IDs** takes exact operation names, such as `search_docs`, without a server prefix; they can't be references. The access policy applies to whichever connection the server reference resolves to at runtime.
+Select **MCP server (advanced)** to enter a server or managed-connection ID, or a reference to an upstream value. Add operations under **Add tool ID…** by exact name, such as `search_docs`, without a server prefix; they can't be references. The access policy applies to whichever connection the server reference resolves to at runtime.
 
 ### Operations access
 
@@ -96,9 +96,9 @@ A call fails on a missing or forbidden operation, an invalid connection scope, a
 Use an **MCP** block to run an operation as a fixed step, or to list operations. Select its **Action**:
 
 - **Run operation** runs one operation. A selected operation shows its argument fields. When the server or operation comes from a reference, supply a JSON arguments object instead; Sim validates it against the operation's schema.
-- **List operations** returns the operations' names, descriptions, and input schemas without running any. **Search operations** filters by name and description. **Page size** (advanced) accepts 1–100 and defaults to 100.
+- **List operations** returns the operations' names, descriptions, and input schemas without running any. **Search operations** filters by name and description. **Page size** (under **Additional fields**) accepts 1–100 and defaults to 100.
 
-**MCP Server** takes a server or a managed connection: pick one in Basic mode, or enter an ID or reference in Advanced mode.
+**MCP Server** takes a server or a managed connection: pick one, or choose **Switch to manual ID** to enter an ID or reference.
 
 ### Outputs and pagination
 
@@ -110,11 +110,11 @@ Use an **MCP** block to run an operation as a fixed step, or to list operations.
 | `hasMore` | Whether more authorized operations remain in the discovered inventory |
 | `content` | The MCP content array returned by a run operation |
 
-While `hasMore` is true, pass `nextCursor` into **Cursor** (advanced) for the next page. Paging does not lift the discovery limits below.
+While `hasMore` is true, pass `nextCursor` into **Cursor** (under **Additional fields**) for the next page. Paging does not lift the discovery limits below.
 
 ## Refresh and troubleshoot
 
-The tool list can be a few minutes old, and a failed server is not retried for a short time. **Refresh** on the server's detail page fetches current tools and retries a failed server. It updates matching tools in draft Agent blocks; redeploy for deployed runs to pick up the changes. An operation the server removed stays in the Agent and fails when called. Dynamic attachments discover tools when they run.
+The tool list can be a few minutes old, and a failed server is not retried for a short time. **Refresh tools** on the server's detail page fetches current tools and retries a failed server. It updates matching tools in draft Agent blocks; redeploy for deployed runs to pick up the changes. An operation the server removed stays in the Agent and fails when called. Dynamic attachments discover tools when they run.
 
 ### Discovery limits
 
