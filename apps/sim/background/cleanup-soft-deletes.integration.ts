@@ -44,7 +44,7 @@ async function seedRelease(deletedAt: string | null, sizeBytes: number, patch: n
   return { fileId, releaseId }
 }
 
-afterAll(() => control.end())
+afterAll(() => Promise.all([control.end(), dbFor('cleanup').$client.end()]))
 
 describe('Retention cleanup of deleted owned bodies', () => {
   beforeAll(async () => {
