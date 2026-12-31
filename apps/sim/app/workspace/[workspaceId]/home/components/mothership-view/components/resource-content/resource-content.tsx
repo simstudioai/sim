@@ -36,10 +36,6 @@ import {
   previewModeOptions,
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
-import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
-import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
-import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
 import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { reachableHost } from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
@@ -105,7 +101,6 @@ function useOpenInternalLink() {
 
 interface ResourceContentProps {
   workspaceId: string
-  desktopScopeId: string
   onTableViewContextChange?: (tableId: string, context: MothershipTableViewContext) => void
   resource: MothershipResource
   previewSession?: FilePreviewSession | null
@@ -117,10 +112,6 @@ interface ResourceContentProps {
    * up Cmd/Ctrl+F while the panel is collapsed. Defaults to visible.
    */
   visible?: boolean
-  /** Registers the active browser's targeted renderer-overlay handshake. */
-  onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
-  /** Opens a terminal tab from a blank browser tab's page; without it the page offers none. */
-  onOpenTerminal?: () => void
   /** Called once a log's read confirms it no longer exists, so the chat drops its tab. */
   onNotFound?: (resource: MothershipResource) => void
 }
@@ -174,15 +165,12 @@ function useAgentFileEditLock(isStreamingToFile: boolean, isAgentResponding: boo
 /** The active resource's page in the panel, each kind embedded as its own page shows it. */
 export const ResourceContent = memo(function ResourceContent({
   workspaceId,
-  desktopScopeId,
   resource,
   onTableViewContextChange,
   previewSession,
   isAgentResponding,
   previewContextKey,
   visible = true,
-  onBrowserOverlayControllerChange,
-  onOpenTerminal,
   onNotFound,
 }: ResourceContentProps) {
   const observedTableViewRef = useRef<{ tableId: string; viewId?: string } | null>(null)
@@ -351,28 +339,6 @@ export const ResourceContent = memo(function ResourceContent({
           onNotFound={onNotFound ? () => onNotFound(resource) : undefined}
         />
       )
-
-    case 'generic':
-      return <GenericResourceContent key={resource.id} />
-
-    case 'browser':
-      // One panel serves every browser tab of the chat: the desktop app
-      // composites whichever page is selected, so switching tabs must not
-      // remount it.
-      return (
-        <BrowserSession
-          key={desktopScopeId}
-          scopeId={desktopScopeId}
-          visible={visible}
-          onOverlayControllerChange={onBrowserOverlayControllerChange}
-          onOpenTerminal={onOpenTerminal}
-        />
-      )
-
-    case 'terminal':
-      // One panel serves every terminal tab of the chat, keeping each shell's
-      // emulator alive across tab switches.
-      return <TerminalSession key={desktopScopeId} scopeId={desktopScopeId} visible={visible} />
 
     default:
       return null
