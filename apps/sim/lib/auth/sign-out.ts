@@ -29,15 +29,17 @@ export async function signOutAndRedirect(
     }
     const signedOut = (async () => {
       try {
-        await signOut()
+        // Better Auth reports a refused sign-out in the result rather than by throwing.
+        const result = await signOut()
+        if (result?.error) throw new Error(result.error.message ?? 'Sign-out failed')
         return true
       } catch (error) {
         logger.error('Error signing out:', { error })
         return false
       }
     })()
-    // Other tabs reload once told, so they hear only after the session is gone.
-    const inMemoryResetSucceeded = await clearUserData({ notifyOtherTabsAfter: signedOut })
+    // Other tabs reload once told, so they hear only once the session is gone.
+    const inMemoryResetSucceeded = await clearUserData({ notifyOtherTabsIf: signedOut })
     canNavigateInApp = (await signedOut) && inMemoryResetSucceeded
   } catch (error) {
     logger.error('Error clearing user data on sign-out:', { error })

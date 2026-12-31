@@ -159,7 +159,9 @@ export class PendingFileDocUpdateJournal {
     return this.enqueue(
       async () => {
         let result = limited
+        let journaled = false
         await userDataStorage.update<unknown>(this.key, (value) => {
+          journaled = true
           const now = Date.now()
           const documents = liveDocuments(value, now)
           const existing = documents.find(
@@ -208,6 +210,8 @@ export class PendingFileDocUpdateJournal {
           }
           return record(retained)
         })
+        // An erased store runs no update at all; that is no journal, not a size limit.
+        if (!journaled) return { pendingUpdate, status: 'unavailable' as const }
         if (result.status === 'limit-exceeded') {
           logger.warn('Pending file edits exceeded the crash-recovery journal limit')
         }

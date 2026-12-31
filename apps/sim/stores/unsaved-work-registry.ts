@@ -34,8 +34,10 @@ if (channel) {
     const { requestId } = request
     channel.postMessage({ type: 'saving', requestId, tabId } satisfies SaveRequest)
     const timeoutMs = Math.min(Number(request.timeoutMs) || 0, MAX_SAVE_TIMEOUT_MS)
-    void saveThisTab(timeoutMs).then(() => {
-      channel.postMessage({ type: 'saved', requestId, tabId } satisfies SaveRequest)
+    void saveThisTab(timeoutMs).then((unsaved) => {
+      // Staying silent leaves the requester counting this tab as unsaved when its wait ends.
+      if (unsaved === 0)
+        channel.postMessage({ type: 'saved', requestId, tabId } satisfies SaveRequest)
     })
   })
 }

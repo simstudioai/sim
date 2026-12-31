@@ -368,7 +368,12 @@ export function useAutosave({
 
   // Sign-out saves these edits first, then erases the local draft.
   useEffect(
-    () => registerUnsavedWork({ hasUnsavedWork: hasSavableEdits, save: saveImmediately }),
+    () =>
+      registerUnsavedWork({
+        // A discard whose correction failed still has the discarded edit on the server.
+        hasUnsavedWork: () => hasSavableEdits() || failedCorrectionTargetRef.current !== null,
+        save: saveImmediately,
+      }),
     [hasSavableEdits, saveImmediately]
   )
 

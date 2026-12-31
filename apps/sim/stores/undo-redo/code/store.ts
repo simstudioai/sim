@@ -26,6 +26,7 @@ interface CodeUndoRedoState {
   undo: (workflowId: string, blockId: string, subBlockId: string) => CodeUndoRedoEntry | null
   redo: (workflowId: string, blockId: string, subBlockId: string) => CodeUndoRedoEntry | null
   clear: (workflowId: string, blockId: string, subBlockId: string) => void
+  reset: () => void
 }
 
 const DEFAULT_CAPACITY = 500
@@ -137,6 +138,7 @@ export const useCodeUndoRedoStore = create<CodeUndoRedoState>()(
           const { [key]: _, ...rest } = state.stacks
           set({ stacks: rest })
         },
+        reset: () => set({ stacks: {} }),
       }),
       {
         name: 'code-undo-redo-store',
@@ -151,4 +153,4 @@ export const useCodeUndoRedoStore = create<CodeUndoRedoState>()(
   )
 )
 
-registerUserDataReset('code-undo-redo', () => useCodeUndoRedoStore.setState({ stacks: {} }))
+registerUserDataReset('code-undo-redo', () => useCodeUndoRedoStore.getState().reset())

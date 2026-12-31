@@ -140,15 +140,22 @@ describe('telling other tabs', () => {
   })
 
   it('tells other tabs once, and only after the session has ended', async () => {
-    const sessionEnded = createDeferred<void>()
+    const sessionEnded = createDeferred<boolean>()
 
-    const cleared = clearUserData({ notifyOtherTabsAfter: sessionEnded.promise })
+    const cleared = clearUserData({ notifyOtherTabsIf: sessionEnded.promise })
     await vi.waitFor(() => expect(mockResetAllStores).toHaveBeenCalledOnce())
     await flushMacrotask()
     expect(mockAnnounce).not.toHaveBeenCalled()
 
-    sessionEnded.resolve()
+    sessionEnded.resolve(true)
     await cleared
     expect(mockAnnounce).toHaveBeenCalledOnce()
+  })
+
+  it('keeps other tabs as they are when the session did not end', async () => {
+    await clearUserData({ notifyOtherTabsIf: Promise.resolve(false) })
+
+    expect(mockResetAllStores).toHaveBeenCalledOnce()
+    expect(mockAnnounce).not.toHaveBeenCalled()
   })
 })

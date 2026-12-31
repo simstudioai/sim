@@ -1,7 +1,6 @@
 'use client'
 
 import { createLogger } from '@sim/logger'
-import { noop } from '@sim/utils/helpers'
 import { stopAllDesktopTools } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
 import { announceIdentityBoundary } from '@/stores/identity-boundary'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
@@ -16,8 +15,8 @@ const SIGNED_OUT_ABORT_REASON = 'identity_boundary:clearUserData'
 
 interface ClearUserDataOptions {
   preserveRecentImpersonations?: boolean
-  /** Holds the notice to other tabs until this settles, such as the request ending the session. */
-  notifyOtherTabsAfter?: Promise<unknown>
+  /** Tells other tabs only once this resolves true, such as the request ending the session. */
+  notifyOtherTabsIf?: Promise<boolean>
 }
 
 /**
@@ -72,7 +71,7 @@ export async function clearUserData(options: ClearUserDataOptions = {}): Promise
 
   if (!cleanupFailed) logger.info('User data cleared successfully')
   useSettingsDirtyStore.getState().reset()
-  await options.notifyOtherTabsAfter?.catch(noop)
-  announceIdentityBoundary()
+  const notify = (await options.notifyOtherTabsIf?.catch(() => false)) ?? true
+  if (notify) announceIdentityBoundary()
   return inMemoryResetSucceeded
 }
