@@ -3,15 +3,18 @@
  */
 import { flushMacrotask } from '@sim/testing'
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import {
+  identityBoundaryMock,
+  identityBoundaryMockFns,
+} from '@sim/testing/mocks/identity-boundary.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockAnnounce, mockModuleLoaded, mockResetAllStores } = vi.hoisted(() => ({
-  mockAnnounce: vi.fn(),
+const { mockModuleLoaded, mockResetAllStores } = vi.hoisted(() => ({
   mockModuleLoaded: vi.fn(),
   mockResetAllStores: vi.fn(),
 }))
 
-vi.mock('@/stores/identity-boundary', () => ({ announceIdentityBoundary: mockAnnounce }))
+vi.mock('@/stores/identity-boundary', () => identityBoundaryMock)
 
 vi.mock('@/stores/reset-all-stores', () => {
   mockModuleLoaded()
@@ -136,7 +139,7 @@ describe('telling other tabs', () => {
     vi.stubGlobal('localStorage', new EnumerableStorage())
     vi.stubGlobal('sessionStorage', new EnumerableStorage())
     mockResetAllStores.mockReset()
-    mockAnnounce.mockClear()
+    identityBoundaryMockFns.mockAnnounceIdentityBoundary.mockClear()
   })
 
   it('tells other tabs once, and only after the session has ended', async () => {
@@ -145,17 +148,17 @@ describe('telling other tabs', () => {
     const cleared = clearUserData({ notifyOtherTabsIf: sessionEnded.promise })
     await vi.waitFor(() => expect(mockResetAllStores).toHaveBeenCalledOnce())
     await flushMacrotask()
-    expect(mockAnnounce).not.toHaveBeenCalled()
+    expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).not.toHaveBeenCalled()
 
     sessionEnded.resolve(true)
     await cleared
-    expect(mockAnnounce).toHaveBeenCalledOnce()
+    expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).toHaveBeenCalledOnce()
   })
 
   it('keeps other tabs as they are when the session did not end', async () => {
     await clearUserData({ notifyOtherTabsIf: Promise.resolve(false) })
 
     expect(mockResetAllStores).toHaveBeenCalledOnce()
-    expect(mockAnnounce).not.toHaveBeenCalled()
+    expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).not.toHaveBeenCalled()
   })
 })

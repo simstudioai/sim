@@ -2,15 +2,14 @@
  * @vitest-environment jsdom
  */
 import { act } from 'react'
+import {
+  identityBoundaryMock,
+  identityBoundaryMockFns,
+} from '@sim/testing/mocks/identity-boundary.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSessionEndedElsewhere } = vi.hoisted(() => ({
-  mockSessionEndedElsewhere: vi.fn(() => false),
-}))
-vi.mock('@/stores/identity-boundary', () => ({
-  isSessionEndedElsewhere: mockSessionEndedElsewhere,
-}))
+vi.mock('@/stores/identity-boundary', () => identityBoundaryMock)
 
 import { useBeforeUnloadWhile } from '@/hooks/use-before-unload-while'
 
@@ -39,12 +38,12 @@ describe('useBeforeUnloadWhile', () => {
   })
 
   it('asks before leaving while its work is unsaved', () => {
-    mockSessionEndedElsewhere.mockReturnValue(false)
+    identityBoundaryMockFns.mockIsSessionEndedElsewhere.mockReturnValue(false)
     expect(leave()).toBe(true)
   })
 
   it('lets the tab go once another tab ended the session, since nothing can be saved', () => {
-    mockSessionEndedElsewhere.mockReturnValue(true)
+    identityBoundaryMockFns.mockIsSessionEndedElsewhere.mockReturnValue(true)
     expect(leave()).toBe(false)
   })
 })

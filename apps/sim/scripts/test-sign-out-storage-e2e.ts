@@ -188,8 +188,11 @@ async function inspectStore(
   records: Record<string, unknown> = {}
 ): Promise<{ keys: string[]; holdsMarker: boolean }> {
   return page.evaluate(
-    ({ name, store, marker, records }) =>
-      new Promise<{ keys: string[]; holdsMarker: boolean }>((resolveStore, rejectStore) => {
+    async ({ name, store, marker, records }) => {
+      // Reading must not create the database, or the proof could not see a page that never made one.
+      const exists = (await indexedDB.databases()).some((database) => database.name === name)
+      if (!exists && Object.keys(records).length === 0) return { keys: [], holdsMarker: false }
+      return new Promise<{ keys: string[]; holdsMarker: boolean }>((resolveStore, rejectStore) => {
         const open = indexedDB.open(name)
         open.onupgradeneeded = () => open.result.createObjectStore(store)
         open.onerror = () => rejectStore(open.error)
@@ -215,7 +218,8 @@ async function inspectStore(
             rejectStore(transaction.error)
           }
         }
-      }),
+      })
+    },
     { name: IDB_NAME, store: IDB_STORE, marker, records }
   )
 }
@@ -279,7 +283,11 @@ async function typeAtEnd(page: Page, text: string) {
     })
     .toBe(true)
   await page.keyboard.press('End')
-  await page.keyboard.type(text)
+  // The editor applies a caret move on the next animation frame; typing sooner drops keys.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  )
+  await page.keyboard.type(text, { delay: 20 })
   await expect
     .poll(() =>
       page
@@ -419,6 +427,28 @@ try {
     }
   )
   await context.close()
+
+  await check(
+    "an anonymous visitor's sign-in page creates no user database",
+    undefined,
+    async () => {
+      const visitor = await browser.newContext()
+      try {
+        const page = await visitor.newPage()
+        await page.goto(new URL('/login', baseUrl).href, {
+          waitUntil: 'networkidle',
+          timeout: PAGE_LOAD_TIMEOUT_MS,
+        })
+        await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+        const databases = await page.evaluate(async () =>
+          (await indexedDB.databases()).map((database) => database.name)
+        )
+        assert(!databases.includes(IDB_NAME), 'The signed-out page made no user database')
+      } finally {
+        await visitor.close()
+      }
+    }
+  )
 } catch (error) {
   logger.error(failureMessage(error))
   process.exitCode = 1

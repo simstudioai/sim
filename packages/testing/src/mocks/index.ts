@@ -231,6 +231,7 @@ export {
 } from './execution-signal.mock'
 export { executorPrincipalMock, executorPrincipalMockFns } from './executor-principal.mock'
 export { featureFlagsMock, featureFlagsMockFns } from './feature-flags.mock'
+export { identityBoundaryMock, identityBoundaryMockFns } from './identity-boundary.mock'
 // Isolated VM mocks (for @/lib/execution/isolated-vm)
 export { isolatedVmMock, isolatedVmMockFns, resetIsolatedVmMock } from './isolated-vm.mock'
 // Executor mocks - use side-effect import: import '@sim/testing/mocks/executor'

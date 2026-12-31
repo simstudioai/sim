@@ -4,20 +4,19 @@
 import { act, useContext } from 'react'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
+import {
+  identityBoundaryMock,
+  identityBoundaryMockFns,
+} from '@sim/testing/mocks/identity-boundary.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const storage = vi.hoisted(() => ({
-  erase: vi.fn(async () => {}),
-  follow: vi.fn(() => () => {}),
-}))
+const storage = vi.hoisted(() => ({ erase: vi.fn(async () => {}) }))
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/stores/user-data-storage', () => ({ eraseUserDataStorage: storage.erase }))
-vi.mock('@/stores/identity-boundary', () => ({
-  followIdentityBoundariesInOtherTabs: storage.follow,
-}))
+vi.mock('@/stores/identity-boundary', () => identityBoundaryMock)
 
 import type { AppSession } from '@/lib/auth/session-response'
 import {
@@ -255,7 +254,7 @@ describe('SessionProvider', () => {
 describe('SessionProvider browser data', () => {
   beforeEach(() => {
     storage.erase.mockClear()
-    storage.follow.mockClear()
+    identityBoundaryMockFns.mockFollowIdentityBoundariesInOtherTabs.mockClear()
     setSearch('')
   })
 
@@ -289,7 +288,7 @@ describe('SessionProvider browser data', () => {
     const h = renderProvider()
     await flushUntil(() => storage.erase.mock.calls.length > 0)
 
-    expect(storage.follow).toHaveBeenCalledOnce()
+    expect(identityBoundaryMockFns.mockFollowIdentityBoundariesInOtherTabs).toHaveBeenCalledOnce()
     h.unmount()
   })
 })
