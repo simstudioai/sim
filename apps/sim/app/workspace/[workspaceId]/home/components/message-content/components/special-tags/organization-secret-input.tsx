@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
+import { textLinkClass } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { LoadingStatus } from '@/components/ui'
@@ -79,7 +80,7 @@ export function OrganizationSecretInputHost({
           <>
             Enable Generic secrets in{' '}
             <SettingsGuardedLink
-              className='underline'
+              className={textLinkClass}
               href={organizationRoutes(organizationId).settingsSection('integrations')}
             >
               Integrations settings

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, textLinkClass } from '@sim/emcn'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
@@ -88,7 +88,8 @@ export function SimResourceCell({
       <a
         href={href}
         className={cn(
-          'min-w-0 overflow-clip text-ellipsis text-[var(--text-primary)] underline underline-offset-2 hover-hover:opacity-70',
+          'min-w-0 overflow-clip text-ellipsis',
+          textLinkClass,
           isEditing && 'pointer-events-none'
         )}
         onClick={(e) => e.stopPropagation()}

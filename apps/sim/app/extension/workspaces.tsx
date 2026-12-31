@@ -8,6 +8,7 @@ import {
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
+  sectionTitleClassName,
   useScrollEdges,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
@@ -38,7 +39,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
       )}
     >
       <div className='flex flex-col gap-4'>
-        <h1 className='text-lg font-medium'>Workspaces</h1>
+        <h1 className={sectionTitleClassName}>Workspaces</h1>
         {!workspaces ? null : workspaces.length ? (
           <nav aria-label='Workspaces'>
             <ul className={activityListClass}>

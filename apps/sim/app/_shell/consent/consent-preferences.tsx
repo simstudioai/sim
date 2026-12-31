@@ -5,12 +5,6 @@ import { useConsentManager } from '@c15t/nextjs/headless'
 import { Label, Switch } from '@sim/emcn'
 import type { ConsentCategory } from '@/lib/consent/constants'
 
-/**
- * Inline link chrome for the consent surfaces, defined here — the module both
- * consumers already share — so it exists once.
- */
-export const CONSENT_LINK_CLASS = 'text-[var(--text-primary)] underline underline-offset-2'
-
 interface ConsentCategoryCopy {
   title: string
   description: string

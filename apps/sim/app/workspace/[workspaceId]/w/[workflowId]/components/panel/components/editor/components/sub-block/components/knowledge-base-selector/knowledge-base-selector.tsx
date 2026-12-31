@@ -228,7 +228,7 @@ export function KnowledgeBaseSelector({
         }
       />
       {hasMemberScopedSelection && (
-        <p className='mt-1.5 text-caption leading-snug text-[var(--text-muted)]'>
+        <p className='mt-1.5 text-caption leading-4.5 text-[var(--text-muted)]'>
           Per-member documents are searched only when the person running the workflow has connected
           their account. Scheduled, API, webhook and chat runs search workspace documents only
         </p>

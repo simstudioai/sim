@@ -48,6 +48,19 @@ export const focusRingOnFillClass = '[--focus-ring:var(--text-inverse)]'
 export const focusRingOutsetClass =
   'scroll-m-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]'
 /**
+ * The one inline text link: a link inside running text, a caption, a table cell or a chat reply
+ * (`.sim-prose a` paints the same look). `--brand-blue` ink, underlined on hover, with the
+ * {@link focusRingOutsetClass} ring so the ring never sits on the glyphs. Buttons that read as
+ * a link in a sentence ("Reset", "Cancel") use it too. `check:source-conventions` refuses a
+ * hand-written `underline` in app code.
+ */
+export const textLinkClass = `rounded-sm text-[var(--brand-blue)] underline-offset-2 hover-hover:underline ${focusRingOutsetClass}`
+/**
+ * A row's title that opens its page (a member's name, a workflow in a list): it keeps the row's
+ * ink and underlines on hover and keyboard focus. Text inside a sentence is {@link textLinkClass}.
+ */
+export const titleLinkClass = 'underline-offset-2 focus-visible:underline hover-hover:underline'
+/**
  * The selected state under `forced-colors: active` (Windows high contrast). The OS
  * drops box-shadows and background images and repaints author colours, so a
  * selection drawn as a fill alone vanishes. This repaints it in the system

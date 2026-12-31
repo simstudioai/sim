@@ -2,11 +2,12 @@
 
 import { useState } from 'react'
 import { useConsentManager } from '@c15t/nextjs/headless'
+import { textLinkClass } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
-import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
+import { ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
 
 /** The cookies section, backed by the root hosted consent store. */
 export function CookiePreferences() {
@@ -58,7 +59,7 @@ export function CookiePreferences() {
           href={`${SIM_SITE_URL}/cookie-policy`}
           target='_blank'
           rel='noopener noreferrer'
-          className={CONSENT_LINK_CLASS}
+          className={textLinkClass}
         >
           Cookie Policy
         </a>{' '}

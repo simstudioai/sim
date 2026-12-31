@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { cn, focusRingOutsetClass, Tooltip } from '@sim/emcn'
+import { textLinkClass, Tooltip } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
@@ -126,14 +126,7 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
         {zoomed && (
           <>
             {' · '}
-            <button
-              type='button'
-              className={cn(
-                'text-[var(--text-muted)] underline-offset-2 transition-colors hover-hover:text-[var(--text-primary)] hover-hover:underline',
-                focusRingOutsetClass
-              )}
-              onClick={time.reset}
-            >
+            <button type='button' className={textLinkClass} onClick={time.reset}>
               Reset
             </button>
           </>

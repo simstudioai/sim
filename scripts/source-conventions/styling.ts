@@ -18,6 +18,7 @@
  *   holds a raw colour (`bg-[#fff]`, `shadow-[0_1px_rgba(…)]`, `[color:#000]`) or that names
  *   Tailwind's stock palette (`text-gray-500`, `ring-blue-500/50`). Colours are tokens; a
  *   genuinely dynamic one (a brand fill) is an inline `style`, which this rule does not read.
+ *   Also read in emcn's own source.
  * - `size-shorthand` (`sim-styling.md` "Type, spacing, radii, shadows"): one class string sets
  *   `h-X` and `w-X` to the same value under the same variants; that is `size-X`. `screen` and the
  *   viewport units differ per axis and are not counted. Read in every `apps/*` and `packages/*`
@@ -44,6 +45,21 @@
  *   spacing scale has a step for every multiple of 0.25 (4px per unit), so each whole-pixel value
  *   is a scale class (`w-[354px]` → `w-88.5`, `1px` → `px`). Read in UI modules, the shells and
  *   emcn's own source.
+ * - `inline-link` (`sim-styling.md` "Color Tokens"): a class token `underline`, at rest or behind
+ *   a hover variant. An inline link is emcn's `textLinkClass` (a row's title link
+ *   `titleLinkClass`), so every link in text looks and hovers the same. A descendant variant
+ *   (`[&_a]:underline` in a markdown renderer, `[&::highlight(…)]:underline` on a find mark) and
+ *   a `focus-visible:underline` focus mark are not counted. UI modules and the shells only.
+ * - `stock-leading` (`sim-styling.md` "Type, spacing, radii, shadows"): Tailwind's stock
+ *   `leading-tight|snug|normal|relaxed|loose` or a unitless `leading-[1.5]`. Line height is on the
+ *   scale (`leading-4.5`, `leading-5`, `leading-5.25`, `leading-6`, `leading-7`, `leading-body`);
+ *   `leading-none` (a glyph's box) is allowed. A mention chip that must scale with the heading it
+ *   sits in keeps its unitless leading (`STOCK_LEADING_EXEMPT`). Read in UI modules, the shells
+ *   and emcn's own source.
+ * - `scrim-colour` (`sim-styling.md` "Type, spacing, radii, shadows"): `bg-black` or
+ *   `bg-black/N`. A dimmed backdrop is `bg-[var(--scrim)]` (`--scrim-media` behind a photo). The
+ *   workflow canvas (`/w/[workflowId]/`) keeps its own palette and is not read. Read in UI
+ *   modules, the shells and emcn's own source.
  */
 import {
   type Check,
@@ -81,6 +97,12 @@ const FIXES = {
     'Delete the selection override: text selection is the global `::selection` (`--selection-muted`, no ink override) in apps/sim/app/_styles/globals.css, the same on every surface (.claude/rules/sim-styling.md "Color Tokens").',
   'arbitrary-spacing':
     'Use the spacing scale: a step is 4px, so `N` px is `N / 4` (`gap-[8px]` → `gap-2`, `w-[354px]` → `w-88.5`, `h-[1px]` → `h-px`). An arbitrary value is for a token or a calc (`w-[var(--sidebar-width)]`), never a pixel literal (.claude/rules/sim-styling.md "Never").',
+  'inline-link':
+    'Use `textLinkClass` from `@sim/emcn` for a link in text (blue, underlined on hover, the outset focus ring), or `titleLinkClass` for a row\'s title that opens its page (.claude/rules/sim-styling.md "Color Tokens").',
+  'stock-leading':
+    'Use the line-height scale: `leading-4.5` (12px captions), `leading-5`, `leading-5.25`, `leading-6`, `leading-7`, `leading-body` (14px prose); `leading-none` for a glyph box (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'scrim-colour':
+    'A backdrop dims with `bg-[var(--scrim)]` (`bg-[var(--scrim-media)]` behind a photo or video), never a raw `bg-black/…` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
   'arbitrary-radius-shadow':
     'Use a radius or shadow token (`rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-card`, `rounded-2xl`; `shadow-subtle`, `shadow-medium`, `shadow-overlay`, `shadow-kbd`, …), or `rounded-[inherit]` / one `var(--…)` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
 }
@@ -335,6 +357,40 @@ function findClassTokenRules(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** Variants that leave a token on the element itself at rest or on hover: none, or only hovers. */
+const AT_REST_OR_HOVER = /^(?:(?:hover|hover-hover|group-hover(?:\/[\w-]+)?):)*$/
+
+const STOCK_LEADING = /^leading-(?:tight|snug|normal|relaxed|loose|\[\d*\.?\d+\])$/
+
+/** An inline mention chip in the rich markdown editor sizes with the heading or paragraph it sits in. */
+const STOCK_LEADING_EXEMPT = new Set([
+  'apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/mention-chip.tsx',
+])
+
+const RAW_SCRIM = /^bg-black(?:\/\S+)?$/
+
+/** Every class token of a file that `matches`, reported under one rule. */
+function findTokens(
+  file: string,
+  program: Node,
+  rule: StylingRule,
+  matches: (token: string, text: string) => boolean
+): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      if (matches(token, text)) violations.push({ rule, file, line: tokenLine, detail: token })
+    }
+  }
+  return violations
+}
+
+/** A lone `'underline'` string is a value (a `variant`, an email's `textDecoration`), not a class list. */
+const isLinkUnderline = (token: string, text: string) =>
+  text.trim() !== 'underline' &&
+  utilityOf(token) === 'underline' &&
+  AT_REST_OR_HOVER.test(variantPrefixOf(token))
+
 const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) => (f.inSim || f.shell) && !f.test && /text-\[\d/.test(f.source),
@@ -346,7 +402,7 @@ const CHECKS: Array<Check<StylingRule>> = [
   },
   {
     wants: (f) =>
-      f.styled &&
+      (f.styled || f.chrome) &&
       /\[[^\]]*(?:#|rgb|hsl|okl)|-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/.test(
         f.source
       ),
@@ -371,6 +427,26 @@ const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) => (f.styled || f.chrome) && /-\[\d+px\]/.test(f.source),
     find: (f, program) => findArbitrarySpacing(f.path, program),
+  },
+  {
+    wants: (f) => f.styled && /\bunderline\b/.test(f.source),
+    find: (f, program) => findTokens(f.path, program, 'inline-link', isLinkUnderline),
+  },
+  {
+    wants: (f) =>
+      (f.styled || f.chrome) &&
+      !STOCK_LEADING_EXEMPT.has(f.path) &&
+      /leading-(?:tight|snug|normal|relaxed|loose|\[\d*\.?\d)/.test(f.source),
+    find: (f, program) =>
+      findTokens(f.path, program, 'stock-leading', (token) => STOCK_LEADING.test(utilityOf(token))),
+  },
+  {
+    wants: (f) =>
+      (f.styled || f.chrome) &&
+      !f.path.includes('/w/[workflowId]/') &&
+      /\bbg-black\b/.test(f.source),
+    find: (f, program) =>
+      findTokens(f.path, program, 'scrim-colour', (token) => RAW_SCRIM.test(utilityOf(token))),
   },
 ]
 

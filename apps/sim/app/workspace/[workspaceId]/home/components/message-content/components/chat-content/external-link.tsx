@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
-import { PROSE_LINK_CLASS } from '@/components/chat/source-link'
+import { textLinkClass } from '@sim/emcn'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SourcePreview } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-preview'
@@ -23,7 +23,7 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
     <SourcePreview key={source.url} source={source}>
       <a
         href={href}
-        className={PROSE_LINK_CLASS}
+        className={textLinkClass}
         target='_blank'
         rel='noopener noreferrer'
         onClick={navigate}

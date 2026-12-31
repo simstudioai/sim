@@ -113,7 +113,7 @@ export function Lightbox({ children, src, alt }: LightboxProps) {
       <ModalContent
         size='full'
         srTitle={alt || 'Media viewer'}
-        overlayClassName='bg-black/80'
+        overlayClassName='bg-[var(--scrim-media)]'
         className='h-dvh max-h-none w-screen max-w-none min-w-full gap-3 py-4 outline-none'
         onClick={(event) => {
           const { target } = event

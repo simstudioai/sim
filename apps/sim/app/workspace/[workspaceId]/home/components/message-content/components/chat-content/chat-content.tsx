@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { textLinkClass } from '@sim/emcn'
 import type { Nodes } from 'hast'
 import { Streamdown } from 'streamdown'
 import {
@@ -19,7 +20,7 @@ import {
   INCOMPLETE_LINK_HREF,
   MARKDOWN_REMARK_PLUGINS,
 } from '@/components/chat/chat-markdown'
-import { externalLinkHostname, PROSE_LINK_CLASS } from '@/components/chat/source-link'
+import { externalLinkHostname } from '@/components/chat/source-link'
 import {
   inlineChatImageUrl,
   isInlineFileReference,
@@ -219,7 +220,7 @@ const MARKDOWN_COMPONENTS = {
     }
     if (href?.startsWith('mailto:')) {
       return (
-        <a href={href} className={PROSE_LINK_CLASS}>
+        <a href={href} className={textLinkClass}>
           {children}
         </a>
       )
@@ -228,7 +229,7 @@ const MARKDOWN_COMPONENTS = {
       <a
         href={href}
         data-footnote-ref={footnoteRef}
-        className={PROSE_LINK_CLASS}
+        className={textLinkClass}
         target='_blank'
         rel='noopener noreferrer'
       >

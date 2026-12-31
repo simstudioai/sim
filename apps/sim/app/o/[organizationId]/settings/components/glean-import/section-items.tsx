@@ -75,7 +75,9 @@ export function SectionItems({
       ) : items.length === 0 ? (
         <EmptyLine>No matching items</EmptyLine>
       ) : (
-        <ul className={cn('flex flex-col', list.isPlaceholderData && 'opacity-60')}>
+        <ul
+          className={cn('flex flex-col transition-opacity', list.isPlaceholderData && 'opacity-50')}
+        >
           {items.slice(0, shown).map((item) => {
             const date = item.sourceUpdatedAt ?? item.sourceCreatedAt
             return (

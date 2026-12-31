@@ -16,7 +16,6 @@ const { mockUseConsentManager, mockSaveConsents, mockRevert, lastProps } = vi.ho
 vi.mock('@sim/emcn', () => emcnMock)
 vi.mock('@c15t/nextjs/headless', () => ({ useConsentManager: mockUseConsentManager }))
 vi.mock('@/app/_shell/consent/consent-preferences', () => ({
-  CONSENT_LINK_CLASS: 'link',
   ConsentPreferences: (props: {
     onChange?: (change: { name: string; revert: () => void }) => void
     disabled?: boolean

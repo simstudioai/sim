@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Checkbox, cn, Tooltip } from '@sim/emcn'
+import { Checkbox, cn, textLinkClass, Tooltip } from '@sim/emcn'
 import { Globe } from '@sim/emcn/icons'
 import { parse } from 'tldts'
 import { Favicon } from '@/components/favicon'
@@ -407,7 +407,8 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
             target='_blank'
             rel='noopener noreferrer'
             className={cn(
-              'min-w-0 overflow-clip text-ellipsis text-[var(--text-primary)] underline underline-offset-2 transition-colors hover-hover:text-[var(--text-muted)]',
+              'min-w-0 overflow-clip text-ellipsis',
+              textLinkClass,
               isEditing && 'pointer-events-none'
             )}
             onClick={(e) => e.stopPropagation()}

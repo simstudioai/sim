@@ -16,11 +16,10 @@ import {
   ChipModalHeader,
   ChipTabs,
   ChipTextarea,
-  cn,
   type ComboboxOption,
   EmptyLine,
-  focusRingOutsetClass,
   OverflowText,
+  textLinkClass,
 } from '@sim/emcn'
 import { ArrowUpRight, Check, Plus, Server } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
@@ -601,10 +600,7 @@ function ServerDetailView({
                               <button
                                 type='button'
                                 onClick={() => setShowCreateApiKeyModal(true)}
-                                className={cn(
-                                  'underline hover-hover:text-[var(--text-primary)]',
-                                  focusRingOutsetClass
-                                )}
+                                className={textLinkClass}
                               >
                                 create one now
                               </button>
