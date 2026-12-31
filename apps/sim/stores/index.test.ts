@@ -3,6 +3,7 @@
  */
 import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import { idbKeyvalMock, idbKeyvalMockFns } from '@sim/testing/mocks/idb-keyval.mock'
 import {
   identityBoundaryMock,
   identityBoundaryMockFns,
@@ -15,6 +16,7 @@ const { mockModuleLoaded, mockResetAllStores } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/stores/identity-boundary', () => identityBoundaryMock)
+vi.mock('idb-keyval', () => idbKeyvalMock)
 
 vi.mock('@/stores/reset-all-stores', () => {
   mockModuleLoaded()
@@ -140,25 +142,32 @@ describe('telling other tabs', () => {
     vi.stubGlobal('sessionStorage', new EnumerableStorage())
     mockResetAllStores.mockReset()
     identityBoundaryMockFns.mockAnnounceIdentityBoundary.mockClear()
+    idbKeyvalMockFns.mockClear.mockClear()
+    idbKeyvalMockFns.store.clear()
   })
 
-  it('tells other tabs once, and only after the session has ended', async () => {
+  it('erases IndexedDB and tells other tabs once, only after the session has ended', async () => {
     const sessionEnded = createDeferred<boolean>()
 
-    const cleared = clearUserData({ notifyOtherTabsIf: sessionEnded.promise })
+    const cleared = clearUserData({ sessionEndedIf: sessionEnded.promise })
     await vi.waitFor(() => expect(mockResetAllStores).toHaveBeenCalledOnce())
     await flushMacrotask()
     expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).not.toHaveBeenCalled()
+    expect(idbKeyvalMockFns.mockClear).not.toHaveBeenCalled()
 
     sessionEnded.resolve(true)
     await cleared
+    expect(idbKeyvalMockFns.mockClear).toHaveBeenCalledOnce()
     expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).toHaveBeenCalledOnce()
   })
 
-  it('keeps other tabs as they are when the session did not end', async () => {
-    await clearUserData({ notifyOtherTabsIf: Promise.resolve(false) })
+  it('keeps other tabs and the unsynced edits in IndexedDB when the session did not end', async () => {
+    idbKeyvalMockFns.store.set('autosave-draft:file-1', { content: 'offline edit' })
+
+    await clearUserData({ sessionEndedIf: Promise.resolve(false) })
 
     expect(mockResetAllStores).toHaveBeenCalledOnce()
     expect(identityBoundaryMockFns.mockAnnounceIdentityBoundary).not.toHaveBeenCalled()
+    expect(idbKeyvalMockFns.store.get('autosave-draft:file-1')).toEqual({ content: 'offline edit' })
   })
 })

@@ -13,7 +13,8 @@ const UNSAVED_WORK_TIMEOUT_MS = 3_000
  * Saves the unsaved edits of open editors in every tab, signs out, then clears the user's browser
  * data in every tab and opens `href`; reloads the page instead if sign-out failed or any in-memory
  * user state could not be cleared. Edits the server has not accepted by the end of the wait are
- * discarded with the rest of the user's browser data.
+ * discarded with the rest of the user's browser data once the session has ended; a refused
+ * sign-out keeps them in IndexedDB for the next load.
  */
 export async function signOutAndRedirect(
   navigate: (href: string) => void,
@@ -38,8 +39,8 @@ export async function signOutAndRedirect(
         return false
       }
     })()
-    // Other tabs reload once told, so they hear only once the session is gone.
-    const inMemoryResetSucceeded = await clearUserData({ notifyOtherTabsIf: signedOut })
+    // IndexedDB is erased, and other tabs told, only once the session is gone.
+    const inMemoryResetSucceeded = await clearUserData({ sessionEndedIf: signedOut })
     canNavigateInApp = (await signedOut) && inMemoryResetSucceeded
   } catch (error) {
     logger.error('Error clearing user data on sign-out:', { error })

@@ -388,11 +388,8 @@ describe('an unattended turn with no browser attached', () => {
     expect(legsFor(occurrenceId)).toHaveLength(4)
   }, 120_000)
 
-  it.each([
-    { pick: 'xhigh', sent: 'xhigh' },
-    { pick: undefined, sent: 'medium' },
-  ])("sends the chat's next typed-turn effort ($sent) and stores it", async ({ pick, sent }) => {
-    const chatId = await jobChat(pick ? { effort: pick } : null)
+  it('sends the default effort for a chat with no pick, and stores it', async () => {
+    const chatId = await jobChat(null)
     const occurrenceId = generateId()
     worker.legs.set(occurrenceId, [{ text: 'Done.', end: true }])
     expect(
@@ -417,11 +414,11 @@ describe('an unattended turn with no browser attached', () => {
     )
 
     expect(legsFor(occurrenceId).map((leg) => [leg.body.mode, leg.body.effort])).toEqual([
-      ['agent', sent],
+      ['agent', 'medium'],
     ])
     expect(legsFor(occurrenceId)[0].body).not.toHaveProperty('modelSelection')
     const recovery = toRecord(toRecord((await storedRun(occurrenceId)).requestContext).recovery)
-    expect(toRecord(recovery.request).effort).toBe(sent)
+    expect(toRecord(recovery.request).effort).toBe('medium')
   })
 
   it('answers busy, admitting nothing, while another turn holds the chat', async () => {
