@@ -18,6 +18,8 @@ import { useUpdateDeploymentVersion } from '@/hooks/queries/deployments'
 const HEADER_TEXT_CLASS = 'text-[var(--text-muted)] text-caption'
 const ROW_TEXT_CLASS = 'text-[var(--text-primary)] text-caption'
 const COLUMN_BASE_CLASS = 'shrink-0'
+/** Text columns give way first in a narrow dialog, so Status and the ⋯ always fit. */
+const SHRINKING_COLUMN_CLASS = 'min-w-0 shrink'
 
 const COLUMN_WIDTHS = {
   VERSION: 'w-40',
@@ -150,13 +152,13 @@ export function Versions({
       {heading}
       <div className='overflow-hidden rounded-sm border border-[var(--border)]'>
         <div className='flex h-7.5 items-center bg-[var(--surface-1)] px-4'>
-          <div className={cn(COLUMN_WIDTHS.VERSION, COLUMN_BASE_CLASS)}>
+          <div className={cn(COLUMN_WIDTHS.VERSION, SHRINKING_COLUMN_CLASS)}>
             <span className={HEADER_TEXT_CLASS}>Version</span>
           </div>
           <div className={cn(COLUMN_WIDTHS.STATUS, COLUMN_BASE_CLASS)}>
             <span className={HEADER_TEXT_CLASS}>Status</span>
           </div>
-          <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS)}>
+          <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, SHRINKING_COLUMN_CLASS)}>
             <span className={HEADER_TEXT_CLASS}>Deployed by</span>
           </div>
           <div className={cn(COLUMN_WIDTHS.TIMESTAMP, 'min-w-0')}>
@@ -191,7 +193,7 @@ export function Versions({
                   }
                 }}
               >
-                <div className={cn(COLUMN_WIDTHS.VERSION, COLUMN_BASE_CLASS, 'min-w-0 pr-2')}>
+                <div className={cn(COLUMN_WIDTHS.VERSION, SHRINKING_COLUMN_CLASS, 'pr-2')}>
                   {editingVersion === v.version ? (
                     <InlineRenameInput
                       value={editValue}
@@ -217,7 +219,7 @@ export function Versions({
                   {status && <StatusText tone={status.tone}>{status.label}</StatusText>}
                 </div>
 
-                <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS, 'min-w-0')}>
+                <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, SHRINKING_COLUMN_CLASS)}>
                   {v.deployedBy && (
                     <span className={cn('flex min-w-0 items-center gap-1.5', ROW_TEXT_CLASS)}>
                       <Avatar size='xs' name={v.deployedBy} aria-hidden />

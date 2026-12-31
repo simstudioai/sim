@@ -446,7 +446,7 @@ export function WorkspaceChrome({
           sidebarAway ? 'h-[var(--desktop-title-bar-height)]' : 'h-2'
         )}
       />
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- delegated: closes the mobile navigation after a link inside it is followed, which keyboard activation also fires as a click */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- delegated: closes the mobile navigation after a link or a data-closes-navigation control inside it is activated, which keyboard activation also fires as a click */}
       <div
         id={navigationId}
         ref={cardRef}
@@ -475,13 +475,17 @@ export function WorkspaceChrome({
           ) {
             return
           }
-          const link =
+          const target =
             event.target instanceof Element
-              ? event.target.closest<HTMLAnchorElement>('a[href]')
+              ? event.target.closest<HTMLElement>('a[href], [data-closes-navigation]')
               : null
-          if (link?.origin === window.location.origin && link.pathname === pathname) {
-            setMobileNavigationPath(null)
-          }
+          // A link to another page closes the navigation by changing the pathname; a link to this
+          // page, or a control that acts on it in place (New chat), has to close it here.
+          const staysOnPage =
+            target instanceof HTMLAnchorElement
+              ? target.origin === window.location.origin && target.pathname === pathname
+              : target !== null
+          if (staysOnPage) setMobileNavigationPath(null)
         }}
         suppressHydrationWarning
       >
