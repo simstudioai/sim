@@ -705,6 +705,16 @@ describe('meetings on the calendar', () => {
     endsAt: Date.now() + (minutes + 30) * MINUTE,
   })
   const OFFER = ['Record Weekly sync?', 'Record', 'Not now']
+  /** Turns offers off and back on, which restarts the look at the calendar. */
+  const restartOffers = () => {
+    for (const checked of [false, true]) {
+      meetingsItem('Ask to Record Calls and Meetings')?.click?.(
+        { checked } as never,
+        undefined,
+        {} as never
+      )
+    }
+  }
 
   it('offers one a minute before it begins, and records it, linked, only when asked to', async () => {
     fake.upcoming = [meetingIn(3)]
@@ -832,6 +842,48 @@ describe('meetings on the calendar', () => {
     show({ phase: 'stopped' })
     await vi.advanceTimersByTimeAsync(10 * MINUTE)
     expect(offered()).toBeNull()
+  })
+
+  it('is not offered again once recorded, though offers are turned off and on during or after it', async () => {
+    fake.upcoming = [meetingIn(3)]
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    restartOffers()
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+    restartOffers()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+  })
+
+  it('is not offered once recorded, though the calendar could first be read after the recording stopped', async () => {
+    const meeting = meetingIn(3)
+    fake.upcoming = new Error('offline')
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    show({ phase: 'stopped' })
+    const reads = fake.calendarReads
+    fake.upcoming = [meeting]
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(fake.calendarReads).toBeGreaterThan(reads)
+    expect(offered()).toBeNull()
+  })
+
+  it('offers the meeting after the one recorded, though offers were turned off and on once Sim stopped listing it', async () => {
+    fake.upcoming = [meetingIn(1), meetingIn(12, 'standup', 'Standup')]
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(15 * MINUTE)
+    fake.upcoming = [fake.upcoming[1]]
+    restartOffers()
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(['Record Standup?', 'Record', 'Not now'])
   })
 
   it('offers the meeting right after the one recorded from its offer', async () => {
