@@ -518,7 +518,7 @@ async function resolveInstalledOrganizationSlackApp(
     .limit(1)
   if (!configured || (teamId && teamId !== configured.teamId))
     throw new SlackManagedUsersError(
-      'Set up this organization’s Slack app first.',
+      "Set up this organization's Slack app first.",
       'invalid_response'
     )
   await requireSlackSearchAppAvailable(configured.app.id, organizationId)
@@ -545,7 +545,7 @@ async function resolveSharedSlackMemberApp(
   ])
   if (!app)
     throw new SlackManagedUsersError(
-      'Set up this organization’s Slack app first.',
+      "Set up this organization's Slack app first.",
       'invalid_response'
     )
   const [appRow] = await db
@@ -560,7 +560,7 @@ async function resolveSharedSlackMemberApp(
     )
   if (installation)
     throw new SlackManagedUsersError(
-      'Select the organization’s installed Slack app.',
+      "Select the organization's installed Slack app.",
       'invalid_response'
     )
   if (configured && configured.appId !== app.id)
@@ -597,7 +597,7 @@ export async function createSlackManagedUsersAttempt(params: {
   if (!group) throw new SlackManagedUsersError('Credential Group not found.', 'invalid_response')
   if (!params.appId && params.teamId)
     throw new SlackManagedUsersError(
-      'Select the organization’s Slack app. Configure its credentials in Slack app setup.',
+      "Select the organization's Slack app. Configure its credentials in Slack app setup.",
       'invalid_response'
     )
   /**
