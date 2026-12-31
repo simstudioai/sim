@@ -1,7 +1,12 @@
 import { sha256Hex } from '@sim/security/hash'
 import { isRecordLike } from '@sim/utils/object'
 import { readSearchCandidates } from '@/lib/knowledge/live/candidates'
-import { dateSortDirection, nativeText, withinSourceDates } from '@/lib/knowledge/live/dates'
+import {
+  dateSortDirection,
+  matchesSourceDates,
+  nativeText,
+  withinSourceDates,
+} from '@/lib/knowledge/live/dates'
 import { NativeSearchError, object } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { isMcpToolError } from '@/lib/knowledge/live/managed-mcp-payload'
@@ -18,6 +23,10 @@ const MAX_TRANSCRIPT_ITEMS = 10_000
 const RATE_LIMIT_PAUSE_MS = 1000
 /** Slack for timezone or index lag before a search row's start alone could rule a meeting out of the dates. */
 const ROW_START_MARGIN_MS = 24 * 60 * 60 * 1000
+/** Pages one search may read when no meeting it read falls inside the requested dates. */
+const MAX_SEARCH_PAGES = 3
+/** A page and its asset reads take about this long (p50); one is not started with less time left. */
+const PAGE_RESERVE_MS = 5000
 /** Row keys that may mark a recurring meeting; only their presence is counted, never their values. */
 const RECURRENCE_HINT_KEYS: readonly ZoomRecurrenceHintKey[] = [
   'occurrence_id',
@@ -99,27 +108,15 @@ async function assets(client: ManagedSearchMcpClient, id: string) {
   return object(await client.call('get_meeting_assets', { meetingId }))
 }
 
-export async function searchZoomMcp(
+/** One `search_meetings` page and the asset reads of its historical meetings. */
+async function searchPage(
   client: ManagedSearchMcpClient,
-  input: NativeSearchInput
-): Promise<NativePage> {
-  const query = nativeText(input)
+  input: NativeSearchInput,
+  query: string,
+  limit: number,
+  cursor: string | undefined
+) {
   const filters = input.filters
-  if (!query && !filters?.startDate && !filters?.endDate)
-    invalid('Zoom requires search terms or meeting start-date bounds.')
-  if (
-    input.native?.project ||
-    (input.native?.kind && input.native.kind !== 'meeting') ||
-    input.native?.modifiers ||
-    input.native?.termClauses?.length ||
-    input.native?.keywordOnly ||
-    filters?.modifiedAfter ||
-    filters?.modifiedBefore
-  )
-    invalid(
-      'Zoom supports plain terms, meeting kind and start dates; other selectors are unsupported.'
-    )
-  const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
   const result = object(
     await client.call('search_meetings', {
       ...(query ? { q: query } : {}),
@@ -129,7 +126,7 @@ export async function searchZoomMcp(
         ? { from: new Date(Date.parse(filters.startDate) - 1000).toISOString() }
         : {}),
       ...(filters?.endDate ? { to: new Date(filters.endDate).toISOString() } : {}),
-      ...(input.native?.cursor ? { next_page_token: input.native.cursor } : {}),
+      ...(cursor ? { next_page_token: cursor } : {}),
     })
   )
   if (!Array.isArray(result.meetings) || result.meetings.length > 300)
@@ -190,20 +187,91 @@ export async function searchZoomMcp(
     isMcpToolError,
     { pauseMs: RATE_LIMIT_PAUSE_MS, signal: input.signal }
   )
+  return {
+    read,
+    dropped: dropped || read.dropped,
+    capped,
+    token:
+      typeof result.next_page_token === 'string' ? result.next_page_token || undefined : undefined,
+  }
+}
+
+/**
+ * Searches historical Zoom meetings. Zoom's dates don't bound a meeting's actual start, so a page
+ * can hold no meeting inside them. Given `retryUntil`, a search aimed at Zoom alone follows the
+ * continuation while no meeting read is inside the dates and another page fits before then.
+ */
+export async function searchZoomMcp(
+  client: ManagedSearchMcpClient,
+  input: NativeSearchInput,
+  retryUntil?: number
+): Promise<NativePage> {
+  const query = nativeText(input)
+  const filters = input.filters
+  if (!query && !filters?.startDate && !filters?.endDate)
+    invalid('Zoom requires search terms or meeting start-date bounds.')
+  if (
+    input.native?.project ||
+    (input.native?.kind && input.native.kind !== 'meeting') ||
+    input.native?.modifiers ||
+    input.native?.termClauses?.length ||
+    input.native?.keywordOnly ||
+    filters?.modifiedAfter ||
+    filters?.modifiedBefore
+  )
+    invalid(
+      'Zoom supports plain terms, meeting kind and start dates; other selectors are unsupported.'
+    )
+  const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
+  const documents: NativeDocument[] = []
+  let dropped = false
+  let capped = false
+  let interrupted = false
+  let excluded: { error: unknown } | undefined
+  let failure: string | undefined
+  /** The cursor that fetched the latest page. */
+  let cursor = input.native?.cursor
+  let nextCursor: string | undefined
+  for (let pages = 1; ; pages++) {
+    let page: Awaited<ReturnType<typeof searchPage>>
+    try {
+      page = await searchPage(client, input, query, limit, cursor)
+    } catch (error) {
+      if (pages === 1) throw error
+      failure =
+        error instanceof NativeSearchError ? error.message : 'Zoom could not return more meetings.'
+      nextCursor = cursor
+      break
+    }
+    documents.push(...page.read.results)
+    dropped ||= page.dropped
+    if (page.read.excluded !== undefined) excluded ??= { error: page.read.excluded }
+    capped = page.capped
+    interrupted = page.read.interrupted
+    // A cursor past an interrupted page would skip the meetings it could not read; a page this
+    // search followed hands back the cursor that repeats it.
+    nextCursor = capped ? undefined : interrupted ? (pages > 1 ? cursor : undefined) : page.token
+    if (
+      !nextCursor ||
+      capped ||
+      interrupted ||
+      pages >= MAX_SEARCH_PAGES ||
+      retryUntil === undefined ||
+      retryUntil - Date.now() < PAGE_RESERVE_MS ||
+      documents.some((document) => matchesSourceDates(document, 'zoom', filters))
+    )
+      break
+    recordSearchProviderSignal('zoom.page_followed')
+    cursor = nextCursor
+  }
   // With no meeting to list, a refused read is the answer, not an empty page.
-  if (!read.results.length && read.excluded !== undefined) throw read.excluded
-  dropped ||= read.dropped
-  // A cursor past an interrupted page would skip the meetings it could not read.
-  const nextCursor =
-    !capped && !read.interrupted && typeof result.next_page_token === 'string'
-      ? result.next_page_token || undefined
-      : undefined
+  if (!documents.length && excluded) throw excluded.error
   const localSort = Boolean(dateSortDirection(filters))
   return {
-    documents: read.results,
+    documents,
     ...(nextCursor ? { nextCursor } : {}),
-    hasMore: capped || read.interrupted,
-    partial: dropped || capped || localSort || read.interrupted,
+    hasMore: capped || interrupted,
+    partial: dropped || capped || localSort || interrupted || Boolean(failure),
     message: `Zoom searches provider-indexed meeting keywords and returns historical occurrences only. Previews are meeting metadata, not transcript evidence. Read an occurrence for the assets your account can access. Dates use actual meeting start time.${
       nextCursor
         ? ' Continue this exact query promptly; Zoom continuation tokens expire after 15 minutes.'
@@ -215,10 +283,10 @@ export async function searchZoomMcp(
     }${capped ? ' The candidate limit was reached; narrow the query.' : ''}${
       dropped ? ' Unsupported or no-longer-readable meetings were excluded.' : ''
     }${
-      read.interrupted
-        ? ` Zoom stopped answering before every meeting was checked, so only the meetings read in time are listed. ${input.native?.cursor ? 'Repeat this search with the same cursor' : 'Search again'} for the rest.`
+      interrupted
+        ? ` Zoom stopped answering before every meeting was checked, so only the meetings read in time are listed. ${nextCursor ? 'Continue with nextCursor' : input.native?.cursor ? 'Repeat this search with the same cursor' : 'Search again'} for the rest.`
         : ''
-    }`,
+    }${failure ? ` ${failure} Continue with nextCursor for more.` : ''}`,
   }
 }
 

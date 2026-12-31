@@ -210,7 +210,7 @@ export async function openLiveAccountSession(
       case 'lucid':
         return searchLucidMcp(mcp, search)
       case 'zoom':
-        return searchZoomMcp(mcp, search)
+        return searchZoomMcp(mcp, search, input.emptyRetryUntil)
       default:
         throw new NativeSearchError('unavailable', 'Unsupported managed MCP provider.')
     }

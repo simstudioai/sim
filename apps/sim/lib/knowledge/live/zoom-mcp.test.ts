@@ -318,6 +318,106 @@ describe('searchZoomMcp date filters', () => {
     expect(signals).toMatchObject({ 'zoom.row_has_type': 1, 'zoom.row_has_occurrence_id': 1 })
     expect(signals['zoom.row_has_recurrence']).toBeUndefined()
   })
+  /**
+   * Zoom pages keyed by the token that fetches them (`''` for the first). Each meeting's assets
+   * start at its given time; `refuse` rejects that page's search, `abort` one meeting's read.
+   */
+  function pagedClient(
+    pages: Record<
+      string,
+      { starts: Record<string, string>; next?: string; refuse?: Error; abort?: string }
+    >
+  ) {
+    const searches: string[] = []
+    const client: ManagedSearchMcpClient = {
+      async call(name, args) {
+        if (name === 'search_meetings') {
+          const token = String(args.next_page_token ?? '')
+          searches.push(token)
+          const page = pages[token]
+          if (page?.refuse) throw page.refuse
+          return {
+            meetings: Object.keys(page?.starts ?? {}).map((id) => ({
+              meeting_uuid: id,
+              meeting_category: 'history',
+            })),
+            ...(page?.next ? { next_page_token: page.next } : {}),
+          }
+        }
+        const id = String(args.meetingId)
+        if (Object.values(pages).some((page) => page.abort === id)) throw aborted
+        const start = Object.values(pages).find((page) => id in page.starts)?.starts[id]
+        return assetsFor(id, { start_time: start })
+      },
+    }
+    return { client, searches }
+  }
+  const [inside, before, after] = IDS
+  const OUTSIDE = { [before]: '2026-10-20T12:00:00Z', [after]: '2026-11-09T12:00:00Z' }
+  /** A Zoom-only search, given `left` milliseconds to look again; `null` for a search of more sources. */
+  const search = (client: ManagedSearchMcpClient, left: number | null = 12_000) =>
+    searchZoomMcp(
+      client,
+      { ...INPUT, filters: DATES },
+      left === null ? undefined : Date.now() + left
+    )
+
+  it('follows the continuation past a page with no meeting inside the dates, and stops at one', async () => {
+    const { client, searches } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: { starts: { [inside]: '2026-11-01T12:00:00Z' }, next: 'p3' },
+    })
+    const page = await search(client)
+    expect(searches).toEqual(['', 'p2'])
+    expect(listedInDates(page)).toEqual([inside])
+    expect(page).toMatchObject({ partial: false, nextCursor: 'p3' })
+  })
+
+  it.each([
+    ['the search also covers other sources', null],
+    ['less than a page of time is left', 4000],
+  ])('reads one page when %s', async (_, left) => {
+    const { client, searches } = pagedClient({ '': { starts: OUTSIDE, next: 'p2' } })
+    const page = await search(client, left)
+    expect(searches).toEqual([''])
+    expect(page.nextCursor).toBe('p2')
+  })
+
+  it('stops after three pages and hands back the cursor to the fourth', async () => {
+    const { client, searches } = pagedClient({
+      '': { starts: { [before]: OUTSIDE[before] }, next: 'p2' },
+      p2: { starts: { [after]: OUTSIDE[after] }, next: 'p3' },
+      p3: { starts: { [before]: OUTSIDE[before] }, next: 'p4' },
+    })
+    const page = await search(client)
+    expect(searches).toEqual(['', 'p2', 'p3'])
+    expect(page.nextCursor).toBe('p4')
+  })
+
+  it('hands back the cursor that repeats a followed page the deadline cut short', async () => {
+    const { client } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: {
+        starts: { [inside]: '2026-11-01T12:00:00Z', fixtureMeetingDDD4: '2026-11-01T13:00:00Z' },
+        abort: 'fixtureMeetingDDD4',
+        next: 'p3',
+      },
+    })
+    const page = await search(client)
+    expect(listedInDates(page)).toEqual([inside])
+    // 'p3' would skip the meeting that was never read.
+    expect(page).toMatchObject({ nextCursor: 'p2', hasMore: true, partial: true })
+  })
+
+  it('keeps the earlier page and its cursor when a followed page fails', async () => {
+    const { client } = pagedClient({
+      '': { starts: OUTSIDE, next: 'p2' },
+      p2: { starts: {}, refuse: limited },
+    })
+    const page = await search(client)
+    expect(page).toMatchObject({ nextCursor: 'p2', partial: true })
+    expect(page.message).toContain(limited.message)
+  })
 })
 
 describe('readZoomMcp', () => {

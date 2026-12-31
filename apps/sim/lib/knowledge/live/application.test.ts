@@ -310,6 +310,60 @@ describe('authorized live retrieval', () => {
       }
     )
   })
+  describe('a dated Zoom search whose first page holds no meeting inside the dates', () => {
+    const zoom = {
+      ...account,
+      id: 'zoom-account',
+      provider: 'zoom' as const,
+      providerId: 'mcp:zoom',
+      type: 'managed_mcp' as const,
+      displayName: 'Meetings',
+    }
+    const outside = '00000000-0000-4000-8000-000000000011'
+    const inside = '00000000-0000-4000-8000-000000000012'
+    const dated = {
+      ...input,
+      filters: { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-02T00:00:00Z' },
+    }
+    const pagesSearched = () =>
+      mocks.mcpCall.mock.calls.filter(([name]) => name === 'search_meetings').length
+    beforeEach(() => {
+      setEnv({ ZOOM_SEARCH: true })
+      dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org' }])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === zoom.id ? zoom : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockImplementation(async (name: string, args) => {
+        if (name === 'search_meetings')
+          return args.next_page_token
+            ? { meetings: [{ meeting_uuid: inside, meeting_category: 'history' }] }
+            : {
+                meetings: [{ meeting_uuid: outside, meeting_category: 'history' }],
+                next_page_token: 'fixture-second-page',
+              }
+        return {
+          meeting_uuid: args.meetingId,
+          meeting_category: 'history',
+          topic: 'Fixture meeting',
+          start_time: args.meetingId === inside ? '2026-11-01T12:00:00Z' : '2026-10-20T12:00:00Z',
+          deep_url: 'https://zoom.us/meeting/insights/fixture',
+        }
+      })
+    })
+    it('reads on to the meeting inside the dates when the search covers Zoom alone', async () => {
+      mocks.accounts.mockResolvedValue([zoom])
+      const result = await searchLiveKnowledge.execute({ principal, input: dated })
+      expect(result.results.map((row) => decodeLiveReference(row.documentId).id)).toEqual([inside])
+      expect(result.live?.accounts.find((row) => row.accountId === zoom.id)?.status).toBe('ok')
+      expect(pagesSearched()).toBe(2)
+    })
+    it('reads one page when the search covers another source too', async () => {
+      mocks.accounts.mockResolvedValue([account, zoom])
+      await searchLiveKnowledge.execute({ principal, input: dated })
+      expect(pagesSearched()).toBe(1)
+    })
+  })
   describe('HubSpot continuation context', () => {
     const connected = {
       ...account,
