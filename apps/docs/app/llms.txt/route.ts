@@ -29,7 +29,7 @@ export async function GET() {
       })
     })
 
-    const manifest = `# Sim Documentation
+    const manifest = `# Sim documentation
 
 > Sim translates company workflows into background agents. It automates the business processes best suited for AI agents.
 
@@ -43,11 +43,11 @@ Sim is your team's autonomous AI engineer. It learns company processes and store
 - Responses wrap the payload in \`data\`. A synchronous run returns \`200 { "data": { "runId", "status", "output", ... } }\`; with \`"async": true\` in the body it returns \`202 { "data": { "runId", "statusUrl" } }\` and you poll \`statusUrl\`.
 - Full reference: [API getting started](${baseUrl}/api-reference/getting-started).
 
-## Documentation Overview
+## Documentation overview
 
-This file provides an overview of our documentation. For the full content of every guide and integration page, see [llms-full.txt](${baseUrl}/llms-full.txt). API reference operations are not in it: each one is served as markdown at its page URL with \`.md\` appended, e.g. ${baseUrl}/api-reference/tables/countTableRows.md.
+For the full content of every guide and integration page, see [llms-full.txt](${baseUrl}/llms-full.txt). API reference operations are not in it: each one is served as markdown at its page URL with \`.md\` appended, e.g. ${baseUrl}/api-reference/tables/countTableRows.md.
 
-## Main Sections
+## Main sections
 
 ${Object.entries(sections)
   .map(([section, items]) => {

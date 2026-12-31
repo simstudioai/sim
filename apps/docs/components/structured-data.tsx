@@ -53,7 +53,7 @@ export function StructuredData({
     inLanguage: 'en',
     isPartOf: {
       '@type': 'WebSite',
-      name: 'Sim Documentation',
+      name: 'Sim documentation',
       url: baseUrl,
     },
     potentialAction: {
