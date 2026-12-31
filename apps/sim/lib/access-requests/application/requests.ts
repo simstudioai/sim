@@ -7,7 +7,7 @@ import {
 } from '@sim/db/schema'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, count, eq, inArray, isNull, ne, or, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, type SQL } from 'drizzle-orm'
 import {
   type AccessRequestContext,
   isFiledMembership,
@@ -33,7 +33,6 @@ import {
 import {
   accessRequestFilingColumns,
   accessRequestScopeKey,
-  adoptWorkspaceOnlyRequests,
   beginAccessRequestFiling,
   decideAccessRequest,
   findLivePendingWorkspaceBudgetRequest,
@@ -165,17 +164,13 @@ async function isEverywhereRequestCurrent(
   return pending.groupId === (group?.permissionGroupId ?? null)
 }
 
-/**
- * The oldest open request someone else has for the workspace, for each of `targetKeys`. A request
- * for one of `workspaceOnlyKeys` is for the workspace however it was stored.
- */
+/** The oldest open request someone else has for the workspace, for each of `targetKeys`. */
 async function loadOpenWorkspaceEntries(
   executor: DbOrTx,
   organizationId: string,
   workspaceId: string,
   subjectUserId: string,
-  targetKeys: readonly string[],
-  workspaceOnlyKeys: readonly string[]
+  targetKeys: readonly string[]
 ) {
   return executor
     .selectDistinctOn([permissionAccessRequest.targetKey], {
@@ -191,16 +186,9 @@ async function loadOpenWorkspaceEntries(
         eq(permissionAccessRequest.organizationId, organizationId),
         eq(permissionAccessRequest.workspaceId, workspaceId),
         ne(permissionAccessRequest.requesterId, subjectUserId),
-        inArray(permissionAccessRequest.scopeKey, [
-          workspaceEntryScopeKey(workspaceId),
-          accessRequestScopeKey({ kind: 'workspace', workspaceId }),
-        ]),
+        eq(permissionAccessRequest.scopeKey, workspaceEntryScopeKey(workspaceId)),
         eq(permissionAccessRequest.status, 'pending'),
-        inArray(permissionAccessRequest.targetKey, [...targetKeys]),
-        or(
-          eq(permissionAccessRequest.requestedFor, 'workspace'),
-          inArray(permissionAccessRequest.targetKey, [...workspaceOnlyKeys])
-        )
+        inArray(permissionAccessRequest.targetKey, [...targetKeys])
       )
     )
     .orderBy(
@@ -345,9 +333,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
           false
         )
       const pendingChoice = (requestedFor: AccessRequestedFor) =>
-        pendingByChoice.get(pendingFor(targetKey, requestedFor)) ??
-        (workspaceOnly ? pendingByChoice.get(pendingFor(targetKey, 'requester')) : undefined) ??
-        null
+        pendingByChoice.get(pendingFor(targetKey, requestedFor)) ?? null
       const defaultFor = effectiveRequestedFor(undefined, target, catalog)
       const result = await evaluate(defaultFor)
       const choices: AccessRequestChoice[] = []
@@ -416,7 +402,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         const choice = choices.find(
           ({ requestedFor, state }) => requestedFor === 'workspace' && state === 'requestable'
         )
-        return choice ? [[getAccessRequestTargetKey(target), { target, choice }] as const] : []
+        return choice ? [[getAccessRequestTargetKey(target), choice] as const] : []
       })
     )
     if (context.workspaceId && joinable.size > 0)
@@ -425,14 +411,11 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         organizationId,
         context.workspaceId,
         subjectUserId,
-        [...joinable.keys()],
-        [...joinable].flatMap(([key, { target }]) =>
-          isWorkspaceOnlyTarget(target, catalog) ? [key] : []
-        )
+        [...joinable.keys()]
       )) {
-        const entry = joinable.get(row.targetKey)
-        if (entry)
-          entry.choice.openEntry = {
+        const choice = joinable.get(row.targetKey)
+        if (choice)
+          choice.openEntry = {
             requestedBy: row.name || row.email,
             createdAt: row.createdAt.toISOString(),
           }
@@ -550,8 +533,6 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       requestedFor === 'workspace' && context.workspaceId
         ? { organizationId, workspaceId: context.workspaceId, targetKey }
         : null
-    if (workspaceEntry && isWorkspaceOnlyTarget(target, catalog))
-      await adoptWorkspaceOnlyRequests(executor, workspaceEntry)
     const pending = await findPendingAccessRequest(executor, {
       organizationId,
       requesterId: budgetWorkspaceId ? undefined : subjectUserId,
@@ -624,7 +605,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       ? await executor
           .select({ total: count() })
           .from(permissionAccessRequest)
-          .where(pendingEntryCondition(workspaceEntry, false))
+          .where(pendingEntryCondition(workspaceEntry))
       : []
     const alreadyAsking = asking?.total ?? 0
     if (alreadyAsking >= ACCESS_REQUEST_MAX_JOINED)

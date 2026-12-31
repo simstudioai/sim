@@ -84,10 +84,7 @@ export function requestedForChoices(
   return ['requester']
 }
 
-/**
- * Whom a request is for when its caller does not say. A request stored before requests could be
- * for a workspace says `requester`, and reads as being for the workspace when only one can use it.
- */
+/** Whom a request is for when its caller does not say: the workspace when only one can use it. */
 export function effectiveRequestedFor(
   requestedFor: AccessRequestedFor | undefined,
   target: StoredAccessRequestTarget,
