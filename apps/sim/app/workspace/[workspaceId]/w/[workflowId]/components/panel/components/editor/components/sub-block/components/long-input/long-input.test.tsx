@@ -48,13 +48,6 @@ vi.mock(
 )
 
 vi.mock(
-  '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value',
-  () => ({
-    useSubBlockValue: () => [SECRET, () => {}],
-  })
-)
-
-vi.mock(
   '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider',
   () => ({
     useActiveSearchTarget: () => searchTargetRef.current,
