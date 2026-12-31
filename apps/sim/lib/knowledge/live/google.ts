@@ -4,7 +4,12 @@ import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
 import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
-import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
+import {
+  dateSortDirection,
+  hasDateBounds,
+  inSourceDateOrder,
+  nativeText,
+} from '@/lib/knowledge/live/dates'
 import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
 import { driveDownloadExtension, readDriveFileContent } from '@/lib/knowledge/live/drive-content'
 import {
@@ -103,6 +108,7 @@ export async function searchDrive(
     (text ? `fullText contains '${escapeDriveLiteral(text)}'` : 'trashed = false')
   const person = input.involving && `'${escapeDriveLiteral(input.involving)}'`
   const dates = nativeDateBounds(input)
+  const direction = dateSortDirection(input.filters)
   const data = object(
     await client.json('/drive/v3/files', {
       query: {
@@ -112,11 +118,7 @@ export async function searchDrive(
           ...(dates.start ? [`modifiedTime >= '${dates.start}'`] : []),
           ...(dates.end ? [`modifiedTime <= '${dates.end}'`] : []),
         ].join(' and '),
-        ...(dateSortDirection(input.filters)
-          ? {
-              orderBy: `modifiedTime${dateSortDirection(input.filters) === 'asc' ? '' : ' desc'}`,
-            }
-          : {}),
+        ...(direction ? { orderBy: `modifiedTime${direction === 'asc' ? '' : ' desc'}` } : {}),
         fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS}${input.contributors ? DRIVE_CONTRIBUTOR_FIELDS : ''})`,
         pageSize: String(input.limit),
         spaces: 'drive',
@@ -129,8 +131,12 @@ export async function searchDrive(
       },
     })
   )
+  const documents = array(data.files).map(driveDocument)
   return {
-    documents: array(data.files).map(driveDocument),
+    documents,
+    ...(direction && inSourceDateOrder(documents, 'google_drive', direction)
+      ? { dateOrdered: true as const }
+      : {}),
     nextCursor: string(data.nextPageToken) || undefined,
     partial: data.incompleteSearch === true,
     message:

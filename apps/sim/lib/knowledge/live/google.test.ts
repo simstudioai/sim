@@ -76,3 +76,26 @@ describe('Drive files whose download Drive blocks for this account', () => {
     expect(contentRequests).toEqual(['/drive/v3/files/doc/export'])
   })
 })
+
+describe('Drive date order', () => {
+  /** A Drive API whose search returns files modified at `modified`, in that order. */
+  const listing = (modified: string[]): NativeClient => ({
+    json: async () => ({
+      files: modified.map((modifiedTime, index) => ({ ...DOC, id: `doc-${index}`, modifiedTime })),
+      nextPageToken: 'next',
+    }),
+    text: async () => '',
+    bytes: async () => Buffer.from(''),
+  })
+  const newest = { query: 'launch', limit: 5, scopes: [], filters: { sortBy: 'newest' as const } }
+  const inOrder = ['2026-09-03T00:00:00.000Z', '2026-09-02T00:00:00.000Z']
+
+  it('marks a page Drive returned newest first as date-ordered', async () => {
+    expect((await searchDrive(listing(inOrder), newest)).dateOrdered).toBe(true)
+  })
+
+  it('does not mark a page whose dates are out of the order asked for', async () => {
+    const page = await searchDrive(listing([...inOrder].reverse()), newest)
+    expect(page.dateOrdered).toBeUndefined()
+  })
+})

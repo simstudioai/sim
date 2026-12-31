@@ -107,6 +107,7 @@ import { classifyFailure } from '@/lib/core/errors/failure-log'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
 import {
   createLiveReadBatch,
+  LIVE_DATE_ORDER_MESSAGE,
   matchesLiveFilters,
   readLiveDocument,
   searchLiveKnowledge,
@@ -833,6 +834,49 @@ describe('authorized live retrieval', () => {
       expect(status).toMatchObject({ status: 'ok', nextCursor: 'next' })
       expect(status.message).toBeUndefined()
     }
+  })
+  describe('a newest-first search', () => {
+    const newest = { ...input, filters: { sortBy: 'newest' as const } }
+    const dated = (id: string, modifiedAt: string) => ({
+      ...document,
+      id,
+      url: `https://docs.google.com/${id}`,
+      modifiedAt,
+    })
+    const ordered = {
+      documents: [dated('nov-3', '2026-11-03T00:00:00Z'), dated('nov-2', '2026-11-02T00:00:00Z')],
+      nextCursor: 'next',
+      dateOrdered: true as const,
+    }
+    const statusOf = (
+      result: Awaited<ReturnType<typeof searchLiveKnowledge.execute>>,
+      id = account.id
+    ) => result.live?.accounts.find((row) => row.accountId === id)
+    it('trusts a page the provider returned in date order, keeping its cursor', async () => {
+      mocks.search.mockResolvedValue(ordered)
+      const result = await searchLiveKnowledge.execute({ principal, input: newest })
+      expect(statusOf(result)).toMatchObject({ status: 'ok', nextCursor: 'next' })
+      expect(statusOf(result)?.message ?? '').not.toContain(LIVE_DATE_ORDER_MESSAGE)
+      expect(result.retrieval.status).toBe('complete')
+    })
+    it('marks a date-ordered account partial when a shown result is older than its page reaches', async () => {
+      const mail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+      mocks.accounts.mockResolvedValue([account, mail])
+      mocks.search.mockImplementation(async (provider: string) =>
+        provider === 'gmail' ? { documents: [dated('oct-1', '2026-10-01T00:00:00Z')] } : ordered
+      )
+      const result = await searchLiveKnowledge.execute({ principal, input: newest })
+      expect(statusOf(result)).toMatchObject({
+        status: 'partial',
+        message: expect.stringContaining(LIVE_DATE_ORDER_MESSAGE),
+      })
+      expect(result.retrieval.status).toBe('partial')
+    })
+    it('adds no date-order note to a page with nothing more to continue', async () => {
+      mocks.search.mockResolvedValue({ documents: ordered.documents })
+      const result = await searchLiveKnowledge.execute({ principal, input: newest })
+      expect(statusOf(result)?.message ?? '').not.toContain(LIVE_DATE_ORDER_MESSAGE)
+    })
   })
   it.each([
     ['the member’s own connection', 'oauth', [true, false]],
