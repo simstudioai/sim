@@ -546,14 +546,20 @@ async function captureTheme(
 
   await reviewStep('new tab', async () => {
     const before = new Set((await browser.tabs()).tabs.map((tab) => tab.tabId))
-    await browser.act({ action: 'new-tab' })
-    const opened = (await browser.tabs()).tabs.find((tab) => !before.has(tab.tabId))
-    if (!opened) throw new Error('No new tab opened')
+    // The shell confirms a new tab through `openTab`; the `new-tab` panel action is a fallback
+    // only shells that predate it act on.
+    await shell.mouse.click(24, 24)
+    const opened = await shell.evaluate(
+      async (scope) =>
+        (await (globalThis as DesktopBridge).simDesktop.browserAgent.openTab?.(scope))?.activeTabId,
+      SCOPE
+    )
+    if (!opened || before.has(opened)) throw new Error('No new tab opened')
     try {
       await expect(shell.getByRole('region', { name: 'New tab' })).toBeVisible()
       await browser.capture(`${theme}-new-tab`, { page: false })
     } finally {
-      await browser.act({ action: 'close-tab', tabId: opened.tabId })
+      await browser.act({ action: 'close-tab', tabId: opened })
     }
   })
 }
