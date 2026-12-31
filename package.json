@@ -200,7 +200,7 @@
     "tar": "7.5.24",
     "tedious": "20.4.4",
     "vite": "8.3.8",
-    "ws": "8.23.1"
+    "ws": "8.23.4"
   },
   "optionalDependencies": {
     "@next/swc-darwin-arm64": "16.5.3",
@@ -217,7 +217,7 @@
     "ajv": "8.20.0",
     "commander": "^15.1.0",
     "concurrently": "10.0.6",
-    "glob": "14.0.6",
+    "glob": "14.0.9",
     "husky": "9.1.7",
     "knip": "6.44.1",
     "pdf-lib": "1.17.1",
