@@ -479,16 +479,19 @@ describe('stored text encoding', () => {
 
   describe('a file only its own reader changed', () => {
     it('opens clean when the stored draft already reached the file', async () => {
-      mocks.readDraft.mockResolvedValue({ content: 'original', savedContent: 'before the save' })
+      idbKeyvalMockFns.mockGet.mockResolvedValue({
+        content: 'original',
+        savedContent: 'before the save',
+      })
       await render()
       await advance(0)
       expect(latest.hasConflict).toBe(false)
       expect(latest.isDirty).toBe(false)
-      expect(mocks.deleteDraft).toHaveBeenCalled()
+      expect(idbKeyvalMockFns.mockDel).toHaveBeenCalled()
     })
 
     it('restores a draft typed while the save that reached the file was in flight', async () => {
-      mocks.readDraft.mockResolvedValue({
+      idbKeyvalMockFns.mockGet.mockResolvedValue({
         content: 'original and more',
         savedContent: 'before the save',
         submittedContent: 'original',
@@ -520,14 +523,14 @@ describe('stored text encoding', () => {
         await saving
       })
       await advance(400)
-      expect(mocks.writeDraft).toHaveBeenLastCalledWith(
+      expect(idbKeyvalMockFns.mockSet).toHaveBeenLastCalledWith(
         expect.any(String),
         expect.objectContaining({ content: 'first and more', savedContent: 'first' })
       )
     })
 
     it('settles when the save it flushed on leaving arrives after the draft is restored', async () => {
-      mocks.readDraft.mockResolvedValue({ content: 'my edit', savedContent: 'original' })
+      idbKeyvalMockFns.mockGet.mockResolvedValue({ content: 'my edit', savedContent: 'original' })
       await render()
       await advance(0)
       expect(latest.content).toBe('my edit')
@@ -587,7 +590,7 @@ describe('stored text encoding', () => {
   })
 
   it('keeps a recovered draft in conflict when the newer file is written again unchanged', async () => {
-    mocks.readDraft.mockResolvedValue({ content: 'my draft', savedContent: 'long gone' })
+    idbKeyvalMockFns.mockGet.mockResolvedValue({ content: 'my draft', savedContent: 'long gone' })
     await render()
     await advance(0)
     expect(latest.hasConflict).toBe(true)
