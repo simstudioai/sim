@@ -14,13 +14,13 @@ import type { NextRequest } from 'next/server'
 import { isUnavailableFailure, OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeColumns, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import { listSlackCredentialGroupConfigurationsForBot } from '@/lib/credential-groups/provider-configuration'
 import {
   SlackManagedUsersError,
   verifySlackCustomBotAppIdentity,
 } from '@/lib/credential-groups/slack-managed-users'
-import { getCredentialActorContext } from '@/lib/credentials/access'
+import { getCredentialActorContext, lockCredentialForAdminWrite } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
 import {
   getClientCredentialAccountDescriptor,
@@ -49,6 +49,7 @@ import {
   ServiceAccountSecretError,
   verifyAndBuildServiceAccountSecret,
 } from '@/lib/credentials/service-account-secret'
+import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import {
   getTokenServiceAccountDomainDefault,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -60,7 +61,6 @@ import {
   KeylessCredentialRefusedError,
 } from '@/lib/credentials/workload-identity/subject'
 import { invalidateEffectiveDecryptedEnvCache } from '@/lib/environment/utils'
-import { findSlackSearchInstallation } from '@/lib/knowledge/application/slack-search/repository'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
   AWS_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -145,8 +145,7 @@ async function readStoredSecretBlob(credentialId: string): Promise<Record<string
     .limit(1)
   const key = rows[0]?.key
   if (!key) return null
-  const { decrypted } = await decryptSecret(key)
-  const blob: unknown = JSON.parse(decrypted)
+  const blob = await decryptSecretJson(key)
   if (blob === null || typeof blob !== 'object' || Array.isArray(blob)) {
     throw new Error('Stored credential secret must be a JSON object')
   }
@@ -191,11 +190,7 @@ function deriveStoredDisplayName(blob: Record<string, unknown> | null): string |
 }
 
 export type CredentialOrchestrationErrorCode =
-  | 'not_found'
-  | 'forbidden'
-  | 'validation'
-  | 'conflict'
-  | 'internal'
+  'not_found' | 'forbidden' | 'validation' | 'conflict' | 'internal'
 
 interface CredentialActorParams {
   credentialId: string
@@ -257,7 +252,10 @@ export type UpdateCredentialRecordParams = Omit<
   'userId' | 'actorName' | 'actorEmail' | 'allowedTypes' | 'reason' | 'request'
 > & {
   credential: CredentialRow
-  /** The person saving the change; binds owner-scoped secrets such as a keyless subject. */
+  /**
+   * The person saving the change. Binds owner-scoped secrets such as a keyless subject, and must
+   * still be an admin of a workspace secret when its write lands.
+   */
   actorUserId: string
 }
 
@@ -569,6 +567,29 @@ export async function updateCredentialRecord(
       } catch (error) {
         if (error instanceof KeylessCredentialRefusedError) return keylessFailure(error)
         throw error
+      }
+    } else if (params.credential.type === 'env_workspace') {
+      // A workspace secret's admins change when the first value is saved under a name someone
+      // else reserved, so its admin is re-checked under the lock that hand-over takes.
+      const actorAccess = await db.transaction(async (tx) => {
+        const access = await lockCredentialForAdminWrite(tx, {
+          credentialId: params.credentialId,
+          userId: params.actorUserId,
+        })
+        if (access === 'admin') {
+          await tx.update(credential).set(updates).where(eq(credential.id, params.credentialId))
+        }
+        return access
+      })
+      if (actorAccess === 'not_found') {
+        return { success: false, error: 'Credential not found', errorCode: 'not_found' }
+      }
+      if (actorAccess === 'not_admin') {
+        return {
+          success: false,
+          error: 'Credential admin permission required',
+          errorCode: 'forbidden',
+        }
       }
     } else {
       await db.update(credential).set(updates).where(eq(credential.id, params.credentialId))

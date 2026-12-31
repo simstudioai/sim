@@ -38,6 +38,7 @@ type DesktopEventName =
   | 'update_error'
   | 'update_blocked_version'
   | 'update_manual_mode'
+  | 'update_disabled_by_policy'
   | 'update_manual_download'
   | 'handoff_redeem_ok'
   | 'handoff_redeem_fail'

@@ -5,6 +5,7 @@ import {
   organization,
   peopleDirectoryEntry,
   peopleDirectorySync,
+  permissionGroup,
   scimConnection,
   scimUser,
   user,
@@ -102,6 +103,14 @@ beforeAll(async () => {
     await tx
       .insert(member)
       .values({ id: ownerMember, organizationId: org, userId: ownerId, role: 'owner' })
+    await tx.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId: org,
+      name: 'Search API',
+      createdBy: ownerId,
+      isDefault: true,
+      config: { allowSearchApi: true },
+    })
     await tx.insert(peopleDirectorySync).values(
       [org, foreignOrg].map((organizationId) => ({
         organizationId,
@@ -316,4 +325,53 @@ it('pages an external team with duplicate names and bounds the full profile resp
   expect(profile.reports.map((p) => p.memberId)).toEqual(reports.slice(0, 50))
   const members = await listPeople.execute({ principal, input: { ...filter, scope: 'members' } })
   expect(members.data).toEqual([])
+})
+
+it('treats a person their source names as their own manager as a leader, never their own report', async () => {
+  const [head, teammate] = [generateId(), generateId()]
+  directoryAccounts.push(head, teammate)
+  const email = (id: string) => `${id}@example.test`
+  await db.insert(user).values(
+    [head, teammate].map((id) => ({
+      id,
+      name: 'Self-managed fixture',
+      email: email(id),
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }))
+  )
+  await db.insert(scimUser).values(
+    [head, teammate].map((id) => ({
+      id,
+      connectionId: org,
+      userId: id,
+      userName: email(id),
+      orderKey: id,
+      attributes: {
+        userName: email(id),
+        active: true,
+        name: { formatted: 'Self-managed fixture' },
+        emails: [{ value: email(id), primary: true }],
+      },
+    }))
+  )
+  await db.insert(peopleDirectoryEntry).values(
+    [head, teammate].map((id) => ({
+      id,
+      externalId: id,
+      organizationId: org,
+      source: 'scim' as const,
+      name: id === head ? 'Chart head' : 'Chart teammate',
+      email: email(id),
+      managerExternalId: head,
+    }))
+  )
+  const headProfile = await getPerson.execute({ principal, input: { ...base, memberId: head } })
+  expect(headProfile.person.manager).toBeNull()
+  expect(headProfile.chain).toEqual([])
+  expect(headProfile.reports.map((p) => p.memberId)).toEqual([teammate])
+  expect(headProfile.totalReports).toBe(1)
+  const roots = await listPeople.execute({ principal, input: { ...base, scope: 'roots' } })
+  expect(roots.data.map((p) => p.memberId)).toContain(head)
 })

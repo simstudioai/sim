@@ -2,10 +2,7 @@ export { decodeAnchor, encodeAnchor } from './anchors'
 export { babelErrorShape, babelMessage } from './babel'
 export { type CanonicalizeResult, canonicalize, canonicalizeUnderLock } from './canonicalize'
 export { toolModes } from './canonicalize/modes'
-export {
-  builderProducedOutputs,
-  executableInactiveParams,
-} from './catalog/activity'
+export { builderProducedOutputs, executableInactiveParams } from './catalog/activity'
 export { compactBlockCatalog } from './catalog/compact'
 export type {
   BlockCatalog,
@@ -79,12 +76,7 @@ export {
   splitLines,
 } from './diagnostics'
 export { type CanonicalDiff, diffCanonical, renamesBetween, replacedBetween } from './diff'
-export {
-  canonicalDigests,
-  canonicalEquals,
-  canonicalHash,
-  sourceFingerprint,
-} from './equivalence'
+export { canonicalDigests, canonicalEquals, canonicalHash, sourceFingerprint } from './equivalence'
 export { executableView } from './equivalence/executable'
 export { sha256Hex, stableStringify } from './hash'
 export { readsIterationOutOfScope, type ScopeNode } from './iteration-scope'
@@ -133,11 +125,7 @@ export { isResourceKind } from './model'
 export { assignIdentifiers, printWorkflow, referencedHeads } from './print'
 export { hasSuspiciousCharacter, printKey, printNumber, quoteString } from './print/strings'
 export { getOwn, invertRecord, setOrDelete, setOwn } from './records'
-export {
-  calledWorkflowKey,
-  calledWorkflowKeys,
-  respondsOnEveryRun,
-} from './responds'
+export { calledWorkflowKey, calledWorkflowKeys, respondsOnEveryRun } from './responds'
 export { JS_RESERVED_WORDS, RESPONSE_OUTPUTS, SDK_CORE_EXPORTS } from './sdk'
 export { holdsSecret, withoutAuthScheme } from './secrets'
 export {

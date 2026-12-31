@@ -1,7 +1,7 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -173,7 +173,10 @@ describe('organization Slack app references', () => {
       decryptCredentialGroupProviderConfiguration(
         `encrypted:${JSON.stringify({ ...configuration, slack: { ...configuration.slack, clientId: 'client-1', clientSecret: 'must-not-be-stored' } })}`
       )
-    ).rejects.toThrow('malformed')
+    ).rejects.toMatchObject({
+      message: 'Credential Group provider configuration could not be read',
+      cause: expect.objectContaining({ message: expect.stringContaining('malformed') }),
+    })
   })
   it('keeps legacy configurations readable until their admin adopts the shared app', async () => {
     const legacy = {

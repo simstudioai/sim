@@ -11,13 +11,16 @@ import {
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
-import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import { resolveMcpOperationPrincipal } from '@/lib/internal/mcp/principal'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
   internalToolIdentityFaultStatus,
 } from '@/lib/internal/tool-operations/identity-faults'
-import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
+import {
+  internalToolHoldsGrants,
+  type InternalToolOperationHandler,
+} from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { executeManagedMcpToolUseCase } from '@/lib/mcp/application/execute-managed-tool'
 import {
@@ -40,6 +43,7 @@ import {
   createCopilotApplicationPrincipal,
   requireTrustedCopilotExecutionContext,
 } from '@/lib/mothership/auth/application-delegation'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   ResolvedSecretTraceProvenanceAccumulator,
   type ResolvedSecretTraceRegistry,
@@ -140,7 +144,13 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
     const principal =
       request.context.copilotToolExecution && !request.context.mcpBlockId
         ? createCopilotApplicationPrincipal(
-            requireTrustedCopilotExecutionContext(request.context),
+            requireTrustedCopilotExecutionContext({
+              ...request.context,
+              userIsActing: Boolean(
+                request.context.userId &&
+                internalToolHoldsGrants(request.context, request.context.userId)
+              ),
+            }),
             {
               audience,
               resourceScope,
@@ -148,11 +158,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
               createDelegationId: (context) => `copilot-tool:${context.toolCallId}`,
             }
           )
-        : await createExecutorPrincipalFromExecutionContext({
-            context: request.context,
-            audience,
-            resourceScope,
-          })
+        : await resolveMcpOperationPrincipal(request.context, audience, resourceScope)
     request.signal?.throwIfAborted()
     const subject = resolvePrincipalSubject(principal)
     provenance =
@@ -178,6 +184,12 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
       signal: request.signal,
       checkOnly: request.context.checkOnly,
     }
+    /**
+     * The gate on a tool named by its own id told of what a shared server checks; one named in a call
+     * has no such gate. A managed connection also checks `integrations.manage`, which no gate does.
+     */
+    const execute = <T>(run: () => T): T =>
+      request.toolId === 'mcp_run_operation' ? run() : withoutExemptionListener(run)
     let result: ExecuteMcpToolResult
     if (target.kind === 'shared_server') {
       const input: ExecuteMcpToolInput = {
@@ -187,7 +199,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
           ? (value) => provenance?.record(value)
           : undefined,
       }
-      result = await executeMcpToolUseCase.execute({ principal, input })
+      result = await execute(() => executeMcpToolUseCase.execute({ principal, input }))
     } else {
       const input = {
         ...commonInput,

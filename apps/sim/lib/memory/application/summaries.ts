@@ -4,8 +4,8 @@ import { memoryOperations } from '@/lib/memory/application/operations'
 import {
   type MemorySummaryScope,
   readMemorySummary,
-  type SaveMemorySummaryInput,
   saveMemorySummary,
+  type SaveMemorySummaryInput,
 } from '@/lib/memory/summary-store'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 

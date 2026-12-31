@@ -10,8 +10,8 @@ import { gzipSync } from 'node:zlib'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import {
   type CatalogSubBlock,
-  type ExpandedBlockCatalog,
   expandBlockCatalog,
+  type ExpandedBlockCatalog,
   stableStringify,
 } from '@sim/workflow-code'
 import { describe, expect, it, vi } from 'vitest'

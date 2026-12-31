@@ -31,10 +31,7 @@ export { createExecutionContext } from './execution.factory'
 // Executor context factories (for executor tests)
 export { createExecutorContext } from './executor-context.factory'
 // Permission factories
-export {
-  createSession,
-  createWorkflowRecord,
-} from './permission.factory'
+export { createSession, createWorkflowRecord } from './permission.factory'
 // Principal factories
 export {
   createDelegatedPrincipal,
@@ -46,14 +43,8 @@ export {
   TEST_PRINCIPAL_ISSUED_AT,
 } from './principal.factory'
 // Serialized block factories (for executor tests)
-export {
-  createSerializedBlock,
-  createSerializedWorkflow,
-} from './serialized-block.factory'
-export {
-  createTableDefinition,
-  type TableDefinitionFactoryOptions,
-} from './table.factory'
+export { createSerializedBlock, createSerializedWorkflow } from './serialized-block.factory'
+export { createTableDefinition, type TableDefinitionFactoryOptions } from './table.factory'
 // Tool mock responses
 export { mockHttpResponses } from './tool-responses.factory'
 // Undo/redo operation factories

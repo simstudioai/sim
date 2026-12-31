@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type TabStripItem, tabDropIndex } from './tab-strip'
+import { tabDropIndex, type TabStripItem } from './tab-strip'
 
 describe('tabDropIndex', () => {
   const tabs: TabStripItem[] = [

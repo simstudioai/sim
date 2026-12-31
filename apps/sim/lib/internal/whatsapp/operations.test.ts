@@ -71,6 +71,7 @@ describe('WhatsApp media operations', () => {
       userId: 'user-1',
       requestId: 'request-1',
       workspaceId: 'workspace-1',
+      fileReader: () => null,
       workflowId: 'workflow-1',
       executionId: 'execution-1',
       signal: controller.signal,
@@ -115,6 +116,8 @@ describe('WhatsApp media operations', () => {
     const response = await executeWhatsAppGetMedia(input, {
       userId: 'user-1',
       requestId: 'request-1',
+      workspaceId: undefined,
+      fileReader: () => null,
     })
 
     expect(response.status).toBe(413)

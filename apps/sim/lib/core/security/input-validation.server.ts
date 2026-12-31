@@ -1,13 +1,14 @@
+import http from 'http'
+import https from 'https'
+import type { LookupFunction } from 'net'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import zlib from 'node:zlib'
-import http from 'http'
-import https from 'https'
-import type { LookupFunction } from 'net'
 import { createLogger } from '@sim/logger'
 import { preferIpv4, resolveHostAddresses } from '@sim/security/dns'
 import type { EgressDecision } from '@sim/security/egress'
+import { normalizeIpAddress } from '@sim/security/ip'
 import { isIpLiteral, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toError } from '@sim/utils/errors'
 import { HttpProxyAgent } from 'http-proxy-agent'
@@ -1166,6 +1167,9 @@ export function createPinnedFetchWithDispatcher(
  * Uses the pre-resolved IP address while preserving the original hostname for TLS SNI.
  * Follows redirects securely by validating each redirect target.
  *
+ * Refuses a URL whose host is an IP literal other than `resolvedIP`: sockets dial a numeric
+ * host directly, without consulting the pinned `lookup`.
+ *
  * The response body is always bounded — `options.maxResponseBytes` when supplied (and
  * positive), otherwise {@link DEFAULT_MAX_RESPONSE_BYTES}. Exceeding the cap rejects with
  * a {@link PayloadSizeLimitError} and destroys the socket.
@@ -1176,6 +1180,14 @@ export async function secureFetchWithPinnedIP(
   options: SecureFetchOptions,
   redirectCount = 0
 ): Promise<SecureFetchResponse> {
+  const parsed = new URL(url)
+  const hostname = unwrapIpv6Brackets(parsed.hostname)
+  if (isIpLiteral(hostname) && normalizeIpAddress(hostname) !== normalizeIpAddress(resolvedIP)) {
+    throw new Error(
+      `Blocked by SSRF policy: ${hostname} is not the address validated for this request`
+    )
+  }
+
   const requestTarget = options.requestTarget
   if (
     requestTarget !== undefined &&
@@ -1208,8 +1220,6 @@ export async function secureFetchWithPinnedIP(
   }
 
   return new Promise((resolve, reject) => {
-    const parsed = new URL(url)
-    const hostname = unwrapIpv6Brackets(parsed.hostname)
     const isHttps = parsed.protocol === 'https:'
     const defaultPort = isHttps ? 443 : 80
     const port = parsed.port ? Number.parseInt(parsed.port, 10) : defaultPort

@@ -1,3 +1,5 @@
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
+import { MarkdownManager } from '@tiptap/markdown'
 import { describe, expect, it } from 'vitest'
 import {
   collectSimPageDiagnostics,
@@ -5,7 +7,9 @@ import {
   isHandWrittenCompiledPage,
   isSimPageSource,
   SIM_PAGE_MARKER,
+  simPageHeaderError,
 } from '@/lib/workspace-files/page-compile'
+import { MarkdownMention } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/mention-node'
 
 const SOURCE = `---
 title: Workspace Overview
@@ -36,7 +40,35 @@ describe('isSimPageSource', () => {
   })
 })
 
+describe('simPageHeaderError', () => {
+  it('accepts a valid page and content that never opened a header', () => {
+    expect(simPageHeaderError(SOURCE)).toBeNull()
+    expect(simPageHeaderError('<!DOCTYPE html><p>--- not a header</p>')).toBeNull()
+    expect(simPageHeaderError('')).toBeNull()
+  })
+
+  it.each([
+    ['an unclosed header', '---\ntitle: T\n<p>body</p>', 'no closing ---'],
+    ['text after the opening line', '---title: T\n---\n', 'not on a line of its own'],
+    ['a missing title', '---\nlayout: docs\n---\n', '"title"'],
+    ['an empty header', '---\n---\n<p>body</p>', '"title"'],
+    ['a layout from another tool', '---\ntitle: T\nlayout: post\n---\n', '"layout"'],
+    ['broken YAML', '---\ntitle: [T\n---\n', 'not valid YAML'],
+    ['a list instead of fields', '---\n- T\n---\n', '"name: value" fields'],
+  ])('names what is wrong with %s', (_case, source, reason) => {
+    expect(isSimPageSource(source)).toBe(false)
+    expect(simPageHeaderError(source)).toContain(reason)
+  })
+})
+
 describe('compileSimPage', () => {
+  it('compiles CRLF source exactly like its LF twin', () => {
+    const crlf = SOURCE.replaceAll('\n', '\r\n')
+    expect(isSimPageSource(crlf)).toBe(true)
+    expect(compileSimPage(SOURCE)).toContain('<table>')
+    expect(compileSimPage(crlf)).toBe(compileSimPage(SOURCE))
+  })
+
   // Authoring mistakes surface on the page the author reads, not in a log.
   // A malformed block renders NOTHING for the reader; the skip is reported
   // only through diagnostics, which apply_file_edit hands back to the agent.
@@ -112,6 +144,15 @@ describe('compileSimPage', () => {
     expect(html.match(/src="sim:file\//g)).toHaveLength(links.length)
   })
 
+  // The rich editor registers its mention tokenizer on the `marked` singleton, which a page must not see.
+  it('renders sim links after the editor registers its Markdown extensions in the same process', () => {
+    new MarkdownManager({ extensions: [MarkdownMention] })
+    const html = compileSimPage('---\ntitle: T\n---\n[open](sim:file/img9)', {
+      workspaceId: 'workspace-1',
+    })
+    expect(html).toContain('href="/workspace/workspace-1/files/img9"')
+  })
+
   it('escapes html in yaml-derived values', () => {
     const html = compileSimPage(
       '---\ntitle: T\n---\n```sim:kv\n- { key: "<script>", value: "<img src=x>" }\n```'
@@ -166,6 +207,16 @@ Reference body.
     expect(html.match(/doc-tab-panel is-active/g)).toHaveLength(1)
     expect(html).toContain('Overview body.')
     expect(html).toContain('Reference body.')
+  })
+
+  it.each([
+    ['a heading with a long inner run of spaces', (n: number) => `# a${' '.repeat(n)}x\n\n# B`],
+    ['a fence line broken by a lone carriage return', (n: number) => `\`\`\`${'a'.repeat(n)}\rx`],
+  ])('compiles %s in linear time', (_name, body) => {
+    expectLinearGrowth((n) => {
+      const source = `---\ntitle: T\n---\n${body(n)}\n`
+      return () => compileSimPage(source)
+    }, 5000)
   })
 
   it('ignores # lines inside code fences', () => {

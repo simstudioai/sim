@@ -4,8 +4,8 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
-  type MothershipExecuteStreamEvent,
   mothershipExecuteContract,
+  type MothershipExecuteStreamEvent,
 } from '@/lib/api/contracts/mothership-chats'
 import { parseRequest } from '@/lib/api/server'
 import { checkInternalAuth } from '@/lib/auth/hybrid'
@@ -16,9 +16,9 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getPersonalAndWorkspaceEnv } from '@/lib/environment/utils'
 import {
   PRIVATE_TOOL_METADATA_RESPONSE_HEADER,
+  requestsPrivateToolMetadata,
   RESOLVED_SECRET_PROVENANCE_FIELD,
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
-  requestsPrivateToolMetadata,
 } from '@/lib/execution/private-tool-metadata'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
@@ -167,7 +167,9 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     } = validation.data.body
     const mcpDelegationToken = validation.data.headers['x-sim-mcp-delegation']
     if (!mcpDelegationToken) throw new Error('Mothership requires signed workflow provenance')
-    const delegation = await verifyInternalDelegationToken(mcpDelegationToken)
+    /** The acting and gate claims decide this turn only; what its tools delegate never carries them. */
+    const { actingUserId, governedSubject, ...delegation } =
+      await verifyInternalDelegationToken(mcpDelegationToken)
     if (!delegation.mcpBlockId) throw new Error('Mothership requires signed block provenance')
     if (
       workflowId !== (delegation.currentWorkflow?.workflowId ?? delegation.workflowId) ||
@@ -181,6 +183,13 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       executionId,
       executorDelegationOrigin: delegation,
       mcpBlockId: delegation.mcpBlockId,
+      /** A token from before the claim binds without it, deciding about the run's actor. */
+      ...(governedSubject
+        ? {
+            governedUserId: governedSubject.userId,
+            governedSubjectHoldsGrants: governedSubject.holdsGrants,
+          }
+        : {}),
     }
     const mcpPrincipal = await createExecutorPrincipalFromExecutionContext({
       context: mcpContext,
@@ -206,6 +215,11 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       )
     }
     const userId = auth.userId ?? bodyUserId
+    /**
+     * The executor signs whose grants the run counts, deciding as for the run's other blocks; a block
+     * a schedule, webhook or workspace API key started counts no one's.
+     */
+    const userIsActing = actingUserId === userId
 
     const workspaceAccess = await assertActiveWorkspaceAccess(workspaceId, userId)
     const billingAttribution = requireBillingAttributionHeader(req.headers, {
@@ -263,6 +277,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     const agentContexts = await processContextsServer(
       nonMcpAgentMentions,
       userId,
+      userIsActing,
       lastUserMessage,
       workspaceId,
       effectiveChatId,
@@ -321,6 +336,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
           executionId: delegation.executionId,
           mcpBlockId: delegation.mcpBlockId,
           subjectUserId: delegation.subjectUserId,
+          /** Provenance only: the catalog lists with the user's grants, and each call is decided by the signed gate subject. */
           ...(delegation.principal ? { principal: serializePrincipal(delegation.principal) } : {}),
           ...(delegation.currentWorkflow ? { currentWorkflow: delegation.currentWorkflow } : {}),
         }),
@@ -378,6 +394,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
         billingAttribution,
         ...(userPermission ? { userPermission } : {}),
         secretActorUserId: userId,
+        userIsActing,
         secretMountPolicy,
         environmentContext,
         ...(!environmentContext && resolvedSecretTraceRegistry

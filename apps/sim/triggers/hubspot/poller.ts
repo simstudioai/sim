@@ -108,7 +108,7 @@ export const hubspotPollingTrigger: TriggerConfig = {
       selectorKey: 'hubspot.properties',
       multiSelect: true,
       description:
-        'Properties to include on each record. Leave empty to use sensible defaults. Sim always includes the timestamps it needs internally.',
+        'Properties to include on each record. Leave empty to use defaults for the object type. Records always include their created date, their last-modified date when watching updates, and any property you filter on or watch.',
       placeholder: 'Select properties (optional)',
       dependsOn: ['triggerCredentials', 'objectType', 'customObjectTypeId'],
       required: false,

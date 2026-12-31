@@ -1,4 +1,5 @@
 import { db, workflow, workflowBlocks, workflowEdges, workflowSubflows } from '@sim/db'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import type { BlockRetryConfig, BlockState, Loop, Parallel } from '@sim/workflow-types/workflow'
 import {
@@ -9,7 +10,7 @@ import {
   SUBFLOW_TYPES,
 } from '@sim/workflow-types/workflow'
 import type { Edge } from '@xyflow/react'
-import { and, asc, eq, getTableColumns, inArray, isNull, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQLWrapper } from 'drizzle-orm'
 import { clampParallelBatchSize } from './subflow-helpers'
 import type { DbOrTx, GraphTable, NormalizedWorkflowData } from './types'
 
@@ -404,7 +405,7 @@ export async function persistMigratedBlocks(
         const persisted = await db
           .update(workflowBlocks)
           .set({
-            subBlocks: block.subBlocks,
+            subBlocks: sealBlockSubBlocks(block.type, block.subBlocks),
             data: block.data,
             updatedAt: new Date(),
           })

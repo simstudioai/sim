@@ -14,11 +14,11 @@ import {
   triggerAvailabilityMock,
   triggerAvailabilityMockFns,
 } from '@sim/testing/mocks/trigger-availability.mock'
-import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { ConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'

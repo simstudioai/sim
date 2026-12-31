@@ -5,8 +5,11 @@ import {
   RESOURCE_ERRORS,
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
+import { v2AskOrganizationAssistantContract } from '@/lib/api/contracts/v2/organization-assistant'
+import { v2SearchOrganizationContract } from '@/lib/api/contracts/v2/organization-search'
 import {
   v2CreateOrganizationInvitationContract,
+  v2CreateOrganizationWorkspaceContract,
   v2GetOrganizationContract,
   v2GetOrganizationInvitationContract,
   v2GetSearchSourcePermissionsContract,
@@ -25,8 +28,10 @@ import {
   v2CreateSearchSourceContract,
   v2DeleteSearchSourceContract,
   v2GetSearchSourceContract,
+  v2GetSearchSourceDiscoveryContract,
   v2ListSearchSourcesContract,
   v2PrepareSearchSourcesContract,
+  v2StartSearchSourceDiscoveryContract,
   v2UpdateSearchSourceContract,
 } from '@/lib/api/contracts/v2/search-sources'
 import {
@@ -38,6 +43,7 @@ import { defineOpenApiRoute } from '@/lib/api/openapi/types'
 import { invitationOperations } from '@/lib/invitations/application/operations'
 import {
   knowledgeOperations,
+  organizationForms,
   searchSourceOperations,
   searchSourcePermissionOperations,
 } from '@/lib/knowledge/application/operations'
@@ -60,6 +66,69 @@ const searchSourcePermissionResponse = documentedSchema(
 )
 
 export const organizationOpenApiRoutes = [
+  defineOpenApiRoute(
+    v2GetSearchSourceDiscoveryContract,
+    {
+      applicationOperation: searchSourceOperations.readDiscovery,
+      operationId: 'getSearchSourceDiscovery',
+      summary: 'Get Search source discovery',
+      description:
+        'Check progress with the same administrator credential. A ready listing expires after ten minutes.',
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Current discovery status.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2GetSearchSourceDiscoveryContract.params,
+        'GetSearchSourceDiscoveryParams',
+        'Get Search source discovery parameters',
+        'Organization and discovery identifiers.'
+      ),
+      query: v2GetSearchSourceDiscoveryContract.query,
+
+      response: documentedSchema(
+        v2GetSearchSourceDiscoveryContract.response.schema,
+        'GetSearchSourceDiscoveryResponse',
+        'Get Search source discovery response',
+        'Discovery progress without project names or credentials.'
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2StartSearchSourceDiscoveryContract,
+    {
+      applicationOperation: searchSourceOperations.startDiscovery,
+      operationId: 'startSearchSourceDiscovery',
+      summary: 'Start Search source discovery',
+      description:
+        'List GitLab group projects in the background before saving settings or replacing permissions. Supply the source and pinned revision for uploads. Start again with the import ID after uploading all parts. Single projects return ready immediately. Requires organization Admin access.',
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Current discovery status.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.params,
+        'StartSearchSourceDiscoveryParams',
+        'Start Search source discovery parameters',
+        'Organization and discovery identifiers.'
+      ),
+      query: v2StartSearchSourceDiscoveryContract.query,
+      body: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.body,
+        'StartSearchSourceDiscoveryBody',
+        'Source discovery input',
+        'Settings or existing source and revision.'
+      ),
+      response: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.response.schema,
+        'StartSearchSourceDiscoveryResponse',
+        'Start Search source discovery response',
+        'Discovery progress without project names or credentials.'
+      ),
+    }
+  ),
   defineOpenApiRoute(
     v2ListOrganizationsContract,
     {
@@ -152,11 +221,11 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.listWorkspaces,
       operationId: 'listOrganizationWorkspaces',
       summary: 'List organization workspaces',
-      description: `List active workspaces owned by the organization. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List the organization's workspaces that are not deleted: team workspaces, workspaces it created, and each member's member workspace, including retired ones whose member left. Filter by \`kind\`, \`status\`, or \`memberUserId\`, or search by workspace name or member name or email to find a member's workspace. Requires organization Admin access; does not require Access Control. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'A page of active workspaces owned by the organization.',
+        description: 'A page of workspaces owned by the organization.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -177,8 +246,91 @@ export const organizationOpenApiRoutes = [
         v2ListOrganizationWorkspacesContract.response.schema,
         'ListOrganizationWorkspacesResponse',
         'List organization workspaces response',
-        'A page of active workspaces owned by the organization.',
-        [{ data: [{ id: 'workspace-123', name: 'Engineering' }], nextCursor: null }]
+        'A page of workspaces owned by the organization.',
+        [
+          {
+            data: [
+              {
+                id: 'workspace-123',
+                name: 'Engineering',
+                kind: 'team',
+                retiredAt: null,
+                member: null,
+              },
+              {
+                id: 'workspace-456',
+                name: "Ada's Workspace",
+                kind: 'member',
+                retiredAt: null,
+                member: { userId: 'user-123', name: 'Ada Lovelace', email: 'ada@example.com' },
+              },
+            ],
+            nextCursor: null,
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2CreateOrganizationWorkspaceContract,
+    {
+      applicationOperation: organizationOperations.createWorkspace,
+      operationId: 'createOrganizationWorkspace',
+      summary: 'Create organization workspace',
+      description: `Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). Optionally set its monthly credit budget with \`creditLimit\` (hosted deployments only); an organization API key also needs \`usage-limits:write\` to send it. The workspace, its owner's access, its group, its budget and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass \`context.externalRef\` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with \`200\`; a different body, or a reference whose workspace was deleted, returns \`409\`. Requires organization Admin access, or an organization API key with \`workspaces:create\`, and a Team or Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: {
+        description:
+          'The workspace: `201` when created, `200` when the call repeated an earlier one with the same `context.externalRef`.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.params,
+        'CreateOrganizationWorkspaceParams',
+        'Create organization workspace parameters',
+        'Organization identifier.'
+      ),
+      query: v2CreateOrganizationWorkspaceContract.query,
+      body: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.body,
+        'CreateOrganizationWorkspaceBody',
+        'Create organization workspace body',
+        'Workspace name, owner, optional permission group and credit budget, and the request it fulfils.',
+        [
+          {
+            name: 'Finance analytics',
+            ownerUserId: 'user-123',
+            permissionGroupId: 'group-123',
+            creditLimit: 50000,
+            context: {
+              externalRef: 'REQ-4821',
+              reason: 'Quarter-end reporting workflows',
+              approvedBy: 'jane.doe@example.com',
+              evidence: ['https://example.com/requests/4821'],
+            },
+          },
+        ]
+      ),
+      response: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.response.schema,
+        'CreateOrganizationWorkspaceResponse',
+        'Create organization workspace response',
+        'The created workspace.',
+        [
+          {
+            data: {
+              id: 'workspace-123',
+              name: 'Finance analytics',
+              ownerUserId: 'user-123',
+              permissionGroupId: 'group-123',
+              externalRef: 'REQ-4821',
+              createdAt: TIMESTAMP,
+            },
+          },
+        ]
       ),
     }
   ),
@@ -222,6 +374,7 @@ export const organizationOpenApiRoutes = [
                 name: 'Example Member',
                 email: 'member@example.com',
                 role: 'member',
+                seatClass: 'platform',
                 joinedAt: TIMESTAMP,
               },
             ],
@@ -237,11 +390,11 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.updateMember,
       operationId: 'updateOrganizationMember',
       summary: 'Update organization member',
-      description: `Change a member’s organization role. Requires organization Admin access. The owner’s role and memberships managed by an identity provider cannot be changed here. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Change a member’s organization role, seat class, or both together. Requires organization Admin access. The owner, and the role of a member managed by an identity provider, cannot be changed here. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
-        description: 'The member with the updated organization role.',
+        description: 'The updated member.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -257,14 +410,14 @@ export const organizationOpenApiRoutes = [
         v2UpdateOrganizationMemberContract.body,
         'UpdateOrganizationMemberBody',
         'Update organization member body',
-        'The new organization role for this member.',
+        'Organization role or seat class to change; at least one is required.',
         [{ role: 'admin' }]
       ),
       response: documentedSchema(
         v2UpdateOrganizationMemberContract.response.schema,
         'UpdateOrganizationMemberResponse',
         'Update organization member response',
-        'The member with the updated organization role.',
+        'The updated member.',
         [
           {
             data: {
@@ -272,6 +425,7 @@ export const organizationOpenApiRoutes = [
               name: 'Example Member',
               email: 'member@example.com',
               role: 'admin',
+              seatClass: 'platform',
               joinedAt: TIMESTAMP,
             },
           },
@@ -350,6 +504,7 @@ export const organizationOpenApiRoutes = [
                 organizationId: 'org-123',
                 email: 'member@example.com',
                 role: 'member',
+                seatClass: 'platform',
                 kind: 'organization',
                 membershipIntent: 'internal',
                 status: 'pending',
@@ -369,7 +524,7 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.createInvitation,
       operationId: 'createOrganizationInvitation',
       summary: 'Create organization invitation',
-      description: `Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan and available seat are required when billing is enabled. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns \`409\`. Use Resend organization invitation to send a pending invitation again. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Email an invitation to join the organization as a member or Admin. Requires organization Admin access and invitations enabled; an eligible plan is required when billing is enabled, and an available seat unless the invitee joins Search-only. It grants no workspace-specific permissions. Existing organization membership or an unexpired pending invitation for the email returns \`409\`. Use Resend organization invitation to send a pending invitation again. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -404,6 +559,7 @@ export const organizationOpenApiRoutes = [
               organizationId: 'org-123',
               email: 'member@example.com',
               role: 'member',
+              seatClass: 'platform',
               kind: 'organization',
               membershipIntent: 'internal',
               status: 'pending',
@@ -449,6 +605,7 @@ export const organizationOpenApiRoutes = [
               organizationId: 'org-123',
               email: 'member@example.com',
               role: 'member',
+              seatClass: 'platform',
               kind: 'organization',
               membershipIntent: 'internal',
               status: 'pending',
@@ -544,6 +701,7 @@ export const organizationOpenApiRoutes = [
               organizationId: 'org-123',
               email: 'member@example.com',
               role: 'member',
+              seatClass: 'platform',
               kind: 'organization',
               membershipIntent: 'internal',
               status: 'pending',
@@ -837,6 +995,123 @@ export const organizationOpenApiRoutes = [
         'GetSearchSourceResponse',
         'Get Search source response',
         'Source operation result.'
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2SearchOrganizationContract,
+    {
+      applicationOperation: organizationForms.search,
+      operationId: 'searchOrganization',
+      summary: 'Search organization',
+      description:
+        'Search the sources the caller connected, with their own access to each. A personal API key needs the Search scope, and its owner the Search API permission. Sources share one list of results, and each reports its own status and cursor in `live.accounts`; one failing does not fail the search.',
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: { description: 'Matching documents.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2SearchOrganizationContract.params,
+        'SearchOrganizationParams',
+        'Search organization parameters',
+        'Organization identifier.'
+      ),
+      query: v2SearchOrganizationContract.query,
+      body: documentedSchema(
+        v2SearchOrganizationContract.body,
+        'SearchOrganizationBody',
+        'Search organization input',
+        'What to search for, and the filters that narrow it.',
+        [{ query: 'launch checklist', source: 'slack', startDate: '2026-06-01T00:00:00Z' }]
+      ),
+      response: documentedSchema(
+        v2SearchOrganizationContract.response.schema,
+        'SearchOrganizationResponse',
+        'Search organization response',
+        'Matching documents and how each source answered.',
+        [
+          {
+            data: {
+              results: [
+                {
+                  documentId: 'live_8f2c',
+                  title: '#launch',
+                  citationUrl: 'https://example.slack.com/archives/C01/p1780300800000000',
+                  content: 'The launch checklist is ready for review.',
+                  connectorType: 'slack',
+                  sourceDate: TIMESTAMP,
+                },
+              ],
+              retrieval: { status: 'complete' },
+              live: {
+                accounts: [{ provider: 'slack', displayName: 'Example', status: 'ok' }],
+                guidance: 'Slack supports from:, in:, before:, and after:.',
+              },
+            },
+          },
+        ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2AskOrganizationAssistantContract,
+    {
+      applicationOperation: organizationForms.chat,
+      operationId: 'askOrganizationAssistant',
+      summary: 'Ask organization Assistant',
+      description:
+        'Ask the organization Assistant a question and get a cited answer, from the sources the caller connected. It searches several times, so an answer usually takes 30 to 60 seconds, and at most five minutes. A personal API key needs the Assistant scope, and its owner the Search API permission. With `stream`, the response is `application/x-ndjson`: `heartbeat`, `chunk`, and `reset` events, then one `final` event whose `data` is the object documented here, or one `error` event with a `code`. Answers use credits.',
+      tags: ['Organizations'],
+      errors: [...RESOURCE_CONFLICT_ERRORS, 'UsageLimitExceeded'],
+      success: {
+        byStatus: {
+          200: {
+            description:
+              'The answer and its sources, or with `stream` a newline-delimited JSON event stream.',
+            headers: RATE_LIMIT_HEADERS,
+            additionalContentTypes: ['application/x-ndjson'],
+          },
+        },
+      },
+    },
+    {
+      params: documentedSchema(
+        v2AskOrganizationAssistantContract.params,
+        'AskOrganizationAssistantParams',
+        'Ask organization Assistant parameters',
+        'Organization identifier.'
+      ),
+      query: v2AskOrganizationAssistantContract.query,
+      body: documentedSchema(
+        v2AskOrganizationAssistantContract.body,
+        'AskOrganizationAssistantBody',
+        'Ask organization Assistant input',
+        'The question, the filters that narrow its sources, and how to answer.',
+        [{ query: 'Who owns the launch checklist?', source: 'slack' }]
+      ),
+      response: documentedSchema(
+        v2AskOrganizationAssistantContract.response.schema,
+        'AskOrganizationAssistantResponse',
+        'Ask organization Assistant response',
+        'The answer and its sources.',
+        [
+          {
+            data: {
+              content:
+                'Dana owns the launch checklist [1](<https://example.slack.com/archives/C01/p1780300800000000>).',
+              citations: [
+                {
+                  id: 'document:live_8f2c',
+                  title: '#launch',
+                  url: 'https://example.slack.com/archives/C01/p1780300800000000',
+                  documentId: 'live_8f2c',
+                },
+              ],
+              chatId: '3f0d2c5e-8a41-4b7e-9c1d-6e2f7a90b134',
+            },
+          },
+        ]
       ),
     }
   ),

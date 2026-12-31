@@ -40,7 +40,13 @@ describe('own organization managed browsing credentials', () => {
         providerId: 'jira',
       })
     ).resolves.toEqual([
-      { id: 'managed-1', displayName: 'My Jira', providerId: 'jira', scopes: ['read:jira-work'] },
+      {
+        id: 'managed-1',
+        displayName: 'My Jira',
+        providerId: 'jira',
+        scopes: ['read:jira-work'],
+        needsReauth: false,
+      },
     ])
     expect(dbChainMockFns.where).toHaveBeenCalledWith(
       and(

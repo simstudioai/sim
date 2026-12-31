@@ -2,12 +2,13 @@ import { posix } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { z } from 'zod'
-import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
+import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { type RetryOptions, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { parseGitHubRepository } from '@/lib/oauth/github-repository'
 import { githubConnectorMeta } from '@/connectors/github/meta'
 import { fetchGitHubWithRetry as fetchWithRetry } from '@/connectors/github/request'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
   CONNECTOR_MAX_FILE_BYTES,
@@ -33,6 +34,12 @@ const GITHUB_API_URL = 'https://api.github.com'
  * 500 x 200 = 100,000, matching the Git Trees API's own 100,000-entry limit.
  */
 const BATCH_SIZE = 200
+/**
+ * GitHub's 7 MB recursive tree limit does not count the JSON around each entry, which repeats the
+ * repository name in a URL. A body at both documented limits reaches about 20 MiB for ordinary
+ * repository names and about 32 MiB for the longest ones.
+ */
+const MAX_TREE_RESPONSE_BYTES = 32 * 1024 * 1024
 const GIT_SHA_PREFIX = 'git-sha:'
 const MAX_FILE_SIZE = CONNECTOR_MAX_FILE_BYTES
 /** Rehydrates formats formerly skipped or decoded as plain text once through their real parser. */
@@ -245,8 +252,14 @@ async function fetchTree(
 
   const data = treeSchema.parse(
     await readResponseJsonWithLimit(response, {
-      maxBytes: 8 * 1024 * 1024,
+      maxBytes: MAX_TREE_RESPONSE_BYTES,
       label: 'GitHub repository tree response',
+    }).catch((error: unknown) => {
+      if (!isPayloadSizeLimitError(error)) throw error
+      throw new ConnectorSyncCapacityError(
+        'This repository has too many files to sync. Choose a smaller branch or repository, or remove files and sync again. Path, extension, and max file filters do not reduce this limit.',
+        { cause: error }
+      )
     })
   )
 

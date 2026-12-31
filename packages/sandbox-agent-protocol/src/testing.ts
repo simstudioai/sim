@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -50,20 +50,38 @@ function randomKey(): string {
   return randomBytes(16).toString('hex')
 }
 
-/** A TCP port free on loopback at the moment of the call. */
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+/**
+ * Ports below Linux's ephemeral range (32768 and up), which outgoing connections never take: a
+ * port the kernel hands out for `listen(0)` can be taken by another worker's database connection
+ * before the agent, a separate process started later, binds it.
+ */
+const LISTEN_PORT_MIN = 20_000
+const LISTEN_PORT_MAX = 32_767
+/** The last output the agent wrote before exiting, enough for its error without its whole log. */
+const AGENT_STDERR_TAIL_BYTES = 4_096
+
+function bindable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
     const server = createServer()
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address()
-      server.close(() =>
-        typeof address === 'object' && address
-          ? resolve(address.port)
-          : reject(new Error('no port'))
-      )
-    })
+    server.once('error', () => resolve(false))
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)))
   })
+}
+
+/** Ports already handed out, which stay unbound until their process starts. */
+const handedOutPorts = new Set<number>()
+
+/**
+ * A loopback TCP port, outside the ephemeral range, free at the moment of the call and never
+ * handed out before in this process.
+ */
+export async function freeListenPort(): Promise<number> {
+  for (;;) {
+    const port = randomInt(LISTEN_PORT_MIN, LISTEN_PORT_MAX + 1)
+    if (handedOutPorts.has(port) || !(await bindable(port))) continue
+    handedOutPorts.add(port)
+    return port
+  }
 }
 
 interface ProcessRow {
@@ -136,14 +154,20 @@ function killAgentProcessTree(agentPid: number): void {
   }
 }
 
-async function waitUntilHealthy(baseUrl: string, exited: Promise<number | null>): Promise<void> {
+async function waitUntilHealthy(
+  baseUrl: string,
+  exited: Promise<number | null>,
+  stderr: () => string
+): Promise<void> {
   let exitCode: number | null | undefined
   void exited.then((code) => {
     exitCode = code
   })
   const deadline = Date.now() + READY_TIMEOUT_MS
   while (Date.now() < deadline) {
-    if (exitCode !== undefined) throw new Error(`Sandbox agent exited with ${exitCode}`)
+    if (exitCode !== undefined) {
+      throw new Error(`Sandbox agent exited with ${exitCode}: ${stderr().trim() || 'no output'}`)
+    }
     const healthy = await fetch(`${baseUrl}${SANDBOX_AGENT_ROUTES.healthz}`, {
       signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
     }).then(
@@ -170,7 +194,7 @@ export async function startTestAgent(
   // A root agent runs `user` processes as uid 1000, which must be able to write here too.
   if (process.getuid?.() === 0) chmodSync(root, 0o777)
   const token = randomKey()
-  const port = await freePort()
+  const port = await freeListenPort()
   const child = spawn('bun', [entry], {
     env: {
       PATH: process.env.PATH ?? '/usr/bin:/bin',
@@ -181,7 +205,12 @@ export async function startTestAgent(
       [SANDBOX_AGENT_HOST_ENV]: '127.0.0.1',
       ...options.env,
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let stderrTail = ''
+  child.stderr?.setEncoding('utf8')
+  child.stderr?.on('data', (chunk: string) => {
+    stderrTail = (stderrTail + chunk).slice(-AGENT_STDERR_TAIL_BYTES)
   })
   const exited = new Promise<number | null>((resolve) => child.once('exit', resolve))
   const baseUrl = `http://127.0.0.1:${port}`
@@ -197,7 +226,7 @@ export async function startTestAgent(
     }
   }
   try {
-    await waitUntilHealthy(baseUrl, exited)
+    await waitUntilHealthy(baseUrl, exited, () => stderrTail)
   } catch (error) {
     await stop()
     throw error

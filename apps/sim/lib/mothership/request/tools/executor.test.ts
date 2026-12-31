@@ -77,10 +77,6 @@ vi.mock('@/lib/mothership/request/tools/tables', () => ({
   maybeWriteReadCsvToTable: vi.fn(async (_toolName, _params, result) => result),
 }))
 
-vi.mock('@/lib/mothership/request/tools/workflow-context', () => ({
-  applyCreateWorkflowOutputToContext: vi.fn(),
-}))
-
 vi.mock('@/lib/mothership/chat/delegation', () => ({
   mintDelegationToken: async () => 'local-cli-budget-fixture',
 }))
@@ -116,6 +112,7 @@ import {
   MothershipStreamV1ToolOutcome,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_SECONDS } from '@/lib/mothership/generated/protocol'
 import { GenerateApiKey } from '@/lib/mothership/generated/tool-catalog-v1'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { handleClientCompletion } from '@/lib/mothership/request/handlers/types'
@@ -291,6 +288,16 @@ describe('pendingToolWaitBudgetMs', () => {
         params: { operation: 'read', args: {} },
       })
     ).toBe(TOOL_WATCHDOG_DEFAULT_MS)
+  })
+
+  it('outlasts the whole wait for the user, so the gate never ends it before its timeout', () => {
+    expect(
+      pendingToolWaitBudgetMs({
+        name: 'wait_for_user',
+        status: 'executing',
+        params: { reason: 'Sign in to Acme' },
+      })
+    ).toBeGreaterThan(WAIT_FOR_USER_SECONDS * 1000)
   })
 
   it('leaves a bound desktop call to its own deadlines, and only a desktop call', () => {
@@ -1115,6 +1122,43 @@ describe('executeToolAndReport provenance isolation', () => {
         }),
       })
     )
+  })
+
+  it.each([
+    ['succeeds', async () => ({ success: true, output: { text: 'customer-output-text' } })],
+    ['fails', async () => ({ success: false, error: 'no row matches customer-output-text' })],
+    [
+      'throws',
+      async () => {
+        throw new Error('no row matches customer-output-text')
+      },
+    ],
+  ])('logs only metadata when a tool %s, never its arguments or result', async (_, run) => {
+    const executionLogger = getMockLogger('CopilotSseToolExecution')
+    const levels = [executionLogger?.info, executionLogger?.warn, executionLogger?.error]
+    for (const level of levels) level?.mockClear()
+    executeTool.mockImplementationOnce(run)
+    const toolCall: ToolCallState = {
+      ...buildPendingToolCall(),
+      params: { customerArgName: 'customer-param-text' },
+    }
+
+    await executeToolAndReport(
+      toolCall.id,
+      buildStreamingContext(toolCall),
+      {
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
+      },
+      { onEvent }
+    )
+
+    const logged = JSON.stringify(levels.map((level) => level?.mock.calls))
+    expect(logged).toContain('test_tool')
+    expect(logged).not.toContain('customer-param-text')
+    expect(logged).not.toContain('customerArgName')
+    expect(logged).not.toContain('customer-output-text')
   })
 })
 

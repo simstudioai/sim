@@ -52,8 +52,7 @@ export interface SelectorOptionsResult {
 }
 
 type SelectorLoadAllResult =
-  | { status: 'complete'; options: SelectorOption[] }
-  | { status: 'partial' | 'error' | 'cancelled' }
+  { status: 'complete'; options: SelectorOption[] } | { status: 'partial' | 'error' | 'cancelled' }
 
 interface CollectedSelectorOptions {
   options: SelectorOption[]

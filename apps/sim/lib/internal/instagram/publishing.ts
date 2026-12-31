@@ -51,6 +51,7 @@ export interface ResolveInstagramMediaResult {
 export interface ResolveInstagramMediaOptions {
   input: unknown
   userId: string
+  workspaceId: string | undefined
   requestId: string
   logger: Logger
   role: InstagramMediaRole
@@ -207,7 +208,16 @@ function applyInstagramConstraints(
 export async function resolveInstagramMedia(
   options: ResolveInstagramMediaOptions
 ): Promise<ResolveInstagramMediaResult> {
-  const { input, userId, requestId, logger, role, required = true, label = 'Media' } = options
+  const {
+    input,
+    userId,
+    workspaceId,
+    requestId,
+    logger,
+    role,
+    required = true,
+    label = 'Media',
+  } = options
 
   if (input == null || input === '') {
     if (required) {
@@ -229,6 +239,7 @@ export async function resolveInstagramMedia(
   const resolution = await resolveFileInputToUrl({
     file,
     userId,
+    workspaceId,
     requestId,
     logger,
     presignExpirySeconds: INSTAGRAM_MEDIA_URL_TTL_SECONDS,
@@ -253,6 +264,7 @@ export async function resolveInstagramMedia(
 export async function resolveInstagramCarouselMedia(
   input: unknown,
   userId: string,
+  workspaceId: string | undefined,
   requestId: string,
   logger: Logger
 ): Promise<{ items?: ResolvedInstagramMedia[]; error?: { status: number; message: string } }> {
@@ -269,6 +281,7 @@ export async function resolveInstagramCarouselMedia(
     const result = await resolveInstagramMedia({
       input: input[i],
       userId,
+      workspaceId,
       requestId,
       logger,
       role: 'carousel',

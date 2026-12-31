@@ -19,12 +19,17 @@ function switchBrowserTab(tabId: string, scopeId: string): void {
   sendBrowserPanelAction('switch-tab', { tabId, claim: false }, scopeId)
 }
 
+interface BrowserTabResourceOptions extends DesktopTabResourceOptions {
+  /** Selects a tab the user asked for and opens the panel on it. */
+  showResource: (resourceId: string) => void
+}
+
 /**
  * Projects the desktop app's live browser pages into `browser` resource tabs,
  * one per page. See {@link useDesktopTabResources} for the shared model.
  */
-export function useBrowserTabResources(options: DesktopTabResourceOptions): void {
-  const { scopeId, selectResource } = options
+export function useBrowserTabResources(options: BrowserTabResourceOptions): void {
+  const { scopeId, showResource } = options
   const hasSession = useBrowserSessionStore((state) => state.sessions[scopeId] !== undefined)
   const browserTabs = useBrowserSessionStore(
     (state) => state.sessions[scopeId]?.tabs ?? EMPTY_BROWSER_TABS
@@ -45,8 +50,8 @@ export function useBrowserTabResources(options: DesktopTabResourceOptions): void
   )
   const scopeIdRef = useRef(scopeId)
   scopeIdRef.current = scopeId
-  const selectResourceRef = useRef(selectResource)
-  selectResourceRef.current = selectResource
+  const showResourceRef = useRef(showResource)
+  showResourceRef.current = showResource
 
   useDesktopTabResources({
     ...options,
@@ -59,13 +64,13 @@ export function useBrowserTabResources(options: DesktopTabResourceOptions): void
   })
 
   // Chat links clicked in the desktop app open in a new browser tab. The user
-  // asked to see it, so it is selected as their own choice rather than offered
+  // asked to see it, so it opens as their own choice rather than being offered
   // through the agent-activity policy.
   useEffect(() => {
     return onOpenInBrowserPanel((url) => {
       void openUrlInNewBrowserTab(url, scopeIdRef.current)
         .then((tabId) => {
-          if (tabId) selectResourceRef.current(tabId)
+          if (tabId) showResourceRef.current(tabId)
         })
         .catch((error) => {
           logger.warn('Failed to open chat link in a new browser tab', {

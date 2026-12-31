@@ -44,15 +44,25 @@ const settings = (viewerAccounts: unknown[], viewerMcpAccounts: unknown[] = []) 
     viewerMcpAccounts,
   }) as unknown as OrganizationAccountsSettings
 
-const approved = (connectorType: string) =>
-  ({ connectorType, approved: true, available: true }) as SearchIntegrationStatus
+const approved = (connectorType: string, isApproved = true) =>
+  ({ connectorType, approved: isApproved, available: true }) as SearchIntegrationStatus
 
-function entryFor(provider: string, viewerAccounts: unknown[], viewerMcpAccounts: unknown[] = []) {
-  return memberIntegrationEntries(settings(viewerAccounts, viewerMcpAccounts), [
-    approved('google_drive'),
-    approved('notion'),
-    approved('lucid'),
-  ]).find((entry) => entry.provider === provider)
+const mcpAccount = (index: number, mcpServerId: string) => ({
+  credentialId: `mcp-cg-${mcpServerId}-${index}`,
+  displayName: `account-${index}`,
+  mcpServerId,
+  status: 'active',
+})
+
+function entryFor(
+  provider: string,
+  viewerAccounts: unknown[],
+  viewerMcpAccounts: unknown[] = [],
+  policies = [approved('google_drive'), approved('notion'), approved('lucid')]
+) {
+  return memberIntegrationEntries(settings(viewerAccounts, viewerMcpAccounts), policies).find(
+    (entry) => entry.provider === provider
+  )
 }
 
 describe('offering another account', () => {
@@ -93,13 +103,6 @@ describe('offering another account', () => {
     expect(entryFor('google_drive', accounts)?.connectionTarget).toBeUndefined()
   })
 
-  const mcpAccount = (index: number, mcpServerId: string) => ({
-    credentialId: `mcp-cg-${mcpServerId}-${index}`,
-    displayName: `account-${index}`,
-    mcpServerId,
-    status: 'active',
-  })
-
   it('offers another managed MCP account when the connector can identify accounts', () => {
     expect(entryFor('notion', [], [mcpAccount(1, 'notion-server')])).toMatchObject({
       connectionTarget: { mcpServerId: 'notion-server' },
@@ -114,5 +117,20 @@ describe('offering another account', () => {
   it('offers one account for a connector that cannot identify accounts', () => {
     expect(entryFor('lucid', [])?.connectionTarget).toEqual({ mcpServerId: 'lucid-server' })
     expect(entryFor('lucid', [], [mcpAccount(1, 'lucid-server')])?.connectionTarget).toBeUndefined()
+  })
+})
+
+describe('a source the organization turned off', () => {
+  const turnedOff = [approved('notion', false)]
+
+  it('is hidden from a member with no account, even while its server stays linked', () => {
+    expect(entryFor('notion', [], [], turnedOff)).toBeUndefined()
+  })
+
+  it('stays listed for a member who connected an account, so they can disconnect it', () => {
+    expect(entryFor('notion', [], [mcpAccount(1, 'notion-server')], turnedOff)).toMatchObject({
+      description: 'Disabled by your organization',
+      ready: false,
+    })
   })
 })

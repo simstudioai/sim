@@ -12,8 +12,8 @@ import {
 } from '@/lib/workflows/application/context'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
-  type ExecuteWorkflowServiceResult,
   executeWorkflowService,
+  type ExecuteWorkflowServiceResult,
 } from '@/lib/workflows/executor/execute-service'
 import { getWorkflowDeploymentVersionId } from '@/lib/workflows/persistence/utils'
 

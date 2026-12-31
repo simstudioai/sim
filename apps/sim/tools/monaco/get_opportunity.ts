@@ -6,7 +6,7 @@ import {
   type MonacoGetOpportunityParams,
   type MonacoOpportunityResponse,
 } from '@/tools/monaco/types'
-import { MONACO_API_BASE, mapMonacoOpportunity, monacoHeaders } from '@/tools/monaco/utils'
+import { mapMonacoOpportunity, MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 

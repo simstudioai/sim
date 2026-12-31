@@ -6,6 +6,7 @@ import {
   buildBatchUpdateMetadata,
   buildContentRange,
   resolveDocumentId,
+  resolveTabId,
 } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -49,6 +50,13 @@ export const deleteParagraphBulletsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The end character index of the range to clear bullets from (exclusive)',
     },
+    tabId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the tab holding the paragraphs to clear bullets from (from Read with includeTabsContent). When omitted, the first tab is used.',
+    },
   },
   request: {
     url: (params) => {
@@ -66,7 +74,11 @@ export const deleteParagraphBulletsTool: ToolConfig<
       }
     },
     body: (params) => {
-      const range = buildContentRange(params.startIndex, params.endIndex)
+      const range = buildContentRange(
+        params.startIndex,
+        params.endIndex,
+        resolveTabId(params.tabId)
+      )
       return {
         requests: [
           {

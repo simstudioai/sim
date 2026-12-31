@@ -29,8 +29,8 @@ import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { type BaseResource, fingerprintOf, resourceAddress } from '@sim/workspace-code'
 import {
   type ChatDecl,
-  type DeploymentDecl,
   deploymentCodec,
+  type DeploymentDecl,
   deploymentDeclarationPath,
 } from '@sim/workspace-code/kinds/deployment'
 import { workflowFolder, workflowSourceBase } from '@sim/workspace-code/kinds/workflow'

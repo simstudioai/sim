@@ -156,30 +156,59 @@ describe('auth catch-all route (DISABLE_AUTH get-session)', () => {
   })
 })
 
-describe('auth catch-all route password-reset mail', () => {
+describe('auth catch-all route endpoints Sim does not serve', () => {
   it.each([
-    'request-password-reset',
-    'email-otp/request-password-reset',
-    'forget-password/email-otp',
-    /** Matched by shape, so a plugin version that renames or adds an alias cannot reopen it. */
-    'request-password-reset/v2',
-    'some-plugin/forget-password',
-  ])('blocks %s, which reaches the mailer without the per-recipient budget', async (path) => {
-    const req = createMockRequest('POST', undefined, {}, `http://localhost:3000/api/auth/${path}`)
+    ['GET', 'account-info'],
+    ['GET', 'list-sessions'],
+    ['GET', 'organization/list-user-invitations'],
+    ['GET', '.well-known/openid-configuration'],
+    ['GET', 'oauth2/end-session'],
+    ['GET', 'oauth2/userinfo'],
+    ['POST', 'oauth2/userinfo'],
+    ['POST', 'request-password-reset'],
+    ['POST', 'email-otp/request-password-reset'],
+    ['POST', 'forget-password/email-otp'],
+    ['POST', 'organization/create'],
+    ['POST', 'organization/accept-invitation'],
+    ['POST', 'sso/update-provider'],
+    ['POST', 'sso/delete-provider'],
+    ['POST', 'sso/request-domain-verification'],
+    ['POST', 'sso/verify-domain'],
+    ['POST', 'oauth2/create-client'],
+    ['POST', 'oauth2/update-client'],
+    ['POST', 'oauth2/delete-client'],
+    ['POST', 'oauth2/update-consent'],
+    ['POST', 'oauth2/client/rotate-secret'],
+    ['POST', 'oauth2/register'],
+    ['POST', 'oauth2/introspect'],
+    ['POST', 'oauth2/token'],
+    ['POST', 'oauth2/revoke'],
+    ['GET', 'an-endpoint-a-future-version-adds'],
+    ['POST', 'an-endpoint-a-future-version-adds'],
+    ['POST', 'admin/set-user-password'],
+    /** Served for the other method only. */
+    ['GET', 'sign-out'],
+    /** An exact entry covers neither its children nor its siblings. */
+    ['GET', 'get-session/extra'],
+    ['POST', 'callbacks/google'],
+  ] as const)('refuses %s /%s without reaching Better Auth', async (method, path) => {
+    const req = createMockRequest(
+      method,
+      method === 'POST' ? {} : undefined,
+      {},
+      `http://localhost:3000/api/auth/${path}`
+    )
 
-    const res = await POST(req)
+    const res = await (method === 'GET' ? GET : POST)(req)
 
     expect(res.status).toBe(404)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(handlerMocks.betterAuthGET).not.toHaveBeenCalled()
     expect(handlerMocks.betterAuthPOST).not.toHaveBeenCalled()
-    await expect(res.json()).resolves.toEqual({
-      error: 'Password reset is handled by application API routes.',
-    })
   })
+})
 
-  /**
-   * The same endpoint takes the OTP purpose from the body, and `forget-password` there sends reset
-   * mail to any address named — blocking the reset paths while leaving this open renames the hole.
-   */
+describe('auth catch-all route verification sender', () => {
   it.each(['forget-password', 'sign-in', 'change-email'])(
     'refuses the verification sender asked for %s',
     async (type) => {
@@ -208,109 +237,12 @@ describe('auth catch-all route password-reset mail', () => {
   })
 })
 
-describe('auth catch-all route organization mutations', () => {
-  it('blocks Better Auth organization mutation endpoints that bypass app lifecycle rules', async () => {
-    const req = createMockRequest(
-      'POST',
-      undefined,
-      {},
-      'http://localhost:3000/api/auth/organization/create'
-    )
-
-    const res = await POST(req)
-    const json = await res.json()
-
-    expect(res.status).toBe(404)
-    expect(handlerMocks.betterAuthPOST).not.toHaveBeenCalled()
-    expect(json).toEqual({
-      error: 'Organization mutations are handled by application API routes.',
-    })
-  })
-})
-
-describe('auth catch-all route SSO provider mutations', () => {
-  it.each([
-    'sso/update-provider',
-    'sso/delete-provider',
-    'sso/request-domain-verification',
-    'sso/verify-domain',
-  ])('blocks the plugin-served %s endpoint', async (path) => {
-    const req = createMockRequest('POST', undefined, {}, `http://localhost:3000/api/auth/${path}`)
-
-    const res = await POST(req)
-    const json = await res.json()
-
-    expect(res.status).toBe(404)
-    expect(handlerMocks.betterAuthPOST).not.toHaveBeenCalled()
-    expect(json).toEqual({
-      error: 'SSO provider mutations are handled by application API routes.',
-    })
-  })
-})
-
 describe('OAuth provider client endpoints', () => {
   beforeEach(() => {
     handlerMocks.betterAuthPOST.mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), { status: 200 })
     )
   })
-
-  it.each(['.well-known/openid-configuration', 'oauth2/end-session', 'oauth2/userinfo'])(
-    'does not expose the OIDC-only %s endpoint',
-    async (path) => {
-      const getResponse = await GET(
-        createMockRequest('GET', undefined, {}, `http://localhost:3000/api/auth/${path}`)
-      )
-      const postResponse = await POST(
-        createMockRequest('POST', {}, {}, `http://localhost:3000/api/auth/${path}`)
-      )
-
-      expect(getResponse.status).toBe(404)
-      expect(postResponse.status).toBe(404)
-      expect(getResponse.headers.get('cache-control')).toBe('no-store')
-      expect(handlerMocks.betterAuthGET).not.toHaveBeenCalled()
-      expect(handlerMocks.betterAuthPOST).not.toHaveBeenCalled()
-    }
-  )
-
-  /**
-   * The plugin gates client creation on a session alone, so without this any
-   * signed-in user could register a client with arbitrary redirect URIs and
-   * the full scope set. Nothing must reach the plugin.
-   */
-  it.each([
-    'oauth2/create-client',
-    'oauth2/update-client',
-    'oauth2/delete-client',
-    'oauth2/client/rotate-secret',
-    'oauth2/register',
-    'oauth2/introspect',
-    'oauth2/token',
-    'oauth2/revoke',
-    'oauth2/anything-a-future-version-adds',
-  ])('refuses POST /%s without reaching Better Auth', async (path) => {
-    const req = createMockRequest('POST', {}, {}, `http://localhost:3000/api/auth/${path}`)
-
-    const res = await POST(req)
-
-    expect(res.status).toBe(404)
-    expect(handlerMocks.betterAuthPOST).not.toHaveBeenCalled()
-  })
-
-  it.each([true, false])(
-    'preserves connector POST callbacks with authentication disabled=%s',
-    async (authDisabled) => {
-      setEnvFlags({ isAuthDisabled: authDisabled })
-      const request = createMockRequest(
-        'POST',
-        {},
-        {},
-        'http://localhost:3000/api/auth/oauth2/callback/jira'
-      )
-      expect((await POST(request)).status).toBe(200)
-      expect(handlerMocks.betterAuthPOST).toHaveBeenCalledExactlyOnceWith(request)
-    }
-  )
 
   it.each([true, false])(
     'preserves authenticated connector linking with authentication disabled=%s',

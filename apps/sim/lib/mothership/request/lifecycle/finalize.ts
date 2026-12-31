@@ -1,6 +1,8 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { closeSearchAnswer } from '@/lib/billing/search-requests/record'
+import type { SearchRequestResult } from '@/lib/billing/search-requests/types'
 import { updateRunStatus } from '@/lib/mothership/async-runs/repository'
 import {
   MothershipStreamV1CompletionStatus,
@@ -222,6 +224,11 @@ async function publishThenSettle(
   await settle()
 }
 
+/** How a finished run ends the Search answer it wrote, when it wrote one. */
+const SEARCH_ANSWER_OUTCOMES: Partial<
+  Record<Parameters<typeof updateRunStatus>[1], SearchRequestResult>
+> = { complete: 'success', error: 'error', cancelled: 'cancelled' }
+
 async function loggedRunStatusUpdate(
   runId: string,
   status: Parameters<typeof updateRunStatus>[1],
@@ -230,7 +237,9 @@ async function loggedRunStatusUpdate(
   controllerToken?: string
 ): Promise<void> {
   try {
-    await updateRunStatus(runId, status, updates, controllerToken)
+    const run = await updateRunStatus(runId, status, updates, controllerToken)
+    const outcome = SEARCH_ANSWER_OUTCOMES[status]
+    if (run && outcome) await closeSearchAnswer(run.streamId, outcome)
   } catch (error) {
     logger.warn(`Failed to update run status to ${status}`, {
       requestId,

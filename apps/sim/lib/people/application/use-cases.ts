@@ -1,5 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import type { PeopleImportBody, PeopleImportResult } from '@/lib/api/contracts/people'
 import type { CursorKey } from '@/lib/api/list-query'
 import {
@@ -14,8 +16,7 @@ import { matchPeopleColumns, peopleImportEmails, planPeopleImport } from '@/lib/
 import { readProviderProfiles, verifyDirectoryPreview } from '@/lib/people/provider-import'
 import * as repository from '@/lib/people/repository'
 import type { MemberProfileFields } from '@/lib/people/validation'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
-import { readProvisionedProfiles } from '@/ee/scim/lib/repository/people-profiles'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 
 interface OrganizationInput {
   organizationId: string
@@ -33,7 +34,7 @@ async function authorizeDirectory<I extends OrganizationInput>({
 }: OrganizationUseCaseContext<I>): Promise<void> {
   await Promise.all([
     requirePeopleEnabled(input.organizationId),
-    requireOrganizationMemberDirectory(input.organizationId, context.role),
+    requireOrganizationMemberDirectory(context),
   ])
 }
 
@@ -47,16 +48,59 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
   execute: ({
     input,
   }: OrganizationUseCaseContext<
-    OrganizationInput & {
-      search?: string
-      department?: string
-      departmentKey?: string
-      scope?: 'roots' | 'members'
-      cursorKeys?: CursorKey[]
-      fields?: repository.PeopleFieldFilters
-      managerId?: string
-    }
+    OrganizationInput &
+      repository.PeopleScope & {
+        department?: string
+        departmentKey?: string
+        scope?: 'roots' | 'members'
+        cursorKeys?: CursorKey[]
+      }
   >) => repository.listPeople(input.organizationId, input),
+})
+
+/**
+ * How many people a listing with the same scope would list, optionally by a field or manager. It
+ * reads what the listing reads, so it is the listing's operation with the listing's checks.
+ */
+export const countPeople = defineAuthorizedOrganizationUseCase({
+  operation: peopleOperations.list,
+  authorizeResource: authorizeDirectory,
+  execute: ({
+    input,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & repository.PeopleScope & { groupBy?: repository.PeopleGroupField }
+  >) => repository.countPeople(input.organizationId, input),
+})
+
+/**
+ * Whose departures `principal` may see. An organization admin sees everyone's and anyone else
+ * those of the people who reported to them; a workflow run sees none, whoever ran it, since its
+ * results land in run logs the whole workspace can read.
+ */
+function departureAccess(principal: Principal, role: string): repository.DepartureAccess {
+  if (principal.kind === 'organization_delegated' && principal.serviceId === 'executor')
+    return 'none'
+  return isOrgAdminRole(role) ? 'all' : 'reported'
+}
+
+/**
+ * Who joined, who left and what changed in the directory since a time. Joins and changes follow
+ * directory access; who sees a departure is {@link departureAccess}.
+ */
+export const listPeopleChanges = defineAuthorizedOrganizationUseCase({
+  operation: peopleOperations.list,
+  authorizeResource: authorizeDirectory,
+  execute: ({
+    principal,
+    input: { organizationId, ...filters },
+    context,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & Omit<Parameters<typeof repository.listPeopleChanges>[1], 'viewer'>
+  >) =>
+    repository.listPeopleChanges(organizationId, {
+      ...filters,
+      viewer: { userId: context.userId, departures: departureAccess(principal, context.role) },
+    }),
 })
 
 export const getPeopleChart = defineAuthorizedOrganizationUseCase({
@@ -100,15 +144,18 @@ export const listDepartments = defineAuthorizedOrganizationUseCase({
 
 /**
  * One person with the managers above them and the people who report to them, read from one
- * snapshot so a reporting-line edit made meanwhile can't leave the three disagreeing.
+ * snapshot so a reporting-line edit made meanwhile can't leave the three disagreeing. With
+ * `withOrgSize`, also the number of people under them at every level, which walks their whole org.
  */
 export const getPerson = defineAuthorizedOrganizationUseCase({
   operation: peopleOperations.get,
   authorizeResource: authorizeDirectory,
-  async execute({ input }: OrganizationUseCaseContext<PersonInput>) {
+  async execute({ input }: OrganizationUseCaseContext<PersonInput & { withOrgSize?: boolean }>) {
     const branch = await db.transaction(
       (tx) =>
-        repository.getChartBranch(tx, input.organizationId, { memberId: input.memberId }, 1, 50),
+        repository.getChartBranch(tx, input.organizationId, { memberId: input.memberId }, 1, 50, {
+          withOrgSize: input.withOrgSize,
+        }),
       { isolationLevel: 'repeatable read', accessMode: 'read only' }
     )
     if (!branch) throw new OrchestrationError('not_found', 'Person not found')
@@ -117,6 +164,7 @@ export const getPerson = defineAuthorizedOrganizationUseCase({
       chain: branch.chain,
       reports: branch.reports,
       totalReports: branch.totalReports,
+      orgSize: branch.orgSize,
     }
   },
 })
@@ -216,8 +264,12 @@ export const importPeople = defineAuthorizedOrganizationUseCase({
           )
         }
         if (input.apply) await repository.lockProfiles(tx, input.organizationId)
+        /** Only an organization entitled to directory provisioning reads it, so load it then. */
         const imported =
-          sourceRows ?? (await readProvisionedProfiles(tx, input.organizationId, input.apply))
+          sourceRows ??
+          (await (
+            await import('@/ee/scim/lib/repository/people-profiles')
+          ).readProvisionedProfiles(tx, input.organizationId, input.apply))
         const previewDigest =
           directory && imported.sourceId !== null
             ? verifyDirectoryPreview(input, imported.sourceId, imported.rows)

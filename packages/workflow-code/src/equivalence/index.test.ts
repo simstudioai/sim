@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { canonicalDigests, canonicalEquals, canonicalHash, sourceFingerprint } from '.'
 import { encodeAnchor } from '../anchors'
 import { compareEdges } from '../canonicalize/edges'
 import { sha256Hex, stableStringify } from '../hash'
 import type { LockIdentity } from '../lock'
 import type { CanonicalBlock, CanonicalWorkflow, CodeComment } from '../model'
-import { canonicalDigests, canonicalEquals, canonicalHash, sourceFingerprint } from '.'
 
 function codeBlock(key: string, overrides: Partial<CanonicalBlock> = {}): CanonicalBlock {
   return {

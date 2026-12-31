@@ -52,11 +52,6 @@ List Monaco contacts with optional filters, sorting, and pagination.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `contacts` | array | Contacts on this page |
 |   ↳ `id` | string | Unique identifier for the contact |
 |   ↳ `account_id` | string | ID of the associated account |
@@ -85,6 +80,11 @@ List Monaco contacts with optional filters, sorting, and pagination.
 |   ↳ `last_inbound_at` | string | When the most recent inbound interaction from the contact happened |
 |   ↳ `last_inbound_type` | string | Type of the most recent inbound interaction from the contact |
 |   ↳ `custom_fields` | json | Custom field values keyed by their `custom_field_&lt;id&gt;` key. Use Get Field Schemas to see what each key means. |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -134,6 +134,12 @@ Get one Monaco contact by ID, including scoring, heat score explanations, and cu
 |   ↳ `last_inbound_type` | string | Type of the most recent inbound interaction from the contact |
 |   ↳ `custom_fields` | json | Custom field values keyed by their `custom_field_&lt;id&gt;` key. Use Get Field Schemas to see what each key means. |
 |   ↳ `heat_score_explanation` | object | Per-signal explanations behind the heat score tier |
+|     ↳ `explanations` | array | Behavioral and intent signals behind the score |
+|       ↳ `signal_type` | string | Type of signal contributing to the score |
+|       ↳ `signal_point` | string | Human-readable explanation of the signal's contribution |
+|     ↳ `firmographic` | array | Firmographic signals behind the score |
+|       ↳ `signal_type` | string | Type of signal contributing to the score |
+|       ↳ `signal_point` | string | Human-readable explanation of the signal's contribution |
 
 </ReferenceDetails>
 
@@ -363,11 +369,6 @@ List Monaco accounts with optional filters, sorting, and pagination.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `accounts` | array | Accounts on this page |
 |   ↳ `id` | string | Unique identifier for the account |
 |   ↳ `name` | string | Name of the account |
@@ -410,6 +411,11 @@ List Monaco accounts with optional filters, sorting, and pagination.
 |   ↳ `last_inbound_at` | string | When the most recent inbound interaction from the account's contacts happened |
 |   ↳ `last_inbound_type` | string | Type of the most recent inbound interaction from the account's contacts |
 |   ↳ `custom_fields` | json | Custom field values keyed by their `custom_field_&lt;id&gt;` key. Use Get Field Schemas to see what each key means. |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -473,6 +479,12 @@ Get one Monaco account by ID, including enriched company information, scoring, h
 |   ↳ `last_inbound_type` | string | Type of the most recent inbound interaction from the account's contacts |
 |   ↳ `custom_fields` | json | Custom field values keyed by their `custom_field_&lt;id&gt;` key. Use Get Field Schemas to see what each key means. |
 |   ↳ `heat_score_explanation` | object | Per-signal explanations behind the heat score tier |
+|     ↳ `explanations` | array | Behavioral and intent signals behind the score |
+|       ↳ `signal_type` | string | Type of signal contributing to the score |
+|       ↳ `signal_point` | string | Human-readable explanation of the signal's contribution |
+|     ↳ `firmographic` | array | Firmographic signals behind the score |
+|       ↳ `signal_type` | string | Type of signal contributing to the score |
+|       ↳ `signal_point` | string | Human-readable explanation of the signal's contribution |
 
 </ReferenceDetails>
 
@@ -699,11 +711,6 @@ List Monaco opportunities with optional filters, sorting, pagination, and a pipe
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `opportunities` | array | Opportunities on this page |
 |   ↳ `id` | string | Unique identifier for the opportunity |
 |   ↳ `account_id` | string | ID of the associated account |
@@ -731,6 +738,11 @@ List Monaco opportunities with optional filters, sorting, pagination, and a pipe
 |   ↳ `updated_at` | string | When the opportunity was last updated \(ISO 8601\) |
 |   ↳ `created_at` | string | When the opportunity was created \(ISO 8601\) |
 |   ↳ `custom_fields` | json | Custom field values keyed by their `custom_field_&lt;id&gt;` key. Use Get Field Schemas to see what each key means. |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -936,11 +948,6 @@ List the contacts linked to a Monaco opportunity, with their email, name, title,
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `contacts` | array | Contacts linked to the opportunity on this page |
 |   ↳ `contact_id` | string | ID of the linked contact |
 |   ↳ `source` | string | How the link was created: `manual` \(rep or API\), `ai` \(auto-detected\), or `system` |
@@ -950,6 +957,11 @@ List the contacts linked to a Monaco opportunity, with their email, name, title,
 |   ↳ `last_name` | string | Last name of the linked contact |
 |   ↳ `title` | string | Job title of the linked contact |
 |   ↳ `account_id` | string | Account ID of the linked contact |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1042,11 +1054,6 @@ List Monaco tasks with optional filters, sorting, and pagination. Email drafts a
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `tasks` | array | Tasks on this page |
 |   ↳ `id` | string | Unique identifier for the task |
 |   ↳ `account_id` | string | ID of the associated account |
@@ -1073,6 +1080,11 @@ List Monaco tasks with optional filters, sorting, and pagination. Email drafts a
 |     ↳ `subject` | string | Subject line of the email |
 |     ↳ `body` | string | Body of the email \(plain text or HTML\) |
 |     ↳ `sent_at` | string | When the email was sent \(ISO 8601\) |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1244,14 +1256,12 @@ List Monaco meetings with optional filters, sorting, and pagination. Use Get Mee
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `meetings` | array | Meetings on this page |
 |   ↳ `id` | string | Unique identifier for the meeting |
 |   ↳ `account_id` | string | Deprecated: use account_candidates. ID of the associated account |
+|   ↳ `account_candidates` | array | Accounts the meeting associates to |
+|     ↳ `account_id` | string | ID of the account |
+|     ↳ `name` | string | Display name of the account |
 |   ↳ `opportunity_id` | string | Deprecated: use opportunity_candidates. ID of the associated open opportunity |
 |   ↳ `opportunity_candidates` | array | Open opportunities the meeting associates to |
 |     ↳ `opportunity_id` | string | ID of the open opportunity |
@@ -1273,6 +1283,11 @@ List Monaco meetings with optional filters, sorting, and pagination. Use Get Mee
 |   ↳ `next_actions` | array | AI-generated action items from the meeting |
 |   ↳ `created_at` | string | When the meeting was created in Monaco \(ISO 8601\) |
 |   ↳ `updated_at` | string | When the meeting was last updated in Monaco \(ISO 8601\) |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1295,6 +1310,9 @@ Get one Monaco meeting by ID, including AI pre-meeting notes, the AI summary, a 
 | `meeting` | object | The meeting with notes, summary, recording URL, and transcript |
 |   ↳ `id` | string | Unique identifier for the meeting |
 |   ↳ `account_id` | string | Deprecated: use account_candidates. ID of the associated account |
+|   ↳ `account_candidates` | array | Accounts the meeting associates to |
+|     ↳ `account_id` | string | ID of the account |
+|     ↳ `name` | string | Display name of the account |
 |   ↳ `opportunity_id` | string | Deprecated: use opportunity_candidates. ID of the associated open opportunity |
 |   ↳ `opportunity_candidates` | array | Open opportunities the meeting associates to |
 |     ↳ `opportunity_id` | string | ID of the open opportunity |
@@ -1387,7 +1405,17 @@ Get the full ordered thread of one Monaco email or LinkedIn conversation, with p
 |   ↳ `id` | string | Unique identifier for the conversation |
 |   ↳ `channel` | string | Channel of the conversation \(email or linkedin\) |
 |   ↳ `subject` | string | Subject line of the conversation |
+|   ↳ `participants` | array | All participants in the conversation |
+|     ↳ `name` | string | Display name of the participant |
+|     ↳ `email` | string | Email address of the participant |
+|     ↳ `linkedin_url` | string | LinkedIn profile URL of the participant |
+|     ↳ `contact_id` | string | ID of the associated contact |
+|     ↳ `company_name` | string | Company name of the participant |
+|     ↳ `is_current_user` | boolean | Whether this participant is the requesting user |
 |   ↳ `account_id` | string | Deprecated: use account_candidates. ID of the associated account |
+|   ↳ `account_candidates` | array | Accounts the conversation associates to |
+|     ↳ `account_id` | string | ID of the account |
+|     ↳ `name` | string | Display name of the account |
 |   ↳ `messages` | array | Messages on this page, in thread order |
 |     ↳ `id` | string | Unique identifier for the message |
 |     ↳ `channel` | string | Channel the message was sent over \(email or linkedin\) |
@@ -1398,10 +1426,36 @@ Get the full ordered thread of one Monaco email or LinkedIn conversation, with p
 |       ↳ `contact_id` | string | ID of the associated contact |
 |       ↳ `company_name` | string | Company name of the participant |
 |       ↳ `is_current_user` | boolean | Whether this participant is the requesting user |
+|     ↳ `to` | array | TO recipients of the message |
+|       ↳ `name` | string | Display name of the participant |
+|       ↳ `email` | string | Email address of the participant |
+|       ↳ `linkedin_url` | string | LinkedIn profile URL of the participant |
+|       ↳ `contact_id` | string | ID of the associated contact |
+|       ↳ `company_name` | string | Company name of the participant |
+|       ↳ `is_current_user` | boolean | Whether this participant is the requesting user |
+|     ↳ `cc` | array | CC recipients of the message |
+|       ↳ `name` | string | Display name of the participant |
+|       ↳ `email` | string | Email address of the participant |
+|       ↳ `linkedin_url` | string | LinkedIn profile URL of the participant |
+|       ↳ `contact_id` | string | ID of the associated contact |
+|       ↳ `company_name` | string | Company name of the participant |
+|       ↳ `is_current_user` | boolean | Whether this participant is the requesting user |
+|     ↳ `bcc` | array | BCC recipients of the message |
+|       ↳ `name` | string | Display name of the participant |
+|       ↳ `email` | string | Email address of the participant |
+|       ↳ `linkedin_url` | string | LinkedIn profile URL of the participant |
+|       ↳ `contact_id` | string | ID of the associated contact |
+|       ↳ `company_name` | string | Company name of the participant |
+|       ↳ `is_current_user` | boolean | Whether this participant is the requesting user |
 |     ↳ `subject` | string | Subject line of the message |
 |     ↳ `body` | string | Plain-text body of the message \(truncated past 20,000 characters\) |
 |     ↳ `body_truncated` | boolean | Whether the body was truncated due to length |
 |     ↳ `timestamp` | string | When the message was sent \(ISO 8601\) |
+|   ↳ `message_pagination` | object | Pagination over the conversation's messages |
+|     ↳ `page` | number | Current page number \(1-indexed\) |
+|     ↳ `page_size` | number | Number of results per page |
+|     ↳ `total_count` | number | Total number of matching records |
+|     ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1558,11 +1612,6 @@ List Monaco outreach sequences with optional filters, sorting, and pagination.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `sequences` | array | Sequences on this page |
 |   ↳ `id` | string | Unique identifier for the sequence |
 |   ↳ `contact_id` | string | ID of the contact this sequence is associated with |
@@ -1583,6 +1632,11 @@ List Monaco outreach sequences with optional filters, sorting, and pagination.
 |     ↳ `rule_name` | string | Rules-of-engagement rule that was violated |
 |     ↳ `description` | string | Human-readable reason the sequence was excluded |
 |     ↳ `overridability` | string | Whether the rule can be overridden: `HARD` or `SOFT` |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1720,11 +1774,6 @@ List Monaco audiences, the reusable contact lists that campaigns enroll. The def
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `audiences` | array | Audiences on this page |
 |   ↳ `id` | string | Unique identifier for the audience |
 |   ↳ `name` | string | Name of the audience |
@@ -1733,6 +1782,11 @@ List Monaco audiences, the reusable contact lists that campaigns enroll. The def
 |   ↳ `contact_count` | number | Number of contacts currently in the audience |
 |   ↳ `created_at` | string | When the audience was created \(ISO 8601\) |
 |   ↳ `updated_at` | string | When the audience was last updated \(ISO 8601\) |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1781,11 +1835,6 @@ List the contacts in a Monaco audience, one page at a time.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `contacts` | array | Contacts in the audience on this page |
 |   ↳ `id` | string | Unique identifier for the contact |
 |   ↳ `account_id` | string | ID of the associated account |
@@ -1814,6 +1863,11 @@ List the contacts in a Monaco audience, one page at a time.
 |   ↳ `last_inbound_at` | string | When the most recent inbound interaction from the contact happened |
 |   ↳ `last_inbound_type` | string | Type of the most recent inbound interaction from the contact |
 |   ↳ `custom_fields` | json | Custom field values keyed by their `custom_field_&lt;id&gt;` key. Use Get Field Schemas to see what each key means. |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -1865,11 +1919,11 @@ Add contacts to a Monaco audience by ID. Audiences can be attached to multiple c
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `audienceId` | string | ID of the audience that was modified |
+| `addedCount` | number | Number of contacts this call added to the audience |
 | `failures` | array | Contacts that exist but could not be added or removed, grouped by reason |
 |   ↳ `reason` | string | Reason code for the failure |
 |   ↳ `contact_ids` | array | Contact IDs that failed for this reason |
-| `audienceId` | string | ID of the audience that was modified |
-| `addedCount` | number | Number of contacts this call added to the audience |
 | `unknownContactIds` | array | Contact IDs that do not exist in the organization and were skipped |
 
 </ReferenceDetails>
@@ -1891,10 +1945,10 @@ Remove contacts from a Monaco audience by ID. Idempotent: IDs not in the audienc
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `audienceId` | string | ID of the audience that was modified |
 | `failures` | array | Contacts that exist but could not be added or removed, grouped by reason |
 |   ↳ `reason` | string | Reason code for the failure |
 |   ↳ `contact_ids` | array | Contact IDs that failed for this reason |
-| `audienceId` | string | ID of the audience that was modified |
 
 </ReferenceDetails>
 
@@ -1917,11 +1971,6 @@ List Monaco campaigns with optional filters, sorting, and pagination.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `pagination` | object | Pagination for the returned page |
-|   ↳ `page` | number | Current page number \(1-indexed\) |
-|   ↳ `page_size` | number | Number of results per page |
-|   ↳ `total_count` | number | Total number of matching records |
-|   ↳ `total_pages` | number | Total number of pages |
 | `campaigns` | array | Campaigns on this page |
 |   ↳ `id` | string | Unique identifier for the campaign |
 |   ↳ `name` | string | Name of the campaign |
@@ -1936,6 +1985,11 @@ List Monaco campaigns with optional filters, sorting, and pagination.
 |   ↳ `enrollment_status` | string | Progress of the async task enrolling this campaign's audiences: pending, running, enriching, completed, or failed |
 |   ↳ `created_at` | string | When the campaign was created \(ISO 8601\) |
 |   ↳ `updated_at` | string | When the campaign was last updated \(ISO 8601\) |
+| `pagination` | object | Pagination for the returned page |
+|   ↳ `page` | number | Current page number \(1-indexed\) |
+|   ↳ `page_size` | number | Number of results per page |
+|   ↳ `total_count` | number | Total number of matching records |
+|   ↳ `total_pages` | number | Total number of pages |
 
 </ReferenceDetails>
 
@@ -2123,10 +2177,10 @@ Trigger workflow when an account is created in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2149,11 +2203,11 @@ Trigger workflow when a chosen field changes on an account in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Text | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2176,10 +2230,10 @@ Trigger workflow when a user or the API creates a contact in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2202,11 +2256,11 @@ Trigger workflow when a chosen field changes on a contact in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Text | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2229,10 +2283,10 @@ Trigger workflow when a deal (opportunity) is created in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2255,11 +2309,11 @@ Trigger workflow when a chosen field changes on a deal (opportunity) in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Text | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2282,12 +2336,12 @@ Trigger workflow when a deal (opportunity) moves to another stage in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerStage` | string | No | Only fire when a deal moves to this stage key from List Pipelines. Without a pipeline ID, it matches deals in the default pipeline. |
-| `triggerPipelineId` | string | No | Only fire for deals in this pipeline. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Stage | Text | No | Only fire when a deal moves to this stage key from List Pipelines. Without a pipeline ID, it matches deals in the default pipeline. |
+| Pipeline ID | Text | No | Only fire for deals in this pipeline. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2310,10 +2364,10 @@ Trigger workflow when a deal (opportunity) is won in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2336,9 +2390,9 @@ Trigger workflow when a LinkedIn connection is made in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2361,9 +2415,9 @@ Trigger workflow when a meeting is booked with an external domain in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2386,9 +2440,9 @@ Trigger workflow when a meeting transcript is ready in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2411,9 +2465,9 @@ Trigger workflow when an inbound email is received in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2445,9 +2499,9 @@ Trigger workflow when an outbound email is sent in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2479,9 +2533,9 @@ Trigger workflow when a contact replies to a sequence in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2511,9 +2565,9 @@ Trigger workflow when a tag is added to a contact or account in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2541,9 +2595,9 @@ Trigger workflow when a tag is removed from a contact or account in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2571,9 +2625,9 @@ Trigger workflow when a task is created in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2596,9 +2650,9 @@ Trigger workflow when a task is updated in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 

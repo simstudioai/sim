@@ -1,4 +1,4 @@
-name: cache cleanup
+name: cache-cleanup
 
 on:
   pull_request:

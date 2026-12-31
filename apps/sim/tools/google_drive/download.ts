@@ -45,7 +45,7 @@ export const downloadTool: InternalToolConfig<GoogleDriveToolParams, GoogleDrive
         required: false,
         visibility: 'user-or-llm',
         description:
-          'Whether to include revision history in the metadata (default: true, returns first 100 revisions)',
+          'Whether to include revision history in the metadata (default: true, returns up to 5,000 revisions)',
       },
     },
 
@@ -140,7 +140,7 @@ export const downloadTool: InternalToolConfig<GoogleDriveToolParams, GoogleDrive
           // Revisions
           revisions: {
             type: 'json',
-            description: 'File revision history (first 100 revisions only)',
+            description: 'File revision history (up to 5,000 revisions)',
           },
         },
       },

@@ -35,13 +35,7 @@ export const sendGridSearchContactsTool: ToolConfig<SearchContactsParams, Contac
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => {
-      return {
-        body: JSON.stringify({
-          query: params.query,
-        }),
-      }
-    },
+    body: (params) => ({ query: params.query }),
   },
 
   transformResponse: async (response): Promise<ContactsResult> => {

@@ -7,8 +7,8 @@ import {
   focusFirstWindow,
   hideBrowserPanel,
   serve,
-  ToolAuthorizer,
   test,
+  ToolAuthorizer,
 } from './harness'
 
 const SCOPE = 'browser-focus-e2e'

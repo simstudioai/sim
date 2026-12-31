@@ -1,4 +1,9 @@
-import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
+import {
+  isUserCredentialPrincipal,
+  type OAuthAccessTokenPrincipal,
+  type PersonalApiKeyPrincipal,
+  type Principal,
+} from '@sim/auth/principal'
 import {
   permissionSatisfies,
   resolveEffectiveWorkspacePermission,
@@ -14,6 +19,7 @@ import {
   type OperationUseCase,
   requireUserCredentialCapabilities,
 } from '@/lib/core/application'
+import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { isCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import {
@@ -25,7 +31,10 @@ import {
 } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 import {
   type ActiveWorkspaceApplicationContext,
   loadActiveWorkspaceApplicationContext,
@@ -111,26 +120,37 @@ async function resolveBillingReadScope(
      * caller is in no organization or no group governs them.
      */
     if (isUserCredentialPrincipal(principal)) {
-      if (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use')) {
+      if (
+        principal.kind === 'personal_api_key' &&
+        (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use', {
+          grants: true,
+        }))
+      ) {
         throw new PersonalApiKeysDisabledError()
       }
       /**
-       * permission-group-enforced: cli.use, oauth_apps.use — an OAuth token reads the account's
+       * permission-group-enforced: cli.use, oauth_apps.use, oauth_apps.client — an OAuth token reads the account's
        * plan, balance and usage here without naming a workspace, so the
        * workspace-scoped check in the funnel never sees it.
        */
       if (
         principal.kind === 'oauth_access_token' &&
-        (await isCapabilityWithheldForUser(principal.userId, 'oauth_apps.use'))
+        (await isCapabilityWithheldForUser(principal.userId, 'oauth_apps.use', { grants: true }))
       ) {
         refuseCapability('oauth_apps.use')
       }
       if (
         principal.kind === 'oauth_access_token' &&
         principal.clientId === SIM_CLI_CLIENT_ID &&
-        (await isCapabilityWithheldForUser(principal.userId, 'cli.use'))
+        (await isCapabilityWithheldForUser(principal.userId, 'cli.use', { grants: true }))
       ) {
         refuseCapability('cli.use')
+      }
+      if (
+        principal.kind === 'oauth_access_token' &&
+        (await isOAuthClientWithheldForUser(principal.userId, principal.clientId))
+      ) {
+        refuseCapability('oauth_apps.client')
       }
     }
     return { kind: 'account', userId: principal.userId }
@@ -144,34 +164,54 @@ async function resolveBillingReadScope(
   if (!workspace) throw new OrchestrationError('not_found', 'Workspace not found')
 
   if (isUserCredentialPrincipal(principal)) {
-    if (!workspace.allowPersonalApiKeys) {
-      throw new PersonalApiKeysDisabledError()
-    }
-    const permission = await resolveEffectiveWorkspacePermission(
-      principal.userId,
-      workspace.workspaceId,
-      workspace.workspaceOrganizationId
+    const target = { workspaceId, organizationId: workspace.workspaceOrganizationId }
+    await withRefusalAudit({ principal, operation, target }, () =>
+      authorizeUserCredentialBillingRead(principal, operation, workspace)
     )
-    if (permission === null) throw new NoWorkspaceAccessError()
-    if (!permissionSatisfies(permission, operation.workspaceMinimumRole)) {
-      throw new InsufficientWorkspacePermissionsError()
-    }
-    /**
-     * permission-group-enforced: personal_api_key.use, cli.use — this path
-     * resolves its own workspace scope instead of running through
-     * `authorizeWorkspaceOperation`, so the funnel's capability refusals have
-     * to be repeated here or the same credential the funnel refuses still
-     * reads billing.
-     *
-     * After the role check, like the funnel: it answers with a 403 naming how an
-     * organization configured one cohort, and running it ahead of the concealed
-     * no-access refusal would hand that to a caller with no reach into the
-     * workspace at all.
-     */
-    await requireUserCredentialCapabilities(principal, workspace)
   }
 
   return { kind: 'workspace', workspace }
+}
+
+async function authorizeUserCredentialBillingRead(
+  principal: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
+  operation: BillingReadOperation,
+  workspace: ActiveWorkspaceApplicationContext
+): Promise<void> {
+  const permission = await resolveEffectiveWorkspacePermission(
+    principal.userId,
+    workspace.workspaceId,
+    workspace.workspaceOrganizationId
+  )
+  if (permission === null) throw new NoWorkspaceAccessError()
+  if (!permissionSatisfies(permission, operation.workspaceMinimumRole)) {
+    throw new InsufficientWorkspacePermissionsError()
+  }
+  if (!workspace.allowPersonalApiKeys) throw new PersonalApiKeysDisabledError()
+  /**
+   * permission-group-enforced: personal_api_key.use, cli.use — this path
+   * resolves its own workspace scope instead of running through
+   * `authorizeWorkspaceOperation`, so the funnel's capability refusals have
+   * to be repeated here or the same credential the funnel refuses still
+   * reads billing.
+   *
+   * After the role check, like the funnel: it answers with a 403 naming how an
+   * organization configured one cohort, and running it ahead of the concealed
+   * no-access refusal would hand that to a caller with no reach into the
+   * workspace at all.
+   */
+  await requireUserCredentialCapabilities(principal, workspace)
+}
+
+async function authorizeBillingRead(
+  principal: Principal,
+  operation: BillingReadOperation,
+  requestedWorkspaceId: string | undefined
+): Promise<{ principal: BillingReadPrincipal; scope: BillingReadScope }> {
+  requireBillingReadPrincipal(principal, operation)
+  requireOAuthOperationScope(principal, operation)
+  const scope = await resolveBillingReadScope(principal, operation, requestedWorkspaceId)
+  return { principal, scope }
 }
 
 export function defineAuthorizedBillingReadUseCase<const O extends BillingReadOperation, I, R>(
@@ -181,14 +221,11 @@ export function defineAuthorizedBillingReadUseCase<const O extends BillingReadOp
     operation: definition.operation,
     delegationAudience: 'sim:billing',
     async execute({ principal, input }) {
-      requireBillingReadPrincipal(principal, definition.operation)
-      requireOAuthOperationScope(principal, definition.operation)
-      const scope = await resolveBillingReadScope(
-        principal,
-        definition.operation,
-        definition.requestedWorkspaceId(input)
+      const { operation } = definition
+      const authorized = await withRefusalAudit({ principal, operation }, () =>
+        authorizeBillingRead(principal, operation, definition.requestedWorkspaceId(input))
       )
-      return definition.execute({ principal, operation: definition.operation, input, scope })
+      return definition.execute({ ...authorized, operation, input })
     },
   }
 }

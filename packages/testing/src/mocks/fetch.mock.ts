@@ -66,9 +66,7 @@ export function createMockResponse(config: MockFetchResponse = {}): Response {
     arrayBuffer: vi.fn(async () => new ArrayBuffer(0)),
     blob: vi.fn(async () => new Blob()),
     formData: vi.fn(async () => new FormData()),
-    clone: vi.fn(function (this: Response) {
-      return createMockResponse(config)
-    }),
+    clone: vi.fn(() => createMockResponse(config)),
     redirected: false,
     type: 'basic' as ResponseType,
     url: '',

@@ -14,7 +14,7 @@ export default function TableError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Failed to load table'
-      description='Something went wrong while loading this table. The table may have been deleted or you may not have permission to view it.'
+      description='It may have been deleted, or you may not have access.'
       loggerName='TableError'
     >
       <Chip leftIcon={ArrowLeft} onClick={() => router.push(`/workspace/${workspaceId}/tables`)}>

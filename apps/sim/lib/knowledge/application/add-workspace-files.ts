@@ -46,6 +46,7 @@ import {
   MAX_KNOWLEDGE_DOCUMENT_FILE_SIZE,
 } from '@/lib/uploads/shared/types'
 import { validateFileType } from '@/lib/uploads/utils/validation'
+import { bindWorkspaceFilePrincipal } from '@/lib/workspace-files/application/delegated-principal'
 
 const SOURCE_READ_TIMEOUT_MS = 120_000
 
@@ -73,8 +74,7 @@ interface AddWorkspaceFilesToKnowledgeBaseResult {
 }
 
 interface AddWorkspaceFilesExecutionResult
-  extends AddWorkspaceFilesToKnowledgeBaseResult,
-    KnowledgeBatchExecutionResult {}
+  extends AddWorkspaceFilesToKnowledgeBaseResult, KnowledgeBatchExecutionResult {}
 
 interface AddWorkspaceFilesContext extends ActiveKnowledgeBaseContext {
   fileReferences: string[]
@@ -234,6 +234,7 @@ export const addWorkspaceFilesToKnowledgeBase = defineAuthorizedKnowledgeUseCase
           maxBytes: MAX_KNOWLEDGE_DOCUMENT_FILE_SIZE,
           signal,
           requestId,
+          reader: () => bindWorkspaceFilePrincipal(principal, context.workspaceId, requestId),
         })
         signal.throwIfAborted()
         if (artifact.buffer.byteLength === 0) {

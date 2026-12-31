@@ -51,6 +51,8 @@ function context(overrides: Record<string, string> = {}) {
   return {
     userId: 'user-1',
     requestId: 'request-1',
+    workspaceId: undefined,
+    fileReader: () => null,
     signal: new AbortController().signal,
     ...overrides,
   }

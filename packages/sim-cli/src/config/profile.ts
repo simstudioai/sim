@@ -18,8 +18,8 @@ import {
   getSection,
   type IniDocument,
   listSections,
-  ProfileConfigError,
   parseIni,
+  ProfileConfigError,
   removeSection,
   serializeIni,
   setSectionValues,
@@ -145,8 +145,7 @@ export interface StoredOAuthCredential {
 
 /** What a credentials section holds for a profile, or `null` when it is logged out. */
 export type StoredCredential =
-  | { kind: 'api_key'; apiKey: string }
-  | { kind: 'oauth'; oauth: StoredOAuthCredential }
+  { kind: 'api_key'; apiKey: string } | { kind: 'oauth'; oauth: StoredOAuthCredential }
 
 /** Everything a command needs to make a call, after the resolution chain runs. */
 export interface ResolvedProfile {

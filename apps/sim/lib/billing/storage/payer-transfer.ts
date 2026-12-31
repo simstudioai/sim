@@ -7,6 +7,7 @@ import {
   userStats,
   workspace,
   workspaceFiles,
+  workspaceUsageBudget,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
@@ -373,6 +374,38 @@ async function setStoragePayerUsagesBatch(
 }
 
 /**
+ * A workspace that changes organization stops being its member's member workspace, is no longer
+ * retired there, and is no longer managed by the organization it left or tied to that
+ * organization's request reference. Every organization move and detach changes the payer through
+ * this batch.
+ */
+function organizationMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
+  if (movedOrganization.length === 0) return {}
+  const moved = sql`${workspace.id} IN (${sql.join(
+    movedOrganization.map((update) => sql`${update.workspaceId}`),
+    sql.raw(', ')
+  )})`
+  return {
+    memberUserId: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.memberUserId} END`,
+    retiredAt: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.retiredAt} END`,
+    managedByOrganization: sql`CASE WHEN ${moved} THEN false ELSE ${workspace.managedByOrganization} END`,
+    externalRef: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.externalRef} END`,
+    externalRequestFingerprint: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.externalRequestFingerprint} END`,
+  }
+}
+
+/**
+ * A workspace that leaves its organization leaves its credit budget behind (SIM-1156): the row is
+ * deleted in the move's transaction, so no usage after the move is stamped against it.
+ */
+async function dropMovedWorkspaceBudgets(tx: DbOrTx, workspaceIds: string[]): Promise<void> {
+  if (workspaceIds.length === 0) return
+  await tx
+    .delete(workspaceUsageBudget)
+    .where(inArray(workspaceUsageBudget.workspaceId, workspaceIds))
+}
+
+/**
  * Locks workspace rows in ascending ID order and changes their payer metadata and exact
  * live byte totals. The caller already holds every affected payer row and applies the
  * returned contributions once, so no payer ledger is written here.
@@ -458,6 +491,9 @@ async function changeWorkspaceStoragePayers(
     return { ...change, storageUsedBytes: billableBytes }
   })
 
+  const movedOrganization = workspaceUpdates.filter(
+    (update) => workspaceById.get(update.workspaceId)?.organizationId !== update.organizationId
+  )
   await tx
     .update(workspace)
     .set({
@@ -479,8 +515,13 @@ async function changeWorkspaceStoragePayers(
         ),
         sql.raw(' ')
       )} ELSE ${workspace.storageUsedBytes} END`,
+      ...organizationMarkerResets(movedOrganization),
     })
     .where(inArray(workspace.id, workspaceIds))
+  await dropMovedWorkspaceBudgets(
+    tx,
+    movedOrganization.map((update) => update.workspaceId)
+  )
 
   logger.info('Changed workspace storage payers in batch', {
     workspaceCount: workspaceIds.length,
@@ -668,6 +709,9 @@ export async function changeWorkspaceStoragePayerInTx(
       storageUsedBytes: exactBytes,
     })
     .where(eq(workspace.id, params.workspaceId))
+  if (lockedWorkspace.organizationId !== params.organizationId) {
+    await dropMovedWorkspaceBudgets(tx, [params.workspaceId])
+  }
 
   logger.info('Changed workspace storage payer', {
     workspaceId: params.workspaceId,

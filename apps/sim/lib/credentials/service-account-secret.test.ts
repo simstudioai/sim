@@ -351,9 +351,8 @@ describe('verifyAndBuildServiceAccountSecret', () => {
   it.each(['service_unavailable', 'invalid_response'] as const)(
     'preserves the dedicated OCI %s classification for orchestration',
     async (code) => {
-      const { OciCredentialVerificationError } = await import(
-        '@/lib/credentials/oci-api-key-service-account.server'
-      )
+      const { OciCredentialVerificationError } =
+        await import('@/lib/credentials/oci-api-key-service-account.server')
       mockVerifyAndEncryptOci.mockRejectedValue(new OciCredentialVerificationError(code))
 
       const failure = await verifyAndBuildServiceAccountSecret('oci-api-key-service-account', {
@@ -374,9 +373,8 @@ describe('verifyAndBuildServiceAccountSecret', () => {
   )
 
   it('preserves the dedicated OCI invalid-credential classification for orchestration', async () => {
-    const { OciCredentialVerificationError } = await import(
-      '@/lib/credentials/oci-api-key-service-account.server'
-    )
+    const { OciCredentialVerificationError } =
+      await import('@/lib/credentials/oci-api-key-service-account.server')
     mockVerifyAndEncryptOci.mockRejectedValue(
       new OciCredentialVerificationError('invalid_credentials')
     )
@@ -950,22 +948,12 @@ describe('a token provider whose region or host defaults to the one it always us
     ],
     ['sendgrid-service-account', undefined, 'https://api.sendgrid.com/v3/scopes', 'global'],
     ['sendgrid-service-account', 'eu', 'https://api.eu.sendgrid.com/v3/scopes', 'eu'],
-    [
-      'hex-service-account',
-      undefined,
-      'https://app.hex.tech/api/v1/projects?limit=1',
-      'app.hex.tech',
-    ],
-    [
-      'hex-service-account',
-      'eu.hex.tech',
-      'https://eu.hex.tech/api/v1/projects?limit=1',
-      'eu.hex.tech',
-    ],
+    ['hex-service-account', undefined, 'https://app.hex.tech/api/v1/users/me', 'app.hex.tech'],
+    ['hex-service-account', 'eu.hex.tech', 'https://eu.hex.tech/api/v1/users/me', 'eu.hex.tech'],
     [
       'hex-service-account',
       'https://Acme.hex.tech/',
-      'https://acme.hex.tech/api/v1/projects?limit=1',
+      'https://acme.hex.tech/api/v1/users/me',
       'acme.hex.tech',
     ],
     ['sentry-service-account', undefined, 'https://sentry.io/api/0/organizations/', 'us'],

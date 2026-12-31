@@ -2,6 +2,10 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isValidCustomToolDeclaration } from '@/lib/custom-tools/schema'
 import { upsertCustomToolsSkippingTakenTitles } from '@/lib/workflows/custom-tools/operations'
+import {
+  isCustomToolLibraryWithheld,
+  type WorkflowPersistGovernance,
+} from '@/lib/workflows/persistence/block-access-guard'
 
 const logger = createLogger('CustomToolsPersistence')
 
@@ -187,11 +191,12 @@ export async function persistCustomToolsToDatabase(
 }
 
 /**
- * Extract and persist custom tools from workflow state
+ * Extract the graph's inline custom tools and save them to the workspace tool library, unless
+ * the writer's group withholds custom tools ({@link isCustomToolLibraryWithheld}).
  */
 export async function extractAndPersistCustomTools(
   workflowState: any,
-  workspaceId: string | null,
+  governance: WorkflowPersistGovernance,
   userId: string
 ): Promise<{ saved: number; errors: string[] }> {
   const customToolsList = extractCustomToolsFromWorkflowState(workflowState)
@@ -201,6 +206,12 @@ export async function extractAndPersistCustomTools(
     return { saved: 0, errors: [] }
   }
 
+  if (await isCustomToolLibraryWithheld(governance)) {
+    logger.info('Skipping custom tools persistence: custom tools are withheld from the writer')
+    return { saved: 0, errors: [] }
+  }
+
+  const { workspaceId } = governance
   logger.info(`Found ${customToolsList.length} custom tool(s) to persist`, {
     tools: customToolsList.map((t) => t.title),
     workspaceId,

@@ -65,8 +65,8 @@ import { duplicateWorkflow } from '@/lib/workflows/application/duplicate-workflo
 import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 import { deleteWorkspaceFileOperation } from '@/lib/workspace-files/application/delete-workspace-file'
 import {
-  type ApplyWorkspaceSourceResult,
   applyWorkspaceSource,
+  type ApplyWorkspaceSourceResult,
 } from '@/lib/workspace-source/application/apply-workspace-source'
 import { readWorkspaceSource } from '@/lib/workspace-source/application/read-workspace-source'
 import {

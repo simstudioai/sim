@@ -48,7 +48,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   if (ipLimited) return ipLimited
 
   try {
-    // A cookie-cached read, used only to key the bucket; the mint re-reads the database.
+    // Read only to key the bucket; the mint reads the session again itself.
     const session = await getSession()
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
@@ -58,12 +58,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     if (userLimited) return userLimited
 
     const hdrs = await headers()
-    // Force a DB-backed session read. With the cookie cache enabled, the
-    // session middleware can mint a token off a cached session whose row is
-    // already gone (the window right after a sign-out), which succeeds here
-    // and then fails in the realtime server with "Session not found" — the
-    // socket retries that forever. A fresh read turns that into a clean 401
-    // the client can re-authenticate from.
+    // A database read even if the session cookie cache is turned back on: a
+    // token minted off a cached session whose row is gone fails in the
+    // realtime server with "Session not found", which the socket retries
+    // forever. A fresh read turns that into a clean 401.
     const response = await auth.api.generateOneTimeToken({
       headers: hdrs,
       query: { disableCookieCache: true },

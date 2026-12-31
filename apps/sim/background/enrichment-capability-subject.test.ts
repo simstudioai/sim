@@ -268,12 +268,12 @@ describe('enrichment cell capability subject', () => {
   )
 
   /**
-   * A workspace-key write is actorless: nobody's permission group governs it,
+   * A workspace-key write is actorless: the workspace's group governs it alone,
    * and the billing owner beside it on the payload is a bystander. Handing that
-   * bystander to the enrichment would run their tool denylist against a request
-   * they never made.
+   * bystander to the enrichment would count their grants toward a request they
+   * never made.
    */
-  it('runs a workspace-key dispatch ungated even though the payload names a payer', async () => {
+  it('gates a workspace-key dispatch on no person even though the payload names a payer', async () => {
     await runRowCascadeLoop(payload(null, 'billing-owner') as never)
     expect(gatedUserId()).toBeNull()
   })

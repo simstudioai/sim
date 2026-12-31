@@ -53,15 +53,24 @@ describe('selected copy references', () => {
     )
   })
 
-  it('requires the exact source owner prefix even if a foreign key is accidentally mapped', () => {
-    const foreign = 'workspace/source-ws-other/123-photo.png'
-    const source = `![photo](/api/files/serve/${encodeURIComponent(foreign)})`
-    expect(
-      rewriteCopiedFileReferences(source, {
-        ...maps,
-        fileKeys: new Map([[foreign, 'copied-photo']]),
-      })
-    ).toBe(source)
+  it('repoints a copied file still named by the workspace it moved from, and no other', () => {
+    const movedKey = 'workspace/earlier-ws/123-photo.png'
+    const embeds = (id: string, key: string) =>
+      [
+        `![key](/api/files/serve/${encodeURIComponent(key)})`,
+        `![link](/workspace/earlier-ws/files/${id})`,
+        `![chip](sim:file/${id}?workspace=earlier-ws)`,
+      ].join('\n')
+    const moved = { ...maps, fileKeys: new Map([[movedKey, 'copied-photo']]) }
+    expect(rewriteCopiedFileReferences(embeds('photo-1', movedKey), moved)).toBe(
+      [
+        `![key](${projectBytes})`,
+        '![link](/projects/target-project/files/copied-photo)',
+        '![chip](sim:file/copied-photo?project=target-project)',
+      ].join('\n')
+    )
+    const unmapped = embeds('photo-9', 'workspace/earlier-ws/999-photo.png')
+    expect(rewriteCopiedFileReferences(unmapped, moved)).toBe(unmapped)
   })
 
   it('moves both workspace-qualified identities to the destination Project and keeps fragments', () => {
@@ -96,13 +105,11 @@ describe('selected copy references', () => {
     )
   })
 
-  it('preserves foreign or ambiguous ownership and unsupported file paths', () => {
+  it('preserves another kind of owner, ambiguous ownership and unsupported file paths', () => {
     const source = [
-      'sim:file/photo-1?workspace=other',
       'sim:file/photo-1?project=target-project',
       'sim:file/photo-1?workspace=source-ws&project=target-project',
       'sim:file/photo-1?workspace=source-ws&workspace=source-ws',
-      '/workspace/other/files/photo-1',
       '/projects/target-project/files/photo-1',
       '/api/projects/target-project/files/photo-1/content',
       '/api/files/view/photo-1/extra',

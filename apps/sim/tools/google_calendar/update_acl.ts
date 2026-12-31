@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   CALENDAR_API_BASE,
   type GoogleCalendarAclRole,
@@ -45,6 +46,7 @@ export const updateAclTool: ToolConfig<
   description: 'Change the access role granted by an existing calendar sharing (ACL) rule',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_OWNER_ERRORS,
 
   oauth: {
     required: true,
@@ -137,6 +139,7 @@ export const updateAclV2Tool: ToolConfig<
   description: 'Change the access role granted by an existing calendar sharing (ACL) rule.',
   version: '2.0.0',
   effect: 'write',
+  errorExtractor: updateAclTool.errorExtractor,
   oauth: updateAclTool.oauth,
   params: updateAclTool.params,
   request: updateAclTool.request,

@@ -19,6 +19,7 @@ import {
 const QUERY_LIMITS: Record<string, { min: number; max: number }> = {
   crowdstrike_query_sensors: { min: 1, max: 200 },
   crowdstrike_query_alerts: { min: 1, max: 10000 },
+  crowdstrike_query_hosts: { min: 1, max: 5000 },
   crowdstrike_query_host_groups: { min: 1, max: 5000 },
   crowdstrike_query_indicators: { min: 1, max: 500 },
   crowdstrike_query_vulnerabilities: { min: 1, max: 400 },
@@ -29,6 +30,7 @@ const QUERY_LIMITS: Record<string, { min: number; max: number }> = {
 const OFFSET_QUERY_OPERATIONS = new Set([
   'crowdstrike_query_sensors',
   'crowdstrike_query_alerts',
+  'crowdstrike_query_hosts',
   'crowdstrike_query_host_groups',
   'crowdstrike_query_indicators',
   'crowdstrike_query_cases',
@@ -102,7 +104,7 @@ export const CrowdStrikeBlock: BlockConfig = {
   description:
     'Investigate and respond to CrowdStrike Falcon alerts, hosts, IOCs, and vulnerabilities',
   longDescription:
-    'Triage alerts, contain hosts, manage host groups and custom indicators of compromise, review Spotlight vulnerabilities, run read-only Real Time Response commands, read Case Management cases, and query Identity Protection sensors.',
+    'Triage alerts, find hosts by hostname or other filters, contain hosts, manage host groups and custom indicators of compromise, review Spotlight vulnerabilities, run read-only Real Time Response commands, read Case Management cases, and query Identity Protection sensors.',
   docsLink: 'https://docs.sim.ai/integrations/crowdstrike',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -141,6 +143,15 @@ export const CrowdStrikeBlock: BlockConfig = {
           { text: ', setting status to', field: 'updateStatus' },
           { text: ', assigning to', field: 'assignToUuid' },
           { text: ', commenting', field: 'appendComment' },
+        ],
+        crowdstrike_query_hosts: [
+          'Search hosts',
+          { text: ', where', field: 'filter' },
+          { text: ', sorted by', field: 'sort' },
+          { text: ', up to', field: 'limit', after: 'results' },
+        ],
+        crowdstrike_get_host_details: [
+          { text: 'Fetch host details for', field: 'deviceIds', core: true },
         ],
         crowdstrike_perform_host_action: [
           { text: 'Run', field: 'hostActionName', core: true },
@@ -228,6 +239,8 @@ export const CrowdStrikeBlock: BlockConfig = {
         { label: 'Query Alerts', id: 'crowdstrike_query_alerts' },
         { label: 'Get Alert Details', id: 'crowdstrike_get_alert_details' },
         { label: 'Update Alerts', id: 'crowdstrike_update_alerts' },
+        { label: 'Query Hosts', id: 'crowdstrike_query_hosts' },
+        { label: 'Get Host Details', id: 'crowdstrike_get_host_details' },
         { label: 'Perform Host Action', id: 'crowdstrike_perform_host_action' },
         { label: 'Query Host Groups', id: 'crowdstrike_query_host_groups' },
         { label: 'Get Host Group Details', id: 'crowdstrike_get_host_group_details' },
@@ -292,6 +305,7 @@ export const CrowdStrikeBlock: BlockConfig = {
         value: [
           'crowdstrike_query_sensors',
           'crowdstrike_query_alerts',
+          'crowdstrike_query_hosts',
           'crowdstrike_query_host_groups',
           'crowdstrike_query_indicators',
           'crowdstrike_query_vulnerabilities',
@@ -302,9 +316,9 @@ export const CrowdStrikeBlock: BlockConfig = {
       wandConfig: {
         enabled: true,
         prompt:
-          'Generate a CrowdStrike Falcon Query Language (FQL) filter string for the selected CrowdStrike collection. Use exact field names, operators, and values only. Return ONLY the filter string - no explanations, no extra text.',
+          "Generate a CrowdStrike Falcon Query Language (FQL) filter string for the selected CrowdStrike collection. Use exact field names, operators, and values only; for hosts use fields such as hostname, local_ip, external_ip, platform_name, status, or last_seen, for example hostname:'LAPTOP-123'. Return ONLY the filter string - no explanations, no extra text.",
         placeholder:
-          'Describe what you want to match, for example "new alerts with severity above 70" or "open vulnerabilities with a CISA KEV CVE"...',
+          'Describe what you want to match, for example "new alerts with severity above 70" or "the host named LAPTOP-123"...',
       },
     },
     {
@@ -328,6 +342,7 @@ export const CrowdStrikeBlock: BlockConfig = {
         value: [
           'crowdstrike_query_sensors',
           'crowdstrike_query_alerts',
+          'crowdstrike_query_hosts',
           'crowdstrike_query_host_groups',
           'crowdstrike_query_indicators',
           'crowdstrike_query_vulnerabilities',
@@ -346,6 +361,7 @@ export const CrowdStrikeBlock: BlockConfig = {
         value: [
           'crowdstrike_query_sensors',
           'crowdstrike_query_alerts',
+          'crowdstrike_query_hosts',
           'crowdstrike_query_host_groups',
           'crowdstrike_query_indicators',
           'crowdstrike_query_cases',
@@ -364,46 +380,24 @@ export const CrowdStrikeBlock: BlockConfig = {
       },
       mode: 'advanced',
     },
-    /**
-     * Falcon has two sort spellings. Alerts, Spotlight, and Cases document
-     * `field|direction`; Host Groups, Identity Protection sensors, and IOC
-     * Management document `field.direction`. IOC Management also has its own
-     * field names — its sort enum has no `created_timestamp`, only `created_on`
-     * and `modified_on` — so it gets a placeholder of its own. One placeholder
-     * cannot show all three, so the field is declared three times under the same
-     * id with mutually exclusive conditions.
-     */
     {
       id: 'sort',
       title: 'Sort',
       type: 'short-input',
-      placeholder: 'created_timestamp|desc',
+      placeholder: 'created_timestamp|desc or name.asc',
+      tooltip:
+        'Alerts, Vulnerabilities, and Cases sort as field|direction (created_timestamp|desc). Hosts, Host Groups, Sensors, and Indicators sort as field.direction (hostname.asc, name.asc, created_on.desc).',
       condition: {
         field: 'operation',
         value: [
           'crowdstrike_query_alerts',
           'crowdstrike_query_vulnerabilities',
           'crowdstrike_query_cases',
+          'crowdstrike_query_indicators',
+          'crowdstrike_query_sensors',
+          'crowdstrike_query_host_groups',
+          'crowdstrike_query_hosts',
         ],
-      },
-      mode: 'advanced',
-    },
-    {
-      id: 'sort',
-      title: 'Sort',
-      type: 'short-input',
-      placeholder: 'created_on.desc',
-      condition: { field: 'operation', value: 'crowdstrike_query_indicators' },
-      mode: 'advanced',
-    },
-    {
-      id: 'sort',
-      title: 'Sort',
-      type: 'short-input',
-      placeholder: 'name.asc',
-      condition: {
-        field: 'operation',
-        value: ['crowdstrike_query_sensors', 'crowdstrike_query_host_groups'],
       },
       mode: 'advanced',
     },
@@ -564,11 +558,19 @@ export const CrowdStrikeBlock: BlockConfig = {
       placeholder: '["aid-1", "aid-2"]',
       condition: {
         field: 'operation',
-        value: ['crowdstrike_perform_host_action', 'crowdstrike_perform_host_group_action'],
+        value: [
+          'crowdstrike_get_host_details',
+          'crowdstrike_perform_host_action',
+          'crowdstrike_perform_host_group_action',
+        ],
       },
       required: {
         field: 'operation',
-        value: ['crowdstrike_perform_host_action', 'crowdstrike_perform_host_group_action'],
+        value: [
+          'crowdstrike_get_host_details',
+          'crowdstrike_perform_host_action',
+          'crowdstrike_perform_host_group_action',
+        ],
       },
     },
     {
@@ -828,6 +830,7 @@ export const CrowdStrikeBlock: BlockConfig = {
       'crowdstrike_execute_rtr_command',
       'crowdstrike_get_alert_details',
       'crowdstrike_get_case_details',
+      'crowdstrike_get_host_details',
       'crowdstrike_get_host_group_details',
       'crowdstrike_get_indicator_details',
       'crowdstrike_get_rtr_command_status',
@@ -840,6 +843,7 @@ export const CrowdStrikeBlock: BlockConfig = {
       'crowdstrike_query_alerts',
       'crowdstrike_query_cases',
       'crowdstrike_query_host_groups',
+      'crowdstrike_query_hosts',
       'crowdstrike_query_indicators',
       'crowdstrike_query_sensors',
       'crowdstrike_query_vulnerabilities',
@@ -941,6 +945,9 @@ export const CrowdStrikeBlock: BlockConfig = {
               'actionName',
               params.hostActionName || toolCallArg(context, params.actionName)
             )
+            setJson('deviceIds', params.deviceIds, 'host agent IDs')
+            break
+          case 'crowdstrike_get_host_details':
             setJson('deviceIds', params.deviceIds, 'host agent IDs')
             break
           case 'crowdstrike_get_host_group_details':
@@ -1083,6 +1090,17 @@ export const CrowdStrikeBlock: BlockConfig = {
     affected: {
       type: 'json',
       description: 'Entities affected by a host action (id, path)',
+    },
+    deviceIds: {
+      type: 'json',
+      description: 'Host agent IDs (AIDs) matching a host query',
+      condition: { field: 'operation', value: 'crowdstrike_query_hosts' },
+    },
+    devices: {
+      type: 'json',
+      description:
+        'CrowdStrike host records (deviceId, cid, hostname, status, platformName, osVersion, agentVersion, localIp, externalIp, macAddress, machineDomain, groups, tags, firstSeen, lastSeen)',
+      condition: { field: 'operation', value: 'crowdstrike_get_host_details' },
     },
     hostGroupIds: { type: 'json', description: 'Host group IDs matching a host group query' },
     hostGroups: {

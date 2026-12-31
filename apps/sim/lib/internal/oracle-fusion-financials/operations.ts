@@ -1,13 +1,5 @@
 import { filterUndefined } from '@sim/utils/object'
 import type { z } from 'zod'
-import { requestOracleFusionJson } from '@/lib/internal/oracle-fusion/client'
-import { OracleFusionProviderError } from '@/lib/internal/oracle-fusion/errors'
-import {
-  encodeOracleFusionPathSegment,
-  extractOracleFusionOpaqueKey,
-  parseOracleFusionCollection,
-  validateOracleFusionSelfLink,
-} from '@/lib/internal/oracle-fusion/protocol'
 import {
   ORACLE_FUSION_EXPENSE_LINE_FIELDS,
   ORACLE_FUSION_EXPENSE_REPORT_FIELDS,
@@ -74,6 +66,14 @@ import {
   oracleFusionUpdateReceivablesInvoiceInputSchema,
   projectFields,
 } from '@/lib/internal/oracle-fusion-financials/schema'
+import { requestOracleFusionJson } from '@/lib/internal/oracle-fusion/client'
+import { OracleFusionProviderError } from '@/lib/internal/oracle-fusion/errors'
+import {
+  encodeOracleFusionPathSegment,
+  extractOracleFusionOpaqueKey,
+  parseOracleFusionCollection,
+  validateOracleFusionSelfLink,
+} from '@/lib/internal/oracle-fusion/protocol'
 import type { OracleFusionFinancialsListResponse } from '@/tools/oracle_fusion_financials/types'
 import type { ToolResponse } from '@/tools/types'
 

@@ -32,8 +32,7 @@ export interface ProjectStorageOwnerSnapshot {
 
 /** Ownership and payer assertions are rechecked under the Project mutation lock. */
 export interface ProjectStorageBillingContext
-  extends StoragePayerContext,
-    ProjectStorageOwnerSnapshot {}
+  extends StoragePayerContext, ProjectStorageOwnerSnapshot {}
 
 /** Reads the organization-only custom storage limit from subscription metadata. */
 export function readCustomStorageLimitGB(metadata: unknown): number | null {

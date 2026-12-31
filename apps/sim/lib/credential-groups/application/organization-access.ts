@@ -21,14 +21,15 @@ import {
   organizationAccountWorkspaceGrantsSchema,
 } from '@/lib/credential-groups/workspace-grants'
 import {
-  ResourcePolicyRevisionConflictError,
   requireResourcePolicy,
+  ResourcePolicyRevisionConflictError,
   writeResourcePolicy,
 } from '@/lib/resource-policies/repository'
 
 export const organizationAccountAccessOperations = {
   read: defineOrganizationOperation({
     id: 'organization_accounts.workspace_access.read',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'admin',
     principalKinds: ['session', 'organization_delegated'],

@@ -31,8 +31,7 @@ export type ChatScopedContext = (typeof CHAT_SCOPED_CONTEXTS)[number]
 
 /** The chats a {@link ChatFileRef}'s key must be checked against before it is deleted. */
 export type ChatFileReferenceScope =
-  | { kind: 'organization'; id: string }
-  | { kind: 'workspace'; id: string }
+  { kind: 'organization'; id: string } | { kind: 'workspace'; id: string }
 
 /**
  * A stored object that lives and dies with the chat named by `chatId`. A fork keeps naming its

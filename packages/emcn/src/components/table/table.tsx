@@ -6,15 +6,14 @@ const tableVariants = cva('w-full caption-bottom text-small', {
   variants: {
     variant: {
       default: '',
-      list: 'border-separate border-spacing-x-0 border-spacing-y-0.5 [&_tr]:border-0 [&_th]:h-8 [&_th]:p-2 [&_th]:font-normal [&_th]:text-[var(--text-muted)] [&_th]:text-caption [&_td]:p-2 [&_td]:text-[var(--text-muted)] [&_td]:text-caption [&_td:first-child]:rounded-l-lg [&_td:last-child]:rounded-r-lg',
+      list: 'border-separate border-spacing-x-0 border-spacing-y-0.5 [&_td]:p-2 [&_td]:text-caption [&_td]:text-[var(--text-muted)] [&_td:first-child]:rounded-l-lg [&_td:last-child]:rounded-r-lg [&_th]:h-8 [&_th]:p-2 [&_th]:text-caption [&_th]:font-normal [&_th]:text-[var(--text-muted)] [&_tr]:border-0',
     },
   },
   defaultVariants: { variant: 'default' },
 })
 
 interface TableProps
-  extends React.HTMLAttributes<HTMLTableElement>,
-    VariantProps<typeof tableVariants> {}
+  extends React.HTMLAttributes<HTMLTableElement>, VariantProps<typeof tableVariants> {}
 
 /**
  * A simple Table component for displaying data.
@@ -66,7 +65,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn('border-[var(--border)] border-b transition-colors', className)}
+      className={cn('border-b border-[var(--border)] transition-colors', className)}
       {...props}
     />
   )

@@ -447,11 +447,11 @@ export function Editor() {
                     handleCancelRename()
                   }
                 }}
-                className='min-w-0 flex-1 truncate bg-transparent pr-2 text-[var(--text-primary)] text-sm outline-hidden'
+                className='min-w-0 flex-1 truncate bg-transparent pr-2 text-sm text-[var(--text-primary)] outline-hidden'
               />
             ) : (
               <h2
-                className='min-w-0 flex-1 cursor-pointer select-none text-ellipsis whitespace-nowrap pr-2 text-[var(--text-primary)] text-sm [overflow-clip-margin:3px] [overflow:clip]'
+                className='min-w-0 flex-1 cursor-pointer [overflow:clip] pr-2 text-sm text-ellipsis whitespace-nowrap text-[var(--text-primary)] select-none [overflow-clip-margin:3px]'
                 title={title}
                 onDoubleClick={handleStartRename}
                 onMouseDown={(e) => {
@@ -489,7 +489,7 @@ export function Editor() {
                 <Tooltip.Content side='top'>
                   <p>
                     {isAncestorLocked
-                      ? 'Ancestor container is locked'
+                      ? 'Container is locked'
                       : userPermissions.canAdmin && currentBlock.locked
                         ? 'Unlock block'
                         : 'Block is locked'}
@@ -557,7 +557,7 @@ export function Editor() {
         </div>
 
         {!currentBlockId || !currentBlock ? (
-          <div className='flex flex-1 items-center justify-center text-[var(--text-placeholder)] text-small'>
+          <div className='flex flex-1 items-center justify-center text-small text-[var(--text-placeholder)]'>
             Select a block to edit
           </div>
         ) : isSubflow ? (
@@ -581,13 +581,13 @@ export function Editor() {
               ref={subBlocksRef}
               className='subblocks-section flex flex-1 flex-col overflow-hidden'
             >
-              <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 pt-3 pb-2 [overflow-anchor:none]'>
+              <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
                 {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
                 {isWorkflowBlock && childWorkflowId && (
                   <>
                     <div className='subblock-content flex flex-col gap-[9.5px]'>
-                      <div className='pl-0.5 text-[var(--text-primary)] text-small leading-none'>
-                        Workflow Preview
+                      <div className='pl-0.5 text-small leading-none text-[var(--text-primary)]'>
+                        Workflow preview
                       </div>
                       <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
                         {isLoadingChildWorkflow ? (
@@ -596,7 +596,7 @@ export function Editor() {
                           </div>
                         ) : childWorkflowState ? (
                           <>
-                            <div className='[&_.react-flow__handle]:hidden! size-full [&_*:active]:cursor-grabbing! [&_*]:cursor-grab!'>
+                            <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
                               <PreviewWorkflow
                                 workflowState={childWorkflowState}
                                 height={160}
@@ -625,8 +625,8 @@ export function Editor() {
                           </>
                         ) : (
                           <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <span className='text-[var(--text-tertiary)] text-small'>
-                              Unable to load preview
+                            <span className='text-small text-[var(--text-tertiary)]'>
+                              Failed to load preview
                             </span>
                           </div>
                         )}
@@ -636,8 +636,8 @@ export function Editor() {
                   </>
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
-                  <div className='flex h-full items-center justify-center text-center text-[var(--text-placeholder)] text-small'>
-                    This block has no subblocks
+                  <div className='flex h-full items-center justify-center text-center text-small text-[var(--text-placeholder)]'>
+                    This block has no settings
                   </div>
                 ) : (
                   <div className='flex flex-col'>
@@ -751,7 +751,7 @@ export function Editor() {
                         <button
                           type='button'
                           onClick={handleToggleAdditionalFields}
-                          className='flex items-center gap-1.5 whitespace-nowrap text-[var(--text-secondary)] text-small hover-hover:text-[var(--text-primary)]'
+                          className='flex items-center gap-1.5 text-small whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
                         >
                           {displayAdvancedOptions
                             ? 'Hide additional fields'
@@ -766,7 +766,7 @@ export function Editor() {
                     {hasAdditionalFields && !canEditBlock && displayAdvancedOptions && (
                       <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
                         <DashedDividerLine className='flex-1' />
-                        <span className='whitespace-nowrap text-[var(--text-secondary)] text-small'>
+                        <span className='text-small whitespace-nowrap text-[var(--text-secondary)]'>
                           Additional fields
                         </span>
                         <DashedDividerLine className='flex-1' />
@@ -820,10 +820,9 @@ export function Editor() {
             {/* Connections Section - Only show when there are connections */}
             {hasIncomingConnections && (
               <div
-                className={
-                  'connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t' +
-                  (!isResizing ? ' transition-[height] duration-100 ease-out' : '')
-                }
+                className={`connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${
+                  !isResizing ? ' transition-[height] duration-100 ease-out' : ''
+                }`}
                 style={{ height: `${connectionsHeight}px` }}
               >
                 {/* Resize Handle */}
@@ -853,16 +852,15 @@ export function Editor() {
                   }
                 >
                   <ChevronUp
-                    className={
-                      'size-[14px] transition-transform' +
-                      (!isConnectionsAtMinHeight ? ' rotate-180' : '')
-                    }
+                    className={`size-[14px] transition-transform${
+                      !isConnectionsAtMinHeight ? ' rotate-180' : ''
+                    }`}
                   />
-                  <div className='text-[var(--text-primary)] text-small'>Connections</div>
+                  <div className='text-small text-[var(--text-primary)]'>Connections</div>
                 </div>
 
                 {/* Connections Content - Always visible */}
-                <div className='flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-2'>
+                <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
                   <ConnectionBlocks connections={incomingConnections} />
                 </div>
               </div>

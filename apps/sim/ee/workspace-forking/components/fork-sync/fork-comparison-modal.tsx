@@ -42,7 +42,7 @@ export function ForkComparisonModal({
       isLoading={base.isLoading || target.isLoading}
       error={base.error ?? target.error}
       comparisonKey={`${comparison.base.id}:${comparison.target.id}`}
-      baseLabel='Last Sync'
+      baseLabel='Last sync'
       targetLabel='Now'
     />
   )

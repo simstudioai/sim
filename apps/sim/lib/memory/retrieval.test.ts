@@ -20,8 +20,8 @@ import {
   MAX_MEMORY_RETRIEVAL_SCAN_ITEMS,
   MAX_MEMORY_RETRIEVAL_TEXT_BYTES,
   memoryRetrievalArgumentsSchema,
-  type RetrieveMemoryInput,
   retrieveMemory,
+  type RetrieveMemoryInput,
 } from '@/lib/memory/retrieval'
 
 const mocks = {

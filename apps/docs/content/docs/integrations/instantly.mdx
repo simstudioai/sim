@@ -53,25 +53,16 @@ Retrieves Instantly V2 leads with search, campaign, list, and pagination filters
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
+| `leads` | array | List of leads |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `email` | string | Lead email address |
+|   ↳ `first_name` | string | Lead first name |
+|   ↳ `last_name` | string | Lead last name |
+|   ↳ `company_name` | string | Lead company name |
+|   ↳ `campaign` | string | Campaign ID |
+|   ↳ `status` | number | Lead status |
+| `count` | number | Number of leads returned |
 | `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
 
 </ReferenceDetails>
 
@@ -91,25 +82,22 @@ Retrieves an Instantly V2 lead by ID.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
+| `lead` | object | Lead details |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `email` | string | Lead email address |
+|   ↳ `first_name` | string | Lead first name |
+|   ↳ `last_name` | string | Lead last name |
+|   ↳ `company_name` | string | Lead company name |
+|   ↳ `job_title` | string | Lead job title |
+|   ↳ `campaign` | string | Campaign ID |
+|   ↳ `status` | number | Lead status |
+|   ↳ `payload` | json | Lead custom variables |
+| `id` | string | Lead ID |
 | `email_address` | string | Lead email address |
 | `first_name` | string | Lead first name |
 | `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | string | Campaign ID |
+| `status` | number | Lead status |
 
 </ReferenceDetails>
 
@@ -148,25 +136,22 @@ Creates an Instantly V2 lead in a campaign or lead list.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
+| `lead` | object | Lead details |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `email` | string | Lead email address |
+|   ↳ `first_name` | string | Lead first name |
+|   ↳ `last_name` | string | Lead last name |
+|   ↳ `company_name` | string | Lead company name |
+|   ↳ `job_title` | string | Lead job title |
+|   ↳ `campaign` | string | Campaign ID |
+|   ↳ `status` | number | Lead status |
+|   ↳ `payload` | json | Lead custom variables |
+| `id` | string | Lead ID |
 | `email_address` | string | Lead email address |
 | `first_name` | string | Lead first name |
 | `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | string | Campaign ID |
+| `status` | number | Lead status |
 
 </ReferenceDetails>
 
@@ -197,25 +182,22 @@ Updates fields on an existing Instantly V2 lead.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
+| `lead` | object | Lead details |
+|   ↳ `id` | string | Lead ID |
+|   ↳ `email` | string | Lead email address |
+|   ↳ `first_name` | string | Lead first name |
+|   ↳ `last_name` | string | Lead last name |
+|   ↳ `company_name` | string | Lead company name |
+|   ↳ `job_title` | string | Lead job title |
+|   ↳ `campaign` | string | Campaign ID |
+|   ↳ `status` | number | Lead status |
+|   ↳ `payload` | json | Lead custom variables |
+| `id` | string | Lead ID |
 | `email_address` | string | Lead email address |
 | `first_name` | string | Lead first name |
 | `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | string | Campaign ID |
+| `status` | number | Lead status |
 
 </ReferenceDetails>
 
@@ -289,25 +271,13 @@ Retrieves Instantly V2 campaigns with search, status, tag, and pagination filter
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
+| `campaigns` | array | List of campaigns |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | number | Campaign status |
+|   ↳ `daily_limit` | number | Daily sending limit |
+| `count` | number | Number of campaigns returned |
 | `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
 
 </ReferenceDetails>
 
@@ -338,25 +308,16 @@ Creates an Instantly V2 campaign using the documented campaign schedule schema.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | object | Campaign details |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | number | Campaign status |
+|   ↳ `daily_limit` | number | Daily sending limit |
+|   ↳ `daily_max_leads` | number | Daily max new leads |
+|   ↳ `open_tracking` | boolean | Whether open tracking is enabled |
+| `id` | string | Campaign ID |
+| `name` | string | Campaign name |
+| `status` | number | Campaign status |
 
 </ReferenceDetails>
 
@@ -388,25 +349,16 @@ Updates documented Instantly V2 campaign fields.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | object | Campaign details |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | number | Campaign status |
+|   ↳ `daily_limit` | number | Daily sending limit |
+|   ↳ `daily_max_leads` | number | Daily max new leads |
+|   ↳ `open_tracking` | boolean | Whether open tracking is enabled |
+| `id` | string | Campaign ID |
+| `name` | string | Campaign name |
+| `status` | number | Campaign status |
 
 </ReferenceDetails>
 
@@ -426,25 +378,17 @@ Activates, starts, or resumes an Instantly V2 campaign.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | object | Campaign details |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | number | Campaign status |
+|   ↳ `daily_limit` | number | Daily sending limit |
+|   ↳ `daily_max_leads` | number | Daily max new leads |
+|   ↳ `open_tracking` | boolean | Whether open tracking is enabled |
+| `id` | string | Campaign ID |
+| `name` | string | Campaign name |
+| `status` | number | Campaign status |
+| `message` | string | Confirmation message from Instantly |
 
 </ReferenceDetails>
 
@@ -464,25 +408,17 @@ Pauses a running Instantly V2 campaign, stopping further email sends.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | object | Campaign details |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | number | Campaign status |
+|   ↳ `daily_limit` | number | Daily sending limit |
+|   ↳ `daily_max_leads` | number | Daily max new leads |
+|   ↳ `open_tracking` | boolean | Whether open tracking is enabled |
+| `id` | string | Campaign ID |
+| `name` | string | Campaign name |
+| `status` | number | Campaign status |
+| `message` | string | Confirmation message from Instantly |
 
 </ReferenceDetails>
 
@@ -502,25 +438,17 @@ Permanently deletes an Instantly V2 campaign.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `campaign` | object | Campaign details |
+|   ↳ `id` | string | Campaign ID |
+|   ↳ `name` | string | Campaign name |
+|   ↳ `status` | number | Campaign status |
+|   ↳ `daily_limit` | number | Daily sending limit |
+|   ↳ `daily_max_leads` | number | Daily max new leads |
+|   ↳ `open_tracking` | boolean | Whether open tracking is enabled |
+| `id` | string | Campaign ID |
+| `name` | string | Campaign name |
+| `status` | number | Campaign status |
+| `message` | string | Confirmation message from Instantly |
 
 </ReferenceDetails>
 
@@ -548,25 +476,14 @@ Retrieves Instantly V2 Unibox emails with search and pagination filters.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
+| `emails` | array | List of emails |
+|   ↳ `id` | string | Email ID |
+|   ↳ `subject` | string | Email subject |
+|   ↳ `from_address_email` | string | Sender email |
+|   ↳ `lead` | string | Lead email |
+|   ↳ `thread_id` | string | Thread ID |
+| `count` | number | Number of emails returned |
 | `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
 
 </ReferenceDetails>
 
@@ -591,25 +508,16 @@ Sends an Instantly V2 reply to an existing Unibox email.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
+| `email` | object | Email details |
+|   ↳ `id` | string | Email ID |
+|   ↳ `subject` | string | Email subject |
+|   ↳ `from_address_email` | string | Sender email |
+|   ↳ `to_address_email_list` | string | Recipient email list |
+|   ↳ `thread_id` | string | Thread ID |
+|   ↳ `content_preview` | string | Email content preview |
+| `id` | string | Email ID |
 | `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `thread_id` | string | Thread ID |
 
 </ReferenceDetails>
 
@@ -632,25 +540,13 @@ Retrieves Instantly V2 lead lists with search and pagination filters.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
+| `lead_lists` | array | List of lead lists |
+|   ↳ `id` | string | Lead list ID |
+|   ↳ `name` | string | Lead list name |
+|   ↳ `has_enrichment_task` | boolean | Whether enrichment is enabled |
+|   ↳ `timestamp_created` | string | Creation timestamp |
+| `count` | number | Number of lead lists returned |
 | `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
 
 </ReferenceDetails>
 
@@ -672,25 +568,15 @@ Creates an Instantly V2 lead list.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `leads` | array | List of leads \(id, email, first_name, last_name, campaign, status\) |
-| `lead` | json | Lead details \(id, email, first_name, last_name, company_name, job_title, campaign, status, payload\) |
-| `campaigns` | array | List of campaigns \(id, name, status, daily_limit\) |
-| `campaign` | json | Campaign details \(id, name, status, daily_limit, daily_max_leads, open_tracking\) |
-| `emails` | array | List of emails \(id, subject, from_address_email, lead, thread_id\) |
-| `email` | json | Email details \(id, subject, from_address_email, to_address_email_list, thread_id, content_preview\) |
-| `lead_lists` | array | List of lead lists \(id, name, has_enrichment_task, timestamp_created\) |
-| `lead_list` | json | Lead list details \(id, organization_id, has_enrichment_task, owned_by, name, timestamp_created\) |
-| `count` | number | Returned or affected record count |
-| `next_starting_after` | string | Cursor for the next page |
-| `id` | string | Record ID |
-| `name` | string | Record name |
-| `email_address` | string | Lead email address |
-| `first_name` | string | Lead first name |
-| `last_name` | string | Lead last name |
-| `status` | number | Lead or campaign status |
-| `subject` | string | Email subject |
-| `thread_id` | string | Email thread ID |
-| `message` | string | Operation message |
+| `lead_list` | object | Lead list details |
+|   ↳ `id` | string | Lead list ID |
+|   ↳ `organization_id` | string | Organization ID |
+|   ↳ `has_enrichment_task` | boolean | Whether enrichment is enabled |
+|   ↳ `owned_by` | string | Owner user ID |
+|   ↳ `name` | string | Lead list name |
+|   ↳ `timestamp_created` | string | Creation timestamp |
+| `id` | string | Lead list ID |
+| `name` | string | Lead list name |
 
 </ReferenceDetails>
 

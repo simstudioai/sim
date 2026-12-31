@@ -57,9 +57,8 @@ export function enqueueKnowledgeDocumentProcessing(
 export async function relayKnowledgeDocumentProcessing(eventId: string): Promise<void> {
   try {
     // Loaded here: the handler module imports the document service, which imports this module.
-    const { knowledgeDocumentProcessingOutboxHandlers } = await import(
-      '@/lib/knowledge/documents/processing-outbox-handler'
-    )
+    const { knowledgeDocumentProcessingOutboxHandlers } =
+      await import('@/lib/knowledge/documents/processing-outbox-handler')
     await processOutboxEventById(eventId, knowledgeDocumentProcessingOutboxHandlers)
   } catch (error) {
     logger.warn('Knowledge document processing relay failed; the outbox drain retries it', {

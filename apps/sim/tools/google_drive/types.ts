@@ -33,7 +33,7 @@ export interface GoogleDrivePermission {
 }
 
 // Label/tag information
-interface GoogleDriveLabel {
+export interface GoogleDriveLabel {
   id?: string
   revisionId?: string
   kind?: string
@@ -185,7 +185,7 @@ export interface GoogleDriveRevision {
 }
 
 /** A threaded reply attached to a comment. */
-interface GoogleDriveCommentReply {
+export interface GoogleDriveCommentReply {
   id?: string
   kind?: string
   createdTime?: string
@@ -355,10 +355,38 @@ export interface GoogleDriveToolParams {
   content?: string
   mimeType?: string
   query?: string
+  /** Drive file fields to return instead of all of them, for callers that use only a few. */
+  fields?: string
   pageSize?: number
   pageToken?: string
   orderBy?: string
   driveId?: string
   exportMimeType?: string
   includeRevisions?: boolean
+}
+
+/** A shared drive (`drives` resource). */
+export interface GoogleDriveSharedDrive {
+  id?: string
+  name?: string
+  kind?: string
+  colorRgb?: string
+  backgroundImageLink?: string
+  capabilities?: Record<string, boolean>
+  themeId?: string
+  createdTime?: string
+  hidden?: boolean
+  restrictions?: Record<string, boolean>
+  orgUnitId?: string
+}
+
+/** A pending request for access to a file. */
+export interface GoogleDriveAccessProposal {
+  fileId?: string
+  proposalId?: string
+  requesterEmailAddress?: string
+  recipientEmailAddress?: string
+  rolesAndViews?: { role?: string; view?: string }[]
+  requestMessage?: string
+  createTime?: string
 }

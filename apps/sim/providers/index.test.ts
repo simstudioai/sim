@@ -1,4 +1,5 @@
-import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import {
@@ -35,6 +36,7 @@ vi.mock(
 
 vi.mock('@/tools', () => toolsMock)
 
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnState } from '@/lib/memory/conversation-types'
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'
 import type { ExecutionContext, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
@@ -46,9 +48,15 @@ import {
   isConversationHistoryNotice,
   markConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
+import { getModelCapabilities, getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent } from '@/providers/stream-events'
-import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
+import {
+  ProviderError,
+  type ProviderRequest,
+  type ProviderResponse,
+  type ProviderToolConfig,
+} from '@/providers/types'
 import { prepareToolExecution } from '@/providers/utils'
 
 const mockGetApiKeyWithBYOK = apiKeyByokMockFns.mockGetApiKeyWithBYOK
@@ -893,14 +901,143 @@ describe('executeProviderRequest — BYOK regression', () => {
  * inside the stream drain without knowing key provenance or the margin, so the
  * shared policy is installed on the live output before the stream is returned.
  */
+describe('executeProviderRequest — retired models', () => {
+  it('runs a retired model on its successor, keyed and capped for the successor', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    const cap = successor ? getModelCapabilities(successor)?.maxOutputTokens : undefined
+    expect(retired && successor && cap).toBeTruthy()
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'sk-rotating', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: 'ok',
+      model: successor,
+      tokens: { input: 10, output: 5, total: 15 },
+    })
+
+    await executeProviderRequest('anthropic', {
+      model: retired?.id as string,
+      workspaceId: 'ws-1',
+      maxTokens: (cap as number) + 1000,
+    })
+
+    expect(mockGetApiKeyWithBYOK.mock.calls[0][1]).toBe(successor)
+    expect(mockExecuteRequest.mock.calls[0][0]).toMatchObject({ model: successor, maxTokens: cap })
+  })
+})
+
+describe('executeProviderRequest — rejected key attribution', () => {
+  afterEach(resetEnvFlagsMock)
+
+  const keyRejection = () =>
+    Object.assign(new Error('Incorrect API key provided'), {
+      name: 'ProviderError',
+      cause: Object.assign(new Error('Incorrect API key provided'), { status: 401 }),
+    })
+
+  async function rejectionOn(source: string, hosted: boolean, rejection: unknown = keyRejection()) {
+    setEnvFlags({ isHosted: hosted })
+    mockGetApiKeyWithBYOK.mockResolvedValueOnce({ apiKey: 'sk-key', isBYOK: false, source })
+    mockExecuteRequest.mockRejectedValueOnce(rejection)
+    return executeProviderRequest('openai', { model: 'gpt-4o', workspaceId: 'ws-1' }).catch(
+      (error: unknown) => error
+    )
+  }
+
+  it.each([
+    ['a workspace BYOK key', 'workspace', true],
+    ['a key from the block field', 'caller', true],
+    ["a self-hosted deployment's env key", 'deployment', false],
+  ])("logs the provider's rejection of %s as the author's failure", async (_, source, hosted) => {
+    expect(classifyFailure(await rejectionOn(source, hosted))).toBe('user')
+  })
+
+  it.each([
+    ["Sim's hosted key", 'hosted'],
+    ["the deployment's own key on hosted Sim", 'deployment'],
+  ])("keeps the provider's rejection of %s internal so it pages", async (_, source) => {
+    expect(classifyFailure(await rejectionOn(source, true))).toBe('internal')
+  })
+
+  it.each([
+    ['workspace', false, 'user'],
+    ['hosted', true, 'internal'],
+  ])(
+    'attributes a %s key rejected mid-stream, after the provider call returned',
+    async (source, hosted, kind) => {
+      setEnvFlags({ isHosted: hosted })
+      mockGetApiKeyWithBYOK.mockResolvedValueOnce({ apiKey: 'sk-key', isBYOK: false, source })
+      const rejection = keyRejection()
+      let reads = 0
+      mockExecuteRequest.mockResolvedValueOnce({
+        stream: new ReadableStream({
+          pull(controller) {
+            if (reads++ === 0) controller.enqueue('partial')
+            else controller.error(rejection)
+          },
+        }),
+        execution: {
+          success: true,
+          output: { content: '', model: 'gpt-4o', tokens: { input: 0, output: 0, total: 0 } },
+          logs: [],
+        },
+      })
+
+      const response = (await executeProviderRequest('openai', {
+        model: 'gpt-4o',
+        workspaceId: 'ws-1',
+        stream: true,
+      })) as StreamingExecution
+      const reader = response.stream.getReader()
+      await reader.read()
+      const error = await reader.read().catch((caught: unknown) => caught)
+
+      expect(error).toBe(rejection)
+      expect(classifyFailure(error)).toBe(kind)
+    }
+  )
+
+  /** The AWS SDK's shape: the status is only in `$metadata`, under the provider's own wrapper. */
+  const bedrockKeyRejection = () =>
+    new ProviderError(
+      'The security token included in the request is invalid.',
+      { startTime: '', endTime: '', duration: 0 },
+      {
+        cause: new BedrockRuntimeServiceException({
+          name: 'UnrecognizedClientException',
+          $fault: 'client',
+          $metadata: { httpStatusCode: 403 },
+          message: 'The security token included in the request is invalid.',
+        }),
+      }
+    )
+
+  it.each([
+    ["the author's AWS keys", 'caller', true, 'user'],
+    ["a self-hosted deployment's AWS credentials", 'deployment', false, 'user'],
+    ["Sim's own AWS credentials on hosted Sim", 'deployment', true, 'internal'],
+  ])("attributes Bedrock's rejection of %s by who owns them", async (_, source, hosted, kind) => {
+    expect(classifyFailure(await rejectionOn(source, hosted, bedrockKeyRejection()))).toBe(kind)
+  })
+
+  it('leaves a provider failure that is not a key rejection to its own status', async () => {
+    const outage = Object.assign(new Error('Service unavailable'), { status: 503 })
+    expect(classifyFailure(await rejectionOn('workspace', true, outage))).toBe('third_party_server')
+  })
+})
+
 describe('executeProviderRequest — stored BYOK endpoint', () => {
   const litellmResponse = (): ProviderResponse => ({
     content: 'hi',
     model: 'litellm/llama-3',
     tokens: { input: 1, output: 1, total: 2 },
   })
-  const forwardedEndpoint = () =>
-    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+  const forwardedEndpoint = () => {
+    const call = mockExecuteRequest.mock.calls.at(-1)
+    if (!call) throw new Error('no provider request was sent')
+    return (call[0] as ProviderRequest).byokBaseUrl
+  }
 
   beforeEach(() => {
     mockExecuteRequest.mockReset()
@@ -2152,6 +2289,30 @@ describe('native evaluation provider boundary', () => {
     }
   )
 
+  it('refuses a decision whose file holds a secret, instead of answering without it', async () => {
+    const photo = {
+      id: 'wf-photo',
+      name: 'photo.png',
+      url: '/photo',
+      size: 8,
+      type: 'image/png',
+      key: 'workspace/ws-1/photo.png',
+      base64: 'iVBORw0KGgo=',
+    }
+    mockFilterModelSafeWorkspaceFileAttachments.mockResolvedValueOnce([])
+    await expect(
+      executeProviderRequest('google', {
+        model: 'gemini-decision-2',
+        workspaceId: 'ws-1',
+        evaluation: { state: 'Delivered', questions: {}, files: [photo] },
+      })
+    ).rejects.toThrow('File "photo.png" could not be verified for model use')
+    expect(mockFilterModelSafeWorkspaceFileAttachments).toHaveBeenCalledWith([photo], {
+      workspaceId: 'ws-1',
+    })
+    expect(mockExecuteRequest).not.toHaveBeenCalled()
+  })
+
   it('resolves BYOK credentials and keeps evaluation answers without charging Sim credits', async () => {
     const evaluation = {
       state: 'Task complete',
@@ -2173,8 +2334,8 @@ describe('native evaluation provider boundary', () => {
     })
   })
 
-  it.each(['jev-latest', 'jev-1.13.0', 'jev-preview'])(
-    'bills hosted %s using the resolved model price and shared multiplier once',
+  it.each(['jev-latest', 'jev-1.13.0'])(
+    'bills hosted %s using the registered model price and shared multiplier once',
     async (model) => {
       mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'hosted-typesafe-key', isBYOK: false })
       const result = await executeProviderRequest('typesafe', {
@@ -2194,6 +2355,48 @@ describe('native evaluation provider boundary', () => {
       })
     }
   )
+
+  it.each([
+    ['jev-latest', 'jev-1.14.0'],
+    ['jev-preview', 'jev-1.16.0'],
+    ['jev-latest', 'jev-99.0.0'],
+  ])('bills hosted %s when TypeSafe answers with %s', async (alias, version) => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'hosted-typesafe-key', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: '{}',
+      model: version,
+      tokens: { input: 100, output: 10, total: 110 },
+      cost: { input: 0.0000042, output: 0, total: 0.0000042 },
+    })
+    const result = await executeProviderRequest('typesafe', {
+      model: alias,
+      workspaceId: 'test-workspace',
+      evaluation: {
+        state: 'Task complete',
+        questions: { passed: { type: 'noul', instructions: 'Passed?' } },
+      },
+    })
+    expect(result).toMatchObject({
+      model: version,
+      cost: { input: 0.0000084, output: 0, total: 0.0000084 },
+    })
+  })
+
+  it('does not bill a Vertex run that returns the hosted Gemini id', async () => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'caller-access-token', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: 'Done',
+      model: 'gemini-3.8-flash',
+      tokens: { input: 100, output: 10, total: 110 },
+      cost: { input: 0.000075, output: 0.0000375, total: 0.0001125 },
+    })
+    const result = await executeProviderRequest('vertex', {
+      model: 'vertex/gemini-3.8-flash',
+      workspaceId: 'test-workspace',
+      messages: [{ role: 'user', content: 'Chat' }],
+    })
+    expect(result).toMatchObject({ cost: { input: 0, output: 0, total: 0 } })
+  })
 
   it.each([false, true])('applies Jev streaming billing consistently, BYOK=%s', async (isBYOK) => {
     mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'resolved-typesafe-key', isBYOK })

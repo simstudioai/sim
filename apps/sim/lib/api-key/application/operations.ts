@@ -8,8 +8,9 @@ export type OrganizationByokPrincipal = Extract<
   { kind: 'session' | 'organization_delegated' }
 >
 
-export interface OrganizationByokOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface OrganizationByokOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly authority: 'organization_admin'
   readonly organizationRoles: readonly ['admin', 'owner']
   readonly workspaceApiKey: 'deny'
@@ -36,6 +37,30 @@ export const apiKeyOperations = {
     contentDelivery: 'none',
     principalKinds: ['delegated'],
     delegatedServices: ['copilot'],
+  }),
+} as const
+
+export const organizationApiKeyOperations = {
+  // permission-group-exempt: organization administrators manage the organization's own credentials, outside any workspace group
+  list: defineOrganizationOperation({
+    id: 'organization_api_keys.list',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  // permission-group-exempt: organization administrators manage the organization's own credentials, outside any workspace group
+  create: defineOrganizationOperation({
+    id: 'organization_api_keys.create',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  // permission-group-exempt: administrators must always be able to revoke a credential, entitled or not
+  revoke: defineOrganizationOperation({
+    id: 'organization_api_keys.revoke',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
   }),
 } as const
 

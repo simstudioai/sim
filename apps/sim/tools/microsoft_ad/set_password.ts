@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdSetPasswordParams,
   MicrosoftAdSetPasswordResponse,
@@ -12,13 +13,14 @@ export const setPasswordTool: ToolConfig<
   id: 'microsoft_ad_set_password',
   name: 'Set Microsoft Entra ID User Password',
   description:
-    'Set a specific password on a user by updating their password profile. Cannot be used for federated users. Requires an administrator role in Microsoft Entra ID.',
+    'Set a specific password on a user by updating their password profile. Cannot be used for federated users. Microsoft Graph requires the User-PasswordProfile.ReadWrite.All permission, so a Microsoft account connected before Sim requested it must be reconnected. The signed-in user (or the app) needs User Administrator for non-admin users, or Privileged Authentication Administrator for administrators.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['User-PasswordProfile.ReadWrite.All'],
   },
   params: {
     accessToken: {
@@ -37,7 +39,8 @@ export const setPasswordTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'The new password. Must satisfy the tenant password policy.',
+      description:
+        'The new password, sent exactly as entered. Must satisfy the tenant password policy.',
     },
     forceChangePasswordNextSignIn: {
       type: 'boolean',
@@ -58,7 +61,7 @@ export const setPasswordTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`
+      return microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`)
     },
     method: 'PATCH',
     headers: (params) => ({
@@ -66,8 +69,8 @@ export const setPasswordTool: ToolConfig<
       'Content-Type': 'application/json',
     }),
     body: (params) => {
-      const password = params.password?.trim()
-      if (!password) throw new Error('Password is required')
+      const password = params.password
+      if (!password?.trim()) throw new Error('Password is required')
       const passwordProfile: Record<string, unknown> = {
         password,
         forceChangePasswordNextSignIn: params.forceChangePasswordNextSignIn !== false,

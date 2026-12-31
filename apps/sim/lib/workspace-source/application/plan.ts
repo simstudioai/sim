@@ -475,7 +475,7 @@ function holdUnavailable(changes: PlannedChange[]): void {
     }
     if (change.held) held.add(resourceAddress(change.kind, change.key))
   }
-  for (let grew = held.size > 0; grew; ) {
+  for (let grew = held.size > 0; grew;) {
     grew = false
     for (const change of writes) {
       if (change.held) continue

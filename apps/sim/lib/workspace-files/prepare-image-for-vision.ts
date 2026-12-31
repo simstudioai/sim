@@ -138,9 +138,8 @@ export async function prepareImageForVision(
         fit: 'inside',
         withoutEnlargement: true,
       })
-      const output = await (metadata.hasAlpha
-        ? pipeline.webp({ quality: 80 })
-        : pipeline.jpeg({ quality: 80 })
+      const output = await (
+        metadata.hasAlpha ? pipeline.webp({ quality: 80 }) : pipeline.jpeg({ quality: 80 })
       ).toBuffer({ resolveWithObject: true })
       if (output.data.length <= MAX_VISION_OUTPUT_BYTES) {
         signal?.throwIfAborted()

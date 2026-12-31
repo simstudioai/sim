@@ -1,3 +1,4 @@
+Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)
 Copyright (c) 2023 Vercel, in collaboration with basement.studio
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

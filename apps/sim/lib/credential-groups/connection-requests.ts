@@ -23,8 +23,8 @@ import {
   storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
 import {
-  LIVE_ENROLLMENT_STATUSES,
   listCredentialGroupCredentialReferences,
+  LIVE_ENROLLMENT_STATUSES,
 } from '@/lib/credential-groups/credentials'
 import { isEnrollmentRevoked, requestExpiresAt } from '@/lib/credential-groups/enrollment-lifecycle'
 import {

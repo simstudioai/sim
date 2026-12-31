@@ -167,8 +167,7 @@ function buildIssueContent(fields: Record<string, unknown>, includeComments = tr
   if (description) parts.push(description)
 
   const comments = fields.comment as
-    | { comments?: Array<{ body?: unknown }>; total?: number }
-    | undefined
+    { comments?: Array<{ body?: unknown }>; total?: number } | undefined
   if (includeComments && comments?.comments) {
     for (const comment of comments.comments) {
       const text = extractAdfText(comment.body)

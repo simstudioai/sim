@@ -1,7 +1,9 @@
+import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { mcpServers, member, organization } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { defineAuthorizedWorkspaceUseCase, defineWorkspaceOperation } from '@/lib/core/application'
+import { workspaceAccountsSettingsDelegationPolicy } from '@/lib/credential-groups/application/authorization'
 import { resolveCredentialGroupWorkspaceContext } from '@/lib/credential-groups/application/context'
 import {
   organizationAccountAccessPolicyCodec,
@@ -24,7 +26,9 @@ const workspaceOrganizationAccountsOperation = defineWorkspaceOperation({
   minimumRole: 'read',
   workspaceApiKey: 'deny',
   capability: 'none',
-  principalKinds: ['session'],
+  principalKinds: ['session', 'delegated'],
+  delegatedServices: ['copilot'],
+  contentDelivery: 'none',
 })
 
 /** Read-only workspace projection; provider configuration and people remain organization resources. */
@@ -32,8 +36,11 @@ export const getWorkspaceOrganizationAccounts = defineAuthorizedWorkspaceUseCase
   operation: workspaceOrganizationAccountsOperation,
   resolveContext: ({ input }: { input: { workspaceId: string } }) =>
     resolveCredentialGroupWorkspaceContext(input.workspaceId),
-  authorizationOptions: {},
+  /** Mothership reads it, as the member it acts for, through the Credential block's integration pickers. */
+  authorizationOptions: { delegation: workspaceAccountsSettingsDelegationPolicy },
   execute: async ({ principal, context }) => {
+    // actorless-unsupported: only a signed-in member or Mothership acting for one reaches this operation; no executor run does.
+    const userId = requirePrincipalSubjectUserId(principal)
     const organizationId = context.workspaceOrganizationId
     const result = {
       organizationId,
@@ -55,7 +62,7 @@ export const getWorkspaceOrganizationAccounts = defineAuthorizedWorkspaceUseCase
     const [membership] = await db
       .select({ role: member.role })
       .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, principal.userId)))
+      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
       .limit(1)
     result.canManage = membership?.role === 'admin' || membership?.role === 'owner'
     result.available = await isScopedCredentialGroupsAvailable({

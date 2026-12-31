@@ -11,8 +11,8 @@
  * `csv-parse/sync` path and is unaffected.
  */
 
-import { type Parser, parse as parseCsvStream } from 'csv-parse'
-import { type CsvSkippedRecord, csvParseOptions } from '@/lib/table/import'
+import { parse as parseCsvStream, type Parser } from 'csv-parse'
+import { csvParseOptions, type CsvSkippedRecord } from '@/lib/table/import'
 
 /**
  * Returns a streaming `csv-parse` parser (a `Transform`/async-iterable). Pipe a

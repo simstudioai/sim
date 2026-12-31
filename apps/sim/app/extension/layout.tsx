@@ -1,11 +1,6 @@
 import type { ReactNode } from 'react'
-import { getSession } from '@/lib/auth'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
-import { ExtensionPrivacy } from '@/app/extension/privacy'
-import { ExtensionProviders } from '@/app/extension/providers'
-import { ExtensionSignIn } from '@/app/extension/sign-in'
-import { ExtensionTheme } from '@/app/extension/theme'
+import { ExtensionShell } from '@/app/extension/shell'
 
 interface ExtensionLayoutProps {
   children: ReactNode
@@ -18,33 +13,6 @@ export const metadata = { title: 'Sim', robots: { index: false, follow: false } 
  * app's quick chat window opens it top-level, so it renders on deployments without the extension
  * too: with no extension origins the proxy's `frame-ancestors 'none'` keeps it unframeable.
  */
-export default async function ExtensionLayout({ children }: ExtensionLayoutProps) {
-  const origins = getBrowserExtensionOrigins()
-  const session = await getSession()
-  if (!session?.user)
-    return (
-      <>
-        <ExtensionPrivacy />
-        <ExtensionTheme origins={origins} />
-        <ExtensionSignIn />
-      </>
-    )
-  const [modelSelectorEnabled, planModeEnabled] = await Promise.all([
-    isMothershipModelSelectorEnabled(),
-    isPlanModeEnabled(session.user.id).catch(() => false),
-  ])
-  return (
-    <>
-      <ExtensionPrivacy />
-      <ExtensionTheme origins={origins} />
-      <ExtensionProviders
-        origins={origins}
-        userId={session.user.id}
-        modelSelectorEnabled={modelSelectorEnabled}
-        planModeEnabled={planModeEnabled}
-      >
-        {children}
-      </ExtensionProviders>
-    </>
-  )
+export default function ExtensionLayout({ children }: ExtensionLayoutProps) {
+  return <ExtensionShell origins={getBrowserExtensionOrigins()}>{children}</ExtensionShell>
 }

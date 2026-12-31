@@ -16,8 +16,7 @@ import {
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 export interface SportmonksMsGetTeamsBySeasonParams
-  extends SportmonksBaseParams,
-    SportmonksPaginationParams {
+  extends SportmonksBaseParams, SportmonksPaginationParams {
   seasonId: string
 }
 

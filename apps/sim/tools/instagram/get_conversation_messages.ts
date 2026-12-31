@@ -7,8 +7,8 @@ import {
   bearerHeaders,
   clampGraphLimit,
   graphUrl,
-  type InstagramGraphPage,
   idString,
+  type InstagramGraphPage,
   readGraphError,
   readGraphJson,
 } from '@/tools/instagram/utils'

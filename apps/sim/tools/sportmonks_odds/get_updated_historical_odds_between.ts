@@ -16,8 +16,7 @@ import {
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 export interface SportmonksGetUpdatedHistoricalOddsBetweenParams
-  extends SportmonksBaseParams,
-    SportmonksPaginationParams {
+  extends SportmonksBaseParams, SportmonksPaginationParams {
   fromTimestamp: string
   toTimestamp: string
 }

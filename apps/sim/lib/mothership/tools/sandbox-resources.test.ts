@@ -86,7 +86,7 @@ const activeOwner = mothershipAsyncRunsMockFns.mockIsActiveSandboxResourceOwner
 
 redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
 
-const identity = {
+const owner = {
   runId: 'run',
   toolCallId: 'call',
   ownerToken: 'owner',
@@ -94,6 +94,12 @@ const identity = {
   chatId: 'chat',
   workspaceId: 'workspace',
 }
+const authority = {
+  secretActorUserId: 'user',
+  userIsActing: true,
+  secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
+}
+const identity = { ...owner, authority }
 const args = { sessionKey: chatSandboxSessionKey('chat'), userId: 'user', workspaceId: 'workspace' }
 const effect = {
   op: 'upsert' as const,

@@ -13,6 +13,7 @@ import { MIRRORING_ACCESS_MODES } from '@/lib/knowledge/connectors/access-modes'
 import { dispatchDirectorySync } from '@/lib/knowledge/connectors/directory-queue'
 import { connectorIndexingCondition } from '@/lib/knowledge/connectors/indexing-policy'
 import { RUNNABLE_CONNECTOR_STATUSES } from '@/lib/knowledge/connectors/sync-lock'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,6 +45,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         isNull(knowledgeConnector.deletedAt),
         connectorIndexingCondition(),
         isNull(knowledgeBase.deletedAt),
+        workspaceNotRetired(knowledgeBase.workspaceId),
         or(
           and(isNotNull(knowledgeBase.workspaceId), isNull(knowledgeBase.organizationId)),
           and(isNull(knowledgeBase.workspaceId), isNotNull(knowledgeBase.organizationId))

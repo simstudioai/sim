@@ -159,7 +159,7 @@ describe('document processing commit lock scope', () => {
     expectedTag: string | null = 'current'
   ) {
     const principal = createCopilotChatPrincipal(
-      { userId: ids.aliceId, workspaceId: ids.workspaceId },
+      { userIsActing: true, userId: ids.aliceId, workspaceId: ids.workspaceId },
       KNOWLEDGE_DELEGATION_AUDIENCE
     )
     const result = await observeContentDelivery(

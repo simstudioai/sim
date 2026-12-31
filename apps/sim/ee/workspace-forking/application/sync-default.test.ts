@@ -11,11 +11,11 @@ import {
   workspaceAuthorizationMockFns,
 } from '@sim/testing/mocks/workspace-authorization.mock'
 import { workspaceForkingAuthzMock } from '@sim/testing/mocks/workspace-forking-authz.mock'
-import { workspaceForkingLineageMock } from '@sim/testing/mocks/workspace-forking-lineage.mock'
 import {
   workspaceForkingLineageRootMock,
   workspaceForkingLineageRootMockFns,
 } from '@sim/testing/mocks/workspace-forking-lineage-root.mock'
+import { workspaceForkingLineageMock } from '@sim/testing/mocks/workspace-forking-lineage.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockResolveForkLineageRootId, mockResolveForkLineageWorkspaceIds } =
@@ -25,7 +25,7 @@ vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/core/application/workspace-authorization', () => workspaceAuthorizationMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/authz', () => workspaceForkingAuthzMock)
 vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLineageMock)
 vi.mock('@/ee/workspace-forking/lib/lineage/lineage-root', () => workspaceForkingLineageRootMock)
 

@@ -21,7 +21,7 @@ You need:
 
 ## Install the app and connect HubSpot
 
-1. Log in to Sim, open your workspace, and click **Integrations** in the sidebar.
+1. Sign in to Sim, open your workspace, and click **Integrations** in the sidebar.
 2. Search for **HubSpot** and open it.
 
 3. Click **Add to Sim** and choose **Connect with OAuth**. For a service key or an existing private app token, follow the [service keys and private app tokens guide](/integrations/hubspot-service-account).
@@ -35,13 +35,13 @@ You need:
   background="ridges"
 />
 
-4. In the **Connect HubSpot** dialog, enter a **Display name** for the connection (for example "Sales HubSpot"), review the permissions requested, and click **Connect**.
+4. In the **Connect HubSpot** dialog, enter a **Display name** for the credential (for example "Sales HubSpot"), review the permissions requested, and click **Connect**.
 
 5. You are redirected to HubSpot. Sign in, then choose the HubSpot account you want to connect.
 
 6. Review the requested scopes on HubSpot's approval screen and click **Connect app**.
 
-7. You are returned to Sim. The connection appears under **Connected** on the Integrations page.
+7. You are returned to Sim. The credential appears under **Connected** on the Integrations page.
 
 You can connect more than one HubSpot account — for example, separate sales and support portals — and choose per workflow which one to use.
 
@@ -52,7 +52,7 @@ You can start from a template on the HubSpot page or configure the block directl
 For your own workflows, the integration runs through the **HubSpot block**.
 
 1. Open a workflow in the editor and add a **HubSpot** block.
-2. In **HubSpot Account**, select the connection you created.
+2. In **HubSpot Account**, select the credential you created.
 3. Pick an **Operation** — for example *Create Contact*, *Search Deals*, *Update Ticket*, or *List Companies*.
 4. Fill in the operation's fields. Reference outputs from earlier blocks with [connection tags](/workflows/connections), like `<agent.content>` or `<start.input>`.
 
@@ -60,7 +60,7 @@ The full list of operations, with every input and output, is on the [HubSpot int
 
 ### Start workflows from HubSpot events
 
-The HubSpot block can also act as a trigger. Toggle **Use as Trigger**, select the connection, and choose which events to watch — contacts, companies, deals, or tickets, created or updated. Sim polls HubSpot for changes and runs the workflow once per changed record, with the record's fields available to downstream blocks.
+The HubSpot block can also act as a trigger. Toggle **Use as Trigger**, select the credential, and choose which events to watch — contacts, companies, deals, or tickets, created or updated. Sim polls HubSpot for changes and runs the workflow once per changed record, with the record's fields available to downstream blocks.
 
 Triggers run against your workflow's active [deployment](/workflows/deployment). Deploy it, allow the first poll to establish a baseline, then create or update a record to test the trigger.
 
@@ -76,14 +76,14 @@ Every run is recorded in [Logs](/logs-debugging), block by block, so you can ver
 ## Disconnect HubSpot from Sim
 
 <Callout type="warn">
-When you disconnect, workflows that use this HubSpot connection will fail at the HubSpot block on their next run, and HubSpot triggers using it stop firing. Data already written to HubSpot or stored in Sim is not affected.
+When you disconnect, workflows that use this HubSpot credential will fail at the HubSpot block on their next run, and HubSpot triggers using it stop firing. Data already written to HubSpot or stored in Sim is not affected.
 </Callout>
 
 1. In Sim, click **Integrations** in the sidebar.
-2. Under **Connected**, open your HubSpot connection.
+2. Under **Connected**, open your HubSpot credential.
 3. Click **Disconnect**, and confirm.
 
-Disconnecting deletes the stored OAuth tokens. To use HubSpot again later, reconnect and update your workflows to use the new connection.
+Disconnecting deletes the stored OAuth tokens. To use HubSpot again later, reconnect and update your workflows to use the new credential.
 
 ## Uninstall the app from HubSpot
 
@@ -96,8 +96,8 @@ See HubSpot's guide to [connecting and uninstalling apps](https://knowledge.hubs
 
 ## Troubleshooting
 
-- **A HubSpot block fails with an authorization error.** The connection may have been disconnected or its token revoked. Open **Integrations** in the sidebar, check the connection, and reconnect it.
+- **A HubSpot block fails with an authorization error.** The credential may have been disconnected or its token revoked. Open **Integrations** in the sidebar, check the credential, and reconnect it.
 - **A trigger isn't firing.** Confirm the workflow is deployed, and check [Logs](/logs-debugging) for recent runs.
-- **You manage multiple portals.** Connect each HubSpot account separately and pick the right connection per block.
+- **You manage multiple portals.** Connect each HubSpot account separately and pick the right credential per block.
 
 Need help? Contact [help@sim.ai](mailto:help@sim.ai).

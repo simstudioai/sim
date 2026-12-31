@@ -18,6 +18,11 @@ export const POWERBI_FIXTURE_APP = {
   clientSecret: 'powerbi-fixture-app-secret',
 } as const
 const POWERBI_FIXTURE_APP_TOKEN_PATH = `/${POWERBI_FIXTURE_APP.tenantId}/oauth2/v2.0/token`
+export const POWERBI_FIXTURE_EXPORT_ID = 'fixture-export'
+export const POWERBI_FIXTURE_EXPORT_BYTES = '%PDF-1.7 fixture export'
+/** A little-endian TIFF header followed by filler, enough for byte sniffing. */
+export const POWERBI_FIXTURE_TIFF_BYTES = Buffer.from('II*\0fixture tiff export', 'latin1')
+
 export const POWERBI_FIXTURE_IDS = {
   groupId: '11111111-1111-4111-8111-111111111111',
   datasetId: '22222222-2222-4222-8222-222222222222',
@@ -37,6 +42,12 @@ export type PowerBIFixtureScenario =
   | 'oversized-workspaces'
   | 'missing-identity'
   | 'missing-query'
+  | 'export-shared-capacity'
+  | 'export-failed'
+  | 'export-forbidden-dedicated'
+  | 'export-poll-throttled'
+  | 'export-busy-once'
+  | 'export-tiff'
 
 interface PowerBIFixtureRequest {
   method: string
@@ -73,6 +84,8 @@ const REPORT = {
 export async function startPowerBIProviderFixture(http: typeof NodeHTTP) {
   const requests: PowerBIFixtureRequest[] = []
   let scenario: PowerBIFixtureScenario = 'normal'
+  let exportStatusPolls = 0
+  let exportStarts = 0
   const server = http.createServer(async (request, response) => {
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(Buffer.from(chunk))
@@ -161,6 +174,11 @@ export async function startPowerBIProviderFixture(http: typeof NodeHTTP) {
     ) {
       return send(200, WORKSPACE)
     }
+    if (url.pathname === `${root}/groups` && url.searchParams.has('$filter')) {
+      return send(200, {
+        value: [{ ...WORKSPACE, isOnDedicatedCapacity: scenario !== 'export-shared-capacity' }],
+      })
+    }
     if (url.pathname === `${root}/groups`) {
       const skip = Number(url.searchParams.get('$skip') ?? 0)
       if (scenario === 'paged-workspaces' || scenario === 'oversized-workspaces') {
@@ -233,6 +251,66 @@ export async function startPowerBIProviderFixture(http: typeof NodeHTTP) {
         ],
       })
     }
+    const exportPath = `${root}/reports/${REPORT.id}/exports/${POWERBI_FIXTURE_EXPORT_ID}`
+    if (entry.method === 'POST' && resourcePath === `${root}/reports/${REPORT.id}/ExportTo`) {
+      if (scenario === 'export-shared-capacity' || scenario === 'export-forbidden-dedicated') {
+        return send(403, { error: { code: 'FeatureNotAvailableError', message: 'Fixture' } })
+      }
+      exportStatusPolls = 0
+      exportStarts += 1
+      entry.status = 202
+      response.writeHead(202, { 'content-type': 'application/json', 'retry-after': '0' })
+      response.end(
+        JSON.stringify({ id: POWERBI_FIXTURE_EXPORT_ID, status: 'NotStarted', percentComplete: 0 })
+      )
+      return
+    }
+    if (entry.method === 'GET' && resourcePath === exportPath) {
+      exportStatusPolls += 1
+      if (scenario === 'export-failed') {
+        return send(200, { id: POWERBI_FIXTURE_EXPORT_ID, status: 'Failed', percentComplete: 0 })
+      }
+      if (scenario === 'export-busy-once' && exportStarts === 1) {
+        entry.status = 200
+        response.writeHead(200, { 'content-type': 'application/json', 'retry-after': '1' })
+        response.end(
+          JSON.stringify({ id: POWERBI_FIXTURE_EXPORT_ID, status: 'Failed', percentComplete: 0 })
+        )
+        return
+      }
+      if (scenario === 'export-poll-throttled' && exportStatusPolls === 1) {
+        entry.status = 429
+        response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' })
+        response.end(JSON.stringify({ error: { code: 'TooManyRequests' } }))
+        return
+      }
+      if (exportStatusPolls === 1) {
+        entry.status = 202
+        response.writeHead(202, { 'content-type': 'application/json', 'retry-after': '1' })
+        response.end(
+          JSON.stringify({ id: POWERBI_FIXTURE_EXPORT_ID, status: 'Running', percentComplete: 50 })
+        )
+        return
+      }
+      return send(200, {
+        id: POWERBI_FIXTURE_EXPORT_ID,
+        status: 'Succeeded',
+        percentComplete: 100,
+        reportName: REPORT.name,
+        resourceFileExtension: scenario === 'export-tiff' ? '.tiff' : '.pdf',
+        resourceLocation: `https://api.powerbi.com${url.pathname}/file`,
+        rawProviderSecret: POWERBI_FIXTURE_TOKEN,
+      })
+    }
+    if (entry.method === 'GET' && resourcePath === `${exportPath}/file`) {
+      response.writeHead(200, {
+        'content-type': scenario === 'export-tiff' ? 'image/tiff' : 'application/pdf',
+      })
+      response.end(
+        scenario === 'export-tiff' ? POWERBI_FIXTURE_TIFF_BYTES : POWERBI_FIXTURE_EXPORT_BYTES
+      )
+      return
+    }
     return send(404, { error: { code: 'FixtureRouteMissing', message: entry.path } })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -243,6 +321,7 @@ export async function startPowerBIProviderFixture(http: typeof NodeHTTP) {
     requests,
     setScenario(value: PowerBIFixtureScenario) {
       scenario = value
+      exportStarts = 0
     },
     async close() {
       await new Promise<void>((resolve, reject) => {

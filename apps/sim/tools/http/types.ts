@@ -7,7 +7,7 @@ export interface RequestParams {
   body?: unknown
   params?: TableRow[] | string
   pathParams?: Record<string, string>
-  formData?: Record<string, string | Blob>
+  formData?: TableRow[] | Record<string, unknown> | string
   proxyUrl?: string
   timeout?: number
   retries?: number

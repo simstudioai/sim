@@ -17,20 +17,22 @@ import { runSandboxTask } from '@/lib/execution/sandbox/run-task'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { DocCompileUserError } from '@/lib/uploads/documents/compile-error'
 import {
-  type CompiledDocReadOptions,
+  COMPILED_PDF_MAGIC as PDF_MAGIC,
+  COMPILED_ZIP_MAGIC as ZIP_MAGIC,
   compiledArtifactKey,
+  type CompiledDocReadOptions,
   loadCompiledDoc,
   loadPublishedCompiledDoc,
-  COMPILED_PDF_MAGIC as PDF_MAGIC,
   publishCompiledDocArtifact,
   storeCompiledDoc,
-  COMPILED_ZIP_MAGIC as ZIP_MAGIC,
 } from '@/lib/uploads/documents/compiled-store'
 import { PPTX_SHIM_JS } from '@/lib/uploads/documents/pptx-shim'
 import {
   type DocumentSourceLanguage,
   iterateDocumentFileReferences,
+  mayReferenceFiles,
 } from '@/lib/uploads/documents/references'
+import { xlsxRecalcScript } from '@/lib/uploads/documents/xlsx-recalc'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
 import {
   admitWorkspaceFiles,
@@ -38,6 +40,7 @@ import {
 } from '@/lib/workspace-files/application/admit-file-content'
 import { readWorkspaceFileContent } from '@/lib/workspace-files/application/read-workspace-file-content'
 import { readWorkspaceFileMetadata } from '@/lib/workspace-files/application/read-workspace-file-metadata'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import type { SandboxTaskId } from '@/sandboxes/registry'
 
@@ -341,27 +344,6 @@ async function stageReferencedImages(
 
 const DOC_COMPILE_TIMEOUT_MS = 120_000
 
-// Appended to xlsx compile scripts: LibreOffice recalculates formulas on
-// load/convert and writes cached values, then we move the result back over
-// output.xlsx so the binary read back has computed results (openpyxl alone omits
-// them). Indented at column 0 so it concatenates cleanly after the user's script.
-const XLSX_RECALC_SNIPPET = `
-import subprocess as __sim_sp, shutil as __sim_sh, os as __sim_os
-# Best-effort: bake cached formula values via LibreOffice. If recalc fails
-# (soffice crash/timeout/unsupported), keep the openpyxl workbook as-is — it's
-# still a valid file (formulas just lack cached values). Never fail the user's
-# compile over an infra recalc failure.
-try:
-    __sim_os.makedirs("/home/user/__recalc", exist_ok=True)
-    __sim_sp.run(
-        ["soffice", "--headless", "--convert-to", "xlsx", "--outdir", "/home/user/__recalc", "/home/user/output.xlsx"],
-        check=True, timeout=120, capture_output=True,
-    )
-    __sim_sh.move("/home/user/__recalc/output.xlsx", "/home/user/output.xlsx")
-except Exception as __sim_recalc_err:
-    print("xlsx recalc skipped:", __sim_recalc_err)
-`.trim()
-
 interface LegacyCompileArgs {
   source: string
   fileName: string
@@ -369,8 +351,8 @@ interface LegacyCompileArgs {
   workspaceId: string
   ownerKey?: string
   signal?: AbortSignal
-  /** Who the compile reads for; absent for a server render that serves no principal's view. */
-  filePrincipal?: Principal
+  /** Who the compile reads for; with `null`, a document that reads another file does not compile. */
+  filePrincipal: Principal | null
 }
 
 interface CompileArgs extends LegacyCompileArgs {
@@ -395,7 +377,7 @@ async function compileDocViaE2BPython(
   // evaluates formulas on load and writes cached values on convert) so the stored
   // artifact — and everything that serves it — shows computed results. pdf is
   // unaffected. Runs only after the user's script succeeds.
-  const code = fmt.ext === 'xlsx' ? `${source}\n${XLSX_RECALC_SNIPPET}` : source
+  const code = fmt.ext === 'xlsx' ? `${source}\n${xlsxRecalcScript(outputSandboxPath)}` : source
 
   const result = await executeInSandbox({
     code,
@@ -847,8 +829,9 @@ async function compileDocInLegacySandbox(
   const cached = compiledDocCache.get(cacheKey)
   if (
     cached &&
-    (!args.filePrincipal ||
-      (await cachedBuildIsCurrent(cached, args.workspaceId, args.filePrincipal)))
+    (!cached.contributingFiles?.length ||
+      (args.filePrincipal &&
+        (await cachedBuildIsCurrent(cached, args.workspaceId, args.filePrincipal))))
   ) {
     return {
       buffer: cached.buffer,
@@ -871,7 +854,7 @@ async function compileDocInLegacySandbox(
     {
       ownerKey: args.ownerKey,
       signal: args.signal,
-      filePrincipal: args.filePrincipal,
+      filePrincipal: args.filePrincipal ?? undefined,
       onWorkspaceFileAccess: (identity) => {
         contributingFiles.set(`${identity.context}:${identity.fileId}:${identity.key}`, identity)
       },
@@ -947,20 +930,15 @@ export async function compileDoc(args: CompileArgs): Promise<CompiledDocResult> 
 }
 
 /**
- * Loads a dependency-bound compiled artifact. Public shares may also read a pre-cutover
- * source-keyed artifact. That fallback preserves already-public documents even when their
- * original inputs no longer resolve; it only reads an existing binary and never executes source.
+ * Loads a compiled artifact without compiling. A document that references other files, which only
+ * public shares load here, resolves to its published build or a pre-cutover source-keyed one. That
+ * fallback preserves already-public documents even when their original inputs no longer resolve.
  */
 async function loadCompiledDocByExt(
   workspaceId: string,
   source: string,
   ext: string,
-  options: CompiledDocReadOptions & {
-    allowLegacyReferencedArtifact?: boolean
-    allowPublishedReferencedArtifact?: boolean
-    filePrincipal?: Principal
-    sourceMime?: string
-  } = {}
+  options: CompiledDocReadOptions & { sourceMime?: string } = {}
 ): Promise<{
   buffer: Buffer
   contentType: string
@@ -974,59 +952,20 @@ async function loadCompiledDocByExt(
     source,
     getDocumentSourceLanguage(source, fmt, options.sourceMime)
   )
-  if (!options.filePrincipal) {
-    if (referencedFileIds.size === 0) {
-      const buffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
-      return buffer
-        ? {
-            buffer,
-            contentType: fmt.contentType,
-            artifactKey: compiledArtifactKey(workspaceId, source, fmt.ext),
-          }
-        : null
-    }
-    if (options.allowPublishedReferencedArtifact) {
-      const publishedBuffer = await loadPublishedCompiledDoc(
-        workspaceId,
-        source,
-        fmt.ext,
-        readOptions
-      )
-      if (publishedBuffer) return { buffer: publishedBuffer, contentType: fmt.contentType }
-    }
-    if (!options.allowLegacyReferencedArtifact) return null
-    const legacyBuffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
-    return legacyBuffer ? { buffer: legacyBuffer, contentType: fmt.contentType } : null
+  if (referencedFileIds.size === 0) {
+    const buffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
+    return buffer
+      ? {
+          buffer,
+          contentType: fmt.contentType,
+          artifactKey: compiledArtifactKey(workspaceId, source, fmt.ext),
+        }
+      : null
   }
-  const referencedImages = await resolveReferencedImages(
-    workspaceId,
-    options.filePrincipal,
-    referencedFileIds
-  )
-  const buffer = await loadCompiledDoc(
-    workspaceId,
-    source,
-    fmt.ext,
-    referencedImages.artifactIdentity,
-    readOptions
-  )
-  if (buffer)
-    return {
-      buffer,
-      contentType: fmt.contentType,
-      artifactKey: compiledArtifactKey(
-        workspaceId,
-        source,
-        fmt.ext,
-        referencedImages.artifactIdentity
-      ),
-      contributingFiles: referencedImageIdentities(referencedImages),
-    }
-  if (referencedImages.artifactIdentity && options.allowLegacyReferencedArtifact) {
-    const legacyBuffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
-    if (legacyBuffer) return { buffer: legacyBuffer, contentType: fmt.contentType }
-  }
-  return null
+  const publishedBuffer = await loadPublishedCompiledDoc(workspaceId, source, fmt.ext, readOptions)
+  if (publishedBuffer) return { buffer: publishedBuffer, contentType: fmt.contentType }
+  const legacyBuffer = await loadCompiledDoc(workspaceId, source, fmt.ext, undefined, readOptions)
+  return legacyBuffer ? { buffer: legacyBuffer, contentType: fmt.contentType } : null
 }
 
 function bufferStartsWith(buffer: Buffer, magic: Buffer): boolean {
@@ -1069,7 +1008,7 @@ export async function resolveServableDoc(
       workspaceId,
       storedBytes.toString('utf-8'),
       fmt.ext,
-      { ...options, allowLegacyReferencedArtifact: true, allowPublishedReferencedArtifact: true }
+      options
     )
     return artifact ? { kind: 'artifact', ...artifact } : { kind: 'unavailable' }
   } catch (error) {
@@ -1125,11 +1064,12 @@ export async function resolveServableDocBytes(args: {
   fileName: string
   sourceMime?: string
   workspaceId: string | undefined
-  filePrincipal?: Principal
+  /** Asked only for a document that may read other files. */
+  reader: FileReader
   ownerKey?: string
   signal?: AbortSignal
 }): Promise<CompiledDocResult> {
-  const { rawBuffer, fileName, sourceMime, workspaceId, filePrincipal, ownerKey, signal } = args
+  const { rawBuffer, fileName, sourceMime, workspaceId, reader, ownerKey, signal } = args
   const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase()
   const extNoDot = ext.replace(/^\./, '')
   const format = COMPILABLE_FORMATS[ext]
@@ -1164,6 +1104,7 @@ export async function resolveServableDocBytes(args: {
 
   if (workspaceId) {
     if (!isDocSandboxEnabled) {
+      const filePrincipal = mayReferenceFiles(source) ? await reader() : null
       return compileDocInLegacySandbox(
         { source, fileName, workspaceId, ownerKey, signal, filePrincipal },
         fmt
@@ -1174,12 +1115,8 @@ export async function resolveServableDocBytes(args: {
       getDocumentSourceLanguage(source, fmt, sourceMime)
     )
     if (referencedFileIds.size > 0) {
+      const filePrincipal = await reader()
       if (!filePrincipal) {
-        const published = await loadCompiledDocByExt(workspaceId, source, extNoDot, {
-          allowPublishedReferencedArtifact: true,
-          sourceMime,
-        })
-        if (published) return { ...published, dependsOnReferencedFiles: true }
         throw new Error(
           'Referenced document resolution requires an authorized workspace file principal'
         )
@@ -1194,11 +1131,7 @@ export async function resolveServableDocBytes(args: {
         signal,
       })
     }
-    const stored = await loadCompiledDocByExt(workspaceId, source, extNoDot, {
-      allowLegacyReferencedArtifact: true,
-      filePrincipal,
-      sourceMime,
-    })
+    const stored = await loadCompiledDocByExt(workspaceId, source, extNoDot, { sourceMime })
     // Reached only where the source references nothing, so the artifact is keyed by the source
     // alone and cannot change while that source does not.
     if (stored) return { ...stored, dependsOnReferencedFiles: false }
@@ -1210,22 +1143,11 @@ export async function resolveServableDocBytes(args: {
   if (!format) throw new DocCompileUserError('Document is still being generated', { pending: true })
 
   const cacheKey = sha256Hex(`${ext}${source}${workspaceId ?? ''}`)
+  const dependsOnReferencedFiles = collectReferencedFileIds(source, 'javascript').size > 0
   const cached = compiledDocCache.get(cacheKey)
-  if (cached) {
-    return {
-      buffer: cached.buffer,
-      contentType: format.contentType,
-      // The process-local cache is shared with compiles that DID carry a workspace, so a cached
-      // entry can hold contributor identities even though this call passed none.
-      dependsOnReferencedFiles: touchesReferencedFiles(
-        source,
-        cached.contributingFiles?.length ?? 0,
-        'javascript'
-      ),
-      ...(cached.contributingFiles && cached.contributingFiles.length > 0
-        ? { contributingFiles: cached.contributingFiles }
-        : {}),
-    }
+  // An entry built from other files is reused only where its reader can be checked.
+  if (cached && !cached.contributingFiles?.length) {
+    return { buffer: cached.buffer, contentType: format.contentType, dependsOnReferencedFiles }
   }
 
   const compiled = await runSandboxTask(
@@ -1234,9 +1156,5 @@ export async function resolveServableDocBytes(args: {
     { ownerKey, signal }
   )
   compiledCacheSet(cacheKey, compiled)
-  return {
-    buffer: compiled,
-    contentType: format.contentType,
-    dependsOnReferencedFiles: touchesReferencedFiles(source, 0, 'javascript'),
-  }
+  return { buffer: compiled, contentType: format.contentType, dependsOnReferencedFiles }
 }

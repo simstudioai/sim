@@ -322,7 +322,10 @@ export function createHandoffManager(
       return beginFlow(
         'login',
         '/desktop/auth',
-        intent.provider ? { provider: intent.provider } : {},
+        {
+          ...(intent.provider ? { provider: intent.provider } : {}),
+          ...(intent.email ? { email: intent.email } : {}),
+        },
         intent.returnPath ? { returnPath: intent.returnPath } : {}
       )
     },

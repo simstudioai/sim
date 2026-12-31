@@ -44,17 +44,17 @@ import {
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { updateKnowledgeConnectorAccess } from '@/lib/knowledge/application/connector-access'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
-import { updateManagedSearchSource } from '@/lib/knowledge/application/manage-search-sources'
-import {
-  readSearchSourcePermissions,
-  replaceSearchSourcePermissions,
-} from '@/lib/knowledge/application/source-permissions'
 import {
   loadConnectorPermissionSnapshot,
   readConnectorPermissionGrants,
 } from '@/lib/knowledge/connectors/permission-store'
-import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
-import { decodeLiveReference } from '@/lib/sim-search/live/reference'
+import { searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { decodeLiveReference } from '@/lib/knowledge/search/live-reference'
+import { updateManagedSearchSource } from '@/ee/sim-search/application/manage-search-sources'
+import {
+  readSearchSourcePermissions,
+  replaceSearchSourcePermissions,
+} from '@/ee/sim-search/application/source-permissions'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 describe('GitLab group Search permission boundary', () => {
@@ -632,7 +632,8 @@ describe('GitLab group Search permission boundary', () => {
     expect(refused.results.map((row) => decodeLiveReference(row.documentId).kind)).toContain(
       'issues'
     )
-    for (const backend of ['advanced', 'exact'] as const) {
+    // A refused fork option is left out for an hour, so the backend that accepts it goes first.
+    for (const backend of ['exact', 'advanced'] as const) {
       groupCode = backend
       try {
         const code = await search(ids.aliceId, undefined, undefined, 20, connector.id, 'all')

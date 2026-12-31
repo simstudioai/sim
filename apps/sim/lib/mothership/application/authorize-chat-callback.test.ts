@@ -48,6 +48,7 @@ const context = {
   chatId: 'chat',
   delegationId: 'request',
   purpose: 'continuation' as const,
+  userIsActing: true,
 }
 const account: AccountBillingDecision = {
   userId: 'actor',
@@ -93,7 +94,7 @@ describe('fresh chat callback authorization', () => {
       'actor',
       'workspace',
       'copilot.use',
-      'current-organization',
+      { grants: true, organizationId: 'current-organization' },
       undefined
     )
     expect(mocks.permission.mock.invocationCallOrder[0]).toBeLessThan(

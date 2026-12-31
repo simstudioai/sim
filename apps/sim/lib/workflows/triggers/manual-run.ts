@@ -23,8 +23,7 @@ type ManualRunBlock = {
 }
 
 type ManualRunEntry<T extends ManualRunBlock> =
-  | { ok: true; candidate: StartBlockCandidate<T> }
-  | { ok: false; issue: ManualRunEntryIssue }
+  { ok: true; candidate: StartBlockCandidate<T> } | { ok: false; issue: ManualRunEntryIssue }
 
 /**
  * Picks the block a manual (editor Run button) execution starts from, or the

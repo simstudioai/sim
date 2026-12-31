@@ -1,12 +1,10 @@
 export { mcpAuthGuarded } from './auth'
-export type {
-  McpOauthCallbackMessage,
-  McpOauthCallbackReason,
-} from './callback-reasons'
+export type { McpOauthCallbackMessage, McpOauthCallbackReason } from './callback-reasons'
 export { oauthCredsChanged } from './creds-diff'
 export { detectMcpAuthType } from './probe'
 export { loadPreregisteredClient, McpOauthRedirectRequired, SimMcpOauthProvider } from './provider'
 export { revokeMcpOauthTokens } from './revoke'
+export { type McpAuthorizationResponse, McpOauthSignInRefusedError } from './sign-in-binding'
 export {
   clearState,
   clearVerifier,

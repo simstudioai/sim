@@ -8,12 +8,12 @@ import {
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
-  type CreateManagedMcpConnectorInput,
   createManagedMcpConnector,
+  type CreateManagedMcpConnectorInput,
   deleteManagedMcpConnector,
   ManagedMcpConnectorError,
-  type UpdateManagedMcpConnectorInput,
   updateManagedMcpConnector,
+  type UpdateManagedMcpConnectorInput,
 } from '@/lib/credential-groups/managed-mcp-service'
 import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
@@ -43,7 +43,9 @@ async function applyManagedMcpConnectorEffects(params: {
   await mcpService.clearCache(params.workspaceId)
   await clearCredentialGroupMcpOAuthAttempts(params.serverIds)
   await Promise.all([
-    ...params.serverIds.map((serverId) => evictMcpServerConnections(serverId, params.reason)),
+    ...params.serverIds.map((serverId) =>
+      mcpService.closeServerConnections(serverId, params.workspaceId)
+    ),
     ...params.connectionIds.map((connectionId) =>
       evictMcpServerConnections(connectionId, params.reason)
     ),

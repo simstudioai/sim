@@ -20,8 +20,7 @@ interface ResourcePolicyConditionOption {
 }
 
 type ResourcePolicyConditionSelector =
-  | { type: 'static'; options: readonly ResourcePolicyConditionOption[] }
-  | { type: 'internal' }
+  { type: 'static'; options: readonly ResourcePolicyConditionOption[] } | { type: 'internal' }
 
 type ResourcePolicyConditionValueType = 'boolean' | 'string'
 

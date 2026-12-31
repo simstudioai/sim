@@ -149,14 +149,7 @@ export interface ClerkSession {
   client_id: string
   actor: Record<string, unknown> | null
   status:
-    | 'abandoned'
-    | 'active'
-    | 'ended'
-    | 'expired'
-    | 'pending'
-    | 'removed'
-    | 'replaced'
-    | 'revoked'
+    'abandoned' | 'active' | 'ended' | 'expired' | 'pending' | 'removed' | 'replaced' | 'revoked'
   last_active_organization_id: string | null
   last_active_at: number
   expire_at: number
@@ -464,14 +457,7 @@ export interface ClerkListSessionsParams {
   userId?: string
   clientId?: string
   status?:
-    | 'abandoned'
-    | 'active'
-    | 'ended'
-    | 'expired'
-    | 'pending'
-    | 'removed'
-    | 'replaced'
-    | 'revoked'
+    'abandoned' | 'active' | 'ended' | 'expired' | 'pending' | 'removed' | 'replaced' | 'revoked'
   limit?: number
   offset?: number
 }

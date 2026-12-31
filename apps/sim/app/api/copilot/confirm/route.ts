@@ -6,6 +6,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { copilotConfirmContract } from '@/lib/api/contracts/copilot'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { recordChatViewDesktopResult } from '@/lib/desktop/application/call-audit'
 import {
   ASYNC_TOOL_CONFIRMATION_STATUS,
   ASYNC_TOOL_STATUS,
@@ -36,14 +37,16 @@ import {
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 import { sealClientToolSettlement } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import {
-  type ClientToolSettlementGuard,
   clientToolCompletionMessage,
+  type ClientToolSettlementGuard,
+  durableClientToolStatus,
   settleClientToolCall,
 } from '@/lib/mothership/request/tools/client-settlement.server'
 import { isWorkflowToolName } from '@/lib/mothership/tools/client-executed-tools'
 import {
   getDesktopToolClaimOwner,
   isBackgroundDesktopToolCall,
+  isDesktopToolCall,
   isNativeDesktopTool,
 } from '@/lib/mothership/tools/desktop-tools'
 import {
@@ -66,9 +69,16 @@ type ToolCallStatusUpdateOutcome = 'updated' | 'conflict' | 'failed'
 function createConfirmationResponse(
   toolCallId: string,
   status: AsyncConfirmationStatus,
-  message: string
+  message: string,
+  { alreadySettled = false }: { alreadySettled?: boolean } = {}
 ): NextResponse {
-  return NextResponse.json({ success: true, message, toolCallId, status })
+  return NextResponse.json({
+    success: true,
+    message,
+    toolCallId,
+    status,
+    ...(alreadySettled ? { alreadySettled: true } : {}),
+  })
 }
 
 /**
@@ -86,7 +96,9 @@ function acknowledgeSettledToolCall(
     [TraceAttr.ToolConfirmationStatus]: settledStatus,
     [TraceAttr.CopilotConfirmOutcome]: CopilotConfirmOutcome.Delivered,
   })
-  return createConfirmationResponse(toolCallId, settledStatus, 'Tool call was already settled')
+  return createConfirmationResponse(toolCallId, settledStatus, 'Tool call was already settled', {
+    alreadySettled: true,
+  })
 }
 
 /**
@@ -513,6 +525,20 @@ export const POST = withRouteHandler((req: NextRequest) => {
           span.setAttribute(TraceAttr.CopilotConfirmOutcome, CopilotConfirmOutcome.UpdateFailed)
           // DB write failed — 500, not 400. 400 is a client-shape error.
           return createInternalServerErrorResponse('Failed to update tool call status')
+        }
+
+        /** A pending call that settled was never started, so the desktop did nothing to record. */
+        const neverStarted =
+          existing.status === ASYNC_TOOL_STATUS.pending && updateOutcome === 'updated'
+        if (
+          effectiveStatus !== ASYNC_TOOL_CONFIRMATION_STATUS.background &&
+          !neverStarted &&
+          isDesktopToolCall(existing.toolName, toRecord(existing.args))
+        ) {
+          recordChatViewDesktopResult(
+            { toolCallId, toolName: existing.toolName, run },
+            durableClientToolStatus(effectiveStatus)
+          )
         }
 
         span.setAttribute(TraceAttr.CopilotConfirmOutcome, CopilotConfirmOutcome.Delivered)

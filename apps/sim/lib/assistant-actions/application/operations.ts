@@ -10,6 +10,7 @@ export const assistantActionOperations = {
   }),
   list: defineOrganizationOperation({
     id: 'assistant_actions.list',
+    pageRead: true,
     minimumRole: 'member',
     capability: 'integrations.manage',
     principalKinds: ['session'],
@@ -49,6 +50,7 @@ export const assistantActionOperations = {
   }),
   readPermissions: defineOrganizationOperation({
     id: 'assistant_actions.permissions.read',
+    pageRead: true,
     minimumRole: 'member',
     capability: 'integrations.manage',
     principalKinds: ['session'],

@@ -7,6 +7,7 @@ import {
   mothershipWorkspaceTargetMockFns,
 } from '@sim/testing/mocks/mothership-workspace-target.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 vi.mock('@/lib/mothership/application/workspace-target', () => mothershipWorkspaceTargetMock)
@@ -107,7 +108,9 @@ describe('organization executor to settings entry', () => {
     expect(boundary.environment).not.toHaveBeenCalled()
   })
   it('refuses a revoked target before preparing the workspace environment', async () => {
-    boundary.target.mockRejectedValue(new Error('Workspace access revoked'))
+    boundary.target.mockRejectedValue(
+      new OrchestrationError('forbidden', 'Workspace access revoked')
+    )
     const result = await executeTool(
       'settings',
       { scope: 'workspace', action: 'list', workspaceId },

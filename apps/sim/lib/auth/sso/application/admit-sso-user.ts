@@ -5,6 +5,7 @@ import {
   foldedEmail,
   invitation,
   member,
+  type MemberSeatClass,
   permissions,
   scimConnection,
   ssoProvider,
@@ -15,7 +16,9 @@ import { createLogger } from '@sim/logger'
 import { isEmailInSSODomain } from '@sim/utils/sso-domain'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, gt, isNull, sql } from 'drizzle-orm'
+import { revokeAccessBeforeFirstVerification } from '@/lib/auth/first-verification'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
+import { type SsoAccountRefusal, ssoAccountRefusal } from '@/lib/auth/sso/account-access'
 import { ssoJitAdmissionOperation } from '@/lib/auth/sso/application/operations'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
@@ -26,12 +29,14 @@ import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/sea
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { assertOperationPrincipal, type OperationUseCase } from '@/lib/core/application/operation'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 
 const logger = createLogger('SsoJitAdmission')
 
 export interface SsoJitAdmissionInput {
   providerId: string
+  /** The owner approval the callback started under; without it the owner is refused. */
+  startingApproval?: Date | null
 }
 
 export type SsoJitAdmissionResult =
@@ -54,7 +59,7 @@ export type SsoJitAdmissionResult =
         | 'account-not-linked'
         | 'admission-failed'
         | 'domain-mismatch'
-        | 'organization-conflict'
+        | SsoAccountRefusal
         | 'provider-not-trusted'
         | 'provider-not-found'
         | 'seats-unavailable'
@@ -66,12 +71,16 @@ interface SuccessfulAdmission {
   providerId: string
   userName?: string
   userEmail?: string
+  /** The class a provisioned member joined with. */
+  seatClass?: MemberSeatClass
   organizationSubscriptionId?: string
 }
 
 async function runAdmissionTransaction(
   userId: string,
-  providerId: string
+  sessionId: string,
+  providerId: string,
+  startingApproval?: Date | null
 ): Promise<SuccessfulAdmission> {
   return db.transaction(async (tx) => {
     const [scope] = await tx
@@ -82,10 +91,16 @@ async function runAdmissionTransaction(
     if (!scope) {
       return { providerId, result: { kind: 'denied', reason: 'provider-not-found' } }
     }
+    /**
+     * Shared: a sign-in decides only this person's standing, and everything organization-wide it
+     * reads is written under the exclusive lock. A rollout signs a whole organization in at
+     * once, and one person's sign-in must not wait on everyone else's.
+     */
     if (scope.organizationId) {
       await acquireOrganizationUserMutationLocks(tx, {
         userId,
         organizationIds: [scope.organizationId],
+        organizationLock: 'shared',
       })
     }
     const [provider] = await tx
@@ -94,7 +109,9 @@ async function runAdmissionTransaction(
         domain: ssoProvider.domain,
         domainVerified: ssoProvider.domainVerified,
         jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+        jitSeatClass: ssoProvider.jitSeatClass,
         organizationId: ssoProvider.organizationId,
+        ownerApprovedAt: ssoProvider.ownerApprovedAt,
       })
       .from(ssoProvider)
       .where(and(eq(ssoProvider.id, scope.id), eq(ssoProvider.providerId, providerId)))
@@ -108,7 +125,7 @@ async function runAdmissionTransaction(
       return { providerId, result: { kind: 'denied', reason: 'provider-not-trusted' } }
     }
 
-    const [[userRow], [linkedAccount]] = await Promise.all([
+    const [[userRow], [linkedAccount], memberships] = await Promise.all([
       tx
         .select({
           id: user.id,
@@ -118,12 +135,17 @@ async function runAdmissionTransaction(
         })
         .from(user)
         .where(eq(user.id, userId))
-        .limit(1),
+        .limit(1)
+        .for('update'),
       tx
         .select({ id: account.id })
         .from(account)
         .where(and(eq(account.userId, userId), eq(account.providerId, providerId)))
         .limit(1),
+      tx
+        .select({ id: member.id, organizationId: member.organizationId, role: member.role })
+        .from(member)
+        .where(eq(member.userId, userId)),
     ])
 
     if (!userRow) {
@@ -135,6 +157,11 @@ async function runAdmissionTransaction(
     if (!isEmailInSSODomain(userRow.email, provider.domain)) {
       return { providerId, result: { kind: 'denied', reason: 'domain-mismatch' } }
     }
+    /** Before anything is written: a refused sign-in must not touch the account it reached. */
+    const refusal = ssoAccountRefusal(provider, memberships, startingApproval)
+    if (refusal) {
+      return { providerId, result: { kind: 'denied', reason: refusal } }
+    }
 
     /**
      * `trustEmailVerified` stays off, so Better Auth always stores an SSO user as
@@ -143,6 +170,11 @@ async function runAdmissionTransaction(
      * SCIM-created users can never connect accounts.
      */
     if (!userRow.emailVerified) {
+      await revokeAccessBeforeFirstVerification(tx, userId, {
+        kind: 'sign-in',
+        providerId,
+        keepSessionId: sessionId,
+      })
       await tx
         .update(user)
         .set({ emailVerified: true, updatedAt: new Date() })
@@ -154,6 +186,19 @@ async function runAdmissionTransaction(
       return {
         ...attribution,
         result: { kind: 'organization-not-bound', organizationId: null },
+      }
+    }
+
+    /** Any membership left is in this organization; one in another was refused above. */
+    const [existingMembership] = memberships
+    if (existingMembership) {
+      return {
+        ...attribution,
+        result: {
+          kind: 'already-member',
+          organizationId: provider.organizationId,
+          memberId: existingMembership.id,
+        },
       }
     }
 
@@ -179,45 +224,11 @@ async function runAdmissionTransaction(
       Boolean(directoryOnly) && (await isScimEntitledForOrganization(provider.organizationId, tx))
 
     if (!provider.jitProvisioningEnabled || directoryOwnsAdmission) {
-      const [sameOrganization] = await tx
-        .select({ id: member.id })
-        .from(member)
-        .where(and(eq(member.userId, userId), eq(member.organizationId, provider.organizationId)))
-        .limit(1)
-      if (sameOrganization) {
-        return {
-          ...attribution,
-          result: {
-            kind: 'already-member',
-            organizationId: provider.organizationId,
-            memberId: sameOrganization.id,
-          },
-        }
-      }
       return {
         ...attribution,
         result: {
           kind: 'provisioning-disabled',
           organizationId: provider.organizationId,
-        },
-      }
-    }
-
-    const memberships = await tx
-      .select({ id: member.id, organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-
-    const sameOrganization = memberships.find(
-      (membership) => membership.organizationId === provider.organizationId
-    )
-    if (sameOrganization) {
-      return {
-        ...attribution,
-        result: {
-          kind: 'already-member',
-          organizationId: provider.organizationId,
-          memberId: sameOrganization.id,
         },
       }
     }
@@ -271,18 +282,14 @@ async function runAdmissionTransaction(
         },
       }
     }
-    if (memberships.length > 0) {
-      return {
-        ...attribution,
-        result: { kind: 'denied', reason: 'organization-conflict' },
-      }
-    }
 
-    const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId)
+    const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId, 'shared')
     const membershipResult = await ensureUserInOrganizationTx(tx, {
       userId,
       organizationId: provider.organizationId,
       role: 'member',
+      seatClass: provider.jitSeatClass,
+      organizationLock: 'shared',
       ...seatPolicy,
     })
 
@@ -300,6 +307,7 @@ async function runAdmissionTransaction(
 
     return {
       ...attribution,
+      seatClass: provider.jitSeatClass,
       ...(seatPolicy.organizationSubscriptionId
         ? { organizationSubscriptionId: seatPolicy.organizationSubscriptionId }
         : {}),
@@ -334,6 +342,7 @@ async function runProvisioningPostCommitEffects(
       metadata: {
         memberId: admission.result.memberId,
         memberRole: 'member',
+        seatClass: admission.seatClass,
         operation: ssoJitAdmissionOperation.id,
         source: 'sso_jit',
         providerId: admission.providerId,
@@ -360,7 +369,7 @@ async function runProvisioningPostCommitEffects(
     await reconcileOrganizationSeats({
       organizationId,
       reason: 'sso-jit-member-added',
-      actorId: userId,
+      actor: { userId, audit: { actorId: userId } },
       ...(admission.organizationSubscriptionId
         ? { subscriptionId: admission.organizationSubscriptionId }
         : {}),
@@ -392,7 +401,12 @@ export const admitSsoUser: OperationUseCase<
   operation: ssoJitAdmissionOperation,
   async execute({ principal, input }) {
     assertOperationPrincipal(principal, ssoJitAdmissionOperation)
-    const admission = await runAdmissionTransaction(principal.userId, input.providerId)
+    const admission = await runAdmissionTransaction(
+      principal.userId,
+      principal.sessionId,
+      input.providerId,
+      input.startingApproval
+    )
     await runProvisioningPostCommitEffects(principal.userId, admission)
     return admission.result
   },

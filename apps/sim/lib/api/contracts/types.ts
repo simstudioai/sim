@@ -136,87 +136,95 @@ export function defineRouteContract<
   return contract
 }
 
-export type ContractParams<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  infer TParams,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaOutput<TParams>
-  : undefined
-export type ContractQuery<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  ApiSchema | undefined,
-  infer TQuery,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaOutput<TQuery>
-  : undefined
-export type ContractBody<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  infer TBody,
-  ApiSchema | undefined,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaOutput<TBody>
-  : undefined
-export type ContractHeaders<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  infer THeaders,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaOutput<THeaders>
-  : undefined
+export type ContractParams<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    infer TParams,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaOutput<TParams>
+    : undefined
+export type ContractQuery<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    ApiSchema | undefined,
+    infer TQuery,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaOutput<TQuery>
+    : undefined
+export type ContractBody<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    infer TBody,
+    ApiSchema | undefined,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaOutput<TBody>
+    : undefined
+export type ContractHeaders<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    infer THeaders,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaOutput<THeaders>
+    : undefined
 
-export type ContractParamsInput<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  infer TParams,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaInput<TParams>
-  : undefined
-export type ContractQueryInput<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  ApiSchema | undefined,
-  infer TQuery,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaInput<TQuery>
-  : undefined
-export type ContractBodyInput<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  infer TBody,
-  ApiSchema | undefined,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaInput<TBody>
-  : undefined
-export type ContractHeadersInput<C extends AnyApiRouteContract> = C extends ApiRouteContract<
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  ApiSchema | undefined,
-  infer THeaders,
-  ResponseMode,
-  ApiSchema | undefined
->
-  ? EmptySchemaInput<THeaders>
-  : undefined
+export type ContractParamsInput<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    infer TParams,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaInput<TParams>
+    : undefined
+export type ContractQueryInput<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    ApiSchema | undefined,
+    infer TQuery,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaInput<TQuery>
+    : undefined
+export type ContractBodyInput<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    infer TBody,
+    ApiSchema | undefined,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaInput<TBody>
+    : undefined
+export type ContractHeadersInput<C extends AnyApiRouteContract> =
+  C extends ApiRouteContract<
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    ApiSchema | undefined,
+    infer THeaders,
+    ResponseMode,
+    ApiSchema | undefined
+  >
+    ? EmptySchemaInput<THeaders>
+    : undefined
 
 export type ContractJsonResponse<C extends AnyApiRouteContract> =
   C['response'] extends JsonResponseMode<infer S> ? z.output<S> : never

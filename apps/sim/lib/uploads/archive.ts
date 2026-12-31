@@ -64,11 +64,7 @@ export const MAX_ARCHIVE_CENTRAL_DIR_EXTRA_BYTES = 4 * 1024 * 1024
 
 /** Reason a {@link ArchiveError} was raised, for mapping to a caller response/status. */
 export type ArchiveErrorReason =
-  | 'invalid'
-  | 'too_many_entries'
-  | 'central_dir_too_large'
-  | 'entry_too_large'
-  | 'total_too_large'
+  'invalid' | 'too_many_entries' | 'central_dir_too_large' | 'entry_too_large' | 'total_too_large'
 
 /**
  * Raised for malformed archives and cap violations. `message` is the single
@@ -140,8 +136,7 @@ const readEntryUncompressedSize = (entry: JSZip.JSZipObject): number | undefined
 }
 
 type InflateResult =
-  | { ok: true; size: number; buffer: Buffer | null }
-  | { ok: false; reason: 'entry' | 'total' }
+  { ok: true; size: number; buffer: Buffer | null } | { ok: false; reason: 'entry' | 'total' }
 
 /**
  * Inflate a single zip entry through a streaming counting sink, tearing the
@@ -521,7 +516,7 @@ export async function decompressArchiveBufferToWorkspaceFiles(
   // Uploads themselves can still fail mid-loop (storage/DB errors, quota crossed
   // by another writer), so a failure rolls back every file written so far *and*
   // every folder this call materialized — callers and their retries must never
-  // observe a partial tree. Leftover folders are not cosmetic: `save_upload`
+  // observe a partial tree. Leftover folders are not cosmetic: extraction
   // refuses to re-extract into a root folder that still has any child, so a
   // half-extracted tree would make every retry fail until a human deletes it.
   const folderIdCache = new Map<string, string | null>()

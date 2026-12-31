@@ -21,7 +21,6 @@ const JOURNAL_ENTRY: QuickBooksCreateJournalEntryParams = {
   accessToken: 'token',
   realmId: '123',
   quickBooksEnvironment: 'sandbox',
-  confirmPosting: true,
   lines: [
     { postingType: 'debit', amount: 20, accountId: 'account-1' },
     { postingType: 'credit', amount: 20, accountId: 'account-2' },

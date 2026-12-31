@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
-import { buildThinkingConfig, executeAnthropicProviderRequest } from '@/providers/anthropic/core'
+import { executeAnthropicProviderRequest } from '@/providers/anthropic/core'
+import { buildThinkingConfig } from '@/providers/anthropic/thinking'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 import { describeModelLevel } from '@/providers/utils'
@@ -957,7 +958,7 @@ describe('executeAnthropicProviderRequest failure log severity', () => {
     expect(failureLevels()).toEqual(['warn'])
   })
 
-  it('logs a genuine provider failure on a live run at error', async () => {
+  it("logs the provider's own outage on a live run at warn, not as Sim failing", async () => {
     const failingFetch = async () =>
       new Response(
         JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'boom' } }),
@@ -968,6 +969,37 @@ describe('executeAnthropicProviderRequest failure log severity', () => {
       )
     const { settled, failureLevels } = runRequest(failingFetch, new AbortController().signal)
     await settled
-    expect(failureLevels()).toEqual(['error'])
+    expect(failureLevels()).toEqual(['warn'])
+  })
+})
+
+describe('executeAnthropicProviderRequest credentials', () => {
+  it('calls with the key the provider resolved when the request carries none', async () => {
+    const usedKeys: string[] = []
+
+    await executeAnthropicProviderRequest(
+      {
+        model: 'azure-anthropic/claude-sonnet-4-5',
+        apiKey: '',
+        maxTokens: 16,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
+      {
+        providerId: 'azure-anthropic',
+        providerLabel: 'Azure Anthropic',
+        apiKey: 'deployment-key',
+        createClient: (apiKey) => {
+          usedKeys.push(apiKey)
+          return new Anthropic({
+            apiKey,
+            maxRetries: 0,
+            fetch: async () => new Response('{}', { status: 500 }),
+          })
+        },
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
+      }
+    ).catch(() => undefined)
+
+    expect(usedKeys).toEqual(['deployment-key'])
   })
 })

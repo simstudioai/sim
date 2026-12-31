@@ -21,8 +21,8 @@ import {
 import { getCredentialGroupIndexingConnector } from '@/lib/credential-groups/indexing'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
-  type CreateManagedMcpConnectorInput,
   createManagedMcpConnector,
+  type CreateManagedMcpConnectorInput,
   deleteManagedMcpConnector,
 } from '@/lib/credential-groups/managed-mcp-service'
 import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'
@@ -35,6 +35,7 @@ import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 export const organizationAccountManagementOperations = {
   people: defineOrganizationOperation({
     id: 'organization_accounts.people.list',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'admin',
     principalKinds: ['session', 'organization_delegated'],

@@ -53,12 +53,12 @@ export function CollapsibleCard({
           {typeof title === 'string' || typeof title === 'number' ? (
             <OverflowText
               label={String(title)}
-              className='flex-1 text-[var(--text-tertiary)] text-sm'
+              className='flex-1 text-sm text-[var(--text-tertiary)]'
               focusTarget='nearest-interactive'
             />
           ) : (
             <span
-              className={cn(overflowTextClipClass, 'flex-1 text-[var(--text-tertiary)] text-sm')}
+              className={cn(overflowTextClipClass, 'flex-1 text-sm text-[var(--text-tertiary)]')}
             >
               {title}
             </span>
@@ -67,7 +67,7 @@ export function CollapsibleCard({
         </div>
       </div>
       {!collapsed && (
-        <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+        <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
           {children}
         </div>
       )}

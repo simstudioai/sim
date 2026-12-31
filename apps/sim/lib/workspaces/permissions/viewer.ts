@@ -1,12 +1,11 @@
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import {
+  findWorkspaceMembers,
   getEffectiveWorkspacePermission,
-  getUsersWithPermissions,
   getWorkspaceWithOwner,
   isOrganizationAdminOrOwner,
   type WorkspaceMemberWithRole,
-  type WorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 
 /**
@@ -23,7 +22,11 @@ export async function canViewInheritedAdmins(
 ): Promise<boolean> {
   if (!organizationId) return true
   if (viewerUserId && (await isOrganizationAdminOrOwner(viewerUserId, organizationId))) return true
-  return !(await isOrganizationCapabilityWithheld(organizationId, 'organization.member_directory'))
+  return !(await isOrganizationCapabilityWithheld(
+    organizationId,
+    viewerUserId ?? null,
+    'organization.member_directory'
+  ))
 }
 
 interface WorkspacePermissionsForViewer {
@@ -37,37 +40,8 @@ interface WorkspacePermissionsForViewer {
 }
 
 /**
- * Builds the workspace-permissions payload after the caller has already
- * authorized the viewer against the same workspace resource.
- *
- * This avoids repeating the effective-permission read in server-render prefetch
- * paths. Callers must pass the permission returned by `checkWorkspaceAccess`; API
- * boundaries should use {@link getWorkspacePermissionsForViewer} instead.
- */
-export async function getWorkspacePermissionsForAuthorizedViewer(
-  workspaceId: string,
-  userId: string,
-  permission: PermissionType,
-  resolvedWorkspace?: WorkspaceWithOwner
-): Promise<WorkspacePermissionsForViewer> {
-  const ws = resolvedWorkspace ?? (await getWorkspaceWithOwner(workspaceId))
-  const [members, includeInheritedAdmins] = await Promise.all([
-    ws ? getUsersWithPermissions(workspaceId, ws) : [],
-    canViewInheritedAdmins(ws?.organizationId ?? null, userId),
-  ])
-  const users = includeInheritedAdmins ? members : members.filter((row) => row.hasWorkspaceGrant)
-
-  return {
-    users,
-    total: users.length,
-    viewer: { userId, isAdmin: permission === 'admin', permissionType: permission },
-  }
-}
-
-/**
  * Builds the workspace permissions payload for a viewer: the members they may see plus
- * the viewer's own resolved permission. Shared by `GET /api/workspaces/[id]/permissions`
- * and the sidebar prefetch so the two never drift.
+ * the viewer's own resolved permission. Backs `GET /api/workspaces/[id]/permissions`.
  *
  * @param workspaceId - The workspace ID to build permissions for
  * @param userId - The viewer's user ID
@@ -83,5 +57,15 @@ export async function getWorkspacePermissionsForViewer(
   const permission = await getEffectiveWorkspacePermission(userId, ws)
   if (permission === null) return null
 
-  return getWorkspacePermissionsForAuthorizedViewer(workspaceId, userId, permission, ws)
+  const [members, includeInheritedAdmins] = await Promise.all([
+    findWorkspaceMembers(workspaceId, {}, ws),
+    canViewInheritedAdmins(ws.organizationId, userId),
+  ])
+  const users = includeInheritedAdmins ? members : members.filter((row) => row.hasWorkspaceGrant)
+
+  return {
+    users,
+    total: users.length,
+    viewer: { userId, isAdmin: permission === 'admin', permissionType: permission },
+  }
 }

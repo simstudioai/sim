@@ -45,7 +45,7 @@ export function StructuredValueDiff({ before, after, config, label }: Structured
   return (
     <div className='min-w-0'>
       {representationChanged && (
-        <span className='text-[var(--text-muted)] text-small'>
+        <span className='text-small text-[var(--text-muted)]'>
           {before.encoding === 'json-text' && after.encoding === 'json-text'
             ? 'Formatting changed'
             : 'Value type changed'}

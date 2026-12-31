@@ -71,12 +71,13 @@ export const DELETE = defineV2JsonRoute({
   }),
   useCase: deleteKnowledgeConnector,
   onSuccess: internalKnowledgeAnalytics.connectorRemoved,
-  present: ({ connectorId, documentsDeleted, documentsKept }) => ({
+  present: ({ connectorId, documentsDeleted, documentsKept, restorableUntil }) => ({
     data: {
       id: connectorId,
       deleted: true as const,
       documentsDeleted,
       documentsKept,
+      restorableUntil: restorableUntil?.toISOString() ?? null,
     },
   }),
 })

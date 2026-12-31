@@ -55,8 +55,7 @@ describe('attachContextMenu', () => {
     })
     onContextMenu(undefined, { ...baseParams, linkURL: 'http://intranet.example/page' })
     const template = vi.mocked(Menu.buildFromTemplate).mock.lastCall?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     const openLink = template?.find((item) => item.label === 'Open Link in Browser')
     ;(openLink?.click as (() => void) | undefined)?.()
     expect(shell.openExternal).toHaveBeenCalledWith('http://intranet.example/page')

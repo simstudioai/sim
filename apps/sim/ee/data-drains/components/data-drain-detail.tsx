@@ -62,8 +62,8 @@ interface DetailRowProps {
 function DetailRow({ label, children }: DetailRowProps) {
   return (
     <div className='flex items-center justify-between gap-3'>
-      <span className='shrink-0 text-[var(--text-muted)] text-small'>{label}</span>
-      <span className='min-w-0 break-words text-right text-[var(--text-body)] text-sm'>
+      <span className='shrink-0 text-small text-[var(--text-muted)]'>{label}</span>
+      <span className='min-w-0 text-right text-sm break-words text-[var(--text-body)]'>
         {children}
       </span>
     </div>
@@ -173,12 +173,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
 
           <SettingsSection label='Status'>
             <div className='flex items-center justify-between'>
-              <div className='flex flex-col gap-1'>
-                <Label htmlFor='data-drain-enabled'>Enabled</Label>
-                <p className='text-[var(--text-muted)] text-caption'>
-                  Disabled drains keep their cursor and resume where they left off.
-                </p>
-              </div>
+              <Label htmlFor='data-drain-enabled'>Enabled</Label>
               <Switch
                 id='data-drain-enabled'
                 checked={drain.enabled}
@@ -237,11 +232,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
         onOpenChange={setShowDeleteConfirm}
         srTitle='Delete drain'
         title='Delete drain'
-        text={[
-          'Are you sure you want to delete ',
-          { text: drain.name, bold: true },
-          '? This action cannot be undone.',
-        ]}
+        text={['Delete ', { text: drain.name, bold: true }, '? This cannot be undone.']}
         confirm={{ label: 'Delete', onClick: handleConfirmDelete }}
       />
     </>

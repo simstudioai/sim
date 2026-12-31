@@ -193,6 +193,8 @@ export interface ChatMessageContext {
   /** Selected column ids for a `table_selection` cell range. */
   columnIds?: string[]
   tabId?: string
+  /** The page address on a whole-page `browser_tab` context. */
+  url?: string
   terminalId?: string
   selection?: BrowserTextSelection | TerminalTextSelection
 }

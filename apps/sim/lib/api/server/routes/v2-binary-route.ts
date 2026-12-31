@@ -13,17 +13,17 @@ import type {
 import {
   admitV2Request,
   V2_PARSE_DEFAULTS,
+  type v2ApiKeyAuth,
   type V2ErrorPolicy,
+  v2HeadAuthorizationResponse,
   type V2RateLimitPolicy,
   V2RouteInfrastructureError,
-  type v2ApiKeyAuth,
-  v2HeadAuthorizationResponse,
 } from '@/lib/api/server/routes/v2-json-route'
 import type { ParseRequestOptions } from '@/lib/api/server/validation'
 import { parseRequest } from '@/lib/api/server/validation'
 import type { ApplicationOperation } from '@/lib/core/application'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { v2Error, v2HeadNoEffect, v2HttpError } from '@/app/api/v2/lib/response'
+import { v2Error, v2HttpError } from '@/app/api/v2/lib/response'
 
 interface V2BinaryRouteOptions<
   C extends BinaryApiRouteContract,
@@ -37,7 +37,7 @@ interface V2BinaryRouteOptions<
   parseOptions?: Pick<ParseRequestOptions, 'maxBodyBytes'>
   /**
    * As on {@link defineV2JsonRoute}, whose `headSafe` option carries the
-   * rationale; the bodiless answer is {@link v2HeadNoEffect}. A binary `GET` is
+   * rationale; the bodiless answer is `v2HeadNoEffect`. A binary `GET` is
    * a download — the archetypal read that records that it happened — so it is
    * the common case here rather than the exception.
    */

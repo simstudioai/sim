@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import { SERVICENOW_CREDENTIAL_PARAMS, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type { ServiceNowCreateParams, ServiceNowCreateResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
@@ -7,7 +7,6 @@ import {
   parseServiceNowResponse,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -19,7 +18,7 @@ export const createRecordTool: ToolConfig<ServiceNowCreateParams, ServiceNowCrea
   description: 'Create a new record in a ServiceNow table',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     instanceUrl: {

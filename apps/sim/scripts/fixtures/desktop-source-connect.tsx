@@ -9,11 +9,14 @@ import { CredentialGroupCompletionHandoff } from '@/app/credential-groups/comple
 import { SlackCompletion } from '@/app/credential-groups/slack-complete/slack-completion'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import {
+  useSlackSearchInstallations,
+  useStartSlackSearchOAuth,
+} from '@/ee/slack-search/hooks/slack-search'
+import {
   useConnectOrganizationAccount,
   useOrganizationAccounts,
   useReconnectPersonalOrganizationAccount,
 } from '@/hooks/queries/organization-accounts'
-import { useSlackSearchInstallations, useStartSlackSearchOAuth } from '@/hooks/queries/slack-search'
 import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'
 import { useSearchIntegrationConnection } from '@/hooks/use-search-integration-connection'
 

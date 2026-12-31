@@ -3,9 +3,9 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   type UnsubscribeActionResponse,
   type UnsubscribeData,
-  type UnsubscribeType,
   unsubscribeGetContract,
   unsubscribePostContract,
+  type UnsubscribeType,
 } from '@/lib/api/contracts/user'
 
 const UNSUBSCRIBE_DETAIL_STALE_TIME = 5 * 60 * 1000
@@ -62,9 +62,7 @@ export function useUnsubscribeMutation() {
           type === 'all'
             ? 'unsubscribeAll'
             : (`unsubscribe${type.charAt(0).toUpperCase()}${type.slice(1)}` as
-                | 'unsubscribeMarketing'
-                | 'unsubscribeUpdates'
-                | 'unsubscribeNotifications')
+                'unsubscribeMarketing' | 'unsubscribeUpdates' | 'unsubscribeNotifications')
         return {
           ...previous,
           currentPreferences: {

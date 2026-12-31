@@ -57,9 +57,7 @@ export interface WorkflowSidebarProps {
 }
 
 const loadWorkflowSidebarBody = () =>
-  import(
-    '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/workflow-sidebar-body'
-  )
+  import('@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/workflow-sidebar-body')
 
 const WorkflowSidebarBody = dynamic(
   () => loadWorkflowSidebarBody().then((m) => m.WorkflowSidebarBody),
@@ -100,7 +98,7 @@ export function WorkflowSidebar(props: WorkflowSidebarProps) {
       role='dialog'
       aria-label='Configure workflow'
       className={cn(
-        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-[var(--border)] border-l bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
+        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
         open ? 'translate-x-0 shadow-overlay' : 'translate-x-full'
       )}
     >

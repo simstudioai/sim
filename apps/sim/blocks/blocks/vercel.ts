@@ -4,6 +4,8 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   isToolCall,
   mapperOperation,
+  NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
   parseOptionalBooleanInput,
   withSavedCredential,
 } from '@/blocks/utils'
@@ -791,12 +793,16 @@ export const VercelBlock: BlockConfig = {
       id: 'envType',
       title: 'Variable Type',
       type: 'dropdown',
-      options: [
-        { label: 'Plain', id: 'plain' },
-        { label: 'Encrypted', id: 'encrypted' },
-        { label: 'Sensitive', id: 'sensitive' },
-        { label: 'System', id: 'system' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_env_var'],
+        [
+          { label: 'Plain', id: 'plain' },
+          { label: 'Encrypted', id: 'encrypted' },
+          { label: 'Sensitive', id: 'sensitive' },
+          { label: 'System', id: 'system' },
+        ]
+      ),
       condition: { field: 'operation', value: ['create_env_var', 'update_env_var'] },
       mode: 'advanced',
     },
@@ -1365,6 +1371,7 @@ export const VercelBlock: BlockConfig = {
       title: 'Status',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Running', id: 'running' },
         { label: 'Completed', id: 'completed' },
       ],
@@ -1375,6 +1382,7 @@ export const VercelBlock: BlockConfig = {
       title: 'Conclusion',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Succeeded', id: 'succeeded' },
         { label: 'Failed', id: 'failed' },
         { label: 'Canceled', id: 'canceled' },

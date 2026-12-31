@@ -14,27 +14,27 @@ Connect one QuickBooks Online company per credential.
 
 ## Connect the Intuit app
 
-Create an app in the Intuit Developer Portal, register `https://<your-sim-host>/api/auth/oauth2/callback/quickbooks` as its redirect URI, then enter that app's client ID, client secret, and webhook verifier token in Sim and select its Sandbox or Production environment. Sim encrypts this app configuration on the credential and uses it for authorization, refresh, revocation, and webhook signature verification.
+Create an app in the Intuit Developer Portal, register `https://<your-sim-host>/api/auth/oauth2/callback/quickbooks` as its redirect URI, then enter that app's client ID, client secret, and webhook verifier token in Sim and select its Sandbox or Production environment. Sim saves this app configuration encrypted on the credential.
 
-During OAuth, choose the company that the workflow should access. Intuit returns the realm ID in the callback, and Sim verifies that the issued token can read CompanyInfo through that company-scoped API path before binding it to the credential, so you do not enter a realm ID or API host. The `CompanyInfo.Id` field is a separate entity ID and is not used as the realm ID.
+During OAuth, choose the company that the workflow should access. Sim checks that it can read that company and saves it with the credential, so you do not enter a realm ID or API host.
 
 ## Read and update records
 
 Master Data, Sales, and Purchasing transaction reads support **List** and **By ID** modes. List actions return at most one page. Use `nextStartPosition` in another workflow step when `hasMore` is true. Sim does not paginate, retry, or fetch related records automatically.
 
-QuickBooks update actions require the record ID and its current `SyncToken`; provide only the fields you want to change. Sim uses Intuit's documented sparse-update mode where the entity supports it, and otherwise reads the current entity, merges the requested fields, and submits a full update. Use the latest `SyncToken` returned by a read or mutation. Voiding keeps the transaction in QuickBooks with a zeroed financial effect; it is not deletion and requires explicit confirmation. Create actions accept an optional `requestId` that QuickBooks uses for idempotency when the same request may be submitted again.
+QuickBooks update actions require the record ID and its current `SyncToken`; provide only the fields you want to change. Sim uses Intuit's documented sparse-update mode where the entity supports it, and otherwise reads the current entity, merges the requested fields, and submits a full update. Use the latest `SyncToken` returned by a read or mutation. Voiding keeps the transaction in QuickBooks with a zeroed financial effect; it is not deletion. Create actions accept an optional `requestId` that QuickBooks uses for idempotency when the same request may be submitted again.
 
 Sandbox credentials call only Intuit's sandbox API and are suitable for disposable test data. Production credentials call the production API and affect the selected live company.
 
 ## Configure webhook triggers
 
-QuickBooks triggers use Intuit's [app-level webhook model](https://static.developer.intuit.com/output_html/qbo/docs/develop/webhooks/configure-webhooks.html). After adding a trigger and deploying the workflow once, copy the generated Webhook URL from the block into the matching Development or Production Webhooks settings for the same Intuit app. Enable the CloudEvents payload format and select every entity and operation needed by your deployed workflows. One Intuit endpoint can serve multiple connected companies; Sim verifies the raw-body `intuit-signature` with that app's encrypted verifier token and routes each event by both Intuit app and OAuth-derived realm ID.
+QuickBooks triggers use Intuit's [app-level webhook model](https://static.developer.intuit.com/output_html/qbo/docs/develop/webhooks/configure-webhooks.html). After adding a trigger and deploying the workflow once, copy the generated Webhook URL from the block into the matching Development or Production Webhooks settings for the same Intuit app. Enable the CloudEvents payload format and select every entity and operation needed by your deployed workflows. One Intuit webhook URL can serve multiple connected companies; Sim verifies each event's signature with the app's verifier token and routes it to the matching company's workflows.
 
 ## Reports and documents
 
-Run Financial Report exposes verified financial statements, aging, balance, sales, and expense reports while preserving QuickBooks' native columns and nested rows. Advanced controls appear only where QuickBooks supports them. Use Read Master Data to discover customer, vendor, account, item, class, and department IDs for report filters. Intuit recommends report periods of six months or less for performance, though Sim does not forbid longer accounting periods.
+Run Financial Report exposes financial statements, aging, balance, sales, and expense reports while preserving QuickBooks' native columns and nested rows. Advanced controls appear only where QuickBooks supports them. Use Read Master Data to discover customer, vendor, account, item, class, and department IDs for report filters. Intuit recommends report periods of six months or less for performance, though Sim does not forbid longer accounting periods.
 
-Document actions can read attachment metadata, add one File or Note attachment, download an attachment file, and download supported transactions as PDFs. Downloaded files are stored as Sim files for downstream blocks. Attachment deletion, bulk upload/download, and bulk email remain outside this version of the block.
+Document actions can read attachment metadata, add one File or Note attachment, download an attachment file, and download supported transactions as PDFs. Downloaded files are stored as Sim files for downstream blocks. Attachment deletion, bulk upload/download, and bulk email are not supported.
 {/* MANUAL-CONTENT-END */}
 
 ## OAuth scopes [#oauth-scopes]
@@ -1030,7 +1030,7 @@ Sparse-update an invoice using its current sync token
 
 ### QuickBooks Void Invoice
 
-Void an invoice after explicit confirmation
+Void an invoice
 
 <ReferenceDetails>
 
@@ -1040,7 +1040,6 @@ Void an invoice after explicit confirmation
 | --------- | ---- | -------- | ----------- |
 | `transactionId` | string | Yes | Invoice ID to void |
 | `syncToken` | string | Yes | Current invoice sync token |
-| `confirmVoid` | boolean | Yes | Explicit confirmation that the invoice should be voided |
 
 #### Output
 
@@ -1217,7 +1216,7 @@ Sparse-update a sales receipt using its current sync token
 
 ### QuickBooks Void Sales Receipt
 
-Void a sales receipt after explicit confirmation
+Void a sales receipt
 
 <ReferenceDetails>
 
@@ -1227,7 +1226,6 @@ Void a sales receipt after explicit confirmation
 | --------- | ---- | -------- | ----------- |
 | `transactionId` | string | Yes | Sales receipt ID to void |
 | `syncToken` | string | Yes | Current sales receipt sync token |
-| `confirmVoid` | boolean | Yes | Explicit confirmation that the sales receipt should be voided |
 
 #### Output
 
@@ -1403,7 +1401,7 @@ Read, merge, and full-update a customer payment using its current sync token
 
 ### QuickBooks Void Customer Payment
 
-Void a customer payment after explicit confirmation
+Void a customer payment
 
 <ReferenceDetails>
 
@@ -1413,7 +1411,6 @@ Void a customer payment after explicit confirmation
 | --------- | ---- | -------- | ----------- |
 | `transactionId` | string | Yes | Payment ID to void |
 | `syncToken` | string | Yes | Current payment sync token |
-| `confirmVoid` | boolean | Yes | Explicit confirmation that the payment should be voided |
 
 #### Output
 
@@ -2340,7 +2337,7 @@ Read, merge, and full-update a BillPayment without changing allocations
 
 ### QuickBooks Void Bill Payment
 
-Void a bill payment after explicit confirmation
+Void a bill payment
 
 <ReferenceDetails>
 
@@ -2350,7 +2347,6 @@ Void a bill payment after explicit confirmation
 | --------- | ---- | -------- | ----------- |
 | `transactionId` | string | Yes | BillPayment ID to void |
 | `syncToken` | string | Yes | Current BillPayment sync token |
-| `confirmVoid` | boolean | Yes | Explicit confirmation that the bill payment should be voided |
 
 #### Output
 
@@ -2812,7 +2808,7 @@ List or read one journal entry, deposit, or transfer
 
 ### QuickBooks Create Journal Entry
 
-Post a balanced journal entry after explicit confirmation
+Post a balanced journal entry
 
 <ReferenceDetails>
 
@@ -2821,7 +2817,6 @@ Post a balanced journal entry after explicit confirmation
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `lines` | json | Yes | Two to 100 balanced debit and credit lines |
-| `confirmPosting` | boolean | Yes | Explicit confirmation that this journal entry should be posted |
 | `transactionDate` | string | No | Journal-entry date in YYYY-MM-DD format |
 | `documentNumber` | string | No | Optional journal-entry number |
 | `privateNote` | string | No | Internal journal-entry note |
@@ -2864,7 +2859,7 @@ Post a balanced journal entry after explicit confirmation
 
 ### QuickBooks Update Journal Entry
 
-Sparse-update journal-entry header fields after explicit confirmation
+Sparse-update journal-entry header fields
 
 <ReferenceDetails>
 
@@ -2874,7 +2869,6 @@ Sparse-update journal-entry header fields after explicit confirmation
 | --------- | ---- | -------- | ----------- |
 | `journalEntryId` | string | Yes | Journal Entry ID to update |
 | `syncToken` | string | Yes | Current journal-entry sync token |
-| `confirmPosting` | boolean | Yes | Explicit confirmation that this journal-entry update should be posted |
 | `transactionDate` | string | No | Replacement date in YYYY-MM-DD format |
 | `documentNumber` | string | No | Replacement journal-entry number |
 | `privateNote` | string | No | Replacement internal note |
@@ -3098,7 +3092,6 @@ Send a supported QuickBooks transaction by email. This causes an external email 
 | `transactionType` | string | Yes | Supported transaction type to email |
 | `transactionId` | string | Yes | QuickBooks transaction ID |
 | `recipient` | string | No | Required for Customer Payments; otherwise an optional single recipient override |
-| `confirmSend` | boolean | Yes | Explicit confirmation that an external email should be sent |
 
 #### Output
 
@@ -3351,10 +3344,10 @@ Trigger when selected Account events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_account_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3382,10 +3375,10 @@ Trigger when selected Bill events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_bill_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3413,10 +3406,10 @@ Trigger when selected Bill Payment events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_bill_payment_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3444,10 +3437,10 @@ Trigger when selected Budget events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_budget_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3475,10 +3468,10 @@ Trigger when selected Class events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_class_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3506,10 +3499,10 @@ Trigger when selected Credit Memo events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_credit_memo_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3537,10 +3530,10 @@ Trigger when selected Currency events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_currency_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3568,10 +3561,10 @@ Trigger when selected Customer events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_customer_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3599,10 +3592,10 @@ Trigger when selected Department events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_department_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3630,10 +3623,10 @@ Trigger when selected Deposit events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_deposit_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3661,10 +3654,10 @@ Trigger when selected Employee events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_employee_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3692,10 +3685,10 @@ Trigger when selected Estimate events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_estimate_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3723,10 +3716,10 @@ Trigger when selected Invoice events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_invoice_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3754,10 +3747,10 @@ Trigger when selected Item events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_item_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3785,10 +3778,10 @@ Trigger when selected Journal Code events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_journal_code_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3816,10 +3809,10 @@ Trigger when selected Journal Entry events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_journal_entry_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3847,10 +3840,10 @@ Trigger when selected Payment events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_payment_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3878,10 +3871,10 @@ Trigger when selected Payment Method events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_payment_method_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3909,9 +3902,9 @@ Trigger when QuickBooks Preferences are updated
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
 
 #### Output
 
@@ -3939,10 +3932,10 @@ Trigger when selected Purchase events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_purchase_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -3970,10 +3963,10 @@ Trigger when selected Purchase Order events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_purchase_order_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4001,10 +3994,10 @@ Trigger when selected Refund Receipt events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_refund_receipt_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4032,10 +4025,10 @@ Trigger when selected Sales Receipt events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_sales_receipt_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4063,10 +4056,10 @@ Trigger when selected Tax Agency events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_tax_agency_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4094,10 +4087,10 @@ Trigger when selected Term events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_term_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4125,10 +4118,10 @@ Trigger when selected Time Activity events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_time_activity_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4156,10 +4149,10 @@ Trigger when selected Transfer events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_transfer_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4187,10 +4180,10 @@ Trigger when selected Vendor Credit events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_vendor_credit_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 
@@ -4218,10 +4211,10 @@ Trigger when selected Vendor events occur in QuickBooks
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | QuickBooks Account |
-| `eventTypes_quickbooks_vendor_events` | string | Yes | Event Types |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| QuickBooks Account | Credential | Yes |  |
+| Event Types | Dropdown | Yes |  |
 
 #### Output
 

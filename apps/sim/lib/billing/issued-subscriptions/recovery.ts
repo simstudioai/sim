@@ -4,8 +4,8 @@ import { toRecord } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import {
-  type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  type IssuedSubscriptionKind,
   metadataString,
 } from '@/lib/billing/issued-subscriptions/metadata'
 

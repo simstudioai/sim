@@ -48,6 +48,23 @@ const v2CredentialSchema = z
     hasServiceAccountKey: z
       .boolean()
       .describe('Whether a service-account payload is stored. Its contents are never returned.'),
+    expiresAt: v2TimestampSchema
+      .optional()
+      .describe(
+        'Service account only: ISO 8601 time the saved token stops working, when its vendor stated one. Absent when it never expires or is unknown.'
+      ),
+    needsReconnect: z
+      .boolean()
+      .optional()
+      .describe(
+        'OAuth only: the connection stopped working (its refresh was revoked) and only reconnecting restores it. Absent while it works.'
+      ),
+    missingScopes: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'OAuth only: scopes Sim now requests when connecting this provider that this connection was not granted. Reconnecting grants them. Informational: the connection keeps working for the tools its scopes cover. Absent when none are missing or the provider does not report granted scopes.'
+      ),
     role: workspaceCredentialRoleSchema.describe('Caller role for the credential.'),
     createdAt: v2TimestampSchema.describe('ISO 8601 timestamp when the credential was created.'),
     updatedAt: v2TimestampSchema.describe(
@@ -266,11 +283,13 @@ export const V2_OAUTH_CONNECTION_PROVIDER_IDS = [
   'google-groups',
   'google-chat',
   'google-meet',
+  'google-workspace-admin',
   'vertex-ai',
   'microsoft-ad',
   'microsoft-dataverse',
   'microsoft-excel',
   'microsoft-intune',
+  'microsoft-onenote',
   'microsoft-planner',
   'microsoft-powerbi',
   'microsoft-teams',
@@ -291,6 +310,7 @@ export const V2_OAUTH_CONNECTION_PROVIDER_IDS = [
   'monday',
   'box',
   'dropbox',
+  'bamboohr',
   'shopify',
   'slack',
   'reddit',
@@ -305,6 +325,7 @@ export const V2_OAUTH_CONNECTION_PROVIDER_IDS = [
   'quickbooks',
   'ramp',
   'helpscout',
+  'autodesk',
   'hubspot',
   'apollo',
   'linkedin',

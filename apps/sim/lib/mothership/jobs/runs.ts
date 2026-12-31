@@ -5,13 +5,7 @@ import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-re
 
 /** What a job run record says about how its occurrence ended. */
 export type JobRunOutcome =
-  | 'met'
-  | 'not_met'
-  | 'blocked'
-  | 'failed'
-  | 'skipped_busy'
-  | 'skipped_budget'
-  | 'interrupted'
+  'met' | 'not_met' | 'blocked' | 'failed' | 'skipped_busy' | 'skipped_budget' | 'interrupted'
 
 /** Outcomes the agent reports itself; finalize keeps them rather than inferring one. */
 export const REPORTED_JOB_OUTCOMES: readonly JobRunOutcome[] = ['met', 'not_met', 'blocked']

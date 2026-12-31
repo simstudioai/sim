@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { observeSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
@@ -10,16 +10,16 @@ import {
   type SimToolExecutionOwner,
 } from '@/lib/mothership/async-runs/execution-lease'
 import {
-  type CompleteAsyncToolCallInput,
   claimToolExecution,
   completeAsyncToolCall,
+  type CompleteAsyncToolCallInput,
   completeOwnedSimToolCall,
   prepareWorkbenchAccess,
   recordSimSandboxProcess,
   renewSimToolExecutionLease,
-  type SimToolExecutionClaim,
   settleSimSandboxProcess,
   settleSimToolExecution,
+  type SimToolExecutionClaim,
 } from '@/lib/mothership/async-runs/repository'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -71,7 +71,7 @@ export async function withToolExecutionLifetime<T>(
       /** Retain the unresolved receipt without turning a performed mutation into a retryable failure. */
       logger.warn('Tool execution settlement could not be persisted', {
         toolCallId,
-        error: getErrorMessage(error),
+        error: getSafeErrorDiagnostics(error),
       })
     }
   }
@@ -110,7 +110,7 @@ export async function withToolExecutionLifetime<T>(
             leaseAbort.abort(new SimToolExecutionLeaseLostError())
             logger.warn('Tool execution lease was lost', {
               toolCallId,
-              error: getErrorMessage(error),
+              error: getSafeErrorDiagnostics(error),
             })
           } finally {
             renewing = false
@@ -144,7 +144,7 @@ export async function withToolExecutionLifetime<T>(
             logger.warn('Workbench ownership verification failed', {
               toolCallId,
               runId: input.runId,
-              error: getErrorMessage(error),
+              error: getSafeErrorDiagnostics(error),
             })
             throw new Error('Workbench access could not be verified for this tool execution')
           })

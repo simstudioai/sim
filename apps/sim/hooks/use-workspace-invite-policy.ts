@@ -32,7 +32,7 @@ export interface UseWorkspaceInvitePolicyReturn {
  * hook is for the ones that would otherwise fetch the list just to ask.
  */
 export function useWorkspaceInvitePolicy(workspaceId: string): UseWorkspaceInvitePolicyReturn {
-  const { isInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
+  const { isWorkspaceInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
   const { data: workspaces } = useWorkspacesQuery()
 
   const inviteDisabledReason =

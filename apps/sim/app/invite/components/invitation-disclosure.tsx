@@ -28,7 +28,7 @@ export function InvitationDisclosure({
       className={
         auth
           ? 'au:space-y-3 au:text-left au:text-[var(--auth-primary)] au:text-control'
-          : 'space-y-3 text-left text-[var(--text-body)] text-small'
+          : 'space-y-3 text-left text-small text-[var(--text-body)]'
       }
     >
       {outcome === 'will-join' && (
@@ -99,7 +99,7 @@ export function InvitationDisclosure({
             className={
               auth
                 ? 'au:text-[var(--auth-secondary)] au:text-caption'
-                : 'text-[var(--text-muted)] text-caption'
+                : 'text-caption text-[var(--text-muted)]'
             }
           >
             Workspace access

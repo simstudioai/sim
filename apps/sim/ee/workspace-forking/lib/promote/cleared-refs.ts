@@ -18,9 +18,9 @@ import {
   type ForkReference,
   type ForkReferenceResolver,
   type ForkRemapKind,
-  REQUIRED_KINDS,
   remapForkBlockType,
   remapForkSubBlocks,
+  REQUIRED_KINDS,
 } from '@/lib/workflows/references/remap-references'
 import {
   filterExistingForkTargets,

@@ -20,8 +20,7 @@ interface ChangeFact {
  * another apply holding the workspace), or the changes written and the failure that stopped it.
  */
 type WorkspaceApplyOutcome =
-  | { refused: 'rejected' | 'busy' }
-  | { applied: readonly ChangeFact[]; failed?: { code: string } }
+  { refused: 'rejected' | 'busy' } | { applied: readonly ChangeFact[]; failed?: { code: string } }
 
 /**
  * A settled workspace source apply: `workspace_source_applied`, attributed like a workflow source

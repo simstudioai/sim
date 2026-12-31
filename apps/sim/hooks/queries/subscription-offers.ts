@@ -53,6 +53,7 @@ export function useSubscriptionOfferDetails(
       }),
     enabled: Boolean(offerId) && (options?.enabled ?? true),
     staleTime: SUBSCRIPTION_OFFER_STALE_TIME,
+    // rq-lint-allow: the claimant waits on this page for setup; a failed setup is retried, so it keeps checking slowly
     refetchInterval: (query) => {
       if (isSessionEndedError(query.state.error)) return false
       const setup = query.state.data?.setup

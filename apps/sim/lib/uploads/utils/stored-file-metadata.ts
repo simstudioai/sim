@@ -7,6 +7,17 @@ const IMAGE_FILE_EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
 }
 
+/** Little- and big-endian headers of TIFF and BigTIFF. */
+const TIFF_HEADERS = new Set(['II*\0', 'MM\0*', 'II+\0', 'MM\0+'])
+
+/**
+ * TIFF is stored under its own type but is never one of the inline-renderable formats
+ * {@link sniffImageContentType} admits.
+ */
+function isTiff(buffer: Buffer): boolean {
+  return TIFF_HEADERS.has(buffer.toString('latin1', 0, 4))
+}
+
 /** Derives stored image metadata from its bytes rather than trusting a provider's MIME type. */
 export function resolveStoredFileMetadata(
   fileName: string,
@@ -14,6 +25,10 @@ export function resolveStoredFileMetadata(
   buffer: Buffer
 ): { fileName: string; mimeType: string } {
   if (!declaredMimeType.startsWith('image/')) {
+    return { fileName, mimeType: declaredMimeType }
+  }
+
+  if (declaredMimeType === 'image/tiff' && isTiff(buffer)) {
     return { fileName, mimeType: declaredMimeType }
   }
 

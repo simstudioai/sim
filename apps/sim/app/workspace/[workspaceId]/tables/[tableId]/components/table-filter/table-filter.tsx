@@ -224,7 +224,7 @@ export function TableFilter({
   }
 
   return (
-    <div className='border-[var(--border)] border-b bg-[var(--bg)] px-4 py-2'>
+    <div className='border-b border-[var(--border)] bg-[var(--bg)] px-4 py-2'>
       <div className='flex flex-col gap-1'>
         {rules.map((rule, index) => (
           <FilterRuleRow
@@ -319,11 +319,11 @@ const FilterRuleRow = memo(function FilterRuleRow({
   return (
     <div className='flex items-center gap-1.5'>
       {isFirst ? (
-        <span className='w-[42px] shrink-0 text-right text-[var(--text-muted)] text-xs'>Where</span>
+        <span className='w-[42px] shrink-0 text-right text-xs text-[var(--text-muted)]'>Where</span>
       ) : (
         <button
           onClick={() => onToggleLogical(rule.id)}
-          className='w-[42px] shrink-0 rounded-full py-0.5 text-right text-[10px] text-[var(--text-muted)] uppercase tracking-wide transition-colors hover:text-[var(--text-secondary)]'
+          className='w-[42px] shrink-0 rounded-full py-0.5 text-right text-[10px] tracking-wide text-[var(--text-muted)] uppercase transition-colors hover:text-[var(--text-secondary)]'
         >
           {rule.logicalOperator}
         </button>

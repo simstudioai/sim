@@ -4,12 +4,10 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { type BackoffOptions, backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
 import { env } from '@/lib/core/config/env'
-import { isMothershipBenchmarkEnabled } from '@/lib/core/config/env-flags'
 import {
   SIM_CONTROL_KINDS,
   SIM_CONTROL_UNSUPPORTED,
   SimChannelBatchEnvelope,
-  type SimConnection,
   SimControlRequest,
   SimControlRequestHeader,
   type SimControlResult,
@@ -160,8 +158,8 @@ export async function receiveSimControls(
 }
 
 /** One outbound receiver per configured worker; independent of browser/chat lifetimes. */
-function ensureSimReceiver(baseURL: string, mode?: SimConnection['mode']): void {
-  const connection = getSimConnection(mode)
+function ensureSimReceiver(baseURL: string): void {
+  const connection = getSimConnection()
   const endpoint = baseURL.replace(/\/$/, '')
   if (connection.mode !== 'checkpoint' || receivers.has(endpoint)) return
   const controller = new AbortController()
@@ -179,10 +177,6 @@ export async function startSimReceivers(): Promise<void> {
       env.COPILOT_PROD_URL,
     ]
     for (const endpoint of endpoints) if (endpoint) ensureSimReceiver(endpoint)
-  }
-  const benchmarkUrl = env.MOTHERSHIP_BENCHMARK_URL ?? env.COPILOT_DEV_URL
-  if (isMothershipBenchmarkEnabled && benchmarkUrl) {
-    ensureSimReceiver(benchmarkUrl, 'checkpoint')
   }
   if (!receivers.size) return
   const stop = () => {

@@ -213,13 +213,18 @@ function stripJsonComments(text: string): string {
   return out.replace(/,(\s*[}\]])/g, '$1')
 }
 
-/** V8's excerpt of the input: `Unexpected token 's', "…{"key": sk_l"... is not valid JSON`. */
-const QUOTED_INPUT_EXCERPT = /,\s*(?:\.\.\.)?".*"(?:\.\.\.)?\s+is not valid JSON$/s
+/**
+ * The excerpt of the input a `JSON.parse` message quotes: V8's
+ * `Unexpected token 's', "…{"key": sk_l"... is not valid JSON` and JavaScriptCore's (Bun's)
+ * `JSON Parse error: Unexpected identifier "sk_live_…"`.
+ */
+const QUOTED_INPUT_EXCERPT = /(?:,\s*(?:\.\.\.)?".*"(?:\.\.\.)?\s+is not valid JSON|\s+".*")$/s
 
 /**
- * A parse failure's message without the clipped excerpt of the input V8 quotes in it. The message
- * reaches Chat as the read's error, where redaction matches whole secrets only, so an excerpt cut
- * through a secret would carry the part that survived the cut.
+ * A parse failure's message without the excerpt of the input the runtime quotes in it. The message
+ * reaches Chat as the read's error, where redaction matches whole secrets only, so an excerpt
+ * holding all or part of a secret would carry it. The `SyntaxError` is never kept as the cause:
+ * the logger records a cause's message verbatim.
  */
 function describeSyntaxError(error: unknown): string {
   return getErrorMessage(error, 'Unknown error').replace(QUOTED_INPUT_EXCERPT, '')
@@ -236,11 +241,7 @@ function parseJsonContent(buffer: Uint8Array): FileParseResult {
     }
     const lenient = parseJsonWithComments(decoded)
     if (lenient) return lenient
-    throw new FileParserError(
-      'invalid_format',
-      `Invalid JSON: ${describeSyntaxError(error)}`,
-      error
-    )
+    throw new FileParserError('invalid_format', `Invalid JSON: ${describeSyntaxError(error)}`)
   }
 }
 
@@ -294,8 +295,7 @@ function parseJsonLinesContent(buffer: Uint8Array): FileParseResult {
     } catch (error) {
       throw new FileParserError(
         'invalid_format',
-        `Invalid JSONL on line ${lineNumber}: ${describeSyntaxError(error)}`,
-        error
+        `Invalid JSONL on line ${lineNumber}: ${describeSyntaxError(error)}`
       )
     }
     depth = Math.max(depth, assertJsonValueWithinLimits(item, budget, 1))

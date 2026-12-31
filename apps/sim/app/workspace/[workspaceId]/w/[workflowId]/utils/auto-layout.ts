@@ -4,8 +4,8 @@ import type { Edge } from '@xyflow/react'
 import { requestJson } from '@/lib/api/client/request'
 import {
   putWorkflowNormalizedStateContract,
-  type WorkflowStateContractInput,
   workflowAutoLayoutContract,
+  type WorkflowStateContractInput,
 } from '@/lib/api/contracts/workflows'
 import {
   DEFAULT_HORIZONTAL_SPACING,

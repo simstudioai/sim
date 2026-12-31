@@ -27,17 +27,17 @@ Start a workflow when an IMAP-enabled mailbox receives matching messages.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `host` | string | Yes | IMAP server hostname \(e.g., imap.gmail.com, outlook.office365.com\) |
-| `port` | string | Yes | IMAP port \(993 for SSL/TLS, 143 for STARTTLS\) |
-| `secure` | boolean | No | Enable SSL/TLS encryption \(recommended for port 993\) |
-| `username` | string | Yes | Email address or username for authentication |
-| `password` | string | Yes | Password or app-specific password \(for Gmail, use an App Password\) |
-| `mailbox` | string | No | Choose which mailbox/folder\(s\) to monitor for new emails. Leave empty to monitor INBOX. |
-| `searchCriteria` | string | No | ImapFlow search criteria as JSON object. Default: unseen messages only. |
-| `markAsRead` | boolean | No | Automatically mark emails as read \(SEEN\) after processing |
-| `includeAttachments` | boolean | No | Download and include email attachments in the trigger payload |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| IMAP Server | Text | Yes | IMAP server hostname \(e.g., imap.gmail.com, outlook.office365.com\) |
+| Port | Text | Yes | IMAP port \(993 for SSL/TLS, 143 for STARTTLS\) |
+| Use SSL/TLS | Toggle | No | Enable SSL/TLS encryption \(recommended for port 993\) |
+| Username | Text | Yes | Email address or username for authentication |
+| Password | Text | Yes | Password or app-specific password \(for Gmail, use an App Password\) |
+| Mailboxes to Monitor | Dropdown | No | Choose which mailbox/folder\(s\) to monitor for new emails. Leave empty to monitor INBOX. |
+| Search Criteria | Code | No | ImapFlow search criteria as JSON object. Default: unseen messages only. |
+| Mark as Read | Toggle | No | Automatically mark emails as read \(SEEN\) after processing |
+| Include Attachments | Toggle | No | Download and include email attachments in the trigger payload |
 
 #### Output
 

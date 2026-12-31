@@ -1,7 +1,8 @@
 /**
- * Multi-round Babysit backend. GitHub credentials are confined to host-side API calls and the
- * clone/push commands; Pi receives model/search keys, trusted block instructions and explicitly
- * delimited untrusted PR feedback, but no GitHub or Sim tools.
+ * Multi-round Babysit backend. GitHub credentials are confined to host-side API calls, the clone,
+ * and the push, which runs in a sandbox the agent never touched. Pi receives model/search keys,
+ * trusted block instructions and explicitly delimited untrusted PR feedback, but no GitHub or Sim
+ * tools.
  */
 
 import { createLogger } from '@sim/logger'
@@ -18,10 +19,10 @@ import {
   type BabysitCheck,
   type BabysitCheckState,
   BabysitGitHubError,
+  babysitReviewLandedSince,
   type BabysitSnapshot,
   type BabysitStopReason,
   type BabysitThreadsState,
-  babysitReviewLandedSince,
   fetchBabysitCheckDiagnostics,
   fetchBabysitCheckState,
   fetchBabysitSnapshot,
@@ -39,6 +40,7 @@ import {
   PI_EVENT_FILTER_PATH,
   PI_EVENT_FILTER_SOURCE,
 } from '@/executor/handlers/pi/cloud/event-filter-source'
+import { PiPushError, pushAgentCommits } from '@/executor/handlers/pi/cloud/push'
 import {
   buildPiScript,
   CLONE_TIMEOUT_MS,
@@ -46,14 +48,12 @@ import {
   DIFF_PATH,
   extractMarkerValues,
   FINALIZE_TIMEOUT_MS,
-  GIT_CONFIG_DIGEST_LINE,
-  GIT_CONFIG_DIGEST_MARKER,
   MAX_DIFF_BYTES,
   MIN_PI_TIMEOUT_MS,
   PROMPT_PATH,
   PUSH_ERROR_MAX,
-  REPO_DIR,
   raceAbort,
+  REPO_DIR,
   resolvePiTimeoutMs,
   scrubGitSecrets,
 } from '@/executor/handlers/pi/cloud/shared'
@@ -66,8 +66,8 @@ import { buildPiPrompt } from '@/executor/handlers/pi/core/context'
 import {
   applyPiEvent,
   createPiTotals,
-  type PiRunTotals,
   parseJsonLine,
+  type PiRunTotals,
 } from '@/executor/handlers/pi/core/events'
 import { mapThinkingLevel, providerApiKeyEnvVar } from '@/executor/handlers/pi/core/keys'
 import {
@@ -137,8 +137,7 @@ rm -rf ${REPO_DIR}
 git clone --no-tags --single-branch --branch "$HEAD_REF" "https://x-access-token:$GITHUB_TOKEN@github.com/$REPO_OWNER/$REPO_NAME.git" ${REPO_DIR}
 cd ${REPO_DIR}
 git remote set-url origin "https://github.com/$REPO_OWNER/$REPO_NAME.git"
-test "$(git rev-parse HEAD)" = "$PINNED_SHA"
-${GIT_CONFIG_DIGEST_LINE}`
+test "$(git rev-parse HEAD)" = "$PINNED_SHA"`
 
 /**
  * Stages, commits, and bounds one round's work before the separately
@@ -180,32 +179,6 @@ else
   test -z "$(git status --porcelain)"
   echo "__NEEDS_PUSH__=1"
 fi`
-
-/**
- * The only token-bearing command after the clone.
- *
- * `NEW_SHA` pins the push to the exact commit the host validated. Without it the
- * script asserted only HEAD's *shape* — right branch, one commit past the pin, a
- * descendant — all of which still hold after a `commit --amend` to a different
- * tree, so every host-side check (bounds, quoted paths, `.github/`, the reported
- * diff) described a commit other than the one pushed. The refspec names the SHA
- * for the same reason.
- *
- * The shell utilities are absolute for the reason `git` already was: `$PATH` is
- * writable by an agent that has had root in this sandbox for previous rounds, and
- * a shim named `sha256sum` would otherwise be handed the digest it must produce.
- */
-const BABYSIT_PUSH_SCRIPT = `set -e
-cd ${REPO_DIR}
-CURRENT_DIGEST=$(/bin/cat .git/config .git/config.worktree 2>/dev/null | /usr/bin/sha256sum | /usr/bin/cut -d' ' -f1)
-test "$CURRENT_DIGEST" = "$ORIGINAL_GIT_CONFIG_DIGEST"
-test "$(/usr/bin/git rev-parse HEAD)" = "$NEW_SHA"
-test "$(/usr/bin/git symbolic-ref --short HEAD)" = "$HEAD_REF"
-test "$(/usr/bin/git rev-parse "refs/heads/$HEAD_REF")" = "$NEW_SHA"
-test "$(/usr/bin/git rev-list --count "$PINNED_SHA".."$NEW_SHA")" = "1"
-/usr/bin/git merge-base --is-ancestor "$PINNED_SHA" "$NEW_SHA"
-/usr/bin/git -c core.hooksPath=/dev/null -c credential.helper= -c core.fsmonitor= push "https://x-access-token:$GITHUB_TOKEN@github.com/$REPO_OWNER/$REPO_NAME.git" "$NEW_SHA:refs/heads/$HEAD_REF"
-echo "__PUSHED__=1"`
 
 interface BabysitBackendOptions {
   roundWaitMs: number
@@ -512,7 +485,7 @@ async function finalizeRound(
   snapshot: BabysitSnapshot,
   initialHeadSha: string,
   roundBaseSha: string,
-  gitConfigDigest: string,
+  context: PiRunContext,
   signal: AbortSignal
 ): Promise<RoundFinalize> {
   await runner.writeFile(COMMIT_MSG_PATH, `Pi Babysit: address PR #${params.pullNumber} feedback`)
@@ -578,33 +551,24 @@ async function finalizeRound(
 
   const diff = capDiff(await runner.readFile(DIFF_PATH))
   assertBabysitPinned(snapshot, await fetchBabysitSnapshot(params, signal))
-  const push = await raceAbort(
-    runner.run(BABYSIT_PUSH_SCRIPT, {
-      envs: {
-        GITHUB_TOKEN: params.githubToken,
-        GIT_CONFIG_NOSYSTEM: '1',
-        GIT_CONFIG_GLOBAL: '/dev/null',
-        REPO_OWNER: params.owner,
-        REPO_NAME: params.repo,
-        HEAD_REF: snapshot.headRef,
-        PINNED_SHA: snapshot.headSha,
-        NEW_SHA: newSha,
-        ORIGINAL_GIT_CONFIG_DIGEST: gitConfigDigest,
-        GIT_NO_REPLACE_OBJECTS: '1',
-      },
-      timeoutMs: FINALIZE_TIMEOUT_MS,
-    }),
-    signal
+  await pushAgentCommits(
+    runner,
+    {
+      owner: params.owner,
+      repo: params.repo,
+      githubToken: params.githubToken,
+      branch: snapshot.headRef,
+      baseSha: snapshot.headSha,
+      newSha,
+      requireSingleCommit: true,
+      protectedPath: '.github',
+    },
+    {
+      signal,
+      sandboxCost: context.sandboxCost,
+      lifetimeMs: resolvePiRunLifetimeMs(context.signal),
+    }
   )
-  if (!push.stdout.includes('__PUSHED__=1')) {
-    throw new BabysitGitHubError(
-      'push_rejected',
-      `git push failed: ${truncate(
-        scrubGitSecrets(push.stderr || push.stdout || 'unknown error', params.githubToken),
-        PUSH_ERROR_MAX
-      )}`
-    )
-  }
   return { commitPushed: true, newSha, changedFiles, diff }
 }
 
@@ -810,17 +774,6 @@ export async function runBabysitPiWithOptions(
           lastKnownChecksGreen
         )
       }
-      const gitConfigDigest = extractMarkerValues(clone.stdout, GIT_CONFIG_DIGEST_MARKER)[0]
-      if (!gitConfigDigest) {
-        progress.notes.push('Clone did not report the repository Git-config digest.')
-        return resultFor(
-          totals,
-          'agent_failure',
-          progress,
-          threadsAreClean(latestThreads),
-          lastKnownChecksGreen
-        )
-      }
       await runner.writeFile(PI_EVENT_FILTER_PATH, PI_EVENT_FILTER_SOURCE)
       if (params.search) {
         await runner.writeFile(PI_SEARCH_EXTENSION_PATH, PI_SEARCH_EXTENSION_SOURCE)
@@ -983,15 +936,16 @@ export async function runBabysitPiWithOptions(
             { ...snapshot, headSha: pinnedHeadSha },
             initialHeadSha,
             roundBaseSha,
-            gitConfigDigest,
+            context,
             signal
           )
         } catch (error) {
           if (signal.aborted) throw error
           const message = scrubPiSecrets(getErrorMessage(error), secrets)
           progress.notes.push(message)
-          const reason: BabysitStopReason =
-            error instanceof BabysitGitHubError ? error.reason : 'agent_failure'
+          let reason: BabysitStopReason = 'agent_failure'
+          if (error instanceof BabysitGitHubError) reason = error.reason
+          else if (error instanceof PiPushError) reason = 'push_rejected'
           return resultFor(totals, reason, progress, threadsClean, latestChecks!.checksGreen)
         }
 

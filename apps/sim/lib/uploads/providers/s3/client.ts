@@ -2,6 +2,7 @@ import type { Readable } from 'node:stream'
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
+  CopyObjectCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -16,6 +17,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { getAwsCredentials } from '@/lib/core/config/aws'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 import {
@@ -325,6 +327,21 @@ export async function headS3Object(
   }
 }
 
+/** Copies an object to another key of the same bucket inside S3 (`CopyObject`, up to 5 GB). */
+export async function copyS3Object(
+  sourceKey: string,
+  targetKey: string,
+  config: S3Config
+): Promise<void> {
+  await getS3Client().send(
+    new CopyObjectCommand({
+      Bucket: config.bucket,
+      Key: targetKey,
+      CopySource: `${config.bucket}/${encodeURIComponent(sourceKey)}`,
+    })
+  )
+}
+
 /** Deletes an upload object only if it is still the version the caller inspected. */
 export async function deleteS3ObjectVersion(params: {
   key: string
@@ -605,7 +622,7 @@ function buildObjectFallbackUrl(bucket: string, region: string, key: string): st
     .map((segment) => encodeURIComponent(segment))
     .join('/')
   if (S3_CONFIG.endpoint) {
-    const base = S3_CONFIG.endpoint.replace(/\/+$/, '')
+    const base = stripTrailingSlashes(S3_CONFIG.endpoint)
     if (S3_CONFIG.forcePathStyle) {
       return `${base}/${bucket}/${encodedKey}`
     }

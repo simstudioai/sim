@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 
 export const liveSearchProviderSchema = z.enum(LIVE_SEARCH_PROVIDER_IDS)
 export type LiveSearchProvider = z.output<typeof liveSearchProviderSchema>
@@ -106,51 +106,57 @@ export const nativeSearchQuerySchema = z
   })
 export type NativeSearchQuery = z.output<typeof nativeSearchQuerySchema>
 
+/** Checks the queries of one call against each other: duplicates, and how many reach one account. */
+export function refineNativeSearchQueries(
+  queries: NativeSearchQuery[],
+  context: z.core.$RefinementCtx<NativeSearchQuery[]>
+): void {
+  /** A query without an account ID targets every account of its provider. */
+  const overlaps = (left: NativeSearchQuery, right: NativeSearchQuery) =>
+    left.provider === right.provider &&
+    (!left.accountId || !right.accountId || left.accountId === right.accountId)
+  /**
+   * Queries already bound for the busiest account a new query reaches: every account-wide
+   * query, plus the most queries any one targeted account has.
+   */
+  const busiestAccountLoad = (earlier: NativeSearchQuery[]) => {
+    const perAccount = new Map<string, number>()
+    for (const { accountId } of earlier)
+      if (accountId) perAccount.set(accountId, (perAccount.get(accountId) ?? 0) + 1)
+    return (
+      earlier.filter(({ accountId }) => !accountId).length + Math.max(0, ...perAccount.values())
+    )
+  }
+  /** The search a query runs, ignoring its account and any kind its provider does not use. */
+  const searchKey = ({ accountId: _, kind, ...query }: NativeSearchQuery) =>
+    JSON.stringify({ ...query, kind: hasSearchKinds(query.provider) ? kind : undefined })
+  for (const [index, query] of queries.entries()) {
+    const addIssue = (message: string) =>
+      context.addIssue({ code: 'custom', path: [index], message })
+    const earlier = queries.slice(0, index).filter((previous) => overlaps(previous, query))
+    if (earlier.some((previous) => searchKey(previous) === searchKey(query)))
+      addIssue('Duplicate native query.')
+    else if (
+      hasSearchKinds(query.provider) &&
+      earlier.some(
+        (previous) => !previous.browse && !query.browse && (!previous.kind || !query.kind)
+      )
+    )
+      addIssue(
+        'A GitHub, GitLab, HubSpot, Lucid, Google Meet, or Zoom query without a kind already searches its default kinds; give each query on this account a kind.'
+      )
+    else if (busiestAccountLoad(earlier) >= MAX_NATIVE_QUERIES_PER_ACCOUNT)
+      addIssue(
+        `Send at most ${MAX_NATIVE_QUERIES_PER_ACCOUNT} native queries per provider account in one call; queries without an accountId count toward every account of their provider.`
+      )
+  }
+}
+
 export const nativeSearchQueriesSchema = z
   .array(nativeSearchQuerySchema)
   .min(1)
   .max(9)
-  .superRefine((queries, context) => {
-    /** A query without an account ID targets every account of its provider. */
-    const overlaps = (left: NativeSearchQuery, right: NativeSearchQuery) =>
-      left.provider === right.provider &&
-      (!left.accountId || !right.accountId || left.accountId === right.accountId)
-    /**
-     * Queries already bound for the busiest account a new query reaches: every account-wide
-     * query, plus the most queries any one targeted account has.
-     */
-    const busiestAccountLoad = (earlier: NativeSearchQuery[]) => {
-      const perAccount = new Map<string, number>()
-      for (const { accountId } of earlier)
-        if (accountId) perAccount.set(accountId, (perAccount.get(accountId) ?? 0) + 1)
-      return (
-        earlier.filter(({ accountId }) => !accountId).length + Math.max(0, ...perAccount.values())
-      )
-    }
-    /** The search a query runs, ignoring its account and any kind its provider does not use. */
-    const searchKey = ({ accountId: _, kind, ...query }: NativeSearchQuery) =>
-      JSON.stringify({ ...query, kind: hasSearchKinds(query.provider) ? kind : undefined })
-    for (const [index, query] of queries.entries()) {
-      const addIssue = (message: string) =>
-        context.addIssue({ code: 'custom', path: [index], message })
-      const earlier = queries.slice(0, index).filter((previous) => overlaps(previous, query))
-      if (earlier.some((previous) => searchKey(previous) === searchKey(query)))
-        addIssue('Duplicate native query.')
-      else if (
-        hasSearchKinds(query.provider) &&
-        earlier.some(
-          (previous) => !previous.browse && !query.browse && (!previous.kind || !query.kind)
-        )
-      )
-        addIssue(
-          'A GitHub, GitLab, HubSpot, Lucid, Google Meet, or Zoom query without a kind already searches its default kinds; give each query on this account a kind.'
-        )
-      else if (busiestAccountLoad(earlier) >= MAX_NATIVE_QUERIES_PER_ACCOUNT)
-        addIssue(
-          `Send at most ${MAX_NATIVE_QUERIES_PER_ACCOUNT} native queries per provider account in one call; queries without an accountId count toward every account of their provider.`
-        )
-    }
-  })
+  .superRefine(refineNativeSearchQueries)
 
 const liveSearchAccountStatusSchema = z.object({
   accountId: z.string(),
@@ -230,7 +236,7 @@ export const searchWorkspaceInputFieldsSchema = workspaceSearchFiltersSchema.ext
   nativeQueries: nativeSearchQueriesSchema
     .optional()
     .describe(
-      `Live search only: queries in a provider's own language (Drive q, Gmail operators, JQL, CQL, GitHub qualifiers, Slack RTS, plain Linear/Fireflies/HubSpot/Lucid/Zoom terms, bounded local Google Meet text matching, Granola natural-language questions, Notion keywords or AI questions when available). Blank queries require a date bound, sortBy newest/oldest, or explicit browse mode. Lucid browse folder lists root or a numeric folder project; Notion browse private/shared/favorites/recent lists sidebar pages. Recent means viewed, not modified. Up to ${MAX_NATIVE_QUERIES_PER_ACCOUNT} per account run separately and merge; one GitHub, GitLab, or HubSpot query without a kind searches GitHub issues (plus code when the query has no date bound or boolean operators, as its status message says), GitLab issues, merge requests, and code, or every HubSpot CRM kind; other collections, and multiple content queries on one account, each need a kind, which may repeat; explicit browse queries may select distinct folders or sidebar sections without a kind. HubSpot kinds are contacts, companies, deals, and tickets; Lucid kinds are lucidchart and lucidspark. Google Meet kinds are transcript and smart_notes (note metadata and Docs link only); it searches bounded recent conference artifacts with 30-day retention. Zoom kind is meeting and searches past occurrences; read for transcripts and separately labeled summaries. Use Drive for saved Meet note bodies and older transcripts; Drive dates mean file modification time. HubSpot, Lucid, Zoom and Meet reject ownership filters. Lucid title search has no continuation; folder browsing is paginated and returns child folders in account coverage; project can scope a literal shape-text query to one known document UUID or Lucid URL. Read for structured diagram evidence. Dates and sorting cover only retrieved candidates, not globally newest/oldest matches. Write queries from the returned live guidance and account IDs; each account status names the queryIndex its cursor belongs to. Omit for simple cross-provider terms.`
+      `Live search only: queries in a provider's own language (Drive q, Gmail operators, JQL, CQL, GitHub qualifiers, Slack RTS, plain Linear/Fireflies/HubSpot/Lucid/Zoom/Airtable terms, bounded local Google Meet text matching, Granola natural-language questions, Notion keywords or AI questions when available). Blank queries require a date bound, sortBy newest/oldest, or explicit browse mode. Lucid browse folder lists root or a numeric folder project; Notion browse private/shared/favorites/recent lists sidebar pages. Recent means viewed, not modified. Up to ${MAX_NATIVE_QUERIES_PER_ACCOUNT} per account run separately and merge; one GitHub, GitLab, or HubSpot query without a kind searches GitHub issues (plus code when the query has no date bound or boolean operators, as its status message says), GitLab issues, merge requests, and code, or every HubSpot CRM kind; other collections, and multiple content queries on one account, each need a kind, which may repeat; explicit browse queries may select distinct folders or sidebar sections without a kind. HubSpot kinds are contacts, companies, deals, and tickets; Lucid kinds are lucidchart and lucidspark. Google Meet kinds are transcript and smart_notes (note metadata and Docs link only); it searches bounded recent conference artifacts with 30-day retention. Zoom kind is meeting and searches past occurrences; read for transcripts and separately labeled summaries. Use Drive for saved Meet note bodies and older transcripts; Drive dates mean file modification time. HubSpot, Lucid, Zoom and Meet reject ownership filters. Lucid title search has no continuation; folder browsing is paginated and returns child folders in account coverage; project can scope a literal shape-text query to one known document UUID or Lucid URL. Read for structured diagram evidence. Dates and sorting cover only retrieved candidates, not globally newest/oldest matches. Write queries from the returned live guidance and account IDs; each account status names the queryIndex its cursor belongs to. Omit for simple cross-provider terms.`
     ),
   query: z
     .string()
@@ -267,11 +273,11 @@ export function refineSearchWorkspaceInput(
 ) {
   const bounded = Boolean(
     input.startDate ||
-      input.endDate ||
-      input.modifiedAfter ||
-      input.modifiedBefore ||
-      input.sortBy === 'newest' ||
-      input.sortBy === 'oldest'
+    input.endDate ||
+    input.modifiedAfter ||
+    input.modifiedBefore ||
+    input.sortBy === 'newest' ||
+    input.sortBy === 'oldest'
   )
   if (
     !input.query &&
@@ -483,6 +489,22 @@ function peopleFieldFilter(description: string) {
   return z.string().trim().min(1).max(200).optional().describe(description)
 }
 
+/**
+ * A start date bound, inclusive, with surrounding spaces ignored. Postgres has no year 0000, so it
+ * is refused here rather than as a failed query.
+ */
+function startDateBound(side: 'after' | 'before') {
+  return z
+    .string()
+    .trim()
+    .pipe(z.iso.date().refine((date) => !date.startsWith('0000'), 'There is no year 0000.'))
+    .meta({ format: 'date' })
+    .optional()
+    .describe(
+      `Only people whose start date is on or ${side} this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.`
+    )
+}
+
 export const searchPeopleInputSchema = z
   .object({
     query: z
@@ -513,12 +535,53 @@ export const searchPeopleInputSchema = z
     title: peopleFieldFilter('Only people whose title contains this text.'),
     department: peopleFieldFilter('Only people whose department contains this text.'),
     location: peopleFieldFilter('Only people whose location contains this text.'),
+    costCenter: peopleFieldFilter('Only people whose cost center contains this text.'),
+    division: peopleFieldFilter('Only people whose division contains this text.'),
+    employeeType: peopleFieldFilter(
+      'Only people with this employee type, such as Employee or Contractor, ignoring case.'
+    ),
     managerPersonId: z
       .string()
       .min(1)
       .max(255)
       .optional()
       .describe('Only the direct reports of this personId.'),
+    underPersonId: z
+      .string()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe(
+        'Only the people under this personId at any depth: their direct reports, their reports’ reports, and so on.'
+      ),
+    startedAfter: startDateBound('after'),
+    startedBefore: startDateBound('before'),
+    groupBy: z
+      .enum([
+        'department',
+        'division',
+        'costCenter',
+        'employeeType',
+        'location',
+        'timezone',
+        'manager',
+      ])
+      .optional()
+      .describe(
+        'Count the people the filters match instead of listing them, by department, division, costCenter, employeeType, location, timezone or manager: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId. Field filters match text a value contains, so listing a group with its field filter can also return values that contain it (such as Platform Engineering for Engineering); list a manager’s group exactly with managerPersonId.'
+      ),
+    changedSince: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        'Lists directory changes since this ISO datetime, with your timezone offset, instead of people, newest first, with values before and after and a count of each kind. underPersonId keeps changes of people under that person now, or when they joined, changed manager or left; managerPersonId, of their direct reports before or after the change. Other filters match the details before or after. Changes are kept 90 days.'
+      ),
+    changeKinds: z
+      .array(z.enum(['joined', 'changed', 'no_longer_in_directory']))
+      .max(3)
+      .optional()
+      .describe('With changedSince, only these kinds of change.'),
     cursor: z
       .string()
       .min(1)
@@ -533,6 +596,27 @@ export const searchPeopleInputSchema = z
     {
       path: ['personId'],
       message: 'Pass either personId or a query with its filters and cursor, not both.',
+    }
+  )
+  .refine(({ groupBy, cursor }) => !groupBy || !cursor, {
+    path: ['cursor'],
+    message: 'groupBy returns counts, not pages: leave out cursor.',
+  })
+  .refine(
+    ({ startedAfter, startedBefore }) =>
+      !startedAfter || !startedBefore || startedAfter <= startedBefore,
+    { path: ['startedBefore'], message: 'startedBefore must be on or after startedAfter.' }
+  )
+  .refine(({ changedSince, changeKinds }) => changedSince || !changeKinds?.length, {
+    path: ['changeKinds'],
+    message: 'changeKinds needs changedSince.',
+  })
+  .refine(
+    ({ changedSince, groupBy, startedAfter, startedBefore }) =>
+      !changedSince || !(groupBy || startedAfter || startedBefore),
+    {
+      path: ['changedSince'],
+      message: 'changedSince lists changes: leave out groupBy, startedAfter and startedBefore.',
     }
   )
 
@@ -619,8 +703,12 @@ export const searchExpertsInputFieldsSchema = z
 export const searchExpertsInputSchema =
   searchExpertsInputFieldsSchema.superRefine(refineActivityWindow)
 
+/** What `search_people` does on every surface; each one adds where to look for anyone else. */
+export const SEARCH_PEOPLE_DESCRIPTION =
+  'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by a field or by manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires. With changedSince, lists directory changes instead: who joined, who is no longer in the directory, and whose details changed.'
+
 export const SEARCH_EXPERTS_DESCRIPTION =
-  'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Google Docs, Sheets and Slides owned or edited, mail they sent, meetings they organized, Slack messages, GitLab and GitHub merge and pull requests, Linear issues); a file someone only posted or uploaded counts little. Each expert comes with a score, their directory profile when they are in it, what they did by source, and up to 5 evidence items, each with its documentId, title, citationUrl, source, role and date. Only items your own access returns count. To see what an expert did, read their evidence with read_document by documentId instead of searching again. Narrow with source, a date window, department or location.'
+  'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Google Docs, Sheets and Slides owned or edited, mail they sent, meetings they organized, Slack messages, GitLab and GitHub merge and pull requests, Linear issues); a file someone only posted or uploaded counts little. Each expert comes with a score, their directory profile (with their direct manager) when they are in it, what they did by source, and up to 5 evidence items, each with its documentId, title, citationUrl, source, role and date. Only items your own access returns count. To see what an expert did, read their evidence with read_document by documentId instead of searching again. Narrow with source, a date window, department or location.'
 
 /** Connection requests name a provider and optionally an owned account to repair. */
 export const oauthGetAuthLinkInputSchema = z.object({
@@ -688,8 +776,7 @@ export const assistantToolContracts = [
   {
     id: 'search_people',
     route: 'sim',
-    description:
-      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
+    description: `${SEARCH_PEOPLE_DESCRIPTION} Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.`,
     inputSchema: searchPeopleInputSchema,
   },
   {

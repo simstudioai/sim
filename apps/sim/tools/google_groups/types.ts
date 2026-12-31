@@ -1,4 +1,4 @@
-import type { OutputProperty, ToolResponse } from '@/tools/types'
+import type { OAuthConfig, OutputProperty, ToolResponse } from '@/tools/types'
 
 /**
  * Common parameters for Google Groups API calls
@@ -321,4 +321,19 @@ export const SETTINGS_OBJECT_OUTPUT: OutputProperty = {
   type: 'json',
   description:
     'All returned group settings as one object, with the same fields as the top-level outputs (email, name, description, whoCanJoin, whoCanViewMembership, whoCanViewGroup, whoCanPostMessage, allowExternalMembers, ..., defaultSender)',
+}
+
+/**
+ * Get and Update Settings call the Groups Settings API, whose `apps.groups.settings` scope Sim never
+ * requests when a Google Groups account signs in, so only a service account with domain-wide
+ * delegation can call it. Token resolution refuses any other credential with the hint below
+ * instead of letting Google answer with a 403 that reads as "reconnect".
+ */
+export const GROUPS_SETTINGS_OAUTH: OAuthConfig = {
+  required: true,
+  provider: 'google-groups',
+  requiredScopes: ['https://www.googleapis.com/auth/apps.groups.settings'],
+  credentialKind: 'service-account',
+  credentialKindHint:
+    'Group settings need a Google service account with domain-wide delegation and the https://www.googleapis.com/auth/apps.groups.settings scope authorized. A signed-in Google account cannot be granted this scope, so reconnecting it will not help. Select a service account credential instead.',
 }

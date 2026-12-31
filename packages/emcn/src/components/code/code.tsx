@@ -604,8 +604,8 @@ export function getCodeEditorProps(options?: {
     ),
     textareaClassName: cn(
       // Reset browser defaults
-      'border-none bg-transparent outline-hidden resize-none',
-      'focus:outline-hidden focus:ring-0',
+      'resize-none border-none bg-transparent outline-hidden',
+      'focus:ring-0 focus:outline-hidden',
       // Selection styling - light and dark modes
       'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]',
       'dark:selection:bg-[var(--selection-dark)] dark:selection:text-white',
@@ -642,7 +642,7 @@ function Gutter({ children, width, className, style }: CodeGutterProps) {
     <div
       className={cn(
         'absolute top-0 bottom-0 left-0',
-        'flex select-none flex-col items-end overflow-hidden',
+        'flex flex-col items-end overflow-hidden select-none',
         'rounded-l-[4px] bg-[var(--surface-1)] dark:bg-[var(--code-bg)]',
         'pr-0.5',
         className
@@ -689,7 +689,7 @@ function Placeholder({ children, gutterWidth, show, className }: CodePlaceholder
   return (
     <pre
       className={cn(
-        'pointer-events-none absolute select-none overflow-visible',
+        'pointer-events-none absolute overflow-visible select-none',
         'whitespace-pre-wrap text-muted-foreground/50',
         className
       )}
@@ -773,7 +773,7 @@ function CodeRow({
       {showGutter && (
         <div
           className={cn(
-            'shrink-0 select-none pr-0.5 text-right text-[var(--text-muted)] tabular-nums dark:text-[var(--code-line-number)]',
+            'shrink-0 pr-0.5 text-right text-[var(--text-muted)] tabular-nums select-none dark:text-[var(--code-line-number)]',
             density === 'compact' ? 'text-caption leading-5' : 'text-xs leading-[21px]'
           )}
           style={{ width: gutterWidth, marginLeft: leftOffset, ...gutterStyle }}
@@ -799,7 +799,7 @@ function CodeRow({
         className={cn(
           'm-0 flex-1 pr-2 pl-2 font-mono text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
           density === 'compact' ? 'text-caption leading-5' : 'text-small leading-[21px]',
-          wrapText ? 'min-w-0 whitespace-pre-wrap break-words' : 'whitespace-pre'
+          wrapText ? 'min-w-0 break-words whitespace-pre-wrap' : 'whitespace-pre'
         )}
         dangerouslySetInnerHTML={{ __html: line.html || '&nbsp;' }}
       />
@@ -1331,7 +1331,7 @@ const ViewerInner = memo(function ViewerInner({
                 <Fragment key={idx}>
                   <div
                     className={cn(
-                      'select-none pr-0.5 text-right text-[var(--text-muted)] tabular-nums dark:text-[var(--code-line-number)]',
+                      'pr-0.5 text-right text-[var(--text-muted)] tabular-nums select-none dark:text-[var(--code-line-number)]',
                       density === 'compact' ? 'text-caption leading-5' : 'text-xs leading-[21px]'
                     )}
                     style={gutterStyle}

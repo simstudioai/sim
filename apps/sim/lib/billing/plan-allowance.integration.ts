@@ -9,7 +9,7 @@ import { organization, subscription, usageLog, user, userStats } from '@sim/db/s
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { ON_DEMAND_UNLIMITED, PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { calculateSubscriptionOverage } from '@/lib/billing/core/billing'
 import { readSwitchBasis, recordPlanSwitch } from '@/lib/billing/core/plan-switch'
 import { getOrgUsageLimit, syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -477,7 +477,7 @@ describe('recordPlanSwitch', () => {
   })
 
   it('leaves a trial at its fixed allowance', async () => {
-    const userId = await createUser(10)
+    const userId = await createUser(PRO_TRIAL_USAGE_LIMIT_DOLLARS)
     const sub = await addSubscription(userId, {
       plan: 'pro_6000',
       billingInterval: 'month',
@@ -491,7 +491,7 @@ describe('recordPlanSwitch', () => {
       orgScoped: false,
     })
 
-    expect(await readLimit(userId)).toBe(10)
+    expect(await readLimit(userId)).toBe(PRO_TRIAL_USAGE_LIMIT_DOLLARS)
   })
 })
 

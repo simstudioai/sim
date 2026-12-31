@@ -20,6 +20,7 @@ import type {
   ColumnTypeServerEntry,
 } from '@/lib/table/column-types/types.server'
 import type { DbTransaction } from '@/lib/table/planner'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { updateTableRowsWithDerivedSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import type { JsonValue, SelectOption } from '@/lib/table/types'
 
@@ -47,7 +48,7 @@ async function migrateSelectCellsToNames(
   await updateTableRowsWithDerivedSecretProvenance(trx, {
     rowWhere: and(
       eq(userTableRows.tableId, tableId),
-      eq(userTableRows.workspaceId, workspaceId),
+      tableInWorkspace(tableId, workspaceId),
       sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) = 'string'`
     )!,
     transformation: {
@@ -62,7 +63,7 @@ async function migrateSelectCellsToNames(
   await updateTableRowsWithDerivedSecretProvenance(trx, {
     rowWhere: and(
       eq(userTableRows.tableId, tableId),
-      eq(userTableRows.workspaceId, workspaceId),
+      tableInWorkspace(tableId, workspaceId),
       sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) = 'array'`
     )!,
     transformation: {
@@ -110,7 +111,7 @@ export async function writeBackCoercedCells(
     await updateTableRowsWithDerivedSecretProvenance(trx, {
       rowWhere: and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         sql`${batch}::jsonb ? ${userTableRows.id}`
       )!,
       transformation: {
@@ -181,7 +182,7 @@ async function migrateCellsToSelectIds(
     await updateTableRowsWithDerivedSecretProvenance(trx, {
       rowWhere: and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) IN ('string', 'number', 'boolean')`
       )!,
       transformation: {
@@ -204,7 +205,7 @@ async function migrateCellsToSelectIds(
     await updateTableRowsWithDerivedSecretProvenance(trx, {
       rowWhere: and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) = 'array'`
       )!,
       transformation: {
@@ -225,7 +226,7 @@ async function migrateCellsToSelectIds(
   await updateTableRowsWithDerivedSecretProvenance(trx, {
     rowWhere: and(
       eq(userTableRows.tableId, tableId),
-      eq(userTableRows.workspaceId, workspaceId),
+      tableInWorkspace(tableId, workspaceId),
       sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) IN ('string', 'number', 'boolean')`
     )!,
     transformation: {
@@ -245,7 +246,7 @@ async function migrateCellsToSelectIds(
   await updateTableRowsWithDerivedSecretProvenance(trx, {
     rowWhere: and(
       eq(userTableRows.tableId, tableId),
-      eq(userTableRows.workspaceId, workspaceId),
+      tableInWorkspace(tableId, workspaceId),
       sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) = 'array'`
     )!,
     transformation: {

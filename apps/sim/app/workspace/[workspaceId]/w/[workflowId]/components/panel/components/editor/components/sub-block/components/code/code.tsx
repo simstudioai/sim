@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import {
-  Chip,
-  CODE_LINE_HEIGHT_PX,
-  Code as CodeEditor,
   calculateGutterWidth,
+  Chip,
   cn,
+  Code as CodeEditor,
+  CODE_LINE_HEIGHT_PX,
   Duplicate,
   getCodeEditorProps,
   highlight,
@@ -17,8 +17,8 @@ import Editor from 'react-simple-code-editor'
 import { CodeLanguage } from '@/lib/execution/languages'
 import {
   isLikelyReferenceSegment,
-  SYSTEM_REFERENCE_PREFIXES,
   splitReferenceSegment,
+  SYSTEM_REFERENCE_PREFIXES,
 } from '@/lib/workflows/sanitization/references'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/constants'
@@ -840,7 +840,7 @@ export const Code = memo(function Code({
         <div
           key={`${lineNumber}-0`}
           className={cn(
-            'text-right text-xs tabular-nums leading-[21px]',
+            'text-right text-xs leading-[21px] tabular-nums',
             isActive
               ? 'text-[var(--text-primary)] dark:text-[var(--code-foreground)]'
               : 'text-[var(--text-muted)] dark:text-[var(--code-line-number)]'
@@ -853,7 +853,7 @@ export const Code = memo(function Code({
         numbers.push(
           <div
             key={`${lineNumber}-${i}`}
-            className={cn('invisible text-right text-xs tabular-nums leading-[21px]')}
+            className={cn('invisible text-right text-xs leading-[21px] tabular-nums')}
           >
             {lineNumber}
           </div>
@@ -867,7 +867,7 @@ export const Code = memo(function Code({
         <div
           key={'1-0'}
           className={cn(
-            'text-right text-xs tabular-nums leading-[21px]',
+            'text-right text-xs leading-[21px] tabular-nums',
             'text-[var(--text-muted)] dark:text-[var(--code-line-number)]'
           )}
         >

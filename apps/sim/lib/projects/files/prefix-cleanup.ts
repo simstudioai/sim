@@ -119,15 +119,13 @@ export async function retireProjectUploadsInTx(
       .limit(PAGE_SIZE)
       .for('update')
     if (!rows.length) break
-    const uploads = rows.map(
-      (row): UploadCleanup => ({
-        id: row.id,
-        method: row.method,
-        storageProvider: row.storageProvider,
-        providerUploadId: row.providerUploadId,
-        finalKey: row.finalKey,
-      })
-    )
+    const uploads = rows.map((row): UploadCleanup => ({
+      id: row.id,
+      method: row.method,
+      storageProvider: row.storageProvider,
+      providerUploadId: row.providerUploadId,
+      finalKey: row.finalKey,
+    }))
     parsePayload({ projectId, uploads })
     await tx
       .update(uploadSession)

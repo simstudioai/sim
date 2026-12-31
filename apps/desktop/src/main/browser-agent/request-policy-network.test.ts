@@ -1,3 +1,4 @@
+import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
@@ -22,8 +23,6 @@ describe('browser requests with the network guards', () => {
     ['https://example.com/app.js', 'script'],
     ['https://example.com/image.png', 'image'],
     ['https://example.com/font.woff2', 'font'],
-    ['http://localhost:3000/app.js', 'script'],
-    ['http://127.0.0.1:3000/app.css', 'stylesheet'],
     ['ws://example.com/socket', 'webSocket'],
     ['wss://example.com/socket', 'webSocket'],
     ['data:image/png;base64,aGVsbG8=', 'image'],
@@ -32,6 +31,40 @@ describe('browser requests with the network guards', () => {
     ['chrome://resources/js/assert.js', 'script'],
   ])('preserves %s as a %s', async (url, resourceType) => {
     expect(await allowBrowserRequest({ url, method: 'GET', resourceType })).toBe(true)
+  })
+
+  it('lets only a page on this machine reach it', async () => {
+    const fromPage = (documentUrl: string, url: string, resourceType: ResourceType) =>
+      allowBrowserRequest({ url, method: 'GET', resourceType, initiatorOrigin: documentUrl })
+    for (const [url, resourceType] of [
+      ['http://localhost:3000/app.js', 'script'],
+      ['http://127.0.0.1:3000/app.css', 'stylesheet'],
+      ['ws://localhost:3000/hmr', 'webSocket'],
+      ['http://127.0.0.1:3000/embed', 'subFrame'],
+    ] as const) {
+      expect(await fromPage('http://localhost:3000', url, resourceType)).toBe(true)
+      expect(await fromPage('https://example.com', url, resourceType)).toBe(false)
+    }
+    expect(
+      await allowBrowserRequest({
+        url: 'http://localhost:3000/',
+        method: 'GET',
+        resourceType: 'mainFrame',
+      })
+    ).toBe(true)
+
+    // A public frame inside a local page is still a public page.
+    const localTab = { isDestroyed: () => false, getURL: () => 'http://localhost:3000/' }
+    const inLocalTab = (initiatorOrigin?: string) =>
+      allowBrowserRequest({
+        url: 'http://127.0.0.1:9222/json',
+        method: 'GET',
+        resourceType: 'xhr',
+        initiatorOrigin,
+        webContents: localTab as unknown as WebContents,
+      })
+    expect(await inLocalTab('https://ads.example')).toBe(false)
+    expect(await inLocalTab()).toBe(true)
   })
 
   it.each(['mainFrame', 'subFrame'] as const)(

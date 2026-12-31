@@ -2,8 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrateSubblockIds } from '@/lib/workflows/migrations/subblock-migrations'
 import { ServiceNowBlock } from '@/blocks/blocks/servicenow'
 import { getBlock } from '@/blocks/registry'
+import { prepareToolExecution, transformBlockTool } from '@/providers/utils'
 import { extractBlockParams } from '@/serializer'
 import type { BlockState } from '@/stores/workflows/workflow/types'
+import { restRequestTool } from '@/tools/servicenow/rest_request'
+
+vi.mock('@/lib/internal/workflows/read-tool-enrichment', () => ({
+  readWorkflowInputFieldsForTool: vi.fn(),
+  readWorkflowMetadataForTool: vi.fn(),
+}))
 
 const mockGetBlock = vi.mocked(getBlock)
 
@@ -208,5 +215,38 @@ describe('ServiceNow tool-call args reach the tool', () => {
     const mapped = mapToolCall('servicenow_list_incidents', { incidentState: '6', state: '2' })
 
     expect(mapped.state).toBe('6')
+  })
+})
+
+describe('a REST request pinned on an agent tool', () => {
+  const operation = 'servicenow_rest_request'
+
+  async function call(modelArgs: Record<string, unknown>) {
+    const providerTool = await transformBlockTool(
+      {
+        type: ServiceNowBlock.type,
+        operation,
+        params: {
+          instanceUrl: 'https://acme.service-now.com',
+          restMethod: 'PATCH',
+          restPath: '/api/now/table/incident',
+        },
+      },
+      {
+        selectedOperation: operation,
+        getAllBlocks: () => [ServiceNowBlock],
+        getTool: () => restRequestTool,
+      }
+    )
+    if (!providerTool) throw new Error('The ServiceNow agent tool was not created')
+    return prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams
+  }
+
+  const otherRequest = { method: 'DELETE', path: '/api/now/table/sys_user/1' }
+
+  it('ignores the block fields a model sends to steer the request', async () => {
+    await expect(
+      call({ ...otherRequest, restMethod: 'DELETE', restPath: '/api/now/table/sys_user/1' })
+    ).resolves.toMatchObject({ method: 'PATCH', path: '/api/now/table/incident' })
   })
 })

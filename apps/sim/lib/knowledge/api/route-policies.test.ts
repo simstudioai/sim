@@ -50,8 +50,9 @@ describe('internal knowledge search error policy', () => {
     ['the retrieval deadline', new SearchDeadlineError(), 504, /retrieval deadline/],
   ])('names %s', (_case, error, status, message) => {
     const response = internalKnowledgeErrorPolicies.search.project(error)
-    expect(response?.status).toBe(status)
-    expect((response?.body as { error: string }).error).toMatch(message)
+    if (!response) throw new Error('the search policy did not project the error')
+    expect(response.status).toBe(status)
+    expect((response.body as { error: string }).error).toMatch(message)
   })
 
   it('leaves a platform key rejection and unknown failures to the generic server error', () => {

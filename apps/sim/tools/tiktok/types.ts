@@ -65,10 +65,7 @@ export interface TikTokVideo {
   shareCount: number | null
 }
 
-/**
- * Shared output schema for video objects returned by list and query tools.
- * Lives in types.ts so the docs generator can resolve the const reference.
- */
+/** Shared output schema for video objects returned by list and query tools. */
 export const TIKTOK_VIDEO_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'Video ID' },
   title: { type: 'string', description: 'Video title', optional: true },

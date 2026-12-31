@@ -14,6 +14,7 @@ import {
   buildPiSearchProviderArgs,
   extractPiSearchRecords,
   normalizePiSearchRecords,
+  parsePiSearchArgs,
   PI_SEARCH_BUDGET_MESSAGE,
   PI_SEARCH_MAX_CALLS_PER_EXECUTION,
   PI_SEARCH_PROMPT_GUIDELINES,
@@ -21,7 +22,6 @@ import {
   PI_SEARCH_TOOL_DESCRIPTION,
   PI_SEARCH_TOOL_NAME,
   PI_SEARCH_TOOL_PARAMETERS,
-  parsePiSearchArgs,
   serializePiSearchEnvelope,
 } from '@/executor/handlers/pi/search/normalize'
 import type { ExecutionContext } from '@/executor/types'

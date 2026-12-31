@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createCopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
 import {
   persistedStreamRecoveryConfig,
-  StreamRecoveryConfigSchema,
   streamRecoveryConfig,
+  StreamRecoveryConfigSchema,
 } from '@/lib/mothership/request/lifecycle/recovery-config'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)

@@ -128,8 +128,7 @@ interface BulkMoveTablesExecutionResult extends BulkMoveTablesResult, TableBatch
   targetFolderId: string | null
 }
 interface BulkDeleteTablesExecutionResult
-  extends BulkDeleteTablesResult,
-    TableBatchExecutionResult {
+  extends BulkDeleteTablesResult, TableBatchExecutionResult {
   /**
    * Every deletion keyed by canonical id, for the audit projection only. The
    * published `deleted` is keyed the way the caller addressed the batch, which

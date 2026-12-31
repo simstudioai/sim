@@ -1,4 +1,5 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { isDeepStrictEqual } from 'node:util'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db, ssoDomain, ssoProvider } from '@sim/db'
 import { keepDomainSignInProvider, ssoProviderDomainKey } from '@sim/db/sso-primary-provider'
@@ -8,11 +9,12 @@ import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { and, eq, sql } from 'drizzle-orm'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
+import { auditedSsoProvider } from '@/lib/auth/sso/application/provider-audit'
 import { type SsoProviderConfig, ssoProviderWriter } from '@/lib/auth/sso/provider-adapter'
 import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import type { SsoRegistrationInput } from '@/lib/auth/sso/registration-input'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -50,6 +52,36 @@ function failSsoProvider(status: number, message: string, reason?: string): neve
   throw new SsoProviderSettingsError(status, message, reason)
 }
 
+type StoredSsoIdentity = Pick<
+  typeof ssoProvider.$inferSelect,
+  'issuer' | 'domain' | 'oidcConfig' | 'samlConfig'
+>
+
+function trustedIdentity({ issuer, domain, oidcConfig, samlConfig }: StoredSsoIdentity) {
+  const { clientSecret: _rotatable, ...oidc } = toRecord(JSON.parse(oidcConfig ?? '{}'))
+  return { issuer, domain, oidc, saml: toRecord(JSON.parse(samlConfig ?? '{}')) }
+}
+
+/**
+ * Whether a provider still trusts the identity provider it did before. Compares every stored
+ * setting but the client secret, so one added later counts as a change until it is excluded here.
+ */
+function trustsSameIdentityProvider(before: StoredSsoIdentity, after: StoredSsoIdentity): boolean {
+  return isDeepStrictEqual(trustedIdentity(before), trustedIdentity(after))
+}
+
+/** Settings a save may leave out, keeping the stored value, that change whose identity is asserted. */
+const OPTIONAL_IDENTITY_FIELDS = ['userInfoEndpoint', 'audience', 'wantAssertionsSigned'] as const
+
+/** Whether the stored provider kept an identity setting this save never mentioned. */
+function keepsUnsubmittedIdentity(stored: StoredSsoIdentity, submitted: SsoProviderConfig) {
+  const kept = trustedIdentity(stored)
+  const sent = { ...toRecord(submitted.oidcConfig), ...toRecord(submitted.samlConfig) }
+  return OPTIONAL_IDENTITY_FIELDS.some(
+    (field) => (kept.oidc[field] ?? kept.saml[field]) !== undefined && sent[field] === undefined
+  )
+}
+
 type TokenEndpointAuthMethod = 'client_secret_basic' | 'client_secret_post'
 
 /**
@@ -81,8 +113,7 @@ function suggestProviderId(providerId: string, domain: string): string {
 }
 
 type DiscoveryResult =
-  | { ok: true; discovery: Record<string, unknown> }
-  | { ok: false; error: string }
+  { ok: true; discovery: Record<string, unknown> } | { ok: false; error: string }
 
 const OIDC_DISCOVERY_TIMEOUT_MS = 10000
 
@@ -139,6 +170,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       mapping,
       organizationId: orgId,
       jitProvisioningEnabled,
+      jitSeatClass,
     } = body
 
     /**
@@ -596,7 +628,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
     const result = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, orgId)
       await lockSsoProvider(tx, providerId)
-      await authorizeOrganizationOperation(
+      const { role } = await authorizeOrganizationOperation(
         principal,
         ssoProviderOperations.save,
         { organizationId: orgId },
@@ -622,6 +654,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           409,
           'An existing SSO provider cannot change protocols. Create a separate provider.'
         )
+      let clientSecretChanged = true
       if (existing?.oidcConfig && providerConfig.oidcConfig && body.providerType === 'oidc') {
         const current = toRecord(JSON.parse(existing.oidcConfig))
         if (body.clientSecret === REDACTED_MARKER) {
@@ -629,6 +662,7 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
           if (!secret) return failSsoProvider(400, 'Re-enter your client secret.')
           providerConfig.oidcConfig.clientSecret = secret
         }
+        clientSecretChanged = current.clientSecret !== providerConfig.oidcConfig.clientSecret
         if (
           existing.issuer === issuer &&
           (current.tokenEndpointAuthentication === 'client_secret_basic' ||
@@ -664,11 +698,39 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       }
       const granted = await tx
         .update(ssoProvider)
-        .set({ domainVerified: true, jitProvisioningEnabled })
+        .set({
+          domainVerified: true,
+          jitProvisioningEnabled,
+          /** Omitted keeps the stored one, so a caller unaware of it never starts charging seats. */
+          ...(jitSeatClass ? { jitSeatClass } : {}),
+        })
         .where(and(ownerClause, eq(ssoProvider.id, rowId)))
-        .returning({ id: ssoProvider.id })
-      if (!granted.length)
+        .returning({
+          issuer: ssoProvider.issuer,
+          domain: ssoProvider.domain,
+          jitProvisioningEnabled: ssoProvider.jitProvisioningEnabled,
+          jitSeatClass: ssoProvider.jitSeatClass,
+          oidcConfig: ssoProvider.oidcConfig,
+          samlConfig: ssoProvider.samlConfig,
+        })
+      const stored = granted[0]
+      if (!stored)
         throw new OrchestrationError('conflict', 'The provider changed during registration.')
+      /**
+       * An approval stands while the provider trusts the same identity provider. Otherwise an
+       * owner's save approves what it stored, and an admin's leaves it for an owner to approve.
+       */
+      let ownerApprovedAt: Date | null = null
+      if (existing?.ownerApprovedAt && trustsSameIdentityProvider(existing, stored)) {
+        ownerApprovedAt = existing.ownerApprovedAt
+      } else if (
+        role === 'owner' &&
+        (!existing || existing.ownerApprovedAt || !keepsUnsubmittedIdentity(stored, providerConfig))
+      ) {
+        ownerApprovedAt = new Date()
+      }
+      await tx.update(ssoProvider).set({ ownerApprovedAt }).where(eq(ssoProvider.id, rowId))
+      const saved = { ...stored, ownerApprovedAt }
       if (!existing || !existing.domainVerified || normalizeSSODomain(existing.domain) !== domain)
         await keepDomainSignInProvider(tx, {
           domainRecordId: proof.id,
@@ -678,6 +740,11 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
         })
       return {
         created: !existing,
+        auditedChanges: auditChanges(
+          existing ? auditedSsoProvider(existing) : {},
+          auditedSsoProvider(saved)
+        ),
+        clientSecretChanged,
         providerId,
         providerType,
         message: `${providerType.toUpperCase()} provider ${existing ? 'updated' : 'registered'} successfully`,
@@ -699,7 +766,10 @@ export const saveSsoProvider = defineOrganizationConfigurationUseCase({
       providerId: result.providerId,
       providerType: result.providerType,
       domain: normalizeSSODomain(input.domain),
-      jitProvisioningEnabled: input.jitProvisioningEnabled,
+      changes: result.auditedChanges,
+      ...(result.providerType === 'oidc'
+        ? { clientSecretChanged: result.clientSecretChanged }
+        : {}),
     },
   }),
 })

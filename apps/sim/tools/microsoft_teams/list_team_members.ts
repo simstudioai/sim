@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsListMembersResponse,
   MicrosoftTeamsToolParams,
@@ -47,7 +48,7 @@ export const listTeamMembersTool: ToolConfig<
       if (!teamId) {
         throw new Error('Team ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/members`
+      return microsoftGraphUrl(`/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/members`)
     },
     method: 'GET',
     headers: (params) => {

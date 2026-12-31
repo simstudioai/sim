@@ -5,8 +5,7 @@ interface ParseInternalToolInputOptions {
 }
 
 export type InternalToolInputParseResult<C extends AnyApiRouteContract> =
-  | { success: true; data: ContractBody<C> }
-  | { success: false; response: Response }
+  { success: true; data: ContractBody<C> } | { success: false; response: Response }
 
 export function parseInternalToolInput<C extends AnyApiRouteContract>(
   contract: C,

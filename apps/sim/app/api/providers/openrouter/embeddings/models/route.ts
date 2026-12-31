@@ -1,14 +1,15 @@
 import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import { providerModelsResponseSchema } from '@/lib/api/contracts/providers'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { fetchOpenRouterEmbeddingModelCatalog } from '@/lib/embeddings/openrouter-model-catalog.server'
-import { filterBlacklistedModels, isProviderBlacklisted } from '@/providers/utils'
+import { filterBlacklistedModels } from '@/providers/utils'
 
 const logger = createLogger('OpenRouterEmbeddingModelsAPI')
 
 export const GET = withRouteHandler(async (_request: NextRequest) => {
-  if (isProviderBlacklisted('openrouter')) {
+  if (isModelProviderHidden('openrouter')) {
     logger.info('OpenRouter provider is blacklisted, returning empty embedding models')
     return NextResponse.json({ models: [] })
   }

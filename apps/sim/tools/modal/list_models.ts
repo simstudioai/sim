@@ -6,10 +6,10 @@ import type {
 } from '@/tools/modal/types'
 import {
   extractModalError,
+  mapModalModel,
   MAX_MODAL_RESPONSE_BODY_BYTES,
   MODAL_MODEL_OUTPUT_PROPERTIES,
   MODAL_SHARED_INFERENCE_URL,
-  mapModalModel,
   modalOpenAiUrl,
   modalProxyAuthHeaders,
 } from '@/tools/modal/utils'

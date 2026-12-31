@@ -1,0 +1,191 @@
+import AppKit
+
+/// Shows the user where computer use is acting, with the agent cursor of Sim's landing page.
+///
+/// The window server plays every move, so no action waits for it.
+@MainActor final class AgentCursor {
+    /// The drawing's tip in its 22 × 24 view box, and its size on screen in points per unit.
+    private static let tip = CGPoint(x: 1.7, y: 1.7), scale: CGFloat = 25 / 22
+    /// How long the cursor stays after the last action. Longer than most pauses between an agent's actions.
+    private static let linger: Duration = .seconds(10)
+
+    private var panel: NSPanel?
+    /// Nested so each layer owns one kind of motion: travel, then the press dip around the tip. Between moves it stays still.
+    private let travel = CALayer(), mark = CALayer(), shell = CAShapeLayer()
+    private var fade: Task<Void, Never>?
+    private var visible = false
+
+    /// Glides to a global screen point (origin at the top left, as Accessibility reports it), and dips there for a
+    /// press. Hides instead where another app's window covers the point.
+    func show(at point: CGPoint, in pid: pid_t, press: Bool) {
+        guard showsApp(pid, at: point), let primary = NSScreen.screens.first else { return hide() }
+        let target = CGPoint(x: point.x, y: primary.frame.maxY - point.y)
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(target, $0.frame, false) }) else { return hide() }
+        let panel = self.panel ?? makePanel()
+        self.panel = panel
+        // The one window moves to the target's display: a window spanning displays is drawn on only one of them.
+        let sameScreen = panel.frame == screen.frame
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let start = travel.position
+        let end = CGPoint(x: target.x - screen.frame.minX, y: target.y - screen.frame.minY)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if !sameScreen { panel.setFrame(screen.frame, display: false); travel.removeAllAnimations() }
+        for layer in mark.sublayers ?? [] { layer.contentsScale = screen.backingScaleFactor }
+        travel.position = end
+        let glides = visible && sameScreen && !still
+        let arrival = glides ? glide(from: start, to: end) : 0
+        if !visible { setOpacity(1, duration: 0.15) }
+        if press, !still { dip(after: arrival) }
+        panel.orderFrontRegardless()
+        CATransaction.commit()
+        // The next action may keep the main thread busy, so the move is sent to the window server now.
+        CATransaction.flush()
+        visible = true
+        watch(point, in: pid)
+    }
+
+    /// Fades out, as when the agent turns to the keyboard, so the cursor never covers the text.
+    func hide() {
+        guard visible else { return }
+        fade?.cancel()
+        visible = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        setOpacity(0, duration: 0.2)
+        CATransaction.commit()
+        CATransaction.flush()
+        fade = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, !Task.isCancelled, !self.visible else { return }
+            self.mark.removeAllAnimations()
+            self.panel?.orderOut(nil)
+        }
+    }
+
+    /// Hides once the agent has paused for `linger`, or as soon as another window or Space takes over the point.
+    private func watch(_ point: CGPoint, in pid: pid_t) {
+        fade?.cancel()
+        fade = Task { [weak self] in
+            let end = ContinuousClock.now + Self.linger
+            repeat {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+            } while ContinuousClock.now < end && showsApp(pid, at: point)
+            self?.hide()
+        }
+    }
+
+    /// Fades from the opacity on screen, so showing during a fade-out does not flicker.
+    private func setOpacity(_ opacity: Float, duration: CFTimeInterval) {
+        let current = panel?.isVisible == true ? travel.presentation()?.opacity ?? 0 : 0
+        // A glide still running would offset the place the cursor next appears.
+        if opacity > 0 { travel.removeAllAnimations() }
+        travel.opacity = opacity
+        travel.add(Self.basic("opacity", from: current, to: opacity, duration: duration), forKey: "opacity")
+    }
+
+    /// Adds a move that leaves quickly and settles without a bounce, along one shallow arc, and returns when it
+    /// has all but arrived. Moves are additive: one that starts mid-flight bends the path instead of restarting it.
+    private func glide(from start: CGPoint, to end: CGPoint) -> CFTimeInterval {
+        let dx = end.x - start.x, dy = end.y - start.y, distance = hypot(dx, dy)
+        guard distance > 1 else { return 0 }
+        // Critically damped: 90% of the way in about 3.9 / rate seconds, 0.2 s nearby and 0.3 s across a display.
+        let rate = max(13, 20 - distance / 150)
+        let bend = min(distance * 0.12, 36) * (dx < 0 ? -1 : 1), samples = 30, duration = 9 / rate
+        let animation = CAKeyframeAnimation(keyPath: "position")
+        animation.values = (0...samples).map { index in
+            let time = duration * Double(index) / Double(samples)
+            // Exactly 1 at the end, so removing the animation moves nothing.
+            let progress = index == samples ? 1 : 1 - (1 + rate * time) * exp(-rate * time)
+            let arc = 4 * progress * (1 - progress) * bend, left = 1 - progress
+            return NSValue(point: CGPoint(x: -dx * left - dy / distance * arc, y: -dy * left + dx / distance * arc))
+        }
+        animation.duration = duration
+        animation.isAdditive = true
+        travel.add(animation, forKey: nil)
+        return 3.9 / rate
+    }
+
+    private func dip(after delay: CFTimeInterval) {
+        let begin = mark.convertTime(CACurrentMediaTime(), from: nil) + delay
+        let dip = CAKeyframeAnimation(keyPath: "transform.scale")
+        dip.values = [1, 0.86, 1]
+        dip.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        dip.duration = 0.2
+        dip.beginTime = begin
+        mark.add(dip, forKey: "dip")
+        let edge = Self.basic("strokeColor", from: NSColor.black.cgColor, to: shell.strokeColor as Any, duration: 0.4)
+        edge.beginTime = begin
+        shell.add(edge, forKey: "edge")
+    }
+
+    private static func basic(_ keyPath: String, from: Any, to: Any, duration: CFTimeInterval) -> CABasicAnimation {
+        let animation = CABasicAnimation(keyPath: keyPath)
+        animation.fromValue = from; animation.toValue = to; animation.duration = duration
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        return animation
+    }
+
+    private func makePanel() -> NSPanel {
+        // A helper run outside its bundle starts as a process that may not show windows.
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.ignoresMouseEvents = true
+        panel.setAccessibilityElement(false)
+        // Above menus, which the agent also uses.
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        let view = NSView()
+        view.wantsLayer = true
+        view.setAccessibilityElement(false)
+        panel.contentView = view
+
+        let outline = Self.path("M2.65 1.6C1.9 1.2 1.2 1.9 1.45 2.7L6.75 19.4C7 20.3 8.25 20.3 8.6 19.4L11.1 12.9L17.75 10.8C18.6 10.5 18.8 9.3 17.95 8.8Z")
+        let ink = NSColor(red: 10 / 255, green: 10 / 255, blue: 10 / 255, alpha: 1)
+        let surface = CAShapeLayer(), facet = CAShapeLayer(), fold = CAShapeLayer()
+        surface.path = outline
+        surface.fillColor = NSColor.white.withAlphaComponent(0.96).cgColor
+        surface.shadowPath = outline
+        surface.shadowOpacity = 0.24; surface.shadowRadius = 2.5; surface.shadowOffset = CGSize(width: 0, height: -2)
+        facet.path = Self.path("M2.1 1.8L11.1 12.9L7.7 19.8Z")
+        facet.fillColor = ink.withAlphaComponent(0.09).cgColor
+        fold.path = Self.path("M2.1 1.8L11.1 12.9")
+        fold.strokeColor = ink.withAlphaComponent(0.22).cgColor
+        fold.lineWidth = 0.65 * Self.scale
+        shell.path = outline
+        shell.fillColor = nil
+        // Firmer than on the landing page, whose hairline disappears on a white app.
+        shell.strokeColor = ink.withAlphaComponent(0.72).cgColor
+        shell.lineWidth = 0.9 * Self.scale
+        for layer in [surface, facet, fold, shell] { layer.lineJoin = .round; mark.addSublayer(layer) }
+        travel.opacity = 0
+        travel.addSublayer(mark)
+        view.layer?.addSublayer(travel)
+        return panel
+    }
+
+    /// The path for absolute M, L, C and Z commands, scaled, flipped to AppKit's upward y axis and with the tip at zero.
+    private static func path(_ commands: String) -> CGPath {
+        let path = CGMutablePath(), scanner = Scanner(string: commands)
+        func point() -> CGPoint {
+            CGPoint(x: (CGFloat(scanner.scanDouble() ?? 0) - tip.x) * scale, y: (tip.y - CGFloat(scanner.scanDouble() ?? 0)) * scale)
+        }
+        while let command = scanner.scanCharacter() {
+            switch command {
+            case "M": path.move(to: point())
+            case "L": path.addLine(to: point())
+            case "C": let first = point(), second = point(); path.addCurve(to: point(), control1: first, control2: second)
+            default: path.closeSubpath()
+            }
+        }
+        return path
+    }
+}

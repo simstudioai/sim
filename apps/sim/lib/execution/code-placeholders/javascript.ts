@@ -409,8 +409,7 @@ function assertSyntacticallyValidJavaScript(
   sourceFile: ts.SourceFile
 ): void {
   const diagnostics = Reflect.get(sourceFile, 'parseDiagnostics') as
-    | readonly ts.Diagnostic[]
-    | undefined
+    readonly ts.Diagnostic[] | undefined
   const diagnostic = diagnostics?.[0]
   if (!diagnostic) return
 
@@ -596,10 +595,7 @@ function isWriteIdentifier(node: ts.Identifier): boolean {
 }
 
 type TemplateToken =
-  | ts.NoSubstitutionTemplateLiteral
-  | ts.TemplateHead
-  | ts.TemplateMiddle
-  | ts.TemplateTail
+  ts.NoSubstitutionTemplateLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail
 
 const CONTAINS_INVALID_TEMPLATE_ESCAPE_FLAG = 1 << 11
 

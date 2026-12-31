@@ -1,0 +1,19 @@
+{
+  "namespace": "microsoftOnenote",
+  "methods": {
+    "create_notebook": "createNotebook",
+    "create_page": "createPage",
+    "create_section": "createSection",
+    "delete_page": "deletePage",
+    "get_page_content": "getPageContent",
+    "list_notebooks": "listNotebooks",
+    "list_pages": "listPages",
+    "list_sections": "listSections",
+    "update_page": "updatePage"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

@@ -1,40 +1,45 @@
 import type { ComponentType } from 'react'
-import { isTruthyEnv } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv } from '@/lib/core/config/env'
 import { isOllamaConfigured } from '@/lib/core/config/env-flags'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
-import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
+import {
+  holdsOwnDeploymentSuppliedCredential,
+  isTriggerModeSubBlock,
+} from '@/lib/workflows/subblocks/visibility'
 import type {
   BlockConfig,
   BlockToolParamsContext,
   OutputFieldDefinition,
   SubBlockConfig,
 } from '@/blocks/types'
-import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
+import { runsOnWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
+  getEvaluationModels,
   getHostedModels,
   getModelSunsetStatus,
   getProviderIcon,
   getProviderModels,
   isAutoModel,
   isCustomModelId,
-  isEvaluationModel,
   orderModelIdsByReleaseDate,
   resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
 import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import {
+  TOOL_CALL_PARAMS_REJECTED_MESSAGE,
+  ToolCallParamsError,
+} from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import { useProvidersStore } from '@/stores/providers/store'
@@ -254,10 +259,15 @@ export function getModelOptions() {
 
 /**
  * {@link getModelOptions} plus Auto (hosted only), for a block whose handler resolves
- * sim-auto through the model router before any provider lookup (router, evaluator).
+ * sim-auto through the model router before any provider lookup (the legacy Router).
  */
 export function getModelOptionsWithAuto() {
   return buildModelOptions({ includeEvaluation: false, includeAuto: true })
+}
+
+/** Router and Evaluator support Auto, and evaluation models answer them as typed questions. */
+export function getDecisionModelOptions() {
+  return buildModelOptions({ includeEvaluation: true, includeAuto: true })
 }
 
 /** Agent supports Auto and both conversational and native evaluation models. */
@@ -276,6 +286,7 @@ export function getAgentModelOptions() {
 export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new Map([
   [getModelOptions, { auto: false }],
   [getModelOptionsWithAuto, { auto: true }],
+  [getDecisionModelOptions, { auto: true }],
 ])
 
 /**
@@ -294,24 +305,49 @@ interface ModelOption {
   searchTerms?: readonly string[]
 }
 
+/** Whether a sub-block is a model field offering Sim's model catalog, as the model blocks' are. */
+export function isCatalogModelField(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (MODEL_OPTION_SOURCES.has(subBlock.options) || subBlock.options === getAgentModelOptions)
+  )
+}
+
 /** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
 export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
   return (
     subBlock.id === 'model' &&
-    (subBlock.options === getAgentModelOptions || subBlock.options === getModelOptionsWithAuto)
+    (subBlock.options === getAgentModelOptions ||
+      MODEL_OPTION_SOURCES.get(subBlock.options)?.auto === true)
   )
 }
 
 /**
+ * The model a model field declaring `declared` starts on and, when empty, runs on this
+ * deployment: the built-in defaults map to the deployment's (`resolveModelDefaults`), resolved
+ * from the server's settings on the server and read off the server-projected deployment shape in
+ * the browser, where those settings are absent. Any other declared default stands for itself.
+ */
+export function resolveDeclaredModelDefault(declared: string): string {
+  const modelDefaults =
+    typeof window === 'undefined' ? resolveModelDefaults() : getDeploymentShape().modelDefaults
+  return modelDefaults?.[declared] ?? declared
+}
+
+/**
  * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
- * where the field offers it, then the field's declared default. A caller takes the first one
- * the workspace's permission group allows, so a group that denies Auto still gets a model.
- * Self-hosted deployments have no Auto, so they keep the declared default.
+ * where the field offers it, then the field's declared default, which a built-in default maps to
+ * the deployment's ({@link resolveDeclaredModelDefault}). A caller takes the
+ * first one the workspace's permission group allows, so a group that denies Auto still gets
+ * a model. Self-hosted deployments have no Auto, so they keep the declared default.
  */
 export function getModelFieldDefaults(
   subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>
 ): string[] {
-  const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
+  const declared =
+    typeof subBlock.defaultValue === 'string'
+      ? [resolveDeclaredModelDefault(subBlock.defaultValue)]
+      : []
   return getDeploymentShape().hosted && offersAutoModel(subBlock)
     ? [SIM_AUTO_MODEL_ID, ...declared]
     : declared
@@ -350,12 +386,15 @@ function buildModelOptions({
     ])
   )
 
+  const evaluationModels = new Set(getEvaluationModels())
   const options: ModelOption[] = allModels
     .filter(
       (model) =>
         getModelSunsetStatus(model) !== 'deprecated' &&
-        (includeEvaluation || !isEvaluationModel(model))
+        (includeEvaluation || !evaluationModels.has(model))
     )
+    // Evaluation models go last: a field whose default is unavailable takes the first option.
+    .sort((a, b) => Number(evaluationModels.has(a)) - Number(evaluationModels.has(b)))
     .map((model) => {
       const icon = getProviderIcon(model)
       const openModel = getOpenModelPresentation(model)
@@ -505,7 +544,7 @@ const SERIALIZATION_FALLBACK_PROVIDER: ProviderId = 'openai'
  * still hold a `<variable.x>` reference, it may be sim-auto, which has no provider until
  * the model router resolves it, and gateway providers (OpenRouter, vLLM, LiteLLM, Ollama, …)
  * are deliberately absent from that map even when the model id is perfectly valid. The
- * first two answer as {@link DEFAULT_BLOCK_MODEL}; anything else is left to
+ * first two answer as the deployment's default model; anything else is left to
  * `getProviderFromModel`, which defaults an unrecognised id to `ollama` rather than
  * failing with an error the user cannot act on.
  *
@@ -518,7 +557,7 @@ export function resolveModelProviderId(model: unknown): ProviderId {
   const candidate =
     typeof model === 'string' && model && !containsReference(model) && !isAutoModel(model)
       ? model
-      : DEFAULT_BLOCK_MODEL
+      : resolveDeclaredModelDefault(DEFAULT_BLOCK_MODEL)
 
   try {
     return getProviderFromModel(candidate)
@@ -577,26 +616,38 @@ export function getModelCapabilityCondition(
 export function getApiKeyCondition() {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
-    const shouldShow = shouldRequireApiKeyForModel(model)
+    const shouldShow = shouldRequireApiKeyForModel(model) || keepsOwnAzureCredentials(model, values)
     return buildModelVisibilityCondition(model, shouldShow)
   }
 }
 
 /**
- * Whether the API Key field must be filled where it shows. It always must on self-hosted Sim,
- * decided without reading `values` so the workflow SDK catalog still marks the key required.
- * On hosted Sim a provider that runs on the workspace's BYOK key ({@link runsOnHostedWorkspaceKey})
- * needs nothing typed here; the field stays visible, and a key typed into it is used when the
- * workspace has no BYOK key. A run with no key anywhere fails with the provider's own error.
+ * An Azure block that holds its own endpoint, version or key keeps its API Key field where the
+ * deployment supplies Azure, so the key it signs with is never swapped for the deployment's.
+ */
+function keepsOwnAzureCredentials(
+  model: string,
+  values: Record<string, unknown> | undefined
+): boolean {
+  if (!getDeploymentShape().azureConfigured) return false
+  const provider = findProviderFromModel(model.trim())
+  if (provider !== 'azure-openai' && provider !== 'azure-anthropic') return false
+  return holdsOwnDeploymentSuppliedCredential('azureConfigured', values)
+}
+
+/**
+ * Whether the API Key field must be filled where it shows. A provider that runs on the workspace's
+ * BYOK key ({@link runsOnWorkspaceKey}) needs nothing typed here; the field stays visible, and a
+ * key typed into it is used when the workspace has no BYOK key. A run with no key anywhere fails
+ * with `MissingApiKeyError`, which names both places.
  */
 export function getApiKeyRequiredCondition() {
   return (values?: Record<string, unknown>) => {
-    if (!getDeploymentShape().hosted) return REQUIRED_WHERE_SHOWN
     const model = typeof values?.model === 'string' ? values.model : ''
     // A reference after the namespace still names its provider; a bare reference names none.
     const literalProvider = model && !containsReference(model.split('/')[0])
     const provider = literalProvider ? findConfiguredModelProvider(model) : null
-    if (provider && runsOnHostedWorkspaceKey(provider)) {
+    if (provider && runsOnWorkspaceKey(provider, getDeploymentShape().hosted)) {
       return { field: 'model', value: model, not: true }
     }
     return REQUIRED_WHERE_SHOWN
@@ -606,10 +657,10 @@ export function getApiKeyRequiredCondition() {
 /**
  * Visibility condition for the Cohere reranker API key field on the Knowledge block.
  * Hidden on hosted Sim (platform supplies the key via workspace BYOK or rotating env keys)
- * and on self-hosted deployments that have set `NEXT_PUBLIC_COHERE_CONFIGURED=true` to
- * indicate `COHERE_API_KEY` is pre-configured server-side. Otherwise shown (and required)
- * whenever reranking is enabled for a search operation, mirroring the agent block's
- * `getApiKeyCondition` pattern.
+ * and on self-hosted deployments whose server holds `COHERE_API_KEY` (or
+ * `COHERE_API_KEY_1/2/3`), which the deployment shape reports as `cohereConfigured`.
+ * Otherwise shown (and required) whenever reranking is enabled for a search operation,
+ * mirroring the agent block's `getApiKeyCondition` pattern.
  */
 export function getCohereRerankerApiKeyCondition() {
   return () => {
@@ -628,9 +679,9 @@ export function getCohereRerankerApiKeyCondition() {
 /**
  * Whether `model` can only run with credentials that live on the block beyond an
  * API key: a Vertex credential, Bedrock AWS keys, or an Azure endpoint,
- * unless the deployment supplies them server-side (the same env flags that hide
- * those fields). The fields render only while the block's own `model` is in
- * that provider family, so nothing outside the family can inherit them.
+ * unless the deployment supplies them server-side (the same deployment-shape
+ * facts that hide those fields). The fields render only while the block's own
+ * `model` is in that provider family, so nothing outside the family can inherit them.
  */
 export function requiresProviderFamilyCredentials(model: string): boolean {
   return providerRequiresFamilyCredentials(findProviderFromModel(model.trim()))
@@ -643,7 +694,7 @@ export function requiresProviderFamilyCredentials(model: string): boolean {
  */
 export function providerRequiresFamilyCredentials(provider: string | null | undefined): boolean {
   if (provider === 'vertex') return true
-  if (provider === 'bedrock') return !isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))
+  if (provider === 'bedrock') return getDeploymentShape().bedrockDeploymentCredentials !== true
   if (provider === 'azure-openai' || provider === 'azure-anthropic') {
     return !getDeploymentShape().azureConfigured
   }
@@ -759,7 +810,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Access Key ID',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -770,7 +821,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Secret Access Key',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -838,7 +889,7 @@ export function getProviderCredentialSubBlocks(
       password: true,
       placeholder: 'https://your-resource.services.ai.azure.com',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {
@@ -847,7 +898,7 @@ export function getProviderCredentialSubBlocks(
       type: 'short-input',
       placeholder: 'Enter API version',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {
@@ -864,7 +915,7 @@ export function getProviderCredentialSubBlocks(
       id: 'vertexLocation',
       title: 'Vertex AI Location',
       type: 'short-input',
-      placeholder: 'us-central1',
+      placeholder: 'global',
       connectionDroppable: false,
       required: true,
       condition: getModelProviderCondition('vertex'),
@@ -974,6 +1025,38 @@ export function parseOptionalJsonInput<T = unknown>(value: unknown, label: strin
   }
 
   return value as T
+}
+
+interface DropdownOption {
+  label: string
+  id: string
+}
+
+/**
+ * The option an optional dropdown on an update operation leads with. A dropdown seeds its first
+ * option into an untouched field, so without it every run would overwrite the provider's value.
+ */
+export const NO_CHANGE_OPTION: DropdownOption = { label: 'No change', id: '' }
+
+/**
+ * Options for an optional dropdown that create and update operations share. A known
+ * `seedingOperations` operation lists `options` alone, so it still seeds its first option, on the
+ * canvas and in an agent tool row alike. Any other operation leads with "No change". Called without
+ * values (Copilot validation, catalogs), "No change" goes last so the listed default stays first.
+ * Pair it with `dependsOn: ['operation']` so switching the operation clears the value and it
+ * reseeds.
+ */
+export function noChangeOptionsUnless(
+  seedingOperations: readonly string[],
+  options: readonly DropdownOption[]
+): (params?: { values: Record<string, unknown> }) => DropdownOption[] {
+  return (params) => {
+    if (!params) return [...options, NO_CHANGE_OPTION]
+    const operation = params.values.operation
+    return typeof operation === 'string' && seedingOperations.includes(operation)
+      ? [...options]
+      : [NO_CHANGE_OPTION, ...options]
+  }
 }
 
 const COLUMN_SELECTION_LABEL = 'Columns to Return'
@@ -1158,19 +1241,11 @@ export function blockFieldOrToolArg(
 }
 
 /**
- * What the model is told when a block rejects a tool call's params. Deliberately static: a
- * mapper's own message can quote the value it rejected (`Invalid Limit "…"`, a JSON parse
- * snippet), and by then a model-written `{{SECRET}}` placeholder has been resolved to plaintext.
- */
-const TOOL_CALL_PARAMS_REJECTED_MESSAGE =
-  'The tool was not run: its arguments could not be mapped to the tool inputs. Check the argument values (filters, sort, row data, limit) and try again.'
-
-/**
- * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} so
- * the call fails instead of running on the raw merged params. Use it where those raw params are
- * unsafe: a pinned value under a block-only key (a filter builder) drops out of them, leaving the
- * model's own argument for the same tool param in its place. The original error stays on `cause`
- * for server logs; the canvas rethrows it unchanged.
+ * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} with
+ * the generic message. Agent tool calls fail on any mapper error already; this also stops paths
+ * that otherwise run the raw params (a Human-in-the-loop notification tool), for mappers whose raw
+ * params would be unsafe to run. The original error stays on `cause` for server logs; the canvas
+ * rethrows it unchanged.
  */
 export function failToolCallOnError<T>(
   context: BlockToolParamsContext | undefined,

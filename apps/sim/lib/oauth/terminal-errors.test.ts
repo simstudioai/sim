@@ -75,7 +75,7 @@ describe('isCredentialRevocationError', () => {
 })
 
 describe('markCredentialDead / getRecentTerminalError / clearDeadFlag', () => {
-  it.each(['slack:T08CM6ZNYBE'])(
+  it.each(['slack:T00000000'])(
     'reconnect clears the matching private refresh flag for %s',
     async (scopeKey) => {
       const redis = createFakeRedis()

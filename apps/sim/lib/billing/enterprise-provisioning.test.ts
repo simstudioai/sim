@@ -187,6 +187,8 @@ describe('Enterprise issuance preflight', () => {
     queueTableRows(schemaMock.workspace, [])
     queueTableRows(schemaMock.workspace, [])
     queueTableRows(schemaMock.subscription, [])
+    // The run count reaches the ledger first: the cost read checks the rollup state before it.
+    queueTableRows(schemaMock.usageLog, [{ workflowRuns: 4 }])
     queueTableRows(schemaMock.usageLog, [{ cost: '150' }])
 
     const result = await getEnterpriseIssuancePreflight({
@@ -207,7 +209,7 @@ describe('Enterprise issuance preflight', () => {
         currentEnd: '2027-08-01T00:00:00.000Z',
         source: 'reporting',
       },
-      usage: { usedDollars: 150, limitDollars: 1_225 },
+      usage: { usedDollars: 150, limitDollars: 1_225, workflowRuns: 4 },
       configuredUsageLimitDollars: 1_200,
       prepaidBalanceDollars: 25,
       effectiveUsageLimitDollars: 1_225,

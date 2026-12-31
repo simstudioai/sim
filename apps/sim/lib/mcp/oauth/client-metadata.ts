@@ -1,10 +1,10 @@
 import {
   getMcpOauthClientMetadataDocumentContract,
   type McpOauthClientMetadataDocument,
-  mcpOauthCallbackContract,
 } from '@/lib/api/contracts/mcp'
 import { isHosted, isMcpOauthClientMetadataDocumentEnabled } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 
 /** Square app icon, which consent screens show beside the client name. */
 const MCP_OAUTH_CLIENT_LOGO_PATH = '/favicon/web-app-manifest-512x512.png'
@@ -15,14 +15,6 @@ const MCP_OAUTH_CLIENT_LOGO_PATH = '/favicon/web-app-manifest-512x512.png'
  * dynamically instead.
  */
 const CLIENT_METADATA_DOCUMENT_EXCLUDED_HOSTS: ReadonlySet<string> = new Set(['mcp.canva.com'])
-
-/**
- * The redirect URI Sim sends in every MCP authorization request. Clients registered dynamically
- * recorded this exact string, and the metadata document lists it, so it must not change shape.
- */
-export function getMcpOauthRedirectUrl(): string {
-  return `${getBaseUrl()}${mcpOauthCallbackContract.path}`
-}
 
 /**
  * The metadata document's URL, normalized because the authorization server compares it to the

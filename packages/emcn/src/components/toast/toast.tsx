@@ -438,7 +438,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
                   <Icon className={chipContentIconClass} />
                 </span>
               }
-              className='text-[var(--text-body)] text-sm leading-5'
+              className='text-sm leading-5 text-[var(--text-body)]'
               reduceMotion={reduceMotion}
             />
           </div>
@@ -461,7 +461,7 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
             expanded={hovered}
             clampLines={3}
             lineHeightPx={18}
-            className='text-[var(--text-muted)] text-small leading-[18px]'
+            className='text-small leading-[18px] text-[var(--text-muted)]'
             reduceMotion={reduceMotion}
           />
         ) : null}

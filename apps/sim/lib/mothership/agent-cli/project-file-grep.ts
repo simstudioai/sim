@@ -1,13 +1,14 @@
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import type { CursorKey } from '@/lib/api/list-query'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
 import {
   executeGrep,
-  type GrepMaterialized,
   grepListingStoppedMessage,
+  type GrepMaterialized,
+  mapGrepFileReads,
   MAX_GREP_BYTES_PER_FILE,
   MAX_GREP_FILES,
   MAX_GREP_LIST_PAGES,
-  mapGrepFileReads,
   withGrepReadSlot,
 } from '@/lib/mothership/agent-cli/engines/universal-grep'
 import { admitProjectFileProvenance } from '@/lib/mothership/agent-cli/project-file-provenance'
@@ -56,7 +57,7 @@ export function grepProjectFiles(
           context.signal
         )
         for (const item of page.files) {
-          const folder = (item.folderPath ?? '').replace(/^\/+|\/+$/g, '')
+          const folder = stripSurroundingSlashes(item.folderPath ?? '')
           const label = folder ? `${folder}/${item.name}` : item.name
           if (
             nameFilter &&
@@ -76,8 +77,7 @@ export function grepProjectFiles(
           }
           if (selectedFiles.length >= MAX_GREP_FILES) {
             reportIncomplete(
-              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`,
-              { bounded: true }
+              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`
             )
             break inventory
           }
@@ -86,7 +86,7 @@ export function grepProjectFiles(
         if (!page.nextKeys) break
         after = page.nextKeys
         if (pageNumber === MAX_GREP_LIST_PAGES - 1)
-          reportIncomplete(grepListingStoppedMessage('files'), { bounded: true })
+          reportIncomplete(grepListingStoppedMessage('files'))
       }
       const searched = await mapGrepFileReads(
         selectedFiles,
@@ -100,15 +100,22 @@ export function grepProjectFiles(
                 executeCopilotProjectFileUseCase(
                   context,
                   readProjectFileText,
-                  { ...target, maxBytes: MAX_GREP_BYTES_PER_FILE, skipFolderPath: true },
+                  {
+                    ...target,
+                    maxBytes: MAX_GREP_BYTES_PER_FILE,
+                    skipFolderPath: true,
+                    // A scan: the grep records the files it returns matching lines from.
+                    recordUse: false,
+                  },
                   target
                 ),
               context.signal
             )
-          } catch {
+          } catch (error) {
             context.signal?.throwIfAborted()
             reportIncomplete(
-              `files/${label} (${item.id}): could not read text; use files read to inspect the error.`
+              `files/${label} (${item.id}): could not read text; use files read to inspect the error.`,
+              { readError: error }
             )
             return { scope: 'files', id: item.id, label, text: null }
           }
@@ -128,7 +135,13 @@ export function grepProjectFiles(
               `files/${label} (${item.id}): text extraction is ${read.degraded ? 'degraded' : 'truncated'}; use files read or files get to inspect it.`
             )
           }
-          return { scope: 'files', id: item.id, label, text: read.degraded ? null : read.text }
+          return {
+            scope: 'files',
+            id: item.id,
+            label,
+            text: read.degraded ? null : read.text,
+            usedFileIds: read.usedFileIds,
+          }
         }
       )
       return [...searched, ...skipped]

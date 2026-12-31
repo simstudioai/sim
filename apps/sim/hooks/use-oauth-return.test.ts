@@ -104,7 +104,7 @@ describe('resolveOAuthMessage', () => {
 
     await expect(resolveOAuthMessage(context)).resolves.toEqual({
       kind: 'error',
-      text: 'We couldn’t verify the "New Gmail" connection. Try again.',
+      text: 'Failed to verify the "New Gmail" connection. Try again.',
     })
   })
 })

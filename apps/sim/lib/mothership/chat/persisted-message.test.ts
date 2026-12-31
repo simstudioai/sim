@@ -661,11 +661,9 @@ describe('compactToolCallParams', () => {
     'bounds a stored %s call, which renders as interrupted and never re-runs or asks to approve',
     (state) => {
       const compacted = compactToolCallParams(sandboxCall(state))
-      const stdout = (
-        compacted.contentBlocks?.[0].toolCall?.params?.request as {
-          invocation: { stdout: string }
-        }
-      ).invocation.stdout
+      const request = compacted.contentBlocks?.[0].toolCall?.params?.request
+      if (!request) throw new Error('the compacted call lost its request')
+      const stdout = (request as { invocation: { stdout: string } }).invocation.stdout
       expect(stdout.length).toBeLessThanOrEqual(1024)
     }
   )

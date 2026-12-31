@@ -58,7 +58,6 @@ export const cancelSearchJobTool: ToolConfig<
 
   errorExtractor: ErrorExtractorId.SPLUNK_ERRORS,
 
-  /** Inline by necessity — see the note on `runSearchTool.outputs`. */
   outputs: {
     sid: { type: 'string', description: 'Search ID of the cancelled job' },
     messages: {

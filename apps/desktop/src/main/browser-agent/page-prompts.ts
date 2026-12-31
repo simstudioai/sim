@@ -418,23 +418,51 @@ export function handleSelectPasskeyAccount(
 }
 
 /**
- * `app.on('select-client-certificate')` for agent browser tabs. Electron's
- * default sends the first certificate to any site that asks; a browser tab
- * sends one only after the user picks it, and the prompt never takes focus,
- * since a subresource can ask. The main window keeps the default.
+ * The host a client-certificate request names. Electron passes the TLS
+ * server's `host:port`, not a URL; the default HTTPS port is dropped, as a
+ * URL's `host` drops it.
+ */
+function clientCertificateHost(hostAndPort: string): string | null {
+  try {
+    return new URL(`https://${hostAndPort}`).host.toLowerCase() || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * `app.on('select-client-certificate')`. Electron's default sends the first
+ * certificate to any site that asks. A browser tab sends one only after the
+ * user picks it, and the prompt never takes focus, since a subresource can
+ * ask. Every other contents (the Sim window, MCP sign-in popups) keeps the
+ * default only for the Sim server itself, over https, and sends nothing
+ * elsewhere.
  */
 export function handleSelectClientCertificate(
+  appOrigin: () => string,
   event: { preventDefault(): void },
   contents: WebContents | null,
-  url: string,
+  hostAndPort: string,
   certificates: Certificate[],
   callback: (certificate?: Certificate) => void
 ): void {
-  if (!contents || contents.isDestroyed() || !isAgentWebContents(contents)) return
+  const requestHost = clientCertificateHost(hostAndPort)
+  if (!contents || contents.isDestroyed() || !isAgentWebContents(contents)) {
+    // Only TLS asks for a certificate, so only an https Sim server ever needs it.
+    const simOrigin = parseHttpUrl(appOrigin())
+    if (
+      requestHost &&
+      simOrigin?.protocol === 'https:' &&
+      requestHost === simOrigin.host.toLowerCase()
+    ) {
+      return
+    }
+    event.preventDefault()
+    callback()
+    return
+  }
   event.preventDefault()
   withPrompt('a client certificate choice', callback, (answer) => {
-    const requestUrl = parseHttpUrl(url)
-    const requestHost = requestUrl?.protocol === 'https:' ? requestUrl.host.toLowerCase() : null
     const choices = uniqueChoices(
       certificates,
       (certificate) => certificate?.fingerprint,
@@ -499,9 +527,9 @@ function isTopDocument(
   try {
     return Boolean(
       frame &&
-        frame.parent === null &&
-        frame.frameTreeNodeId === contents.mainFrame.frameTreeNodeId &&
-        frame.origin === origin
+      frame.parent === null &&
+      frame.frameTreeNodeId === contents.mainFrame.frameTreeNodeId &&
+      frame.origin === origin
     )
   } catch {
     return false

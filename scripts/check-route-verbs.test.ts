@@ -71,7 +71,7 @@ export async function parseUpdate(request) { return parseRequest(updateContract,
 export const PUT = withRouteHandler((request) => parseUpdate(request))`
     expect(rawRouteContractSites(source)).toEqual([{ verb: 'PUT', identifier: 'updateContract' }])
   })
-  it('checks a handler exported as \`export { GET }\`', () => {
+  it('checks a handler exported as `export { GET }`', () => {
     const source = `const GET = withRouteHandler((request) => parseRequest(listContract, request, {}))
 export { GET }`
     expect(rawRouteContractSites(source)).toEqual([{ verb: 'GET', identifier: 'listContract' }])

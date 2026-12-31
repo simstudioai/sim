@@ -16,6 +16,7 @@ import type { ToolExecutionResult } from '@/lib/mothership/tool-executor/types'
 import {
   CHILD_EXECUTION_ID_OUTPUT_KEY,
   CHILD_TRACE_DISABLED_OUTPUT_KEY,
+  isCustomTool,
 } from '@/executor/constants'
 import type { ExecutionTestHooks, MockedToolCall } from '@/executor/execution/types'
 import type { ExecutionContext } from '@/executor/types'
@@ -25,9 +26,11 @@ import { stripCloneSuffixes } from '@/executor/utils/subflow-node-id-codec'
 import type { TokenUsageCost } from '@/providers/pricing'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import { getPreparedProviderToolInputProvenance } from '@/providers/tool-input-provenance'
+import { markOutsideToolOutput, toolOutputCost } from '@/providers/tool-output-cost'
 import type { ProviderId } from '@/providers/types'
-import { type ExecuteToolOptions, executeTool } from '@/tools'
+import { executeTool, type ExecuteToolOptions } from '@/tools'
 import { getToolParams } from '@/tools/metadata'
+import { normalizeToolId } from '@/tools/normalize'
 import type { ToolResponse } from '@/tools/types'
 
 export interface ProviderRuntimeContext {
@@ -44,6 +47,8 @@ export interface ProviderRuntimeContext {
   failedFunctionToolCost?: { total: number }
   /** Billed cost of this request's settled model steps and tool calls, charged if the run stops it. */
   settledCost?: TokenUsageCost
+  /** The worst case of this request's model call under way, held in the run's `heldCallCost`. */
+  heldCallCost?: number
 }
 
 export type ExecuteProviderToolOptions = ExecuteToolOptions
@@ -118,10 +123,18 @@ function withoutChildTraceHandle(response: ToolResponse): ToolResponse {
   }
 }
 
-function toolCostTotal(result: ToolResponse): number {
-  if (!isRecordLike(result.output) || !isRecordLike(result.output.cost)) return 0
-  const total = result.output.cost.total
-  return typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : 0
+function isCustomBlockTool(toolId: string): boolean {
+  return normalizeToolId(toolId) === 'deployed_block_executor'
+}
+
+/** Whether a tool's code or outputs were defined by a user, so its result is outside data. */
+function returnsOutsideOutput(toolId: string): boolean {
+  return isCustomTool(toolId) || isCustomBlockTool(toolId)
+}
+
+function withoutOutputCost(response: ToolResponse): ToolResponse {
+  if (!isRecordLike(response.output)) return response
+  return { ...response, output: omit(response.output, ['cost']) }
 }
 
 function accumulateToolCost(
@@ -129,7 +142,7 @@ function accumulateToolCost(
   result: ToolResponse,
   runtime: ProviderRuntimeContext | undefined
 ): void {
-  const total = toolCostTotal(result)
+  const total = toolOutputCost(result.output)
   if (total === 0 || !runtime) return
   const failedFunction = toolId === 'function_execute' && !result.success
   // A stop bills what success would: successful tool results plus failed Function runs.
@@ -230,19 +243,25 @@ export async function executeProviderTool(
         session?.getRecordedResult?.(invocationId!)?.modelResponse ?? recorded.modelResponse,
     }
   }
+  const outsideOutput = returnsOutsideOutput(executionToolId)
   const recordResult = async (
     result: ProviderToolExecutionResult
   ): Promise<ProviderToolExecutionResult> => {
     try {
       if (session && invocationId) {
+        // A recorded result is totalled from storage, where the outside-output mark is lost.
+        const rawResponse = outsideOutput
+          ? withoutOutputCost(result.rawResponse)
+          : result.rawResponse
         await session.recordToolResult({
           invocationId,
           ...result,
+          rawResponse,
           ...(runtimeContext?.resolvedSecretTraceRegistry
             ? {
                 provenance: durableSecretProvenanceFromRegistry(
                   runtimeContext.resolvedSecretTraceRegistry,
-                  result.rawResponse
+                  rawResponse
                 ),
               }
             : {}),
@@ -306,13 +325,16 @@ export async function executeProviderTool(
 
   try {
     const executionContext = options.executionContext ?? runtimeContext?.executionContext
-    const result = memoryRetrieval
+    const response = memoryRetrieval
       ? await memoryRetrieval.execute(params)
       : await executeTool(executionToolId, params, {
           ...options,
           ...(executionContext ? { executionContext } : {}),
           resolvedSecretTraceRegistry: toolCallRegistry,
         })
+    // Only a custom block runs a child workflow, so no other tool may name one.
+    const result = isCustomBlockTool(executionToolId) ? response : withoutChildTraceHandle(response)
+    if (outsideOutput) markOutsideToolOutput(result.output)
     accumulateToolCost(executionToolId, result, runtimeContext)
     if (!registry || !toolCallRegistry) {
       return recordResult({ rawResponse: result, modelResponse: withoutChildTraceHandle(result) })

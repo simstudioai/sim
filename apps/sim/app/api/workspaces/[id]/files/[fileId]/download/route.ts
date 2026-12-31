@@ -4,11 +4,7 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  internalFileAnalytics,
-  internalFileErrorPolicies,
-  internalFilePresenters,
-} from '@/lib/workspace-files/api'
+import { internalFileErrorPolicies, internalFilePresenters } from '@/lib/workspace-files/api'
 import { downloadWorkspaceFile } from '@/lib/workspace-files/application/download-workspace-file'
 
 export const dynamic = 'force-dynamic'
@@ -25,6 +21,5 @@ export const POST = defineInternalJsonRoute({
     assertedWorkspaceId: params.id,
   }),
   useCase: downloadWorkspaceFile,
-  onSuccess: internalFileAnalytics.downloaded,
   present: internalFilePresenters.downloadUrl,
 })

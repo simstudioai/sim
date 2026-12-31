@@ -42,10 +42,7 @@ export async function handoffFileCreatorsInTx(
     .where(versionedCondition)
     .orderBy(asc(workspaceFiles.id))
     .for('update')
-  const heads = await loadWorkspaceFileVersionHeads(
-    tx.select({ id: workspaceFiles.id }).from(workspaceFiles).where(versionedCondition),
-    tx
-  )
+  const heads = await loadWorkspaceFileVersionHeads(versionedCondition, tx)
   for (const file of versioned) {
     const head = heads.get(file.id)
     if (isVersionHeadCurrent(head, file)) continue

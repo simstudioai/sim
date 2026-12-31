@@ -1,5 +1,5 @@
 import { sha256Hex } from '@sim/security/hash'
-import { liveDocumentKey } from '@/lib/sim-search/live/reference'
+import { liveDocumentKey } from '@/lib/knowledge/search/live-reference'
 
 /**
  * Stable opaque citation IDs keep the model from rewriting long live references. The hash covers

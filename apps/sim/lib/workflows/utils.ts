@@ -8,7 +8,8 @@ import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { materializeInlineExecutionValue } from '@/lib/execution/payloads/inline-materialization.server'
 import type { ExecutionMaterializationContext } from '@/lib/execution/payloads/materialization.server'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { stampWorkspaceLastRun } from '@/lib/workspaces/inactivity'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 import type { ExecutionResult } from '@/executor/types'
 
 const logger = createLogger('WorkflowUtils')
@@ -139,23 +140,20 @@ export async function resolveWorkflowIdForUser(
     }
   }
 
-  const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId, 'all')
-  const workspaceIdList = accessibleRows.map((row) => row.workspace.id)
-  const allowedWorkspaceIds = workspaceId
-    ? workspaceIdList.filter((candidateWorkspaceId) => candidateWorkspaceId === workspaceId)
-    : workspaceIdList
-  if (allowedWorkspaceIds.length === 0) {
-    return {
-      status: 'not_found',
-      message: 'No workflows found. Create a workflow first or provide a valid workflowId.',
-    }
-  }
-
   const workflowRows = await db
-    .select()
+    .select({
+      id: workflowTable.id,
+      name: workflowTable.name,
+      workspaceId: workflowTable.workspaceId,
+      folderId: workflowTable.folderId,
+    })
     .from(workflowTable)
     .where(
-      and(inArray(workflowTable.workspaceId, allowedWorkspaceIds), isNull(workflowTable.archivedAt))
+      and(
+        inArray(workflowTable.workspaceId, accessibleWorkspaceIdsQuery(userId, 'all')),
+        workspaceId ? eq(workflowTable.workspaceId, workspaceId) : undefined,
+        isNull(workflowTable.archivedAt)
+      )
     )
     .orderBy(asc(workflowTable.sortOrder), asc(workflowTable.createdAt), asc(workflowTable.id))
 
@@ -230,7 +228,8 @@ export async function resolveWorkflowIdForUser(
  * increment happens in SQL: concurrent runs of one workflow settle at the same
  * time, and a read-then-write would let one overwrite the other's count.
  * Resolves `null` when the workflow was deleted while its run settled, which
- * leaves nothing to count.
+ * leaves nothing to count. Also stamps the workspace's last run, at most once an
+ * hour ({@link stampWorkspaceLastRun}).
  */
 export async function updateWorkflowRunCounts(workflowId: string, runs = 1) {
   try {
@@ -241,11 +240,12 @@ export async function updateWorkflowRunCounts(workflowId: string, runs = 1) {
         lastRunAt: new Date(),
       })
       .where(eq(workflowTable.id, workflowId))
-      .returning({ runCount: workflowTable.runCount })
+      .returning({ runCount: workflowTable.runCount, workspaceId: workflowTable.workspaceId })
     if (!updated) {
       logger.info(`Skipped run count for deleted workflow ${workflowId}`)
       return null
     }
+    if (updated.workspaceId) await stampWorkspaceLastRun(updated.workspaceId)
 
     return {
       success: true,

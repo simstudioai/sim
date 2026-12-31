@@ -1,9 +1,9 @@
+import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 /**
  * Covers the phase annotation that separates "never answered" from "answered, but the
  * body never arrived" — the runtime reports both as a bare `TimeoutError`.
  */
 import { providersMock } from '@sim/testing/mocks/providers.mock'
-import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeResponsesProviderRequest } from '@/providers/openai/core'

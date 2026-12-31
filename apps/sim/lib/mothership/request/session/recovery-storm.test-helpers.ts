@@ -269,6 +269,7 @@ export function createRecoveryHarness(
       })
     })
 
+    // eslint-disable-next-line vitest/no-duplicate-hooks -- registered by registerChatFixture inside the caller's describe, separately from the worker teardown above
     afterAll(async () => {
       for (const chatId of chatIds) {
         await db.delete(copilotMessages).where(eq(copilotMessages.chatId, chatId))

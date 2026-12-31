@@ -6,13 +6,15 @@ import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
 import { compareStrings } from '@sim/utils/string'
 import { and, asc, inArray, isNull, or } from 'drizzle-orm'
 import JSZip from 'jszip'
+import { recordContentUse } from '@/lib/content-use/record'
 import { requireAdmittedContent } from '@/lib/core/application/content-delivery'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { readProjectFileArtifact } from '@/lib/projects/files/application/artifacts'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { readProjectFileArtifactForArchive } from '@/lib/projects/files/application/artifacts'
 import type {
   ProjectFileAuthorizationContext,
   ProjectFileTarget,
@@ -33,11 +35,11 @@ import { downloadFile } from '@/lib/uploads/core/storage-service'
 import { extractEmbeddedFileRefs } from '@/lib/uploads/server/embedded-image-refs'
 import {
   createMarkdownExport,
-  MAX_EXPORT_ASSET_BYTES,
-  MAX_EXPORT_TOTAL_BYTES,
   type MarkdownExportAsset,
   type MarkdownExportResult,
   MarkdownExportSizeError,
+  MAX_EXPORT_ASSET_BYTES,
+  MAX_EXPORT_TOTAL_BYTES,
 } from '@/lib/uploads/server/markdown-export'
 import { bufferZipWithinLimit } from '@/lib/uploads/server/zip'
 import { getWorkspaceFileSize } from '@/lib/uploads/shared/types'
@@ -79,6 +81,8 @@ interface DownloadResult {
   contentType: 'application/zip'
   fileCount: number
   secretProvenance: WorkspaceFileSecretProvenance
+  /** Every file the archive's bytes carry: the zipped files and those their renders embedded. */
+  usedFileIds: string[]
 }
 
 export interface ExportProjectFileSnapshotInput extends ProjectFileTarget {
@@ -102,7 +106,10 @@ async function requireDownloadCapability(
       requirePrincipalSubjectUserId(principal),
       workspaceId,
       'files.bulk_download',
-      context.organizationId,
+      {
+        grants: principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal)),
+        organizationId: context.organizationId,
+      },
       tx
     )
   }
@@ -224,7 +231,7 @@ const downloadProjectFileItemsUseCase = defineAuthorizedProjectFileUseCase<
           const rendered = await observeWorkspaceFileDelivery(
             async () => {},
             () =>
-              readProjectFileArtifact.execute({
+              readProjectFileArtifactForArchive.execute({
                 principal,
                 input: {
                   projectId: context.projectId,
@@ -271,6 +278,7 @@ const downloadProjectFileItemsUseCase = defineAuthorizedProjectFileUseCase<
       contentType: 'application/zip',
       fileCount: prepared.fileCount,
       secretProvenance: mergeWorkspaceFileSecretProvenance(...evidence),
+      usedFileIds: prepared.receipts.flatMap((receipt) => receipt.files.map((file) => file.id)),
     }
   },
   afterSuccess: async ({ principal, input, result }) => {
@@ -281,6 +289,7 @@ const downloadProjectFileItemsUseCase = defineAuthorizedProjectFileUseCase<
       view: 'opaque',
     })
     await reportWorkspaceFileDelivery(result.secretProvenance)
+    recordContentUse({ fileIds: result.usedFileIds })
   },
   projectAudit: ({ context, result }) => ({
     action: AuditAction.FILE_DOWNLOADED,
@@ -373,6 +382,8 @@ const snapshotMarkdownAssets = defineAuthorizedProjectFileUseCase<
 interface PreparedSnapshot {
   receipt: FileReadReceipt
   export: MarkdownExportResult
+  /** The file id behind each embedded asset, by the stored id the export reports it under. */
+  assetFileIds: Map<string, string>
 }
 
 /** Exports the visible snapshot without advancing the durable file or collaborative document. */
@@ -382,6 +393,8 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
   MarkdownExportResult & {
     file: ReturnType<typeof mapFileRecord>
     secretProvenance: WorkspaceFileSecretProvenance
+    /** The embedded files the export carries. */
+    usedFileIds: string[]
   },
   PreparedSnapshot
 >({
@@ -443,6 +456,9 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
       }
       return {
         receipt: createFileReadReceipt(context.owner, consumed),
+        assetFileIds: new Map(
+          assets.map((asset, index) => [storedFileId(asset.imageId), consumed[index + 1].id])
+        ),
         export: await createMarkdownExport({
           content,
           fileName: snapshot.source.originalName,
@@ -472,6 +488,11 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
     return {
       ...prepared.export,
       secretProvenance,
+      // Only the assets the export carries: a document too large to package keeps its links.
+      usedFileIds: [
+        context.file.id,
+        ...prepared.export.includedAssetIds.flatMap((id) => prepared.assetFileIds.get(id) ?? []),
+      ],
       file: mapFileRecord(
         context.file,
         context.owner,
@@ -487,6 +508,7 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
       view: 'opaque',
     })
     await reportWorkspaceFileDelivery(result.secretProvenance, result.file.id)
+    recordContentUse({ fileIds: result.usedFileIds })
   },
   projectAudit: ({ context, result }) => ({
     action: AuditAction.FILE_DOWNLOADED,

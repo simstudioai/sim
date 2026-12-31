@@ -2,13 +2,18 @@ import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id
 import { MothershipStreamV1SessionKind } from '@/lib/mothership/generated/mothership-stream-v1'
 import type { PersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
 import type { StreamLoopContext } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-context'
-import { type MothershipChatHistory, mothershipChatKeys } from '@/hooks/queries/mothership-chats'
+import {
+  type MothershipChatHistory,
+  mothershipChatKeys,
+  refreshMothershipChatLists,
+} from '@/hooks/queries/mothership-chats'
 
 type SessionEvent = Extract<PersistedStreamEventEnvelope, { type: 'session' }>
 
 export function handleSessionEvent(ctx: StreamLoopContext, parsed: SessionEvent): void {
   const { deps } = ctx
   const payload = parsed.payload
+  const chatOwner = deps.organizationId ? { organizationId: deps.organizationId } : deps.workspaceId
   const payloadChatId =
     payload.kind === MothershipStreamV1SessionKind.chat
       ? payload.chatId
@@ -30,11 +35,7 @@ export function handleSessionEvent(ctx: StreamLoopContext, parsed: SessionEvent)
         deps.setResolvedChatId(payloadChatId)
       }
     }
-    deps.queryClient.invalidateQueries<readonly unknown[]>({
-      queryKey: deps.organizationId
-        ? mothershipChatKeys.organizationList(deps.organizationId)
-        : mothershipChatKeys.list(deps.workspaceId),
-    })
+    refreshMothershipChatLists(deps.queryClient, chatOwner)
     if (isNewChat) {
       const userMsg = deps.pendingUserMsgRef.current
       const activeStreamId = deps.streamIdRef.current
@@ -64,11 +65,7 @@ export function handleSessionEvent(ctx: StreamLoopContext, parsed: SessionEvent)
   }
 
   if (payload.kind === MothershipStreamV1SessionKind.title) {
-    deps.queryClient.invalidateQueries<readonly unknown[]>({
-      queryKey: deps.organizationId
-        ? mothershipChatKeys.organizationList(deps.organizationId)
-        : mothershipChatKeys.list(deps.workspaceId),
-    })
+    refreshMothershipChatLists(deps.queryClient, chatOwner)
     deps.onTitleUpdateRef.current?.()
   }
 }

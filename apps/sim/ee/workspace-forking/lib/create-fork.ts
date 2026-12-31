@@ -5,7 +5,6 @@ import type { PermissionType } from '@sim/platform-authz/workspace'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
-import type { Workspace } from '@/lib/api/contracts/workspaces'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { requireForkProject } from '@/lib/projects/membership'
@@ -17,6 +16,8 @@ import {
   collectReferencedDocumentIds,
   collectReferencedFileFolderPaths,
 } from '@/lib/workflows/references/scan'
+import { ForkError } from '@/lib/workspace-forking/authz'
+import type { CreateForkResult } from '@/lib/workspace-forking/results'
 import { WORKSPACE_OPERATION_OBSERVE_EVENT } from '@/lib/workspaces/operations/outbox-events'
 import {
   findWorkspaceOperationReceipt,
@@ -62,7 +63,6 @@ import {
 } from '@/ee/workspace-forking/lib/copy/storage-quota'
 import { buildForkWorkflowIdMap } from '@/ee/workspace-forking/lib/copy/workflow-id-map'
 import { copyForkWorkflowMcpAttachments } from '@/ee/workspace-forking/lib/copy/workflow-mcp-attachments'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
 import {
   acquireForkLineageLock,
   setForkLockTimeout,
@@ -111,19 +111,13 @@ export interface CreateForkParams {
   source: WorkspaceWithOwner
   policy: WorkspaceCreationPolicy
   userId: string
+  /** Whether `userId` is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   /** Display name of the user forking, recorded on the activity entry. */
   actorName?: string
   name?: string
   selection?: ForkResourceSelection
   requestId?: string
-}
-
-export interface CreateForkResult {
-  operation?: WorkspaceOperationReport
-  replayed?: boolean
-  /** Full child workspace row so callers can merge it into the workspace-list cache. */
-  workspace: Workspace
-  workflowsCopied: number
 }
 
 // Credentials are intentionally absent: a fork never copies them, so their references
@@ -283,10 +277,10 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
        * An organization mutation lock was tried here and removed: it bought
        * nothing the row lock does not already provide, could not cover a null
        * policy organization at all, and cost three real problems. A lock-order
-       * inversion against invitation acceptance (which takes the workspace row
-       * before the organization lock), a 5s timeout overwriting this
-       * transaction's 10s one, and an organization-wide lock held across the
-       * whole content copy.
+       * inversion if taken while holding this row (invitation acceptance takes
+       * the organization lock before the workspace row), a 5s timeout
+       * overwriting this transaction's 10s one, and an organization-wide lock
+       * held across the whole content copy.
        */
       .for('no key update')
       .limit(1)
@@ -389,7 +383,9 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       tx,
       sourceWorkspaceId: source.id,
       childWorkspaceId,
+      newWorkspaceOrganizationId: policy.organizationId,
       userId,
+      userHoldsGrants: params.userHoldsGrants,
       now,
       selection: {
         customTools: selection.customTools,
@@ -451,6 +447,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
         targetWorkflowId,
         targetWorkspaceId: childWorkspaceId,
         userId,
+        ownerIsStandIn: !params.userHoldsGrants,
         mode: 'create',
         now,
         sourceState,
@@ -513,6 +510,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       await insertNewWorkflowRow(tx, {
         id: defaultWorkflowId,
         userId,
+        ownerIsStandIn: !params.userHoldsGrants,
         workspaceId: childWorkspaceId,
         folderId: null,
         name: 'default-agent',
@@ -527,6 +525,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
           /** Actorless: a fork's starter graph is seeded by the platform, not authored. */
           workspaceId: null,
           subjectUserId: null,
+          subjectHoldsGrants: false,
         },
         tx
       )

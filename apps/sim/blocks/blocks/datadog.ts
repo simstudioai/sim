@@ -1,7 +1,12 @@
 import { DatadogIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  mapperOperation,
+  noChangeOptionsUnless,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 import { DATADOG_SITE_LABELS, DATADOG_SITES } from '@/tools/datadog/types'
 
 /**
@@ -875,15 +880,19 @@ Return ONLY the comma-separated tag list - no explanations, no extra text.`,
       id: 'incidentSeverity',
       title: 'Severity',
       type: 'dropdown',
-      options: [
-        { label: 'SEV-0', id: 'SEV-0' },
-        { label: 'SEV-1', id: 'SEV-1' },
-        { label: 'SEV-2', id: 'SEV-2' },
-        { label: 'SEV-3', id: 'SEV-3' },
-        { label: 'SEV-4', id: 'SEV-4' },
-        { label: 'SEV-5', id: 'SEV-5' },
-        { label: 'Unknown', id: 'UNKNOWN' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['datadog_create_incident'],
+        [
+          { label: 'SEV-0', id: 'SEV-0' },
+          { label: 'SEV-1', id: 'SEV-1' },
+          { label: 'SEV-2', id: 'SEV-2' },
+          { label: 'SEV-3', id: 'SEV-3' },
+          { label: 'SEV-4', id: 'SEV-4' },
+          { label: 'SEV-5', id: 'SEV-5' },
+          { label: 'Unknown', id: 'UNKNOWN' },
+        ]
+      ),
       condition: {
         field: 'operation',
         value: ['datadog_create_incident', 'datadog_update_incident'],
@@ -1200,11 +1209,15 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       id: 'sloTimeframe',
       title: 'Timeframe',
       type: 'dropdown',
-      options: [
-        { label: '7 days', id: '7d' },
-        { label: '30 days', id: '30d' },
-        { label: '90 days', id: '90d' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['datadog_create_slo'],
+        [
+          { label: '7 days', id: '7d' },
+          { label: '30 days', id: '30d' },
+          { label: '90 days', id: '90d' },
+        ]
+      ),
       condition: { field: 'operation', value: ['datadog_create_slo', 'datadog_update_slo'] },
       mode: 'advanced',
     },
@@ -1641,7 +1654,7 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
 The query uses facet syntax: facet:value
 Examples:
 - "security:attack status:high" - High severity attack signals
-- "@workflow.rule.name:\"Brute Force\"" - Signals from a specific rule
+- "@workflow.rule.name:"Brute Force"" - Signals from a specific rule
 - "source:cloudtrail status:critical" - Critical CloudTrail signals
 
 Return ONLY the search query string - no explanations.`,
@@ -1755,7 +1768,7 @@ Return ONLY the search query string - no explanations.`,
 The query uses facet syntax: facet:value
 Examples:
 - "service:checkout AND @http.status_code:[500 TO 599]" - Server errors in checkout
-- "env:prod resource_name:\"GET /cart\"" - Spans for a specific endpoint
+- "env:prod resource_name:"GET /cart"" - Spans for a specific endpoint
 - "@duration:>1000000000" - Spans slower than one second (duration is in nanoseconds)
 
 Return ONLY the search query string - no explanations.`,

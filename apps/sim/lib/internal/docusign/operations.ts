@@ -7,8 +7,9 @@ import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles, type RawFileInput } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { FileInputSchema } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type {
   DocuSignCreateFromTemplateParams,
@@ -29,7 +30,8 @@ export interface DocuSignOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
-  workspaceId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   workflowId?: string
   executionId?: string
 }
@@ -95,17 +97,13 @@ export async function executeDocuSignSendEnvelope(
       const files = processFilesToUserFiles([parsed as RawFileInput], context.requestId, logger)
       const file = files[0]
       if (file) {
-        const denied = await assertToolFileAccess(
-          file.key,
-          context.userId,
-          context.requestId,
-          logger
-        )
+        const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
         if (denied) throw new DocuSignOperationError('File not found', denied.status)
         if (file.size > MAX_DOCUSIGN_DOCUMENT_BYTES) {
           throw new DocuSignOperationError('Document is too large to send through DocuSign', 413)
         }
         const { buffer } = await downloadServableFileFromStorage(file, context.requestId, logger, {
+          reader: context.fileReader,
           maxBytes: MAX_DOCUSIGN_DOCUMENT_BYTES,
           signal: context.signal,
         })

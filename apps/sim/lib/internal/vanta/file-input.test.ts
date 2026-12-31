@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -46,7 +46,15 @@ describe('resolveVantaUploadFile', () => {
     )
 
     await expect(
-      resolveVantaUploadFile({ ...baseInput, file }, { requestId: 'request-1', userId: 'user-1' })
+      resolveVantaUploadFile(
+        { ...baseInput, file },
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
+      )
     ).rejects.toMatchObject({
       status: 404,
       body: { success: false, error: 'File not found' },
@@ -59,7 +67,15 @@ describe('resolveVantaUploadFile', () => {
       { ...file, size: VANTA_MAX_TRANSFER_BYTES + 1, type: 'text/plain' },
     ])
     await expect(
-      resolveVantaUploadFile({ ...baseInput, file }, { requestId: 'request-1', userId: 'user-1' })
+      resolveVantaUploadFile(
+        { ...baseInput, file },
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
+      )
     ).rejects.toMatchObject({
       status: 400,
       body: { success: false, error: 'File size (100.00MB) exceeds upload limit of 100MB' },
@@ -73,7 +89,15 @@ describe('resolveVantaUploadFile', () => {
       })
     )
     await expect(
-      resolveVantaUploadFile({ ...baseInput, file }, { requestId: 'request-1', userId: 'user-1' })
+      resolveVantaUploadFile(
+        { ...baseInput, file },
+        {
+          requestId: 'request-1',
+          userId: 'user-1',
+          workspaceId: 'workspace-1',
+          fileReader: () => null,
+        }
+      )
     ).rejects.toMatchObject({
       status: 400,
       body: { success: false, error: 'File size (101.00MB) exceeds upload limit of 100MB' },

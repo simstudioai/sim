@@ -1,10 +1,10 @@
 import { collectStream } from '@sim/testing/helpers/async'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import {
   providersConversationHistoryMock,
   providersConversationHistoryMockFns,
 } from '@sim/testing/mocks/providers-conversation-history.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
 import type { CompletionUsage } from 'openai/resources/completions'
@@ -32,9 +32,9 @@ providersUtilsMockFns.mockTrackForcedToolUsage.mockImplementation(
         : undefined
     const usedNow = Boolean(
       forcedName &&
-        (toolCalls as Array<{ function?: { name?: string } }>).some(
-          (toolCall) => toolCall.function?.name === forcedName
-        )
+      (toolCalls as Array<{ function?: { name?: string } }>).some(
+        (toolCall) => toolCall.function?.name === forcedName
+      )
     )
     return {
       hasUsedForcedTool: usedNow || usedForcedTools.length > 0,

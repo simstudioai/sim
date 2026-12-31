@@ -18,12 +18,13 @@ files:
 
 asar: true
 
-# Native modules cannot be dlopen'd from inside an asar. The macOS native addons
+# Native modules cannot be dlopen'd, nor programs run, from inside an asar. The macOS native addons
 # are already universal; `scripts/ensure-pty-prebuilds.ts` guarantees the host
 # platform's pty prebuilds are present before packaging.
 asarUnpack:
   - "**/node_modules/@lydell/node-pty-*/prebuilds/**"
   - "**/dist/native/*.node"
+  - "**/dist/native/SimHelper.exe"
 
 # Space-free regardless of productName ("Sim Dev" etc.): GitHub rewrites
 # asset names containing spaces, which would desync the electron-updater
@@ -53,6 +54,10 @@ mac:
       arch: [universal]
     - target: zip
       arch: [universal]
+    # For MDM (Jamf, Intune, Kandji): signed with Developer ID Installer and
+    # notarized. Not in latest-mac.yml; the updater only reads the zip.
+    - target: pkg
+      arch: [universal]
   # Compiles to Assets.car + CFBundleIconName for the native macOS icon path;
   # electron-builder derives the legacy .icns fallback from the same source.
   icon: build/generated-icon.icon
@@ -75,7 +80,9 @@ mac:
     NSRemindersFullAccessUsageDescription: Mothership adds reminders you confirm and lists your reminder lists so it can file them correctly.
     NSCalendarsFullAccessUsageDescription: Mothership adds calendar events you confirm and lists your calendars so it can file them correctly.
     NSContactsUsageDescription: Mothership adds contacts and contact groups you confirm.
-    NSMicrophoneUsageDescription: Sim uses your microphone for voice input in Chat and for meetings you join in the built-in browser.
+    NSMicrophoneUsageDescription: Sim uses your microphone for voice input in Chat, for meetings you record, and for meetings you join in the built-in browser.
+    # Without this, macOS gives a recording silence instead of the call's sound, and no error.
+    NSAudioCaptureUsageDescription: Sim transcribes what others say in the meetings you record.
     NSCameraUsageDescription: Sim uses your camera for meetings you join in the built-in browser, such as Google Meet.
     # Without these, macOS asks about these folders with no reason shown when a
     # chat reads a file or folder the user shared from them.
@@ -88,6 +95,13 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   notarize: true
+
+pkg:
+  # System-wide install to /Applications only, the layout MDMs expect: no
+  # per-user or other-volume install, and no following a moved earlier copy.
+  allowAnywhere: false
+  allowCurrentUserHome: false
+  isRelocatable: false
 
 dmg:
   sign: false

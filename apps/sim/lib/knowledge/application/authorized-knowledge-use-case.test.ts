@@ -59,7 +59,13 @@ function useCaseFor(context: object) {
 describe('defineAuthorizedKnowledgeUseCase', () => {
   beforeEach(() => {
     mocks.resolvePermission.mockResolvedValue('read')
-    mocks.authorizeOrganization.mockResolvedValue(undefined)
+    mocks.authorizeOrganization.mockResolvedValue({
+      organizationId: 'organization-1',
+      userId: session.userId,
+      role: 'member',
+      seatClass: 'platform',
+      grants: true,
+    })
   })
 
   /** `authorize` must run the same funnel `execute` does, and nothing else. */

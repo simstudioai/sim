@@ -108,9 +108,9 @@ export function isSearchableJsonValueSubBlock(
   | 'table' {
   return Boolean(
     subBlockType &&
-      (subBlockType === 'table' ||
-        SEARCHABLE_JSON_ARRAY_VALUE_FIELDS[subBlockType] ||
-        SEARCHABLE_JSON_OBJECT_VALUE_FIELDS[subBlockType])
+    (subBlockType === 'table' ||
+      SEARCHABLE_JSON_ARRAY_VALUE_FIELDS[subBlockType] ||
+      SEARCHABLE_JSON_OBJECT_VALUE_FIELDS[subBlockType])
   )
 }
 
@@ -125,8 +125,8 @@ export function shouldParseSerializedSubBlockValue(
 ): subBlockType is SubBlockType {
   return Boolean(
     subBlockType &&
-      !RAW_TEXT_TOOL_PARAM_SUBBLOCK_TYPES.has(subBlockType) &&
-      (isSearchableJsonValueSubBlock(subBlockType) || holdsObjectValue({ type: subBlockType }))
+    !RAW_TEXT_TOOL_PARAM_SUBBLOCK_TYPES.has(subBlockType) &&
+    (isSearchableJsonValueSubBlock(subBlockType) || holdsObjectValue({ type: subBlockType }))
   )
 }
 

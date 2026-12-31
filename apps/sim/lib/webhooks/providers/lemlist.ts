@@ -203,9 +203,7 @@ export const lemlistHandler: WebhookProviderHandler = {
       }
 
       const listBody = (await listResponse.json().catch(() => null)) as
-        | Record<string, unknown>
-        | Array<Record<string, unknown>>
-        | null
+        Record<string, unknown> | Array<Record<string, unknown>> | null
       const hooks: Array<Record<string, unknown>> = Array.isArray(listBody)
         ? listBody
         : ((listBody as Record<string, unknown>)?.hooks as Array<Record<string, unknown>>) ||

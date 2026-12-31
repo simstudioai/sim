@@ -6,13 +6,22 @@ import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import {
-  RECALL_CHATS_AUDIENCE,
+  LIVE_REFERENCES_AUDIENCE,
+  readLiveReferences,
+} from '@/lib/mothership/chat/application/read-live-references'
+import {
   readRecallChats,
+  RECALL_CHATS_AUDIENCE,
 } from '@/lib/mothership/chat/application/read-recall-chats'
 import { readWorkspaceContext } from '@/lib/mothership/chat/application/workspace-context'
 import { WORKSPACE_TARGET_AUDIENCE } from '@/lib/mothership/chat/application/workspace-target'
-import type { SimControlRequest, SimControlResult } from '@/lib/mothership/generated/sim-transport'
+import type {
+  SimControlKind,
+  SimControlRequest,
+  SimControlResult,
+} from '@/lib/mothership/generated/sim-transport'
 import {
   INTEGRATION_CATALOG_AUDIENCE,
   readIntegrationCatalog,
@@ -26,8 +35,8 @@ import {
   readMemoryScope,
 } from '@/lib/mothership/memory/application/read-scope'
 import {
-  RUN_CONTROL_AUDIENCE,
   readRunControl,
+  RUN_CONTROL_AUDIENCE,
 } from '@/lib/mothership/request/application/read-control'
 import { TASK_DELEGATION_AUDIENCE } from '@/lib/mothership/tasks/application/context'
 import { prepareTaskWake } from '@/lib/mothership/tasks/application/prepare-wake'
@@ -35,6 +44,18 @@ import { readWatchedWorkflowStatus } from '@/lib/mothership/tasks/application/re
 import { runWakeTurn } from '@/lib/mothership/tasks/wake'
 
 const logger = createLogger('MothershipControlTransport')
+
+const CONTROL_AUDIENCES: Readonly<Record<SimControlKind, string>> = {
+  integration_catalog: INTEGRATION_CATALOG_AUDIENCE,
+  live_references: LIVE_REFERENCES_AUDIENCE,
+  memory_notes_access: MEMORY_NOTES_ACCESS_AUDIENCE,
+  memory_scope: MEMORY_SCOPE_AUDIENCE,
+  recall_chats: RECALL_CHATS_AUDIENCE,
+  run_control: RUN_CONTROL_AUDIENCE,
+  wake: TASK_DELEGATION_AUDIENCE,
+  workflow_status: TASK_DELEGATION_AUDIENCE,
+  workspace_context: WORKSPACE_TARGET_AUDIENCE,
+}
 
 /** The outbound receiver invokes the same authorized use cases as the HTTP routes. */
 export async function executeSimControl(request: SimControlRequest): Promise<SimControlResult> {
@@ -48,45 +69,25 @@ export async function executeSimControl(request: SimControlRequest): Promise<Sim
     ? createTrustedOrganizationCopilotPrincipal(
         {
           userId: scope.userId,
+          userIsActing: WORKER_TURN_IS_ACTING,
           organizationId: scope.organizationId,
           chatId: scope.chatId,
           delegationId: `transport:${request.id}`,
         },
         {
-          audience:
-            operation.kind === 'memory_notes_access'
-              ? MEMORY_NOTES_ACCESS_AUDIENCE
-              : operation.kind === 'recall_chats'
-                ? RECALL_CHATS_AUDIENCE
-                : operation.kind === 'memory_scope'
-                  ? MEMORY_SCOPE_AUDIENCE
-                  : operation.kind === 'integration_catalog'
-                    ? INTEGRATION_CATALOG_AUDIENCE
-                    : operation.kind === 'workspace_context'
-                      ? WORKSPACE_TARGET_AUDIENCE
-                      : operation.kind === 'run_control'
-                        ? RUN_CONTROL_AUDIENCE
-                        : TASK_DELEGATION_AUDIENCE,
+          audience: CONTROL_AUDIENCES[operation.kind],
           ttlMs: 60_000,
         }
       )
     : createTrustedCopilotPrincipal(
-        { ...scope, workspaceId: scope.workspaceId!, delegationId: `transport:${request.id}` },
         {
-          audience:
-            operation.kind === 'memory_notes_access'
-              ? MEMORY_NOTES_ACCESS_AUDIENCE
-              : operation.kind === 'recall_chats'
-                ? RECALL_CHATS_AUDIENCE
-                : operation.kind === 'memory_scope'
-                  ? MEMORY_SCOPE_AUDIENCE
-                  : operation.kind === 'integration_catalog'
-                    ? INTEGRATION_CATALOG_AUDIENCE
-                    : operation.kind === 'workspace_context'
-                      ? WORKSPACE_TARGET_AUDIENCE
-                      : operation.kind === 'run_control'
-                        ? RUN_CONTROL_AUDIENCE
-                        : TASK_DELEGATION_AUDIENCE,
+          ...scope,
+          userIsActing: WORKER_TURN_IS_ACTING,
+          workspaceId: scope.workspaceId!,
+          delegationId: `transport:${request.id}`,
+        },
+        {
+          audience: CONTROL_AUDIENCES[operation.kind],
           ttlMs: 60_000,
         }
       )
@@ -104,6 +105,18 @@ export async function executeSimControl(request: SimControlRequest): Promise<Sim
           status: 200,
           body: JSON.stringify(
             await readRecallChats.execute({ principal, input: operation.input })
+          ),
+        }
+      case 'live_references':
+        if (!scope.organizationId)
+          return { status: 403, body: '{"error":"Live references belong to organization chats"}' }
+        return {
+          status: 200,
+          body: JSON.stringify(
+            await readLiveReferences.execute({
+              principal,
+              input: { ...operation.input, organizationId: scope.organizationId },
+            })
           ),
         }
       case 'memory_scope':

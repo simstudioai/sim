@@ -43,7 +43,7 @@ const EMPTY_TALLY: FindTally = { count: 0, currentIndex: 0, truncated: false }
 
 function warnReplacementLimit(): void {
   toast.warning('Replacement is too large', {
-    description: 'Use the source editor for changes that exceed the rich-text editing limit.',
+    description: 'Use the source editor for changes this large.',
   })
 }
 

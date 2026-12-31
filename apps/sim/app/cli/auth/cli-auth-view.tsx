@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import {
+  AuthLabel as Label,
   AuthReadonlyInput,
   AuthSelect as ChipSelect,
   type AuthSelectOption as ChipSelectOption,
-  AuthLabel as Label,
 } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'

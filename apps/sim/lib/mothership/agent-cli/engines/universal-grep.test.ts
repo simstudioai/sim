@@ -411,6 +411,21 @@ describe('tools world', () => {
     )
   })
 
+  it('keeps its matches when the catalog exceeds the search limit', async () => {
+    mockListCatalogTools.mockResolvedValueOnce({
+      entries: [{ id: 'slack_send', name: 'Send message', description: 'Post to Slack' }],
+      hasMore: true,
+    })
+    const runtime = {
+      ...runtimeWith({}),
+      principal: { kind: 'session', userId: 'user-1', sessionId: 's-1' } as const,
+    }
+    const result = await runEngine('grep', ['Slack'], runtime, { scope: 'tools' })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('tools/slack_send:')
+    expect(result.stderr).toContain('catalog exceeds the search limit')
+  })
+
   it('pages the catalog through the client when no principal is present', async () => {
     const requested: string[] = []
     const runtime = runtimeWith(
@@ -477,6 +492,30 @@ describe('search authority and completeness', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toMatch(/incomplete/i)
     expect(result.stderr).toContain('broken')
+  })
+
+  it('succeeds with the matches it found when another file cannot be read', async () => {
+    const runtime = runtimeWith({
+      '/api/v2/files': {
+        data: [
+          { id: 'broken', name: 'broken.txt' },
+          { id: 'notes', name: 'notes.txt' },
+        ],
+        nextCursor: null,
+      },
+      '/api/v2/files/notes/text': { data: { text: 'needle', degraded: false } },
+    })
+    const found = await runEngine('grep', ['needle'], runtime, { scope: 'files' })
+    expect(found.exitCode).toBe(0)
+    expect(found.stdout).toBe('files/notes.txt (notes):1: needle')
+    expect(found.stderr).toContain('Could not read text from 1 file.')
+    expect(found.stderr).toContain('files/broken.txt (broken): could not read text')
+
+    const missing = await runEngine('grep', ['absent'], runtime, { scope: 'files' })
+    expect(missing.exitCode).toBe(1)
+    expect(missing.stderr).toMatch(/^Search incomplete \(1 issue\)/)
+    const counted = await runEngine('grep', ['needle'], runtime, { scope: 'files', count: true })
+    expect(counted).toMatchObject({ exitCode: 1, stdout: '1 (files=1)' })
   })
 
   it('skips files with no text extractor without fetching them or failing the search', async () => {
@@ -594,7 +633,7 @@ describe('search authority and completeness', () => {
     expect(result).toMatchObject({ exitCode: 0, stdout: '1 (files=1)' })
   })
 
-  it('reports truncated extraction even when a returned prefix has a match', async () => {
+  it("returns a truncated prefix's matches with the truncation on stderr", async () => {
     const result = await runEngine(
       'grep',
       ['needle'],
@@ -605,7 +644,7 @@ describe('search authority and completeness', () => {
       { scope: 'files' }
     )
     expect(result.stdout).toContain('needle')
-    expect(result.exitCode).toBe(1)
+    expect(result.exitCode).toBe(0)
     expect(result.stderr).toMatch(/truncated|incomplete/i)
   })
 
@@ -757,7 +796,7 @@ describe('search lifecycle and coverage', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('reports a capped listing and lower-bound count', async () => {
+  function cappedSecretsRuntime(): { runtime: AgentCliRuntime; calls: () => number } {
     let calls = 0
     const runtime = runtimeWith({})
     runtime.client = {
@@ -766,13 +805,26 @@ describe('search lifecycle and coverage', () => {
         return { data: [{ name: `KEY_${calls}` }], nextCursor: `page-${calls}` } as T
       },
     }
+    return { runtime, calls: () => calls }
+  }
+
+  it('reports a capped listing and lower-bound count', async () => {
+    const { runtime, calls } = cappedSecretsRuntime()
     const result = await runEngine('grep', ['^name: KEY_'], runtime, {
       scope: 'secrets',
       count: true,
     })
-    expect(calls).toBe(50)
+    expect(calls()).toBe(50)
     expect(result.stdout).toBe('50 (secrets=50)')
     expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain('50 pages')
+  })
+
+  it('keeps the matches it read when a listing reaches the page cap', async () => {
+    const { runtime } = cappedSecretsRuntime()
+    const result = await runEngine('grep', ['^name: KEY_'], runtime, { scope: 'secrets' })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('KEY_')
     expect(result.stderr).toContain('50 pages')
   })
 

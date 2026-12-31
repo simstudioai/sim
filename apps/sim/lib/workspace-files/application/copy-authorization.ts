@@ -15,6 +15,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
@@ -76,11 +77,17 @@ interface CopyOwnerPolicyInput {
 type CopyOwnerPolicy = (input: CopyOwnerPolicyInput) => Promise<FileCopyOwnerContext>
 
 const COPY_OWNER_POLICIES: FileOwnerAdapters<CopyOwnerPolicy> = {
-  async project({ tx, principal, owner, mode, projects }) {
+  async project({ tx, principal, userId, owner, mode, projects }) {
     const access = projects.get(owner.entityId)
     if (!access) throw new OrchestrationError('not_found', 'Project not found')
     const context = await requireProjectFileOwnerRole(tx, principal, access, mode)
-    await requireProjectFileOwnerCapabilities(tx, principal, access, fileCopyOperation.capability)
+    await requireProjectFileOwnerCapabilities(
+      tx,
+      principal,
+      access,
+      fileCopyOperation.capability,
+      principalHoldsGrants(principal, userId)
+    )
     return context
   },
   async workspace({ tx, principal, userId, owner, mode, workspaces }) {
@@ -99,7 +106,7 @@ const COPY_OWNER_POLICIES: FileOwnerAdapters<CopyOwnerPolicy> = {
         userId,
         row.id,
         fileCopyOperation.capability,
-        row.organizationId,
+        { grants: principalHoldsGrants(principal, userId), organizationId: row.organizationId },
         tx
       )
     } else {

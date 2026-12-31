@@ -9,9 +9,9 @@
  * - a warm workflow still pays a second canonicalize pass.
  */
 import {
-  type CatalogBlock,
   canonicalize,
   canonicalizeUnderLock,
+  type CatalogBlock,
   expandBlockCatalog,
   type ResourceKeyResolver,
   type ResourceKind,

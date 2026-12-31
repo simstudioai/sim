@@ -13,7 +13,7 @@ const COLUMNS = [
   { id: 'rows', header: 'Rows' },
   { id: 'created', header: 'Created' },
   { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last Updated' },
+  { id: 'updated', header: 'Last updated' },
 ]
 
 const ACTIONS: ChromeActionSpec[] = [

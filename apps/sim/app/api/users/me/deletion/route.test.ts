@@ -33,8 +33,8 @@ describe('POST /api/users/me/deletion', () => {
   })
 
   /**
-   * The session row is deleted with the account, but the signed cookie cache
-   * still authenticates the browser for its TTL; the response must clear it.
+   * The session row is deleted with the account; the response must also clear
+   * the browser's session cookies.
    */
   it('clears the session cookies on the deletion response', async () => {
     const options = routeOptions.find(

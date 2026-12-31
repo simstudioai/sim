@@ -3,7 +3,7 @@ import { skill, skillMember } from '@sim/db/schema'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
-  getUsersWithPermissions,
+  findWorkspaceMembers,
   resolveWorkspaceAccess,
   type WorkspaceAccess,
 } from '@/lib/workspaces/permissions/utils'
@@ -114,13 +114,19 @@ export async function listSkillEditors(
   skillRow: { id: string; workspaceId: string },
   { includeInheritedAdmins }: { includeInheritedAdmins: boolean }
 ): Promise<SkillEditor[]> {
-  const [explicitRows, workspaceMembers] = await Promise.all([
-    db
-      .select({ id: skillMember.id, userId: skillMember.userId })
-      .from(skillMember)
-      .where(eq(skillMember.skillId, skillRow.id)),
-    getUsersWithPermissions(skillRow.workspaceId),
+  const explicitRows = await db
+    .select({ id: skillMember.id, userId: skillMember.userId })
+    .from(skillMember)
+    .where(eq(skillMember.skillId, skillRow.id))
+  const [admins, explicitMembers] = await Promise.all([
+    findWorkspaceMembers(skillRow.workspaceId, { permissionTypes: ['admin'] }),
+    findWorkspaceMembers(skillRow.workspaceId, {
+      userIds: explicitRows.map((row) => row.userId),
+    }),
   ])
+  const workspaceMembers = [
+    ...new Map([...explicitMembers, ...admins].map((row) => [row.userId, row])).values(),
+  ].sort((a, b) => a.email.localeCompare(b.email))
 
   const rowByUser = new Map(explicitRows.map((row) => [row.userId, row]))
 

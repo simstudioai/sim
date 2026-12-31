@@ -29,7 +29,13 @@ const base = {
   body: '<b>Hello</b>',
   contentType: 'html' as const,
 }
-const context = { requestId: 'request-1', userId: 'user-1', signal: new AbortController().signal }
+const context = {
+  requestId: 'request-1',
+  userId: 'user-1',
+  workspaceId: 'workspace-1',
+  fileReader: () => null,
+  signal: new AbortController().signal,
+}
 
 describe('SMTP operation', () => {
   beforeEach(() => {

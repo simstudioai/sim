@@ -1,11 +1,10 @@
 import { createLogger } from '@sim/logger'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import { SERVICENOW_CREDENTIAL_PARAMS, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowListAttachmentsParams,
   ServiceNowListAttachmentsResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('ServiceNowListAttachmentsTool')
@@ -19,7 +18,7 @@ export const listAttachmentsTool: ToolConfig<
   description: 'List the attachments on a ServiceNow record',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     instanceUrl: {

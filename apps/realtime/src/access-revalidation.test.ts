@@ -131,6 +131,24 @@ describe('access-revalidation sweep', () => {
     expect(tableSocket.leave).not.toHaveBeenCalled()
   })
 
+  it('asks again about a meeting for the socket in it, and evicts one that lost it', async () => {
+    const [kept, lost] = ['sock-1', 'sock-2'].map((id) =>
+      makeSocket(id, 'user-1', `meeting-doc:m-${id}/notes`)
+    )
+    mockResolveRole.mockImplementation(async (_userId, room, _fallback, connectionId) =>
+      room.id === `m-${connectionId}/notes` && connectionId === 'sock-1' ? 'write' : null
+    )
+    const sweep = startAccessRevalidationSweep(makeManager([kept, lost]))
+    await sweep.runOnce()
+    sweep.stop()
+    expect(kept.rooms.has('meeting-doc:m-sock-1/notes')).toBe(true)
+    expect(lost.rooms.has('meeting-doc:m-sock-2/notes')).toBe(false)
+    expect(lost.emit).toHaveBeenCalledWith(
+      'room-access-revoked',
+      expect.objectContaining({ room: { type: 'meeting-doc', id: 'm-sock-2/notes' } })
+    )
+  })
+
   it('keeps a downgraded reader subscribed and reports the loss of write access', async () => {
     const publish = vi.fn()
     registerRoomPermissionPublisher('workspace-file-doc', publish)

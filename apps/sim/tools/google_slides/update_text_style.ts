@@ -6,6 +6,7 @@ import {
   buildTextRange,
   hexToOpaqueColor,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -182,7 +183,7 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Advanced: explicit FieldMask. If omitted, the mask is computed from the fields you provided (or "*" when styleJson is used without explicit fields).',
+        'Advanced: explicit FieldMask. If omitted, the mask covers only the fields you provided, or the keys of styleJson when it is the only input. "*" resets every style property you leave out.',
     },
   },
 
@@ -255,7 +256,7 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, style)
 
       const updateRequest: Record<string, unknown> = {
         objectId,

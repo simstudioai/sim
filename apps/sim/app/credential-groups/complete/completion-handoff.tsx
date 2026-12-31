@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from 'react'
 import {
-  type CredentialGroupOAuthFailure,
   credentialGroupOAuthCompletionChannel,
+  type CredentialGroupOAuthFailure,
 } from '@/lib/credential-groups/oauth-completion'
 import { finishDesktopSourceBrowser } from '@/lib/desktop/source-browser'
 

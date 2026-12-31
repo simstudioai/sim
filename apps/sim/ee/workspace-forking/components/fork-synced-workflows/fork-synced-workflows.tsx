@@ -155,11 +155,7 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
   }
 
   if (tree.folders.length === 0 && tree.rootWorkflows.length === 0) {
-    return (
-      <SettingsEmptyState variant='inline'>
-        No deployed workflows — only deployed workflows sync
-      </SettingsEmptyState>
-    )
+    return <SettingsEmptyState variant='inline'>No deployed workflows to sync</SettingsEmptyState>
   }
 
   return (
@@ -207,7 +203,7 @@ function SyncFolderRow({ folder, level, syncedIds, onToggle, disabled }: SyncFol
     <div className='flex flex-col gap-0.5'>
       <div
         className={cn(
-          'flex min-w-0 items-center gap-2 py-0.5 text-[var(--text-body)] text-sm',
+          'flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]',
           disabled && 'opacity-60'
         )}
         style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}
@@ -285,7 +281,7 @@ function SyncWorkflowRow({ workflow, level, syncedIds, onToggle, disabled }: Syn
     <label
       htmlFor={itemId}
       className={cn(
-        'flex min-w-0 items-center gap-2 py-0.5 text-[var(--text-body)] text-sm',
+        'flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]',
         disabled
           ? 'cursor-not-allowed opacity-60'
           : 'cursor-pointer hover:text-[var(--text-primary)]'

@@ -50,7 +50,7 @@ import {
   STORED_CALL,
   unstorableCharacter,
 } from '../declaration/read'
-import { diagnostic, resourceOf, type WorkspaceDiagnostic, wholeFile } from '../diagnostics'
+import { diagnostic, resourceOf, wholeFile, type WorkspaceDiagnostic } from '../diagnostics'
 import { KIND_DIRS, type KindCodec } from '../kind'
 import { DECLARATION_EXTENSION } from '../layout'
 import { groupByFile } from './group'

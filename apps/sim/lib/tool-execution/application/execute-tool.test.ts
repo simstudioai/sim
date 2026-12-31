@@ -9,6 +9,7 @@ import {
   billingAttributionMock,
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageGateCacheMock,
   billingUsageGateCacheMockFns,
@@ -58,10 +59,12 @@ vi.mock('@/lib/credentials/access', () => credentialsAccessMock)
 
 vi.mock('@/lib/integrations/principal-scope.server', () => ({
   allowedIntegrationTypes: hoisted.allowedIntegrationTypes,
-  principalUserId: (principal: { kind: string; userId?: string }) =>
+  principalUserId: (principal: { kind: string; userId?: string; subjectUserId?: string }) =>
     principal.kind === 'session' || principal.kind === 'personal_api_key'
       ? principal.userId
-      : undefined,
+      : principal.kind === 'delegated'
+        ? principal.subjectUserId
+        : undefined,
 }))
 
 vi.mock('@/lib/core/config/block-visibility', () => blockVisibilityMock)
@@ -102,18 +105,32 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
+
+import { observeContentDelivery } from '@/lib/core/application'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { executeFileTool } from '@/lib/internal/file/execute-tool'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import {
   executeToolForCaller,
   ToolUsageLimitExceededError,
 } from '@/lib/tool-execution/application/execute-tool'
 import { getAllBlocks, getBlock, getBlockMeta } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
+import { enrichmentRunTool } from '@/tools/enrichment/run'
 import { fileReadTool } from '@/tools/file/get'
+import { functionExecuteTool } from '@/tools/function/execute'
+import { llmChatTool } from '@/tools/llm/chat'
+import { searchTool } from '@/tools/search/tool'
 
 const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   file_read: { ...fileReadTool },
+  llm_chat: { ...llmChatTool },
+  function_execute: { ...functionExecuteTool },
+  search_tool: { ...searchTool },
+  enrichment_run: { ...enrichmentRunTool },
   slack_message: {
     id: 'slack_message',
     name: 'Slack Send Message',
@@ -249,6 +266,12 @@ const zendeskBlock = block({ type: 'zendesk', tools: { access: ['zendesk_get_tic
 const thinkingBlock = block({ type: 'thinking', tools: { access: ['thinking_tool'] } })
 const savedKeyBlock = block({ type: 'saved_key', tools: { access: ['saved_key_call'] } })
 const snowflakeBlock = block({ type: 'snowflake', tools: { access: ['snowflake_execute_sql'] } })
+const simPaidBlock = block({
+  type: 'sim_paid',
+  tools: {
+    access: ['llm_chat', 'function_execute', 'search_tool', 'enrichment_run'],
+  },
+})
 const confluenceBlock = block({
   type: 'confluence_v2',
   tools: { access: ['confluence_read_v2'] },
@@ -298,6 +321,7 @@ describe('executeToolForCaller', () => {
       thinkingBlock,
       snowflakeBlock,
       savedKeyBlock,
+      simPaidBlock,
     ])
     mocks.executeRegistryTool.mockResolvedValue({ success: true, output: { markdown: '# Hi' } })
     mocks.resolveBillingAttribution.mockResolvedValue({ workspaceId: WORKSPACE_ID })
@@ -340,6 +364,10 @@ describe('executeToolForCaller', () => {
       expect(result).toMatchObject({ status: 'succeeded', output: { files: [{ id: 'file-1' }] } })
       const [, params, options] = mocks.executeRegistryTool.mock.calls[0]
       expect(options.operationContext.callerPrincipal).toBe(caller)
+      expect(options.operationContext).toMatchObject({
+        governedUserId: caller.userId,
+        governedSubjectHoldsGrants: true,
+      })
       expect(options.operationContext.workflowId).toBe('')
       expect(options.operationContext.executorDelegationOrigin).toBeUndefined()
       expect(params).not.toHaveProperty('callerPrincipal')
@@ -368,6 +396,63 @@ describe('executeToolForCaller', () => {
       enforceCredentialAccess: true,
     })
   })
+
+  it.each([
+    [
+      'no secret actor resolves no reference',
+      {
+        secretActorUserId: null,
+        userIsActing: false,
+        secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
+      },
+      'off',
+      false,
+    ],
+    [
+      'a selected mount policy bounds every reference',
+      {
+        secretActorUserId: 'user-1',
+        userIsActing: true,
+        secretMountPolicy: { secretScope: 'selected' as const, mountedSecrets: ['MOUNTED'] },
+      },
+      'explicit',
+      true,
+    ],
+  ])(
+    "holds a Copilot run's call to its secret authority: %s",
+    async (_case, authority, mode, readsEnv) => {
+      environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
+        FIRECRAWL_KEY: 'fc-own',
+        MOUNTED: 'mounted',
+      })
+      const copilot = createCopilotChatPrincipal(
+        { userIsActing: true, userId: 'user-1', workspaceId: WORKSPACE_ID, chatId: 'chat-1' },
+        TOOL_EXECUTION_DELEGATION_AUDIENCE
+      )
+      markCopilotWorkspaceInvocation(copilot, authority)
+
+      await observeContentDelivery({ admit: async (sources) => sources.map(() => true) }, () =>
+        executeToolForCaller.execute({
+          principal: copilot,
+          input: {
+            workspaceId: WORKSPACE_ID,
+            toolId: 'firecrawl_scrape',
+            input: { url: 'https://example.com', apiKey: '{{FIRECRAWL_KEY}}' },
+          },
+        })
+      )
+
+      const [, params] = mocks.executeRegistryTool.mock.calls[0]
+      expect(params.apiKey).toBe('{{FIRECRAWL_KEY}}')
+      expect(params._context).toMatchObject({
+        envReferenceMode: mode,
+        secretMountPolicy: authority.secretMountPolicy,
+      })
+      expect(environmentUtilsMockFns.mockGetEffectiveDecryptedEnv).toHaveBeenCalledTimes(
+        readsEnv ? 1 : 0
+      )
+    }
+  )
 
   it('conceals a tool no visible block exposes as absent', async () => {
     await expect(run({ toolId: 'preview_call' })).rejects.toMatchObject({
@@ -416,6 +501,16 @@ describe('executeToolForCaller', () => {
     await expect(run({ input: { url: 'https://example.com' } })).resolves.toMatchObject({
       status: 'succeeded',
     })
+  })
+
+  it('does not require the key when a reference selects the provider the deployment hosts', async () => {
+    environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
+      IMAGE_PROVIDER: 'falai',
+    })
+
+    await expect(
+      run({ toolId: 'image_generate', input: { provider: '{{IMAGE_PROVIDER}}' } })
+    ).resolves.toMatchObject({ status: 'succeeded' })
   })
 
   /**
@@ -621,13 +716,8 @@ describe('executeToolForCaller', () => {
     )
   })
 
-  /**
-   * `output.cost` is not a hosted-key marker. `knowledge_upload_chunk` and the
-   * enrichment runner report their own cost there, and the registry only writes
-   * hosted-key cost when it actually injected a key. Billing on the field alone
-   * charged a second time for spend already metered elsewhere.
-   */
-  it('does not bill a tool that reports its own cost without a hosted key', async () => {
+  /** `output.cost` alone proves nothing: an MCP server can put one in its own result. */
+  it('does not bill a cost reported by a tool that does not spend for Sim', async () => {
     mocks.executeRegistryTool.mockResolvedValue({
       success: true,
       output: { chunk: 'ok', cost: { total: 0.002 } },
@@ -657,6 +747,31 @@ describe('executeToolForCaller', () => {
     await run({ input: { url: 'https://a.co' } })
 
     expect(mocks.recordUsage).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['llm_chat', { model: 'gpt-5.5-pro', context: 'hi' }],
+    ['function_execute', { language: 'python', code: 'print(1)' }],
+    ['search_tool', { query: 'sim' }],
+    ['enrichment_run', { enrichmentId: 'work-email', inputs: {} }],
+  ])('refuses %s over the usage limit before it spends anything', async (toolId, input) => {
+    mocks.checkUsageLimits.mockResolvedValue({ isExceeded: true })
+
+    await expect(run({ toolId, input })).rejects.toBeInstanceOf(ToolUsageLimitExceededError)
+    expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
+  })
+
+  it('bills the sandbox a Function used even though its code failed', async () => {
+    mocks.executeRegistryTool.mockResolvedValue({
+      success: false,
+      error: 'ValueError',
+      output: { cost: { input: 0, output: 0, total: 0.014 } },
+    })
+
+    await expect(
+      run({ toolId: 'function_execute', input: { code: 'raise ValueError()' } })
+    ).resolves.toMatchObject({ status: 'failed' })
+    expect(mocks.recordUsage.mock.calls.map(([usage]) => usage.entries[0].cost)).toEqual([0.014])
   })
 
   const referencedImageCall = {

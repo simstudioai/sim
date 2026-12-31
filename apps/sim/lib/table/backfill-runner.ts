@@ -82,6 +82,8 @@ export interface TableBackfillPayload {
    * deploy long.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
 }
 
 /**
@@ -164,9 +166,19 @@ async function processBackfillPage(opts: {
   actorUserId?: string | null
   /** See {@link TableBackfillPayload.capabilityGovernedUserId}. */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
 }): Promise<number> {
-  const { table, outputs, overwrite, execs, requestId, actorUserId, capabilityGovernedUserId } =
-    opts
+  const {
+    table,
+    outputs,
+    overwrite,
+    execs,
+    requestId,
+    actorUserId,
+    capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
+  } = opts
 
   const executionIdsByRow = new Map<string, string>()
   for (const e of execs) {
@@ -262,6 +274,7 @@ async function processBackfillPage(opts: {
        * when the change carried no human, whose denylist is nobody's to run.
        */
       capabilityGovernedUserId: capabilityGovernedUserId ?? null,
+      capabilityGovernedHoldsGrants: capabilityGovernedHoldsGrants ?? false,
       secretProvenanceByRowId,
     },
     table,
@@ -280,8 +293,16 @@ async function processBackfillPage(opts: {
  * passes skip already-filled cells).
  */
 export async function runTableBackfill(payload: TableBackfillPayload): Promise<void> {
-  const { jobId, tableId, groupId, outputs, overwrite, actorUserId, capabilityGovernedUserId } =
-    payload
+  const {
+    jobId,
+    tableId,
+    groupId,
+    outputs,
+    overwrite,
+    actorUserId,
+    capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
+  } = payload
   const requestId = generateRequestId()
 
   try {
@@ -308,6 +329,7 @@ export async function runTableBackfill(payload: TableBackfillPayload): Promise<v
         requestId,
         actorUserId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
       })
       processed += execs.length
     }
@@ -364,9 +386,19 @@ export async function maybeBackfillGroupOutputs(opts: {
   actorUserId?: string | null
   /** See {@link TableBackfillPayload.capabilityGovernedUserId}. */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
 }): Promise<void> {
-  const { table, groupId, outputs, overwrite, requestId, actorUserId, capabilityGovernedUserId } =
-    opts
+  const {
+    table,
+    groupId,
+    outputs,
+    overwrite,
+    requestId,
+    actorUserId,
+    capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
+  } = opts
   if (outputs.length === 0) return
 
   const [{ count: completedCount }] = await db
@@ -398,6 +430,7 @@ export async function maybeBackfillGroupOutputs(opts: {
         requestId,
         actorUserId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
       })
     }
     return
@@ -423,6 +456,7 @@ export async function maybeBackfillGroupOutputs(opts: {
     overwrite,
     actorUserId,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   }
   try {
     await dispatchBackgroundTask<typeof tableBackfillTask>('table-backfill', payload, {

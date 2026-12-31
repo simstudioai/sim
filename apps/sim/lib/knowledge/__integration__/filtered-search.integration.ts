@@ -1,4 +1,5 @@
 /** Real PostgreSQL ranking and source ACLs; all rows belong to a disposable fixture workspace. */
+
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
@@ -10,6 +11,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -33,12 +35,10 @@ describe.each([384, 768, 1024, 1536, 3072] as const)(
     const secondBaseId = generateId()
     const embeddingModel = dimensions === 384 ? 'ollama/all-minilm' : 'text-embedding-3-large'
     const alice: Principal = { kind: 'session', userId: ids.aliceId, sessionId: 'fixture-alice' }
-    const bob: Principal = {
-      kind: 'personal_api_key',
+    const bob: Principal = createPersonalApiKeyPrincipal({
       userId: ids.bobId,
       keyId: 'fixture-bob',
-      access: 'write',
-    }
+    })
     const workspaceKey: Principal = {
       kind: 'workspace_api_key',
       workspaceId: ids.workspaceId,

@@ -5,8 +5,8 @@ import { diffCanonical } from '../diff'
 import { materialize } from '../materialize'
 import {
   blockState,
-  CATALOG,
   canonical,
+  CATALOG,
   fixtureHooks,
   RESOURCES,
   workflowState,

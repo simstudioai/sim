@@ -4,7 +4,10 @@ import {
   createWorkdaySoapClient,
   extractRefId,
 } from '@/lib/internal/workday/client'
-import { executeWorkdayGetOrganizations } from '@/lib/internal/workday/operations'
+import {
+  executeWorkdayGetOrganizations,
+  executeWorkdayListWorkers,
+} from '@/lib/internal/workday/operations'
 
 const SUCCESS_RESPONSE = `<?xml version="1.0" encoding="UTF-8"?>
 <env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/" xmlns:wd="urn:com.workday/bsvc">
@@ -63,6 +66,37 @@ describe('Workday SOAP client', () => {
     expect(criteria).toBeGreaterThan(-1)
     expect(criteria).toBeLessThan(filter)
     expect(filter).toBeLessThan(group)
+  })
+
+  it('sends single-page list requests byte-for-byte as before, with no entry moment', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          '<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/" xmlns:wd="urn:com.workday/bsvc"><env:Body/></env:Envelope>',
+          { status: 200 }
+        )
+    )
+    const credentials = {
+      tenantUrl: 'https://wd2-impl-services1.workday.com',
+      tenant: 'example',
+      username: 'user',
+      password: 'password',
+    }
+
+    await executeWorkdayListWorkers({ ...credentials, limit: 10, offset: 20 })
+    await executeWorkdayListWorkers(credentials)
+    await executeWorkdayGetOrganizations({ ...credentials, type: 'Supervisory', limit: 5000 })
+    await executeWorkdayGetOrganizations({ ...credentials, limit: 20, offset: 40 })
+
+    const soapBodies = fetchMock.mock.calls.map(
+      ([, init]) => /<env:Body>(.*)<\/env:Body>/.exec(String(init?.body))?.[1]
+    )
+    expect(soapBodies).toEqual([
+      '<wd:Get_Workers_Request><wd:Response_Filter><wd:Page>3</wd:Page><wd:Count>10</wd:Count></wd:Response_Filter><wd:Response_Group><wd:Include_Reference>true</wd:Include_Reference><wd:Include_Personal_Information>true</wd:Include_Personal_Information><wd:Include_Employment_Information>true</wd:Include_Employment_Information></wd:Response_Group></wd:Get_Workers_Request>',
+      '<wd:Get_Workers_Request><wd:Response_Filter><wd:Page>1</wd:Page><wd:Count>20</wd:Count></wd:Response_Filter><wd:Response_Group><wd:Include_Reference>true</wd:Include_Reference><wd:Include_Personal_Information>true</wd:Include_Personal_Information><wd:Include_Employment_Information>true</wd:Include_Employment_Information></wd:Response_Group></wd:Get_Workers_Request>',
+      '<wd:Get_Organizations_Request><wd:Request_Criteria><wd:Organization_Type_Reference><wd:ID wd:type="Organization_Type_ID">Supervisory</wd:ID></wd:Organization_Type_Reference></wd:Request_Criteria><wd:Response_Filter><wd:Page>1</wd:Page><wd:Count>999</wd:Count></wd:Response_Filter><wd:Response_Group><wd:Include_Hierarchy_Data>true</wd:Include_Hierarchy_Data></wd:Response_Group></wd:Get_Organizations_Request>',
+      '<wd:Get_Organizations_Request><wd:Response_Filter><wd:Page>3</wd:Page><wd:Count>20</wd:Count></wd:Response_Filter><wd:Response_Group><wd:Include_Hierarchy_Data>true</wd:Include_Hierarchy_Data></wd:Response_Group></wd:Get_Organizations_Request>',
+    ])
   })
 
   it('passes cancellation to fetch, escapes XML, and parses SOAP responses', async () => {

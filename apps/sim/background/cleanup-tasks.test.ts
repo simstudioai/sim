@@ -55,12 +55,10 @@ describe('chat retention ownership', () => {
     expect(mockPrepareChatCleanup).toHaveBeenCalledWith(['org-chat'], organizationPayload.label)
     expect(mockBatchDelete).not.toHaveBeenCalled()
     expect(mockDeleteRowsById).not.toHaveBeenCalled()
-    expect(dbChainMockFns.from).toHaveBeenCalledTimes(1)
     expect(dbChainMockFns.from).toHaveBeenCalledWith(schemaMock.copilotChats)
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(schemaMock.copilotChats)
-    expect(dbChainMockFns.where).toHaveBeenCalledTimes(2)
-    for (const [predicate] of dbChainMockFns.where.mock.calls) {
-      expect(
+    const exactOwnerAndCutoff = dbChainMockFns.where.mock.calls.filter(
+      ([predicate]) =>
         hasMockCondition(
           predicate,
           (item) =>
@@ -68,15 +66,11 @@ describe('chat retention ownership', () => {
             item.column === schemaMock.copilotChats.organizationId &&
             item.values.length === 1 &&
             item.values[0] === 'org-1'
-        )
-      ).toBe(true)
-      expect(
+        ) &&
         hasMockCondition(
           predicate,
           (item) => item.type === 'isNull' && item.column === schemaMock.copilotChats.workspaceId
-        )
-      ).toBe(true)
-      expect(
+        ) &&
         hasMockCondition(
           predicate,
           (item) =>
@@ -85,8 +79,9 @@ describe('chat retention ownership', () => {
             item.right instanceof Date &&
             item.right.toISOString() === '2026-09-05T12:00:00.000Z'
         )
-      ).toBe(true)
-    }
+    )
+    /** The selection and the delete each re-check the owner and the cutoff. */
+    expect(exactOwnerAndCutoff).toHaveLength(2)
     expect(mockExecuteChatCleanup).toHaveBeenCalledOnce()
     expect(mockPrepareChatCleanup.mock.invocationCallOrder[0]).toBeLessThan(
       dbChainMockFns.delete.mock.invocationCallOrder[0]

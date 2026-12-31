@@ -67,8 +67,7 @@ async function exportWorkflow(workflowId: string, outputFile?: string): Promise<
     // Get variables in Record format (as stored in database)
     type VariableType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'plain'
     const workflowVariables = workflowData.variables as
-      | Record<string, { id: string; name: string; type: VariableType; value: unknown }>
-      | undefined
+      Record<string, { id: string; name: string; type: VariableType; value: unknown }> | undefined
 
     // Prepare export state - match the exact format from the UI
     const workflowState = {

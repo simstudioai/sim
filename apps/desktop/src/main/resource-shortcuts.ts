@@ -17,9 +17,7 @@ export type FocusedResourceShortcut =
   | `zoom-${DesktopZoomAction}`
 
 export type ResourceTabSelectionShortcut =
-  | 'next-tab'
-  | 'previous-tab'
-  | `select-tab-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
+  'next-tab' | 'previous-tab' | `select-tab-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
 
 export function isResourceTabSelectionShortcut(
   shortcut: FocusedResourceShortcut

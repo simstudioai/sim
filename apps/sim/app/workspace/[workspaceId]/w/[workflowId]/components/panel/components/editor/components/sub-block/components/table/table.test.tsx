@@ -1,5 +1,5 @@
-import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { emcnIconsMock } from '@sim/testing/mocks/emcn-icons.mock'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

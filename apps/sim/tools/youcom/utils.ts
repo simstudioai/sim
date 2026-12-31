@@ -149,10 +149,7 @@ export function mapResearchSources(sources: unknown): YouComResearchSource[] {
   })
 }
 
-/**
- * Source and warning outputs every research endpoint returns. Spread into `outputs` at the top
- * level so the docs generator, which reads tool source, can follow it.
- */
+/** Source and warning outputs every research endpoint returns. */
 export const RESEARCH_SOURCE_OUTPUTS = {
   sources: {
     type: 'array',

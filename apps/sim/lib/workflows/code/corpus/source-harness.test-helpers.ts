@@ -7,17 +7,17 @@
 
 import {
   type BlockCatalog,
+  canonicalize,
   type CanonicalizeResult,
+  canonicalizeUnderLock,
   type CanonicalWorkflow,
   type CompileResult,
-  canonicalize,
-  canonicalizeUnderLock,
   diffCanonical,
-  type MaterializeResult,
   materialize,
+  type MaterializeResult,
   printWorkflow,
-  type SourceHints,
   setOwn,
+  type SourceHints,
   type WorkflowLockV1,
 } from '@sim/workflow-code'
 import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'

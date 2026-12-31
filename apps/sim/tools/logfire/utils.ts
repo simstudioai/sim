@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type {
   LogfireBaseParams,
   LogfireColumn,
@@ -91,7 +92,7 @@ function normalizeHost(host?: string): string | undefined {
     throw new Error('Logfire host must not include credentials')
   }
 
-  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
+  return stripTrailingSlashes(`${parsed.origin}${parsed.pathname}`)
 }
 
 /**
@@ -122,14 +123,7 @@ export function getLogfireBaseUrl(apiKey: string, region?: LogfireRegion, host?:
   return REGION_BASE_URLS[detected]
 }
 
-/**
- * Resolve the full endpoint URL for a tool request.
- *
- * Note the `apiKey`/`region`/`host` param declarations are deliberately repeated
- * in each tool rather than spread from a shared constant: the docs generator
- * parses each `params` object literal statically, so a spread would drop those
- * three rows from every generated input table.
- */
+/** Resolve the full endpoint URL for a tool request. */
 export const logfireUrl = (params: LogfireBaseParams, path: string): string =>
   `${getLogfireBaseUrl(params.apiKey, params.region, params.host)}${path}`
 

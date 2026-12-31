@@ -7,24 +7,19 @@ Open **People** in the organization sidebar to find a colleague or see who repor
 
 ## Explore the org chart
 
-**Org chart** opens at **My position**. Your managers appear above you, up to the top of the chain, and your direct reports appear below you. Select another person’s card to center the chart on them. To see their peers, select their manager and browse that manager’s direct reports.
-
-- Use **Find a person** to jump to someone by name, title, or email.
-- Select a manager’s card, or a name in the reporting path, to move up the chain. Select the organization name to browse top-level teams.
-- Scroll or drag to see the rest of a large team. Teams of more than 50 have report arrows to page through. Use **Fit chart** to return to the person in focus.
-- Select the profile arrow on a card to open that person’s details. **View in org chart** centers the chart on them. To share that position with another organization member, copy the page URL.
+**Org chart** opens at your position, with your managers above you and your direct reports below. Select a card to center the chart on that person, or use **Find a person** to search by name, title, or email. Teams of more than 50 page through with arrows. To share a position with another organization member, copy the page URL.
 
 When no reporting lines have been recorded, an admin can connect a directory, import people, or add a manager to a profile. If just one person has no reporting lines, their profile remains available, and **Explore a team** opens a connected branch.
 
 ## Find and edit a profile
 
-Switch to **Directory** to search by name, email, title, department, or location. Use **Filter → Department** to narrow the list. Select a row to open the person’s profile, including their email, department, location, start date, managers, and direct reports. Profiles show up to 50 direct reports. For larger teams, use the link below the list to page through the full team in the chart.
+**Directory** searches by name, email, title, department, or location and filters by department. A profile shows email, department, location, start date, managers, and up to 50 direct reports; larger teams page through in the chart.
 
-Profiles managed by a directory show their source. Change their information in that directory. To update a manually managed profile as an admin, select **Edit**, change the fields, and select **Save**. To change a reporting line, choose an active member of the same organization as the manager. Sim rejects self-reporting and reporting loops. Suspended members are hidden from the directory and chart.
+Profiles managed by a directory show their source; change them there. Admins can edit manually managed profiles. A manager must be an active member of the same organization, and Sim rejects self-reporting and reporting loops. Suspended members are hidden from the directory and chart.
 
 ## Keep People in sync
 
-An organization admin can open **People → Directory sync** and connect one authoritative directory. Use sync when you want future hires, team moves, manager changes, and departures to appear automatically.
+An organization **Admin** can open **People → Directory sync** and connect one authoritative directory. Use sync when you want future hires, team moves, manager changes, and departures to appear automatically.
 
 | Source | How to connect |
 | --- | --- |
@@ -36,7 +31,7 @@ Select **Connect and sync** to start the first refresh. Sim stores the Okta toke
 
 ### Who appears
 
-Okta and Entra can include colleagues who have never signed in to Sim. Directory-only people have profiles and reporting lines, including links to managers who also have no account. Appearing in People grants no login, membership, workspace access, or seat. If someone later joins this organization with the same email address, People shows a single profile. Suspended Sim members are hidden. SCIM uses the people already provisioned through the connected Sim provisioning service. Its account provisioning and deprovisioning rules still apply.
+Okta and Entra can include colleagues who have never signed in to Sim. Directory-only people have profiles and reporting lines, including links to managers who also have no account. Appearing in People grants no login, membership, workspace access, or seat. If someone later joins this organization with the same email address, People shows a single profile. SCIM uses the people already provisioned through the connected Sim provisioning service. Its account provisioning and deprovisioning rules still apply.
 
 The directory controls the name, title, department, and reporting line of the people it supplies. Okta and Entra also supply location. SCIM uses an address marked as a work address when one is available. Correct these fields in the source. Removing a manager upstream clears the source reporting line. An active person whose manager is absent from the directory appears without that manager. When an entry leaves the source, its directory-only profile disappears. An active Sim member can still appear with their manually recorded profile.
 
@@ -97,13 +92,13 @@ Open **People → Import** and choose a source. Sim matches people to existing a
 | **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
 | **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Template** for the supported column names. |
 
-Select **Preview import**, or choose a spreadsheet to preview it. Review the counts and warnings before selecting **Import**. Skipped rows make no changes. If a provider supplies the same email for two accounts, Sim skips both. Sim also skips a row that assigns someone as their own manager. If another manager cannot be matched or a proposed reporting line would create a loop, Sim keeps the current manager and can still update other fields.
+Sim shows a preview with counts and warnings before you select **Import**. Skipped rows make no changes. If a provider supplies the same email for two accounts, Sim skips both. Sim also skips a row that assigns someone as their own manager. If another manager cannot be matched or a proposed reporting line would create a loop, Sim keeps the current manager and can still update other fields.
 
 Okta and Entra tokens are used for the current import. If Okta, Entra, or provisioned SCIM profile data changes between preview and import, Sim asks you to preview again. Run another import when you want to bring in later directory changes. Missing or empty provider fields preserve the values already in Sim. To clear an old manager, edit the profile or use a spreadsheet.
 
 ## Prepare a spreadsheet
 
-Put the headers in the first row of the first worksheet. For example, this file updates two members and sets Alina as Rowan’s manager. Replace the sample emails with your members’ addresses.
+Put the headers in the first row of the first worksheet. For example, this file updates two members and sets Alina as Rowan’s manager:
 
 ```csv
 email,title,department,manager_email

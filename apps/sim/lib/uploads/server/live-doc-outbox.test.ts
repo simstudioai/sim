@@ -165,6 +165,31 @@ describe('workspace file live-document outbox', () => {
     )
   })
 
+  it.each([
+    ['Latin-1', Buffer.from('caf\u00e9', 'latin1')],
+    ['UTF-16 without a byte order mark', Buffer.from('coffee', 'utf16le')],
+  ])('invalidates a live document when its file becomes %s', async (_encoding, stored) => {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        key: 'workspace/workspace-1/file.md',
+        name: 'file.md',
+        type: 'text/markdown',
+        sizeBytes: 100,
+        contentUpdatedAt: VERSION,
+      },
+    ])
+    mockDownloadFile.mockResolvedValue(stored)
+
+    await handler()(PAYLOAD, context())
+
+    expect(mockApplyEditToLiveFileDoc).not.toHaveBeenCalled()
+    expect(mockInvalidateLiveFileDoc).toHaveBeenCalledWith(
+      expect.objectContaining({ fileId: 'file-1' }),
+      VERSION.getTime(),
+      expect.any(AbortSignal)
+    )
+  })
+
   it('still invalidates after a later binary write supersedes the type-changing event', async () => {
     const latestVersion = VERSION.getTime() + 1
     dbChainMockFns.limit.mockResolvedValueOnce([

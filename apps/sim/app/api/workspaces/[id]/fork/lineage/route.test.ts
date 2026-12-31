@@ -17,7 +17,7 @@ const { mockGetUndoableRunForTarget } = vi.hoisted(() => ({
   mockGetUndoableRunForTarget: vi.fn(),
 }))
 
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/authz', () => workspaceForkingAuthzMock)
 
 vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLineageMock)
 

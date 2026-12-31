@@ -2,10 +2,10 @@ import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { slackSearchOnboardingPath } from '@/lib/slack-search/onboarding'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { AuthShell } from '@/app/(auth)/components'
-import { SlackSearchOnboarding } from '@/app/slack-search/connect/[token]/slack-search-onboarding'
+import { SlackSearchOnboarding } from '@/ee/slack-search/components/slack-search-onboarding'
+import { slackSearchOnboardingPath } from '@/ee/slack-search/lib/onboarding'
 
 export const metadata: Metadata = {
   title: 'Get started with Sim in Slack',

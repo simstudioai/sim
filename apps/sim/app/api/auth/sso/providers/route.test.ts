@@ -21,6 +21,7 @@ const providerRow = {
   userId: 'user-1',
   organizationId: 'org-1',
   jitProvisioningEnabled: true,
+  jitSeatClass: 'platform',
   domainVerified: true,
   domainKey: 'acme.com',
   isNamedPrimary: false,

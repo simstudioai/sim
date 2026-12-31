@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
-import { schemaMock } from './schema.mock'
 import { GENERATED_DB_CONSTANTS } from './schema-tables.generated'
+import { schemaMock } from './schema.mock'
 
 /**
  * Creates mock SQL template literal function.

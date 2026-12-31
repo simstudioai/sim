@@ -71,6 +71,13 @@ Returns all the email addresses found using one given domain name, with sources.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `domain` | string | The searched domain name |
+| `disposable` | boolean | Whether the domain is a disposable email service |
+| `webmail` | boolean | Whether the domain is a webmail provider \(e.g., Gmail\) |
+| `accept_all` | boolean | Whether the server accepts all email addresses \(may cause false positives\) |
+| `pattern` | string | The email pattern used by the organization \(e.g., \{first\}, \{first\}.\{last\}\) |
+| `organization` | string | The organization/company name |
+| `linked_domains` | array | Other domains linked to the organization |
 | `emails` | array | List of email addresses found for the domain \(up to 100 per request\) |
 |   ↳ `value` | string | The email address |
 |   ↳ `type` | string | Email type: personal or generic \(role-based\) |
@@ -93,13 +100,6 @@ Returns all the email addresses found using one given domain name, with sources.
 |   ↳ `verification` | object | Email verification information |
 |     ↳ `date` | string | Date when the email was verified \(YYYY-MM-DD\) |
 |     ↳ `status` | string | Verification status \(valid, invalid, accept_all, webmail, disposable, unknown\) |
-| `domain` | string | The searched domain name |
-| `disposable` | boolean | Whether the domain is a disposable email service |
-| `webmail` | boolean | Whether the domain is a webmail provider \(e.g., Gmail\) |
-| `accept_all` | boolean | Whether the server accepts all email addresses \(may cause false positives\) |
-| `pattern` | string | The email pattern used by the organization \(e.g., \{first\}, \{first\}.\{last\}\) |
-| `organization` | string | The organization/company name |
-| `linked_domains` | array | Other domains linked to the organization |
 
 </ReferenceDetails>
 
@@ -123,15 +123,6 @@ Finds the most likely email address for a person given their name and company do
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `sources` | array | List of sources where the email was found \(limited to 20\) |
-|   ↳ `domain` | string | Domain where the email was found |
-|   ↳ `uri` | string | Full URL of the source page |
-|   ↳ `extracted_on` | string | Date when the email was first extracted \(YYYY-MM-DD\) |
-|   ↳ `last_seen_on` | string | Date when the email was last seen \(YYYY-MM-DD\) |
-|   ↳ `still_on_page` | boolean | Whether the email is still present on the source page |
-| `verification` | object | Email verification information |
-|   ↳ `date` | string | Date when the email was verified \(YYYY-MM-DD\) |
-|   ↳ `status` | string | Verification status \(valid, invalid, accept_all, webmail, disposable, unknown\) |
 | `first_name` | string | Person's first name |
 | `last_name` | string | Person's last name |
 | `email` | string | The found email address |
@@ -143,6 +134,15 @@ Finds the most likely email address for a person given their name and company do
 | `linkedin_url` | string | LinkedIn profile URL |
 | `phone_number` | string | Phone number |
 | `company` | string | Company name |
+| `sources` | array | List of sources where the email was found \(limited to 20\) |
+|   ↳ `domain` | string | Domain where the email was found |
+|   ↳ `uri` | string | Full URL of the source page |
+|   ↳ `extracted_on` | string | Date when the email was first extracted \(YYYY-MM-DD\) |
+|   ↳ `last_seen_on` | string | Date when the email was last seen \(YYYY-MM-DD\) |
+|   ↳ `still_on_page` | boolean | Whether the email is still present on the source page |
+| `verification` | object | Email verification information |
+|   ↳ `date` | string | Date when the email was verified \(YYYY-MM-DD\) |
+|   ↳ `status` | string | Verification status \(valid, invalid, accept_all, webmail, disposable, unknown\) |
 
 </ReferenceDetails>
 
@@ -163,12 +163,6 @@ Verifies the deliverability of an email address and provides detailed verificati
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `sources` | array | List of sources where the email was found \(limited to 20\) |
-|   ↳ `domain` | string | Domain where the email was found |
-|   ↳ `uri` | string | Full URL of the source page |
-|   ↳ `extracted_on` | string | Date when the email was first extracted \(YYYY-MM-DD\) |
-|   ↳ `last_seen_on` | string | Date when the email was last seen \(YYYY-MM-DD\) |
-|   ↳ `still_on_page` | boolean | Whether the email is still present on the source page |
 | `result` | string | Deliverability result: deliverable, undeliverable, or risky |
 | `score` | number | Deliverability score \(0-100\). Webmail and disposable emails receive an arbitrary score of 50. |
 | `email` | string | The verified email address |
@@ -182,6 +176,12 @@ Verifies the deliverability of an email address and provides detailed verificati
 | `accept_all` | boolean | Whether the server accepts all email addresses \(may cause false positives\) |
 | `block` | boolean | Whether the domain is blocking verification \(validity could not be determined\) |
 | `status` | string | Verification status: valid, invalid, accept_all, webmail, disposable, unknown, or blocked |
+| `sources` | array | List of sources where the email was found \(limited to 20\) |
+|   ↳ `domain` | string | Domain where the email was found |
+|   ↳ `uri` | string | Full URL of the source page |
+|   ↳ `extracted_on` | string | Date when the email was first extracted \(YYYY-MM-DD\) |
+|   ↳ `last_seen_on` | string | Date when the email was last seen \(YYYY-MM-DD\) |
+|   ↳ `still_on_page` | boolean | Whether the email is still present on the source page |
 
 </ReferenceDetails>
 
@@ -242,6 +242,9 @@ Returns the total number of email addresses found for a domain or company.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `total` | number | Total number of email addresses found |
+| `personal_emails` | number | Number of personal email addresses \(individual employees\) |
+| `generic_emails` | number | Number of generic/role-based email addresses \(e.g., contact@, info@\) |
 | `department` | object | Email count breakdown by department |
 |   ↳ `executive` | number | Number of executive department emails |
 |   ↳ `it` | number | Number of IT department emails |
@@ -261,9 +264,6 @@ Returns the total number of email addresses found for a domain or company.
 |   ↳ `junior` | number | Number of junior-level emails |
 |   ↳ `senior` | number | Number of senior-level emails |
 |   ↳ `executive` | number | Number of executive-level emails |
-| `total` | number | Total number of email addresses found |
-| `personal_emails` | number | Number of personal email addresses \(individual employees\) |
-| `generic_emails` | number | Number of generic/role-based email addresses \(e.g., contact@, info@\) |
 
 </ReferenceDetails>
 

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Combobox, type ComboboxOption, cn, OptionDetail } from '@sim/emcn'
+import { cn, Combobox, type ComboboxOption, OptionDetail } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -323,24 +323,37 @@ export const ComboBox = memo(function ComboBox({
     return typeof option === 'string' ? option : option.id
   }, [])
 
+  const modelDefaults = deploymentShape.modelDefaults
+  const deploymentDefaultModel = modelDefaults?.[DEFAULT_BLOCK_MODEL] ?? DEFAULT_BLOCK_MODEL
+
   /**
    * Determines the default option value to use.
-   * Priority: explicit defaultValue > DEFAULT_BLOCK_MODEL for model field > first option.
+   * Priority: explicit defaultValue > the deployment's default model for model field > first
+   * option. A model field declaring a built-in default runs the deployment's for it instead
+   * (the shape's `modelDefaults`).
    * Names the model an empty field runs on; a new block's Auto start is seeded at creation.
    */
   const defaultOptionValue = useMemo(() => {
-    if (defaultValue !== undefined) {
+    const declaredDefault =
+      subBlockId === 'model' && defaultValue !== undefined
+        ? (modelDefaults?.[defaultValue] ?? defaultValue)
+        : defaultValue
+    // The deployment maps this default to no model it can run, so the field starts empty.
+    if (subBlockId === 'model' && declaredDefault === '') return undefined
+    if (declaredDefault !== undefined) {
       // Validate that the default value exists in the available (filtered) options
-      const defaultInOptions = evaluatedOptions.find((opt) => getOptionValue(opt) === defaultValue)
+      const defaultInOptions = evaluatedOptions.find(
+        (opt) => getOptionValue(opt) === declaredDefault
+      )
       if (defaultInOptions) {
-        return defaultValue
+        return declaredDefault
       }
       // Default not available (e.g. provider disabled) — fall through to other fallbacks
     }
 
     if (subBlockId === 'model') {
       const defaultModelOption = evaluatedOptions.find(
-        (opt) => getOptionValue(opt) === DEFAULT_BLOCK_MODEL
+        (opt) => getOptionValue(opt) === deploymentDefaultModel
       )
       if (defaultModelOption) {
         return getOptionValue(defaultModelOption)
@@ -363,7 +376,15 @@ export const ComboBox = memo(function ComboBox({
     }
 
     return undefined
-  }, [defaultValue, evaluatedOptions, subBlockId, getOptionValue, config.emptyIsValid])
+  }, [
+    defaultValue,
+    deploymentDefaultModel,
+    modelDefaults,
+    evaluatedOptions,
+    subBlockId,
+    getOptionValue,
+    config.emptyIsValid,
+  ])
 
   /**
    * Resolve the user-facing text for the current stored value.
@@ -493,7 +514,7 @@ export const ComboBox = memo(function ComboBox({
       label: displayLabel,
     })
     return (
-      <div className='flex w-full items-center truncate [scrollbar-width:none]'>
+      <div className='flex w-full [scrollbar-width:none] items-center truncate'>
         {SelectedIcon && <SelectedIcon className='mr-2 size-3 shrink-0' />}
         <div className='truncate'>
           {formatDisplayText(displayLabel, {

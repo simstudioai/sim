@@ -4,12 +4,13 @@ import { createLogger } from '@sim/logger'
 import { and, inArray, isNull } from 'drizzle-orm'
 import { generateRequestId } from '@/lib/core/utils/request'
 import {
+  type DeploymentAuditActor,
   enqueueWorkflowUndeploySideEffects,
   processWorkflowDeploymentOutboxEvent,
 } from '@/lib/workflows/deployment-outbox'
 import { getWorkflowDeploymentStatus } from '@/lib/workflows/persistence/deployment-operations'
 import { undeployWorkflow } from '@/lib/workflows/persistence/utils'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import {
   acquireForkEdgeLock,
   acquireForkTargetLock,
@@ -31,6 +32,7 @@ export interface RollbackForkParams {
   targetWorkspaceId: string
   otherWorkspaceId: string
   userId: string
+  auditActor: DeploymentAuditActor
   requestId?: string
 }
 
@@ -184,6 +186,7 @@ export async function rollbackFork(params: RollbackForkParams): Promise<Rollback
           workflowId: op.workflowId,
           version: op.version,
           userId,
+          auditActor: params.auditActor,
           requestId,
           promoteRunId: run.id,
         })

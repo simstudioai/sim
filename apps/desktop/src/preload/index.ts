@@ -9,6 +9,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -16,6 +17,7 @@ import type {
 } from '@sim/browser-protocol'
 import type {
   BrowserAddToChatPayload,
+  BrowserAgentSignIn,
   BrowserBringBackResult,
   BrowserChromeImportResult,
   BrowserContinueSignInResult,
@@ -25,11 +27,13 @@ import type {
   BrowserFillAvailability,
   BrowserImportProfile,
   BrowserImportResult,
+  BrowserPageReference,
   BrowserPasswordImportResult,
   BrowserPendingSignIn,
   BrowserSiteInfo,
   BrowserToolbarCommand,
   ComputerUseActivity,
+  ComputerUseExecuteOptions,
   ComputerUsePermission,
   DesktopAppearanceTheme,
   DesktopCommand,
@@ -49,6 +53,8 @@ import type {
   DesktopZoomPercent,
   LocalFilesystemRequest,
   LocalFilesystemResponse,
+  MeetingShortcut,
+  MeetingShortcutAction,
   QuickChatShortcut,
   SimDesktopApi,
   TerminalShortcutCommand,
@@ -64,6 +70,7 @@ import {
   type TerminalToolResponse,
 } from '@sim/terminal-protocol'
 import { contextBridge, ipcRenderer } from 'electron'
+import { meetingsBridge } from '@/preload/meetings'
 import { exposeShellTheme, observeAppTheme } from '@/preload/shell-theme'
 import { desktopFeatures } from '@/shared/platform-features'
 
@@ -149,8 +156,11 @@ const api: SimDesktopApi = {
           setAskForApps: (ask: boolean) => ipcRenderer.invoke('computer-use:set-ask-for-apps', ask),
           listAppPermissions: () => ipcRenderer.invoke('computer-use:list-permissions'),
           revokeApp: (bundleId: string) => ipcRenderer.invoke('computer-use:revoke-app', bundleId),
-          executeTool: (toolCallId: string, params: ComputerUseWithAppCommandsInput) =>
-            ipcRenderer.invoke('computer-use:execute-tool', toolCallId, params),
+          executeTool: (
+            toolCallId: string,
+            params: ComputerUseWithAppCommandsInput,
+            options?: ComputerUseExecuteOptions
+          ) => ipcRenderer.invoke('computer-use:execute-tool', toolCallId, params, options),
           cancel: (toolCallId?: string) => ipcRenderer.invoke('computer-use:cancel', toolCallId),
           onActivity: (callback: (activity: ComputerUseActivity | null) => void) => {
             const listener = (_event: unknown, activity: ComputerUseActivity | null) =>
@@ -182,6 +192,9 @@ const api: SimDesktopApi = {
     return () => {
       ipcRenderer.removeListener('desktop:oauth-connect-complete', listener)
     }
+  },
+  signingOut: (): void => {
+    ipcRenderer.send('desktop:signing-out')
   },
   offlineRetry: (): void => {
     ipcRenderer.send('offline:retry')
@@ -234,6 +247,13 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('desktop:settings:set-prevent-sleep', enabled),
     setQuickChatShortcut: (shortcut: QuickChatShortcut | null): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-quick-chat-shortcut', shortcut),
+    setMeetingShortcut: (
+      action: MeetingShortcutAction,
+      shortcut: MeetingShortcut | null
+    ): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-shortcut', action, shortcut),
+    setMeetingSpeakerNames: (enabled: boolean): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-speaker-names', enabled),
     setBrowserSearchSuggestionsEnabled: (enabled: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>
@@ -253,6 +273,7 @@ const api: SimDesktopApi = {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
       ipcRenderer.invoke('desktop-executor:get-device'),
   },
+  ...meetingsBridge,
   updates: {
     getState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('desktop:updates:get-state'),
     check: (): void => {
@@ -271,6 +292,8 @@ const api: SimDesktopApi = {
   },
   browserAgent: {
     supportsAtomicPanelOcclusion: true,
+    optionalPanelActions: ['stop', 'set-audio-muted', 'ask-about-page'] as const,
+    savedLoginFill: true,
     executeTool: (
       toolCallId: string,
       tool: BrowserToolName,
@@ -309,8 +332,11 @@ const api: SimDesktopApi = {
     ): void => {
       ipcRenderer.send('browser-agent:set-panel-bounds', bounds, anchor ?? null, scopeId)
     },
-    capturePanelSnapshot: (scopeId: string): Promise<BrowserPanelSnapshot | null> =>
-      ipcRenderer.invoke('browser-agent:capture-panel-snapshot', scopeId),
+    capturePanelSnapshot: (
+      scopeId: string,
+      encoding?: BrowserPanelSnapshotEncoding
+    ): Promise<BrowserPanelSnapshot | null> =>
+      ipcRenderer.invoke('browser-agent:capture-panel-snapshot', scopeId, encoding),
     setPanelOccluded: (occluded: boolean, scopeId: string, force?: boolean): Promise<boolean> =>
       ipcRenderer.invoke('browser-agent:set-panel-occluded', occluded, scopeId, force ?? false),
     setPanelFocused: (focused: boolean, scopeId: string): void => {
@@ -406,6 +432,15 @@ const api: SimDesktopApi = {
         ipcRenderer.removeListener('browser-agent:add-to-chat', listener)
       }
     },
+    onAddPageToChat: (callback: (page: BrowserPageReference) => void): (() => void) => {
+      const listener = (_event: unknown, page: BrowserPageReference) => callback(page)
+      ipcRenderer.on('browser-agent:add-page-to-chat', listener)
+      // Main attaches a page with nothing selected only for a renderer that listens for it.
+      ipcRenderer.send('browser-agent:add-page-to-chat-subscribed')
+      return () => {
+        ipcRenderer.removeListener('browser-agent:add-page-to-chat', listener)
+      }
+    },
     onAppearanceThemeChanged: (callback: (theme: DesktopAppearanceTheme) => void): (() => void) => {
       const listener = (_event: unknown, theme: DesktopAppearanceTheme) => callback(theme)
       ipcRenderer.on('browser-agent:appearance-theme-changed', listener)
@@ -433,6 +468,14 @@ const api: SimDesktopApi = {
       ipcRenderer.on('browser-agent:scope-suspended', listener)
       return () => {
         ipcRenderer.removeListener('browser-agent:scope-suspended', listener)
+      }
+    },
+    onPanelDisplaced: (callback: (displaced: boolean, scopeId: string) => void): (() => void) => {
+      const listener = (_event: unknown, displaced: boolean, scopeId: string) =>
+        callback(displaced, scopeId)
+      ipcRenderer.on('browser-agent:panel-displaced', listener)
+      return () => {
+        ipcRenderer.removeListener('browser-agent:panel-displaced', listener)
       }
     },
   },
@@ -512,6 +555,13 @@ const api: SimDesktopApi = {
     fill: (id: string, scopeId: string): Promise<boolean> =>
       ipcRenderer.invoke('browser-credentials:fill-selected', id, scopeId),
     onFillAvailability: subscribeFillAvailability,
+    listNeverSaved: (): Promise<string[]> => ipcRenderer.invoke('browser-credentials:never-saved'),
+    allowSaving: (origin: string): Promise<string[]> =>
+      ipcRenderer.invoke('browser-credentials:allow-saving', origin),
+    listAgentSignIns: (): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:agent-sign-ins'),
+    revokeAgentSignIn: (origin: string, credentialId: string): Promise<BrowserAgentSignIn[]> =>
+      ipcRenderer.invoke('browser-credentials:revoke-agent-sign-in', origin, credentialId),
   },
   terminal: {
     restoreScope: (scopeId: string): Promise<ScopedTerminalTabsState> =>

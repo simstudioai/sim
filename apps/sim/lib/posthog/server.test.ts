@@ -67,3 +67,16 @@ describe('captureServerEvent', () => {
     )
   })
 })
+
+describe('PostHog opt-out', () => {
+  it.each(['off', 'no', 'False', ' 0 '])(
+    'builds no server client when NEXT_PUBLIC_POSTHOG_ENABLED is %j',
+    async (value) => {
+      vi.resetModules()
+      vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test')
+      vi.stubEnv('NEXT_PUBLIC_POSTHOG_ENABLED', value)
+      const { getPostHogClient: freshClient } = await import('@/lib/posthog/server')
+      expect(freshClient()).toBeNull()
+    }
+  )
+})

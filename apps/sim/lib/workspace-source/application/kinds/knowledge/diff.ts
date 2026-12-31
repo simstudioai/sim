@@ -29,11 +29,11 @@ import { HASH_CONCURRENCY, takeHashBudget } from '@/lib/workspace-source/applica
 import {
   baseHashes,
   replacementName,
-  type StoredDoc,
-  type StoredKnowledgeBase,
   sameChunking,
   sourceDocs,
   storedChunking,
+  type StoredDoc,
+  type StoredKnowledgeBase,
 } from '@/lib/workspace-source/application/kinds/knowledge/stored'
 import type {
   PlanContext,
@@ -155,6 +155,8 @@ export async function hashDocs(
           documentId: doc.id,
           assertedWorkspaceId: ctx.workspace.workspaceId,
           maxBytes: WORKSPACE_SOURCE_LIMITS.maxBlobBytes,
+          // Hashing an original to diff it is not a use of the document.
+          recordUse: false,
         },
       })
       return original.sourceAvailable ? original.sha256 : null

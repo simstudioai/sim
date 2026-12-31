@@ -80,5 +80,6 @@ export function createInternalResourceConcealmentPolicy(options: {
       return options.base.project(concealCrossTenantResourceError(error, options.notFoundMessage))
     },
     unhandled: options.base.unhandled,
+    typed: options.base.typed,
   }
 }

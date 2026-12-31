@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   connection,
-  DAY,
   database,
+  DAY,
   expectBreakdownsMatch,
   expectSummariesMatch,
   HOUR,

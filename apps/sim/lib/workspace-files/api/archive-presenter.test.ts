@@ -33,6 +33,7 @@ function plan() {
     folderPaths: new Map<string, string>(),
     renderedDocuments: new Map<string, Buffer>(),
     declaredBytes: 393216,
+    usedFileIds: filesToZip.map((file) => file.id),
   }
 }
 

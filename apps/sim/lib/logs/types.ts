@@ -209,6 +209,11 @@ export function isTerminalWorkflowExecutionStatus(status: string): boolean {
   return (TERMINAL_WORKFLOW_EXECUTION_STATUSES as readonly string[]).includes(status)
 }
 
+/** Statuses of a run still in progress, whose log detail merges live progress markers. */
+export function isLiveWorkflowExecutionStatus(status: string | null | undefined): boolean {
+  return status === 'running' || status === 'pending' || status === 'redacting'
+}
+
 /**
  * In-flight statuses a crashed worker can strand, which the stale-execution
  * cron terminalizes. `pending` and `paused` are excluded: both are written as
@@ -275,8 +280,9 @@ export interface TraceSpan {
    * For a custom-block span: the child run's own execution id, in the SOURCE
    * workspace. Only this opaque handle is persisted — the child's spans are
    * joined at read time by `hydrateChildTraces`. Written only for a block whose
-   * publisher opted its runs into consumer traces, so its presence IS the permission
-   * and no check runs at read time.
+   * publisher opted its runs into consumer traces, but it grants nothing by itself: a run
+   * can forge it, so each read checks that this run invoked the child and that the
+   * publisher still allows it.
    */
   childExecutionId?: string
   /**
@@ -289,9 +295,9 @@ export interface TraceSpan {
   /**
    * Set by read-time hydration on a span carrying {@link childExecutionId}: whether
    * the child run was joined, whether the block's publisher currently allows it
-   * (`disabled`), whether the run still exists, and — for `truncated` — whether
-   * hydration simply never attempted it (past the nesting/row cap, or the lookup
-   * failed). It carries no verdict about the READER; the only policy is the
+   * (`disabled`), whether no child run this run invoked was found with spans to join
+   * (`missing`), and — for `truncated` — whether hydration simply never attempted it
+   * (past the nesting/row cap, or the lookup failed). It carries no verdict about the READER; the only policy is the
    * publisher's. `truncated` must never be conflated with an empty child: a boundary
    * span with no children and no marker is indistinguishable from a leaf block, which
    * would render a partial trace as a complete one. Never persisted — it describes

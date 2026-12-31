@@ -29,5 +29,5 @@ export async function readScratchFile(
       signal: runtime.signal,
     },
   })
-  return observePrivateFile({ ...file, source: 'sandbox' }, flags, options, runtime.signal)
+  return observePrivateFile({ ...file, source: 'sandbox' }, flags, options, runtime)
 }

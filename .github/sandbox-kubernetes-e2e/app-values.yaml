@@ -29,7 +29,7 @@ realtime:
   enabled: false
 
 # The job calls the session-sandbox sweep itself, at the moment it asserts on it.
-cronjobs:
+cron:
   enabled: false
 
 postgresql:

@@ -14,8 +14,7 @@ export const DATAGMA_API_KEY_PREFIX = 'DATAGMA_API_KEY'
 /**
  * Dollar cost of a single Datagma credit.
  *
- * Based on the entry Regular plan ($49/month, 3,000 emails ≈ $0.0163/credit);
- * per-credit drops at higher tiers (Popular/Expert) and on annual billing.
+ * Datagma's published entry-tier rate (≈ $0.0163/credit).
  * Email finder: 1 credit per verified email. Phone finder: 30 credits per mobile.
  * Enrichment: 2 credits per successful response.
  * Pricing source: https://datagma.com/pricing

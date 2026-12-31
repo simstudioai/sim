@@ -45,6 +45,7 @@ import {
 import { useCreateFolder, useFolderMap, useUpdateFolder } from '@/hooks/queries/folders'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import {
+  canDuplicateAny,
   isFolderEffectivelyLocked,
   isFolderOrAncestorLocked,
 } from '@/hooks/queries/utils/folder-tree'
@@ -99,6 +100,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   } | null>(null)
 
   const [canDeleteSelection, setCanDeleteSelection] = useState(true)
+  const [canDuplicateSelection, setCanDuplicateSelection] = useState(true)
 
   const { isDeleting: isDeletingThisFolder, handleDeleteFolder: handleDeleteThisFolder } =
     useDeleteFolder({
@@ -320,6 +322,13 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     const canDeleteAllFolders = folderIds.every((id) => canDeleteFolder(id))
     const canDeleteAllWorkflows = workflowIds.length === 0 || canDeleteWorkflows(workflowIds)
     setCanDeleteSelection(canDeleteAllFolders && canDeleteAllWorkflows)
+    setCanDuplicateSelection(
+      canDuplicateAny(
+        workflows.filter((w) => finalWorkflowSelection.has(w.id)),
+        folderIds,
+        folderMap
+      )
+    )
   }, [folder.id, canDeleteFolder, canDeleteWorkflows])
 
   const handleContextMenu = useCallback(
@@ -529,7 +538,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={handleRenameKeyDown}
             onBlur={handleInputBlur}
-            className='min-w-0 flex-1 border-0 bg-transparent p-0 text-[var(--text-body)] text-sm outline-hidden focus:outline-hidden focus:ring-0 focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0'
+            className='min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
             maxLength={50}
             disabled={isRenaming}
             onClick={(e) => {
@@ -591,6 +600,9 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showCreateFolder={!isMixedSelection && selectedFolders.size <= 1}
         showRename={!isMixedSelection && selectedFolders.size <= 1}
         showDuplicate={true}
+        duplicateLockReason={
+          canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
+        }
         showExport={true}
         disableRename={!userPermissions.canEdit || effectiveLocked}
         disableCreate={
@@ -600,7 +612,10 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
           !userPermissions.canEdit || effectiveLocked || createFolderMutation.isPending
         }
         disableDuplicate={
-          !userPermissions.canEdit || isDuplicatingSelection || !hasExportableContent
+          !userPermissions.canEdit ||
+          isDuplicatingSelection ||
+          !hasExportableContent ||
+          !canDuplicateSelection
         }
         disableExport={!userPermissions.canEdit || isExporting || !hasExportableContent}
         showDelete={userPermissions.canEdit}

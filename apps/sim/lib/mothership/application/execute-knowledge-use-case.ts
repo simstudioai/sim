@@ -23,6 +23,7 @@ export type CopilotKnowledgeDelegationContext = CopilotExecutionContext
 
 export interface CopilotChatKnowledgeDelegationContext {
   userId: string
+  userIsActing: boolean
   workspaceId: string
   chatId?: string
 }

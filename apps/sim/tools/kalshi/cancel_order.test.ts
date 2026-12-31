@@ -2,8 +2,8 @@ import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
 import { KalshiBlock } from '@/blocks/blocks/kalshi'
 import {
-  type KalshiCancelOrderV2Params,
   kalshiCancelOrderTool,
+  type KalshiCancelOrderV2Params,
   kalshiCancelOrderV2Tool,
 } from '@/tools/kalshi/cancel_order'
 import type { ToolResponse } from '@/tools/types'

@@ -55,14 +55,14 @@ const scope = {
 beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
   await connection.unsafe(`
-    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text);
+    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, retired_at timestamp);
     CREATE TABLE workflow (id text PRIMARY KEY, name text);
     CREATE TABLE "user" (id text PRIMARY KEY, name text, image text);
     CREATE TABLE workflow_execution_logs (id text PRIMARY KEY, workspace_id text, workflow_id text,
       trigger text, started_at timestamp, status text, total_duration_ms integer);
     CREATE TABLE copilot_chats (id text PRIMARY KEY, workspace_id text, organization_id text);
     CREATE TABLE copilot_runs (id text PRIMARY KEY, chat_id text, execution_id text, user_id text, started_at timestamp);
-    INSERT INTO workspace VALUES ('w1', 'Support', 'org'), ('w2', 'Sales', 'org'), ('foreign', 'Private', 'other');
+    INSERT INTO workspace (id, name, organization_id) VALUES ('w1', 'Support', 'org'), ('w2', 'Sales', 'org'), ('foreign', 'Private', 'other');
     INSERT INTO workflow VALUES ('f1', 'Triage'), ('f2', 'Follow up');
     INSERT INTO "user" VALUES ('m1', 'Alex', 'alex.png'), ('m2', 'Sam', NULL);
     INSERT INTO workflow_execution_logs VALUES
@@ -85,7 +85,7 @@ beforeAll(async () => {
       ('r6', 'c1', 'old', 'm2', '2026-03-09 10:00:00'),
       ('r7', 'c3', 'foreign', 'm1', '2026-03-09 10:00:00'),
       ('r8', 'personal', 'personal', 'm1', '2026-03-09 10:00:00');
-    INSERT INTO workspace VALUES ('edge1', 'First', 'edge'), ('edge2', 'Second', 'edge');
+    INSERT INTO workspace (id, name, organization_id) VALUES ('edge1', 'First', 'edge'), ('edge2', 'Second', 'edge');
     INSERT INTO workflow_execution_logs VALUES
       ('edge0', 'edge1', 'f1', 'api', '2026-05-01 00:00:00', 'completed', 0),
       ('edge100', 'edge1', 'f1', 'api', '2026-05-02 00:00:00', 'completed', 100),

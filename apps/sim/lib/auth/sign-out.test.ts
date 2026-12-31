@@ -19,6 +19,20 @@ beforeEach(() => {
 })
 
 describe('signOutAndRedirect', () => {
+  it('tells the desktop app before the session goes', async () => {
+    const signingOut = vi.fn(() => expect(mockSignOut).not.toHaveBeenCalled())
+    vi.stubGlobal('window', { location: { assign }, simDesktop: { signingOut } })
+    await signOutAndRedirect(navigate, '/login?callbackUrl=%2Finvite')
+    expect(signingOut).toHaveBeenCalledOnce()
+    expect(mockSignOut).toHaveBeenCalledOnce()
+  })
+
+  it('signs out of a desktop app too old to be told', async () => {
+    vi.stubGlobal('window', { location: { assign }, simDesktop: {} })
+    await signOutAndRedirect(navigate)
+    expect(navigate).toHaveBeenCalledWith('/login?fromLogout=true')
+  })
+
   it('reloads when in-memory state could not be cleared', async () => {
     mocks.clearUserData.mockResolvedValue(false)
     await signOutAndRedirect(navigate)

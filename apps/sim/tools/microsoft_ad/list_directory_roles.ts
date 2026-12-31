@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListDirectoryRolesParams,
   MicrosoftAdListDirectoryRolesResponse,
@@ -12,7 +13,7 @@ export const listDirectoryRolesTool: ToolConfig<
   id: 'microsoft_ad_list_directory_roles',
   name: 'List Microsoft Entra ID Directory Roles',
   description:
-    'List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned.',
+    'List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned; use List Role Definitions for every built-in and custom role.',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: 'nested-error-object',
@@ -29,7 +30,8 @@ export const listDirectoryRolesTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/directoryRoles?$select=id,displayName,description,roleTemplateId',
+    url: () =>
+      microsoftGraphUrl('/v1.0/directoryRoles?$select=id,displayName,description,roleTemplateId'),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

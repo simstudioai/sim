@@ -2,11 +2,12 @@ import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   attachRetryHeaders,
   isRetryableError,
-  type RetryOptions,
   resolveRetryDelayMs,
+  type RetryOptions,
   retryWithExponentialBackoff,
 } from '@/lib/knowledge/documents/utils'
 import {
+  isGoogleDownloadPolicyReason,
   readGoogleErrorDetails,
   safeGoogleErrorReasons,
 } from '@/connectors/google-workspace/api-errors'
@@ -23,18 +24,6 @@ const PERMISSION_REASONS = new Set([
   'appNotAuthorizedToFile',
   'insufficientFilePermissions',
   'teamDriveMembershipRequired',
-])
-/**
- * Owner- or admin-imposed restrictions on an otherwise readable file. The
- * credential is valid, so these are not authorization failures; `cannotExportFile`
- * and `cannotDownloadFile` are what Drive returns when the owner disabled
- * download, print, and copy for viewers.
- */
-const POLICY_REASONS = new Set([
-  'domainPolicy',
-  'download_restricted_for_revision',
-  'cannotDownloadFile',
-  'cannotExportFile',
 ])
 const UNSUPPORTED_EXPORT_REASONS = new Set(['fileNotDownloadable', 'fileNotExportable'])
 const QUOTA_REASONS = new Set(['dailyLimitExceeded', 'quotaExceeded'])
@@ -67,7 +56,8 @@ function classifyGoogleDriveError(
   if (status === 404 || reasons.includes('notFound')) return 'not_found'
   if (status === 401 || reasons.includes('authError')) return 'authorization'
   if (reasons.some((reason) => PERMISSION_REASONS.has(reason))) return 'permission'
-  if (reasons.some((reason) => POLICY_REASONS.has(reason))) return 'policy'
+  if (reasons.some((reason) => reason === 'domainPolicy' || isGoogleDownloadPolicyReason(reason)))
+    return 'policy'
   if (reasons.some((reason) => UNSUPPORTED_EXPORT_REASONS.has(reason))) {
     return 'unsupported_export'
   }

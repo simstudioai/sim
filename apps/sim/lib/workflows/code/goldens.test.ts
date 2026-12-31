@@ -22,8 +22,8 @@ vi.unmock('@/tools/registry')
 
 import {
   type CanonicalWorkflow,
-  type CompileResult,
   catalogBlock,
+  type CompileResult,
   compileWorkflow,
   executableInactiveParams,
   executableView,

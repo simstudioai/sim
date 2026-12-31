@@ -19,7 +19,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Identify the compiler runtime
+    - name: Identify the toolchain
       id: runtime
       shell: bash
       env:
@@ -33,14 +33,16 @@ runs:
         toolchain=$(node --version)
         toolchain="$toolchain-$(bun --version)"
         echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
-        compiler=$(git ls-files -s -- bun.lock package.json patches apps/docs/package.json apps/docs/scripts/compile-content.ts apps/docs/lib apps/docs/components/workflow-preview packages | sha256sum | awk '{ print $1 }')
-        echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
+    # No content hash in the key: a disk per job and event class, not one per package change, which
+    # exhausted the sticky-disk limit. Branches share it, so correctness rests on compile-content.ts:
+    # it reuses a page only while its source and every compiler input match, and --prune drops
+    # what is no longer current, so a stale disk only costs time.
     - name: Restore incremental content
       continue-on-error: true
       uses: ./.github/actions/cache
       with:
         provider: ${{ inputs.provider }}
-        key: ${{ github.repository }}-docs-content-v1-${{ inputs.namespace }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.toolchain }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && format('-fork-{0}', github.event.pull_request.number) || '' }}-${{ steps.runtime.outputs.compiler }}
+        key: ${{ github.repository }}-docs-content-v2-${{ inputs.namespace }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.toolchain }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && format('-fork-{0}', github.event.pull_request.number) || '' }}
         path: ./apps/docs/.content
     - name: Bound restored content
       shell: bash

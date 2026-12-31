@@ -6,7 +6,6 @@ import type {
 } from '@/lib/workspace-files/application/archive-workspace-file-items'
 import type { CreateWorkspaceFileResult } from '@/lib/workspace-files/application/create-workspace-file'
 import type { DeleteWorkspaceFileResult } from '@/lib/workspace-files/application/delete-workspace-file'
-import type { DownloadWorkspaceFileResult } from '@/lib/workspace-files/application/download-workspace-file'
 import type {
   DownloadWorkspaceFileItemsInput,
   DownloadWorkspaceFileItemsResult,
@@ -42,14 +41,6 @@ export const internalFileAnalytics = {
       'file_deleted',
       { workspace_id: result.workspaceId },
       { groups: { workspace: result.workspaceId } }
-    )
-  },
-  downloaded({ principal, result }: InternalSuccessArgs<unknown, DownloadWorkspaceFileResult>) {
-    captureServerEvent(
-      principal.userId,
-      'file_downloaded',
-      { workspace_id: result.file.workspaceId, is_bulk: false, file_count: 1 },
-      { groups: { workspace: result.file.workspaceId } }
     )
   },
   bulkDownloaded({

@@ -3,20 +3,23 @@
 import { hashKey, keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  getOrganizationSearchRequestsContract,
   getOrganizationUsageBreakdownContract,
   getOrganizationUsageCalendarContract,
   getOrganizationUsageOverviewContract,
   listOrganizationUsageEventsContract,
   ORGANIZATION_USAGE_BREAKDOWN_DEFAULT_LIMIT,
+  type OrganizationSearchRequests,
   type OrganizationUsageBreakdown,
   type OrganizationUsageCalendar,
   type OrganizationUsageEventPage,
   type OrganizationUsageOverview,
   type UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
+import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
 import {
-  type OrganizationUsageWindowKey,
   organizationUsageKeys,
+  type OrganizationUsageWindowKey,
 } from '@/hooks/queries/utils/organization-usage-keys'
 
 const ORGANIZATION_USAGE_OVERVIEW_STALE_TIME = 60 * 1000
@@ -180,5 +183,22 @@ export function useOrganizationUsageEvents(
     enabled: Boolean(organizationId),
     staleTime: ORGANIZATION_USAGE_EVENTS_STALE_TIME,
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useOrganizationSearchRequests(
+  organizationId: string,
+  window: OrganizationUsageWindowKey,
+  groupBy: SearchRequestGrouping
+) {
+  return useQuery({
+    queryKey: organizationUsageKeys.searchRequests(organizationId, window, groupBy),
+    queryFn: ({ signal }): Promise<OrganizationSearchRequests> =>
+      requestJson(getOrganizationSearchRequestsContract, {
+        params: { id: organizationId },
+        query: { ...window, groupBy },
+        signal,
+      }),
+    staleTime: ORGANIZATION_USAGE_OVERVIEW_STALE_TIME,
   })
 }

@@ -3,12 +3,12 @@ import { member, organization, organizationSearchHistory, user } from '@sim/db/s
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SEARCH_HISTORY_LIMIT } from '@/lib/knowledge/search/history/limits'
 import {
   clearSearchHistory,
   listSearchHistory,
   recordSearchHistory,
-} from '@/lib/knowledge/application/search-history'
-import { SEARCH_HISTORY_LIMIT } from '@/lib/knowledge/search/history/limits'
+} from '@/ee/sim-search/application/search-history'
 
 vi.mock('@/lib/knowledge/access/availability', () => ({
   requireOrganizationSearchAvailable: vi.fn(),

@@ -16,12 +16,12 @@ import {
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
 import { DEPLOYMENT_SETTINGS } from './deployment-settings'
+import { isMicrosoftCloudId, MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
 
 export type EnvCapabilityValues =
-  | ReadonlyMap<string, EnvCapabilityValue>
-  | Readonly<Record<string, EnvCapabilityValue>>
+  ReadonlyMap<string, EnvCapabilityValue> | Readonly<Record<string, EnvCapabilityValue>>
 
 type EnvValueValidation =
   | {
@@ -55,6 +55,11 @@ type EnvValueValidation =
       message: string
     }
   | {
+      /** An on value by the shared flag rule, {@link isTruthyEnv}. */
+      kind: 'truthy'
+      message: string
+    }
+  | {
       kind: 'url'
       protocols?: readonly string[]
       message: string
@@ -79,8 +84,7 @@ export interface AnyOfRequirement {
 type EnvRequirement = EnvFieldRequirement | AllOfRequirement | AnyOfRequirement
 
 type EnvProviderActivation =
-  | { mode: 'any-present'; keys: readonly string[] }
-  | { mode: 'enabled'; key: string }
+  { mode: 'any-present'; keys: readonly string[] } | { mode: 'enabled'; key: string }
 
 interface EnvProviderValidationIssue {
   kind: 'missing' | 'invalid'
@@ -117,8 +121,7 @@ export interface FallbackCapabilityDefinition<
 }
 
 type EnvDefaultProviderDefinition =
-  | { id: string; kind: 'built-in'; label: string }
-  | { id: string; kind: 'provider' }
+  { id: string; kind: 'built-in'; label: string } | { id: string; kind: 'provider' }
 
 export interface SelectedCapabilityDefinition<
   TId extends string = string,
@@ -394,6 +397,9 @@ function isValidEnvCapabilityFieldValue(
   }
   if (validation.kind === 'sandbox-release-generation') {
     return isValidSandboxReleaseGeneration(serialized)
+  }
+  if (validation.kind === 'truthy') {
+    return isTruthyEnv(serialized)
   }
   try {
     const parsed = new URL(serialized)
@@ -1039,6 +1045,7 @@ export const STORAGE_CAPABILITY = defineCapability({
       requires: allOf(envField('AWS_REGION'), envField('S3_BUCKET_NAME')),
       pairedFields: [['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']],
       optionalFields: [
+        envField('S3_EXECUTION_FILES_BUCKET_NAME'),
         envField('S3_ENDPOINT', {
           validation: {
             kind: 'url',
@@ -1278,9 +1285,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
         KUBERNETES_RUNTIME_CLASS_FIELD,
         envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
           validation: {
-            kind: 'pattern',
-            // The values `isTruthyEnv` accepts, which the provider's own settings parse with.
-            pattern: /^(?:true|1)$/i,
+            kind: 'truthy',
             message: 'must be true to run sandboxes without SANDBOX_K8S_RUNTIME_CLASS',
           },
         })
@@ -1451,6 +1456,20 @@ export const ASYNC_JOBS_CAPABILITY = defineCapability({
 const REDIS_URL_PROTOCOLS = ['redis:', 'rediss:'] as const
 
 /**
+ * Whether `url` reaches Redis over `rediss://` at a bare IPv4 address. Certificate hostname
+ * verification cannot match an IP, so such a client must send `REDIS_TLS_SERVERNAME` as its
+ * TLS server name.
+ */
+export function redisUrlNeedsTlsServername(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'rediss:' && /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+/**
  * Validates the required Redis configuration: REDIS_URL must be a `redis://` or
  * `rediss://` URL, and a `rediss://` URL targeting a bare IPv4 address needs
  * REDIS_TLS_SERVERNAME, because certificate hostname verification cannot match
@@ -1467,11 +1486,7 @@ export function getRedisConfigurationError(values: EnvCapabilityValues): string 
   if (!(REDIS_URL_PROTOCOLS as readonly string[]).includes(redisUrl.protocol)) {
     return 'REDIS_URL must be a valid redis:// or rediss:// URL'
   }
-  if (
-    redisUrl.protocol === 'rediss:' &&
-    /^\d+\.\d+\.\d+\.\d+$/.test(redisUrl.hostname) &&
-    !hasValue(values, 'REDIS_TLS_SERVERNAME')
-  ) {
+  if (redisUrlNeedsTlsServername(redisUrl.href) && !hasValue(values, 'REDIS_TLS_SERVERNAME')) {
     return 'REDIS_TLS_SERVERNAME is required for rediss:// IP addresses'
   }
   return null
@@ -1514,6 +1529,66 @@ export const OCR_CAPABILITY = defineCapability({
 } as const)
 
 /**
+ * `ALLOWED_MODEL_PROVIDERS`: the model provider ids (`bedrock`, `azure-openai`, …) a deployment
+ * limits itself to, trimmed and lowercased, or `null` when the setting is unset or lists no id,
+ * which allows every provider. An id that names no provider stays in the list and matches
+ * nothing, so a list of unknown ids allows no provider at all rather than every one.
+ */
+export function parseAllowedModelProviders(raw: EnvCapabilityValue): string[] | null {
+  if (typeof raw !== 'string') return null
+  const ids = raw
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean)
+  return ids.length > 0 ? ids : null
+}
+
+/**
+ * The model provider id `ALLOWED_MODEL_PROVIDERS` names each embedding provider by. Gemini
+ * embeddings use the `google` provider's key; Cohere serves only embeddings, so `cohere` is an
+ * id the allowlist takes for them alone.
+ */
+export const EMBEDDING_PROVIDER_ALLOWLIST_IDS = {
+  openai: 'openai',
+  'azure-openai': 'azure-openai',
+  openrouter: 'openrouter',
+  gemini: 'google',
+  cohere: 'cohere',
+  mistral: 'mistral',
+  ollama: 'ollama',
+  bedrock: 'bedrock',
+} as const
+
+type AllowlistedEmbeddingProvider = keyof typeof EMBEDDING_PROVIDER_ALLOWLIST_IDS
+
+/** Whether a parsed `ALLOWED_MODEL_PROVIDERS` lets `provider` serve embeddings. */
+export function isEmbeddingProviderAllowed(
+  provider: AllowlistedEmbeddingProvider,
+  allowed: readonly string[] | null
+): boolean {
+  return allowed === null || allowed.includes(EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider])
+}
+
+/**
+ * Reports a knowledge-embedding provider `ALLOWED_MODEL_PROVIDERS` leaves out, so setup status
+ * shows the same refusal the runtime gives rather than a provider that reads as ready.
+ */
+function validateEmbeddingProviderAllowed(
+  provider: AllowlistedEmbeddingProvider,
+  values: EnvCapabilityValues
+): readonly EnvProviderValidationIssue[] {
+  const allowed = parseAllowedModelProviders(readValue(values, 'ALLOWED_MODEL_PROVIDERS'))
+  if (isEmbeddingProviderAllowed(provider, allowed)) return []
+  return [
+    {
+      kind: 'invalid',
+      fields: ['ALLOWED_MODEL_PROVIDERS'],
+      message: `ALLOWED_MODEL_PROVIDERS does not include ${EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider]}`,
+    },
+  ]
+}
+
+/**
  * Model families a knowledge base can be indexed with.
  *
  * `KB_EMBEDDING_MODEL` names a model rather than a provider, so the family is
@@ -1534,7 +1609,7 @@ export const OCR_CAPABILITY = defineCapability({
  * import. `apps/sim/lib/embeddings/knowledge-embedding-family.test.ts` pins the
  * two together, including for ids the runtime rejects.
  */
-export type KnowledgeEmbeddingFamily = 'openai' | 'gemini' | 'ollama'
+export type KnowledgeEmbeddingFamily = 'openai' | 'gemini' | 'ollama' | 'bedrock'
 
 const OLLAMA_EMBEDDING_MODEL_PREFIX = 'ollama/'
 
@@ -1547,10 +1622,14 @@ const KB_EMBEDDING_MODEL_WIDTHS: Readonly<Record<string, readonly number[]>> = {
   'text-embedding-3-small': [1536, 1024, 768],
   'text-embedding-3-large': [3072, 1536, 1024, 768],
   'gemini-embedding-001': [3072, 1536, 768],
+  'amazon.titan-embed-text-v2:0': [1024],
 }
 
 /** Knowledge-base-eligible Gemini model ids, as the app catalog defines them. */
 const GEMINI_KB_EMBEDDING_MODELS: readonly string[] = ['gemini-embedding-001']
+
+/** Knowledge-base-eligible Bedrock model ids, as the app catalog defines them. */
+const BEDROCK_KB_EMBEDDING_MODELS: readonly string[] = ['amazon.titan-embed-text-v2:0']
 
 /**
  * Rejects a width the *selected model* cannot emit, which the per-field pattern
@@ -1563,11 +1642,21 @@ function validateEmbeddingModelWidth(
   values: EnvCapabilityValues
 ): readonly EnvProviderValidationIssue[] {
   const model = String(readValue(values, 'KB_EMBEDDING_MODEL') ?? '')
+  const widths = Object.hasOwn(KB_EMBEDDING_MODEL_WIDTHS, model)
+    ? KB_EMBEDDING_MODEL_WIDTHS[model]
+    : undefined
+  /** The runtime refuses to create a base on an id it does not know, so it is reported here too. */
+  if (hasValue(values, 'KB_EMBEDDING_MODEL') && !widths) {
+    return [
+      {
+        kind: 'invalid',
+        fields: ['KB_EMBEDDING_MODEL'],
+        message: `KB_EMBEDDING_MODEL must be one of ${Object.keys(KB_EMBEDDING_MODEL_WIDTHS).join(', ')}, or ollama/<model>`,
+      },
+    ]
+  }
   const rawWidth = readValue(values, 'EMBEDDING_OUTPUT_DIMS')
-  if (!hasValue(values, 'EMBEDDING_OUTPUT_DIMS')) return []
-
-  const widths = KB_EMBEDDING_MODEL_WIDTHS[model]
-  if (!widths) return []
+  if (!hasValue(values, 'EMBEDDING_OUTPUT_DIMS') || !widths) return []
   if (widths.includes(Number(String(rawWidth).trim()))) return []
   return [
     {
@@ -1589,6 +1678,7 @@ export function knowledgeEmbeddingFamily(values: EnvCapabilityValues): Knowledge
     return model.length > OLLAMA_EMBEDDING_MODEL_PREFIX.length ? 'ollama' : 'openai'
   }
   if (GEMINI_KB_EMBEDDING_MODELS.includes(model)) return 'gemini'
+  if (BEDROCK_KB_EMBEDDING_MODELS.includes(model)) return 'bedrock'
   return 'openai'
 }
 
@@ -1619,6 +1709,7 @@ function embeddingOutputDimsField(widths: readonly number[]) {
 const OPENAI_EMBEDDING_WIDTHS = [768, 1024, 1536, 3072] as const
 const GEMINI_EMBEDDING_WIDTHS = [768, 1536, 3072] as const
 const OLLAMA_EMBEDDING_WIDTHS = [384, 768, 1024, 1536, 3072] as const
+const BEDROCK_EMBEDDING_WIDTHS = [1024] as const
 
 /**
  * Which credential serves knowledge-base embeddings.
@@ -1659,7 +1750,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('azure-openai', values),
+      ],
     },
     {
       id: 'openai',
@@ -1679,7 +1773,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('openai', values),
+      ],
     },
     {
       id: 'openrouter',
@@ -1696,7 +1793,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('openrouter', values),
+      ],
     },
     {
       id: 'gemini',
@@ -1716,7 +1816,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL')
       ),
       optionalFields: [embeddingOutputDimsField(GEMINI_EMBEDDING_WIDTHS)],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('gemini', values),
+      ],
     },
     {
       /**
@@ -1750,6 +1853,41 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         })
       ),
       optionalFields: [embeddingOutputDimsField(OLLAMA_EMBEDDING_WIDTHS)],
+      validate: (values) => validateEmbeddingProviderAllowed('ollama', values),
+    },
+    {
+      /**
+       * Signs with the deployment's own AWS credentials (workload identity,
+       * environment keys, or the task role), which no environment field can
+       * prove. What a field can state is that the operator lends them to
+       * Bedrock calls: the app refuses keyless Bedrock calls, these included,
+       * without `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`. The deprecated
+       * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` alias still works at runtime
+       * but is not offered here, so status points operators at the new name.
+       * The Region defaults to `AWS_BEDROCK_REGION`, else a GovCloud
+       * `AWS_REGION`, else us-east-1.
+       */
+      id: 'bedrock',
+      label: 'AWS Bedrock',
+      activation: { mode: 'any-present', keys: ['KB_EMBEDDING_MODEL'] },
+      activeWhen: embeddingFamilyIs('bedrock'),
+      requires: allOf(
+        envField('KB_EMBEDDING_MODEL'),
+        envField('BEDROCK_USE_DEPLOYMENT_CREDENTIALS', {
+          validation: {
+            kind: 'truthy',
+            message: 'must be true so Titan may sign with the deployment AWS credentials',
+          },
+        })
+      ),
+      optionalFields: [
+        envField('AWS_BEDROCK_REGION'),
+        embeddingOutputDimsField(BEDROCK_EMBEDDING_WIDTHS),
+      ],
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('bedrock', values),
+      ],
     },
   ],
 } as const)
@@ -1778,6 +1916,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
   ramp: ['RAMP_CLIENT_ID', 'RAMP_CLIENT_SECRET'],
   helpscout: ['HELPSCOUT_CLIENT_ID', 'HELPSCOUT_CLIENT_SECRET'],
+  autodesk: ['AUTODESK_CLIENT_ID', 'AUTODESK_CLIENT_SECRET'],
   wealthbox: ['WEALTHBOX_CLIENT_ID', 'WEALTHBOX_CLIENT_SECRET'],
   webflow: ['WEBFLOW_CLIENT_ID', 'WEBFLOW_CLIENT_SECRET'],
   asana: ['ASANA_CLIENT_ID', 'ASANA_CLIENT_SECRET'],
@@ -1787,6 +1926,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
   instagram: ['INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET'],
   salesforce: ['SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET'],
+  bamboohr: ['BAMBOOHR_CLIENT_ID', 'BAMBOOHR_CLIENT_SECRET'],
   shopify: ['SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET'],
   zoom: ['ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET'],
   'zoom-mcp': ['ZOOM_MCP_CLIENT_ID', 'ZOOM_MCP_CLIENT_SECRET'],
@@ -1843,10 +1983,14 @@ export const DEPLOYMENT_CONFIGURATION_KEYS: readonly string[] = [
     ...DEPLOYMENT_SETTINGS.map((setting) => setting.key),
     ...ENV_CAPABILITIES.flatMap(capabilityKeys),
     'REDIS_TLS_SERVERNAME',
+    'MICROSOFT_CLOUD',
+    'MICROSOFT_TENANT_ID',
     'COPILOT_API_KEY',
     'EMAIL_VERIFICATION_ENABLED',
     'NEXT_PUBLIC_CHAT_DISABLED',
     'SIM_AGENT_API_URL',
+    'ALLOWED_MODEL_PROVIDERS',
+    'DEFAULT_MODEL',
     ...Object.values(LLM_KEY_POOLS).flatMap((pool) => [
       ...pool.keys,
       ...('fallbackKey' in pool ? [pool.fallbackKey] : []),
@@ -1882,6 +2026,7 @@ const GOOGLE_OAUTH_SERVICES = new Set([
   'google-groups',
   'google-meet',
   'google-chat',
+  'google-workspace-admin',
   'vertex-ai',
 ])
 
@@ -1894,11 +2039,75 @@ const MICROSOFT_OAUTH_SERVICES = new Set([
   'microsoft-dataverse',
   'microsoft-excel',
   'microsoft-intune',
+  'microsoft-onenote',
   'microsoft-teams',
   'microsoft-planner',
   'microsoft-powerbi',
   'microsoft-word',
 ])
+
+/**
+ * Microsoft services whose APIs are not Microsoft Graph and which Sim reaches only at their global
+ * hosts (Power BI at `api.powerbi.com`; Dataverse and Dynamics 365 at `*.dynamics.com`). Their
+ * national-cloud hosts differ, so they are offered only when `MICROSOFT_CLOUD` is `global`.
+ */
+const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
+  'microsoft-powerbi': 'Power BI',
+  'microsoft-dataverse': 'Dataverse and Dynamics 365',
+}
+
+/** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
+const MICROSOFT_TENANT_ID_PATTERN =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
+
+function readTrimmed(values: EnvCapabilityValues, key: string): string {
+  const value = readValue(values, key)
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** Why `MICROSOFT_CLOUD` is unusable, or `null` when it is a known cloud or unset (`global`). */
+export function getMicrosoftCloudProblem(values: EnvCapabilityValues): string | null {
+  const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!cloud || isMicrosoftCloudId(cloud)) return null
+  return `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${cloud}"`
+}
+
+/** Why `MICROSOFT_TENANT_ID` is unusable, or `null` when it is a tenant GUID, a domain, or unset. */
+export function getMicrosoftTenantProblem(values: EnvCapabilityValues): string | null {
+  const tenant = readTrimmed(values, 'MICROSOFT_TENANT_ID')
+  if (!tenant || MICROSOFT_TENANT_ID_PATTERN.test(tenant)) return null
+  return 'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
+}
+
+/**
+ * Why `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` is unusable, or `null` when both are valid or
+ * unset. Member Microsoft connections are off while either is invalid.
+ */
+export function getMicrosoftConfigurationProblem(values: EnvCapabilityValues): string | null {
+  return getMicrosoftCloudProblem(values) ?? getMicrosoftTenantProblem(values)
+}
+
+/**
+ * Why a deployment cannot offer an OAuth service whose client is otherwise configured, or `null`
+ * when nothing stands in the way: invalid Microsoft settings turn off every Microsoft service, and
+ * a Microsoft service Sim reaches only in the global cloud is off when `MICROSOFT_CLOUD` names a
+ * national cloud.
+ */
+export function getOAuthServiceCloudRestriction(
+  serviceId: string,
+  values: EnvCapabilityValues
+): string | null {
+  const normalized = serviceId.toLowerCase().replace(/_/g, '-')
+  if (MICROSOFT_OAUTH_SERVICES.has(normalized)) {
+    const problem = getMicrosoftConfigurationProblem(values)
+    if (problem) return `Microsoft connections are off: ${problem}`
+  }
+  const label = MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES[normalized]
+  if (!label) return null
+  const configured = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!configured || configured === 'global') return null
+  return `${label} is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is ${configured}.`
+}
 
 export function resolveOAuthClientCapabilityId(serviceId: string): OAuthClientCapabilityId | null {
   const normalized = serviceId.toLowerCase().replace(/_/g, '-')
@@ -1930,6 +2139,8 @@ export interface OAuthClientCapabilityInspection {
   state: ProviderConfigurationState
   missingFields: readonly string[]
   setupCommand: string
+  /** Set when the service is unavailable for a reason configuring its client cannot fix. */
+  unavailableReason?: string
 }
 
 function readOAuthClientFieldValue(values: EnvCapabilityValues, key: string): string | null {
@@ -1942,6 +2153,15 @@ export function inspectOAuthClientCapability(
   providerId: string,
   values: EnvCapabilityValues
 ): OAuthClientCapabilityInspection {
+  const unavailableReason = getOAuthServiceCloudRestriction(providerId, values)
+  if (unavailableReason) {
+    return {
+      state: 'absent',
+      missingFields: [],
+      setupCommand: `npx sim-setup add integration ${providerId}`,
+      unavailableReason,
+    }
+  }
   const capabilityId = resolveOAuthClientCapabilityId(providerId)
   const fields = capabilityId ? OAUTH_CLIENT_CAPABILITIES[capabilityId] : null
   if (!fields) {
@@ -1973,6 +2193,9 @@ export function requireOAuthClientCapability(
   values: EnvCapabilityValues
 ): ConfiguredOAuthClient {
   const inspection = inspectOAuthClientCapability(providerId, values)
+  if (inspection.unavailableReason) {
+    throw new EnvCapabilityConfigurationError('oauth', inspection.unavailableReason)
+  }
   if (inspection.state !== 'ready') {
     const detail =
       inspection.state === 'partial' || inspection.state === 'invalid'

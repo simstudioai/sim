@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { ChipSwitch } from '@sim/emcn'
 import { List, RefreshCw, Users, Workflow } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
@@ -71,13 +71,17 @@ export function People({ organizationId }: PeopleProps) {
             : []
         }
       />
+      {/* Without its own boundary, the chart's lazy chunk holds the page's boundary, header
+          included, unhydrated, and React drops clicks on its actions until the chunk loads. */}
       {currentView === 'chart' ? (
-        <PeopleChart
-          organizationId={organizationId}
-          viewSwitch={viewSwitch}
-          onImport={viewer.isAdmin ? () => setImportOpen(true) : undefined}
-          onSync={viewer.isAdmin ? openSync : undefined}
-        />
+        <Suspense fallback={null}>
+          <PeopleChart
+            organizationId={organizationId}
+            viewSwitch={viewSwitch}
+            onImport={viewer.isAdmin ? () => setImportOpen(true) : undefined}
+            onSync={viewer.isAdmin ? openSync : undefined}
+          />
+        </Suspense>
       ) : (
         <>
           <div className='flex shrink-0 px-4 py-2'>{viewSwitch}</div>
@@ -88,11 +92,13 @@ export function People({ organizationId }: PeopleProps) {
         <PeopleImportModal organizationId={organizationId} onClose={() => setImportOpen(false)} />
       )}
       {panel === 'sync' && viewer.isAdmin && (
-        <DirectorySyncModal
-          key={organizationId}
-          organizationId={organizationId}
-          onClose={() => void setView({ panel: null })}
-        />
+        <Suspense fallback={null}>
+          <DirectorySyncModal
+            key={organizationId}
+            organizationId={organizationId}
+            onClose={() => void setView({ panel: null })}
+          />
+        </Suspense>
       )}
     </Resource>
   )

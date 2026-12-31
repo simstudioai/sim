@@ -85,15 +85,13 @@ export interface DependencyIssue {
 }
 
 export type DependencyValidation =
-  | { ok: true; dependencies: string[] }
-  | { ok: false; issues: DependencyIssue[] }
+  { ok: true; dependencies: string[] } | { ok: false; issues: DependencyIssue[] }
 
 /** A rejected Debian package coordinate, addressed to its submitted row. */
 export type SystemPackageIssue = DependencyIssue
 
 export type SystemPackageValidation =
-  | { ok: true; systemPackages: string[] }
-  | { ok: false; issues: SystemPackageIssue[] }
+  { ok: true; systemPackages: string[] } | { ok: false; issues: SystemPackageIssue[] }
 
 /**
  * PEP 508 distribution name followed by optional extras and an optional PEP 440

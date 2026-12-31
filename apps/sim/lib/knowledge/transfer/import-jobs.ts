@@ -8,7 +8,7 @@
 import { db } from '@sim/db'
 import { knowledgeBaseImport } from '@sim/db/schema'
 import { truncate } from '@sim/utils/string'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, gte, isNull } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /** Where an import's uploaded bundle is stored until the import settles. */
@@ -22,6 +22,23 @@ export type KnowledgeImportFailure = KnowledgeImportRecord['failures'][number]
 /** How many document failures an import keeps; the count beyond it is still exact. */
 export const MAX_KNOWLEDGE_IMPORT_FAILURE_SAMPLES = 10
 const MAX_ERROR_LENGTH = 2000
+
+/**
+ * A knowledge import heartbeats after every document, and its task runs at most 90 minutes, so a
+ * `running` import silent for longer than this lost its worker; the stale-job janitor fails it.
+ */
+export const KNOWLEDGE_IMPORT_STALE_THRESHOLD_MINUTES = 95
+
+/** A running import that made progress within the stale threshold, so its worker may still write. */
+export function liveKnowledgeImportCondition(now: Date) {
+  return and(
+    eq(knowledgeBaseImport.status, 'running'),
+    gte(
+      knowledgeBaseImport.updatedAt,
+      new Date(now.getTime() - KNOWLEDGE_IMPORT_STALE_THRESHOLD_MINUTES * 60 * 1000)
+    )
+  )
+}
 
 function whileRunning(importId: string) {
   return and(eq(knowledgeBaseImport.id, importId), eq(knowledgeBaseImport.status, 'running'))

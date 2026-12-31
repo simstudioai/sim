@@ -1,14 +1,16 @@
 import type { Principal } from '@sim/auth/principal'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import {
   CAPABILITY_RULES,
   type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { listOrganizationWorkspacePageForUser } from '@/lib/workspaces/utils'
 
 /** Current membership and capability discovery; returned inventory never grants operation access. */
 export const listOrganizationWorkspaces = {
@@ -26,32 +28,28 @@ export const listOrganizationWorkspaces = {
       cursor?: string
     }
   }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationWorkspaceOperations.list,
       input
     )
-    const rows = await listAccessibleWorkspaceRowsForUser(
-      context.userId,
-      'active',
-      context.organizationId
-    )
-    const query = input.query?.toLocaleLowerCase()
-    const eligible = rows
-      .filter(
-        ({ workspace }) =>
-          workspace.organizationId === context.organizationId &&
-          (!input.workspaceId || workspace.id === input.workspaceId) &&
-          (!query || workspace.name.toLocaleLowerCase().includes(query)) &&
-          (!input.cursor || workspace.id > input.cursor)
-      )
-      .sort((a, b) => a.workspace.id.localeCompare(b.workspace.id))
-    const page = eligible.slice(0, input.limit)
+    /** One row past the page tells whether another page follows. */
+    const rows = await listOrganizationWorkspacePageForUser({
+      userId: context.userId,
+      organizationId: context.organizationId,
+      isOrganizationAdmin: isOrgAdminRole(context.role),
+      workspaceId: input.workspaceId,
+      search: input.query || undefined,
+      afterId: input.cursor,
+      limit: input.limit + 1,
+    })
+    const page = rows.slice(0, input.limit)
     const workspaces = await mapWithConcurrency(page, 8, async ({ workspace, permissionType }) => {
       const config = await resolvePermissionGroupConfig(
         context.userId,
         workspace.id,
-        context.organizationId
+        context.organizationId,
+        { grants: principalHoldsGrants(principal, context.userId) }
       )
       const capabilities: Record<string, boolean> = {}
       for (const [id, rule] of Object.entries(CAPABILITY_RULES)) {
@@ -79,7 +77,7 @@ export const listOrganizationWorkspaces = {
     })
     return {
       workspaces,
-      nextCursor: eligible.length > input.limit ? page.at(-1)!.workspace.id : null,
+      nextCursor: rows.length > input.limit ? (page.at(-1)?.workspace.id ?? null) : null,
     }
   },
 }

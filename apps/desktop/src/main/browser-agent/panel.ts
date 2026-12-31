@@ -14,6 +14,7 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserPanelSnapshot,
+  BrowserPanelSnapshotEncoding,
 } from '@sim/browser-protocol'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -31,15 +32,13 @@ const logger = createLogger('BrowserAgentPanel')
 const PANEL_LEASE_TTL_MS = 2_500
 const PANEL_LEASE_CHECK_MS = 1_000
 const MAX_PANEL_SNAPSHOT_PIXELS = 16_777_216
-const MAX_PANEL_SNAPSHOT_DATA_URL_LENGTH = 32 * 1024 * 1024
+const MAX_PANEL_SNAPSHOT_ENCODED_BYTES = 32 * 1024 * 1024
 
 /** What the panel needs from the session, supplied once by {@link initPanel}. */
 export interface PanelHost {
   getMainWindow: () => BrowserWindow | null
   /** The tab whose view should be composited, or null when there is none. */
   activeTab: () => AgentTab | null
-  /** Native backdrop used by a blank tab before its first page paint. */
-  backgroundColor: () => string
   /** Hydrates the active scope's saved pages when the panel first becomes visible. */
   restoreActiveScope: () => void
   /** Lets the session drop focus tracking for a view that is no longer attached. */
@@ -48,14 +47,22 @@ export interface PanelHost {
   onGeometryChanged?: () => void
   /** Runs after each layout that leaves the active view attached and visible. */
   onViewShown?: (view: WebContentsView) => void
+  /** Runs before the panel hides the view that holds keyboard focus. */
+  onFocusedViewHiding?: (view: WebContentsView) => void
   /** Restores a revealed view's own chat policy after its initial paint. */
   restoreTabThrottling?: (view: WebContentsView) => void
 }
 
+/**
+ * The canvas behind every tab's page, white as in any browser. A page that leaves its background
+ * unset is drawn on it, so a theme-coloured canvas showed through such pages, unlike Chrome.
+ * Sim's theme reaches pages through `prefers-color-scheme` instead.
+ */
+export const PAGE_CANVAS_COLOR = '#ffffff'
+
 let host: PanelHost = {
   getMainWindow: () => null,
   activeTab: () => null,
-  backgroundColor: () => '#ffffff',
   restoreActiveScope: () => {},
   onViewDetached: () => {},
 }
@@ -78,6 +85,7 @@ let inFlightPanelCapture: {
 let queuedPanelCapture: {
   key: string
   ownerWindow: BrowserWindow | undefined
+  encoding: BrowserPanelSnapshotEncoding
   promise: Promise<BrowserPanelSnapshot | null>
   reject: (reason?: unknown) => void
   resolve: (snapshot: BrowserPanelSnapshot | null) => void
@@ -118,6 +126,8 @@ const parkedViews = new Map<WebContentsView, BrowserWindow>()
 let resizeBoundWindow: BrowserWindow | null = null
 /** Captures nothing, so one instance serves every window it is bound to. */
 const onHostResize = () => layout()
+/** Each revealed view's pending hand-back of its throttling policy; a re-show restarts it. */
+const throttlingRestoreTimers = new Map<WebContentsView, ReturnType<typeof setTimeout>>()
 
 export function initPanel(panelHost: PanelHost): void {
   // A real reset, not a partial setter. Everything below is per-session state,
@@ -126,6 +136,8 @@ export function initPanel(panelHost: PanelHost): void {
   // updates, a lease timer polling for a panel that no longer exists, a
   // `lastApplied*` value that dedupes away the first layout of the new one.
   agentViews.clear()
+  for (const timer of throttlingRestoreTimers.values()) clearTimeout(timer)
+  throttlingRestoreTimers.clear()
   for (const view of [...parkedViews.keys()]) unparkView(view)
   detachAttachedView()
   resetOcclusion()
@@ -225,6 +237,14 @@ export function canReportPanelBounds(
 /** True while the renderer is reporting a panel rect. */
 export function isPanelVisible(): boolean {
   return panelBounds !== null
+}
+
+/**
+ * Whether some window holds the panel: it is reporting a rect, or it took a
+ * hidden lease for a modal before its first rect arrived.
+ */
+export function isPanelHeld(): boolean {
+  return panelBounds !== null || panelOwner() !== null
 }
 
 /**
@@ -534,6 +554,9 @@ export function layout(): void {
   const visible = !panelOccluded
   if (lastAppliedVisibility !== visible) {
     lastAppliedVisibility = visible
+    if (!visible && !active.view.webContents.isDestroyed() && active.view.webContents.isFocused()) {
+      host.onFocusedViewHiding?.(active.view)
+    }
     active.view.setVisible(visible)
     host.onGeometryChanged?.()
     if (visible && !active.view.webContents.isDestroyed()) {
@@ -544,12 +567,18 @@ export function layout(): void {
       // throttling off so the renderer actually produces a first frame, then
       // hand the policy back to the session (which keeps the automation-tab
       // exemption intact).
-      const contents = active.view.webContents
+      const view = active.view
+      const contents = view.webContents
       contents.setBackgroundThrottling(false)
       contents.invalidate()
-      setTimeout(() => {
-        if (!contents.isDestroyed()) host.restoreTabThrottling?.(active.view)
-      }, 1_000)
+      clearTimeout(throttlingRestoreTimers.get(view))
+      throttlingRestoreTimers.set(
+        view,
+        setTimeout(() => {
+          throttlingRestoreTimers.delete(view)
+          if (!contents.isDestroyed()) host.restoreTabThrottling?.(view)
+        }, 1_000)
+      )
     }
   }
   if (visible) host.onViewShown?.(active.view)
@@ -603,7 +632,7 @@ function blankSnapshot(
     zoomPercent,
     viewportBounds,
     dataUrl: `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><path fill="${host.backgroundColor()}" d="M0 0h1v1H0z"/></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><path fill="${PAGE_CANVAS_COLOR}" d="M0 0h1v1H0z"/></svg>`
     )}`,
   }
 }
@@ -611,7 +640,8 @@ function blankSnapshot(
 function queuePanelCapture(
   key: string,
   ownerWindow: BrowserWindow | undefined,
-  scopeId: string
+  scopeId: string,
+  encoding: BrowserPanelSnapshotEncoding
 ): Promise<BrowserPanelSnapshot | null> {
   if (queuedPanelCapture?.key === key) return queuedPanelCapture.promise
 
@@ -626,6 +656,7 @@ function queuePanelCapture(
   queuedPanelCapture = {
     key,
     ownerWindow,
+    encoding,
     promise,
     reject: rejectCapture,
     resolve: resolveCapture,
@@ -638,7 +669,10 @@ function startQueuedPanelCapture(): void {
   const queued = queuedPanelCapture
   if (!queued) return
   queuedPanelCapture = null
-  void capturePanelSnapshot(queued.ownerWindow, queued.scopeId).then(queued.resolve, queued.reject)
+  void capturePanelSnapshot(queued.ownerWindow, queued.scopeId, queued.encoding).then(
+    queued.resolve,
+    queued.reject
+  )
 }
 
 /**
@@ -647,11 +681,13 @@ function startQueuedPanelCapture(): void {
  * This image temporarily replaces the native view while renderer-owned chrome
  * is open, so any scaling or JPEG compression is visible as a veil over the
  * page. Keeping the frame at native resolution and in PNG makes that surface
- * swap visually seamless.
+ * swap visually seamless. `png` sends the encoded bytes as they are; a
+ * renderer that predates it gets the same image as a base64 data URL.
  */
 export async function capturePanelSnapshot(
   ownerWindow?: BrowserWindow,
-  scopeId = activePanelScopeId
+  scopeId = activePanelScopeId,
+  encoding: BrowserPanelSnapshotEncoding = 'data-url'
 ): Promise<BrowserPanelSnapshot | null> {
   if (!scopeId || !panelUpdateAllowed(ownerWindow, scopeId) || panelBounds === null) {
     return null
@@ -701,6 +737,7 @@ export async function capturePanelSnapshot(
   }
 
   const captureKey = JSON.stringify([
+    encoding,
     win.id,
     scopeId,
     tabId,
@@ -718,7 +755,7 @@ export async function capturePanelSnapshot(
   ) {
     return inFlightPanelCapture.promise
   }
-  if (inFlightPanelCapture) return queuePanelCapture(captureKey, ownerWindow, scopeId)
+  if (inFlightPanelCapture) return queuePanelCapture(captureKey, ownerWindow, scopeId, encoding)
 
   occludableFrame = null
   const generation = ++panelCaptureGeneration
@@ -749,11 +786,14 @@ export async function capturePanelSnapshot(
       ) {
         return null
       }
-      const dataUrl = image.toDataURL()
-      if (dataUrl.length > MAX_PANEL_SNAPSHOT_DATA_URL_LENGTH) {
-        logger.warn('Browser panel snapshot exceeded the encoded size limit', {
-          bytes: dataUrl.length,
-        })
+      const encoded: Pick<BrowserPanelSnapshot, 'dataUrl' | 'png'> =
+        encoding === 'png' ? { png: new Uint8Array(image.toPNG()) } : { dataUrl: image.toDataURL() }
+      // Measured as base64, the way a data URL already is, so both encodings share one limit.
+      const bytes = encoded.png
+        ? Math.ceil(encoded.png.byteLength / 3) * 4
+        : (encoded.dataUrl?.length ?? 0)
+      if (bytes > MAX_PANEL_SNAPSHOT_ENCODED_BYTES) {
+        logger.warn('Browser panel snapshot exceeded the encoded size limit', { bytes })
         return null
       }
       const snapshot: BrowserPanelSnapshot = {
@@ -761,7 +801,7 @@ export async function capturePanelSnapshot(
         tabId,
         zoomPercent,
         viewportBounds,
-        dataUrl,
+        ...encoded,
       }
       occludableFrame = frame
       return snapshot

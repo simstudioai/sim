@@ -1,4 +1,6 @@
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
+import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
+import { containsReference } from '@/lib/workflows/sanitization/references'
 import type {
   ExecutionContext,
   LoopPauseScope,
@@ -90,21 +92,37 @@ function toPauseInputField(field: unknown): PauseInputField | null {
 }
 
 /**
+ * The field defaults the block configures as literals, read from its configured (not
+ * resolved) input format, so a default bound to a reference is never kept, resolved or not.
+ */
+function literalInputDefaults(configuredInputFormat: unknown): Record<string, unknown> | null {
+  const defaults: Record<string, unknown> = {}
+  for (const { name, value } of normalizeInputFormatValue(configuredInputFormat)) {
+    if (!name || value === undefined || value === null || value === '') continue
+    if (containsReference(typeof value === 'string' ? value : JSON.stringify(value))) continue
+    defaults[name.trim()] = value
+  }
+  return Object.keys(defaults).length > 0 ? defaults : null
+}
+
+/**
  * The reviewer-facing view of a pause, scrubbed of every secret the run resolved.
  *
  * A pause's `response` is persisted as the block produced it, so a reference such as
  * `{{API_KEY}}` in its configuration is stored resolved. This projects the parts a caller
  * reading the run may see — the content without resume links, control keys, or API-mode status
- * and headers, and the input fields without their default values — through the run's committed
- * secret matches. Content and fields are proven separately: a part whose projection is
- * unprovable (no registry, an incomplete one, or over {@link MAX_PAUSE_DISPLAY_BYTES}) is null
- * while the other may survive. Time pauses carry no reviewer content.
+ * and headers, the input fields without their default values, and the defaults the block's
+ * `configuredInputFormat` sets as literals — through the run's committed secret matches.
+ * Content, fields, and defaults are proven separately: a part whose projection is unprovable
+ * (no registry, an incomplete one, or over {@link MAX_PAUSE_DISPLAY_BYTES}) is null while the
+ * others may survive. Time pauses carry no reviewer content.
  */
 export function capturePauseDisplay(
   pause: Pick<PauseMetadata, 'pauseKind' | 'response'>,
-  registry: ResolvedSecretTraceRegistry | undefined
-): Pick<PausePoint, 'displayScrubbed' | 'display' | 'inputFields'> {
-  const withheld = { displayScrubbed: true, display: null, inputFields: null }
+  registry: ResolvedSecretTraceRegistry | undefined,
+  configuredInputFormat?: unknown
+): Pick<PausePoint, 'displayScrubbed' | 'display' | 'inputFields' | 'inputDefaults'> {
+  const withheld = { displayScrubbed: true, display: null, inputFields: null, inputDefaults: null }
   if (pause.pauseKind !== 'human') return withheld
 
   const data: unknown = isRecordLike(pause.response) ? pause.response.data : undefined
@@ -128,9 +146,11 @@ export function capturePauseDisplay(
     return projection.safe ? projection.value : null
   }
   const projectedFields = inputFields ? project(inputFields) : null
+  const defaults = literalInputDefaults(configuredInputFormat)
   return {
     displayScrubbed: true,
     display: project(content) ?? null,
     inputFields: Array.isArray(projectedFields) ? (projectedFields as PauseInputField[]) : null,
+    inputDefaults: defaults ? toRecordOrNull(project(defaults)) : null,
   }
 }

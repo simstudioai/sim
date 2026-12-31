@@ -17,10 +17,10 @@ import type { Column, SQL } from 'drizzle-orm'
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { CsvSkippedRecord } from '@/lib/table/import'
 import { pendingDeleteMask } from '@/lib/table/rows/pending-delete-mask'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type {
   RowData,
   TableDefinition,
-  TableDeleteJobPayload,
   TableExportJobPayload,
   TableJobType,
 } from '@/lib/table/types'
@@ -63,7 +63,7 @@ export interface LatestJobRow {
   rowsProcessed: number
   error: string | null
   /**
-   * The one field {@link mapJobRow} needs out of {@link TableDeleteJobPayload},
+   * The one field {@link mapJobRow} needs out of `TableDeleteJobPayload`,
    * projected on its own so the read never drags the rest of the payload back.
    * `null` when the job has no payload, or a payload without the key.
    */
@@ -174,30 +174,11 @@ export async function markTableJobRunning(
   tableId: string,
   jobId: string,
   type: TableJobType,
-  /** Type-specific scope persisted to `table_jobs.payload` (e.g. {@link TableDeleteJobPayload})
+  /** Type-specific scope persisted to `table_jobs.payload` (e.g. `TableDeleteJobPayload`)
    *  so read paths can mask the job's effect while it runs. */
   payload?: unknown
 ): Promise<boolean> {
-  // workspace_id is immutable; the atomic gate is the INSERT's conflict, not this read.
-  const [def] = await db
-    .select({ workspaceId: userTableDefinitions.workspaceId })
-    .from(userTableDefinitions)
-    .where(eq(userTableDefinitions.id, tableId))
-    .limit(1)
-  if (!def) return false
-  const inserted = await db
-    .insert(tableJobs)
-    .values({
-      id: jobId,
-      tableId,
-      workspaceId: def.workspaceId,
-      type,
-      status: 'running',
-      payload: payload ?? null,
-    })
-    .onConflictDoNothing()
-    .returning({ id: tableJobs.id })
-  return inserted.length > 0
+  return claimJob(tableId, undefined, jobId, type, payload)
 }
 
 /** Claims a job only when the canonical table remains in the expected workspace. */
@@ -208,26 +189,31 @@ export async function markTableJobRunningInWorkspace(
   type: TableJobType,
   payload?: unknown
 ): Promise<boolean> {
-  const [definition] = await db
-    .select({ workspaceId: userTableDefinitions.workspaceId })
-    .from(userTableDefinitions)
-    .where(
-      and(eq(userTableDefinitions.id, tableId), eq(userTableDefinitions.workspaceId, workspaceId))
-    )
-    .limit(1)
-  if (!definition) return false
-  const inserted = await db
-    .insert(tableJobs)
-    .values({
-      id: jobId,
-      tableId,
-      workspaceId: definition.workspaceId,
-      type,
-      status: 'running',
-      payload: payload ?? null,
-    })
-    .onConflictDoNothing()
-    .returning({ id: tableJobs.id })
+  return claimJob(tableId, workspaceId, jobId, type, payload)
+}
+
+/**
+ * Inserts the job in the table's current workspace, in one statement that waits for a move of the
+ * table in flight: the definition is read under a share lock, which a move's write lock excludes, so
+ * a job is never claimed in a workspace the table has just left.
+ */
+async function claimJob(
+  tableId: string,
+  workspaceId: string | undefined,
+  jobId: string,
+  type: TableJobType,
+  payload: unknown
+): Promise<boolean> {
+  const inserted = await db.execute<{ id: string }>(sql`
+    INSERT INTO ${tableJobs} (id, table_id, workspace_id, type, status, payload)
+    SELECT ${jobId}, definition.id, definition.workspace_id, ${type}, 'running',
+      ${payload == null ? null : JSON.stringify(payload)}::jsonb
+    FROM ${userTableDefinitions} AS definition
+    WHERE definition.id = ${tableId}
+      ${workspaceId === undefined ? sql`` : sql`AND definition.workspace_id = ${workspaceId}`}
+    FOR SHARE OF definition
+    ON CONFLICT DO NOTHING
+    RETURNING id`)
   return inserted.length > 0
 }
 
@@ -362,7 +348,7 @@ export async function selectExportRowPage(
   const deleteMask = await pendingDeleteMask(table)
   const tableRows = and(
     eq(userTableRows.tableId, table.id),
-    eq(userTableRows.workspaceId, table.workspaceId),
+    tableInWorkspace(table.id, table.workspaceId),
     deleteMask
   )
   const selectPage = (seek: SQL | undefined) =>

@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/server/routes'
 import { internalKnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
+import { searchFromSearchPage } from '@/lib/knowledge/live/search-page'
 
 export const POST = defineInternalJsonRoute({
   contract: searchWorkspaceKnowledgeContract,
@@ -23,6 +23,6 @@ export const POST = defineInternalJsonRoute({
     surface: 'dashboard' as const,
     activitySurface: 'search' as const,
   }),
-  useCase: searchLiveKnowledge,
+  useCase: searchFromSearchPage,
   present: (data) => ({ success: true as const, data }),
 })

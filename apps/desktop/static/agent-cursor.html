@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'"
+    />
+    <title>Sim</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+      #travel {
+        position: absolute;
+        left: -1.9px;
+        top: -1.9px;
+        opacity: 0;
+        filter: drop-shadow(0 2px 2.5px rgb(0 0 0 / 24%));
+      }
+      svg {
+        display: block;
+        overflow: visible;
+        stroke-linejoin: round;
+        transform-origin: 1.9px 1.9px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The landing page's agent cursor, with a firmer edge: its hairline disappears on a white page. -->
+    <div id="travel">
+      <svg id="mark" width="25" height="27.273" viewBox="0 0 22 24" fill="none">
+        <path
+          d="M2.65 1.6C1.9 1.2 1.2 1.9 1.45 2.7L6.75 19.4C7 20.3 8.25 20.3 8.6 19.4L11.1 12.9L17.75 10.8C18.6 10.5 18.8 9.3 17.95 8.8Z"
+          fill="#fff"
+          fill-opacity=".96"
+        />
+        <path d="M2.1 1.8 11.1 12.9 7.7 19.8Z" fill="#0a0a0a" fill-opacity=".09" />
+        <path d="M2.1 1.8 11.1 12.9" stroke="#0a0a0a" stroke-opacity=".22" stroke-width=".65" />
+        <path
+          id="edge"
+          d="M2.65 1.6C1.9 1.2 1.2 1.9 1.45 2.7L6.75 19.4C7 20.3 8.25 20.3 8.6 19.4L11.1 12.9L17.75 10.8C18.6 10.5 18.8 9.3 17.95 8.8Z"
+          stroke="#0a0a0a"
+          stroke-opacity=".72"
+          stroke-width=".9"
+        />
+      </svg>
+    </div>
+  </body>
+</html>

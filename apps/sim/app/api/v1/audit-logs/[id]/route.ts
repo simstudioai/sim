@@ -19,7 +19,6 @@ import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { v1GetAuditLogContract } from '@/lib/api/contracts/v1/audit-logs'
 import { parseRequest } from '@/lib/api/server'
-import { buildOrgScopeCondition, getOrgWorkspaceIds } from '@/lib/audit-logs/query'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { validateV1EnterpriseAuditAccess } from '@/app/api/v1/audit-logs/auth'
 import { formatAuditLogEntry } from '@/app/api/v1/audit-logs/format'
@@ -60,20 +59,12 @@ export const GET = withRouteHandler(
       }
 
       const { userId } = authResult
-      const { organizationId, orgMemberIds } = authResult.context
-
-      const orgWorkspaceIds = await getOrgWorkspaceIds(organizationId)
-      const scopeCondition = buildOrgScopeCondition({
-        organizationId,
-        orgWorkspaceIds,
-        orgMemberIds,
-        includeDeparted: true,
-      })
+      const { organizationId } = authResult.context
 
       const [log] = await db
         .select()
         .from(auditLog)
-        .where(and(eq(auditLog.id, id), scopeCondition))
+        .where(and(eq(auditLog.id, id), eq(auditLog.organizationId, organizationId)))
         .limit(1)
 
       if (!log) {

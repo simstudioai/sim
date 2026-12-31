@@ -1,5 +1,5 @@
 import { GoogleGroupsIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, SERVICE_ACCOUNT_SUBBLOCKS, toolCallArg } from '@/blocks/utils'
@@ -133,7 +133,7 @@ export const GoogleGroupsBlock: BlockConfig = {
       mode: 'basic',
       required: true,
       serviceId: 'google-groups',
-      requiredScopes: getScopesForService('google-groups'),
+      requiredScopes: getDefaultToolScopesForProvider('google-groups'),
       placeholder: 'Select Google Workspace account',
     },
     {
@@ -333,11 +333,24 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
       id: 'role',
       title: 'Member Role',
       type: 'dropdown',
-      options: [
+      dependsOn: ['operation'],
+      /**
+       * Seeds a blank role, so neither the canvas nor an Agent tool row pins one nobody picked: Add
+       * Member sends it as Google's default MEMBER, and Update Member makes the person choose, so it
+       * never demotes an owner or manager. `dependsOn` clears the value on an operation switch.
+       */
+      options: (params) => [
+        {
+          id: '',
+          label:
+            params?.values.operation === 'update_member' ? 'Select a role' : 'Default (Member)',
+        },
         { id: 'MEMBER', label: 'Member' },
         { id: 'MANAGER', label: 'Manager' },
         { id: 'OWNER', label: 'Owner' },
       ],
+      value: () => '',
+      required: { field: 'operation', value: 'update_member' },
       condition: { field: 'operation', value: ['add_member', 'update_member'] },
     },
     {
@@ -794,7 +807,7 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
               oauthCredential,
               groupKey: rest.groupKey,
               memberKey: rest.memberKey,
-              role: rest.role,
+              role: rest.role || undefined,
             }
           case 'has_member':
             return {

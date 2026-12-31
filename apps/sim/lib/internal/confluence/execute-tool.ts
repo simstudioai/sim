@@ -92,6 +92,7 @@ import {
   executeConfluenceUpdateSpace,
   executeConfluenceUploadAttachment,
 } from '@/lib/internal/confluence/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
@@ -135,6 +136,8 @@ async function executeSchemaOperation<T>(
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)
@@ -144,7 +147,17 @@ async function executeSchemaOperation<T>(
       error instanceof ConfluenceOperationError && error.body
         ? error.body
         : { error: getErrorMessage(error, 'Internal server error') },
-      { status: error instanceof ConfluenceOperationError ? error.status : 500 }
+      error instanceof ConfluenceOperationError
+        ? {
+            status: error.status,
+            headers: {
+              ...(error.retryAfterMs !== undefined && {
+                'Retry-After': String(Math.ceil(error.retryAfterMs / 1000)),
+              }),
+              ...(error.rateLimitReason && { 'RateLimit-Reason': error.rateLimitReason }),
+            },
+          }
+        : { status: 500 }
     )
   }
 }

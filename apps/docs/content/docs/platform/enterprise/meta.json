@@ -2,6 +2,7 @@
   "title": "Enterprise",
   "pages": [
     "self-hosted",
+    "mothership",
     "sso",
     "scim",
     "verified-domains",
@@ -11,6 +12,7 @@
     "forks",
     "custom-blocks",
     "audit-logs",
+    "audit-events",
     "usage-tracking",
     "data-retention",
     "data-drains",

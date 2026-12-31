@@ -26,7 +26,27 @@ interface MicrosoftPlannerBlockParams {
   appliedCategories?: string
   categoryDescriptions?: string
   sharedWith?: string
-  [key: string]: string | number | boolean | undefined
+  removeAssigneeIds?: string | string[]
+  addChecklistItems?: string | string[]
+  checkChecklistItemIds?: string | string[]
+  uncheckChecklistItemIds?: string | string[]
+  removeChecklistItemIds?: string | string[]
+  [key: string]: string | string[] | number | boolean | undefined
+}
+
+/**
+ * A list field as typed on the canvas (a comma- or newline-separated string) or passed by a tool
+ * call (an array of strings); undefined when blank. The tool parses either form.
+ */
+function listFieldValue(value: unknown): string | string[] | undefined {
+  if (typeof value === 'string') return value.trim() || undefined
+  if (Array.isArray(value)) {
+    const entries = value
+      .filter((entry) => typeof entry === 'string' || typeof entry === 'number')
+      .map(String)
+    return entries.length > 0 ? entries : undefined
+  }
+  return undefined
 }
 
 /**
@@ -56,6 +76,7 @@ export const MicrosoftPlannerBlock: BlockConfig = {
         read_task: [
           'Read tasks',
           { text: ', in plan', field: PLAN_FIELD },
+          { text: ', in bucket', field: 'readBucketId' },
           { text: ', limited to task', field: READ_TASK_FIELD },
         ],
         create_task: [
@@ -69,7 +90,7 @@ export const MicrosoftPlannerBlock: BlockConfig = {
           { text: ', due', field: 'dueDateTime' },
         ],
         delete_task: [{ text: 'Delete task', field: 'updateTaskId', core: true }],
-        list_plans: ['List plans shared with the signed-in user'],
+        list_plans: ['List plans', { text: 'owned by group', field: 'listPlansGroupId' }],
         read_plan: [{ text: 'Read plan', field: PLAN_FIELD, core: true }],
         create_plan: [
           { text: 'Create plan', field: 'planTitle', core: true },
@@ -279,6 +300,15 @@ export const MicrosoftPlannerBlock: BlockConfig = {
     },
 
     {
+      id: 'readBucketId',
+      title: 'Bucket ID',
+      type: 'short-input',
+      placeholder: 'Enter a bucket ID to read only its tasks (optional)',
+      condition: { field: 'operation', value: ['read_task'] },
+      dependsOn: ['credential'],
+    },
+
+    {
       id: 'bucketIdForRead',
       title: 'Bucket ID',
       type: 'short-input',
@@ -392,6 +422,15 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
     },
 
     {
+      id: 'removeAssigneeIds',
+      title: 'Unassign User IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated user IDs to unassign (optional)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['update_task'] },
+    },
+
+    {
       id: 'bucketId',
       title: 'Bucket ID',
       type: 'short-input',
@@ -415,6 +454,41 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'Enter completion percentage (0-100, optional)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
+    },
+
+    {
+      id: 'addChecklistItems',
+      title: 'Add Checklist Items',
+      type: 'long-input',
+      placeholder: 'One checklist item title per line',
+      condition: { field: 'operation', value: ['update_task_details'] },
+    },
+
+    {
+      id: 'checkChecklistItemIds',
+      title: 'Check Checklist Item IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated checklist item IDs to mark checked',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['update_task_details'] },
+    },
+
+    {
+      id: 'uncheckChecklistItemIds',
+      title: 'Uncheck Checklist Item IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated checklist item IDs to mark unchecked',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['update_task_details'] },
+    },
+
+    {
+      id: 'removeChecklistItemIds',
+      title: 'Remove Checklist Item IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated checklist item IDs to remove',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['update_task_details'] },
     },
 
     {
@@ -453,6 +527,15 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'Enter the Microsoft 365 group ID that will own the plan',
       required: { field: 'operation', value: 'create_plan' },
       condition: { field: 'operation', value: ['create_plan'] },
+      dependsOn: ['credential'],
+    },
+
+    {
+      id: 'listPlansGroupId',
+      title: 'Microsoft 365 Group ID',
+      type: 'short-input',
+      placeholder: "Enter a group ID to list its plans (optional, defaults to the user's plans)",
+      condition: { field: 'operation', value: ['list_plans'] },
       dependsOn: ['credential'],
     },
 
@@ -598,6 +681,13 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
           appliedCategories,
           categoryDescriptions,
           sharedWith,
+          listPlansGroupId,
+          readBucketId,
+          removeAssigneeIds,
+          addChecklistItems,
+          checkChecklistItemIds,
+          uncheckChecklistItemIds,
+          removeChecklistItemIds,
           ...rest
         } = params
 
@@ -614,7 +704,8 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
         const effectiveBucketId = (bucketIdForRead || bucketId || '').trim()
 
         if (operation === 'list_plans') {
-          return baseParams
+          const listGroupId = listPlansGroupId?.trim() || toolCallArg(context, groupId)?.trim()
+          return listGroupId ? { ...baseParams, groupId: listGroupId } : baseParams
         }
 
         if (operation === 'read_plan') {
@@ -716,8 +807,11 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
         if (operation === 'read_task') {
           const readParams: MicrosoftPlannerBlockParams = { ...baseParams }
 
+          const readTaskBucketId = readBucketId?.trim() || toolCallArg(context, bucketId)?.trim()
           if (effectiveReadTaskId) {
             readParams.taskId = effectiveReadTaskId
+          } else if (readTaskBucketId) {
+            readParams.bucketId = readTaskBucketId
           } else if (planId?.trim()) {
             readParams.planId = planId.trim()
           }
@@ -788,6 +882,10 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
           if (appliedCategories?.trim()) {
             updateParams.appliedCategories = appliedCategories.trim()
           }
+          const unassignUserIds = listFieldValue(removeAssigneeIds)
+          if (unassignUserIds) {
+            updateParams.removeAssigneeIds = unassignUserIds
+          }
 
           return updateParams
         }
@@ -826,6 +924,18 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
           if (previewType?.trim()) {
             updateDetailsParams.previewType = previewType.trim()
           }
+          const checklistOperations = {
+            addChecklistItems,
+            checkChecklistItemIds,
+            uncheckChecklistItemIds,
+            removeChecklistItemIds,
+          }
+          for (const [key, value] of Object.entries(checklistOperations)) {
+            const listValue = listFieldValue(value)
+            if (listValue) {
+              updateDetailsParams[key] = listValue
+            }
+          }
 
           return updateDetailsParams
         }
@@ -862,6 +972,31 @@ Return ONLY the comma-separated category keys - no explanations, no extra text.`
     },
     categoryDescriptions: { type: 'string', description: 'Plan category label names as JSON' },
     sharedWith: { type: 'string', description: 'Plan shared-with user IDs as JSON' },
+    listPlansGroupId: {
+      type: 'string',
+      description: 'Microsoft 365 group ID whose plans to list',
+    },
+    readBucketId: { type: 'string', description: 'Bucket ID to read tasks from' },
+    removeAssigneeIds: {
+      type: 'string',
+      description: 'Comma-separated user IDs to unassign from a task',
+    },
+    addChecklistItems: {
+      type: 'string',
+      description: 'Checklist item titles to add, one per line',
+    },
+    checkChecklistItemIds: {
+      type: 'string',
+      description: 'Comma-separated checklist item IDs to mark checked',
+    },
+    uncheckChecklistItemIds: {
+      type: 'string',
+      description: 'Comma-separated checklist item IDs to mark unchecked',
+    },
+    removeChecklistItemIds: {
+      type: 'string',
+      description: 'Comma-separated checklist item IDs to remove',
+    },
   },
   outputs: {
     message: {

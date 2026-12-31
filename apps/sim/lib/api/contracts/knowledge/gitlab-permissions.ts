@@ -19,6 +19,10 @@ export const gitLabPermissionInputSchema = z
     mode: z
       .enum(GITLAB_PERMISSION_MODES)
       .describe('Administrator lookup or externally managed CSV permissions.'),
+    discoveryId: z
+      .uuid()
+      .optional()
+      .describe('Completed group discovery for these settings and this credential.'),
     expectedRevision: z
       .number()
       .int()

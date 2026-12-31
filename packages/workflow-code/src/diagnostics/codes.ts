@@ -628,9 +628,8 @@ export type HasDuplicates<T extends readonly unknown[]> = T extends readonly [
  * One of {@link DIAGNOSTIC_CODES}. It is `never`, which fails every use, if a code is declared in
  * two arrays: each code has one owner and one place in the wire enum.
  */
-export type DiagnosticCode = HasDuplicates<typeof DIAGNOSTIC_CODES> extends false
-  ? (typeof DIAGNOSTIC_CODES)[number]
-  : never
+export type DiagnosticCode =
+  HasDuplicates<typeof DIAGNOSTIC_CODES> extends false ? (typeof DIAGNOSTIC_CODES)[number] : never
 
 /**
  * Whether a finding with `code` may carry a code frame. A finding about a literal secret in

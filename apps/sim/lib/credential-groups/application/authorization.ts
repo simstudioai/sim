@@ -49,8 +49,7 @@ export interface CredentialGroupAuthorizationContext extends WorkspaceAuthorizat
 }
 
 export interface CredentialGroupApplicationContext
-  extends CredentialGroupAuthorizationContext,
-    CredentialGroupCredentialListContext {}
+  extends CredentialGroupAuthorizationContext, CredentialGroupCredentialListContext {}
 
 function requireWorkflowExecutionPrincipal(principal: Principal): WorkflowExecutionPrincipal {
   if (principal.kind !== 'delegated' || principal.serviceId !== 'executor') {

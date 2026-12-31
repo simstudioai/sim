@@ -1,0 +1,43 @@
+{
+  "namespace": "googleWorkspaceAdmin",
+  "methods": {
+    "google_workspace_admin_add_user_alias": "addUserAlias",
+    "google_workspace_admin_assign_license": "assignLicense",
+    "google_workspace_admin_create_data_transfer": "transferData",
+    "google_workspace_admin_create_org_unit": "createOrgUnit",
+    "google_workspace_admin_create_user": "createUser",
+    "google_workspace_admin_delete_org_unit": "deleteOrgUnit",
+    "google_workspace_admin_delete_user": "deleteUser",
+    "google_workspace_admin_get_data_transfer": "getDataTransfer",
+    "google_workspace_admin_get_license": "getLicense",
+    "google_workspace_admin_get_org_unit": "getOrgUnit",
+    "google_workspace_admin_get_user": "getUser",
+    "google_workspace_admin_invalidate_backup_codes": "invalidateBackupCodes",
+    "google_workspace_admin_list_activities": "listAuditActivities",
+    "google_workspace_admin_list_chromeos_devices": "listChromeOsDevices",
+    "google_workspace_admin_list_data_transfers": "listDataTransfers",
+    "google_workspace_admin_list_licenses": "listLicenses",
+    "google_workspace_admin_list_mobile_devices": "listMobileDevices",
+    "google_workspace_admin_list_org_units": "listOrgUnits",
+    "google_workspace_admin_list_transfer_applications": "listTransferApplications",
+    "google_workspace_admin_list_user_aliases": "listUserAliases",
+    "google_workspace_admin_list_user_tokens": "listAppAccess",
+    "google_workspace_admin_list_users": "listUsers",
+    "google_workspace_admin_remove_license": "removeLicense",
+    "google_workspace_admin_remove_user_alias": "removeUserAlias",
+    "google_workspace_admin_reset_password": "resetPassword",
+    "google_workspace_admin_revoke_user_token": "revokeAppAccess",
+    "google_workspace_admin_sign_out_user": "signOutUser",
+    "google_workspace_admin_suspend_user": "suspendUser",
+    "google_workspace_admin_turn_off_2sv": "turnOff2StepVerification",
+    "google_workspace_admin_undelete_user": "undeleteUser",
+    "google_workspace_admin_unsuspend_user": "unsuspendUser",
+    "google_workspace_admin_update_org_unit": "updateOrgUnit",
+    "google_workspace_admin_update_user": "updateUser"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

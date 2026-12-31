@@ -789,8 +789,7 @@ export interface HelpScoutConversationChangeResponse extends ToolResponse {
 }
 
 export interface HelpScoutListThreadsParams
-  extends HelpScoutConversationParams,
-    HelpScoutPageParams {}
+  extends HelpScoutConversationParams, HelpScoutPageParams {}
 
 export interface HelpScoutListThreadsResponse extends ToolResponse {
   output: HelpScoutListOutput & { threads: HelpScoutThread[] }
@@ -851,8 +850,7 @@ interface HelpScoutCustomerProfileParams {
 }
 
 export interface HelpScoutCreateCustomerParams
-  extends HelpScoutAuthParams,
-    HelpScoutCustomerProfileParams {
+  extends HelpScoutAuthParams, HelpScoutCustomerProfileParams {
   email?: string
   emailType?: string
   phone?: string
@@ -865,8 +863,7 @@ export interface HelpScoutCreateCustomerResponse extends ToolResponse {
 }
 
 export interface HelpScoutUpdateCustomerParams
-  extends HelpScoutAuthParams,
-    HelpScoutCustomerProfileParams {
+  extends HelpScoutAuthParams, HelpScoutCustomerProfileParams {
   customerId: string
   email?: string
   emailType?: string

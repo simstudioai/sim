@@ -10,8 +10,8 @@ export const PROSPEO_API_KEY_PREFIX = 'PROSPEO_API_KEY'
  * Dollar cost of a single Prospeo credit.
  *
  * Prospeo charges per match: 1 credit per person/company match, 10 credits when
- * a mobile is revealed, and never on a no-match or a repeat enrichment. Based on
- * the $39/month Starter plan (1,000 credits ≈ $0.039/credit) — https://prospeo.io/pricing.
+ * a mobile is revealed, and never on a no-match or a repeat enrichment. Published
+ * entry-tier rate (≈ $0.039/credit) — https://prospeo.io/pricing.
  */
 export const PROSPEO_CREDIT_USD = 0.039
 

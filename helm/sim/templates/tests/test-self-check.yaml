@@ -1,9 +1,10 @@
 {{- /*
   Calls the app's /api/cron/self-check with the cron secret and passes only on
   {"ok":true}. Runs after the connectivity probe (hook weight); both pods are
-  kept for their logs until the next helm test.
+  kept for their logs until the next helm test. Needs the app Service, so it is
+  skipped with app.enabled=false.
 */}}
-{{- if and .Values.tests.enabled .Values.tests.selfCheck.enabled }}
+{{- if and .Values.tests.enabled .Values.tests.selfCheck.enabled .Values.app.enabled }}
 {{- $selfCheck := .Values.tests.selfCheck }}
 apiVersion: v1
 kind: Pod
@@ -11,8 +12,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-test-self-check
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: test
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "test") | nindent 4 }}
     simstudio.ai/component-group: helm-test
   annotations:
     "helm.sh/hook": test

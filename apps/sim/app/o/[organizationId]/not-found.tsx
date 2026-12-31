@@ -14,7 +14,7 @@ export default function OrganizationNotFound() {
   return (
     <ErrorShell
       title='Page not found'
-      description="The page you're looking for doesn't exist or has been moved."
+      description="This page doesn't exist or has been moved."
       icon={<Compass className='size-[22px]' />}
     >
       <Chip leftIcon={ArrowLeft} onClick={() => router.back()}>

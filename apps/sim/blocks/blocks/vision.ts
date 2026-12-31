@@ -31,7 +31,7 @@ export const VisionBlock: BlockConfig = {
   hideFromToolbar: true,
   authMode: AuthMode.ApiKey,
   longDescription: 'Integrate Vision into the workflow. Can analyze images with vision models.',
-  docsLink: 'https://docs.sim.ai/integrations/vision',
+  docsLink: 'https://docs.sim.ai/workflows/blocks/agent',
   category: 'blocks',
   integrationType: IntegrationType.AI,
   bgColor: '#4D5FFF',

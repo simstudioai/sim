@@ -41,6 +41,11 @@ const childSpan = (overrides: Partial<TraceSpan> = {}): TraceSpan => ({
   ...overrides,
 })
 
+/** A child run's stored data, naming the run that invoked it. */
+const invokedBy = (executionId: string) => ({
+  correlation: { source: 'custom_block', executionId },
+})
+
 describe('hydrateChildTraces', () => {
   beforeEach(() => {
     /**
@@ -71,20 +76,41 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
-        executionData: {},
+        executionData: invokedBy('parent-exec'),
       },
     ])
     const spans = [boundarySpan('child-exec-1')]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'user-1' })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+    })
 
     expect(result.hydrated).toBe(1)
     expect(spans[0].childTraceAccess).toBe('granted')
     expect(spans[0].children).toHaveLength(1)
     expect(spans[0].children?.[0].name).toBe('Agent 1')
-    // The child's graph snapshot rides along, so canvas drill-down works too.
-    expect(spans[0].childWorkflowSnapshotId).toBe('snap-1')
+  })
+
+  it('joins a child run as an outline without reading its span content', async () => {
+    mockSelect.mockResolvedValue([
+      {
+        executionId: 'child-exec-1',
+        workspaceId: 'ws-source',
+        workflowId: 'wf-source',
+        executionData: invokedBy('parent-exec'),
+      },
+    ])
+
+    await hydrateChildTraces([boundarySpan('child-exec-1')], {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+      omitTraceSpanContent: true,
+    })
+
+    expect(mockMaterialize).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      omitTraceSpanContent: true,
+    })
   })
 
   it('joins an opted-in run without consulting the reader at all', async () => {
@@ -96,13 +122,15 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
-        executionData: {},
+        executionData: invokedBy('parent-exec'),
       },
     ])
     const spans = [boundarySpan('child-exec-1')]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'outsider-with-no-access' })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'outsider-with-no-access',
+    })
 
     expect(result.hydrated).toBe(1)
     expect(spans[0].childTraceAccess).toBe('granted')
@@ -118,14 +146,16 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
-        executionData: {},
+        executionData: invokedBy('parent-exec'),
       },
     ])
     mockSelectPolicies.mockResolvedValue([{ workflowId: 'wf-source', traceChildRuns: false }])
     const spans = [boundarySpan('child-exec-1')]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'user-1' })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+    })
 
     expect(result.hydrated).toBe(0)
     expect(result.dropped.policyClosed).toBe(1)
@@ -133,7 +163,6 @@ describe('hydrateChildTraces', () => {
     expect(spans[0].children).toEqual([])
     // Nothing about the source may be materialized for a closed block.
     expect(mockMaterialize).not.toHaveBeenCalled()
-    expect(spans[0].childWorkflowSnapshotId).toBeUndefined()
   })
 
   it('fails closed when the block behind a handle no longer exists', async () => {
@@ -143,14 +172,16 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: null,
-        executionData: {},
+        executionData: invokedBy('parent-exec'),
       },
     ])
     mockSelectPolicies.mockResolvedValue([])
     const spans = [boundarySpan('child-exec-1')]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'user-1' })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+    })
 
     expect(result.dropped.policyClosed).toBe(1)
     expect(spans[0].childTraceAccess).toBe('disabled')
@@ -160,10 +191,40 @@ describe('hydrateChildTraces', () => {
     mockSelect.mockResolvedValue([])
     const spans = [boundarySpan('child-exec-gone')]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'user-1' })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+    })
 
     expect(result.dropped.missing).toBe(1)
     expect(spans[0].childTraceAccess).toBe('missing')
+  })
+
+  it('still joins a nested run after refusing a handle that named it from the wrong level', async () => {
+    const childRow = (executionId: string, invoker: string) => ({
+      executionId,
+      workspaceId: 'ws-source',
+      workflowId: 'wf-source',
+      executionData: invokedBy(invoker),
+    })
+    mockSelect
+      .mockResolvedValueOnce([
+        childRow('child-exec-1', 'parent-exec'),
+        childRow('grandchild-exec-1', 'child-exec-1'),
+      ])
+      .mockResolvedValueOnce([childRow('grandchild-exec-1', 'child-exec-1')])
+    mockMaterialize
+      .mockResolvedValueOnce({ traceSpans: [childSpan({ childExecutionId: 'grandchild-exec-1' })] })
+      .mockResolvedValueOnce({ traceSpans: [childSpan()] })
+    const spans = [
+      boundarySpan('child-exec-1'),
+      { ...boundarySpan('grandchild-exec-1'), id: 'span-2' },
+    ]
+
+    await hydrateChildTraces(spans, { executionId: 'parent-exec', viewerUserId: 'user-1' })
+
+    expect(spans[1].childTraceAccess).toBe('missing')
+    expect(spans[0].children?.[0].childTraceAccess).toBe('granted')
   })
 
   it('strips per-span cost, which is billed to the source workspace', async () => {
@@ -172,8 +233,7 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: null,
-        executionData: {},
+        executionData: invokedBy('parent-exec'),
       },
     ])
     mockMaterialize.mockResolvedValue({
@@ -181,7 +241,7 @@ describe('hydrateChildTraces', () => {
     })
     const spans = [boundarySpan('child-exec-1')]
 
-    await hydrateChildTraces(spans, { viewerUserId: 'user-1' })
+    await hydrateChildTraces(spans, { executionId: 'parent-exec', viewerUserId: 'user-1' })
 
     expect(spans[0].children?.[0].cost).toBeUndefined()
   })
@@ -194,7 +254,11 @@ describe('hydrateChildTraces', () => {
       { ...boundarySpan('child-exec-3'), id: 'span-3' },
     ]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'user-1', maxRows: 1 })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+      maxRows: 1,
+    })
 
     expect(result.dropped.rowLimited).toBe(2)
   })
@@ -207,8 +271,7 @@ describe('hydrateChildTraces', () => {
           executionId: 'child-exec-1',
           workspaceId: 'ws-source',
           workflowId: 'wf-source',
-          stateSnapshotId: null,
-          executionData: {},
+          executionData: invokedBy('parent-exec'),
         },
       ])
     )
@@ -222,6 +285,7 @@ describe('hydrateChildTraces', () => {
 
     const spans = [boundarySpan('child-exec-1')]
     const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
       viewerUserId: 'user-1',
       maxDepth: 1,
       maxRows: 50,
@@ -243,8 +307,7 @@ describe('hydrateChildTraces', () => {
           executionId: 'child-exec-1',
           workspaceId: 'ws-b',
           workflowId: 'wf-b',
-          stateSnapshotId: 'snap-b',
-          executionData: {},
+          executionData: invokedBy('parent-exec'),
         },
       ])
       .mockResolvedValueOnce([
@@ -252,8 +315,7 @@ describe('hydrateChildTraces', () => {
           executionId: 'grandchild-exec-1',
           workspaceId: 'ws-c',
           workflowId: 'wf-c',
-          stateSnapshotId: 'snap-c',
-          executionData: {},
+          executionData: invokedBy('child-exec-1'),
         },
       ])
     // The child's own span carries the next boundary handle, exactly as `createBaseSpan`
@@ -263,7 +325,10 @@ describe('hydrateChildTraces', () => {
     })
     const spans = [boundarySpan('child-exec-1')]
 
-    const result = await hydrateChildTraces(spans, { viewerUserId: 'user-1' })
+    const result = await hydrateChildTraces(spans, {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+    })
 
     expect(result.hydrated).toBe(2)
     expect(spans[0].childTraceAccess).toBe('granted')
@@ -280,8 +345,7 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
-        executionData: {},
+        executionData: invokedBy('parent-exec'),
       },
     ])
     const toolSpan: TraceSpan = {
@@ -304,7 +368,10 @@ describe('hydrateChildTraces', () => {
       children: [toolSpan],
     }
 
-    const result = await hydrateChildTraces([agentSpan], { viewerUserId: 'user-1' })
+    const result = await hydrateChildTraces([agentSpan], {
+      executionId: 'parent-exec',
+      viewerUserId: 'user-1',
+    })
 
     expect(result.hydrated).toBe(1)
     expect(toolSpan.childTraceAccess).toBe('granted')

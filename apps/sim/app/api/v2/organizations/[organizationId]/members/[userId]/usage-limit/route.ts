@@ -32,5 +32,5 @@ export const PATCH = defineV2JsonRoute({
   errorPolicy: v2OrganizationErrorPolicy,
   mapInput: ({ params, body }) => ({ ...params, ...body }),
   useCase: updateOrganizationMemberUsageLimit,
-  present: (data) => ({ data }),
+  present: ({ creditLimit }) => ({ data: { creditLimit } }),
 })

@@ -37,6 +37,7 @@ helm install sim ./helm/sim \
   --namespace sim --create-namespace \
   --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
   --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
+  --set app.env.API_ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 32) \
   --set app.env.CRON_SECRET=$(openssl rand -hex 32) \
   --set postgresql.auth.password=$(openssl rand -base64 24 | tr -d '/+=')
@@ -59,6 +60,7 @@ kubectl create namespace sim
 kubectl create secret generic sim-app-secrets --namespace sim \
   --from-literal=BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
   --from-literal=ENCRYPTION_KEY=$(openssl rand -hex 32) \
+  --from-literal=API_ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --from-literal=INTERNAL_API_SECRET=$(openssl rand -hex 32) \
   --from-literal=CRON_SECRET=$(openssl rand -hex 32)
 
@@ -81,7 +83,7 @@ postgresql:
       name: sim-postgres-secret
 ```
 
-**The chart cannot introspect your Secret.** If you forget a required key, the pod will fail at runtime with `CreateContainerConfigError: secret key "X" not found`. The required keys are: `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` when cronjobs are enabled.
+**The chart cannot introspect your Secret.** If you forget a required key, the pod will fail at runtime with `CreateContainerConfigError: secret key "X" not found`. The required keys are: `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` while `cron.enabled`.
 
 For GitOps (Sealed Secrets / SOPS), seal/encrypt the Secret YAML before committing — never commit a plain `kubectl create secret` output.
 
@@ -116,9 +118,9 @@ externalSecrets:
       BETTER_AUTH_SECRET: sim/app/better-auth-secret
       ENCRYPTION_KEY: sim/app/encryption-key
       INTERNAL_API_SECRET: sim/app/internal-api-secret
-      CRON_SECRET: sim/app/cron-secret     # required iff cronjobs.enabled
-      # Optional but commonly mapped:
+      CRON_SECRET: sim/app/cron-secret     # required iff cron.enabled
       API_ENCRYPTION_KEY: sim/app/api-encryption-key
+      # Optional:
       OPENAI_API_KEY: sim/providers/openai
     postgresql:
       password: sim/postgresql/password    # required if postgresql.enabled
@@ -134,7 +136,7 @@ app:
 
 The chart will refuse to render if:
 
-- `externalSecrets.enabled=true` and any of `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET` (or `CRON_SECRET` when cronjobs are enabled) is **neither** set in `app.env` **nor** mapped in `remoteRefs.app`. Error message names the missing key.
+- `externalSecrets.enabled=true` and any of `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `API_ENCRYPTION_KEY` (or `CRON_SECRET` while `cron.enabled`) is **neither** set in `app.env` **nor** mapped in `remoteRefs.app`. Error message names the missing key.
 - A key is set in `app.env` with a non-empty value but not mapped in `remoteRefs.app` (would be silently dropped from the rendered Secret).
 - `redis.enabled=false` and `REDIS_URL` is neither mapped in `remoteRefs.app` nor supplied by an `extraEnvVars` entry (or an `envDefaults` entry covering each enabled component). Sim refuses to start without Redis, so the chart fails instead of rendering pods that crash.
 

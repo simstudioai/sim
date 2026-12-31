@@ -34,6 +34,11 @@ interface LinkUrlInputProps {
 /** Inline link field shared by the text-selection toolbar and link hover card. */
 export function LinkUrlInput(props: LinkUrlInputProps) {
   return (
-    <ToolbarInput {...props} label='Link URL' inputMode='url' placeholder='Paste or type a link…' />
+    <ToolbarInput
+      {...props}
+      label='Link URL'
+      inputMode='url'
+      placeholder='Paste or type a link...'
+    />
   )
 }

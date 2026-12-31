@@ -34,3 +34,19 @@ export function parseOriginList(
   }
   return origins
 }
+
+/**
+ * The origin of `value` when it is an http(s) URL with no path, else `undefined`. For a setting
+ * that names a host to send to at its root, so a value with a path is refused rather than
+ * half-honoured.
+ */
+export function parseBareOrigin(value: string | undefined | null): string | undefined {
+  if (!value) return undefined
+  try {
+    const url = new URL(value)
+    const isHttp = url.protocol === 'https:' || url.protocol === 'http:'
+    return isHttp && url.pathname === '/' && !url.search && !url.hash ? url.origin : undefined
+  } catch {
+    return undefined
+  }
+}

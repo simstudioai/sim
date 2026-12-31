@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   INITIAL_TEXT_EDITOR_CONTENT_STATE,
   syncTextEditorContentState,
-  type TextEditorContentState,
   textEditorContentReducer,
+  type TextEditorContentState,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-state'
 
 function ready(content: string, savedContent = content): TextEditorContentState {

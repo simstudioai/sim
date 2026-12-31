@@ -102,6 +102,10 @@ List the model IDs a Modal proxy token can reach on an endpoint
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `models` | array | Models the token can reach on the endpoint |
+|   ↳ `id` | string | Model ID. For a Shared Endpoint this is the endpoint hostname |
+|   ↳ `object` | string | Object type reported by the endpoint |
+|   ↳ `created` | number | Creation timestamp in epoch seconds |
+|   ↳ `ownedBy` | string | Owner reported by the endpoint |
 | `count` | number | Number of models returned |
 
 </ReferenceDetails>

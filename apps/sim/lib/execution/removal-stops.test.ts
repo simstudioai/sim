@@ -8,8 +8,8 @@
  * - a sweep stops at its cap having cancelled nothing → retry, so it cannot loop forever
  */
 import { asyncJobsMock, asyncJobsMockFns } from '@sim/testing/mocks/async-jobs.mock'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/async-jobs', () => asyncJobsMock)

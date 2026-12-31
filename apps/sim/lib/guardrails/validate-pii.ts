@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toWellFormed, truncate } from '@sim/utils/string'
+import type { PiiMaskPriority } from '@/lib/api/contracts'
 import { env, envNumber } from '@/lib/core/config/env'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
@@ -72,7 +73,7 @@ export class PiiServiceRejectedError extends Error {
 
 /**
  * Presidio could not be reached, or its load balancer had no healthy target
- * (502/503/504). Unlike a 500, which Presidio also returns for deterministic
+ * (502/503). Unlike a 500, which Presidio also returns for deterministic
  * per-input failures, this never implicates the request.
  */
 export class PiiServiceUnavailableError extends Error {
@@ -82,8 +83,20 @@ export class PiiServiceUnavailableError extends Error {
   }
 }
 
+/**
+ * Presidio's load balancer gave up waiting for the response (504). Presidio was up
+ * and working on this request, and the same input would take as long again, so
+ * callers must neither retry it nor read it as an outage.
+ */
+export class PiiServiceTimeoutError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PiiServiceTimeoutError'
+  }
+}
+
 /** Load balancer statuses for "no healthy Presidio target". */
-const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
+const UNAVAILABLE_STATUSES = new Set([502, 503])
 
 /** 4xx statuses about timing (timeout, rate limit), not about the request itself. */
 const TRANSIENT_CLIENT_STATUSES = new Set([408, 429])
@@ -91,6 +104,7 @@ const TRANSIENT_CLIENT_STATUSES = new Set([408, 429])
 function presidioFailure(operation: string, status: number, detail: string): Error {
   const message = `Presidio ${operation} failed (${status}): ${detail.slice(0, 200)}`
   if (UNAVAILABLE_STATUSES.has(status)) return new PiiServiceUnavailableError(message)
+  if (status === 504) return new PiiServiceTimeoutError(message)
   const rejected = status >= 400 && status < 500 && !TRANSIENT_CLIENT_STATUSES.has(status)
   return rejected ? new PiiServiceRejectedError(message) : new Error(message)
 }
@@ -151,6 +165,11 @@ export interface PIIValidationResult {
   maskedText?: string
 }
 
+/**
+ * A detected span as Presidio reports it: `start` and `end` count code points, as Python indexes
+ * strings. The anonymizer expects them back in the same units; use {@link toUtf16Spans} before
+ * indexing a JavaScript string with them.
+ */
 interface AnalyzerSpan {
   entity_type: string
   start: number
@@ -195,6 +214,24 @@ function parseAnalyzerSpans(value: unknown, textLength: number): AnalyzerSpan[] 
       score: record.score,
     }
   })
+}
+
+const SURROGATE_PAIR = /[\uD800-\uDBFF][\uDC00-\uDFFF]/
+
+/** Presidio's code-point spans as UTF-16 spans of `text`; the two differ only after an astral character. */
+function toUtf16Spans(text: string, spans: AnalyzerSpan[]): AnalyzerSpan[] {
+  if (spans.length === 0 || !SURROGATE_PAIR.test(text)) return spans
+
+  const offsets = new Uint32Array(text.length + 1)
+  let codePoints = 0
+  let offset = 0
+  for (const character of text) {
+    offsets[codePoints++] = offset
+    offset += character.length
+  }
+  offsets.fill(offset, codePoints)
+
+  return spans.map((span) => ({ ...span, start: offsets[span.start], end: offsets[span.end] }))
 }
 
 function assertDetectedEntityBudget(
@@ -273,83 +310,17 @@ async function analyze(
 }
 
 /**
- * Detect PII spans for many texts in a single analyzer pass (spaCy `nlp.pipe`),
- * the batched counterpart to {@link analyze}. Returns one span array per input,
- * in order. An empty `entityTypes` ⇒ detect all. Throws on transport/HTTP failure.
- */
-async function analyzeBatch(
-  texts: string[],
-  entityTypes: string[],
-  language: string,
-  patterns?: CustomPiiPattern[]
-): Promise<AnalyzerSpan[][]> {
-  const entities = resolveBatchEntities(entityTypes, patterns)
-
-  const response = await postToPresidio('/analyze_batch', {
-    texts,
-    language,
-    ...(entities ? { entities } : {}),
-    ...(patterns?.length ? { patterns } : {}),
-  })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw presidioFailure('analyze', response.status, detail)
-  }
-  return (await response.json()) as AnalyzerSpan[][]
-}
-
-interface AnonymizeBatchItem {
-  text: string
-  analyzer_results: AnalyzerSpan[]
-}
-
-/**
- * Mask many texts in a single anonymizer pass, the batched counterpart to
- * {@link anonymize}. Each item carries its own detected spans; callers must omit
- * items with no spans (those texts pass through unchanged). Returns masked text
- * per item, in order. Throws on failure.
- */
-async function anonymizeBatch(
-  items: AnonymizeBatchItem[],
-  patterns?: CustomPiiPattern[]
-): Promise<string[]> {
-  if (items.length === 0) return []
-
-  const response = await postToPresidio('/anonymize_batch', {
-    items,
-    ...(patterns?.length ? { patterns } : {}),
-  })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw presidioFailure('anonymize', response.status, detail)
-  }
-  const data = (await response.json()) as { texts: string[] }
-  return data.texts
-}
-
-/**
- * Flips to `false` the first time `/redact_batch` returns 404 — an older Presidio
- * image without the combined endpoint — so subsequent chunks skip straight to the
- * legacy analyze+anonymize path instead of re-probing. Reset on process restart
- * (a deploy), so a newly-rolled Presidio is picked up.
- */
-let combinedRedactAvailable = true
-
-/**
- * Analyze + anonymize a batch in ONE round-trip via `/redact_batch`, returning
- * masked texts in request order. Halves the app↔service round-trips (and avoids
- * shipping the text back up for anonymize) vs {@link analyzeBatch} + {@link anonymizeBatch}.
- *
- * Returns `null` when the endpoint is absent (404 — an older Presidio image), so
- * the caller falls back to the legacy two-call path. Any other non-2xx or a
- * length mismatch throws so the caller applies its fail-safe (never leaks).
+ * Analyze + anonymize a batch in one round-trip via `/redact_batch`, returning
+ * masked texts in request order. A non-2xx or a length mismatch throws so the
+ * caller applies its fail-safe (never leaks).
  */
 async function redactBatch(
   texts: string[],
   entityTypes: string[],
   language: string,
-  patterns?: CustomPiiPattern[]
-): Promise<string[] | null> {
+  patterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
+): Promise<string[]> {
   const entities = resolveBatchEntities(entityTypes, patterns)
 
   const response = await postToPresidio('/redact_batch', {
@@ -357,8 +328,8 @@ async function redactBatch(
     language,
     ...(entities ? { entities } : {}),
     ...(patterns?.length ? { patterns } : {}),
+    ...(priority ? { priority } : {}),
   })
-  if (response.status === 404) return null
   if (!response.ok) {
     const detail = await response.text().catch(() => '')
     throw presidioFailure('redact_batch', response.status, detail)
@@ -438,9 +409,10 @@ export async function validatePII(input: PIIValidationInput): Promise<PIIValidat
     abortSignal?.throwIfAborted()
     const spans = await analyze(text, entityTypes, language, customPatterns, abortSignal)
     abortSignal?.throwIfAborted()
-    assertDetectedEntityBudget(text, spans, customPatterns)
+    const utf16Spans = toUtf16Spans(text, spans)
+    assertDetectedEntityBudget(text, utf16Spans, customPatterns)
 
-    const detectedEntities: DetectedPIIEntity[] = spans.map((s) => ({
+    const detectedEntities: DetectedPIIEntity[] = utf16Spans.map((s) => ({
       type: displayEntityType(s.entity_type, customPatterns),
       start: s.start,
       end: s.end,
@@ -503,9 +475,7 @@ export async function validatePII(input: PIIValidationInput): Promise<PIIValidat
  *
  * Strings are grouped into byte/count-budgeted chunks (see {@link chunkIndicesByBudget}),
  * and each chunk is masked via the combined `/redact_batch` endpoint (one analyze +
- * anonymize round-trip). Against an older Presidio without that endpoint, it falls
- * back to the legacy `analyze_batch` + `anonymize_batch` pair — so the app is safe
- * to deploy before or after the service. Chunks run with bounded concurrency.
+ * anonymize round-trip). Chunks run with bounded concurrency.
  * Strings with no detected PII pass through unchanged, except that unpaired
  * surrogates may come back as U+FFFD (see {@link postToPresidio}).
  * Rejects on any service failure (which fails the whole batch) so callers can
@@ -516,58 +486,23 @@ export async function maskPIIBatch(
   texts: string[],
   entityTypes: string[],
   language = 'en',
-  customPatterns?: CustomPiiPattern[]
+  customPatterns?: CustomPiiPattern[],
+  priority?: PiiMaskPriority
 ): Promise<string[]> {
   if (texts.length === 0) return []
 
   const result = new Array<string>(texts.length)
 
   await mapWithConcurrency(chunkIndicesByBudget(texts), CHUNK_CONCURRENCY, async (indices) => {
-    const chunkTexts = indices.map((i) => texts[i])
-
-    if (combinedRedactAvailable) {
-      const masked = await redactBatch(chunkTexts, entityTypes, language, customPatterns)
-      if (masked) {
-        indices.forEach((originalIndex, pos) => {
-          result[originalIndex] = masked[pos]
-        })
-        return
-      }
-      // 404: older Presidio image; stop probing and use the legacy path below.
-      combinedRedactAvailable = false
-    }
-
-    const spansPerText = await analyzeBatch(chunkTexts, entityTypes, language, customPatterns)
-
-    // A short/misaligned batch response would silently leave the unmatched
-    // strings unmasked (fail-open). Throw so the caller applies its fail-safe
-    // (scrub for logs, abort for in-flight stages) instead of leaking PII.
-    if (spansPerText.length !== chunkTexts.length) {
-      throw new Error(
-        `Presidio analyze_batch returned ${spansPerText.length} result(s) for ${chunkTexts.length} input(s)`
-      )
-    }
-
-    const toAnonymize: AnonymizeBatchItem[] = []
-    const anonymizePositions: number[] = []
+    const masked = await redactBatch(
+      indices.map((i) => texts[i]),
+      entityTypes,
+      language,
+      customPatterns,
+      priority
+    )
     indices.forEach((originalIndex, pos) => {
-      const spans = spansPerText[pos] ?? []
-      if (spans.length === 0) {
-        result[originalIndex] = chunkTexts[pos]
-        return
-      }
-      toAnonymize.push({ text: chunkTexts[pos], analyzer_results: spans })
-      anonymizePositions.push(pos)
-    })
-
-    const masked = await anonymizeBatch(toAnonymize, customPatterns)
-    if (masked.length !== toAnonymize.length) {
-      throw new Error(
-        `Presidio anonymize_batch returned ${masked.length} result(s) for ${toAnonymize.length} input(s)`
-      )
-    }
-    anonymizePositions.forEach((pos, k) => {
-      result[indices[pos]] = masked[k]
+      result[originalIndex] = masked[pos]
     })
   })
 

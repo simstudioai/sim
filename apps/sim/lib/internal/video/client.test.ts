@@ -433,7 +433,7 @@ describe('Video provider client', () => {
               apiKey: 'key',
               useHostedCostTracking: true,
             },
-            { requestId: 'trace', userId: 'user', headers: new Headers() }
+            { requestId: 'trace', userId: 'user', workspaceId: 'workspace', headers: new Headers() }
           ),
         async (receipt) => {
           pending.push(receipt)
@@ -477,7 +477,7 @@ describe('Video provider client', () => {
               apiKey: `delivery-${status}`,
               useHostedCostTracking: true,
             },
-            { requestId: 'trace', userId: 'user', headers: new Headers() }
+            { requestId: 'trace', userId: 'user', workspaceId: 'workspace', headers: new Headers() }
           ),
         async (receipt) => {
           receipts.push(receipt)
@@ -589,7 +589,7 @@ describe('Video provider client', () => {
             apiKey: 'queue-key',
             useHostedCostTracking: true,
           },
-          { requestId: 'trace', userId: 'user', headers: new Headers() }
+          { requestId: 'trace', userId: 'user', workspaceId: 'workspace', headers: new Headers() }
         ),
       async (receipt) => {
         receipts.push(receipt)
@@ -634,7 +634,7 @@ describe('Video provider client', () => {
             apiKey: 'key',
             useHostedCostTracking: true,
           },
-          { requestId: 'trace', userId: 'user', headers: new Headers() }
+          { requestId: 'trace', userId: 'user', workspaceId: 'workspace', headers: new Headers() }
         ),
       async (receipt) => {
         receipts.push(receipt)
@@ -684,6 +684,7 @@ describe('Video provider client', () => {
           {
             requestId: 'trace-id',
             userId: 'user',
+            workspaceId: 'workspace',
             headers: new Headers(),
             signal: controller.signal,
           }

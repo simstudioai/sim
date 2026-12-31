@@ -1,4 +1,4 @@
-import { prepareConversationGeneration } from '@/providers/conversation-generation'
+import type Anthropic from '@anthropic-ai/sdk'
 /**
  * Live Anthropic streaming tool loop.
  *
@@ -9,8 +9,6 @@ import { prepareConversationGeneration } from '@/providers/conversation-generati
  * text to the answer channel. Tool ends emit in actual completion order; abort
  * settles in-flight tools as `cancelled`.
  */
-
-import type Anthropic from '@anthropic-ai/sdk'
 import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -24,6 +22,7 @@ import {
   toAnthropicModelUsage,
 } from '@/providers/anthropic/usage'
 import { checkForForcedToolUsage } from '@/providers/anthropic/utils'
+import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
@@ -32,8 +31,8 @@ import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-events'
 import {
   isAbortError,
-  type StreamingToolLoopComplete,
   settleOpenTools,
+  type StreamingToolLoopComplete,
   terminateToolLoop,
 } from '@/providers/streaming-tool-loop-shared'
 import { enrichLastModelSegment } from '@/providers/trace-enrichment'

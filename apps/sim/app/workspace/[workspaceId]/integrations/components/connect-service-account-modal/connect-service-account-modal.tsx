@@ -15,6 +15,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { type AtlassianProduct, serviceAccountJsonSchema } from '@/lib/api/contracts/credentials'
 import {
@@ -131,31 +132,26 @@ const ATLASSIAN_COVERAGE_HINT = getServiceAccountCoverageSentence(
  */
 const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
-    "We couldn't authenticate with that API token. Double-check the token and that the service account has access to this site.",
+    'Failed to sign in with that API token. Check the token and that the service account has access to this site.',
   site_not_found:
-    "We couldn't find an Atlassian site at that domain. Check the spelling — it should look like your-team.atlassian.net.",
+    'No Atlassian site found at that domain. It should look like your-team.atlassian.net.',
   duplicate_display_name: 'A credential with that name already exists in this workspace.',
-  atlassian_unavailable:
-    "We couldn't reach Atlassian to verify these credentials. Try again in a moment.",
-  provider_unavailable:
-    "We couldn't reach Atlassian to verify these credentials. Try again in a moment.",
+  atlassian_unavailable: 'Failed to reach Atlassian. Try again in a moment.',
+  provider_unavailable: 'Failed to reach Atlassian. Try again in a moment.',
 }
 
 /** Copy that differs when the service account signs in with an OAuth 2.0 credential. */
 const ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
-    "We couldn't authenticate with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.",
+    'Failed to sign in with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.',
 }
 
 type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
-const FALLBACK_ERROR_MESSAGE = "We couldn't add this service account. Try again in a moment."
+const FALLBACK_ERROR_MESSAGE = 'Failed to add service account. Try again.'
 
 function normalizeAtlassianDomain(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
+  return stripTrailingSlashes(raw.trim().replace(/^https?:\/\//i, ''))
 }
 
 function messageForAtlassianError(err: unknown, authMethod: AtlassianAuthMethod | null): string {
@@ -521,7 +517,7 @@ function OciApiKeyServiceAccountModal({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to add OCI API-key credential'))
+      setError(getErrorMessage(err, 'Failed to add OCI API key'))
       logger.error('Failed to add OCI API-key credential', err)
     }
   }
@@ -857,11 +853,7 @@ function GoogleServiceAccountModalForm({
               },
             ]}
             required
-            hint={
-              authType === 'workload_identity'
-                ? 'No key is stored. Sim signs a short-lived token your workload identity provider trusts, then impersonates the service account: Google Cloud APIs, and Google Workspace services through domain-wide delegation.'
-                : undefined
-            }
+            hint={authType === 'workload_identity' ? 'No key is stored.' : undefined}
           />
         )}
 
@@ -907,7 +899,7 @@ function GoogleServiceAccountModalForm({
               accept='.json'
               label={
                 uploadedFileName
-                  ? `Uploaded ${uploadedFileName} — click or drop to replace`
+                  ? `Uploaded ${uploadedFileName}. Click or drop to replace.`
                   : 'Drag & drop a .json file, or click to browse'
               }
               onChange={handleFileUpload}
@@ -920,11 +912,7 @@ function GoogleServiceAccountModalForm({
           title='Display name'
           value={displayName}
           onChange={setDisplayName}
-          placeholder={
-            authType === 'workload_identity'
-              ? 'Defaults to the service account email'
-              : 'Auto-populated from client_email'
-          }
+          placeholder='Defaults to the service account email'
           autoComplete='off'
         />
 

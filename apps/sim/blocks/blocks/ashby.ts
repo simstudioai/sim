@@ -2,6 +2,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { AshbyIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import {
+  isToolCall,
   mapperOperation,
   normalizeFileInput,
   toolCallArg,
@@ -1612,12 +1613,16 @@ Output only the JSON array.`,
           // value typed while on Create Application survives into this operation.
           // Inheriting it would attribute a source nobody asked for, or collide
           // with a clear request and fail with no visible cause.
-          const unsetSource = params.unsetSource === 'true' || params.unsetSource === true
+          // A source the row pins outranks a clear request from the model (not the row's switch).
+          const clearFromModel = isToolCall(context) && !context?.pinnedParams?.has('unsetSource')
+          const unsetSource =
+            (params.unsetSource === 'true' || params.unsetSource === true) &&
+            !(clearFromModel && params.changeSourceId)
           const requestedSourceId = params.changeSourceId || toolCallArg(context, params.sourceId)
           const changeSourceId =
             typeof requestedSourceId === 'string' ? requestedSourceId.trim() : ''
           result.sourceId = unsetSource || !changeSourceId ? undefined : changeSourceId
-          if (unsetSource) result.unsetSource = true
+          result.unsetSource = unsetSource || undefined
         }
         return result
       },

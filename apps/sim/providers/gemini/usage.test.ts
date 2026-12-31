@@ -1,5 +1,7 @@
+import { MediaModality } from '@google/genai'
 import { describe, expect, it } from 'vitest'
 import { priceGeminiTokens, splitGeminiUsage } from '@/providers/gemini/usage'
+import { convertUsageMetadata } from '@/providers/google/utils'
 import { calculateCost } from '@/providers/utils'
 
 /** input 0.30/M, cachedInput 0.03/M, output 2.50/M. */
@@ -64,5 +66,43 @@ describe('priceGeminiTokens', () => {
     expect(priceGeminiTokens(MODEL, usage(100_000, 1_000, 0))).toEqual(
       calculateCost(MODEL, 100_000, 1_000)
     )
+  })
+})
+
+describe('audio input', () => {
+  /** input 0.25/M, cachedInput 0.025/M; audio 0.50/M, cached audio 0.05/M. */
+  const AUDIO_PRICED_MODEL = 'gemini-3.1-flash-lite'
+
+  const responseUsage = (audio: number, cachedAudio: number) =>
+    splitGeminiUsage(
+      convertUsageMetadata({
+        promptTokenCount: 100_000,
+        candidatesTokenCount: 0,
+        cachedContentTokenCount: 30_000,
+        promptTokensDetails: [
+          { modality: MediaModality.TEXT, tokenCount: 100_000 - audio },
+          { modality: MediaModality.AUDIO, tokenCount: audio },
+        ],
+        cacheTokensDetails: [{ modality: MediaModality.AUDIO, tokenCount: cachedAudio }],
+      })
+    )
+
+  it('bills uncached and cached audio at the audio rates of a model that prices audio higher', () => {
+    const cost = priceGeminiTokens(AUDIO_PRICED_MODEL, responseUsage(60_000, 20_000))
+
+    expect(cost.input).toBeCloseTo(
+      30_000 * 0.00000025 + 40_000 * 0.0000005 + 10_000 * 0.000000025 + 20_000 * 0.00000005,
+      10
+    )
+  })
+
+  it('bills audio at the input rate of a model that prices it the same', () => {
+    expect(priceGeminiTokens(MODEL, responseUsage(60_000, 20_000))).toEqual(
+      priceGeminiTokens(MODEL, responseUsage(0, 0))
+    )
+  })
+
+  it('never bills more audio than the prompt and cache contained when audio is over-reported', () => {
+    expect(responseUsage(500_000, 90_000).audio).toEqual({ input: 70_000, cacheRead: 30_000 })
   })
 })

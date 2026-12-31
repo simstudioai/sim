@@ -10,9 +10,9 @@ import {
 import { workflowDelegationPolicy } from '@/lib/workflows/application/authorization'
 import { type WorkflowOperation, workflowOperations } from '@/lib/workflows/application/operations'
 import {
+  resolveWorkflowOutputs,
   type ResolveWorkflowOutputsInput,
   type ResolveWorkflowOutputsResult,
-  resolveWorkflowOutputs,
 } from '@/lib/workflows/application/resolve-workflow-outputs'
 
 export type CopilotWorkflowDelegationContext = CopilotExecutionContext

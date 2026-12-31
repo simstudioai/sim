@@ -5,7 +5,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-postgresql-tls-certificate
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.postgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "postgresql") | nindent 4 }}
 spec:
   secretName: {{ .Values.postgresql.tls.certificatesSecret }}
   duration: {{ .Values.postgresql.tls.duration | default "87600h" }}  # Default: 10 years

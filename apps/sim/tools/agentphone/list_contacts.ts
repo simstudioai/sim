@@ -73,17 +73,15 @@ export const agentphoneListContactsTool: ToolConfig<
     return {
       success: true,
       output: {
-        data: (data.data ?? []).map(
-          (c: Record<string, unknown>): AgentPhoneContact => ({
-            id: (c.id as string) ?? '',
-            phoneNumber: (c.phoneNumber as string) ?? '',
-            name: (c.name as string) ?? '',
-            email: (c.email as string | null) ?? null,
-            notes: (c.notes as string | null) ?? null,
-            createdAt: (c.createdAt as string) ?? '',
-            updatedAt: (c.updatedAt as string) ?? '',
-          })
-        ),
+        data: (data.data ?? []).map((c: Record<string, unknown>): AgentPhoneContact => ({
+          id: (c.id as string) ?? '',
+          phoneNumber: (c.phoneNumber as string) ?? '',
+          name: (c.name as string) ?? '',
+          email: (c.email as string | null) ?? null,
+          notes: (c.notes as string | null) ?? null,
+          createdAt: (c.createdAt as string) ?? '',
+          updatedAt: (c.updatedAt as string) ?? '',
+        })),
         hasMore: data.hasMore ?? false,
         total: data.total ?? 0,
       },

@@ -90,7 +90,7 @@ async function addUser({
     ...(password ? { password } : {}),
   })
   if (error) throw new Error(error.message ?? 'Failed to add user')
-  if (!data?.user) throw new Error('Better Auth did not return the created user')
+  if (!data?.user) throw new Error('Failed to add user')
 
   const user = mapUser(data.user)
   if (password) return { user }
@@ -223,7 +223,7 @@ export function useResetUserTwoFactor() {
   return useMutation({
     mutationFn: async ({ userId }: { userId: string; email: string }) => {
       const result = await client.admin.resetTwoFactor({ userId })
-      if (result.error) throw new Error(result.error.message ?? 'Could not reset two-factor')
+      if (result.error) throw new Error(result.error.message ?? 'Failed to reset two-factor')
       return result.data
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),

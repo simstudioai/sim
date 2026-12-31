@@ -2,9 +2,9 @@ import { useRef } from 'react'
 import {
   Badge,
   Button,
+  cn,
   Combobox,
   type ComboboxOption,
-  cn,
   handleKeyboardActivation,
   Input,
   Label,
@@ -113,7 +113,7 @@ export function FilterRuleRow({
       }}
     >
       <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {rule.collapsed && rule.column
             ? formatDisplayText(getColumnLabel(rule.column), {
                 workflowSearchHighlight: getLabelHighlight('column', getColumnLabel(rule.column)),
@@ -138,7 +138,7 @@ export function FilterRuleRow({
       >
         <Button variant='ghost' onClick={onAdd} disabled={isReadOnly} className='h-auto p-0'>
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add Condition</span>
+          <span className='sr-only'>Add condition</span>
         </Button>
         <Button
           variant='ghost'
@@ -147,7 +147,7 @@ export function FilterRuleRow({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Condition</span>
+          <span className='sr-only'>Delete condition</span>
         </Button>
       </div>
     </div>
@@ -174,7 +174,7 @@ export function FilterRuleRow({
         disabled={isReadOnly}
         autoComplete='off'
         placeholder='Enter value'
-        className='allow-scroll w-full overflow-auto text-transparent caret-foreground [letter-spacing:inherit]'
+        className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
       />
       <div
         ref={overlayRef}
@@ -208,7 +208,7 @@ export function FilterRuleRow({
   )
 
   const renderContent = () => (
-    <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+    <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
       {index > 0 && (
         <div className='flex flex-col gap-1.5'>
           <Label className='text-small'>Logic</Label>

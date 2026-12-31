@@ -1,7 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { type ScimConnectionSettings, scimConnection } from '@sim/db/schema'
+import { scimConnection, type ScimConnectionSettings } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type { OperationUseCase } from '@/lib/core/application'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'

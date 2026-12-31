@@ -8,8 +8,8 @@
 import type { Json } from '@sim/workflow-code'
 import {
   checkKnownFields,
-  type FieldReport,
   fieldPointer,
+  type FieldReport,
   readBooleanField,
   readFolderField,
   readObject,

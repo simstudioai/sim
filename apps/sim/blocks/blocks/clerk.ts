@@ -847,6 +847,23 @@ export const ClerkBlock: BlockConfig = {
           secretKey,
         }
 
+        // Fields that arrive as strings from short-input UI but must be numbers at execution time
+        const numericFields = new Set([
+          'limit',
+          'offset',
+          'maxAllowedMemberships',
+          'expiresInDays',
+          'expiresInSeconds',
+          'sessionMaxDurationInSeconds',
+        ])
+
+        // Remaining params first, so a value mapped from a dedicated field below overrides them
+        Object.entries(rest).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== '') {
+            cleanParams[key] = numericFields.has(key) ? Number(value) : value
+          }
+        })
+
         // Map UI fields to API params based on operation
         switch (operation) {
           case 'clerk_create_user':
@@ -894,23 +911,6 @@ export const ClerkBlock: BlockConfig = {
             }
             break
         }
-
-        // Fields that arrive as strings from short-input UI but must be numbers at execution time
-        const numericFields = new Set([
-          'limit',
-          'offset',
-          'maxAllowedMemberships',
-          'expiresInDays',
-          'expiresInSeconds',
-          'sessionMaxDurationInSeconds',
-        ])
-
-        // Add remaining params that don't need mapping
-        Object.entries(rest).forEach(([key, value]) => {
-          if (value !== undefined && value !== null && value !== '') {
-            cleanParams[key] = numericFields.has(key) ? Number(value) : value
-          }
-        })
 
         // List Users filters have dedicated subBlocks. The same-named raw keys can hold Create/Update
         // User values, so on the canvas they are cleared rather than forwarded as filters.

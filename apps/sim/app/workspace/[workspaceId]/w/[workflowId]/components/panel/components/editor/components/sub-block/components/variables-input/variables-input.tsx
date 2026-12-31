@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Badge,
   Button,
+  cn,
   Combobox,
   type ComboboxOption,
-  cn,
   handleKeyboardActivation,
   Input,
   Label,
@@ -336,16 +336,17 @@ export function VariablesInput({
     return (
       <div className='flex flex-col items-center justify-center rounded-md border border-border/40 bg-muted/20 py-8 text-center'>
         <FileText className='mb-3 size-10 text-muted-foreground/40' />
-        <p className='mb-1 text-foreground text-sm'>No variable assignments defined</p>
-        <p className='text-muted-foreground text-xs'>
-          Add variables in the Variables panel to get started
-        </p>
+        <p className='text-sm text-foreground'>No variables set</p>
       </div>
     )
   }
 
   if (!isPreview && hasNoWorkflowVariables && assignments.length === 0) {
-    return <p className='text-[var(--text-muted)] text-sm'>No variables available</p>
+    return (
+      <p className='text-sm text-[var(--text-muted)]'>
+        No variables yet. Add them in the Variables panel.
+      </p>
+    )
   }
 
   return (
@@ -400,7 +401,7 @@ export function VariablesInput({
                   }}
                 >
                   <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+                    <span className='block truncate text-sm text-[var(--text-tertiary)]'>
                       {assignment.variableName
                         ? formatDisplayText(assignment.variableName, {
                             workflowSearchHighlight: variableLabelHighlight,
@@ -424,7 +425,7 @@ export function VariablesInput({
                       className='h-auto p-0'
                     >
                       <Plus className='size-[14px]' />
-                      <span className='sr-only'>Add Variable</span>
+                      <span className='sr-only'>Add variable</span>
                     </Button>
                     <Button
                       variant='ghost'
@@ -436,13 +437,13 @@ export function VariablesInput({
                       className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
                     >
                       <Trash className='size-[14px]' />
-                      <span className='sr-only'>Delete Variable</span>
+                      <span className='sr-only'>Delete variable</span>
                     </Button>
                   </div>
                 </div>
 
                 {!collapsed && (
-                  <div className='flex flex-col gap-2 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                  <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                     <div className='flex flex-col gap-1.5'>
                       <Label className='text-small'>Variable</Label>
                       <Combobox
@@ -556,7 +557,7 @@ export function VariablesInput({
                             }
                             disabled={isReadOnly}
                             className={cn(
-                              'min-h-[120px] font-mono text-sm text-transparent caret-foreground [letter-spacing:inherit] placeholder:text-muted-foreground/50',
+                              'min-h-[120px] font-mono text-sm [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50',
                               dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
                             )}
                             style={{
@@ -577,7 +578,7 @@ export function VariablesInput({
                             )}
                             style={{ scrollbarWidth: 'none' }}
                           >
-                            <div className='w-full whitespace-pre-wrap break-words'>
+                            <div className='w-full break-words whitespace-pre-wrap'>
                               {formatDisplayText(assignment.value || '', {
                                 accessiblePrefixes,
                                 highlightAll: !accessiblePrefixes,
@@ -626,7 +627,7 @@ export function VariablesInput({
                             disabled={isReadOnly}
                             autoComplete='off'
                             className={cn(
-                              'allow-scroll w-full overflow-x-auto overflow-y-hidden text-transparent caret-foreground [letter-spacing:inherit]',
+                              'allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-foreground',
                               dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
                             )}
                             onDrop={(e) => handleDrop(e, assignment.id)}

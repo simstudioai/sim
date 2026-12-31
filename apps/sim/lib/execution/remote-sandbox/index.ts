@@ -53,8 +53,8 @@ import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import {
   provisionRuntimeDependencies,
   type ResolvedSandbox,
-  RUNTIME_INSTALL_TIMEOUT_MS,
   resolveWorkspaceSandbox,
+  RUNTIME_INSTALL_TIMEOUT_MS,
 } from '@/lib/execution/remote-sandbox/resolve'
 import {
   ensureSessionSandbox,
@@ -307,6 +307,19 @@ async function launchWithVerifiedCli<T>(
 
 function throwIfSandboxTimedOut(result: { timedOut?: boolean }): void {
   if (result.timedOut) throw new DOMException('timeout', 'AbortError')
+}
+
+/**
+ * The level a failed run logs at: `error` for the sandbox's own faults (a provider limit, SIGKILL's
+ * 137, usually out of memory, or a provider's -1), `warn` for user code that exited non-zero.
+ */
+function failedRunLogLevel(result: {
+  exitCode?: number
+  providerFailure?: 'provider_limit'
+}): 'error' | 'warn' {
+  return result.providerFailure || result.exitCode === 137 || result.exitCode === -1
+    ? 'error'
+    : 'warn'
 }
 
 /** Bounds the output-directory listing a timeout report adds; a slow listing reports no files. */
@@ -728,21 +741,24 @@ async function listOutputDirectoryFiles(
   sandbox: SandboxHandle,
   outputSandboxDir: string,
   declaredPaths: ReadonlySet<string>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  reported: SandboxDirectoryEntry[] | undefined
 ): Promise<SandboxDirectoryEntry[]> {
-  let listed: SandboxDirectoryEntry[]
-  try {
-    listed = await sandbox.listFiles(outputSandboxDir, { depth: SANDBOX_OUTPUT_DIR_MAX_DEPTH })
-  } catch (error) {
-    // The directory is created before user code runs, so the only way it can be
-    // missing now is that the code removed it. Providers report that as a raw
-    // `lstat ... no such file or directory`, which reads like a Sim fault; say
-    // what actually happened instead. Anything else propagates untouched rather
-    // than being flattened into "produced nothing".
-    if (/not_?found|no such file|ENOENT/i.test(getErrorMessage(error))) {
-      throw new SandboxOutputDirectoryMissingError(outputSandboxDir)
+  let listed = reported
+  if (!listed) {
+    try {
+      listed = await sandbox.listFiles(outputSandboxDir, { depth: SANDBOX_OUTPUT_DIR_MAX_DEPTH })
+    } catch (error) {
+      // The directory is created before user code runs, so the only way it can be
+      // missing now is that the code removed it. Providers report that as a raw
+      // `lstat ... no such file or directory`, which reads like a Sim fault; say
+      // what actually happened instead. Anything else propagates untouched rather
+      // than being flattened into "produced nothing".
+      if (/not_?found|no such file|ENOENT/i.test(getErrorMessage(error))) {
+        throw new SandboxOutputDirectoryMissingError(outputSandboxDir)
+      }
+      throw error
     }
-    throw error
   }
   const entries = listed.filter((entry) => entry.relativePath !== SANDBOX_OUTPUT_DIR_SENTINEL)
   remainingSandboxBudgetMs(signal)
@@ -777,22 +793,37 @@ async function listOutputDirectoryFiles(
  * Owned here rather than by the caller's runtime prologue because
  * `outputSandboxDir` is this layer's contract: a caller that asks for a harvest
  * must not also have to know it is responsible for creating the directory, or
- * the first write in their code is ENOENT.
+ * the first write in their code is ENOENT. A handle whose launch creates the
+ * directory is handed it as the run's `outputDirectory` instead.
  */
 async function ensureSandboxOutputDir(
   sandbox: SandboxHandle,
   outputSandboxDir: string | undefined,
   signal: AbortSignal
 ): Promise<void> {
-  if (!outputSandboxDir) return
+  if (!outputSandboxDir || sandbox.createsOutputDirectoryAtLaunch) return
   await sandbox.writeFile(`${outputSandboxDir}/${SANDBOX_OUTPUT_DIR_SENTINEL}`, '')
   remainingSandboxBudgetMs(signal)
 }
 
+/** The run option that has a launch-creating handle make the output directory itself. */
+function launchOutputDirectory(
+  sandbox: SandboxHandle,
+  outputSandboxDir: string | undefined
+): { outputDirectory?: string } {
+  return outputSandboxDir && sandbox.createsOutputDirectoryAtLaunch
+    ? { outputDirectory: outputSandboxDir }
+    : {}
+}
+
+/**
+ * Reads back what the run exported. `reportedListing` is the output directory's listing as the
+ * run's launcher reported it; without one the directory is listed here.
+ */
 async function collectExportedFiles(
   sandbox: SandboxHandle,
   req: { outputSandboxPath?: string; outputSandboxPaths?: string[]; outputSandboxDir?: string },
-  options: { signal: AbortSignal }
+  options: { signal: AbortSignal; reportedListing: SandboxDirectoryEntry[] | undefined }
 ): Promise<{
   exportedFiles?: Record<string, string>
   exportedFileContent?: string
@@ -817,7 +848,13 @@ async function collectExportedFiles(
   // would reject a single output larger than half the ceiling as oversized.
   const declaredPaths = new Set(readablePaths)
   const discovered = req.outputSandboxDir
-    ? await listOutputDirectoryFiles(sandbox, req.outputSandboxDir, declaredPaths, options.signal)
+    ? await listOutputDirectoryFiles(
+        sandbox,
+        req.outputSandboxDir,
+        declaredPaths,
+        options.signal,
+        options.reportedListing
+      )
     : []
   for (const entry of discovered) {
     totalOutputBytes += entry.size
@@ -1093,6 +1130,7 @@ async function executeInSandboxWithinBudget(
             maxOutputBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
             signal,
             ...(hasExecutionEnvironment ? { envs: executionEnvironment } : {}),
+            ...launchOutputDirectory(sandbox, req.outputSandboxDir),
             verifyCli,
           })
         }
@@ -1113,8 +1151,9 @@ async function executeInSandboxWithinBudget(
 
     if (execution.error) {
       const errorMessage = `${execution.error.name}: ${execution.error.value}`
-      logger.error('Sandbox execution failed', {
+      logger[failedRunLogLevel(execution)]('Sandbox execution failed', {
         sandboxId,
+        exitCode: execution.exitCode,
         hasTraceback: Boolean(execution.error.traceback),
       })
       const executionResult = {
@@ -1166,7 +1205,7 @@ async function executeInSandboxWithinBudget(
       const { exportedFiles, exportedFileContent, collectedFiles } = await collectExportedFiles(
         sandbox,
         req,
-        { signal }
+        { signal, reportedListing: execution.outputListing }
       )
       endCollect()
       throwIfAborted(signal)
@@ -1320,6 +1359,7 @@ async function executeShellInSandboxWithinBudget(
             signal,
             rootUser: !lease.session,
             atMostOnce: true,
+            ...launchOutputDirectory(sandbox, req.outputSandboxDir),
             verifyCli,
           })
         }
@@ -1347,7 +1387,7 @@ async function executeShellInSandboxWithinBudget(
       const errorMessage = output
         ? `${describeProcessExit(result.exitCode)}: ${output}`
         : describeProcessExit(result.exitCode)
-      logger.error('Sandbox shell execution error', {
+      logger[failedRunLogLevel(result)]('Sandbox shell execution error', {
         sandboxId,
         exitCode: result.exitCode,
       })
@@ -1379,7 +1419,7 @@ async function executeShellInSandboxWithinBudget(
       const { exportedFiles, exportedFileContent, collectedFiles } = await collectExportedFiles(
         sandbox,
         req,
-        { signal }
+        { signal, reportedListing: result.outputListing }
       )
       endCollect()
       throwIfAborted(signal)
@@ -1457,13 +1497,15 @@ export interface PiSandboxRunner {
     }
   ): Promise<PiSandboxCommandResult>
   readFile(path: string): Promise<string>
+  /** Reads a binary file, refusing one over {@link MAX_SANDBOX_OUTPUT_BYTES}. */
+  readFileBytes(path: string): Promise<ArrayBuffer>
   /**
    * Writes a file via the sandbox filesystem API. Bytes go through the provider
    * SDK, never a shell, so untrusted content (the assembled prompt, a commit
    * message) is delivered without any shell parsing — callers reference it by a
    * fixed path.
    */
-  writeFile(path: string, content: string): Promise<void>
+  writeFile(path: string, content: string | ArrayBuffer): Promise<void>
 }
 
 /**
@@ -1501,6 +1543,13 @@ export async function withPiSandbox<T>(
         onStderr: options.onStderr,
       }),
     readFile: (path) => sandbox.readFile(path),
+    readFileBytes: async (path) => {
+      const { content } = await sandbox.readFileWithLimit(path, {
+        maxBytes: MAX_SANDBOX_OUTPUT_BYTES,
+        encoding: 'base64',
+      })
+      return Uint8Array.from(Buffer.from(content, 'base64')).buffer
+    },
     writeFile: (path, content) => sandbox.writeFile(path, content),
   }
 

@@ -395,27 +395,27 @@ export const ImageGeneratorV2Block: BlockConfig = {
       commandSearchable: true,
       value: () => 'falai',
     },
-    ...(['openai', 'gemini', 'higgsfield', 'falai'] as const).map(
-      (provider): SubBlockConfig => ({
-        id: 'model',
-        title: 'Model',
-        type: 'combobox',
-        placeholder: 'Type or select a model...',
-        mediaModelOptions: true,
-        restoreDefaultWhenCleared: true,
-        options: (params) =>
-          imageModels
-            .filter((model) => !params || model.provider === provider)
-            .flatMap((model) => [
-              { label: model.label, id: model.id },
-              ...(model.aliases ?? []).map((id) => ({ id, label: model.label, hidden: true })),
-            ]),
-        value: () => imageModelDefaults[provider],
-        condition: { field: 'provider', value: provider },
-        dependsOn: ['provider'],
-        required: true,
-      })
-    ),
+    ...(['openai', 'gemini', 'higgsfield', 'falai'] as const).map((provider): SubBlockConfig => ({
+      id: 'model',
+      title: 'Model',
+      type: 'combobox',
+      placeholder: 'Type or select a model...',
+      mediaModelOptions: true,
+      restoreDefaultWhenCleared: true,
+      options: (params) =>
+        imageModels.flatMap((model) =>
+          !params || model.provider === provider
+            ? [
+                { label: model.label, id: model.id },
+                ...(model.aliases ?? []).map((id) => ({ id, label: model.label, hidden: true })),
+              ]
+            : []
+        ),
+      value: () => imageModelDefaults[provider],
+      condition: { field: 'provider', value: provider },
+      dependsOn: ['provider'],
+      required: true,
+    })),
     {
       id: 'prompt',
       title: 'Prompt',
@@ -447,55 +447,49 @@ export const ImageGeneratorV2Block: BlockConfig = {
       condition: acceptsReferenceImages,
       required: false,
     },
-    ...imageOptionFields.map(
-      (key): SubBlockConfig => ({
-        id: key,
-        title: {
-          size: 'Size',
-          aspectRatio: 'Aspect Ratio',
-          resolution: 'Resolution',
-          quality: 'Quality',
-          background: 'Background',
-          outputFormat: 'Output Format',
-          moderation: 'Moderation',
-          safetyTolerance: 'Safety Tolerance',
-          thinkingLevel: 'Thinking Level',
-        }[key],
-        type: 'dropdown',
-        value: () => 'default',
-        dependsOn: ['provider', 'model'],
-        condition: modelCondition((values) => selectedImageModel(values)?.options?.[key]),
-        options: (params) => [
-          { id: 'default', label: 'Model default' },
-          ...(params
-            ? (selectedImageModel(params.values)?.options?.[key]?.values ?? [])
-            : [
-                ...new Set(
-                  imageModels.flatMap((model) =>
-                    [model, model.image].flatMap(
-                      (settings) => settings?.options?.[key]?.values ?? []
-                    )
-                  )
-                ),
-              ]
-          ).map((value) => ({
-            id: String(value),
-            label: String(value),
-          })),
-        ],
-      })
-    ),
-    ...(['enableSafetyChecker', 'enableWebSearch'] as const).map(
-      (key): SubBlockConfig => ({
-        id: key,
-        title: key === 'enableSafetyChecker' ? 'Safety Checker' : 'Web Search',
-        type: 'switch',
-        defaultValue: key === 'enableSafetyChecker',
-        mode: 'advanced',
-        dependsOn: ['provider', 'model'],
-        condition: modelCondition((values) => selectedImageModel(values)?.booleans?.[key]),
-      })
-    ),
+    ...imageOptionFields.map((key): SubBlockConfig => ({
+      id: key,
+      title: {
+        size: 'Size',
+        aspectRatio: 'Aspect Ratio',
+        resolution: 'Resolution',
+        quality: 'Quality',
+        background: 'Background',
+        outputFormat: 'Output Format',
+        moderation: 'Moderation',
+        safetyTolerance: 'Safety Tolerance',
+        thinkingLevel: 'Thinking Level',
+      }[key],
+      type: 'dropdown',
+      value: () => 'default',
+      dependsOn: ['provider', 'model'],
+      condition: modelCondition((values) => selectedImageModel(values)?.options?.[key]),
+      options: (params) => [
+        { id: 'default', label: 'Model default' },
+        ...(params
+          ? (selectedImageModel(params.values)?.options?.[key]?.values ?? [])
+          : [
+              ...new Set(
+                imageModels.flatMap((model) =>
+                  [model, model.image].flatMap((settings) => settings?.options?.[key]?.values ?? [])
+                )
+              ),
+            ]
+        ).map((value) => ({
+          id: String(value),
+          label: String(value),
+        })),
+      ],
+    })),
+    ...(['enableSafetyChecker', 'enableWebSearch'] as const).map((key): SubBlockConfig => ({
+      id: key,
+      title: key === 'enableSafetyChecker' ? 'Safety Checker' : 'Web Search',
+      type: 'switch',
+      defaultValue: key === 'enableSafetyChecker',
+      mode: 'advanced',
+      dependsOn: ['provider', 'model'],
+      condition: modelCondition((values) => selectedImageModel(values)?.booleans?.[key]),
+    })),
     {
       id: 'seed',
       title: 'Seed',

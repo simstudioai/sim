@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
-  peopleDirectoryEntry as entry,
   organization,
-  scimConnection,
+  peopleDirectoryEntry as entry,
   peopleDirectorySync as sync,
+  scimConnection,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'

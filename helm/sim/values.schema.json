@@ -2,6 +2,85 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "required": ["app", "realtime"],
+  "definitions": {
+    "quantity": {
+      "description": "A Kubernetes resource quantity: a string such as \"500m\", \"1.5\" or \"4Gi\", or a plain number such as 2 (what --set cpu=2 produces).",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$"
+        },
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ]
+    },
+    "cpuQuantity": {
+      "description": "A CPU quantity: cores such as \"2\" or \"1.5\", millicores such as \"500m\", or a plain number such as 2.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?m?$"
+        },
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ]
+    },
+    "wholeQuantity": {
+      "description": "A whole-number extended resource quantity such as nvidia.com/gpu: \"1\" or 1. Kubernetes rejects fractions.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
+    },
+    "resources": {
+      "type": "object",
+      "description": "Container resource limits and requests (cpu, memory, and extended resources such as nvidia.com/gpu).",
+      "properties": {
+        "limits": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "$ref": "#/definitions/cpuQuantity"
+            },
+            "memory": {
+              "$ref": "#/definitions/quantity"
+            },
+            "nvidia.com/gpu": {
+              "$ref": "#/definitions/wholeQuantity"
+            }
+          }
+        },
+        "requests": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "$ref": "#/definitions/cpuQuantity"
+            },
+            "memory": {
+              "$ref": "#/definitions/quantity"
+            }
+          }
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
   "properties": {
     "global": {
       "type": "object",
@@ -47,47 +126,11 @@
               "type": "boolean",
               "description": "Allow more than one app replica (or autoscaling) with uploads on each pod's filesystem; they are not shared and are lost on restart"
             }
-          }
+          },
+          "additionalProperties": false
         },
         "resources": {
-          "type": "object",
-          "properties": {
-            "limits": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory limit (e.g., 4Gi, 2048Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU limit (e.g., 2000m, 2.0)"
-                },
-                "nvidia.com/gpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+$",
-                  "description": "GPU limit"
-                }
-              }
-            },
-            "requests": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory request (e.g., 2Gi, 1024Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU request (e.g., 1000m, 1.0)"
-                }
-              }
-            }
-          }
+          "$ref": "#/definitions/resources"
         },
         "secrets": {
           "type": "object",
@@ -104,21 +147,37 @@
                   "type": "string",
                   "description": "Name of the existing Kubernetes secret"
                 }
-              }
+              },
+              "additionalProperties": false
             }
-          }
+          },
+          "additionalProperties": false
         },
         "env": {
           "type": "object",
           "properties": {
             "BETTER_AUTH_SECRET": {
               "type": "string",
-              "anyOf": [{ "minLength": 32 }, { "const": "" }],
+              "anyOf": [
+                {
+                  "minLength": 32
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "Auth secret (minimum 32 characters required when not using existingSecret; leave empty when the value comes from existingSecret/ESO instead)"
             },
             "ENCRYPTION_KEY": {
               "type": "string",
-              "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-fA-F]{64}$"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "Encryption key: exactly 64 hex characters (openssl rand -hex 32). Leave empty when the value comes from existingSecret/ESO instead"
             },
             "INTERNAL_API_SECRET": {
@@ -127,7 +186,7 @@
             },
             "CRON_SECRET": {
               "type": "string",
-              "description": "Token the scheduled jobs send to the job endpoints (openssl rand -hex 32). Required when cronjobs.enabled is true"
+              "description": "Token the background job scheduler sends to the job endpoints (openssl rand -hex 32). Required when cron.enabled is true"
             },
             "REDIS_URL": {
               "type": "string",
@@ -135,12 +194,26 @@
             },
             "API_ENCRYPTION_KEY": {
               "type": "string",
-              "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
-              "description": "API key encryption key: exactly 64 hex characters (openssl rand -hex 32), or empty"
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-fA-F]{64}$"
+                },
+                {
+                  "const": ""
+                }
+              ],
+              "description": "Encrypts Sim API keys at rest: exactly 64 hex characters (openssl rand -hex 32). Required with the chart-managed Secret or External Secrets; keys stored before it was set keep working"
             },
             "NEXT_PUBLIC_APP_URL": {
               "type": "string",
-              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "format": "uri"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "Public application URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
             },
             "INTERNAL_API_BASE_URL": {
@@ -157,7 +230,14 @@
             },
             "BETTER_AUTH_URL": {
               "type": "string",
-              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "format": "uri"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "SOCKET_SERVER_URL": {
@@ -206,10 +286,6 @@
               "enum": ["development", "test", "production"],
               "description": "Runtime environment"
             },
-            "NEXT_TELEMETRY_DISABLED": {
-              "type": "string",
-              "description": "Disable Next.js telemetry"
-            },
             "RESEND_API_KEY": {
               "type": "string",
               "description": "Resend API key for transactional emails"
@@ -226,9 +302,21 @@
               "type": "string",
               "description": "AWS region for SES (e.g., 'us-east-1'). Credentials are resolved via the standard AWS provider chain (env vars, IRSA, EC2/ECS task role, SSO)."
             },
+            "BEDROCK_USE_DEPLOYMENT_CREDENTIALS": {
+              "type": "string",
+              "description": "Set to 'true' to let Bedrock calls without AWS access keys or a saved AWS credential (blocks, the Embeddings block, Titan knowledge-base embeddings) sign with the deployment's AWS credentials, such as an IRSA role. Empty refuses them. Replaces the deprecated NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS."
+            },
             "AWS_BEDROCK_REGION": {
               "type": "string",
-              "description": "Region for Agent blocks on Bedrock that name none. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
+              "description": "Region for Bedrock calls that name none, knowledge-base embeddings included. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
+            },
+            "ALLOWED_MODEL_PROVIDERS": {
+              "type": "string",
+              "description": "Comma-separated provider IDs to allow, e.g. 'bedrock'. Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads and generation, AI field generation), including providers added in later releases. Combines with BLACKLISTED_PROVIDERS. Empty allows every provider."
+            },
+            "DEFAULT_MODEL": {
+              "type": "string",
+              "description": "Model new Agent, Router and Evaluator blocks start on, and that a block with no model runs, e.g. 'bedrock/anthropic.claude-sonnet-5-5'. Empty uses 'claude-sonnet-5-5'; an unknown id, or one BLACKLISTED_PROVIDERS, BLACKLISTED_MODELS or ALLOWED_MODEL_PROVIDERS hides, falls back to it with a warning."
             },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",
@@ -290,6 +378,27 @@
               "type": "string",
               "description": "Set to 'true' to hide GitHub OAuth login even when credentials are configured"
             },
+            "MICROSOFT_CLIENT_ID": {
+              "type": "string",
+              "description": "Microsoft (Entra ID) OAuth client ID"
+            },
+            "MICROSOFT_CLIENT_SECRET": {
+              "type": "string",
+              "description": "Microsoft (Entra ID) OAuth client secret"
+            },
+            "MICROSOFT_CLOUD": {
+              "type": "string",
+              "pattern": "^\\s*(global|usgov|usgov_dod|china)?\\s*$",
+              "description": "Microsoft cloud the tenant lives in: global, usgov, usgov_dod or china; empty means global"
+            },
+            "MICROSOFT_TENANT_ID": {
+              "type": "string",
+              "description": "Tenant ID (GUID) or verified domain of a single-tenant Entra app; empty means multi-tenant"
+            },
+            "DISABLE_MICROSOFT_AUTH": {
+              "type": "string",
+              "description": "Set to 'true' to hide Microsoft OAuth login even when credentials are configured"
+            },
             "MSHIP_SYSPROMPT_OVERRIDE": {
               "type": "string",
               "description": "Optional enterprise-only highest-priority system prompt override forwarded to Mothership"
@@ -314,25 +423,20 @@
               "type": "string",
               "description": "Mistral AI API key"
             },
-            "ANTHROPIC_API_KEY_1": {
-              "type": "string",
-              "description": "Primary Anthropic Claude API key"
-            },
-            "ANTHROPIC_API_KEY_2": {
-              "type": "string",
-              "description": "Additional Anthropic API key for load balancing"
-            },
-            "ANTHROPIC_API_KEY_3": {
-              "type": "string",
-              "description": "Additional Anthropic API key for load balancing"
-            },
             "OLLAMA_URL": {
               "type": "string",
               "description": "Ollama local LLM server URL (leave empty if not using Ollama)"
             },
             "VLLM_BASE_URL": {
               "type": "string",
-              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "format": "uri"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "vLLM or LM Studio OpenAI-compatible URL; a trailing /v1 is optional (leave empty if not using vLLM)"
             },
             "VLLM_API_KEY": {
@@ -341,7 +445,14 @@
             },
             "LITELLM_BASE_URL": {
               "type": "string",
-              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "format": "uri"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "LiteLLM proxy base URL, OpenAI-compatible (leave empty if not using LiteLLM)"
             },
             "LITELLM_API_KEY": {
@@ -352,13 +463,30 @@
               "type": "string",
               "description": "ElevenLabs API key for text-to-speech in deployed chat"
             },
+            "SPEECH_TO_TEXT_PROVIDER": {
+              "type": "string",
+              "enum": ["", "elevenlabs", "openai", "aws-transcribe"],
+              "description": "Live speech-to-text provider; empty uses ElevenLabs when its key is set. OpenAI and Amazon Transcribe are used only when named"
+            },
+            "OPENAI_SPEECH_TO_TEXT_MODEL": {
+              "type": "string",
+              "description": "OpenAI realtime transcription model (default gpt-4o-mini-transcribe)"
+            },
+            "AWS_TRANSCRIBE_REGION": {
+              "type": "string",
+              "description": "Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)"
+            },
+            "AWS_TRANSCRIBE_LANGUAGE_CODE": {
+              "type": "string",
+              "description": "Amazon Transcribe streaming language code (default en-US)"
+            },
             "KB_OPENAI_MODEL_NAME": {
               "type": "string",
               "description": "Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set)."
             },
             "WAND_OPENAI_MODEL_NAME": {
               "type": "string",
-              "description": "Wand generation model deployment name (works with both regular OpenAI and Azure OpenAI)."
+              "description": "Azure OpenAI deployment AI field generation runs on when AZURE_OPENAI_* is set (default gpt-4o)."
             },
             "OCR_AZURE_ENDPOINT": {
               "type": "string",
@@ -371,62 +499,6 @@
             "OCR_AZURE_API_KEY": {
               "type": "string",
               "description": "Azure Mistral OCR API key."
-            },
-            "RATE_LIMIT_WINDOW_MS": {
-              "type": "string",
-              "description": "Rate limit window duration in milliseconds"
-            },
-            "RATE_LIMIT_FREE_SYNC": {
-              "type": "string",
-              "description": "Free tier sync API executions per minute"
-            },
-            "RATE_LIMIT_PRO_SYNC": {
-              "type": "string",
-              "description": "Pro tier sync API executions per minute"
-            },
-            "RATE_LIMIT_TEAM_SYNC": {
-              "type": "string",
-              "description": "Team tier sync API executions per minute"
-            },
-            "RATE_LIMIT_ENTERPRISE_SYNC": {
-              "type": "string",
-              "description": "Enterprise tier sync API executions per minute"
-            },
-            "RATE_LIMIT_FREE_ASYNC": {
-              "type": "string",
-              "description": "Free tier async API executions per minute"
-            },
-            "RATE_LIMIT_FREE_API_ENDPOINT": {
-              "type": "string",
-              "description": "Free tier v1 API endpoint requests per minute"
-            },
-            "RATE_LIMIT_PRO_ASYNC": {
-              "type": "string",
-              "description": "Pro tier async API executions per minute"
-            },
-            "RATE_LIMIT_TEAM_ASYNC": {
-              "type": "string",
-              "description": "Team tier async API executions per minute"
-            },
-            "RATE_LIMIT_ENTERPRISE_ASYNC": {
-              "type": "string",
-              "description": "Enterprise tier async API executions per minute"
-            },
-            "BILLING_CONCURRENCY_LIMIT_FREE": {
-              "type": "string",
-              "description": "In-flight executions per free billing account"
-            },
-            "BILLING_CONCURRENCY_LIMIT_PRO": {
-              "type": "string",
-              "description": "In-flight executions per Pro-tier billing account (Pro and Pro for Teams)"
-            },
-            "BILLING_CONCURRENCY_LIMIT_TEAM": {
-              "type": "string",
-              "description": "In-flight executions per Max-tier billing account (Max and Max for Teams)"
-            },
-            "BILLING_CONCURRENCY_LIMIT_ENTERPRISE": {
-              "type": "string",
-              "description": "Default in-flight executions per Enterprise billing account"
             },
             "MANUAL_EXECUTION_LIMIT": {
               "type": "string",
@@ -441,8 +513,109 @@
               "description": "Comma-separated list of allowed email domains for login"
             }
           }
-        }
-      }
+        },
+        "envDefaults": {
+          "type": "object",
+          "description": "Non-secret operational settings rendered as inline container env. Override a key here, or set it to null to remove it.",
+          "properties": {
+            "NODE_ENV": {
+              "type": ["string", "null"],
+              "enum": ["development", "test", "production", null],
+              "description": "Runtime environment; null removes it"
+            },
+            "NEXT_TELEMETRY_DISABLED": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Disable Next.js telemetry"
+            },
+            "RATE_LIMIT_WINDOW_MS": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Rate limit window duration in milliseconds"
+            },
+            "RATE_LIMIT_FREE_SYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Free tier sync API executions per minute"
+            },
+            "RATE_LIMIT_PRO_SYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Pro tier sync API executions per minute"
+            },
+            "RATE_LIMIT_TEAM_SYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Team tier sync API executions per minute"
+            },
+            "RATE_LIMIT_ENTERPRISE_SYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Enterprise tier sync API executions per minute"
+            },
+            "RATE_LIMIT_FREE_ASYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Free tier async API executions per minute"
+            },
+            "RATE_LIMIT_FREE_API_ENDPOINT": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Free tier v1 API endpoint requests per minute"
+            },
+            "RATE_LIMIT_PRO_ASYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Pro tier async API executions per minute"
+            },
+            "RATE_LIMIT_TEAM_ASYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Team tier async API executions per minute"
+            },
+            "RATE_LIMIT_ENTERPRISE_ASYNC": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Enterprise tier async API executions per minute"
+            },
+            "BILLING_CONCURRENCY_LIMIT_FREE": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "In-flight executions per free billing account"
+            },
+            "BILLING_CONCURRENCY_LIMIT_PRO": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "In-flight executions per Pro-tier billing account (Pro and Pro for Teams)"
+            },
+            "BILLING_CONCURRENCY_LIMIT_TEAM": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "In-flight executions per Max-tier billing account (Max and Max for Teams)"
+            },
+            "BILLING_CONCURRENCY_LIMIT_ENTERPRISE": {
+              "type": ["string", "number", "boolean", "null"],
+              "description": "Default in-flight executions per Enterprise billing account"
+            }
+          }
+        },
+        "extraVolumeMounts": {},
+        "extraVolumes": {},
+        "image": {
+          "type": "object",
+          "properties": {
+            "digest": {},
+            "pullPolicy": {},
+            "registry": {},
+            "repository": {},
+            "tag": {}
+          },
+          "additionalProperties": false
+        },
+        "livenessProbe": {},
+        "nodeSelector": {},
+        "podSecurityContext": {},
+        "readinessProbe": {},
+        "securityContext": {},
+        "service": {
+          "type": "object",
+          "properties": {
+            "port": {},
+            "targetPort": {},
+            "type": {}
+          },
+          "additionalProperties": false
+        },
+        "startupProbe": {},
+        "topologySpreadConstraints": {}
+      },
+      "additionalProperties": false
     },
     "realtime": {
       "type": "object",
@@ -458,56 +631,45 @@
           "description": "Number of realtime replicas"
         },
         "resources": {
-          "type": "object",
-          "properties": {
-            "limits": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory limit (e.g., 2Gi, 1024Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU limit (e.g., 1000m, 1.0)"
-                }
-              }
-            },
-            "requests": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory request (e.g., 1Gi, 512Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU request (e.g., 500m, 0.5)"
-                }
-              }
-            }
-          }
+          "$ref": "#/definitions/resources"
         },
         "env": {
           "type": "object",
           "properties": {
             "BETTER_AUTH_SECRET": {
               "type": "string",
-              "anyOf": [{ "minLength": 32 }, { "const": "" }],
-              "description": "Auth secret (minimum 32 characters required when not using existingSecret; leave empty when the value comes from existingSecret/ESO instead)"
+              "anyOf": [
+                {
+                  "minLength": 32
+                },
+                {
+                  "const": ""
+                }
+              ],
+              "description": "Optional. App and realtime share one Secret, so app.env.BETTER_AUTH_SECRET already reaches realtime and wins when both are set (minimum 32 characters when set)"
             },
             "NEXT_PUBLIC_APP_URL": {
               "type": "string",
-              "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Public application URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "anyOf": [
+                {
+                  "format": "uri"
+                },
+                {
+                  "const": ""
+                }
+              ],
+              "description": "Public application URL for realtime only; empty follows the app's"
             },
             "BETTER_AUTH_URL": {
               "type": "string",
-              "anyOf": [{ "format": "uri" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "format": "uri"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "ALLOWED_ORIGINS": {
@@ -520,8 +682,39 @@
               "description": "Runtime environment"
             }
           }
-        }
-      }
+        },
+        "envDefaults": {},
+        "extraVolumeMounts": {},
+        "extraVolumes": {},
+        "image": {
+          "type": "object",
+          "properties": {
+            "digest": {},
+            "pullPolicy": {},
+            "registry": {},
+            "repository": {},
+            "tag": {}
+          },
+          "additionalProperties": false
+        },
+        "livenessProbe": {},
+        "nodeSelector": {},
+        "podSecurityContext": {},
+        "readinessProbe": {},
+        "securityContext": {},
+        "service": {
+          "type": "object",
+          "properties": {
+            "port": {},
+            "targetPort": {},
+            "type": {}
+          },
+          "additionalProperties": false
+        },
+        "startupProbe": {},
+        "topologySpreadConstraints": {}
+      },
+      "additionalProperties": false
     },
     "redis": {
       "type": "object",
@@ -534,13 +727,27 @@
         "image": {
           "type": "object",
           "properties": {
-            "repository": { "type": "string" },
-            "tag": { "type": "string" },
-            "digest": { "type": "string" },
-            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
-          }
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"]
+            },
+            "registry": {}
+          },
+          "additionalProperties": false
         },
-        "maxmemory": { "type": "string", "description": "Redis maxmemory value, e.g. 512mb" },
+        "maxmemory": {
+          "type": "string",
+          "description": "Redis maxmemory value, e.g. 512mb"
+        },
         "maxmemoryPolicy": {
           "type": "string",
           "enum": [
@@ -555,11 +762,20 @@
           ],
           "description": "Redis eviction policy. An invalid value makes Redis exit at startup, so it is enumerated."
         },
-        "resources": { "type": "object" },
-        "nodeSelector": { "type": "object" },
-        "podSecurityContext": { "type": "object" },
-        "securityContext": { "type": "object" }
-      }
+        "resources": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "securityContext": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
     },
     "postgresql": {
       "type": "object",
@@ -569,39 +785,7 @@
           "description": "Enable internal PostgreSQL"
         },
         "resources": {
-          "type": "object",
-          "properties": {
-            "limits": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory limit (e.g., 2Gi, 1024Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU limit"
-                }
-              }
-            },
-            "requests": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory request (e.g., 1Gi, 512Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU request (e.g., 500m, 0.5)"
-                }
-              }
-            }
-          }
+          "$ref": "#/definitions/resources"
         },
         "persistence": {
           "type": "object",
@@ -614,8 +798,11 @@
               "type": "string",
               "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei)$",
               "description": "Storage size (e.g., 10Gi, 50Gi)"
-            }
-          }
+            },
+            "accessModes": {},
+            "storageClass": {}
+          },
+          "additionalProperties": false
         },
         "auth": {
           "type": "object",
@@ -632,7 +819,14 @@
             },
             "password": {
               "type": "string",
-              "anyOf": [{ "minLength": 8 }, { "const": "" }],
+              "anyOf": [
+                {
+                  "minLength": 8
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "PostgreSQL password (minimum 8 characters when not using existingSecret; leave empty when the value comes from existingSecret/ESO instead)"
             },
             "existingSecret": {
@@ -647,11 +841,79 @@
                   "type": "string",
                   "description": "Name of the existing Kubernetes secret"
                 }
-              }
+              },
+              "additionalProperties": false
             }
-          }
+          },
+          "additionalProperties": false
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "maxConnections": {},
+            "maxWalSize": {},
+            "minWalSize": {},
+            "sharedBuffers": {}
+          },
+          "additionalProperties": false
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "digest": {},
+            "pullPolicy": {},
+            "registry": {},
+            "repository": {},
+            "tag": {}
+          },
+          "additionalProperties": false
+        },
+        "livenessProbe": {},
+        "nodeSelector": {},
+        "podSecurityContext": {},
+        "readinessProbe": {},
+        "securityContext": {},
+        "service": {
+          "type": "object",
+          "properties": {
+            "port": {},
+            "targetPort": {},
+            "type": {}
+          },
+          "additionalProperties": false
+        },
+        "startupProbe": {},
+        "tls": {
+          "type": "object",
+          "properties": {
+            "additionalDnsNames": {},
+            "certificatesSecret": {},
+            "duration": {},
+            "enabled": {},
+            "issuerRef": {
+              "type": "object",
+              "properties": {
+                "group": {},
+                "kind": {},
+                "name": {}
+              },
+              "additionalProperties": false
+            },
+            "privateKey": {
+              "type": "object",
+              "properties": {
+                "algorithm": {},
+                "size": {}
+              },
+              "additionalProperties": false
+            },
+            "renewBefore": {},
+            "rotationPolicy": {}
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "externalDatabase": {
       "type": "object",
@@ -699,8 +961,13 @@
             "name": {
               "type": "string",
               "description": "Name of the existing Kubernetes secret"
+            },
+            "urlKey": {
+              "type": "string",
+              "description": "Key in the existing Secret holding a complete DATABASE_URL (password percent-encoded); when set, host, port, username, database, sslMode and EXTERNAL_DB_PASSWORD are not used"
             }
-          }
+          },
+          "additionalProperties": false
         }
       },
       "if": {
@@ -712,7 +979,8 @@
       },
       "then": {
         "required": ["host", "username", "password", "database"]
-      }
+      },
+      "additionalProperties": false
     },
     "autoscaling": {
       "type": "object",
@@ -730,7 +998,18 @@
           "type": "integer",
           "minimum": 1,
           "description": "Maximum replicas"
-        }
+        },
+        "behavior": {},
+        "customMetrics": {},
+        "realtime": {
+          "type": "object",
+          "properties": {
+            "enabled": {}
+          },
+          "additionalProperties": false
+        },
+        "targetCPUUtilizationPercentage": {},
+        "targetMemoryUtilizationPercentage": {}
       },
       "if": {
         "properties": {
@@ -741,7 +1020,8 @@
       },
       "then": {
         "required": ["minReplicas", "maxReplicas"]
-      }
+      },
+      "additionalProperties": false
     },
     "ollama": {
       "type": "object",
@@ -756,44 +1036,7 @@
           "description": "Number of Ollama replicas"
         },
         "resources": {
-          "type": "object",
-          "properties": {
-            "limits": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory limit (e.g., 8Gi, 4096Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU limit"
-                },
-                "nvidia.com/gpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+$",
-                  "description": "GPU limit"
-                }
-              }
-            },
-            "requests": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory request (e.g., 4Gi, 2048Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU request (e.g., 1000m, 1.0)"
-                }
-              }
-            }
-          }
+          "$ref": "#/definitions/resources"
         },
         "persistence": {
           "type": "object",
@@ -806,8 +1049,11 @@
               "type": "string",
               "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei)$",
               "description": "Storage size (e.g., 100Gi, 500Gi)"
-            }
-          }
+            },
+            "accessModes": {},
+            "storageClass": {}
+          },
+          "additionalProperties": false
         },
         "gpu": {
           "type": "object",
@@ -816,14 +1062,60 @@
               "type": "boolean",
               "description": "Enable GPU support"
             },
-            "count": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "Number of GPUs"
-            }
-          }
-        }
-      }
+            "devicePlugin": {
+              "type": "object",
+              "properties": {
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "digest": {},
+                    "pullPolicy": {},
+                    "registry": {},
+                    "repository": {},
+                    "tag": {}
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "strategy": {},
+            "timeSlicingReplicas": {}
+          },
+          "additionalProperties": false
+        },
+        "env": {},
+        "extraVolumeMounts": {},
+        "extraVolumes": {},
+        "image": {
+          "type": "object",
+          "properties": {
+            "digest": {},
+            "pullPolicy": {},
+            "registry": {},
+            "repository": {},
+            "tag": {}
+          },
+          "additionalProperties": false
+        },
+        "livenessProbe": {},
+        "nodeSelector": {},
+        "podSecurityContext": {},
+        "readinessProbe": {},
+        "securityContext": {},
+        "service": {
+          "type": "object",
+          "properties": {
+            "port": {},
+            "targetPort": {},
+            "type": {}
+          },
+          "additionalProperties": false
+        },
+        "startupProbe": {},
+        "tolerations": {}
+      },
+      "additionalProperties": false
     },
     "pii": {
       "type": "object",
@@ -840,66 +1132,82 @@
         "image": {
           "type": "object",
           "properties": {
-            "repository": { "type": "string" },
-            "tag": { "type": "string" },
-            "digest": { "type": "string" },
-            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
-          }
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"]
+            },
+            "registry": {}
+          },
+          "additionalProperties": false
         },
         "resources": {
-          "type": "object",
-          "properties": {
-            "limits": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory limit (e.g., 8Gi, 4096Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU limit"
-                }
-              }
-            },
-            "requests": {
-              "type": "object",
-              "properties": {
-                "memory": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)?$",
-                  "description": "Memory request (e.g., 4Gi, 2048Mi)"
-                },
-                "cpu": {
-                  "type": "string",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-                  "description": "CPU request (e.g., 1000m, 1.0)"
-                }
-              }
-            }
-          }
+          "$ref": "#/definitions/resources"
         },
         "service": {
           "type": "object",
           "properties": {
-            "type": { "type": "string" },
-            "port": { "type": "integer" },
-            "targetPort": { "type": "integer" }
+            "type": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer"
+            },
+            "targetPort": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false
+        },
+        "env": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object"
           }
         },
-        "env": { "type": "object" },
-        "nodeSelector": { "type": "object" },
-        "topologySpreadConstraints": { "type": "array", "items": { "type": "object" } },
-        "podSecurityContext": { "type": "object" },
-        "securityContext": { "type": "object" },
-        "startupProbe": { "type": "object" },
-        "livenessProbe": { "type": "object" },
-        "readinessProbe": { "type": "object" },
-        "extraVolumes": { "type": "array", "items": { "type": "object" } },
-        "extraVolumeMounts": { "type": "array", "items": { "type": "object" } }
-      }
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "securityContext": {
+          "type": "object"
+        },
+        "startupProbe": {
+          "type": "object"
+        },
+        "livenessProbe": {
+          "type": "object"
+        },
+        "readinessProbe": {
+          "type": "object"
+        },
+        "extraVolumes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "extraVolumeMounts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "telemetry": {
       "type": "object",
@@ -912,30 +1220,116 @@
           "type": "integer",
           "minimum": 1,
           "description": "Number of telemetry collector replicas"
-        }
-      }
+        },
+        "affinity": {},
+        "image": {
+          "type": "object",
+          "properties": {
+            "digest": {},
+            "pullPolicy": {},
+            "registry": {},
+            "repository": {},
+            "tag": {}
+          },
+          "additionalProperties": false
+        },
+        "jaeger": {
+          "type": "object",
+          "properties": {
+            "enabled": {},
+            "endpoint": {},
+            "tls": {
+              "type": "object",
+              "properties": {
+                "enabled": {}
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "nodeSelector": {},
+        "otlp": {
+          "type": "object",
+          "properties": {
+            "enabled": {},
+            "endpoint": {},
+            "tls": {
+              "type": "object",
+              "properties": {
+                "enabled": {}
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "podSecurityContext": {},
+        "prometheus": {
+          "type": "object",
+          "properties": {
+            "auth": {},
+            "enabled": {},
+            "endpoint": {}
+          },
+          "additionalProperties": false
+        },
+        "resources": {},
+        "securityContext": {},
+        "service": {
+          "type": "object",
+          "properties": {
+            "type": {}
+          },
+          "additionalProperties": false
+        },
+        "tolerations": {}
+      },
+      "additionalProperties": false
     },
     "tests": {
       "type": "object",
       "description": "Helm test hook configuration (helm test)",
       "properties": {
-        "enabled": { "type": "boolean" },
+        "enabled": {
+          "type": "boolean"
+        },
         "image": {
           "type": "object",
           "properties": {
-            "repository": { "type": "string" },
-            "tag": { "type": "string" },
-            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] },
-            "pullSecrets": { "type": "array", "items": { "type": "object" } }
-          }
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"]
+            },
+            "pullSecrets": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "digest": {},
+            "registry": {}
+          },
+          "additionalProperties": false
         },
-        "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
         "selfCheck": {
           "type": "object",
           "description": "Authenticated self-check: the test pod calls the app's /api/cron/self-check with the cron secret",
           "additionalProperties": false,
           "properties": {
-            "enabled": { "type": "boolean" },
+            "enabled": {
+              "type": "boolean"
+            },
             "timeoutSeconds": {
               "type": "integer",
               "minimum": 30,
@@ -943,8 +1337,11 @@
             }
           }
         },
-        "resources": { "type": "object" }
-      }
+        "resources": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
     },
     "copilot": {
       "type": "object",
@@ -974,7 +1371,7 @@
                 },
                 "tag": {
                   "type": "string",
-                  "description": "Copilot image tag: the main-<commit> tag from the Mothership release notes (required unless digest is set)"
+                  "description": "Copilot image tag: the release's vX.Y.Z tag from the Mothership release notes (required unless digest is set)"
                 },
                 "digest": {
                   "type": "string",
@@ -985,18 +1382,25 @@
                   "enum": ["Always", "IfNotPresent", "Never"],
                   "description": "Image pull policy"
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "resources": {
               "type": "object",
               "properties": {
-                "limits": { "type": "object" },
-                "requests": { "type": "object" }
+                "limits": {
+                  "type": "object"
+                },
+                "requests": {
+                  "type": "object"
+                }
               }
             },
             "nodeSelector": {
               "type": "object",
-              "additionalProperties": { "type": "string" }
+              "additionalProperties": {
+                "type": "string"
+              }
             },
             "terminationGracePeriodSeconds": {
               "type": "integer",
@@ -1005,17 +1409,23 @@
             },
             "env": {
               "type": "object",
-              "additionalProperties": { "type": "string" },
+              "additionalProperties": {
+                "type": "string"
+              },
               "description": "Environment variables for Copilot"
             },
             "extraEnv": {
               "type": "array",
-              "items": { "type": "object" },
+              "items": {
+                "type": "object"
+              },
               "description": "Additional environment variable definitions"
             },
             "extraEnvFrom": {
               "type": "array",
-              "items": { "type": "object" },
+              "items": {
+                "type": "object"
+              },
               "description": "Additional envFrom sources"
             },
             "secret": {
@@ -1031,18 +1441,28 @@
                 },
                 "annotations": {
                   "type": "object",
-                  "additionalProperties": { "type": "string" },
+                  "additionalProperties": {
+                    "type": "string"
+                  },
                   "description": "Annotations added to the Copilot secret"
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "service": {
               "type": "object",
               "properties": {
-                "type": { "type": "string" },
-                "port": { "type": "integer" },
-                "targetPort": { "type": "integer" }
-              }
+                "type": {
+                  "type": "string"
+                },
+                "port": {
+                  "type": "integer"
+                },
+                "targetPort": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
             },
             "podDisruptionBudget": {
               "type": "object",
@@ -1059,9 +1479,20 @@
                   "type": "integer",
                   "description": "Maximum number of unavailable pods"
                 }
-              }
-            }
-          }
+              },
+              "additionalProperties": false
+            },
+            "envDefaults": {},
+            "extraVolumeMounts": {},
+            "extraVolumes": {},
+            "imagePullSecrets": {},
+            "livenessProbe": {},
+            "podSecurityContext": {},
+            "readinessProbe": {},
+            "securityContext": {},
+            "startupProbe": {}
+          },
+          "additionalProperties": false
         },
         "postgresql": {
           "type": "object",
@@ -1073,20 +1504,77 @@
             "auth": {
               "type": "object",
               "properties": {
-                "username": { "type": "string" },
-                "password": { "type": "string" },
-                "database": { "type": "string" }
-              }
+                "username": {
+                  "type": "string"
+                },
+                "password": {
+                  "type": "string",
+                  "description": "Mothership PostgreSQL password; required unless existingSecret is enabled"
+                },
+                "database": {
+                  "type": "string"
+                },
+                "existingSecret": {
+                  "type": "object",
+                  "description": "Pre-created Secret holding POSTGRES_PASSWORD, in place of password",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             },
             "persistence": {
               "type": "object",
               "properties": {
-                "enabled": { "type": "boolean" },
-                "size": { "type": "string" },
-                "storageClass": { "type": "string" }
-              }
-            }
-          }
+                "enabled": {
+                  "type": "boolean"
+                },
+                "size": {
+                  "type": "string"
+                },
+                "storageClass": {
+                  "type": "string"
+                },
+                "accessModes": {}
+              },
+              "additionalProperties": false
+            },
+            "image": {
+              "type": "object",
+              "properties": {
+                "digest": {},
+                "pullPolicy": {},
+                "registry": {},
+                "repository": {},
+                "tag": {}
+              },
+              "additionalProperties": false
+            },
+            "livenessProbe": {},
+            "nodeSelector": {},
+            "podSecurityContext": {},
+            "readinessProbe": {},
+            "resources": {},
+            "securityContext": {},
+            "service": {
+              "type": "object",
+              "properties": {
+                "port": {},
+                "targetPort": {},
+                "type": {}
+              },
+              "additionalProperties": false
+            },
+            "startupProbe": {}
+          },
+          "additionalProperties": false
         },
         "database": {
           "type": "object",
@@ -1103,43 +1591,15 @@
               "type": "string",
               "description": "External database connection string"
             }
-          }
+          },
+          "additionalProperties": false
         },
         "migrations": {
           "type": "object",
-          "properties": {
-            "enabled": {
-              "type": "boolean",
-              "description": "Enable the Copilot migration job"
-            },
-            "image": {
-              "type": "object",
-              "properties": {
-                "registry": { "type": "string" },
-                "digest": { "type": "string" },
-                "repository": { "type": "string" },
-                "tag": { "type": "string" },
-                "pullPolicy": { "type": "string" }
-              }
-            },
-            "resources": {
-              "type": "object",
-              "properties": {
-                "limits": { "type": "object" },
-                "requests": { "type": "object" }
-              }
-            },
-            "backoffLimit": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "restartPolicy": {
-              "type": "string",
-              "enum": ["Never", "OnFailure"]
-            }
-          }
+          "description": "Removed in chart 1.26.0 and ignored: the Mothership applies its migrations each time a server starts. Still accepted so older values files validate."
         }
-      }
+      },
+      "additionalProperties": false
     },
     "externalSecrets": {
       "type": "object",
@@ -1170,7 +1630,8 @@
               "enum": ["SecretStore", "ClusterSecretStore"],
               "description": "Kind of the store"
             }
-          }
+          },
+          "additionalProperties": false
         },
         "remoteRefs": {
           "type": "object",
@@ -1178,23 +1639,38 @@
           "properties": {
             "app": {
               "type": "object",
-              "additionalProperties": { "type": "string" }
+              "additionalProperties": {
+                "type": "string"
+              }
             },
             "postgresql": {
               "type": "object",
               "properties": {
-                "password": { "type": "string" }
-              }
+                "password": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             },
             "externalDatabase": {
               "type": "object",
               "properties": {
-                "password": { "type": "string" }
-              }
-            }
-          }
+                "password": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Remote key of a complete connection URL, synced as DATABASE_URL and used in place of the built one"
+                }
+              },
+              "additionalProperties": false
+            },
+            "copilot": {}
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "ingress": {
       "type": "object",
@@ -1214,18 +1690,29 @@
               "type": "string",
               "format": "hostname",
               "description": "Main application hostname"
-            }
-          }
+            },
+            "paths": {}
+          },
+          "additionalProperties": false
         },
         "realtime": {
           "type": "object",
           "properties": {
             "host": {
               "type": "string",
-              "anyOf": [{ "format": "hostname" }, { "const": "" }],
+              "anyOf": [
+                {
+                  "format": "hostname"
+                },
+                {
+                  "const": ""
+                }
+              ],
               "description": "Realtime service hostname; empty serves realtime on ingress.app.host"
-            }
-          }
+            },
+            "paths": {}
+          },
+          "additionalProperties": false
         },
         "copilot": {
           "type": "object",
@@ -1240,13 +1727,18 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "path": { "type": "string" },
-                  "pathType": { "type": "string" }
+                  "path": {
+                    "type": "string"
+                  },
+                  "pathType": {
+                    "type": "string"
+                  }
                 }
               },
               "description": "Ingress paths for Copilot service"
             }
-          }
+          },
+          "additionalProperties": false
         },
         "tls": {
           "type": "object",
@@ -1260,9 +1752,12 @@
               "minLength": 1,
               "description": "TLS secret name"
             }
-          }
-        }
-      }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {}
+      },
+      "additionalProperties": false
     },
     "nameOverride": {
       "type": "string",
@@ -1282,11 +1777,56 @@
     },
     "certManager": {
       "type": "object",
-      "description": "Chart-managed cert-manager issuers (self-signed bootstrap + CA) for postgresql.tls"
+      "description": "Chart-managed cert-manager issuers (self-signed bootstrap + CA) for postgresql.tls",
+      "properties": {
+        "caIssuer": {
+          "type": "object",
+          "properties": {
+            "name": {}
+          },
+          "additionalProperties": false
+        },
+        "enabled": {},
+        "rootCA": {
+          "type": "object",
+          "properties": {
+            "certificateName": {},
+            "commonName": {},
+            "duration": {},
+            "namespace": {},
+            "privateKey": {
+              "type": "object",
+              "properties": {
+                "algorithm": {},
+                "size": {}
+              },
+              "additionalProperties": false
+            },
+            "renewBefore": {},
+            "secretName": {},
+            "subject": {
+              "type": "object",
+              "properties": {
+                "organizations": {}
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "selfSignedIssuer": {
+          "type": "object",
+          "properties": {
+            "name": {}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "cronjobs": {
       "type": "object",
-      "description": "Scheduled jobs (schedule execution, polling, reconciliation)"
+      "description": "Replaced by cron in chart 1.26.0. Still accepted by the schema so the render can fail with what to change (templates/removed-values.yaml)."
     },
     "extraEnvVars": {
       "type": "array",
@@ -1302,11 +1842,66 @@
     },
     "ingressInternal": {
       "type": "object",
-      "description": "Secondary internal ingress configuration"
+      "description": "Secondary internal ingress configuration",
+      "properties": {
+        "annotations": {},
+        "app": {
+          "type": "object",
+          "properties": {
+            "host": {},
+            "paths": {}
+          },
+          "additionalProperties": false
+        },
+        "className": {},
+        "copilot": {
+          "type": "object",
+          "properties": {
+            "host": {},
+            "paths": {}
+          },
+          "additionalProperties": false
+        },
+        "enabled": {},
+        "realtime": {
+          "type": "object",
+          "properties": {
+            "host": {},
+            "paths": {}
+          },
+          "additionalProperties": false
+        },
+        "tls": {
+          "type": "object",
+          "properties": {
+            "enabled": {},
+            "secretName": {}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "migrations": {
       "type": "object",
-      "description": "Database migrations init-container configuration"
+      "description": "Database migrations init-container configuration",
+      "properties": {
+        "enabled": {},
+        "image": {
+          "type": "object",
+          "properties": {
+            "digest": {},
+            "pullPolicy": {},
+            "registry": {},
+            "repository": {},
+            "tag": {}
+          },
+          "additionalProperties": false
+        },
+        "resources": {},
+        "securityContext": {}
+      },
+      "additionalProperties": false
     },
     "monitoring": {
       "type": "object",
@@ -1314,7 +1909,16 @@
     },
     "networkPolicy": {
       "type": "object",
-      "description": "NetworkPolicy toggles and custom ingress/egress rules"
+      "description": "NetworkPolicy toggles and custom ingress/egress rules",
+      "properties": {
+        "allowExternalEgress": {},
+        "egress": {},
+        "egressExceptCidrs": {},
+        "enabled": {},
+        "ingress": {},
+        "ingressFrom": {}
+      },
+      "additionalProperties": false
     },
     "sandbox": {
       "type": "object",
@@ -1648,10 +2252,19 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "registry": { "type": "string" },
-                    "repository": { "type": "string", "minLength": 1 },
-                    "tag": { "type": "string" },
-                    "digest": { "type": "string" }
+                    "registry": {
+                      "type": "string"
+                    },
+                    "repository": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "digest": {
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -1681,7 +2294,14 @@
     },
     "podDisruptionBudget": {
       "type": "object",
-      "description": "PodDisruptionBudget configuration for app and realtime"
+      "description": "PodDisruptionBudget configuration for app and realtime",
+      "properties": {
+        "enabled": {},
+        "maxUnavailable": {},
+        "minAvailable": {},
+        "unhealthyPodEvictionPolicy": {}
+      },
+      "additionalProperties": false
     },
     "podLabels": {
       "type": "object",
@@ -1689,7 +2309,13 @@
     },
     "serviceAccount": {
       "type": "object",
-      "description": "ServiceAccount creation, name, and annotations (e.g. Workload Identity)"
+      "description": "ServiceAccount creation, name, and annotations (e.g. Workload Identity)",
+      "properties": {
+        "annotations": {},
+        "create": {},
+        "name": {}
+      },
+      "additionalProperties": false
     },
     "sharedStorage": {
       "type": "object",
@@ -1698,6 +2324,53 @@
     "tolerations": {
       "type": "array",
       "description": "Tolerations applied to app and realtime pods"
+    },
+    "cron": {
+      "type": "object",
+      "description": "Background job scheduler: one Deployment running the simstudioai/cron image, which calls the app's job endpoints on the schedule in docker/crontab",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Run the background job scheduler. Requires CRON_SECRET"
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "registry": {
+              "type": "string"
+            },
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string",
+              "description": "Defaults to the chart's appVersion; pin it to the app's release when you pin app.image.tag"
+            },
+            "digest": {
+              "type": "string"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "resources": {
+          "$ref": "#/definitions/resources"
+        },
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "securityContext": {
+          "type": "object"
+        },
+        "crontab": {
+          "type": "string",
+          "description": "A crontab that replaces the image's built-in schedule (start from docker/crontab at your release); empty runs the built-in one"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,

@@ -1,5 +1,6 @@
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { describe, expect, it } from 'vitest'
+import { canonicalize } from '.'
 import {
   reindexCanonicalModesByPosition,
   scopeCanonicalModesForTool,
@@ -11,16 +12,15 @@ import type { WorkflowLockV1 } from '../lock'
 import { materialize } from '../materialize'
 import {
   blockState,
+  canonical as fixtureCanonical,
   CATALOG,
   draftOf,
-  canonical as fixtureCanonical,
   fixtureHooks,
   workflowState,
 } from '../materialize/fixtures.test-helpers'
 import type { CanonicalBlock } from '../model'
 import { printWorkflow } from '../print/printer'
 import { setOwn } from '../records'
-import { canonicalize } from '.'
 
 /**
  * Stored names and keys that collide with `Object.prototype` members. A plain `record[key] = v`

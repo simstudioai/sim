@@ -59,6 +59,7 @@ interface WorkdayWorkerDataSoap {
   Employment_Data?: Record<string, unknown>
   Compensation_Data?: WorkdayCompensationDataSoap
   Organization_Data?: Record<string, unknown>
+  Management_Chain_Data?: Record<string, unknown>
 }
 
 /**
@@ -304,9 +305,7 @@ function buildEnvelope(
     `</wsse:Security>` +
     `</env:Header>` +
     `<env:Body>` +
-    `<wd:${operation}_Request>` +
-    body +
-    `</wd:${operation}_Request>` +
+    `<wd:${operation}_Request>${body}</wd:${operation}_Request>` +
     `</env:Body>` +
     `</env:Envelope>`
   )

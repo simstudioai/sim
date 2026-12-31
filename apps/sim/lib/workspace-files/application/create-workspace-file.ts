@@ -34,8 +34,10 @@ export interface CreateWorkspaceFileResult {
   file: WorkspaceFileRecord
 }
 
-export interface CreateWorkspaceFileBufferInput
-  extends Omit<CreateWorkspaceFileInput, 'content' | 'encoding'> {
+export interface CreateWorkspaceFileBufferInput extends Omit<
+  CreateWorkspaceFileInput,
+  'content' | 'encoding'
+> {
   content: Buffer
   notifyWorkspaceChange?: boolean
 }

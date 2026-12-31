@@ -4,8 +4,8 @@ import { memoryDelegationPolicy } from '@/lib/memory/application/authorization'
 import { memoryOperations } from '@/lib/memory/application/operations'
 import {
   memoryRetrievalArgumentsSchema,
-  type RetrieveMemoryInput,
   retrieveMemory,
+  type RetrieveMemoryInput,
 } from '@/lib/memory/retrieval'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 

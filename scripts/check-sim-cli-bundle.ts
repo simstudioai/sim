@@ -54,6 +54,7 @@ async function bundledInputs(): Promise<string[]> {
     format: 'esm',
     packages: 'bundle',
     metafile: true,
+    development: true,
   })
   if (!result.success || !result.metafile) {
     throw new Error(`Bundling ${CLI_DIR} failed:\n${result.logs.join('\n')}`)

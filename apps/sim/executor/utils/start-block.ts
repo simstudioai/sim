@@ -7,6 +7,7 @@ import {
   isInternalFileUrl,
   parseInternalFileUrl,
 } from '@/lib/uploads/utils/file'
+import { isFileFieldType } from '@/lib/workflows/input-format'
 import {
   classifyStartBlockType,
   resolveStartCandidates,
@@ -245,6 +246,20 @@ export function coerceValue(type: string | null | undefined, value: unknown): un
     return value
   }
 
+  if (isFileFieldType(type)) {
+    // A child run gets its file list as JSON text; anything else (a file id, a URL) stays as passed.
+    let parsed = value
+    if (typeof value === 'string') {
+      try {
+        parsed = JSON.parse(value)
+      } catch {
+        return value
+      }
+    }
+    if (Array.isArray(parsed)) return parsed.every(isRecordLike) ? parsed : value
+    return isRecordLike(parsed) ? [parsed] : value
+  }
+
   switch (type) {
     case 'string':
       return typeof value === 'string' ? value : String(value)
@@ -410,29 +425,36 @@ function getRawInputCandidate(workflowInput: unknown): unknown {
   return workflowInput
 }
 
+/** Which storage keys the run's file channel admits; see {@link normalizeStartFile}. */
+interface StartFileScope {
+  workspaceId: string | undefined
+  resolvedFileKeys: readonly string[]
+}
+
 /**
- * The storage key for a Start file, when the caller can prove the execution's
- * workspace owns it.
+ * The storage key for a Start file, when the run may name it.
  *
  * Checks the supplied key first and the key parsed out of an internal URL
- * second; both are caller-authored, so both are held to the same ownership test
+ * second; both are caller-authored, so both are held to the same test
  * and neither is preferred for being "more official".
  */
-function resolveOwnedStartFileKey(suppliedKey: unknown, url: string, workspaceId: string): string {
-  if (typeof suppliedKey === 'string' && suppliedKey) {
-    if (extractWorkspaceIdFromStorageKey(suppliedKey) === workspaceId) {
-      return suppliedKey
-    }
-    return ''
-  }
+function resolveAdmittedStartFileKey(
+  suppliedKey: unknown,
+  url: string,
+  { workspaceId, resolvedFileKeys }: StartFileScope
+): string {
+  const admitted = (key: string) =>
+    extractWorkspaceIdFromStorageKey(key) === workspaceId || resolvedFileKeys.includes(key)
+      ? key
+      : ''
+  if (typeof suppliedKey === 'string' && suppliedKey) return admitted(suppliedKey)
 
   if (!url || !isInternalFileUrl(url)) {
     return ''
   }
 
   try {
-    const parsed = parseInternalFileUrl(url)
-    return extractWorkspaceIdFromStorageKey(parsed.key) === workspaceId ? parsed.key : ''
+    return admitted(parseInternalFileUrl(url).key)
   } catch {
     return ''
   }
@@ -445,7 +467,10 @@ function resolveOwnedStartFileKey(suppliedKey: unknown, url: string, workspaceId
  * A storage key names a specific tenant's bytes, so the test is ownership, not
  * provenance: a key is accepted when its own layout names the workspace this
  * execution runs in — `workspace/{workspaceId}/…` or
- * `execution/{workspaceId}/…` — and rejected otherwise. That holds whether the
+ * `execution/{workspaceId}/…` — or the server resolved it for this run
+ * (`resolvedFileKeys`), and rejected otherwise. The second covers a file that moved
+ * here: it keeps the key it was uploaded under, and its row says who owns it now.
+ * Every later read is authorized on its own. All of that holds whether the
  * key arrives directly or is parsed out of the file's URL, so neither source has
  * to be trusted: {@link isInternalFileUrl} matches the path prefix on any host,
  * and a caller can author either field.
@@ -463,8 +488,8 @@ function resolveOwnedStartFileKey(suppliedKey: unknown, url: string, workspaceId
  * accepted key rather than read from the payload or the URL's `?context=`, so it
  * cannot label owned bytes with a bucket they do not live in.
  */
-function normalizeStartFile(file: unknown, workspaceId: string | undefined): UserFile | null {
-  if (!isRecordLike(file) || !workspaceId) {
+function normalizeStartFile(file: unknown, scope: StartFileScope): UserFile | null {
+  if (!isRecordLike(file) || !scope.workspaceId) {
     return null
   }
 
@@ -475,7 +500,7 @@ function normalizeStartFile(file: unknown, workspaceId: string | undefined): Use
   const size = typeof file.size === 'number' ? file.size : Number.NaN
   const type = typeof file.type === 'string' ? file.type : ''
 
-  const key = resolveOwnedStartFileKey(file.key, url, workspaceId)
+  const key = resolveAdmittedStartFileKey(file.key, url, scope)
   let context: string | undefined
   if (key) {
     try {
@@ -501,35 +526,48 @@ function normalizeStartFile(file: unknown, workspaceId: string | undefined): Use
   }
 }
 
-function getFilesFromWorkflowInput(
-  workflowInput: unknown,
-  workspaceId: string | undefined
-): UserFile[] | undefined {
-  if (!isRecordLike(workflowInput)) {
-    return undefined
-  }
-  const files = workflowInput.files
+function normalizeStartFiles(files: unknown, scope: StartFileScope): UserFile[] | undefined {
   if (!Array.isArray(files)) {
     return undefined
   }
 
-  const normalizedFiles = files.map((file) => normalizeStartFile(file, workspaceId))
+  const normalizedFiles = files.map((file) => normalizeStartFile(file, scope))
   if (normalizedFiles.every((file): file is UserFile => Boolean(file))) {
     return normalizedFiles
   }
   return undefined
 }
 
+/**
+ * Sets the `files` channel. A Start block that declares a Files field named
+ * `files` feeds the channel that field's coerced list: the one
+ * `processInputFileFields` resolved for a top-level run, or the one a child run
+ * parsed from JSON text. The raw top-level `files` is then never read, so an
+ * unresolved copy sent beside a nested `input.files` cannot reach the channel;
+ * a declared value that is not a list of file objects (a file id, a URL, an
+ * empty value) leaves it empty, as the raw value did.
+ *
+ * Each declared file this workspace owns gets the channel's normalized shape,
+ * whose key and context let a sandbox mount it. Any other file is kept as
+ * passed, as any Files field keeps it: a custom block's child runs in the
+ * publisher's workspace while its consumer's files live in the consumer's.
+ */
 function mergeFilesIntoOutput(
   output: NormalizedBlockOutput,
   workflowInput: unknown,
-  workspaceId: string | undefined
+  structuredInput: Record<string, unknown>,
+  declaresFilesField: boolean,
+  scope: StartFileScope
 ): NormalizedBlockOutput {
-  const files = getFilesFromWorkflowInput(workflowInput, workspaceId)
-  if (files) {
-    output.files = files
+  const declaredFiles = structuredInput.files
+  if (
+    declaresFilesField &&
+    Array.isArray(declaredFiles) &&
+    !declaredFiles.some((file) => !isRecordLike(file))
+  ) {
+    output.files = declaredFiles.map((file) => normalizeStartFile(file, scope) ?? file)
   } else if (isRecordLike(workflowInput) && Object.hasOwn(workflowInput, 'files')) {
-    output.files = undefined
+    output.files = declaresFilesField ? undefined : normalizeStartFiles(workflowInput.files, scope)
   }
   return output
 }
@@ -715,9 +753,12 @@ export interface StartBlockOutputOptions {
   runMetadata?: StartBlockRunMetadata
   /**
    * Workspace this execution runs in. Caller-supplied Start files are admitted
-   * only when their storage key names this workspace; absent it, none are.
+   * only when their storage key names this workspace or is in
+   * `resolvedFileKeys`; absent it, none are.
    */
   workspaceId?: string
+  /** Trusted keys of the stored files the server resolved and granted to this run. */
+  resolvedFileKeys?: readonly string[]
 }
 
 function assertNoMetadataInputFormatField(
@@ -794,7 +835,15 @@ export function buildStartBlockOutput(options: StartBlockOutputOptions): Normali
   }
 
   if (resolution.path !== StartBlockPath.EXTERNAL_TRIGGER) {
-    output = mergeFilesIntoOutput(output, workflowInput, options.workspaceId)
+    const declaresFilesField =
+      consumesInputFormat &&
+      inputFormat.some(
+        (field) => readInputFormatFieldName(field) === 'files' && isFileFieldType(field.type)
+      )
+    output = mergeFilesIntoOutput(output, workflowInput, structuredInput, declaresFilesField, {
+      workspaceId: options.workspaceId,
+      resolvedFileKeys: options.resolvedFileKeys ?? [],
+    })
   }
 
   if (runMetadataEnabled) {

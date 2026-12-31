@@ -19,12 +19,11 @@ import { openDirectoryReader } from '@/lib/people/sync/snapshot'
 import {
   discardStage,
   pendingManagers,
-  type StageRun,
   stageRelationships,
+  type StageRun,
   stageUsers,
 } from '@/lib/people/sync/stage'
 import type { DirectoryReader } from '@/lib/people/sync/types'
-import { stageScimDirectory } from '@/ee/scim/lib/repository/people-profiles'
 
 const logger = createLogger('PeopleDirectorySync')
 const SYNC_INTERVAL_MS = 60 * 60_000
@@ -186,6 +185,8 @@ async function checkpointReports(worker: Worker, reader: DirectoryReader) {
 
 /** A local SCIM generation captures, validates, and publishes atomically. New provisioning changes have their own marker. */
 async function runScim(worker: Worker) {
+  /** Only a sync sourced from directory provisioning stages it, so load it then. */
+  const { stageScimDirectory } = await import('@/ee/scim/lib/repository/people-profiles')
   await checkpoint(
     worker,
     async (tx, row) => {

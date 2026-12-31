@@ -137,6 +137,7 @@ describe('table operation authorization', () => {
     const base = {
       kind: 'delegated' as const,
       serviceId: 'copilot' as const,
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'tool-call-1',

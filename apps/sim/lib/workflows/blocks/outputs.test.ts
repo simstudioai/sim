@@ -26,8 +26,16 @@ describe('block outputs parity', () => {
             description: 'How relevant the answer is',
             range: { min: 0, max: 1 },
           },
+          {
+            name: 'Tone',
+            description: 'Overall tone',
+            type: 'label',
+            labels: ['friendly', 'hostile'],
+            passLabels: ['friendly'],
+          },
         ],
       },
+      model: { value: 'gemini-decision-2' },
     }
 
     const options = { triggerMode: false, preferToolOutputs: true }
@@ -39,6 +47,18 @@ describe('block outputs parity', () => {
     expect(paths).toContain('relevance')
     expect(getEffectiveBlockOutputType('evaluator', 'accuracy', subBlocks, options)).toBe('number')
     expect(getEffectiveBlockOutputType('evaluator', 'relevance', subBlocks, options)).toBe('number')
+    expect(getEffectiveBlockOutputType('evaluator', 'tone', subBlocks, options)).toBe('string')
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'results.accuracy.score',
+        'results.tone.label',
+        'results.tone.confidence',
+        'results.tone.passed',
+      ])
+    )
+    expect(paths).not.toContain('results.accuracy.passed')
+    expect(paths).not.toContain('results.accuracy.confidence')
+    expect(paths).not.toContain('results.tone.reason')
   })
 
   it.concurrent('keeps agent responseFormat tag paths and types aligned', () => {

@@ -29,6 +29,8 @@ export interface SourceScope {
   workspaceOrganizationId: string | null
   /** The human the write is performed as, for gates, permission groups and lint. */
   subjectUserId: string
+  /** Whether that human is the person acting, so their access grants count. */
+  subjectHoldsGrants: boolean
   /** The folder the workflow sits in (`null` at the root), for a rename's name check. */
   folderId: string | null
 }

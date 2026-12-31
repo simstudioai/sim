@@ -5,18 +5,18 @@ import {
   resetDbChainMock,
   schemaMock,
 } from '@sim/testing'
-import { billingStorageMock } from '@sim/testing/mocks/billing-storage.mock'
+import { billingStorageMock, billingStorageMockFns } from '@sim/testing/mocks/billing-storage.mock'
 import { chatCleanupMock, chatCleanupMockFns } from '@sim/testing/mocks/chat-cleanup.mock'
 import {
   knowledgeDocumentsServiceMock,
   knowledgeDocumentsServiceMockFns,
 } from '@sim/testing/mocks/knowledge-documents-service.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import { workflowsUtilsMock, workflowsUtilsMockFns } from '@sim/testing/mocks/workflows-utils.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -450,7 +450,10 @@ describe('organization-owned Search retention cleanup', () => {
     await runCleanupSoftDeletes(organizationPayload)
     expect(mockDeleteFiles).toHaveBeenCalledWith(['knowledge-base/org-key'], 'knowledge-base')
     expect(mockPrepareChatCleanup).toHaveBeenCalledWith(['org-chat'], organizationPayload.label)
-    expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
+    expect(billingStorageMockFns.mockLockWorkspaceStorageForMutationInTx).not.toHaveBeenCalled()
+    expect(
+      billingStorageMockFns.mockDecrementStorageUsageForBillingContextInTx
+    ).not.toHaveBeenCalled()
     expect(mockBatchDeleteByWorkspaceAndTimestamp).not.toHaveBeenCalled()
     expect(mockChunkedBatchDelete).not.toHaveBeenCalled()
     expect(mockScopedChunkedBatchDelete).toHaveBeenCalledWith(

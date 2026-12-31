@@ -22,9 +22,9 @@ List actions accept OData filters, sorting, field selection, page size, and late
 
 Create one document or a batch in a container and optional folder. Update editable attributes separately from **Update Common Properties**, which changes Name, Number, and Organization and is refused while the document is checked out.
 
-Check out and check in documents with notes, undo checkout, revise, inspect valid state transitions, or change lifecycle state. Bulk lifecycle and document actions use atomic provider requests: a rejected object rolls back the collection action.
+Check out and check in documents with notes, undo checkout, revise, inspect valid state transitions, or change lifecycle state. Bulk lifecycle and document actions are all-or-nothing: if Windchill rejects one object, none of the changes are applied.
 
-Download primary content or an attachment by OID as a Sim file. Upload primary content to a document that has none, or add attachments. Sim handles the CSRF token and multi-step upload handshake.
+Download primary content or an attachment by OID as a Sim file. Upload primary content to a document that has none, or add attachments.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]

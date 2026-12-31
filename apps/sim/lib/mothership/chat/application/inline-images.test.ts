@@ -178,6 +178,7 @@ describe('private chat image application boundary', () => {
     async (kind) => {
       ownChat()
       const delegated = createCopilotChatFilePrincipal({
+        userIsActing: true,
         userId: 'owner',
         workspaceId: 'workspace',
         chatId: 'chat',
@@ -200,12 +201,13 @@ describe('private chat image application boundary', () => {
     ownChat()
     mocks.artifact.mockImplementation(admittedRead(await raster()))
     await materializeStreamImage(
-      { userId: 'owner', workspaceId: 'workspace', chatId: 'chat' },
+      { userId: 'owner', userIsActing: true, workspaceId: 'workspace', chatId: 'chat' },
       input
     )
     expect(mocks.artifact.mock.calls[0][0].principal).toMatchObject({
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       audience: 'sim:workspace-files',
       resourceScope: { chatId: 'chat' },
     })
@@ -226,7 +228,10 @@ describe('private chat image application boundary', () => {
       return { buffer }
     })
     await expect(
-      materializeStreamImage({ userId: 'owner', workspaceId: 'workspace', chatId: 'chat' }, input)
+      materializeStreamImage(
+        { userId: 'owner', userIsActing: true, workspaceId: 'workspace', chatId: 'chat' },
+        input
+      )
     ).rejects.toBeInstanceOf(ContentRefusedError)
     expect(mocks.upload).not.toHaveBeenCalled()
   })
@@ -311,7 +316,7 @@ describe('organization inline images', () => {
     ownOrgChat()
     mocks.scratch.mockImplementation(admittedRead(await raster()))
     await materializeStreamImage(
-      { userId: 'owner', organizationId: 'org', chatId: 'chat' },
+      { userId: 'owner', userIsActing: true, organizationId: 'org', chatId: 'chat' },
       { ...input, reference: '/tmp/chart.png' }
     )
     expect(mocks.scratch).toHaveBeenCalledWith(
@@ -334,7 +339,7 @@ describe('organization inline images', () => {
     const reference = '11111111-1111-4111-8111-111111111111'
     await materializeInlineChatImage.execute({ principal, input: { ...input, reference } })
     expect(mocks.target).toHaveBeenCalledWith(
-      { userId: 'owner', organizationId: 'org', chatId: 'chat' },
+      { userId: 'owner', userIsActing: true, organizationId: 'org', chatId: 'chat' },
       'target'
     )
     expect(mocks.artifact).toHaveBeenCalledWith(

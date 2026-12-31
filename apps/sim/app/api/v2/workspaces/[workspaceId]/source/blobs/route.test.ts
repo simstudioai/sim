@@ -27,7 +27,12 @@ import { POST } from '@/app/api/v2/workspaces/[workspaceId]/source/blobs/route'
 const WORKSPACE_ID = '11111111-2222-4333-8444-555555555555'
 
 const auth = {
-  principal: { kind: 'personal_api_key' as const, userId: 'user-1', keyId: 'key-2' },
+  principal: {
+    kind: 'personal_api_key' as const,
+    userId: 'user-1',
+    keyId: 'key-2',
+    access: 'write' as const,
+  },
   rateLimitSubjectIds: ['api-key:key-2'] as const,
   rateLimitSubscription: null,
   keyType: 'personal' as const,

@@ -2,8 +2,10 @@ import type { ButtonHTMLAttributes } from 'react'
 import { cn } from '@sim/emcn'
 import { ROW_STYLES } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 
-export interface TerminalRowButtonProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-current'> {
+export interface TerminalRowButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'aria-current'
+> {
   /** Use the selected chip surface for the active output row. */
   selected?: boolean
 }

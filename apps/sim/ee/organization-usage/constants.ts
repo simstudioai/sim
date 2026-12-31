@@ -30,6 +30,7 @@ export type UsageTab =
   | typeof USAGE_OVERVIEW_TAB
   | 'activity'
   | 'adoption'
+  | 'search'
   | 'member'
   | 'workspace'
   | 'model'
@@ -44,6 +45,7 @@ export const USAGE_TAB_ORDER: readonly UsageTab[] = [
   USAGE_OVERVIEW_TAB,
   'activity',
   'adoption',
+  'search',
   'member',
   'workspace',
   'model',
@@ -59,6 +61,7 @@ export const USAGE_TAB_LABELS: Record<UsageTab, string> = {
   overview: 'Overview',
   activity: 'Activity',
   adoption: 'Adoption',
+  search: 'Search',
   member: 'Members',
   workspace: 'Workspaces',
   model: 'Models',

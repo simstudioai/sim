@@ -117,8 +117,7 @@ export const listSchedulesTool: ToolConfig<
     const data = await parseDagsterGraphqlResponse<{ schedulesOrError?: unknown }>(response)
 
     const result = data.data?.schedulesOrError as
-      | { results?: DagsterScheduleGraphql[]; message?: string }
-      | undefined
+      { results?: DagsterScheduleGraphql[]; message?: string } | undefined
     if (!result) throw new Error('Unexpected response from Dagster')
 
     if (!Array.isArray(result.results)) {

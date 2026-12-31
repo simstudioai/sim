@@ -9,7 +9,7 @@ export type CopilotTableDelegationContext = CopilotExecutionContext
 
 /** Creates the trusted Table principal used while resolving Copilot chat context. */
 export function createCopilotChatTablePrincipal(
-  context: { userId: string; workspaceId: string; chatId?: string },
+  context: { userId: string; userIsActing: boolean; workspaceId: string; chatId?: string },
   tableId: string
 ) {
   return createCopilotChatPrincipal(context, tableDelegationPolicy.audience, { tableId })

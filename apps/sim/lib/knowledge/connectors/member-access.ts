@@ -1,8 +1,8 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
-  type CredentialGroupOptionConfig,
   credentialGroup,
+  type CredentialGroupOptionConfig,
   knowledgeBase,
   knowledgeConnector,
 } from '@sim/db/schema'
@@ -18,8 +18,8 @@ import {
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import {
-  type CredentialGroupKnowledgeConnectorAccess,
   compileCredentialGroupWorkflowAccessPolicy,
+  type CredentialGroupKnowledgeConnectorAccess,
   credentialGroupWorkflowAccessPolicyCodec,
   decodeCredentialGroupKnowledgeConnectorAccess,
   decodeCredentialGroupWorkflowAccessPolicy,
@@ -39,8 +39,8 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import {
-  type ResolvedManagedOAuthToken,
   rejectManagedOAuthToken,
+  type ResolvedManagedOAuthToken,
   resolveManagedOAuthToken,
 } from '@/lib/credentials/managed-oauth'
 import {
@@ -52,9 +52,9 @@ import {
   type ResourcePolicyBindingFor,
 } from '@/lib/resource-policies/registry'
 import {
+  requireResourcePolicy,
   ResourcePolicyNotFoundError,
   ResourcePolicyRevisionConflictError,
-  requireResourcePolicy,
   writeResourcePolicy,
 } from '@/lib/resource-policies/repository'
 import { getConnectorRequiredScopes } from '@/connectors/auth'
@@ -449,8 +449,7 @@ export async function rejectKnowledgeConnectorMemberToken(
   return rejected
 }
 
-export interface ListKnowledgeConnectorMemberCredentialsInput
-  extends KnowledgeConnectorCredentialBinding {
+export interface ListKnowledgeConnectorMemberCredentialsInput extends KnowledgeConnectorCredentialBinding {
   limit: number
   cursor?: string
 }
@@ -474,8 +473,7 @@ export async function listKnowledgeConnectorMemberCredentials(
 }
 
 export type KnowledgeConnectorMembersBindingValidation =
-  | { ok: true; option: CredentialGroupOptionConfig }
-  | { ok: false; message: string }
+  { ok: true; option: CredentialGroupOptionConfig } | { ok: false; message: string }
 
 /** Whether a listing cap is in force. Blank, `0`, and `'0'` all mean unlimited. */
 function isCapFieldSet(value: unknown): boolean {

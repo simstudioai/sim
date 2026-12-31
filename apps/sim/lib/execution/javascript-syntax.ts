@@ -1,4 +1,4 @@
-import { type ParseResult, parse } from '@babel/parser'
+import { parse, type ParseResult } from '@babel/parser'
 import type { File } from '@babel/types'
 
 interface UserJavaScriptParseOptions {

@@ -13,8 +13,8 @@ import {
   SANDBOX_AGENT_MAX_OUTPUT_BYTES,
   SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_ROUTES,
-  type StartProcessRequest,
   sandboxAgentProcessEventsPath,
+  type StartProcessRequest,
 } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'

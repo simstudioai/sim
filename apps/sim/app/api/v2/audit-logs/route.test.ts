@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api/server/routes/v2-api-key-auth', () => v2ApiKeyAuthModuleMock)
 vi.mock('@/lib/core/rate-limiter', () => v2RateLimiterModuleMock)
 
-vi.mock('@/lib/audit-logs/application/list-audit-logs', () => ({
+vi.mock('@/ee/audit-logs/application/list-audit-logs', () => ({
   listAuditLogs: { operation: { id: 'audit_logs.list' }, execute: mocks.list },
 }))
 
@@ -48,6 +48,7 @@ const log = {
   createdAt: new Date('2026-08-01T00:00:00Z'),
   ipAddress: null,
   userAgent: null,
+  surface: null,
 }
 
 describe('v2 audit-log routes', () => {

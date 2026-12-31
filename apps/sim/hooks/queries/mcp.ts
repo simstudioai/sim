@@ -23,8 +23,8 @@ import {
   type McpServer,
   type McpServerTestBody,
   type McpServerTestResult,
-  type RefreshMcpServerResult,
   refreshMcpServerContract,
+  type RefreshMcpServerResult,
   startMcpOauthContract,
   testMcpServerConnectionContract,
   updateMcpServerContract,
@@ -379,8 +379,7 @@ export function useCreateMcpServer() {
  * correlate the eventual result back to this exact flow.
  */
 export type StartMcpOauthMutationResult =
-  | { status: 'redirect'; authorizationUrl: string; state: string }
-  | { status: 'already_authorized' }
+  { status: 'redirect'; authorizationUrl: string; state: string } | { status: 'already_authorized' }
 
 export function useStartMcpOauth() {
   return useMutation<StartMcpOauthMutationResult, Error, { serverId: string; workspaceId: string }>(

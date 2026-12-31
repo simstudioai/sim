@@ -291,13 +291,7 @@ export interface QuickBooksAuthParams {
 }
 
 export type QuickBooksMasterDataRecordType =
-  | 'account'
-  | 'class'
-  | 'customer'
-  | 'department'
-  | 'employee'
-  | 'item'
-  | 'vendor'
+  'account' | 'class' | 'customer' | 'department' | 'employee' | 'item' | 'vendor'
 
 export type QuickBooksMasterDataReadMode = 'list' | 'by_id'
 
@@ -325,12 +319,7 @@ export interface QuickBooksReadMasterDataParams extends QuickBooksAuthParams {
 }
 
 export type QuickBooksSalesTransactionType =
-  | 'estimate'
-  | 'invoice'
-  | 'sales_receipt'
-  | 'payment'
-  | 'credit_memo'
-  | 'refund_receipt'
+  'estimate' | 'invoice' | 'sales_receipt' | 'payment' | 'credit_memo' | 'refund_receipt'
 
 export interface QuickBooksReadSalesTransactionsParams extends QuickBooksAuthParams {
   transactionType: QuickBooksSalesTransactionType
@@ -344,11 +333,7 @@ export interface QuickBooksReadSalesTransactionsParams extends QuickBooksAuthPar
 }
 
 export type QuickBooksPurchasingTransactionType =
-  | 'purchase_order'
-  | 'bill'
-  | 'bill_payment'
-  | 'vendor_credit'
-  | 'purchase'
+  'purchase_order' | 'bill' | 'bill_payment' | 'vendor_credit' | 'purchase'
 
 export interface QuickBooksReadPurchasingTransactionsParams extends QuickBooksAuthParams {
   transactionType: QuickBooksPurchasingTransactionType
@@ -465,11 +450,7 @@ export type QuickBooksAgingMethod = 'default' | 'report_date' | 'current'
 
 export type QuickBooksTransactionListPaidStatus = 'default' | 'all' | 'paid' | 'unpaid'
 export type QuickBooksTransactionListClearedStatus =
-  | 'default'
-  | 'cleared'
-  | 'uncleared'
-  | 'reconciled'
-  | 'deposited'
+  'default' | 'cleared' | 'uncleared' | 'reconciled' | 'deposited'
 export type QuickBooksTransactionListGroupBy =
   | 'default'
   | 'account'
@@ -605,7 +586,6 @@ export interface QuickBooksEmailTransactionParams extends QuickBooksAuthParams {
   transactionType: QuickBooksDocumentTransactionType
   transactionId: string
   recipient?: string
-  confirmSend: boolean
 }
 
 export interface QuickBooksDownloadTransactionPdfParams extends QuickBooksAuthParams {
@@ -735,7 +715,6 @@ export interface QuickBooksDepositLineInput {
 
 export interface QuickBooksCreateJournalEntryParams extends QuickBooksAuthParams {
   lines: QuickBooksJournalLineInput[]
-  confirmPosting: boolean
   currencyCode?: string
   globalTaxCalculation?: QuickBooksGlobalTaxCalculation
   transactionDate?: string
@@ -747,7 +726,6 @@ export interface QuickBooksCreateJournalEntryParams extends QuickBooksAuthParams
 export interface QuickBooksUpdateJournalEntryParams extends QuickBooksAuthParams {
   journalEntryId: string
   syncToken: string
-  confirmPosting: boolean
   transactionDate?: string
   documentNumber?: string
   privateNote?: string
@@ -947,8 +925,10 @@ export interface QuickBooksCreateSalesDocumentParams extends QuickBooksAuthParam
   requestId?: string
 }
 
-export interface QuickBooksUpdateSalesDocumentParams
-  extends Omit<QuickBooksCreateSalesDocumentParams, 'customerId' | 'lines' | 'requestId'> {
+export interface QuickBooksUpdateSalesDocumentParams extends Omit<
+  QuickBooksCreateSalesDocumentParams,
+  'customerId' | 'lines' | 'requestId'
+> {
   transactionId: string
   syncToken: string
   customerId?: string
@@ -1011,8 +991,10 @@ export interface QuickBooksCreateCustomerPaymentParams extends QuickBooksAuthPar
   requestId?: string
 }
 
-export interface QuickBooksUpdateCustomerPaymentParams
-  extends Omit<QuickBooksCreateCustomerPaymentParams, 'customerId' | 'totalAmount' | 'requestId'> {
+export interface QuickBooksUpdateCustomerPaymentParams extends Omit<
+  QuickBooksCreateCustomerPaymentParams,
+  'customerId' | 'totalAmount' | 'requestId'
+> {
   paymentId: string
   syncToken: string
   customerId?: string
@@ -1028,7 +1010,6 @@ export interface QuickBooksUpdateCustomerPaymentParams
 export interface QuickBooksVoidTransactionParams extends QuickBooksAuthParams {
   transactionId: string
   syncToken: string
-  confirmVoid: boolean
 }
 
 export type QuickBooksActiveStatus = 'unchanged' | 'active' | 'inactive'
@@ -1047,8 +1028,10 @@ export interface QuickBooksCreateCustomerParams extends QuickBooksAuthParams {
   taxable?: boolean
 }
 
-export interface QuickBooksUpdateCustomerParams
-  extends Omit<QuickBooksCreateCustomerParams, 'displayName'> {
+export interface QuickBooksUpdateCustomerParams extends Omit<
+  QuickBooksCreateCustomerParams,
+  'displayName'
+> {
   customerId: string
   syncToken: string
   displayName?: string
@@ -1067,8 +1050,10 @@ export interface QuickBooksCreateEmployeeParams extends QuickBooksAuthParams {
   billableTime?: boolean
 }
 
-export interface QuickBooksUpdateEmployeeParams
-  extends Omit<QuickBooksCreateEmployeeParams, 'displayName' | 'requestId'> {
+export interface QuickBooksUpdateEmployeeParams extends Omit<
+  QuickBooksCreateEmployeeParams,
+  'displayName' | 'requestId'
+> {
   employeeId: string
   syncToken: string
   displayName?: string
@@ -1089,8 +1074,10 @@ export interface QuickBooksCreateVendorParams extends QuickBooksAuthParams {
   vendor1099?: boolean
 }
 
-export interface QuickBooksUpdateVendorParams
-  extends Omit<QuickBooksCreateVendorParams, 'displayName'> {
+export interface QuickBooksUpdateVendorParams extends Omit<
+  QuickBooksCreateVendorParams,
+  'displayName'
+> {
   vendorId: string
   syncToken: string
   displayName?: string
@@ -1112,8 +1099,10 @@ export interface QuickBooksCreateItemParams extends QuickBooksAuthParams {
   taxable?: boolean
 }
 
-export interface QuickBooksUpdateItemParams
-  extends Omit<QuickBooksCreateItemParams, 'name' | 'itemType'> {
+export interface QuickBooksUpdateItemParams extends Omit<
+  QuickBooksCreateItemParams,
+  'name' | 'itemType'
+> {
   itemId: string
   syncToken: string
   name?: string
@@ -1249,8 +1238,9 @@ export interface QuickBooksFileResponse extends ToolResponse {
   }
 }
 
-export interface QuickBooksMutationResponse<T extends { Id: string; SyncToken?: string }>
-  extends ToolResponse {
+export interface QuickBooksMutationResponse<
+  T extends { Id: string; SyncToken?: string },
+> extends ToolResponse {
   output: {
     record: T
     recordId: string
@@ -1260,8 +1250,7 @@ export interface QuickBooksMutationResponse<T extends { Id: string; SyncToken?: 
   }
 }
 
-export interface QuickBooksCreateBillResponse
-  extends QuickBooksMutationResponse<QuickBooksPurchasingTransaction> {
+export interface QuickBooksCreateBillResponse extends QuickBooksMutationResponse<QuickBooksPurchasingTransaction> {
   output: QuickBooksMutationResponse<QuickBooksPurchasingTransaction>['output'] & {
     linkingRequested: boolean
     linkingSucceeded: boolean | null

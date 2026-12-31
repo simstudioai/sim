@@ -30,8 +30,7 @@ interface CliAuthRequest {
 }
 
 export type CliAuthRequestResolution =
-  | { valid: true; request: CliAuthRequest }
-  | { valid: false; reason: string }
+  { valid: true; request: CliAuthRequest } | { valid: false; reason: string }
 
 interface RawCliAuthParams {
   request: string | null

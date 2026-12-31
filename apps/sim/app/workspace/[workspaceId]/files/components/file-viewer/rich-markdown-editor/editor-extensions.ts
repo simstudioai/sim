@@ -62,6 +62,8 @@ interface MarkdownEditorExtensionOptions {
   embeds?: boolean
   /** When set, wires TipTap Collaboration + CollaborationCaret onto the shared document. */
   collaboration?: EditorCollaboration
+  /** Shows everyone else's cursor in a shared document. On by default. */
+  carets?: boolean
   pasteAdmission?: RichMarkdownPasteAdmissionOptions
 }
 
@@ -79,6 +81,7 @@ export function createMarkdownEditorExtensions({
   placeholder,
   embeds = false,
   collaboration,
+  carets = true,
   pasteAdmission,
 }: MarkdownEditorExtensionOptions): Extensions {
   return [
@@ -93,9 +96,9 @@ export function createMarkdownEditorExtensions({
       },
       { disableHistory: Boolean(collaboration) }
     ),
-    ...(collaboration
+    ...(collaboration ? [FileCollaboration.configure({ document: collaboration.doc })] : []),
+    ...(collaboration && carets
       ? [
-          FileCollaboration.configure({ document: collaboration.doc }),
           // CollaborationCaret reads only `provider.awareness` (created synchronously,
           // relayed by the socket provider once connected). `render` tags each caret
           // with the peer's client id and shows its name label; the selection tint is

@@ -4,8 +4,8 @@ import { generateId } from '@sim/utils/id'
 import { task, timeout } from '@trigger.dev/sdk'
 import {
   assertBillingAttributionSnapshot,
-  type BillingAttributionSnapshot,
   billingAttributionsEqual,
+  type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
@@ -15,6 +15,7 @@ import {
   getAsyncExecutionTimeoutForBillingAttribution,
   getTimeoutErrorMessage,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import { withCascadeLock } from '@/lib/table/cascade-lock'
 import type { WorkflowCellProgressWriter } from '@/lib/table/cell-write'
 import { isExecCancelled } from '@/lib/table/deps'
@@ -440,6 +441,7 @@ async function runResumeAndCellTerminal(
     const terminalResult = classifyWorkflowCellTerminalResult(result, {
       timedOut: timeoutController.isTimedOut(),
       timeoutMs: timeoutController.timeoutMs,
+      stopReason: timeoutController.signal.reason,
     })
     await writers.writeCellTerminal(terminalResult.status, terminalResult.error)
   }
@@ -450,7 +452,12 @@ async function runResumeAndCellTerminal(
 async function continueCascadeAfterResume(
   cellContext: Pick<
     CellResumeContext,
-    'tableId' | 'rowId' | 'workspaceId' | 'groupId' | 'capabilityGovernedUserId'
+    | 'tableId'
+    | 'rowId'
+    | 'workspaceId'
+    | 'groupId'
+    | 'capabilityGovernedUserId'
+    | 'capabilityGovernedHoldsGrants'
   >,
   billingAttribution: BillingAttributionSnapshot,
   signal?: AbortSignal
@@ -492,9 +499,12 @@ async function continueCascadeAfterResume(
        * a resume that skipped it would hand a stranger's request the paused
        * cell's gate.
        */
-      capabilityGovernedUserId: isQueuedMarker
+      ...(isQueuedMarker
         ? await readStampedCapabilitySubject(cellContext.rowId, next.id)
-        : cellContext.capabilityGovernedUserId,
+        : {
+            capabilityGovernedUserId: cellContext.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: cellContext.capabilityGovernedHoldsGrants,
+          }),
     },
     signal
   )
@@ -510,5 +520,7 @@ export const resumeExecutionTask = task({
   queue: {
     concurrencyLimit: RESUME_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: (payload: ResumeExecutionPayload, { signal }) => executeResumeJob(payload, signal),
+  run: guardExecutionMemory((payload: ResumeExecutionPayload, signal: AbortSignal) =>
+    executeResumeJob(payload, signal)
+  ),
 })

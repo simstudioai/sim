@@ -1,5 +1,6 @@
 import type { AirtableUpsertParams, AirtableUpsertResponse } from '@/tools/airtable/types'
-import { placeholderRecords } from '@/tools/airtable/utils'
+import { airtableTableUrl, placeholderRecords } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableUpsertRecordsTool: ToolConfig<AirtableUpsertParams, AirtableUpsertResponse> = {
@@ -9,6 +10,7 @@ export const airtableUpsertRecordsTool: ToolConfig<AirtableUpsertParams, Airtabl
     'Update existing records or create new ones in an Airtable table, matching on the specified merge fields',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -56,8 +58,7 @@ export const airtableUpsertRecordsTool: ToolConfig<AirtableUpsertParams, Airtabl
   },
 
   request: {
-    url: (params) =>
-      `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}`,
+    url: airtableTableUrl,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

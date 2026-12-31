@@ -1,5 +1,10 @@
+import type { Principal } from '@sim/auth/principal'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
 import {
   readWorkspaceFileMetadataMock,
   readWorkspaceFileMetadataMockFns,
@@ -11,14 +16,12 @@ const {
   mockLoadCompiledDoc,
   mockLoadPublishedCompiledDoc,
   mockPublishCompiledDocArtifact,
-  mockReadWorkspaceFileContent,
   mockRunSandboxTask,
   mockStoreCompiledDoc,
 } = vi.hoisted(() => ({
   mockLoadCompiledDoc: vi.fn(),
   mockLoadPublishedCompiledDoc: vi.fn(),
   mockPublishCompiledDocArtifact: vi.fn(),
-  mockReadWorkspaceFileContent: vi.fn(),
   mockRunSandboxTask: vi.fn(),
   mockStoreCompiledDoc: vi.fn(),
 }))
@@ -30,9 +33,10 @@ vi.mock('@/lib/execution/languages', () => ({
 vi.mock('@/lib/execution/sandbox/run-task', () => ({
   runSandboxTask: mockRunSandboxTask,
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: mockReadWorkspaceFileContent },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 vi.mock(
   '@/lib/workspace-files/application/read-workspace-file-metadata',
   () => readWorkspaceFileMetadataMock
@@ -45,6 +49,7 @@ vi.mock('@/lib/uploads/documents/compiled-store', async (importOriginal) => ({
   storeCompiledDoc: mockStoreCompiledDoc,
 }))
 
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   compileDoc,
   resolveServableDoc,
@@ -53,6 +58,7 @@ import {
 import { DocCompileUserError } from '@/lib/uploads/documents/compile-error'
 
 const { mockExecuteInSandbox } = remoteSandboxMockFns
+const { mockReadWorkspaceFileContent } = readWorkspaceFileContentMockFns
 const { mockReadWorkspaceFileMetadata } = readWorkspaceFileMetadataMockFns
 
 const WORKSPACE_ID = '550e8400-e29b-41d4-a716-446655440000'
@@ -101,7 +107,7 @@ describe('resolveServableDocBytes', () => {
                 rawBuffer: Buffer.from(source),
                 fileName: 'retained.pdf',
                 workspaceId: WORKSPACE_ID,
-                filePrincipal: FILE_PRINCIPAL,
+                reader: () => FILE_PRINCIPAL,
                 sourceMime: 'text/x-pdflibjs',
               })
 
@@ -116,6 +122,7 @@ describe('resolveServableDocBytes', () => {
       rawBuffer: PDF_MAGIC,
       fileName: 'uploaded.pdf',
       workspaceId: WORKSPACE_ID,
+      reader: () => null,
     })
 
     expect(result.buffer).toBe(PDF_MAGIC)
@@ -154,7 +161,7 @@ describe('resolveServableDocBytes', () => {
       rawBuffer: source,
       fileName: 'report.pdf',
       workspaceId: WORKSPACE_ID,
-      filePrincipal: FILE_PRINCIPAL,
+      reader: () => FILE_PRINCIPAL,
     })
 
     expect(result).toMatchObject({
@@ -231,45 +238,20 @@ describe('resolveServableDocBytes', () => {
     expect(mockReadWorkspaceFileMetadata).not.toHaveBeenCalled()
   })
 
-  it('fails fast when a private referenced document loses its Principal', async () => {
+  it('requires a reader for a document that references other files', async () => {
     const source = Buffer.from(`image = await getFileBase64('reference-1')`, 'utf-8')
+    mockLoadPublishedCompiledDoc.mockResolvedValue(Buffer.from('%PDF-published'))
 
     await expect(
       resolveServableDocBytes({
         rawBuffer: source,
         fileName: 'report.pdf',
         workspaceId: WORKSPACE_ID,
+        reader: () => null,
       })
     ).rejects.toThrow(
       'Referenced document resolution requires an authorized workspace file principal'
     )
-    expect(mockLoadPublishedCompiledDoc).toHaveBeenCalledWith(
-      WORKSPACE_ID,
-      source.toString('utf-8'),
-      'pdf',
-      { maxBytes: undefined, signal: undefined }
-    )
-    expect(mockLoadCompiledDoc).not.toHaveBeenCalled()
-  })
-
-  it('lets a principal-less private adapter use output published by an authorized compile', async () => {
-    const source = Buffer.from(`image = await getFileBase64('reference-1')`, 'utf-8')
-    const publishedArtifact = Buffer.from('%PDF-published')
-    mockLoadPublishedCompiledDoc.mockResolvedValue(publishedArtifact)
-
-    await expect(
-      resolveServableDocBytes({
-        rawBuffer: source,
-        fileName: 'report.pdf',
-        workspaceId: WORKSPACE_ID,
-      })
-    ).resolves.toEqual({
-      buffer: publishedArtifact,
-      contentType: 'application/pdf',
-      dependsOnReferencedFiles: true,
-    })
-    expect(mockReadWorkspaceFileMetadata).not.toHaveBeenCalled()
-    expect(mockReadWorkspaceFileContent).not.toHaveBeenCalled()
     expect(mockLoadCompiledDoc).not.toHaveBeenCalled()
   })
 
@@ -303,6 +285,7 @@ describe('resolveServableDocBytes', () => {
         rawBuffer: PDF_SOURCE,
         fileName: 'report.pdf',
         workspaceId: WORKSPACE_ID,
+        reader: () => null,
       })
     ).rejects.toBeInstanceOf(DocCompileUserError)
 
@@ -320,6 +303,7 @@ describe('resolveServableDocBytes', () => {
         rawBuffer: LEGACY_PDF_SOURCE,
         fileName: 'report.pdf',
         workspaceId: WORKSPACE_ID,
+        reader: () => null,
       })
     ).resolves.toEqual({
       buffer: compiled,
@@ -334,8 +318,8 @@ describe('resolveServableDocBytes', () => {
 
   it('reports a reference dependency when the isolated-VM broker reads a workspace file', async () => {
     /**
-     * The isolated-VM fallback returns before the static reference scan, so nothing about the
-     * SOURCE marks it as dependent — only the broker access does. Missing that is what let a
+     * The file id is only known at run time, so the static reference scan finds nothing and only
+     * the broker access marks the build as dependent. Missing that is what let a
      * versioned request take a one-year immutable lifetime for bytes that change when the
      * referenced file changes.
      */
@@ -356,16 +340,34 @@ describe('resolveServableDocBytes', () => {
     })
 
     const result = await resolveServableDocBytes({
-      rawBuffer: Buffer.from('const viaBroker = true'),
+      rawBuffer: Buffer.from('const logo = await getFileBase64(ids[0])'),
       fileName: 'report.pdf',
       workspaceId: WORKSPACE_ID,
+      reader: () => FILE_PRINCIPAL,
     })
 
     expect(result.dependsOnReferencedFiles).toBe(true)
   })
 
-  it('preserves contributor identities when a servable document hits the local compile cache', async () => {
-    const source = 'const cacheContributor = true'
+  it('compiles a document that reads no other file without naming its reader', async () => {
+    setEnvFlags({ isDocSandboxEnabled: false })
+    const compiled = Buffer.from('%PDF-plain')
+    mockRunSandboxTask.mockResolvedValueOnce(compiled)
+
+    await expect(
+      resolveServableDocBytes({
+        rawBuffer: Buffer.from('const title = "Quarterly report"'),
+        fileName: 'plain.pdf',
+        workspaceId: WORKSPACE_ID,
+        reader: () => {
+          throw new Error('run origin unavailable')
+        },
+      })
+    ).resolves.toMatchObject({ buffer: compiled, dependsOnReferencedFiles: false })
+  })
+
+  it('serves a cached build only to a reader of the files it was built from', async () => {
+    const source = 'const logo = await getFileBase64(ids[0])'
     const compiled = Buffer.from('%PDF-cached-with-contributor')
     const contentUpdatedAt = new Date('2026-08-06T01:00:00.000Z')
     const contributor = {
@@ -382,34 +384,32 @@ describe('resolveServableDocBytes', () => {
       options.onWorkspaceFileAccess?.(contributor)
       return Promise.resolve(compiled)
     })
-
-    await expect(
-      compileDoc({
-        source,
-        fileName: 'report.pdf',
-        workspaceId: '',
-        filePrincipal: FILE_PRINCIPAL,
-      })
-    ).resolves.toEqual({
-      buffer: compiled,
-      contentType: 'application/pdf',
-      dependsOnReferencedFiles: true,
-      contributingFiles: [contributor],
+    mockRunSandboxTask.mockRejectedValue(new Error('requires a principal'))
+    mockReadWorkspaceFileMetadata.mockImplementation(async ({ principal }) => {
+      if (principal !== FILE_PRINCIPAL) throw new OrchestrationError('forbidden', 'Not a member')
+      return { file: { id: contributor.fileId, ...contributor, updatedAt: contentUpdatedAt } }
     })
-
-    await expect(
+    const readAs = (principal: Principal | null) =>
       resolveServableDocBytes({
         rawBuffer: Buffer.from(source),
         fileName: 'report.pdf',
-        workspaceId: undefined,
+        workspaceId: WORKSPACE_ID,
+        reader: () => principal,
       })
-    ).resolves.toEqual({
+    const served = {
       buffer: compiled,
       contentType: 'application/pdf',
       dependsOnReferencedFiles: true,
       contributingFiles: [contributor],
-    })
+    }
+
+    await expect(readAs(FILE_PRINCIPAL)).resolves.toEqual(served)
+    await expect(readAs(FILE_PRINCIPAL)).resolves.toEqual(served)
     expect(mockRunSandboxTask).toHaveBeenCalledTimes(1)
+    await expect(readAs(createSessionPrincipal({ userId: 'outsider' }))).rejects.toThrow(
+      'Not a member'
+    )
+    await expect(readAs(null)).rejects.toThrow('requires a principal')
   })
 
   it('keeps the isolated-vm fallback for referenced documents when E2B is disabled', async () => {
@@ -423,6 +423,7 @@ describe('resolveServableDocBytes', () => {
       rawBuffer: source,
       fileName: 'report.pdf',
       workspaceId: WORKSPACE_ID,
+      reader: () => null,
     })
 
     expect(result).toEqual({
@@ -452,6 +453,7 @@ describe('resolveServableDocBytes', () => {
         rawBuffer: source,
         fileName: 'report.pdf',
         workspaceId: WORKSPACE_ID,
+        reader: () => null,
       })
     ).resolves.toEqual({
       buffer: compiled,
@@ -469,6 +471,7 @@ describe('resolveServableDocBytes', () => {
         rawBuffer: XLSX_SOURCE,
         fileName: 'sheet.xlsx',
         workspaceId: undefined,
+        reader: () => null,
       })
     ).rejects.toBeInstanceOf(DocCompileUserError)
 

@@ -116,7 +116,7 @@ async function triggerDownload(file: ChatFile): Promise<void> {
   }
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Error('Unable to download this file. Please try again or request a new copy.')
+    throw new Error('Failed to download this file. Try again or request a new copy.')
   }
 
   saveBlob(await response.blob(), file.name)
@@ -164,7 +164,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
           src={fileUrl}
           alt={file.name}
           loading='lazy'
-          className='-outline-offset-1 max-h-[480px] max-w-full rounded-lg object-contain outline outline-1 outline-black/10 dark:outline-white/10'
+          className='max-h-[480px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10'
           onError={() => setFailedPreviewUrl(fileUrl)}
         />
       )}
@@ -177,7 +177,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
         <div className='flex size-8 shrink-0 items-center justify-center'>{renderIcon()}</div>
         <div className='min-w-0 flex-1 text-left'>
           <div className='w-[100px] truncate text-xs'>{file.name}</div>
-          <div className='text-[var(--text-muted)] text-micro'>{formatFileSize(file.size)}</div>
+          <div className='text-micro text-[var(--text-muted)]'>{formatFileSize(file.size)}</div>
         </div>
         <div className='shrink-0'>
           {isDownloading ? (
@@ -188,10 +188,10 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
         </div>
       </Button>
       {downloadError && (
-        <p role='alert' className='text-[var(--text-error)] text-xs'>
+        <p role='alert' className='text-xs text-[var(--text-error)]'>
           {downloadError.directUrl ? (
             <>
-              Unable to download automatically.{' '}
+              Failed to download automatically.{' '}
               <a
                 href={downloadError.directUrl}
                 download={file.name}
@@ -203,7 +203,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
               </a>
             </>
           ) : (
-            'Unable to download this file. Please try again or request a new copy.'
+            'Failed to download this file. Try again or request a new copy.'
           )}
         </p>
       )}
@@ -263,9 +263,9 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
         )}
       </Button>
       {failedCount > 0 && (
-        <p role='alert' className='text-[var(--text-error)] text-xs'>
-          Unable to download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Please try
-          downloading them individually.
+        <p role='alert' className='text-xs text-[var(--text-error)]'>
+          Failed to download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
+          them individually.
         </p>
       )}
     </div>

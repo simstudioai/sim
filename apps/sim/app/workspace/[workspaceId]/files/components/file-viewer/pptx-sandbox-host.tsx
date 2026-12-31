@@ -4,27 +4,45 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { bindPreviewWheelZoom } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { openSimPptxViewer, type SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
+import type { SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
 import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
+import {
+  PREVIEW_ZOOM_MAX,
+  PREVIEW_ZOOM_MIN,
+  zoomPreviewByWheel,
+  zoomPreviewIn,
+  zoomPreviewOut,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-zoom'
 
 const logger = createLogger('PptxSandboxHost')
 
-const ZOOM_MIN = 25
-const ZOOM_MAX = 400
-const ZOOM_STEP = 20
-const ZOOM_WHEEL_SENSITIVITY = 0.005
+let rendererLoad: Promise<typeof import('@/lib/pptx-renderer/sim-pptx-viewer')> | null = null
+
+/**
+ * Loads the deck renderer once, on first use, so it is not part of every file view. A deck's
+ * preview starts it while the file downloads; a failed load is retried on the next call.
+ */
+export function loadPptxRenderer() {
+  rendererLoad ??= import('@/lib/pptx-renderer/sim-pptx-viewer').catch((error: unknown) => {
+    rendererLoad = null
+    throw error
+  })
+  return rendererLoad
+}
+
+/** The viewer takes its zoom in percent. */
+const ZOOM_MIN = PREVIEW_ZOOM_MIN * 100
+const ZOOM_MAX = PREVIEW_ZOOM_MAX * 100
 
 interface PptxSandboxHostProps {
   buffer: ArrayBuffer
-  requestId: string
   onRenderStart?: () => void
   onRenderComplete?: () => void
-  onRenderError?: (error: string) => void
+  onRenderError?: (error: Error) => void
 }
 
 export const PptxSandboxHost = memo(function PptxSandboxHost({
   buffer,
-  requestId,
   onRenderStart,
   onRenderComplete,
   onRenderError,
@@ -38,6 +56,11 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   const onRenderCompleteRef = useRef(onRenderComplete)
   const onRenderErrorRef = useRef(onRenderError)
   const zoomPercentRef = useRef(100)
+  /**
+   * Where the newest zoom leaves the scroll once its render is done, so the next one builds on it. A
+   * failed render leaves the deck empty and the scroll at the top, so this still holds the place.
+   */
+  const pendingScrollRef = useRef<{ left: number; top: number } | null>(null)
 
   onRenderStartRef.current = onRenderStart
   onRenderCompleteRef.current = onRenderComplete
@@ -53,7 +76,6 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     const controller = new AbortController()
     const sequence = ++renderSequenceRef.current
     const nextContainer = document.createElement('div')
-    nextContainer.dataset.requestId = requestId
     nextContainer.style.width = '100%'
     nextContainer.style.visibility = 'hidden'
     stage.appendChild(nextContainer)
@@ -62,6 +84,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
 
     async function render() {
       try {
+        const { openSimPptxViewer } = await loadPptxRenderer()
         const handle = await openSimPptxViewer({
           buffer,
           container: nextContainer,
@@ -86,6 +109,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         const previousContainer = activeContainerRef.current
         activeHandleRef.current = handle
         activeContainerRef.current = nextContainer
+        pendingScrollRef.current = null
         setSlideCount(handle.viewer.slideCount)
         setCurrentSlide(handle.viewer.currentSlideIndex + 1)
         if (zoomPercentRef.current !== 100) {
@@ -100,9 +124,8 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         // Aborted means a newer render superseded this one — don't report.
         if (controller.signal.aborted) return
 
-        const message = toError(error).message || 'Failed to render presentation'
-        logger.warn('PPTX render failed', { error: message })
-        onRenderErrorRef.current?.(message)
+        logger.error('PPTX render failed', { error: toError(error).message })
+        onRenderErrorRef.current?.(toError(error))
       }
     }
 
@@ -114,7 +137,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         nextContainer.remove()
       }
     }
-  }, [buffer, requestId])
+  }, [buffer])
 
   useEffect(() => {
     return () => {
@@ -129,20 +152,31 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     if (!container) return
 
     const clampedZoom = Math.round(Math.min(Math.max(nextZoom, ZOOM_MIN), ZOOM_MAX))
+    if (clampedZoom === zoomPercentRef.current) return
     const ratio = clampedZoom / zoomPercentRef.current
     const style = window.getComputedStyle(container)
     const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
     const paddingTop = Number.parseFloat(style.paddingTop) || 0
-    const previousScrollLeft = container.scrollLeft
-    const previousScrollTop = container.scrollTop
+    const from = pendingScrollRef.current ?? {
+      left: container.scrollLeft,
+      top: container.scrollTop,
+    }
+    const target = {
+      left: Math.max(0, (from.left + anchorX - paddingLeft) * ratio + paddingLeft - anchorX),
+      top: Math.max(0, (from.top + anchorY - paddingTop) * ratio + paddingTop - anchorY),
+    }
 
+    pendingScrollRef.current = target
     zoomPercentRef.current = clampedZoom
     setZoomPercent(clampedZoom)
-    await activeHandleRef.current?.viewer.setZoom(clampedZoom)
-
-    container.scrollLeft =
-      (previousScrollLeft + anchorX - paddingLeft) * ratio + paddingLeft - anchorX
-    container.scrollTop = (previousScrollTop + anchorY - paddingTop) * ratio + paddingTop - anchorY
+    try {
+      await activeHandleRef.current?.viewer.setZoom(clampedZoom)
+      container.scrollLeft = target.left
+      container.scrollTop = target.top
+      if (pendingScrollRef.current === target) pendingScrollRef.current = null
+    } catch (error) {
+      logger.warn('PPTX zoom render failed', { error: toError(error).message })
+    }
   }, [])
 
   const applyZoomFromCenter = useCallback(
@@ -164,7 +198,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     return bindPreviewWheelZoom(container, (event) => {
       const rect = container.getBoundingClientRect()
       void applyZoomAt(
-        zoomPercentRef.current * (1 - event.deltaY * ZOOM_WHEEL_SENSITIVITY),
+        zoomPreviewByWheel(zoomPercentRef.current / 100, event) * 100,
         event.clientX - rect.left,
         event.clientY - rect.top
       )
@@ -174,9 +208,6 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   async function goToSlide(slideNumber: number) {
     if (!activeHandleRef.current || slideCount <= 0) return
     const clampedSlide = Math.min(Math.max(slideNumber, 1), slideCount)
-    if (zoomPercentRef.current !== 100) {
-      await applyZoomFromCenter(100)
-    }
     setCurrentSlide(clampedSlide)
     await activeHandleRef.current.viewer.goToSlide(clampedSlide - 1)
   }
@@ -201,16 +232,16 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
             void applyZoomFromCenter(100)
           },
           onZoomOut: () => {
-            void applyZoomFromCenter(zoomPercent - ZOOM_STEP)
+            void applyZoomFromCenter(zoomPreviewOut(zoomPercent / 100) * 100)
           },
           onZoomIn: () => {
-            void applyZoomFromCenter(zoomPercent + ZOOM_STEP)
+            void applyZoomFromCenter(zoomPreviewIn(zoomPercent / 100) * 100)
           },
         }}
       />
       <div
         ref={scrollContainerRef}
-        className='relative flex min-h-0 flex-1 items-start overflow-auto bg-[var(--surface-1)] p-6'
+        className='relative flex min-h-0 flex-1 scroll-pt-6 items-start overflow-auto bg-[var(--surface-1)] p-6'
       >
         <div ref={stageRef} className='mx-auto w-full max-w-[960px]' />
       </div>

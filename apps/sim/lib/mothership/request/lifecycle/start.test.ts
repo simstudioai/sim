@@ -21,7 +21,7 @@ import {
   mothershipWorkerFetchMock,
   mothershipWorkerFetchMockFns,
 } from '@sim/testing/mocks/mothership-worker-fetch.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import {
   MothershipStreamV1CompletionStatus,
@@ -183,8 +183,14 @@ async function drainStream(stream: ReadableStream) {
 afterAll(resetEnvFlagsMock)
 
 describe('createSSEStream terminal error handling', () => {
+  beforeAll(() => {
+    trace.setGlobalTracerProvider(new TracerProvider())
+    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  })
   afterAll(() => {
     resetDbChainMock()
+    trace.disable()
+    propagation.disable()
   })
 
   beforeEach(() => {
@@ -199,8 +205,6 @@ describe('createSSEStream terminal error handling', () => {
         },
       })
     )
-    trace.setGlobalTracerProvider(new TracerProvider())
-    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -772,6 +776,7 @@ describe('requestChatTitle billing protocol', () => {
   it('refuses title model egress when its canonical payer has no headroom', async () => {
     checkTitleUsage.mockResolvedValueOnce({ isExceeded: true })
     const title = await requestChatTitle({
+      userIsActing: true,
       message: 'explain billing',
       model: 'claude-opus-4.8',
       userId: 'user-1',
@@ -786,6 +791,7 @@ describe('requestChatTitle billing protocol', () => {
   it('freezes and forwards a dedicated attributed identity before title work', async () => {
     const signal = new AbortController().signal
     const title = await requestChatTitle({
+      userIsActing: true,
       message: 'explain billing',
       model: 'claude-opus-4.8',
       userId: 'user-1',
@@ -815,6 +821,7 @@ describe('requestChatTitle billing protocol', () => {
     const attribution = { ...BILLING_ATTRIBUTION, workspaceId: null }
     await expect(
       requestChatTitle({
+        userIsActing: true,
         message: 'search connected sources',
         model: 'claude-opus-4.8',
         userId: 'user-1',
@@ -839,6 +846,7 @@ describe('requestChatTitle billing protocol', () => {
   it('does not send organization title work without a canonical private chat', async () => {
     await expect(
       requestChatTitle({
+        userIsActing: true,
         message: 'search connected sources',
         model: 'claude-opus-4.8',
         userId: 'user-1',
@@ -852,6 +860,7 @@ describe('requestChatTitle billing protocol', () => {
   it('fails before hosted title egress without a billing workspace', async () => {
     await expect(
       requestChatTitle({
+        userIsActing: true,
         message: 'explain billing',
         model: 'claude-opus-4.8',
         userId: 'user-1',

@@ -39,6 +39,11 @@ describe('account settings legacy links', () => {
     )
   })
 
+  it('opens personal API keys from the old api-keys link', async () => {
+    const page = await AccountSettingsSectionPage(pageProps('api-keys'))
+    expect(page.props.section).toBe('personal-api-keys')
+  })
+
   it.each(['unknown', 'connected-accounts'])(
     'rejects unavailable sections: %s',
     async (section) => {

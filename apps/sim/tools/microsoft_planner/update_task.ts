@@ -1,10 +1,13 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerToolParams,
   MicrosoftPlannerUpdateTaskResponse,
   PlannerTask,
+  PlannerTaskPatch,
 } from '@/tools/microsoft_planner/types'
+import { parsePlannerIdList } from '@/tools/microsoft_planner/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -16,7 +19,8 @@ export const updateTaskTool: ToolConfig<
 > = {
   id: 'microsoft_planner_update_task',
   name: 'Update Microsoft Planner Task',
-  description: 'Update a task in Microsoft Planner',
+  description:
+    'Update a task in Microsoft Planner, including assigning a user and unassigning users',
   version: '1.0',
   effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
@@ -89,6 +93,14 @@ export const updateTaskTool: ToolConfig<
       description:
         'The user ID to assign the task to (e.g., "e82f74c3-4d8a-4b5c-9f1e-2a6b8c9d0e3f")',
     },
+    removeAssigneeIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'User IDs to unassign from the task, as an array or a comma-separated string (e.g., ["e82f74c3-4d8a-4b5c-9f1e-2a6b8c9d0e3f"])',
+      items: { type: 'string' },
+    },
     appliedCategories: {
       type: 'string',
       required: false,
@@ -104,7 +116,7 @@ export const updateTaskTool: ToolConfig<
       if (!taskId) {
         throw new Error('Task ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}`
+      return microsoftGraphUrl(`/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}`)
     },
     method: 'PATCH',
     headers: (params) => {
@@ -139,7 +151,7 @@ export const updateTaskTool: ToolConfig<
       }
     },
     body: (params) => {
-      const body: Partial<PlannerTask> = {}
+      const body: PlannerTaskPatch = {}
 
       if (params.title !== undefined && params.title !== null && params.title !== '') {
         body.title = params.title
@@ -173,16 +185,26 @@ export const updateTaskTool: ToolConfig<
         body.priority = Number(params.priority)
       }
 
-      if (
-        params.assigneeUserId !== undefined &&
-        params.assigneeUserId !== null &&
-        params.assigneeUserId !== ''
-      ) {
+      const assignedUserId = params.assigneeUserId?.trim()
+      if (assignedUserId) {
         body.assignments = {
-          [params.assigneeUserId]: {
+          [assignedUserId]: {
             '@odata.type': '#microsoft.graph.plannerAssignment',
             orderHint: ' !',
           },
+        }
+      }
+
+      const removeAssigneeIds = parsePlannerIdList(params.removeAssigneeIds)
+      if (removeAssigneeIds.length > 0) {
+        if (assignedUserId && removeAssigneeIds.includes(assignedUserId)) {
+          throw new Error(
+            `User ${assignedUserId} cannot be both assigned and unassigned in the same update`
+          )
+        }
+        body.assignments = {
+          ...body.assignments,
+          ...Object.fromEntries(removeAssigneeIds.map((userId) => [userId, null])),
         }
       }
 
@@ -253,7 +275,7 @@ export const updateTaskTool: ToolConfig<
         metadata: {
           taskId: task.id,
           planId: task.planId,
-          taskUrl: `https://graph.microsoft.com/v1.0/planner/tasks/${task.id}`,
+          taskUrl: microsoftGraphUrl(`/v1.0/planner/tasks/${task.id}`),
         },
       },
     }

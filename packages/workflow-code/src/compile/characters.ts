@@ -11,9 +11,9 @@
 
 import type { File, Node, NumericLiteral } from '@babel/types'
 import { containsNulCharacter, sanitizeForJsonb } from '@sim/utils/string'
-import { childNodes } from '../babel'
+import { childNodes, sdkImports } from '../babel'
 import type { BlockKey } from '../model'
-import { SDK_MODULE, VERBATIM_TEMPLATE_TAGS } from '../sdk'
+import { VERBATIM_TEMPLATE_TAGS } from '../sdk'
 import type { Reporter } from './report'
 
 /** The index of the first character `sanitizeForJsonb` would replace, or `-1`. */
@@ -60,17 +60,11 @@ export function checkStorableText(
  * imports as compile binds them, so `import { t as js }` stays a cooked `t`.
  */
 function verbatimTagNames(ast: File): ReadonlySet<string> {
-  const names = new Set<string>()
-  for (const statement of ast.program.body) {
-    if (statement.type !== 'ImportDeclaration' || statement.source.value !== SDK_MODULE) continue
-    for (const specifier of statement.specifiers) {
-      if (specifier.type !== 'ImportSpecifier') continue
-      const { imported } = specifier
-      const name = imported.type === 'Identifier' ? imported.name : imported.value
-      if (VERBATIM_TEMPLATE_TAGS.has(name)) names.add(specifier.local.name)
-    }
-  }
-  return names
+  return new Set(
+    sdkImports(ast.program.body)
+      .filter(({ imported }) => VERBATIM_TEMPLATE_TAGS.has(imported))
+      .map(({ local }) => local)
+  )
 }
 
 /** The value a literal node reads as: a string literal's, a template quasi's cooked text. */

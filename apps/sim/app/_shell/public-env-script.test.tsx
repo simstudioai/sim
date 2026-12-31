@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PUBLIC_ENV_ATTRIBUTE } from '@/lib/core/config/env'
 import {
-  PublicEnvScript,
   publicEnvHtmlAttributes,
+  PublicEnvScript,
   serializePublicEnv,
 } from '@/app/_shell/public-env-script'
 

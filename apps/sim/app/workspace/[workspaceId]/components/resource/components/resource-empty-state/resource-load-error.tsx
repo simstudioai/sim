@@ -9,7 +9,7 @@ interface ResourceLoadErrorProps {
 export function ResourceLoadError({ message, onRetry }: ResourceLoadErrorProps) {
   return (
     <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-      <p className='text-[var(--text-error)] text-small'>{message}</p>
+      <p className='text-small text-[var(--text-error)]'>{message}</p>
       <Chip onClick={onRetry}>Retry</Chip>
     </div>
   )

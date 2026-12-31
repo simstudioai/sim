@@ -25,7 +25,7 @@ describe('executePersonaTool', () => {
       toolId: 'persona_import_accounts',
       input,
       headers: new Headers(),
-      context: { ...createExecutionContext(), userId: 'user-1' },
+      context: { ...createExecutionContext(), workspaceId: 'workspace-1', userId: 'user-1' },
       requestId: 'request-1',
       signal: controller.signal,
     }
@@ -33,6 +33,8 @@ describe('executePersonaTool', () => {
     expect((await executePersonaTool(request)).status).toBe(200)
     expect(mocks.importPersonaAccounts).toHaveBeenCalledWith(input, {
       userId: 'user-1',
+      workspaceId: 'workspace-1',
+      fileReader: expect.any(Function),
       requestId: 'request-1',
       signal: controller.signal,
     })

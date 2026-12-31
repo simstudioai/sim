@@ -3,14 +3,20 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
-import { htmlToPlainText, joinTagArray, parseMultiValue, parseTagDate } from '@/connectors/utils'
+import {
+  htmlToPlainText,
+  joinTagArray,
+  looksLikeHtml,
+  parseMultiValue,
+  parseTagDate,
+} from '@/connectors/utils'
 import {
   DEFAULT_MAX_ARTICLES,
   DEFAULT_MAX_TICKETS,
   DEFAULT_ZOHO_DESK_DATA_CENTER,
   ZOHO_DESK_DATA_CENTER_BASES,
-  type ZohoDeskDataCenter,
   zohoDeskConnectorMeta,
+  type ZohoDeskDataCenter,
 } from '@/connectors/zoho-desk/meta'
 
 const logger = createLogger('ZohoDeskConnector')
@@ -215,9 +221,6 @@ function readDataArray<T>(body: Record<string, unknown>): T[] {
   return Array.isArray(body.data) ? (body.data as T[]) : []
 }
 
-/** Matches a value that carries HTML markup rather than plain prose. */
-const HTML_MARKUP_PATTERN = /<[a-z][\s\S]*>/i
-
 /**
  * Renders a Zoho content value as plain text. Zoho spells the HTML discriminator
  * both as `html` (comments) and `text/html` (threads), so both are matched.
@@ -234,7 +237,7 @@ function toPlainText(content: string | undefined, contentType: string | undefine
     const isHtml = normalized === 'html' || normalized.startsWith('text/html')
     return isHtml ? htmlToPlainText(content) : content
   }
-  return HTML_MARKUP_PATTERN.test(content) ? htmlToPlainText(content) : content
+  return looksLikeHtml(content) ? htmlToPlainText(content) : content
 }
 
 /**

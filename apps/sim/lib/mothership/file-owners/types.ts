@@ -6,6 +6,8 @@ import type { EditableFileOwner, FileOwner, OwnedFileTarget } from '@/lib/worksp
 
 export interface ChatFileIngress {
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   workspaceId?: string
   chatId?: string
   requestMode?: string

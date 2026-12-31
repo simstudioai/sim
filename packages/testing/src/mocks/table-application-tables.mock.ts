@@ -27,6 +27,8 @@ export const tableApplicationTablesMockFns = {
   mockReadTableDetailsUseCaseAuthorize: vi.fn(),
   mockUpdateTableUseCase: vi.fn(),
   mockUpdateTableUseCaseAuthorize: vi.fn(),
+  mockUpdateTableSettingsUseCase: vi.fn(),
+  mockUpdateTableSettingsUseCaseAuthorize: vi.fn(),
   mockDeleteTableUseCase: vi.fn(),
   mockDeleteTableUseCaseAuthorize: vi.fn(),
   mockRestoreTableUseCase: vi.fn(),
@@ -79,6 +81,11 @@ export const tableApplicationTablesMock = {
     operation: { id: 'tables.update' },
     authorize: fns.mockUpdateTableUseCaseAuthorize,
     execute: fns.mockUpdateTableUseCase,
+  },
+  updateTableSettingsUseCase: {
+    operation: { id: 'tables.update' },
+    authorize: fns.mockUpdateTableSettingsUseCaseAuthorize,
+    execute: fns.mockUpdateTableSettingsUseCase,
   },
   deleteTableUseCase: {
     operation: { id: 'tables.delete' },

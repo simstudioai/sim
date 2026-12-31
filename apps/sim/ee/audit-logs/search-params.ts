@@ -23,8 +23,8 @@ export const auditLogFilterParsers = {
   /**
    * Nullable by design: the feed is organization-wide unless a link narrows it, and
    * the usage panel's workspace drill-down is what does. Only the id is stored — the
-   * name is resolved from the loaded workspace list, so a stale id from an old link
-   * clears the filter rather than labelling it with nothing.
+   * name is looked up by that id, so a stale id from an old link clears the filter
+   * rather than labelling it with nothing.
    */
   workspace: parseAsString,
   timeRange: parseAsTimeRange.withDefault(DEFAULT_AUDIT_TIME_RANGE),

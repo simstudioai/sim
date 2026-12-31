@@ -6,22 +6,31 @@
 import {
   ENTERPRISE_MASTER_ENV_VAR,
   type EnterpriseFeatureState,
+  isEnterpriseFeatureConfigured,
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
-import { isSandboxKindAvailable } from '@sim/deployment-config/env-capabilities'
+import {
+  EMAIL_CAPABILITY,
+  inspectCapability,
+  isSandboxKindAvailable,
+  knowledgeEmbeddingFamily,
+  LLM_KEY_POOLS,
+  parseAllowedModelProviders,
+} from '@sim/deployment-config/env-capabilities'
 import {
   getRegistrationPolicy,
   type RegistrationMode,
   resolveRegistrationMode,
 } from '@sim/deployment-config/registration'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { resolveCostMultiplier } from './cost-multiplier'
 import {
   readProjectedBoolean,
   readProjectedEnterpriseFeatures,
   readProjectedRegistrationMode,
 } from './deployment-projection'
-import { env, envBoolean, envNumber, getEnv } from './env'
+import { env, envBoolean, getEnv } from './env'
 
 /**
  * Is the application running in production mode
@@ -63,24 +72,26 @@ try {
  */
 const forceHosted = !isProd && isTruthyEnv(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
 
-export const isHosted = forceHosted || appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
+export const isHosted = forceHosted || isSimHostedHostname(appHostname)
 
 /**
- * Are the Chat module's surfaces shown. On by default, so a deployment that
- * already has `COPILOT_API_KEY` keeps Chat without setting anything; the setup
- * wizard writes the opt-out when you skip the key.
+ * Are the Chat module's surfaces shown. On Sim Cloud always; on a self-hosted deployment only once
+ * `COPILOT_API_KEY` connects it to a Mothership, so an install without one shows no Chat surfaces
+ * that reject every message. `NEXT_PUBLIC_CHAT_DISABLED` hides Chat everywhere.
  *
- * This governs presentation only. Whether Chat can actually reach the mothership
- * is a separate question answered by `COPILOT_API_KEY`, which gates the paths
- * that need it (the Sim Chat block, prompt-job claims, inbox execution). Keeping
- * them separate is what lets this be a single variable: the secret key could
- * never be read in the browser, but `NEXT_PUBLIC_CHAT_DISABLED` can — no twin to
- * keep in sync.
+ * This governs presentation only; the paths that call the Mothership (the Sim Chat block,
+ * prompt-job claims, inbox execution) check `COPILOT_API_KEY` themselves. The key never reaches
+ * the browser, which reads the server's answer from the deployment-shape projection. A document
+ * without one (a bare 404 or `global-error` shell) shows Chat only on a Sim Cloud hostname.
  *
  * Read at module scope or inline during render only. Resolving it through
  * `useState`/`useEffect` would render chat surfaces before removing them.
  */
-export const isChatEnabled = !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
+export const isChatEnabled =
+  !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED')) &&
+  (typeof window === 'undefined'
+    ? isHosted || Boolean(env.COPILOT_API_KEY)
+    : (readProjectedBoolean('chatEnabled') ?? isSimHostedHostname(window.location.hostname)))
 
 /**
  * Forces the sidebar service-status notice into its critical preview state.
@@ -99,18 +110,15 @@ export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STAT
  * safety toggle. With it off nothing is stamped, gated, or persisted, and an
  * approval stamp arriving from the worker is cleared on the way to the client.
  *
- * The gate is a property of the lane, not only of the tool. Sim can hold a call
- * for a decision on the dispatch lane, where a streaming context and a decision
- * row exist. It cannot on the in-band route (`POST /api/copilot/tools/execute`),
- * which the mothership drives for background lanes, so that route refuses a
- * `requiresApproval` tool outright rather than running it ungated — see
- * `toolRequiresApprovalLane`. Any new execution lane has to answer the same
- * question before this flag is turned on.
+ * The gate is a property of the lane, not only of the tool: Sim holds a call for
+ * a decision on the dispatch lane, where a streaming context and a decision row
+ * exist. Any new execution lane has to answer the same question before this flag
+ * is turned on.
  */
 export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 
-/** Deployment-only opt-in; authenticated resource permissions still apply. */
-export const isMothershipBenchmarkEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
+/** Deployment opt-in for Mothership Plan mode and memory spaces; still limited to effective super-users. */
+export const isMothershipPlanEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
  * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers
@@ -141,6 +149,16 @@ export const isBillingEnabled = resolveServerSwitch(env.BILLING_ENABLED, 'billin
  * Is email verification enabled
  */
 export const isEmailVerificationEnabled = isTruthyEnv(env.EMAIL_VERIFICATION_ENABLED)
+
+/**
+ * Whether an email provider is configured, so a sent email goes somewhere. Server-resolved; the
+ * browser reads the deployment-shape projection, and assumes yes on a document without one, so a
+ * missing projection never claims email is off.
+ */
+export const isEmailConfigured =
+  typeof window === 'undefined'
+    ? inspectCapability(EMAIL_CAPABILITY, env).configured
+    : (readProjectedBoolean('emailConfigured') ?? true)
 
 /**
  * Is authentication disabled (for self-hosted deployments behind private networks)
@@ -389,10 +407,32 @@ export const isAccessControlEnabled = enterpriseFeatures.accessControl
 export const isOrganizationsEnabled = enterpriseFeatures.organizations
 
 /**
- * Is inbox (Sim Mailer) enabled. On by default without billing; usable only with
- * `COPILOT_API_KEY`, which the inbox gates check separately.
+ * Whether deployment configuration entitles inbox (Sim Mailer): `INBOX_ENABLED`, the
+ * enterprise switch, or the billing-off default. Says nothing about whether the keys
+ * it needs are set, so it decides retention of provisioned inboxes, not availability.
+ * Server-only in meaning: the browser's projection carries {@link isInboxEnabled}.
  */
-export const isInboxEnabled = enterpriseFeatures.inbox
+export const isInboxDeploymentEntitled = enterpriseFeatures.inbox
+
+/**
+ * Whether every key Sim Mailer needs is set (the inbox registry entry's `requiresEnv`:
+ * `COPILOT_API_KEY` and `AGENTMAIL_API_KEY`): tasks run on the Chat service and mail goes
+ * through AgentMail, so without both an inbox can neither receive nor answer. The one
+ * configuration check every inbox gate uses. Server-only: the browser holds neither key.
+ */
+export const isInboxConfigured = isEnterpriseFeatureConfigured('inbox', getEnv)
+
+/**
+ * Whether Sim Mailer is available on this deployment. Off the hosted platform that is
+ * the entitlement plus {@link isInboxConfigured}, so settings never offer an inbox the
+ * deployment cannot run. Sim Cloud keeps the entitlement alone: there the plan decides,
+ * at the inbox gates. The browser reads the server's combined answer, the deployment
+ * shape's `inbox`.
+ */
+export const isInboxEnabled =
+  typeof window === 'undefined'
+    ? isInboxDeploymentEntitled && (isHosted || isInboxConfigured)
+    : isInboxDeploymentEntitled
 
 /**
  * Whether deployment configuration entitles custom Function sandboxes.
@@ -507,20 +547,105 @@ export const isDocSandboxEnabled = isSandboxKindAvailable(env, 'doc')
 export const isOllamaConfigured = Boolean(env.OLLAMA_URL)
 
 /**
- * Whether Azure OpenAI / Azure Anthropic credentials are pre-configured at the server level
- * (via AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_ANTHROPIC_ENDPOINT, etc.).
- * When true, the endpoint, API key, and API version fields are hidden in the Agent block UI.
- * Set NEXT_PUBLIC_AZURE_CONFIGURED=true in self-hosted deployments on Azure.
+ * Logs, once per server process, that a deprecated `NEXT_PUBLIC_*` setting is set. These
+ * settings are read on the server only now, so the browser stays silent about them.
  */
-export const isAzureConfigured = isTruthyEnv(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED'))
+function warnDeprecatedSetting(name: string, guidance: string): void {
+  if (typeof window !== 'undefined' || !isTruthyEnv(getEnv(name))) return
+  import('@sim/logger')
+    .then(({ createLogger }) => {
+      createLogger('EnvFlags').warn(`${name} is deprecated and will be removed. ${guidance}`)
+    })
+    .catch(() => {
+      // Fallback during config compilation when logger is unavailable
+    })
+}
 
 /**
- * Whether a Cohere API key is pre-configured server-side for the Knowledge block reranker
- * (`COHERE_API_KEY` or `COHERE_API_KEY_1/2/3`). When true, the Cohere API Key field is hidden
- * in the Knowledge block UI.
- * Set NEXT_PUBLIC_COHERE_CONFIGURED=true in self-hosted deployments that ship a Cohere key.
+ * Whether a self-hosted deployment supplies Azure for its blocks. The Agent block's Azure endpoint,
+ * key, and version fields serve both Azure families, so they are hidden only when the server holds
+ * an endpoint and an API key for both: `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY` and
+ * `AZURE_ANTHROPIC_ENDPOINT` + `AZURE_ANTHROPIC_API_KEY` (the API versions have defaults). Hiding
+ * them with only one family configured would strand the other family's blocks without the fields
+ * they need. Not derived on hosted Sim, whose Azure credentials serve Sim's own features. The
+ * deprecated `NEXT_PUBLIC_AZURE_CONFIGURED` still turns it on.
  */
-export const isCohereConfigured = isTruthyEnv(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED'))
+export const isAzureConfigured = resolveServerSwitch(
+  (!isHosted &&
+    Boolean(env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_KEY) &&
+    Boolean(env.AZURE_ANTHROPIC_ENDPOINT && env.AZURE_ANTHROPIC_API_KEY)) ||
+    isTruthyEnv(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED')),
+  'azureConfigured'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_AZURE_CONFIGURED',
+  'Sim hides the Azure fields on its own once AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_ANTHROPIC_ENDPOINT and AZURE_ANTHROPIC_API_KEY are all set; keep it only to hide them with one Azure family configured.'
+)
+
+/**
+ * Whether the server holds a Cohere API key for the Knowledge block reranker (`COHERE_API_KEY`
+ * or `COHERE_API_KEY_1/2/3`). When true, the Cohere API Key field is hidden in the Knowledge
+ * block UI. The deprecated `NEXT_PUBLIC_COHERE_CONFIGURED` still turns it on.
+ */
+export const isCohereConfigured = resolveServerSwitch(
+  [...LLM_KEY_POOLS.cohere.keys, LLM_KEY_POOLS.cohere.fallbackKey].some((key) =>
+    Boolean(env[key])
+  ) || isTruthyEnv(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED')),
+  'cohereConfigured'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_COHERE_CONFIGURED',
+  'Sim now detects Cohere from COHERE_API_KEY or COHERE_API_KEY_1/2/3; remove it.'
+)
+
+/**
+ * Whether a Bedrock call made without AWS access keys or a saved AWS credential may sign with
+ * this deployment's own AWS credentials (its IAM role, IRSA, task role, or environment keys).
+ * The one rule for every such call: Agent and other model blocks, provider fallbacks, Copilot,
+ * the API, the Embeddings block, and knowledge-base embeddings on a Bedrock model.
+ *
+ * Never on hosted Sim, whose AWS credentials are Sim's own. On a self-hosted deployment, on when
+ * `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is true or the deprecated
+ * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` is; off otherwise. The browser reads the server's
+ * answer to hide the Bedrock key fields while they are empty.
+ */
+export const isBedrockDeploymentCredentialsEnabled = resolveServerSwitch(
+  !isHosted &&
+    (isTruthyEnv(env.BEDROCK_USE_DEPLOYMENT_CREDENTIALS) ||
+      isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))),
+  'bedrockDeploymentCredentials'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+  'Set BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true instead.'
+)
+
+/**
+ * A self-hosted deployment whose own configuration runs Bedrock without keys (a Titan
+ * knowledge-base model, or a Bedrock `DEFAULT_MODEL`) but does not lend its AWS credentials gets
+ * those calls refused, so say which setting is missing once at startup instead of only in
+ * per-call errors.
+ */
+if (
+  typeof window === 'undefined' &&
+  !isHosted &&
+  !isBedrockDeploymentCredentialsEnabled &&
+  (knowledgeEmbeddingFamily(env) === 'bedrock' ||
+    env.DEFAULT_MODEL?.trim().toLowerCase().startsWith('bedrock/'))
+) {
+  import('@sim/logger')
+    .then(({ createLogger }) => {
+      createLogger('EnvFlags').warn(
+        'KB_EMBEDDING_MODEL or DEFAULT_MODEL runs on Bedrock, but BEDROCK_USE_DEPLOYMENT_CREDENTIALS is not true, so those Bedrock calls are refused. Set BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true to let them use the deployment AWS credentials.'
+      )
+    })
+    .catch(() => {
+      // Fallback during config compilation when logger is unavailable
+    })
+}
 
 /**
  * Are workspace invitations disabled for every user (`DISABLE_INVITATIONS`).
@@ -609,6 +734,15 @@ export function getBlacklistedProvidersFromEnv(): string[] {
 }
 
 /**
+ * The model provider ids `ALLOWED_MODEL_PROVIDERS` limits the deployment to, or `null` when it is
+ * unset or empty (every provider allowed). Read it through `isModelProviderHidden`
+ * (`@/lib/core/config/model-providers`), which also applies `BLACKLISTED_PROVIDERS`.
+ */
+export function getAllowedModelProvidersFromEnv(): string[] | null {
+  return parseAllowedModelProviders(env.ALLOWED_MODEL_PROVIDERS)
+}
+
+/**
  * Normalizes a domain entry from the ALLOWED_MCP_DOMAINS env var.
  * Accepts bare hostnames (e.g., "mcp.company.com") or full URLs (e.g., "https://mcp.company.com").
  * Extracts the hostname in either case.
@@ -642,7 +776,7 @@ export function getAllowedMcpDomainsFromEnv(): string[] | null {
  *
  * `COST_MULTIPLIER` is declared as a number but arrives as a string from
  * `process.env` because `createEnv` skips validation, so it is normalized
- * through {@link envNumber}. Unset, empty, non-numeric, and negative values
+ * through `envNumber`. Unset, empty, non-numeric, and negative values
  * fall back to 1.
  */
 export function getCostMultiplier(): number {

@@ -3,9 +3,9 @@ import { db } from '@sim/db'
 import { workspace } from '@sim/db/schema'
 import { and, asc, inArray, isNull, ne } from 'drizzle-orm'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { defineForkUseCase } from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import {
   acquireForkLineageLock,
   setForkLockTimeout,

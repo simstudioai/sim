@@ -299,11 +299,6 @@ export const BRANCH_REF_OUTPUT = {
  * repository. Separate from {@link BRANCH_REF_OUTPUT_PROPERTIES} because
  * `list_prs` reuses those through a pass-through transform that never derives
  * the field, so declaring it there would document an output that tool never emits.
- *
- * The spread sits at the top level of its own const rather than inline under
- * `properties`, which is what lets `scripts/generate-docs.ts` resolve it — that
- * script only expands spreads at depth 0 of a const, and silently emits nothing
- * for the surrounding object otherwise.
  */
 export const PR_BRANCH_REF_OUTPUT_PROPERTIES = {
   ...BRANCH_REF_OUTPUT_PROPERTIES,

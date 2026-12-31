@@ -302,19 +302,18 @@ export const PII_STAGE_META: ReadonlyArray<{
   {
     key: 'logs',
     label: 'Logs',
-    description: 'Redact workflow logs when they are persisted.',
+    description: 'Redact workflow logs before they are stored.',
   },
   {
     key: 'input',
     label: 'Workflow input',
-    description:
-      'Redact the workflow input before execution. Data is redacted during runtime and may affect workflow output.',
+    description: 'Redact the workflow input before it runs. This can change workflow output.',
   },
   {
     key: 'blockOutputs',
     label: 'Block outputs',
     description:
-      'Mask every block output before the next block reads it. Data is redacted during runtime and may affect workflow output and execution performance.',
+      'Redact each block output before the next block reads it. This can change workflow output and slow execution.',
   },
 ]
 

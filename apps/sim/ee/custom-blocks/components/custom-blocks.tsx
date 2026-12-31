@@ -30,7 +30,6 @@ export function CustomBlocks() {
   const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : undefined
   const workspacePermissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection('custom-blocks', workspacePermissions)
-  const permissionsLoading = workspacePermissions.isLoading
 
   const {
     data: canManage,
@@ -71,12 +70,11 @@ export function CustomBlocks() {
   const selectedBlock = selectedBlockId ? blocks.find((b) => b.id === selectedBlockId) : undefined
 
   /**
-   * Hold the first paint while a deep-linked id could still resolve — the
-   * blocks query (`isLoading`, shared with `useCanPublishCustomBlock`) and the
-   * permissions context both gate the detail, so a valid link never flashes
-   * the list before jumping to it. A dead id still falls back to the list.
+   * Hold the first paint while the blocks query (`isLoading`, shared with
+   * `useCanPublishCustomBlock`) loads, so a valid deep link never flashes the
+   * list before jumping to it. A dead id still falls back to the list.
    */
-  if (isLoading || (selectedBlockId !== null && permissionsLoading)) return null
+  if (isLoading) return null
 
   if (entitlementError && canManage === undefined) {
     return (
@@ -88,9 +86,7 @@ export function CustomBlocks() {
 
   if (!canManage) {
     return (
-      <SettingsEmptyState>
-        Custom blocks require an Enterprise plan. Contact your admin to enable them.
-      </SettingsEmptyState>
+      <SettingsEmptyState>Custom blocks aren’t enabled for your organization.</SettingsEmptyState>
     )
   }
 
@@ -130,11 +126,7 @@ export function CustomBlocks() {
     >
       <SettingsSection label={`Blocks (${blocks.length})`}>
         {blocks.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            {canCreate
-              ? 'No custom blocks yet. Click "Create block" to publish a workflow as a block.'
-              : 'No custom blocks yet.'}
-          </SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>No custom blocks yet</SettingsEmptyState>
         ) : filtered.length === 0 ? (
           <SettingsEmptyState variant='inline'>
             No blocks found matching "{searchTerm}"

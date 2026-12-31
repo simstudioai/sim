@@ -70,6 +70,7 @@ export const executeVideoTool: InternalToolOperationHandler = async (request) =>
         workspaceId: request.context.workspaceId,
         workflowId: request.context.workflowId,
         executionId: request.context.executionId,
+        onFalCost: request.onFalCost,
       }
     )
     request.signal?.throwIfAborted()

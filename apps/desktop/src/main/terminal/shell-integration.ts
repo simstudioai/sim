@@ -378,7 +378,7 @@ else
   __sim_prior_debug=\${__sim_prior_debug#trap -- }
   __sim_prior_debug=\${__sim_prior_debug% DEBUG}
   builtin eval "__sim_prior_debug=\${__sim_prior_debug:-''}"
-  builtin trap "__sim_debug \\"\\$_\\"\${__sim_prior_debug:+$'\\n'\$__sim_prior_debug}" DEBUG
+  builtin trap "__sim_debug \\"\\$_\\"\${__sim_prior_debug:+$'\\n'$__sim_prior_debug}" DEBUG
   builtin unset __sim_prior_debug
 
   # bash 5.1 runs every element of an array PROMPT_COMMAND; earlier versions only a string.

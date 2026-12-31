@@ -26,7 +26,7 @@ import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
 
 const comboboxVariants = cva(
-  'flex w-full rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-hidden disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
+  'flex w-full rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
   {
     variants: {
       variant: {
@@ -94,7 +94,7 @@ interface OptionDetailProps extends HTMLAttributes<HTMLSpanElement> {
  */
 export function OptionDetail({ detail, className, ...props }: OptionDetailProps) {
   return (
-    <span className={cn('shrink-0 text-[var(--text-muted)] text-caption', className)} {...props}>
+    <span className={cn('shrink-0 text-caption text-[var(--text-muted)]', className)} {...props}>
       {detail}
     </span>
   )
@@ -113,8 +113,7 @@ export type ComboboxOptionGroup = {
 }
 
 export interface ComboboxProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'>,
-    VariantProps<typeof comboboxVariants> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'>, VariantProps<typeof comboboxVariants> {
   /** Available options for selection */
   options: ComboboxOption[]
   /** Current selected value */
@@ -782,7 +781,7 @@ const Combobox = memo(
                 : continuationLabel}
           </Button>
         ) : truncated && filteredOptions.length > 0 ? (
-          <div className='py-2 text-center text-[var(--text-muted)] text-caption'>
+          <div className='py-2 text-center text-caption text-[var(--text-muted)]'>
             Showing partial results
           </div>
         ) : null
@@ -812,7 +811,7 @@ const Combobox = memo(
             onMouseEnter={() => !option.disabled && setHighlightedIndex(index)}
             className={cn(
               MENU_STYLES.rowLayout,
-              'relative cursor-pointer select-none text-[var(--text-body)]',
+              'relative cursor-pointer text-[var(--text-body)] select-none',
               MENU_STYLES.sizes[size ?? 'md'].className,
               isSelected ? chipActiveSurfaceClass : isHighlighted && 'bg-[var(--surface-hover)]',
               option.disabled && 'cursor-not-allowed opacity-50'
@@ -906,7 +905,7 @@ const Combobox = memo(
                     <button
                       type='button'
                       aria-label={open ? 'Close options' : 'Open options'}
-                      className='-translate-y-1/2 absolute top-1/2 right-[4px] z-10 flex size-6 cursor-pointer items-center justify-center border-0 bg-transparent p-0'
+                      className='absolute top-1/2 right-[4px] z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0'
                       onMouseDown={handleChevronClick}
                     >
                       <ChevronDown
@@ -1059,16 +1058,16 @@ const Combobox = memo(
                   {isLoading ? (
                     <div className='flex items-center justify-center py-3.5'>
                       <Loader className='size-[16px] text-[var(--text-muted)]' animate />
-                      <span className='ml-2 text-[var(--text-muted)] text-caption'>
+                      <span className='ml-2 text-caption text-[var(--text-muted)]'>
                         Loading options...
                       </span>
                     </div>
                   ) : error && filteredOptions.length === 0 ? (
-                    <div className='px-1.5 py-3.5 text-center text-[var(--text-error)] text-caption'>
+                    <div className='px-1.5 py-3.5 text-center text-caption text-[var(--text-error)]'>
                       {error}
                     </div>
                   ) : filteredOptions.length === 0 ? (
-                    <div className='py-3.5 text-center text-[var(--text-muted)] text-caption'>
+                    <div className='py-3.5 text-center text-caption text-[var(--text-muted)]'>
                       {resolvedEmptyMessage}
                     </div>
                   ) : filteredGroups ? (
@@ -1112,7 +1111,7 @@ const Combobox = memo(
                                 }
                                 className={cn(
                                   MENU_STYLES.rowLayout,
-                                  'relative cursor-pointer select-none text-[var(--text-body)]',
+                                  'relative cursor-pointer text-[var(--text-body)] select-none',
                                   MENU_STYLES.sizes[size ?? 'md'].className,
                                   /*
                                      No CSS `:hover` here — `isHighlighted` is the
@@ -1166,7 +1165,7 @@ const Combobox = memo(
                           onMouseEnter={() => setHighlightedIndex(-1)}
                           className={cn(
                             MENU_STYLES.rowLayout,
-                            'relative cursor-pointer select-none text-[var(--text-body)]',
+                            'relative cursor-pointer text-[var(--text-body)] select-none',
                             MENU_STYLES.sizes[size ?? 'md'].className,
                             // Clears the highlight rather than taking it, so unlike option rows it hovers.
                             !multiSelectValues?.length

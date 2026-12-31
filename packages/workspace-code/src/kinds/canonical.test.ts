@@ -12,18 +12,18 @@ import { type CredentialDecl, credentialFingerprint } from './credentials'
 import {
   type ChatCustomizationsDecl,
   type ChatDecl,
-  type DeploymentDecl,
   deploymentCodec,
+  type DeploymentDecl,
 } from './deployment'
-import { type FileDecl, fileCodec } from './files'
+import { fileCodec, type FileDecl } from './files'
 import { type KnowledgeBaseDecl, type KnowledgeChunkingDecl, knowledgeCodec } from './knowledge'
-import { type McpServerDecl, mcpCodec } from './mcp'
+import { mcpCodec, type McpServerDecl } from './mcp'
 import { type SecretDecl, secretFingerprint } from './secrets'
-import { type SkillDecl, skillCodec } from './skills'
+import { skillCodec, type SkillDecl } from './skills'
 import type { TableColumnDecl, TableDecl } from './table'
-import { testTableCodec } from './table.test-helpers'
 import { type TableRowsDecl, tableRowsFingerprint } from './table-rows'
-import { type ToolDecl, toolCodec } from './tools'
+import { testTableCodec } from './table.test-helpers'
+import { toolCodec, type ToolDecl } from './tools'
 
 /** A changed value for every field of `D`. */
 type Changes<D> = { readonly [K in keyof D]-?: Exclude<D[K], undefined> }

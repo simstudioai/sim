@@ -1,3 +1,7 @@
+import {
+  createAccessRequestCatalog,
+  getPermissionGroupAccessState,
+} from '@/lib/access-requests/targets'
 import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common'
 import type { BlockVisibilityState } from '@/lib/core/config/block-visibility'
 import {
@@ -11,10 +15,6 @@ import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
-import {
-  createAccessRequestCatalog,
-  getPermissionGroupAccessState,
-} from '@/ee/access-requests/lib/targets'
 
 /**
  * What a viewer can do with an integration in one workspace — the single

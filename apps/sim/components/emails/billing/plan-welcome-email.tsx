@@ -1,6 +1,7 @@
 import { Link, Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
 interface PlanWelcomeEmailProps {
@@ -13,9 +14,23 @@ interface PlanWelcomeEmailProps {
     /** Credits the trial includes, already formatted for display. */
     credits: string
   }
+  /** Why the checkout's free trial was refused, so the plan is paid from the start. */
+  trialRefusal?: TrialRefusal
 }
 
-export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanWelcomeEmailProps) {
+const TRIAL_REFUSAL_REASONS: Record<TrialRefusal, string> = {
+  'card-unidentified': "Your card couldn't be checked for a free trial",
+  'card-already-trialed': 'Your card has already started a free trial',
+  'account-already-trialed': 'Your account has already started a free trial',
+}
+
+export function PlanWelcomeEmail({
+  planName,
+  userName,
+  loginLink,
+  trial,
+  trialRefusal,
+}: PlanWelcomeEmailProps) {
   const baseUrl = getBaseUrl()
   const cta = loginLink || `${baseUrl}/login`
 
@@ -33,7 +48,10 @@ export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanW
         </Text>
       ) : (
         <Text style={baseStyles.paragraph}>
-          Your {planName} plan is active. You can manage it in Settings → Subscription.
+          Your {planName} plan is active.{' '}
+          {trialRefusal &&
+            `${TRIAL_REFUSAL_REASONS[trialRefusal]}, so your card is charged for ${planName} now instead. `}
+          You can manage it in Settings → Subscription.
         </Text>
       )}
       <EmailButton href={cta}>Open Sim</EmailButton>

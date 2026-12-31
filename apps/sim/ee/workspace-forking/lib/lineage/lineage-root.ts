@@ -1,7 +1,7 @@
 import { workspace } from '@sim/db/schema'
 import { eq, inArray } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
 
 /**
  * Hard ceiling on workspaces one lineage traversal visits: far above real lineages (tens at

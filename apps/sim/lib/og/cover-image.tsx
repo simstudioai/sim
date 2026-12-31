@@ -52,7 +52,7 @@ export const COVER_MAX_TITLE_LINES = 3
 export const COVER_MAX_CAPTION_LINES = 2
 
 /**
- * Söhne Kräftig (weight 500), the typeface of the reference cover template, as
+ * Geist Medium (weight 500, SIL Open Font License, see `geist-LICENSE.txt` beside it), as
  * a plain TTF — Satori (the renderer behind `ImageResponse`) parses neither
  * WOFF2 nor variable fonts.
  *
@@ -73,7 +73,7 @@ export const COVER_MAX_CAPTION_LINES = 2
  * IP, in parallel across build workers.
  */
 const titleFont = await readFile(
-  join(process.cwd(), 'public', 'brand', 'fonts', 'Soehne-Kraftig.ttf')
+  join(process.cwd(), 'public', 'brand', 'fonts', 'Geist-Medium.ttf')
 )
 
 /**
@@ -83,7 +83,7 @@ const titleFont = await readFile(
  * whatever a viewer named them: a caps-heavy or wide-glyph name runs far past
  * the average and clips off the fixed canvas, while a narrow one wraps early
  * for no reason. Measuring against the same font Satori is handed makes the
- * two agree by construction — including for glyphs Söhne has no coverage for
+ * two agree by construction — including for glyphs Geist has no coverage for
  * (CJK, emoji), which measure and render at the same notdef advance because
  * this is the only font in the `fonts` array.
  *
@@ -105,7 +105,7 @@ const CONTAINER_STYLE = {
   justifyContent: 'space-between',
   padding: '26px',
   background: BACKGROUND_COLOR,
-  fontFamily: 'Soehne',
+  fontFamily: 'Geist',
 } satisfies CSSProperties
 const HEADER_STYLE = {
   display: 'flex',
@@ -360,7 +360,7 @@ export function createCoverOgImage(props: CoverOgImageProps) {
     </div>,
     {
       ...COVER_OG_SIZE,
-      fonts: [{ name: 'Soehne', data: titleFont, style: 'normal' as const, weight: 500 as const }],
+      fonts: [{ name: 'Geist', data: titleFont, style: 'normal' as const, weight: 500 as const }],
     }
   )
 }

@@ -8,6 +8,7 @@ import type { DataverseUploadFileInput } from '@/lib/internal/microsoft-datavers
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { getDataverseBaseUrl } from '@/tools/microsoft_dataverse/utils'
 
@@ -18,6 +19,8 @@ export interface DataverseOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function deniedBody(response: Response): Promise<Record<string, unknown>> {
@@ -46,12 +49,7 @@ export async function executeDataverseUploadFile(
     } catch (error) {
       throw new DataverseOperationError(getErrorMessage(error, 'Failed to process file'), 400)
     }
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) {
       throw new DataverseOperationError('File not found', denied.status, await deniedBody(denied))
@@ -61,7 +59,7 @@ export async function executeDataverseUploadFile(
         userFile,
         context.requestId,
         logger,
-        { maxBytes: MAX_UPLOAD_BYTES, signal: context.signal }
+        { reader: context.fileReader, maxBytes: MAX_UPLOAD_BYTES, signal: context.signal }
       )
       buffer = downloaded.buffer
     } catch (error) {

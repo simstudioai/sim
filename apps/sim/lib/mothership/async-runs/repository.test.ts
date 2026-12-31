@@ -151,6 +151,8 @@ describe('run admission and early Stop', () => {
   })
 
   it('resolves a missing workspace from the actor-owned chat before checking Stop', async () => {
+    // Read once to lock the chat's owners, then again under the chat's own lock.
+    queueTableRows(copilotChats, [{ userId: scope.userId, workspaceId: scope.workspaceId }])
     queueTableRows(copilotChats, [{ workspaceId: scope.workspaceId }])
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'run-1', status: 'active' }])
     await createRunSegment({ ...input, workspaceId: undefined })
@@ -198,6 +200,7 @@ describe('durable Sim tool ownership', () => {
       expect(dbChainMockFns.returning).toHaveBeenCalledWith({
         id: copilotRuns.id,
         status: copilotRuns.status,
+        streamId: copilotRuns.streamId,
       })
       expect(dbChainMockFns.set).toHaveBeenCalledWith(
         expect.objectContaining({ status, toolAdmissionClosedAt: expect.anything() })

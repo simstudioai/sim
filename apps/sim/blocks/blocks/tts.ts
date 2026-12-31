@@ -588,11 +588,6 @@ export const TtsBlock: BlockConfig = {
   outputs: {
     audioUrl: { type: 'string', description: 'URL to the generated audio file' },
     audioFile: { type: 'file', description: 'Generated audio file object (UserFile)' },
-    duration: {
-      type: 'number',
-      description: 'Audio duration in seconds',
-      condition: { field: 'provider', value: 'deepgram' },
-    },
     characterCount: { type: 'number', description: 'Number of characters processed' },
     format: { type: 'string', description: 'Audio format' },
     provider: { type: 'string', description: 'TTS provider used' },

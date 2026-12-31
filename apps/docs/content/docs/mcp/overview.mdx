@@ -34,7 +34,7 @@ Claude's hosted connectors call from Anthropic's infrastructure, so your server 
   <Tab value="Claude">
     Add `https://mcp.sim.ai/mcp` as a custom connector under **Customize →
     Connectors**, then connect it and sign in to Sim. For Team or Enterprise,
-    an authorized organization administrator first adds it under **Organization settings → Connectors**. If asked for an OAuth client strategy, choose **Register automatically**. See
+    an organization **Admin** first adds it under **Organization settings → Connectors**. If asked for an OAuth client strategy, choose **Register automatically**. See
     [Claude's custom connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
   </Tab>
   <Tab value="Codex">
@@ -70,7 +70,7 @@ Claude's hosted connectors call from Anthropic's infrastructure, so your server 
   </Tab>
 </Tabs>
 
-For another app that supports remote MCP servers with OAuth, enter the server URL and choose **Streamable HTTP** if asked. Follow that app's connection and sign-in procedure.
+For another app that supports remote MCP servers with OAuth, enter the server URL and choose **Streamable HTTP** if asked.
 
 ## Try it
 
@@ -86,13 +86,11 @@ The agent finds the right operation, reads its inputs, and calls it. See
 
 ## Access and approvals
 
-Access follows the connection credential, workspace role, and operation policy. Each call uses the API's authorization, rate limits, validation, and logging. Personal credentials use your current access; workspace API keys are limited to their workspace. See [Authentication](/mcp/authentication) to choose credential scope or read-only OAuth access.
+Each call goes through the API with its authorization, rate limits, validation, and logging. Personal credentials use your current access; workspace API keys are limited to their workspace. See [Authentication](/mcp/authentication) for read-only access.
 
-The server separates read and write tools; your app controls whether it asks for confirmation before a change.
+Read and write operations use separate tools, so your app can ask for confirmation before a change.
 
 ## Other Sim MCP surfaces
-
-These features have separate purposes:
 
 - [Search MCP](/search/mcp) searches your organization's live provider sources with current access checks.
 - [MCP deployment](/workflows/deployment/mcp) exposes your own workflows as

@@ -49,8 +49,8 @@ import type { CatalogBlock, CatalogSubBlock } from '../catalog/types'
 import { catalogBuildersOfType } from '../catalog/view'
 import {
   type CodeFileLanguage,
-  type CodeFileRef,
   codeFileLanguage,
+  type CodeFileRef,
   codeFileRefs,
   fromCodeFile,
 } from '../code-files'
@@ -83,13 +83,13 @@ import { structuredCodec } from '../structured'
 import { checkStorableText } from './characters'
 import {
   type BlockDecl,
-  type CompileContext,
   catalogBlockOf,
+  type CompileContext,
   EDGE_METHODS,
   lockBinds,
-  type ResolvedBuilder,
   rangeOf,
   recordSpan,
+  type ResolvedBuilder,
   unsupported,
 } from './context'
 import { closest, didYouMean } from './hints'

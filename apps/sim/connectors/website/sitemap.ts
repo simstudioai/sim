@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { Parser } from 'htmlparser2'
 import type { SecureFetchRetryOptions } from '@/lib/knowledge/documents/secure-fetch.server'
 import { normalizePath, type RobotsPolicy } from '@/connectors/website/robots'
@@ -182,7 +183,7 @@ const TRACKING_PARAM = /^(utm_\w+|gclid|fbclid|msclkid)$/i
  */
 export function pageKey(url: string): string {
   const parsed = new URL(url)
-  const path = normalizePath(parsed.pathname).replace(/\/+$/, '')
+  const path = stripTrailingSlashes(normalizePath(parsed.pathname))
   return `${parsed.hostname.replace(/^www\./, '').toLowerCase()}:${parsed.port}${path}${parsed.search}`
 }
 
@@ -197,7 +198,7 @@ export function scopedPage(
   url.hash = ''
   for (const name of [...url.searchParams.keys()])
     if (TRACKING_PARAM.test(name)) url.searchParams.delete(name)
-  const path = normalizePath(url.pathname).replace(/\/+$/, '') || '/'
+  const path = stripTrailingSlashes(normalizePath(url.pathname)) || '/'
   if (NON_PAGE_PATH.test(path) || !isUnderPath(path, scope.site.basePath)) return null
   if (scope.include.length && !scope.include.some((matches) => matches(path))) return null
   if (scope.exclude.some((matches) => matches(path))) return null

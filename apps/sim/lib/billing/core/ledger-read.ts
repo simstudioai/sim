@@ -1,6 +1,7 @@
 import { getPostgresCancellationReason } from '@sim/utils/errors'
 import { sql } from 'drizzle-orm'
 import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
+import { DeadlineExceededError, withinDeadline } from '@/lib/core/utils/deadline'
 import { DatabaseReadDeadlineError, withDatabaseReadRetry } from '@/lib/db/read-retry'
 import type { DbClient, DbTransaction } from '@/lib/db/types'
 
@@ -36,6 +37,21 @@ export function readLedgerBounded<T>(
     },
     { label: 'usage ledger', maxAttempts: 2, maxElapsedMs: budgetMs }
   )
+}
+
+/**
+ * Waits at most `budgetMs` for `read`, counting the time queued for a pool connection, which
+ * {@link readLedgerBounded} deducts from its statement budget only once it holds one. A read past
+ * the budget rejects with {@link DatabaseReadDeadlineError}, which a billing read presents as
+ * temporarily unavailable; the read itself is not cancelled and ends at its own statement timeout.
+ */
+export async function readWithinBudget<T>(read: () => Promise<T>, budgetMs: number): Promise<T> {
+  try {
+    return await withinDeadline(read, Date.now() + budgetMs)
+  } catch (error) {
+    if (error instanceof DeadlineExceededError) throw new DatabaseReadDeadlineError()
+    throw error
+  }
 }
 
 /**

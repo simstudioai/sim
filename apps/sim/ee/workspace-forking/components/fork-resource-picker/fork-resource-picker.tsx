@@ -51,7 +51,7 @@ export function ResourceKindRow({
 
   return (
     <div className='flex flex-col'>
-      <div className='flex items-center gap-2 text-[var(--text-body)] text-sm'>
+      <div className='flex items-center gap-2 text-sm text-[var(--text-body)]'>
         <Checkbox
           size='sm'
           aria-label={`Copy all ${label}`}
@@ -83,7 +83,7 @@ export function ResourceKindRow({
       </div>
 
       {expanded ? (
-        <div className='mt-1 max-h-44 overflow-y-auto border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 py-2'>
+        <div className='mt-1 max-h-44 overflow-y-auto border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
           <div className='flex flex-col gap-0.5'>
             {items.map((item) => {
               const isChecked = selected.has(item.id)
@@ -93,7 +93,7 @@ export function ResourceKindRow({
                   key={item.id}
                   htmlFor={itemId}
                   className={cn(
-                    'flex min-w-0 items-center gap-2 rounded-md py-0.5 text-[var(--text-body)] text-sm',
+                    'flex min-w-0 items-center gap-2 rounded-md py-0.5 text-sm text-[var(--text-body)]',
                     disabled
                       ? 'cursor-not-allowed opacity-60'
                       : 'cursor-pointer hover:text-[var(--text-primary)]'
@@ -152,7 +152,7 @@ export function FileKindRow({
 
   return (
     <div className='flex flex-col'>
-      <div className='flex items-center gap-2 text-[var(--text-body)] text-sm'>
+      <div className='flex items-center gap-2 text-sm text-[var(--text-body)]'>
         <Checkbox
           size='sm'
           aria-label={`Copy all ${label}`}
@@ -179,7 +179,7 @@ export function FileKindRow({
       </div>
 
       {expanded ? (
-        <div className='mt-1 border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 py-2'>
+        <div className='mt-1 border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
           <ForkFileTree
             folders={folders}
             rootFiles={rootFiles}

@@ -4,6 +4,8 @@ import { authorizeDesktopToolContract } from '@/lib/api/contracts/desktop-tool-a
 import { parseRequest } from '@/lib/api/server'
 import { internalOrchestrationErrorPolicy } from '@/lib/api/server/routes/internal-json-route'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { isSavedLoginSignInAllowedForChat } from '@/lib/desktop/application/availability'
+import { recordChatViewDesktopClaim } from '@/lib/desktop/application/call-audit'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { DESKTOP_TOOL_CLAIM_OWNER } from '@/lib/mothership/async-runs/lifecycle'
 import {
@@ -12,6 +14,7 @@ import {
   getAsyncToolCall,
   getRunSegment,
 } from '@/lib/mothership/async-runs/repository'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import {
   authenticateCopilotRequestSessionOnly,
   createNotFoundResponse,
@@ -23,6 +26,7 @@ import {
   isBackgroundDesktopToolCall,
   isLocalReadToolCall,
 } from '@/lib/mothership/tools/desktop-tools'
+import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
 
 const admissionClosedResponse = () =>
   NextResponse.json(
@@ -90,6 +94,20 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     )
   }
 
+  // permission-group-enforced: browser.saved_logins — a call offered before the group withheld it never runs
+  if (
+    toolCall.toolName === 'browser_fill_saved_login' &&
+    !(await isSavedLoginSignInAllowedForChat(principal, run))
+  )
+    return NextResponse.json({ error: capabilityRefusal('browser.saved_logins') }, { status: 403 })
+
+  const recordClaim = () =>
+    recordChatViewDesktopClaim({
+      toolCallId: toolCall.toolCallId,
+      toolName: toolCall.toolName,
+      run,
+    })
+
   if (toolCall.toolName === 'import_local_files') {
     if (typeof args.targetWorkspaceId !== 'string')
       return NextResponse.json({ error: 'A target workspace is required' }, { status: 400 })
@@ -97,6 +115,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       await resolveInvocationWorkspace(
         {
           userId,
+          userIsActing: !(await isStandInChat(run.chatId)),
           chatId: run.chatId,
           workspaceId: run.workspaceId ?? undefined,
           organizationId: run.organizationId ?? undefined,
@@ -127,6 +146,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           : {}),
       })
       if (outcome !== 'claimed') return refusedClaimResponse(outcome, alreadyStarted)
+      recordClaim()
     } else if (
       toolCall.status !== 'running' ||
       toolCall.claimedBy !== DESKTOP_TOOL_CLAIM_OWNER.files
@@ -147,6 +167,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         claimedBy: DESKTOP_TOOL_CLAIM_OWNER.files,
       })
       if (outcome !== 'claimed') return refusedClaimResponse(outcome, notPending)
+      recordClaim()
     } else if (toolCall.claimedBy !== null && toolCall.claimedBy !== DESKTOP_TOOL_CLAIM_OWNER.files)
       return notPending()
   }
@@ -169,6 +190,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       claimedBy: actionClaimOwner,
     })
     if (outcome !== 'claimed') return refusedClaimResponse(outcome, notPending)
+    recordClaim()
   }
 
   return NextResponse.json({

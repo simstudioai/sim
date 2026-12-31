@@ -4,9 +4,9 @@ import { memo, useRef, useState } from 'react'
 import {
   Button,
   ChevronDown,
-  Cursor,
   chipHoverSurfaceClass,
   cn,
+  Cursor,
   disclosureChevronClass,
   Hand,
   Popover,
@@ -93,7 +93,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
   return (
     <>
       <CanvasToolbar
-        fitLabel='Fit to View'
+        fitLabel='Fit to view'
         fitShortcut='⌘⇧F'
         onFit={handleFitToView}
         onContextMenu={handleContextMenu}
@@ -107,7 +107,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
                   <Tooltip.Trigger asChild>
                     <Button
                       aria-label={mode === 'hand' ? 'Mover' : 'Pointer'}
-                      className='pointer-coarse:size-11 size-[28px] rounded-sm p-0'
+                      className='size-[28px] rounded-sm p-0 pointer-coarse:size-11'
                       variant='active'
                     >
                       {mode === 'hand' ? (
@@ -121,7 +121,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
                     aria-label='Change canvas mode'
                     variant='ghost'
                     className={cn(
-                      'pointer-coarse:size-11 size-[20px] rounded-sm p-0',
+                      'size-[20px] rounded-sm p-0 pointer-coarse:size-11',
                       chipHoverSurfaceClass
                     )}
                   >

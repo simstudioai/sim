@@ -1,4 +1,5 @@
 import { FileParserError } from '@/lib/file-parsers/errors'
+import { isOle2Container } from '@/lib/file-parsers/office-archive'
 import { isEncryptedOoxmlContainer } from '@/lib/file-parsers/ooxml-encryption'
 import type { FileParseOptions } from '@/lib/file-parsers/types'
 import { decodeTextBuffer, detectBomlessUtf16 } from '@/lib/file-parsers/utils'
@@ -39,7 +40,6 @@ export type SniffedKind =
 const PDF_HEAD_WINDOW = 1024
 const TEXT_HEAD_WINDOW = 4096
 const PDF_SIGNATURE = Buffer.from('%PDF-', 'latin1')
-const OLE2_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
 /** An RTF file is a group opening with the `rtf` control word; nothing may precede it. */
 const RTF_SIGNATURE = Buffer.from('{\\rtf', 'latin1')
 
@@ -179,7 +179,7 @@ export function sniffFileKind(buffer: Buffer, declaredExtension?: string): Sniff
       ? buffer.subarray(0, PDF_HEAD_WINDOW).indexOf(PDF_SIGNATURE) !== -1
       : startsWithPdfSignature(buffer)
   if (isPdf) return 'pdf'
-  if (buffer.length >= OLE2_SIGNATURE.length && buffer.subarray(0, 8).equals(OLE2_SIGNATURE)) {
+  if (isOle2Container(buffer)) {
     return isEncryptedOoxmlContainer(buffer) ? 'encrypted-ooxml' : 'ole2'
   }
   if (isZipShaped(buffer)) return classifyZip(buffer)

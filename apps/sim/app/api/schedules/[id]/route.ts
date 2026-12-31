@@ -1,4 +1,3 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { workflowSchedule } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -33,9 +32,8 @@ type ScheduleRow = typeof workflowSchedule.$inferSelect
 async function fetchAndAuthorize(
   requestId: string,
   scheduleId: string,
-  userId: string,
-  action: 'read' | 'write'
-): Promise<{ schedule: ScheduleRow; workspaceId: string | null } | NextResponse> {
+  userId: string
+): Promise<ScheduleRow | NextResponse> {
   const [schedule] = await db
     .select()
     .from(workflowSchedule)
@@ -55,7 +53,7 @@ async function fetchAndAuthorize(
   const authorization = await authorizeWorkflowByWorkspacePermission({
     workflowId: schedule.workflowId,
     userId,
-    action,
+    action: 'read',
   })
 
   if (!authorization.workflow) {
@@ -64,14 +62,14 @@ async function fetchAndAuthorize(
   }
 
   if (!authorization.allowed) {
-    logger.warn(`User not authorized to modify schedule: ${scheduleId}`, { requestId })
+    logger.warn(`User not authorized to read schedule: ${scheduleId}`, { requestId })
     return NextResponse.json(
-      { error: authorization.message || 'Not authorized to modify this schedule' },
+      { error: authorization.message || 'Not authorized to view this schedule' },
       { status: authorization.status }
     )
   }
 
-  return { schedule, workspaceId: authorization.workflow.workspaceId ?? null }
+  return schedule
 }
 
 export const GET = withRouteHandler(
@@ -94,10 +92,9 @@ export const GET = withRouteHandler(
 
       // fetchAndAuthorize already loads the full row (and 404s if missing), so
       // return it directly — no second query.
-      const authResult = await fetchAndAuthorize(requestId, scheduleId, session.user.id, 'read')
-      if (authResult instanceof NextResponse) return authResult
+      const schedule = await fetchAndAuthorize(requestId, scheduleId, session.user.id)
+      if (schedule instanceof NextResponse) return schedule
 
-      const { schedule } = authResult
       return NextResponse.json({
         schedule: {
           ...schedule,
@@ -162,50 +159,3 @@ export const PUT = defineInternalJsonRoute({
     }
   },
 })
-
-export const DELETE = withRouteHandler(
-  async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
-    const requestId = generateRequestId()
-
-    try {
-      const { id: scheduleId } = await params
-
-      const session = await getSession()
-      if (!session?.user?.id) {
-        logger.warn('Unauthorized schedule delete attempt')
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      }
-
-      const result = await fetchAndAuthorize(requestId, scheduleId, session.user.id, 'write')
-      if (result instanceof NextResponse) return result
-      const { schedule, workspaceId } = result
-
-      await db.delete(workflowSchedule).where(eq(workflowSchedule.id, scheduleId))
-
-      logger.info(`Deleted schedule: ${scheduleId}`)
-
-      recordAudit({
-        workspaceId,
-        actorId: session.user.id,
-        actorName: session.user.name,
-        actorEmail: session.user.email,
-        action: AuditAction.SCHEDULE_DELETED,
-        resourceType: AuditResourceType.SCHEDULE,
-        resourceId: scheduleId,
-        resourceName: schedule.jobTitle ?? undefined,
-        description: `Deleted schedule "${schedule.jobTitle ?? scheduleId}"`,
-        metadata: {
-          sourceType: schedule.sourceType,
-          cronExpression: schedule.cronExpression,
-          timezone: schedule.timezone,
-        },
-        request,
-      })
-
-      return NextResponse.json({ message: 'Schedule deleted successfully' })
-    } catch (error) {
-      logger.error('Error deleting schedule', error)
-      return NextResponse.json({ error: 'Failed to delete schedule' }, { status: 500 })
-    }
-  }
-)

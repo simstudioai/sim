@@ -6,7 +6,7 @@ import { matchesRule, parseGateConfig } from '@/lib/core/config/appconfig-rules'
 import { env } from '@/lib/core/config/env'
 import { getPreviewBlocksFromEnv, isAppConfigEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
-import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
+import { isOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 
 /**
  * Name of the AppConfig configuration profile holding per-block visibility rules.
@@ -70,14 +70,16 @@ async function resolveAdmin(userId: string, executor?: DbOrTx): Promise<boolean>
  * everywhere else: the Organization Search block needs Search on in the workspace's organization,
  * so a personal workspace or an organization without Search never offers a block that would fail.
  */
-async function unavailableOrganizationBlocks(orgId: string | null | undefined): Promise<string[]> {
+async function unavailableOrganizationBlocks(
+  orgId: string | null | undefined,
+  executor?: DbOrTx
+): Promise<string[]> {
   if (!orgId) return ['organization']
   try {
-    return (await isKnowledgeMemberAccessAvailable({ organizationId: orgId }))
-      ? []
-      : ['organization']
+    return (await isOrganizationSearchAvailable(orgId, executor)) ? [] : ['organization']
   } catch (error) {
-    // An unknown answer hides only the block it is about; every other block stays offered.
+    // An unknown answer hides only the block it is about; every other block stays offered. Inside
+    // a transaction, a failed read has already aborted it, so the caller's request fails closed.
     logger.warn('Could not resolve Search availability for block visibility', {
       organizationId: orgId,
       error: getErrorMessage(error),
@@ -97,12 +99,15 @@ async function unavailableOrganizationBlocks(orgId: string | null | undefined): 
  * this evaluates the whole document, so platform-admin status is resolved at
  * most ONCE per call — and only when some rule actually has `adminEnabled` and
  * the caller didn't already supply `ctx.isAdmin`.
+ *
+ * Every database read goes through `executor`, so a caller holding a transaction passes it and
+ * never needs a second pooled connection.
  */
 export async function getBlockVisibility(
   ctx: BlockVisibilityContext = {},
   executor?: DbOrTx
 ): Promise<BlockVisibilityState> {
-  const unavailable = await unavailableOrganizationBlocks(ctx.orgId)
+  const unavailable = await unavailableOrganizationBlocks(ctx.orgId, executor)
   if (!isAppConfigEnabled) {
     const revealed = new Set(getPreviewBlocksFromEnv())
     return { revealed, disabled: new Set(unavailable), previewTagged: new Set(revealed) }

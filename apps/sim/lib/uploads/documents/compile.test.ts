@@ -1,6 +1,10 @@
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
+  readWorkspaceFileContentMock,
+  readWorkspaceFileContentMockFns,
+} from '@sim/testing/mocks/read-workspace-file-content.mock'
+import {
   readWorkspaceFileMetadataMock,
   readWorkspaceFileMetadataMockFns,
 } from '@sim/testing/mocks/read-workspace-file-metadata.mock'
@@ -10,14 +14,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   loadCompiledDocMock,
   publishCompiledDocArtifactMock,
-  readWorkspaceFileContentMock,
   storeCompiledDocMock,
   runSandboxTaskMock,
 } = vi.hoisted(() => ({
   runSandboxTaskMock: vi.fn(),
   loadCompiledDocMock: vi.fn(),
   publishCompiledDocArtifactMock: vi.fn(),
-  readWorkspaceFileContentMock: vi.fn(),
   storeCompiledDocMock: vi.fn(),
 }))
 
@@ -25,9 +27,10 @@ vi.mock('@/lib/execution/remote-sandbox', () => remoteSandboxMock)
 vi.mock('@/lib/execution/languages', () => ({
   CodeLanguage: { javascript: 'javascript', python: 'python' },
 }))
-vi.mock('@/lib/workspace-files/application/read-workspace-file-content', () => ({
-  readWorkspaceFileContent: { execute: readWorkspaceFileContentMock },
-}))
+vi.mock(
+  '@/lib/workspace-files/application/read-workspace-file-content',
+  () => readWorkspaceFileContentMock
+)
 vi.mock(
   '@/lib/workspace-files/application/read-workspace-file-metadata',
   () => readWorkspaceFileMetadataMock
@@ -52,6 +55,7 @@ import {
 import { DocCompileUserError } from '@/lib/uploads/documents/compile-error'
 
 const executeInSandboxMock = remoteSandboxMockFns.mockExecuteInSandbox
+const { mockReadWorkspaceFileContent } = readWorkspaceFileContentMockFns
 const readMetadataMock = readWorkspaceFileMetadataMockFns.mockReadWorkspaceFileMetadata
 
 const ID = '550e8400-e29b-41d4-a716-446655440000'
@@ -141,7 +145,7 @@ describe('collectReferencedFileIds', () => {
       `example = f"input_path('example') {{input_path('escaped-example')}}"`,
       `path = f"{input_path('actual')}"`,
       `raw = input_path(r'raw-id')`,
-      `nested = f"{f\"{input_path('nested')}\"}"`,
+      `nested = f"{f"{input_path('nested')}"}"`,
       `formatted = f"{value:input_path('format-example'){input_path('width')}}"`,
       `mapping = f"{ {'x': input_path('mapping')} }"`,
       `static = input_path(f'static-id')`,
@@ -226,7 +230,7 @@ describe('collectReferencedFileIds', () => {
     }
     readMetadataMock.mockResolvedValue({ file: record, share: null })
     loadCompiledDocMock.mockResolvedValue(null)
-    readWorkspaceFileContentMock.mockResolvedValue({ file: record, content: Buffer.from('image') })
+    mockReadWorkspaceFileContent.mockResolvedValue({ file: record, content: Buffer.from('image') })
     executeInSandboxMock.mockResolvedValue({
       error: null,
       exportedFileContent: Buffer.from('%PDF-built').toString('base64'),
@@ -252,7 +256,7 @@ describe('collectReferencedFileIds', () => {
         },
       ],
     })
-    expect(readWorkspaceFileContentMock).toHaveBeenCalledWith({
+    expect(mockReadWorkspaceFileContent).toHaveBeenCalledWith({
       principal: FILE_PRINCIPAL,
       input: {
         fileId: ID,
@@ -321,7 +325,7 @@ describe('collectReferencedFileIds', () => {
         ],
       })
     )
-    expect(readWorkspaceFileContentMock).not.toHaveBeenCalled()
+    expect(mockReadWorkspaceFileContent).not.toHaveBeenCalled()
     expect(executeInSandboxMock).not.toHaveBeenCalled()
     expect(publishCompiledDocArtifactMock).toHaveBeenCalledWith(
       'workspace-1',
@@ -377,6 +381,7 @@ describe('isolated-VM compile for Chat', () => {
 
   it('rebuilds a cached build that read an older version of a file it names', async () => {
     const chat = createCopilotChatFilePrincipal({
+      userIsActing: true,
       userId: 'user-1',
       workspaceId: 'workspace-1',
       chatId: 'chat-1',

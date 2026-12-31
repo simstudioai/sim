@@ -24,6 +24,7 @@ export const GET = defineInternalJsonRoute({
     organizationId: params.id,
     limit: query.limit,
     offset: query.offset,
+    search: query.search || undefined,
     sortBy: 'name' as const,
     sortOrder: 'asc' as const,
     includeUsage: query.include === 'usage',

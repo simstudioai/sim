@@ -1,6 +1,6 @@
 import { isPlainRecord } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
-import { discoverMcpServerToolsAsExecutor } from '@/lib/internal/mcp/discover-tools'
+import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 export const listMcpOperations: InternalToolOperationHandler = async (request) => {
@@ -24,7 +24,7 @@ export const listMcpOperations: InternalToolOperationHandler = async (request) =
     throw new Error('Invalid MCP search')
   if (input.cursor !== undefined && (typeof input.cursor !== 'string' || input.cursor.length > 256))
     throw new Error('Invalid MCP cursor')
-  const tools = await discoverMcpServerToolsAsExecutor({
+  const tools = await discoverMcpToolsForOperation({
     workspaceId: request.context.workspaceId,
     context: request.context,
     serverId: input.server,

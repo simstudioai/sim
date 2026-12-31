@@ -4,9 +4,9 @@ import { useState } from 'react'
 import {
   Calendar,
   ChipCombobox,
-  type ComboboxOption,
   chipVariants,
   cn,
+  type ComboboxOption,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -49,13 +49,13 @@ interface UsageLogRowProps {
 function UsageLogRow({ log }: UsageLogRowProps) {
   return (
     <div className='flex items-center gap-2.5 rounded-lg p-2 text-left'>
-      <span className='w-[150px] shrink-0 text-[var(--text-muted)] text-caption'>
+      <span className='w-[150px] shrink-0 text-caption text-[var(--text-muted)]'>
         {formatDateTime(new Date(log.createdAt))}
       </span>
-      <span className='min-w-0 flex-1 truncate text-[var(--text-body)] text-sm'>
+      <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
         {rowLabel(log)}
       </span>
-      <span className='shrink-0 text-[var(--text-muted)] text-caption tabular-nums'>
+      <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
         {formatApportionedCreditCost(log.creditCost, log.hasCost)}
       </span>
     </div>
@@ -108,7 +108,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
     const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`)
     if (!response.ok) {
-      toast.error('Failed to export usage logs')
+      toast.error('Failed to export credit usage')
       return
     }
     if (response.headers.get('X-Export-Truncated') === '1') {
@@ -172,10 +172,10 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
         },
       ]}
       title='Credit usage'
-      description='Every credit-consuming event behind your usage.'
+      description='Each event that used credits.'
     >
       <div className='flex items-center justify-between'>
-        <span className='text-[var(--text-muted)] text-small'>Total: {totalCreditsLabel}</span>
+        <span className='text-small text-[var(--text-muted)]'>Total: {totalCreditsLabel}</span>
         <div className='relative'>
           <ChipCombobox
             options={PERIOD_OPTIONS}
@@ -231,7 +231,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
                 aria-label='Load more usage'
                 className={cn(
                   chipVariants({ fullWidth: true }),
-                  'text-[var(--text-muted)] text-small'
+                  'text-small text-[var(--text-muted)]'
                 )}
               >
                 {isFetchingNextPage ? 'Loading…' : 'Load more'}

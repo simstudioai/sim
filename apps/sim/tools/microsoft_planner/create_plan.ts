@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerCreatePlanResponse,
@@ -48,7 +49,7 @@ export const createPlanTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/planner/plans',
+    url: () => microsoftGraphUrl('/v1.0/planner/plans'),
     method: 'POST',
     headers: (params) => {
       if (!params.accessToken) {
@@ -71,7 +72,7 @@ export const createPlanTool: ToolConfig<
 
       const body = {
         container: {
-          url: `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}`,
+          url: microsoftGraphUrl(`/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}`),
         },
         title: params.title,
       }

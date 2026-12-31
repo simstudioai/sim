@@ -4,8 +4,8 @@ import {
   encodeFrame,
   FRAME_KIND,
   FrameDecoder,
-  INITIAL_CREDIT_BYTES,
   InboundStream,
+  INITIAL_CREDIT_BYTES,
   MAX_FRAME_PAYLOAD_BYTES,
 } from '@/ipc'
 

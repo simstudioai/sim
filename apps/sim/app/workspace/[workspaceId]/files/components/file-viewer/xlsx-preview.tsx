@@ -1,31 +1,35 @@
 'use client'
 
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { Chip } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import type { WorkBook } from 'xlsx'
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-horizontal-wheel-scroll'
 import {
-  readXlsxPreviewData,
-  readXlsxWorkbook,
-  XLSX_MAX_COLUMNS,
-  XLSX_MAX_ROWS,
+  PreviewError,
+  previewFailureReason,
+  PreviewLoadingFrame,
+  resolvePreviewError,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { SheetGridPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid'
+import { truncationNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
+import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-doc-preview-binary'
+import {
+  readXlsxPreview,
+  type XlsxPreviewData,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview-data'
-import { DataTable } from './data-table'
-import { PreviewError, PreviewLoadingFrame, resolvePreviewError } from './preview-shared'
-import { useDocPreviewBinary } from './use-doc-preview-binary'
 
 const logger = createLogger('XlsxPreview')
 
-interface XlsxSheet {
-  name: string
-  headers: string[]
-  rows: string[][]
-  rowTruncated: boolean
-  columnTruncated: boolean
+/**
+ * One version of a file: its tabs and the sheets read so far, by tab index. A sheet that failed to
+ * read keeps its error, so the failure shows on its own tab only.
+ */
+interface ReadSheets {
+  source: ArrayBuffer
+  sheetNames: string[]
+  grids: ReadonlyMap<number, XlsxPreviewData | Error>
 }
 
 export const XlsxPreview = memo(function XlsxPreview({
@@ -35,15 +39,15 @@ export const XlsxPreview = memo(function XlsxPreview({
   file: WorkspaceFileRecord
   workspaceId: string
 }) {
-  const scrollRef = useHorizontalWheelScroll()
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
 
-  const [sheetNames, setSheetNames] = useState<string[]>([])
   const [activeSheet, setActiveSheet] = useState(0)
-  const [currentSheet, setCurrentSheet] = useState<XlsxSheet | null>(null)
-  const [renderError, setRenderError] = useState<string | null>(null)
-  const workbookRef = useRef<WorkBook | null>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
+  /** Grids are kept so returning to a tab does not read it again. */
+  const [readSheets, setReadSheets] = useState<ReadSheets | null>(null)
+  const sheetsOfFile = readSheets?.source === fileData ? readSheets : null
+  const currentSheet = sheetsOfFile?.grids.get(activeSheet) ?? null
 
   useEffect(() => {
     if (!fileData) return
@@ -56,17 +60,15 @@ export const XlsxPreview = memo(function XlsxPreview({
         setRenderError(null)
         await assertOoxmlPreviewWithinLimits(data)
         const XLSX = await import('xlsx')
-        const workbook = readXlsxWorkbook(XLSX, data)
+        const { sheetNames, sheet } = readXlsxPreview(XLSX, data)
         if (!cancelled) {
-          workbookRef.current = workbook
-          setSheetNames(workbook.SheetNames)
+          setReadSheets({ source: data, sheetNames, grids: new Map([[0, sheet]]) })
           setActiveSheet(0)
         }
       } catch (err) {
         if (!cancelled) {
-          const msg = toError(err).message || 'Failed to parse spreadsheet'
-          logger.error('XLSX parse failed', { error: msg })
-          setRenderError(msg)
+          logger.error('XLSX parse failed', { error: toError(err).message })
+          setRenderError(toError(err))
         }
       }
     }
@@ -77,57 +79,40 @@ export const XlsxPreview = memo(function XlsxPreview({
     }
   }, [fileData])
 
-  useEffect(() => {
-    if (sheetNames.length === 0 || !workbookRef.current) return
-
-    let cancelled = false
-
-    async function parseSheet() {
-      try {
-        const XLSX = await import('xlsx')
-        const workbook = workbookRef.current!
-        const name = sheetNames[activeSheet]
-        const sheet = workbook.Sheets[name]
-        const { headers, rows, rowTruncated, columnTruncated } = readXlsxPreviewData(XLSX, sheet)
-        if (!cancelled) {
-          setCurrentSheet({
-            name,
-            headers,
-            rows,
-            rowTruncated,
-            columnTruncated,
-          })
-        }
-      } catch (err) {
-        if (!cancelled) {
-          const msg = toError(err).message || 'Failed to parse sheet'
-          logger.error('XLSX sheet parse failed', { error: msg })
-          setRenderError(msg)
-        }
-      }
+  async function showSheet(index: number) {
+    setActiveSheet(index)
+    if (!sheetsOfFile || sheetsOfFile.grids.has(index)) return
+    const { source, sheetNames } = sheetsOfFile
+    try {
+      const XLSX = await import('xlsx')
+      const { sheet } = readXlsxPreview(XLSX, source, sheetNames[index])
+      setReadSheets((read) =>
+        read?.source === source ? { ...read, grids: new Map(read.grids).set(index, sheet) } : read
+      )
+    } catch (err) {
+      const error = toError(err)
+      logger.error('XLSX sheet parse failed', { error: error.message })
+      setReadSheets((read) =>
+        read?.source === source ? { ...read, grids: new Map(read.grids).set(index, error) } : read
+      )
     }
-
-    parseSheet()
-    return () => {
-      cancelled = true
-    }
-  }, [sheetNames, activeSheet])
+  }
 
   const error = resolvePreviewError(preview.error, renderError)
   if (error) return <PreviewError label='spreadsheet' error={error} />
-  if (!fileData || currentSheet === null) {
+  if (!sheetsOfFile) {
     return <PreviewLoadingFrame className='flex flex-1 flex-col overflow-hidden' />
   }
 
   return (
     <div className='flex flex-1 flex-col overflow-hidden'>
-      <div className='flex shrink-0 items-center border-[var(--border)] border-b bg-[var(--surface-1)] px-2 py-1'>
+      <div className='flex shrink-0 items-center border-b border-[var(--border)] bg-[var(--surface-1)] px-2 py-1'>
         <div className='flex items-center gap-1 overflow-x-auto'>
-          {sheetNames.map((name, i) => (
+          {sheetsOfFile.sheetNames.map((name, i) => (
             <Chip
               key={name}
               active={i === activeSheet}
-              onClick={() => setActiveSheet(i)}
+              onClick={() => showSheet(i)}
               className='shrink-0'
             >
               {name}
@@ -135,19 +120,13 @@ export const XlsxPreview = memo(function XlsxPreview({
           ))}
         </div>
       </div>
-      <div ref={scrollRef} className='flex-1 overflow-auto p-6'>
-        <DataTable headers={currentSheet.headers} rows={currentSheet.rows} />
-        {(currentSheet.rowTruncated || currentSheet.columnTruncated) && (
-          <p className='mt-3 text-center text-[var(--text-muted)] text-caption'>
-            {currentSheet.rowTruncated && currentSheet.columnTruncated
-              ? `Showing first ${XLSX_MAX_ROWS.toLocaleString()} rows and ${XLSX_MAX_COLUMNS.toLocaleString()} columns.`
-              : currentSheet.rowTruncated
-                ? `Showing first ${XLSX_MAX_ROWS.toLocaleString()} rows.`
-                : `Showing first ${XLSX_MAX_COLUMNS.toLocaleString()} columns.`}{' '}
-            Download the file to view all data.
-          </p>
-        )}
-      </div>
+      {currentSheet instanceof Error ? (
+        <PreviewError label='sheet' error={previewFailureReason(currentSheet)} />
+      ) : currentSheet ? (
+        <SheetGridPreview data={currentSheet} notice={truncationNotice(currentSheet)} />
+      ) : (
+        <PreviewLoadingFrame className='flex flex-1 flex-col overflow-hidden' />
+      )}
     </div>
   )
 })

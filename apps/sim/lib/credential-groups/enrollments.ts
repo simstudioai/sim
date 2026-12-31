@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
-  type CredentialGroupOptionConfig,
   credential,
   credentialGroup,
   credentialGroupEnrollment,
   credentialGroupEnrollmentLink,
+  type CredentialGroupOptionConfig,
   mcpServers,
   organization,
   user,
@@ -39,7 +39,10 @@ import {
   revokeCredentialGroupEnrollmentLinks,
 } from '@/lib/credential-groups/links'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
-import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  getManagedMcpConnector,
+  requireManagedMcpConnectorUrl,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organization-setup'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
@@ -60,9 +63,9 @@ import type {
 } from '@/lib/credential-groups/types'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 
 const DELIVERY_CONCURRENCY = 5
 const MAX_ENROLLMENT_PAGE_SIZE = 100
@@ -1568,9 +1571,10 @@ async function credentialGroupMcpOAuthContextFromRow(
   if (!server.managedConnectorId) {
     throw new Error(`Credential Group MCP server ${server.id} has no managed connector ID`)
   }
-  getManagedMcpConnector(server.managedConnectorId)
+  const connector = getManagedMcpConnector(server.managedConnectorId)
+  requireManagedMcpConnectorUrl(connector.id, server.url)
   if (
-    server.managedConnectorId === 'zoom' &&
+    connector.id === 'zoom' &&
     !(await isSearchProviderEnabled('zoom', resourceScopeFromOwner(row)))
   )
     return null
@@ -1583,7 +1587,7 @@ async function credentialGroupMcpOAuthContextFromRow(
     email: row.enrollment.email,
     enrollmentStatus: row.enrollment.status,
     server: {
-      connectorId: getManagedMcpConnector(server.managedConnectorId).id,
+      connectorId: connector.id,
       id: server.id,
       name: server.name,
       url: server.url,

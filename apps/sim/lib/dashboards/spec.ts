@@ -17,8 +17,8 @@ import {
 } from '@/lib/dashboards/time'
 import { measureYamlExpansion } from '@/lib/file-parsers/yaml-limits'
 import {
-  type AnalyticsSelection,
   analyticsQuerySchema,
+  type AnalyticsSelection,
   analyticsSelectionSchema,
 } from '@/lib/table/analytics/schema'
 

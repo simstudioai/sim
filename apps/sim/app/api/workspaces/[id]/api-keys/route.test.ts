@@ -33,7 +33,7 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 import { GET } from '@/app/api/workspaces/[id]/api-keys/route'
 
 const mockGetSession = authMockFns.mockGetSession
-const { mockGetUserEntityPermissions, mockGetWorkspaceById } = permissionsMockFns
+const { mockGetUserEntityPermissions } = permissionsMockFns
 workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockImplementation(
   (...args: unknown[]) => mockGetUserEntityPermissions(...args)
 )
@@ -50,7 +50,6 @@ describe('GET /api/workspaces/[id]/api-keys', () => {
   beforeEach(() => {
     resetDbChainMock()
     mockGetSession.mockResolvedValue({ user: { id: 'reader-1' }, session: { id: 'session' } })
-    mockGetWorkspaceById.mockResolvedValue({ id: 'workspace-1' })
     mockGetUserEntityPermissions.mockResolvedValue('read')
     mockGetApiKeyDisplayFormat.mockResolvedValue('sim_••••legacy')
     queueTableRows(schemaMock.apiKey, [

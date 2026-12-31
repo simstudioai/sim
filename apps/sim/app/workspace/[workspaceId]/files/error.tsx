@@ -8,7 +8,7 @@ export default function FilesError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Failed to load files'
-      description='Something went wrong while loading your files. Please try again.'
+      description='Try again.'
       loggerName='FilesError'
     />
   )

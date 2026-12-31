@@ -45,6 +45,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto'
 import { appendFileSync, readFileSync, writeFileSync } from 'fs'
 import { resolve } from 'path'
+import { isHexEncryptionKey } from '@sim/security/encryption'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
@@ -238,7 +239,7 @@ if (!CONNECTION_STRING) {
 }
 
 const ENCRYPTION_KEY = getEnv('ENCRYPTION_KEY')
-if (!ENCRYPTION_KEY || ENCRYPTION_KEY.length !== 64) {
+if (!isHexEncryptionKey(ENCRYPTION_KEY)) {
   console.error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)')
   process.exit(1)
 }

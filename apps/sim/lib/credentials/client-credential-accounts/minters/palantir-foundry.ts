@@ -17,8 +17,8 @@ import {
   parseProviderJson,
   providerFailureCode,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { normalizeFoundryUrl } from '@/lib/palantir-foundry/instance-url'
 

@@ -68,7 +68,7 @@ describe('server tool adapter authority boundary', () => {
     )
   })
 
-  it('logs unexpected failures in full and returns only a generic system message', async () => {
+  it('logs only the class of an unexpected failure and returns a generic system message', async () => {
     const storageError = new Error('update workspace_files set secret_column = value')
     mocks.routeExecution.mockRejectedValue(storageError)
 
@@ -88,14 +88,12 @@ describe('server tool adapter authority boundary', () => {
       error: `[prepare_file_edit] ${TOOL_RESULT_UNAVAILABLE_ERROR}`,
     })
     expect(result.error).not.toContain('workspace_files')
-    expect(mocks.loggerError).toHaveBeenCalledWith(
-      'Server tool execution failed',
-      {
-        toolId: 'prepare_file_edit',
-        abortSignalAborted: false,
-      },
-      storageError
-    )
+    expect(mocks.loggerError).toHaveBeenCalledWith('Server tool execution failed', {
+      toolId: 'prepare_file_edit',
+      error: expect.objectContaining({ name: 'Error' }),
+      abortSignalAborted: false,
+    })
+    expect(JSON.stringify(mocks.loggerError.mock.calls)).not.toContain('workspace_files')
   })
 
   it('forwards trusted Search provenance independently of model parameters', async () => {

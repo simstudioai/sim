@@ -198,6 +198,15 @@ Create a new secret in a project environment.
 |     ↳ `groupId` | string | Group ID |
 |   ↳ `createdAt` | string | Creation timestamp |
 |   ↳ `updatedAt` | string | Last update timestamp |
+| `approval` | object | Pending secret change request, returned instead of the secret when the environment has a secret approval policy |
+|   ↳ `id` | string | Change request ID |
+|   ↳ `policyId` | string | Approval policy ID |
+|   ↳ `slug` | string | Change request slug |
+|   ↳ `status` | string | Change request status \(e.g., open\) |
+|   ↳ `hasMerged` | boolean | Whether the change has been merged |
+|   ↳ `folderId` | string | Folder ID the change applies to |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 
@@ -258,6 +267,15 @@ Update an existing secret in a project environment.
 |     ↳ `groupId` | string | Group ID |
 |   ↳ `createdAt` | string | Creation timestamp |
 |   ↳ `updatedAt` | string | Last update timestamp |
+| `approval` | object | Pending secret change request, returned instead of the secret when the environment has a secret approval policy |
+|   ↳ `id` | string | Change request ID |
+|   ↳ `policyId` | string | Approval policy ID |
+|   ↳ `slug` | string | Change request slug |
+|   ↳ `status` | string | Change request status \(e.g., open\) |
+|   ↳ `hasMerged` | boolean | Whether the change has been merged |
+|   ↳ `folderId` | string | Folder ID the change applies to |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
 
 </ReferenceDetails>
 
@@ -312,6 +330,15 @@ Delete a secret from a project environment.
 |     ↳ `name` | string | Actor name |
 |     ↳ `membershipId` | string | Membership ID |
 |     ↳ `groupId` | string | Group ID |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+| `approval` | object | Pending secret change request, returned instead of the secret when the environment has a secret approval policy |
+|   ↳ `id` | string | Change request ID |
+|   ↳ `policyId` | string | Approval policy ID |
+|   ↳ `slug` | string | Change request slug |
+|   ↳ `status` | string | Change request status \(e.g., open\) |
+|   ↳ `hasMerged` | boolean | Whether the change has been merged |
+|   ↳ `folderId` | string | Folder ID the change applies to |
 |   ↳ `createdAt` | string | Creation timestamp |
 |   ↳ `updatedAt` | string | Last update timestamp |
 

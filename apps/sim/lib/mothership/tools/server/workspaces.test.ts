@@ -42,9 +42,16 @@ const context: ServerToolContext = {
   toolCallId: 'call',
   copilotToolExecution: true,
   requestMode: 'agent',
+  userIsActing: true,
 }
 const principal = createTrustedOrganizationCopilotPrincipal(
-  { userId: 'actor', organizationId: 'org', chatId: 'chat', delegationId: 'call' },
+  {
+    userIsActing: true,
+    userId: 'actor',
+    organizationId: 'org',
+    chatId: 'chat',
+    delegationId: 'call',
+  },
   { audience: 'sim:workspaces', ttlMs: 60_000 }
 )
 const creationPolicy: Awaited<ReturnType<typeof policy.getWorkspaceCreationPolicy>> = {
@@ -70,9 +77,6 @@ let readPolicy: MockInstance<typeof policy.getWorkspaceCreationPolicy>
 beforeEach(() => {
   readPolicy = vi.spyOn(policy, 'getWorkspaceCreationPolicy')
   vi.spyOn(applicationAudit, 'recordProjectedUseCaseAuditEntries').mockImplementation(mocks.audit)
-})
-
-beforeEach(() => {
   mocks.create.mockResolvedValue(workspace)
   mocks.chat.mockResolvedValue({ organizationId: 'org' })
   mocks.membership.mockResolvedValue([{ role: 'member' }])
@@ -114,6 +118,7 @@ describe('organization workspace creation through the real tool router', () => {
       })
       expect(readPolicy).toHaveBeenCalledExactlyOnceWith({
         userId: 'actor',
+        grants: true,
         activeOrganizationId: 'org',
         pinOrganization: true,
       })
@@ -121,6 +126,7 @@ describe('organization workspace creation through the real tool router', () => {
         name: 'Research',
         skipDefaultWorkflow: skipDefaultWorkflow ?? false,
         userId: 'actor',
+        grants: true,
         organizationId: 'org',
         workspaceMode: 'organization',
         billedAccountUserId: 'billing-owner',
@@ -186,7 +192,11 @@ describe('organization workspace creation through the real tool router', () => {
     mocks.membership.mockResolvedValueOnce([])
     expect(
       await routeExecution('workspaces', { action: 'create', name: 'Research' }, context)
-    ).toEqual({ success: false, message: 'Organization not found' })
+    ).toEqual({
+      success: false,
+      message:
+        'Organization not found for this account. Switch to an account that belongs to the organization.',
+    })
     expect(readPolicy).not.toHaveBeenCalled()
     mocks.chat.mockRejectedValueOnce(new Error('private chat unavailable'))
     expect(

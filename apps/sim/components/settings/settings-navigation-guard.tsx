@@ -61,7 +61,7 @@ export function SettingsNavigationGuard() {
       onOpenChange={(open) => !open && cancelLeave()}
       srTitle='Unsaved changes'
       title='Unsaved changes'
-      text='You have unsaved changes. Are you sure you want to discard them?'
+      text='Discard your unsaved changes?'
       dismissLabel='Keep editing'
       confirm={{ label: 'Discard changes', onClick: confirmLeave }}
     />

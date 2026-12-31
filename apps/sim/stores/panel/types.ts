@@ -118,7 +118,14 @@ export type ChatContext =
    * explicit text selection additionally carry that immutable excerpt and its
    * page/line metadata so the exact selection survives send and chat reload.
    */
-  | { kind: 'browser_tab'; tabId: string; label: string; selection?: BrowserTextSelection }
+  | {
+      kind: 'browser_tab'
+      tabId: string
+      label: string
+      /** The page's address when it was attached; a selection carries its own. */
+      url?: string
+      selection?: BrowserTextSelection
+    }
   | { kind: 'terminal_tab'; terminalId: string; label: string; selection?: TerminalTextSelection }
   /**
    * An excerpt of an earlier message in this chat that the user is replying to.

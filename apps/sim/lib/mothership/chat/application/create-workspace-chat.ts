@@ -15,6 +15,7 @@ export const createWorkspaceChat = defineAuthorizedWorkspaceUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.create',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     principalKinds: ['session'],
     capability: 'none',

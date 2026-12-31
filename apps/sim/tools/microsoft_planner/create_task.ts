@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerCreateResponse,
@@ -94,7 +95,7 @@ export const createTaskTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/planner/tasks',
+    url: () => microsoftGraphUrl('/v1.0/planner/tasks'),
     method: 'POST',
     headers: (params) => {
       if (!params.accessToken) {
@@ -191,7 +192,7 @@ export const createTaskTool: ToolConfig<
         metadata: {
           planId: task.planId,
           taskId: task.id,
-          taskUrl: `https://graph.microsoft.com/v1.0/planner/tasks/${task.id}`,
+          taskUrl: microsoftGraphUrl(`/v1.0/planner/tasks/${task.id}`),
         },
       },
     }

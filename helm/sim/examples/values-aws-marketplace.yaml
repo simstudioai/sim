@@ -6,8 +6,8 @@
 # below. Rendered straight from this repository, the same images resolve to ghcr.io.
 #
 # What this profile does:
-#   - Runs only Sim's own images: app, realtime, migrations, and the cron image for the
-#     scheduled jobs. AWS Marketplace hosts and scans every image a listing can deploy, so
+#   - Runs only Sim's own images: app, realtime, migrations, and cron for the background
+#     jobs. AWS Marketplace hosts and scans every image a listing can deploy, so
 #     the bundled PostgreSQL and Redis stay off and you bring managed services instead.
 #   - Connects to your Amazon RDS for PostgreSQL 17 (with the pgvector extension) and your
 #     Amazon ElastiCache (Redis OSS or Valkey) cluster.
@@ -29,8 +29,8 @@
 #        aws iam create-service-linked-role --aws-service-name license-manager.amazonaws.com
 #   4. S3 buckets for uploads, in the region set below: one per name under app.env
 #      (S3_BUCKET_NAME and the S3_*_BUCKET_NAME purpose buckets), e.g.
-#        aws s3 mb s3://sim-workspace-files --region us-east-1
-#   5. An ACM certificate for the two hostnames below.
+#        aws s3 mb s3://acme-sim-workspace-files --region us-east-1
+#   5. An ACM certificate for the hostname below.
 #   6. Two Secrets in the install namespace (no secret ever goes in this file). The template's
 #      DatabasePasswordArn and CacheAuthTokenArn outputs are the ARNs of the Secrets Manager
 #      secrets holding the two passwords; read each password with:
@@ -56,7 +56,6 @@ app:
       name: sim-app-secrets
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.example.com" # EDIT: your public URL
-    NEXT_PUBLIC_SOCKET_URL: "wss://sim-ws.example.com" # EDIT: the realtime hostname below
     # The listing's product ID, which the Marketplace chart sets; rendered from this repository,
     # set it to the product ID shown on the listing. Its presence turns on the License Manager check.
     AWS_MARKETPLACE_LICENSE_PRODUCT_SKU: "prod-xxxxxxxxxxxxx" # EDIT
@@ -66,15 +65,13 @@ app:
     # multipart), or add AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY to sim-app-secrets.
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-east-1" # EDIT: the bucket's region
-    S3_BUCKET_NAME: "sim-workspace-files" # EDIT
+    S3_BUCKET_NAME: "acme-sim-workspace-files" # EDIT
     # EDIT: execution files need their own bucket; every other purpose uses
     # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
-    S3_EXECUTION_FILES_BUCKET_NAME: "sim-execution-files"
+    S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files" # EDIT
 
 realtime:
   replicaCount: 2
-  env:
-    NEXT_PUBLIC_APP_URL: "https://sim.example.com" # EDIT
 
 postgresql:
   enabled: false
@@ -91,19 +88,11 @@ externalDatabase:
 redis:
   enabled: false
 
-cronjobs:
-  enabled: true
-  # Sim's own scheduler image carries the shell and curl the jobs run with.
-  image:
-    repository: simstudioai/cron
-    tag: ""
-
-# The connection test runs a third-party busybox image, which a Marketplace listing cannot ship.
+# The helm test pods run a third-party curl image (curlimages/curl), which a Marketplace listing cannot ship.
 tests:
   enabled: false
 
 serviceAccount:
-  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/sim-license" # EDIT: the IRSA role
 
@@ -111,15 +100,12 @@ ingress:
   enabled: true
   className: alb
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null # Drop the chart's nginx default; ALB redirects with ssl-redirect below
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
     alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
+  # Realtime is served on this host under /socket.io.
   app:
     host: sim.example.com # EDIT
-  realtime:
-    host: sim-ws.example.com # EDIT
-    paths:
-      - path: /
-        pathType: Prefix

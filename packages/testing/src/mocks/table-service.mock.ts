@@ -30,6 +30,7 @@ export class MockTableConflictError extends Error {
  */
 export const tableServiceMockFns = {
   mockWithLockedTable: vi.fn(),
+  mockWithTableWriteTx: vi.fn(),
   mockGetTableById: vi.fn(),
   mockListTables: vi.fn(),
   mockFindActiveTablesByExactName: vi.fn(),
@@ -58,6 +59,7 @@ export const tableServiceMockFns = {
 export const tableServiceMock = {
   TableConflictError: MockTableConflictError,
   withLockedTable: tableServiceMockFns.mockWithLockedTable,
+  withTableWriteTx: tableServiceMockFns.mockWithTableWriteTx,
   getTableById: tableServiceMockFns.mockGetTableById,
   listTables: tableServiceMockFns.mockListTables,
   findActiveTablesByExactName: tableServiceMockFns.mockFindActiveTablesByExactName,

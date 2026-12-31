@@ -55,9 +55,8 @@ export const projectFileOwnerAdapter: CopilotFileOwnerAdapter = {
         'A Project file target cannot also select a workspace'
       )
     }
-    const { executeProjectFileCliRequest } = await import(
-      '@/lib/mothership/agent-cli/project-files'
-    )
+    const { executeProjectFileCliRequest } =
+      await import('@/lib/mothership/agent-cli/project-files')
     return executeProjectFileCliRequest(request, context, owner.entityId)
   },
   async readMetadata(context, { owner, fileId }) {

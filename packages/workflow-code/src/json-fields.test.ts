@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { BlockCatalog, CatalogBlock } from './catalog/types'
 import {
-  type ChildResultNode,
   canonicalResultNode,
+  type ChildResultNode,
   compiledResultNode,
   folderCompileInput,
   resolveChildResults,

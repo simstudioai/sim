@@ -290,12 +290,7 @@ export const genericHandler: WebhookProviderHandler = {
           const fieldValue = input[fileField.name]
 
           if (fieldValue && typeof fieldValue === 'object') {
-            const uploadedFiles = await processExecutionFiles(
-              fieldValue,
-              executionContext,
-              requestId,
-              userId
-            )
+            const uploadedFiles = await processExecutionFiles(fieldValue, executionContext, userId)
 
             if (uploadedFiles.length > 0) {
               input[fileField.name] = uploadedFiles

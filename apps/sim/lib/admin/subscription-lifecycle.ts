@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
+import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
 import { outboxEvent, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
@@ -87,7 +87,7 @@ async function getLatestOrganizationStripeSubscription(organizationId: string) {
   if (!row?.stripeSubscriptionId) {
     throw new Error('Stripe organization subscription not found')
   }
-  return row
+  return { ...row, stripeSubscriptionId: row.stripeSubscriptionId }
 }
 
 async function resolveInvoicePaymentCharge(
@@ -236,7 +236,7 @@ export async function getDashboardSubscriptionBillingActions(organizationId: str
   const subscriptionRow = await getLatestOrganizationStripeSubscription(organizationId)
   const stripe = requireStripeClient()
   const [paymentHistory, cancellationSync] = await Promise.all([
-    listRecentSubscriptionPayments(stripe, subscriptionRow.stripeSubscriptionId as string),
+    listRecentSubscriptionPayments(stripe, subscriptionRow.stripeSubscriptionId),
     getDashboardCancellationSync(organizationId, subscriptionRow.id),
   ])
   return {
@@ -524,7 +524,7 @@ export async function refundDashboardSubscriptionPayment({
   const subscriptionRow = await getLatestOrganizationStripeSubscription(organizationId)
   const paymentHistory = await listRecentSubscriptionPayments(
     stripe,
-    subscriptionRow.stripeSubscriptionId as string
+    subscriptionRow.stripeSubscriptionId
   )
   const payment = paymentHistory.payments.find((candidate) => candidate.chargeId === chargeId)
   if (!payment) {
@@ -550,7 +550,7 @@ export async function refundDashboardSubscriptionPayment({
         simAdminOperationId: operationId,
         organizationId,
         simSubscriptionId: subscriptionRow.id,
-        requestedByEmail: actor.email ?? 'admin-api',
+        requestedByEmail: actor.email ?? ADMIN_API_ACTOR_ID,
         ...(note ? { adminNote: note } : {}),
       },
     },

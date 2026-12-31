@@ -6,15 +6,20 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ServiceNowBlock } from '@/blocks/blocks/servicenow'
+import { extractErrorMessage } from '@/tools/error-extractors'
 import * as servicenowTools from '@/tools/servicenow'
 import { aggregateTool } from '@/tools/servicenow/aggregate'
 import { DEFAULT_DISPLAY_VALUE } from '@/tools/servicenow/constants'
 import { createIncidentTool } from '@/tools/servicenow/create_incident'
 import { createRecordTool } from '@/tools/servicenow/create_record'
+import { createNormalChangeTool } from '@/tools/servicenow/create_typed_change'
 import { deleteRecordTool } from '@/tools/servicenow/delete_record'
 import { getChangeNextStatesTool } from '@/tools/servicenow/get_change_next_states'
 import { getIncidentTool } from '@/tools/servicenow/get_incident'
+import { identifyReconcileTool } from '@/tools/servicenow/identify_reconcile'
+import { importSetInsertTool } from '@/tools/servicenow/import_set_insert'
 import { listIncidentsTool } from '@/tools/servicenow/list_incidents'
+import { orderCatalogItemTool } from '@/tools/servicenow/order_catalog_item'
 import { readRecordTool } from '@/tools/servicenow/read_record'
 import { searchKnowledgeTool } from '@/tools/servicenow/search_knowledge'
 import type { ServiceNowDeleteParams, ServiceNowReadParams } from '@/tools/servicenow/types'
@@ -785,5 +790,87 @@ describe('ServiceNow URL path segments', () => {
       deleteUrl({ ...auth, tableName: 'incident', sysId: '../../sys_user/abc' })
     ).toThrow()
     expect(() => readUrl({ ...auth, tableName: '..', sysId: 'abc' })).toThrow()
+  })
+})
+
+describe('order_catalog_item', () => {
+  const order = (result: unknown) =>
+    orderCatalogItemTool.transformResponse?.(Response.json({ result }) as never, undefined as never)
+
+  it('still succeeds when the instance returned no request, reporting ordered false', async () => {
+    await expect(order({ cart_id: 'c1', items: [] })).resolves.toMatchObject({
+      success: true,
+      output: { ordered: false, requestNumber: null },
+    })
+  })
+
+  it('reports ordered for a response naming only the request number', async () => {
+    await expect(order({ request_number: 'REQ0010012' })).resolves.toMatchObject({
+      success: true,
+      output: { ordered: true, requestNumber: 'REQ0010012' },
+    })
+  })
+})
+
+describe('Change Management API record writes', () => {
+  it('reads the sys_id the normal change sample returns as a bare string', async () => {
+    const result = await createNormalChangeTool.transformResponse?.(
+      Response.json({
+        result: [
+          {
+            sys_id: 'b0dbda5347c12200e0ef563dbb9a718f',
+            type: { value: 'normal', display_value: 'Normal' },
+            __meta: { ignoredFields: ['no_such_field'] },
+          },
+        ],
+      }) as never,
+      undefined as never
+    )
+    expect(result?.output).toMatchObject({
+      sysId: 'b0dbda5347c12200e0ef563dbb9a718f',
+      ignoredFields: ['no_such_field'],
+    })
+  })
+})
+
+describe('a call ServiceNow answers 200 while part of it failed', () => {
+  it("returns a failed import transform's reason", async () => {
+    const result = await importSetInsertTool.transformResponse?.(
+      Response.json({
+        import_set: 'ISET0010001',
+        staging_table: 'imp_user',
+        result: [{ transform_map: 'User', status: 'error', error_message: 'No user_name given' }],
+      }) as never,
+      undefined as never
+    )
+    expect(result?.output.results[0]).toMatchObject({
+      status: 'error',
+      errorMessage: 'No user_name given',
+    })
+  })
+
+  it('counts the CIs and relations the reconciliation rejected', async () => {
+    const result = await identifyReconcileTool.transformResponse?.(
+      Response.json({
+        result: {
+          items: [{ errorCount: 1 }, { errorCount: 0 }],
+          relations: [{ errorCount: 2 }],
+        },
+      }) as never,
+      undefined as never
+    )
+    expect(result?.output.errorCount).toBe(3)
+  })
+})
+
+describe('a refused call', () => {
+  it("reports ServiceNow's reason, not just its generic message", () => {
+    const data = {
+      error: { message: 'Operation Failed', detail: 'Change is missing an assignment group' },
+      status: 'failure',
+    }
+    expect(extractErrorMessage({ status: 403, data }, updateRecordTool.errorExtractor)).toBe(
+      'Operation Failed: Change is missing an assignment group'
+    )
   })
 })

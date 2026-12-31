@@ -5,7 +5,7 @@ import { tableDelegationPolicy } from '@/lib/table/application/authorization'
 describe('chat table delegation', () => {
   it('satisfies the table read policy only for the mentioned table', () => {
     const principal = createCopilotChatTablePrincipal(
-      { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
+      { userIsActing: true, userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat-1' },
       'table-1'
     )
     const context = {

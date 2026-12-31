@@ -34,4 +34,31 @@ describe('refuseResolvedSecretProjection', () => {
     expect(logged).not.toContain('super-secret-value')
     expect(logged).not.toContain('API_KEY')
   })
+
+  it('logs the failing check without splitting the dedupe, so a looping run still logs once', () => {
+    const registry = new ResolvedSecretTraceRegistry([], scope)
+    for (const check of ['select', 'projection']) {
+      expect(() =>
+        refuseResolvedSecretProjection({
+          site: 'tools.requestTransportModelInput',
+          message: 'Model input could not be safely projected',
+          registry,
+          check,
+          toolId: 'firecrawl_scrape',
+          paramKeys: ['formats'],
+        })
+      ).toThrow()
+    }
+
+    expect(refusalRecords()).toEqual([
+      [
+        'Resolved secret projection refused',
+        expect.objectContaining({
+          check: 'select',
+          toolId: 'firecrawl_scrape',
+          paramKeys: ['formats'],
+        }),
+      ],
+    ])
+  })
 })

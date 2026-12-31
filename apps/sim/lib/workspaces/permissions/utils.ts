@@ -1,23 +1,27 @@
 import { cache } from 'react'
 import { db } from '@sim/db'
-import { member, permissions, user, type WorkspaceMode, workspace } from '@sim/db/schema'
+import {
+  foldedEmail,
+  member,
+  permissions,
+  user,
+  workspace,
+  type WorkspaceMode,
+} from '@sim/db/schema'
 import {
   isOrgAdminRole,
   ORG_ADMIN_ROLES,
   PERMISSION_RANK,
-  type PermissionType,
   permissionSatisfies,
+  type PermissionType,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { HttpError } from '@/lib/core/utils/http-error'
 import type { DbOrTx } from '@/lib/db/types'
 
 export type { PermissionType }
-export interface WorkspaceBasic {
-  id: string
-}
-
 export interface WorkspaceWithOwner {
   id: string
   name: string
@@ -61,20 +65,6 @@ export async function workspaceExists(
     .limit(1)
 
   return !!ws
-}
-
-/**
- * Get a workspace by ID for existence check
- *
- * @param workspaceId - The workspace ID to look up
- * @returns The workspace if found, null otherwise
- */
-export async function getWorkspaceById(
-  workspaceId: string,
-  options?: { includeArchived?: boolean }
-): Promise<WorkspaceBasic | null> {
-  const exists = await workspaceExists(workspaceId, options)
-  return exists ? { id: workspaceId } : null
 }
 
 /**
@@ -123,9 +113,8 @@ async function selectWorkspaceWithOwner(
  * The returned row is SHARED by every consumer in the render. Treat it as immutable — an
  * in-place edit poisons every gate that reads it for the rest of the pass.
  */
-const readWorkspaceWithOwner = cache(
-  (workspaceId: string): Promise<WorkspaceWithOwner | null> =>
-    selectWorkspaceWithOwner(workspaceId, true, db, false)
+const readWorkspaceWithOwner = cache((workspaceId: string): Promise<WorkspaceWithOwner | null> =>
+  selectWorkspaceWithOwner(workspaceId, true, db, false)
 )
 
 /**
@@ -305,19 +294,6 @@ export async function getUserEntityPermissions(
   return highestPermission.permissionType
 }
 
-/**
- * Retrieves a list of users with their associated permissions for a given workspace.
- *
- * A member is `isExternal` when they hold workspace access but belong to a
- * different organization than the workspace (or to any organization when the
- * workspace is personal/grandfathered and has none). The workspace owner is
- * never external. This mirrors the accept-time `external` membership intent so
- * the UI tag matches how the member actually joined.
- *
- * @param workspaceId - The ID of the workspace to retrieve user permissions for.
- * @param resolvedWorkspace - An already-authorized workspace row that avoids a duplicate lookup.
- * @returns A promise that resolves to an array of user objects, each containing user details and their permission type.
- */
 type MemberRoleSource = 'owner' | 'explicit' | 'org-admin'
 
 export interface WorkspaceMemberWithRole {
@@ -352,27 +328,114 @@ export interface WorkspaceMemberWithRole {
   isBilledAccount: boolean
 }
 
-export async function getUsersWithPermissions(
+/** Narrows {@link findWorkspaceMembers} in SQL. Every set field must match. */
+interface WorkspaceMemberFilter {
+  /** Effective roles to keep. An organization admin's effective role is `admin`. */
+  permissionTypes?: readonly PermissionType[]
+  userIds?: readonly string[]
+  /** One member by email, matched case-insensitively. */
+  email?: string
+}
+
+/**
+ * The workspace's effective members that `filter` selects: explicit grants plus organization
+ * owners and admins, who are admins of every workspace in their organization. Filtering runs in
+ * SQL, so a caller after the admins (or one member) never reads the whole roster; an empty filter
+ * reads every member.
+ *
+ * A member is `isExternal` when they hold workspace access but belong to a different organization
+ * than the workspace (or to any organization when the workspace is personal/grandfathered and has
+ * none). The workspace owner is never external. This mirrors the accept-time `external` membership
+ * intent so the UI tag matches how the member actually joined.
+ *
+ * @param resolvedWorkspace - An already-authorized workspace row that avoids a duplicate lookup.
+ */
+export async function findWorkspaceMembers(
   workspaceId: string,
+  filter: WorkspaceMemberFilter,
   resolvedWorkspace?: WorkspaceWithOwner
 ): Promise<WorkspaceMemberWithRole[]> {
+  if (filter.userIds?.length === 0 || filter.permissionTypes?.length === 0) return []
   const ws = resolvedWorkspace ?? (await getWorkspaceWithOwner(workspaceId))
   if (!ws) return []
 
-  const explicitRows = await db
-    .select({
-      userId: user.id,
-      email: user.email,
-      name: user.name,
-      image: user.image,
-      permissionType: permissions.permissionType,
-      joinedAt: permissions.createdAt,
-      userOrganizationId: member.organizationId,
-    })
-    .from(permissions)
-    .innerJoin(user, eq(permissions.userId, user.id))
-    .leftJoin(member, eq(member.userId, user.id))
-    .where(and(eq(permissions.entityType, 'workspace'), eq(permissions.entityId, workspaceId)))
+  const userFilter = and(
+    filter.userIds ? inArray(user.id, [...filter.userIds]) : undefined,
+    filter.email !== undefined
+      ? eq(foldedEmail(user.email), filter.email.trim().toLowerCase())
+      : undefined
+  )
+  const isOrganizationAdmin = ws.organizationId
+    ? exists(
+        db
+          .select({ found: sql`1` })
+          .from(member)
+          .where(
+            and(
+              eq(member.userId, user.id),
+              eq(member.organizationId, ws.organizationId),
+              inArray(member.role, [...ORG_ADMIN_ROLES])
+            )
+          )
+      )
+    : undefined
+  /** External means outside the workspace's organization, or in any organization when it has none. */
+  const isOrganizationMember = exists(
+    db
+      .select({ found: sql`1` })
+      .from(member)
+      .where(
+        and(
+          eq(member.userId, user.id),
+          ws.organizationId ? eq(member.organizationId, ws.organizationId) : undefined
+        )
+      )
+  )
+  const roleFilter = filter.permissionTypes
+    ? or(inArray(permissions.permissionType, [...filter.permissionTypes]), isOrganizationAdmin)
+    : undefined
+
+  const [explicitRows, orgAdmins] = await Promise.all([
+    db
+      .select({
+        userId: user.id,
+        email: user.email,
+        name: user.name,
+        image: user.image,
+        permissionType: permissions.permissionType,
+        joinedAt: permissions.createdAt,
+        isOrganizationMember: sql<boolean>`${isOrganizationMember}`,
+      })
+      .from(permissions)
+      .innerJoin(user, eq(permissions.userId, user.id))
+      .where(
+        and(
+          eq(permissions.entityType, 'workspace'),
+          eq(permissions.entityId, workspaceId),
+          roleFilter,
+          userFilter
+        )
+      ),
+    ws.organizationId
+      ? db
+          .select({
+            userId: user.id,
+            email: user.email,
+            name: user.name,
+            image: user.image,
+            joinedAt: member.createdAt,
+          })
+          .from(member)
+          .innerJoin(user, eq(member.userId, user.id))
+          .where(
+            and(
+              eq(member.organizationId, ws.organizationId),
+              inArray(member.role, [...ORG_ADMIN_ROLES]),
+              userFilter
+            )
+          )
+      : [],
+  ])
 
   const byUser = new Map<string, WorkspaceMemberWithRole>()
 
@@ -384,7 +447,8 @@ export async function getUsersWithPermissions(
       name: row.name,
       image: row.image ?? null,
       permissionType: row.permissionType,
-      isExternal: !isOwner && row.userOrganizationId !== ws.organizationId,
+      isExternal:
+        !isOwner && (ws.organizationId ? !row.isOrganizationMember : row.isOrganizationMember),
       joinedAt: row.joinedAt.toISOString(),
       roleSource: isOwner ? 'owner' : 'explicit',
       isOrgAdmin: false,
@@ -393,53 +457,74 @@ export async function getUsersWithPermissions(
     })
   }
 
-  if (ws.organizationId) {
-    const orgAdmins = await db
-      .select({
-        userId: user.id,
-        email: user.email,
-        name: user.name,
-        image: user.image,
-        joinedAt: member.createdAt,
-      })
-      .from(member)
-      .innerJoin(user, eq(member.userId, user.id))
-      .where(
-        and(
-          eq(member.organizationId, ws.organizationId),
-          inArray(member.role, [...ORG_ADMIN_ROLES])
-        )
-      )
-
-    for (const row of orgAdmins) {
-      const isOwner = row.userId === ws.ownerId
-      const existing = byUser.get(row.userId)
-      if (existing) {
-        existing.permissionType = 'admin'
-        existing.isExternal = false
-        existing.isOrgAdmin = true
-        if (existing.roleSource !== 'owner') {
-          existing.roleSource = isOwner ? 'owner' : 'org-admin'
-        }
-      } else {
-        byUser.set(row.userId, {
-          userId: row.userId,
-          email: row.email,
-          name: row.name,
-          image: row.image ?? null,
-          permissionType: 'admin',
-          isExternal: false,
-          joinedAt: row.joinedAt.toISOString(),
-          roleSource: isOwner ? 'owner' : 'org-admin',
-          isOrgAdmin: true,
-          hasWorkspaceGrant: false,
-          isBilledAccount: row.userId === ws.billedAccountUserId,
-        })
+  for (const row of orgAdmins) {
+    const isOwner = row.userId === ws.ownerId
+    const existing = byUser.get(row.userId)
+    if (existing) {
+      existing.permissionType = 'admin'
+      existing.isExternal = false
+      existing.isOrgAdmin = true
+      if (existing.roleSource !== 'owner') {
+        existing.roleSource = isOwner ? 'owner' : 'org-admin'
       }
+    } else {
+      byUser.set(row.userId, {
+        userId: row.userId,
+        email: row.email,
+        name: row.name,
+        image: row.image ?? null,
+        permissionType: 'admin',
+        isExternal: false,
+        joinedAt: row.joinedAt.toISOString(),
+        roleSource: isOwner ? 'owner' : 'org-admin',
+        isOrgAdmin: true,
+        hasWorkspaceGrant: false,
+        isBilledAccount: row.userId === ws.billedAccountUserId,
+      })
     }
   }
 
-  return Array.from(byUser.values()).sort((a, b) => a.email.localeCompare(b.email))
+  return Array.from(byUser.values())
+    .filter((row) => !filter.permissionTypes || filter.permissionTypes.includes(row.permissionType))
+    .sort((a, b) => a.email.localeCompare(b.email))
+}
+
+/**
+ * Of `userIds`, those who are members of the workspace: an explicit grant, or owner or admin of
+ * its organization. Reads through `executor`, so a transaction checks membership on its own
+ * connection.
+ */
+export async function filterWorkspaceMemberUserIds(
+  workspaceId: string,
+  userIds: readonly string[],
+  executor: DbOrTx = db
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set()
+  const candidates = [...new Set(userIds)]
+  const [granted, organizationAdmins] = await Promise.all([
+    executor
+      .select({ userId: permissions.userId })
+      .from(permissions)
+      .where(
+        and(
+          eq(permissions.entityType, 'workspace'),
+          eq(permissions.entityId, workspaceId),
+          inArray(permissions.userId, candidates)
+        )
+      ),
+    executor
+      .select({ userId: member.userId })
+      .from(member)
+      .innerJoin(workspace, eq(workspace.organizationId, member.organizationId))
+      .where(
+        and(
+          eq(workspace.id, workspaceId),
+          inArray(member.role, [...ORG_ADMIN_ROLES]),
+          inArray(member.userId, candidates)
+        )
+      ),
+  ])
+  return new Set([...granted, ...organizationAdmins].map(({ userId }) => userId))
 }
 
 /** Lightweight profile data for workspace member display (avatars, owner cells). */
@@ -451,7 +536,7 @@ export interface WorkspaceMemberProfile {
 
 /**
  * Fetches minimal profile data (id, name, image) for all members of a workspace.
- * Use this instead of getUsersWithPermissions when you only need display info.
+ * Use this instead of {@link findWorkspaceMembers} when you only need display info.
  */
 export async function getWorkspaceMemberProfiles(
   workspaceId: string
@@ -499,12 +584,9 @@ export async function hasWorkspaceAdminAccess(
  */
 export async function isOrganizationAdminOrOwner(
   userId: string,
-  organizationId: string
+  organizationId: string,
+  executor?: DbOrTx,
+  lock?: 'update' | 'share'
 ): Promise<boolean> {
-  const [row] = await db
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  return isOrgAdminRole(row?.role)
+  return isOrgAdminRole(await readOrganizationRole(userId, organizationId, { executor, lock }))
 }

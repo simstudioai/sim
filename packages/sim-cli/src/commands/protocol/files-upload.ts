@@ -30,8 +30,7 @@ const PROJECT_UPLOAD_OPERATIONS = [
 ] as const
 
 type UploadOperation =
-  | (typeof WORKSPACE_UPLOAD_OPERATIONS)[number]
-  | (typeof PROJECT_UPLOAD_OPERATIONS)[number]
+  (typeof WORKSPACE_UPLOAD_OPERATIONS)[number] | (typeof PROJECT_UPLOAD_OPERATIONS)[number]
 
 async function uploadFile<Operation extends UploadOperation>(
   connect: () => Connection<Operation>,
@@ -80,7 +79,10 @@ export function attachFileUpload(files: Command): void {
     .argument('<path>', 'Local file to upload')
     .allowExcessArguments(false)
     .description('Upload a file to the workspace')
-    .option('--folder <path>', 'Folder path as shown in the app; defaults to the root folder')
+    .option(
+      '--folder <path>',
+      'Existing folder path as shown in the app (create it first with sim files mkdir <path>); defaults to the root folder'
+    )
     .option('--name <name>', 'Store it under a different name')
     .action((path: string, options: FileUploadOptions) =>
       uploadFile(connect, path, options, WORKSPACE_UPLOAD_OPERATIONS)

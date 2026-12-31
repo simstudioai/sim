@@ -85,4 +85,25 @@ export const customToolOperations = {
     contentDelivery: 'none',
     ...ALL_PRINCIPAL_POLICY,
   }),
+  /**
+   * The editor's batch save: each item updates the workspace tool, or the
+   * caller's own legacy personal tool, its id names, and otherwise creates one.
+   * Session only, as is `deleteAvailable`: the legacy match is keyed on the
+   * acting person, whom no API key stands for.
+   */
+  upsert: defineWorkspaceOperation({
+    id: 'custom_tools.upsert',
+    minimumRole: 'write',
+    workspaceApiKey: 'deny',
+    capability: 'custom_tools.use',
+    principalKinds: ['session'],
+  }),
+  /** Deletes a workspace tool, or the caller's own legacy personal tool, by id. */
+  deleteAvailable: defineWorkspaceOperation({
+    id: 'custom_tools.delete_available',
+    minimumRole: 'write',
+    workspaceApiKey: 'deny',
+    capability: 'custom_tools.use',
+    principalKinds: ['session'],
+  }),
 } as const

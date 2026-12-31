@@ -14,10 +14,10 @@ import {
   type ActivityAggregate,
   type ActivityDimension,
   type ActivityMetrics,
+  activityMetrics,
   type ActivityScope,
   type ActivitySort,
   type ActivityStretch,
-  activityMetrics,
   combineActivity,
   EMPTY_ACTIVITY_STRETCH,
 } from '@/lib/billing/core/organization-activity'

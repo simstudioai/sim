@@ -240,11 +240,11 @@ const SubBlockRow = memo(function SubBlockRow({
         changed && '-mx-1 rounded-sm bg-[color-mix(in_srgb,var(--warning)_14%,transparent)] px-1'
       )}
     >
-      <OverflowText label={title} className='text-[var(--text-tertiary)] text-sm capitalize' />
+      <OverflowText label={title} className='text-sm text-[var(--text-tertiary)] capitalize' />
       {displayValue !== undefined && (
         <OverflowText
           label={displayValue}
-          className='flex-1 text-right text-[var(--text-primary)] text-sm'
+          className='flex-1 text-right text-sm text-[var(--text-primary)]'
         />
       )}
     </div>
@@ -451,7 +451,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
     <div
       style={{ '--preview-border-width': `${PREVIEW_CARD_BORDER_WIDTH}px` } as CSSProperties}
       className={cn(
-        'relative w-[250px] select-none rounded-2xl border-[length:var(--preview-border-width)] border-[var(--border)] bg-[var(--surface-2)]',
+        'relative w-[250px] rounded-2xl border-[length:var(--preview-border-width)] border-[var(--border)] bg-[var(--surface-2)] select-none',
         /* Ghost: the same card, just faded, so the eye reads "used to be here" not "broken". */
         isRemoved &&
           'border-[var(--border)] bg-[var(--surface-1)] [&>[data-ghost-content]]:opacity-45'

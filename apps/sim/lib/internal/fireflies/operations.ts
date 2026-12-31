@@ -25,6 +25,7 @@ const UPLOAD_AUDIO_MUTATION = `
 export interface FirefliesOperationContext {
   headers: Headers
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -50,6 +51,7 @@ async function resolveAudioUrl(
   const file = body.audioFile
   const shared = {
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId: context.requestId,
     logger,
     presignExpirySeconds: FIREFLIES_AUDIO_PRESIGN_EXPIRY_SECONDS,

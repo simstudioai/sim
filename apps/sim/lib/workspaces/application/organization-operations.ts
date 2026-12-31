@@ -3,6 +3,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 export const organizationWorkspaceOperations = {
   list: defineOrganizationOperation({
     id: 'organization.workspaces.list',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'member',
     capability: 'copilot.use',
@@ -14,6 +15,7 @@ export const organizationWorkspaceOperations = {
     id: 'organization.workspaces.create',
     contentDelivery: 'none',
     minimumRole: 'member',
+    requiresSeat: true,
     capability: 'workspace.create',
     principalKinds: ['organization_delegated'],
     delegationAudience: 'sim:workspaces',

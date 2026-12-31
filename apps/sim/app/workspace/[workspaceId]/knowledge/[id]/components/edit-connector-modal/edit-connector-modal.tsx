@@ -105,7 +105,7 @@ export function EditConnectorModal({
               : undefined
           }
           primaryAction={{
-            label: form.saving ? 'Saving…' : 'Save',
+            label: form.saving ? 'Saving...' : 'Save',
             onClick: form.save,
             disabled: !form.canSave,
             disabledTooltip: form.saveBlockedReason,

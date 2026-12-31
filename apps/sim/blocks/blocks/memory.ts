@@ -1,4 +1,5 @@
 import { BrainIcon } from '@/components/icons'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { BlockConfig } from '@/blocks/types'
 import { mapperOperation } from '@/blocks/utils'
 
@@ -145,7 +146,7 @@ export const MemoryBlock: BlockConfig = {
         }
 
         if (errors.length > 0) {
-          throw new Error(`Memory Block Error: ${errors.join(', ')}`)
+          throw new UserFailure(`Memory Block Error: ${errors.join(', ')}`)
         }
 
         const baseResult: Record<string, any> = {}

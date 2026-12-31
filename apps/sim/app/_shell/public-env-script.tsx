@@ -1,6 +1,6 @@
 import { connection } from 'next/server'
 import { DEPLOYMENT_SHAPE_ATTRIBUTE } from '@/lib/core/config/deployment-projection'
-import { resolveDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { PUBLIC_ENV_ATTRIBUTE } from '@/lib/core/config/env'
 
 /**
@@ -56,7 +56,7 @@ export function publicEnvHtmlAttributes(): Record<string, string> {
  * prerendered page would carry build-time values instead of the running config.
  */
 export function deploymentShapeHtmlAttributes(): Record<string, string> {
-  return { [DEPLOYMENT_SHAPE_ATTRIBUTE]: JSON.stringify(resolveDeploymentShape()) }
+  return { [DEPLOYMENT_SHAPE_ATTRIBUTE]: JSON.stringify(resolveServerDeploymentShape()) }
 }
 
 /**

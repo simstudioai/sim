@@ -13,7 +13,11 @@ import {
   getHighestPrioritySubscription,
   getOrganizationSubscriptionUsable,
 } from '@/lib/billing/core/subscription'
-import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
+import {
+  type BillingEntity,
+  getBillingPeriodUsageCost,
+  type UsageQueryPeriod,
+} from '@/lib/billing/core/usage-log'
 import { isSubscriptionCycleCloseCurrent } from '@/lib/billing/cycle-close'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
@@ -31,14 +35,37 @@ const logger = createLogger('ThresholdBilling')
 const OVERAGE_THRESHOLD = envNumber(env.OVERAGE_THRESHOLD_DOLLARS, DEFAULT_OVERAGE_THRESHOLD)
 const USAGE_TOTAL_EPSILON = 0.000001
 
-interface OrganizationUsageSnapshot {
-  ownerId: string
-  memberSignature: string
+/**
+ * The subscription fields an organization's overage is priced from: everything
+ * `computeOrgOverageAmount` reads besides the pooled ledger. Membership reaches
+ * the amount only through these (a Team join or leave reconciles `seats`).
+ */
+interface OrganizationOverageTerms {
+  plan: string
+  seats: number | null
+  metadata: unknown
+  billingInterval: string | null
+  periodStart: Date | null
+  periodEnd: Date | null
+  allowancePeriodStart: Date | null
+  allowanceSeatMonths: string | null
 }
 
-interface ThresholdBillingPeriod {
-  start: Date
-  end: Date
+function sameInstant(a: Date | null, b: Date | null): boolean {
+  return a?.getTime() === b?.getTime()
+}
+
+function sameOverageTerms(a: OrganizationOverageTerms, b: OrganizationOverageTerms): boolean {
+  return (
+    a.plan === b.plan &&
+    a.seats === b.seats &&
+    JSON.stringify(a.metadata) === JSON.stringify(b.metadata) &&
+    a.billingInterval === b.billingInterval &&
+    sameInstant(a.periodStart, b.periodStart) &&
+    sameInstant(a.periodEnd, b.periodEnd) &&
+    sameInstant(a.allowancePeriodStart, b.allowancePeriodStart) &&
+    a.allowanceSeatMonths === b.allowanceSeatMonths
+  )
 }
 
 export type ThresholdSettlementErrorCode =
@@ -84,7 +111,7 @@ export class ThresholdSettlementError extends Error {
 
 export interface ThresholdBillingOptions {
   onError?: 'log' | 'throw'
-  expectedBillingPeriod?: ThresholdBillingPeriod
+  expectedBillingPeriod?: UsageQueryPeriod
 }
 
 type InternalThresholdSettlementResult =
@@ -155,7 +182,9 @@ function assertExpectedBillingPeriod(
   options: ThresholdBillingOptions
 ): void {
   const expected = options.expectedBillingPeriod
-  if (!expected) return
+  // A run admitted under a reporting period settles only once its contract has moved onto Stripe's
+  // period, which the reporting one never matches.
+  if (!expected || expected.source === 'reporting') return
 
   if (!periodStart || !periodEnd) {
     logger.error('Resolved subscription is missing its billing period', {
@@ -587,41 +616,24 @@ async function checkAndBillOrganizationOverageThreshold(
       stripeSubscriptionId: orgSubscription.stripeSubscriptionId,
     })
 
-    const memberUsageRows = await db
+    // Only the owner's row: it holds the organization's billed-overage tracker.
+    const [owner] = await db
       .select({
         userId: member.userId,
-        role: member.role,
+        billedOverageThisPeriod: userStats.billedOverageThisPeriod,
       })
       .from(member)
-      .where(eq(member.organizationId, organizationId))
+      .leftJoin(userStats, eq(userStats.userId, member.userId))
+      .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
+      .limit(1)
 
-    logger.debug('Found organization members', {
-      organizationId,
-      memberCount: memberUsageRows.length,
-      members: memberUsageRows.map((m) => ({ userId: m.userId, role: m.role })),
-    })
-
-    if (memberUsageRows.length === 0) {
-      logger.warn('No members found for organization', { organizationId })
-      return requireSettlementStateOutcome(
-        options,
-        'Organization members are required for settlement'
-      )
-    }
-
-    const usageSnapshot = buildOrganizationUsageSnapshot(memberUsageRows)
-    if (!usageSnapshot) {
+    if (!owner) {
       logger.error(
         'Organization has no owner when running threshold billing — data integrity issue, skipping',
         { organizationId }
       )
       return requireSettlementStateOutcome(options, 'Organization owner is required for settlement')
     }
-
-    logger.debug('Found organization owner, starting transaction', {
-      organizationId,
-      ownerId: usageSnapshot.ownerId,
-    })
 
     const ledgerUsage =
       orgSubscription.periodStart && orgSubscription.periodEnd
@@ -651,16 +663,27 @@ async function checkAndBillOrganizationOverageThreshold(
       pooledLedgerUsage: ledgerUsage,
     })
 
-    if (currentOverage < threshold) {
-      logger.debug('Organization threshold billing check below threshold before locking', {
+    // Only a charge that can produce a new invoice takes the settlement locks: past the first
+    // crossing, every other charge would otherwise queue on the owner's rows to find nothing to
+    // bill. A stale (lower) tracker only sends a call on to the locked recheck below.
+    const preLockUnbilledOverage = Math.max(
+      0,
+      currentOverage - toNumber(toDecimal(owner.billedOverageThisPeriod ?? 0))
+    )
+    if (preLockUnbilledOverage < threshold) {
+      logger.debug('Organization unbilled overage below threshold before locking', {
         organizationId,
         ledgerUsage,
         effectiveTeamUsage,
         basePrice,
         currentOverage,
+        unbilledOverage: preLockUnbilledOverage,
         threshold,
       })
-      return noOp(options, 'below-threshold')
+      return noOp(
+        options,
+        preLockUnbilledOverage <= USAGE_TOTAL_EPSILON ? 'already-settled' : 'below-threshold'
+      )
     }
 
     // Validate Stripe identifiers BEFORE mutating credits/trackers.
@@ -751,32 +774,35 @@ async function checkAndBillOrganizationOverageThreshold(
           return requireSettlementState(options, 'Organization state is required for settlement')
         }
 
-        const lockedMemberUsageRows = await tx
+        // The amount was priced before the locks from the owner's tracker and these terms. A
+        // membership change that moves either (an ownership transfer, a Team seat reconcile) since
+        // then refuses the settlement; one that moves neither cannot change what is billed.
+        const [lockedTerms] = await tx
           .select({
-            userId: member.userId,
-            role: member.role,
+            plan: subscription.plan,
+            seats: subscription.seats,
+            metadata: subscription.metadata,
+            billingInterval: subscription.billingInterval,
+            periodStart: subscription.periodStart,
+            periodEnd: subscription.periodEnd,
+            allowancePeriodStart: subscription.allowancePeriodStart,
+            allowanceSeatMonths: subscription.allowanceSeatMonths,
           })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-
-        const lockedUsageSnapshot = buildOrganizationUsageSnapshot(lockedMemberUsageRows)
+          .from(subscription)
+          .where(eq(subscription.id, orgSubscription.id))
+          .limit(1)
         if (
-          !lockedUsageSnapshot ||
-          lockedOwnerId !== usageSnapshot.ownerId ||
-          !organizationUsageSnapshotMatches(usageSnapshot, lockedUsageSnapshot)
+          !lockedTerms ||
+          lockedOwnerId !== owner.userId ||
+          !sameOverageTerms(orgSubscription, lockedTerms)
         ) {
-          logger.debug(
-            'Organization membership changed during threshold billing check; retry later',
-            {
-              organizationId,
-              usageSnapshot,
-              lockedUsageSnapshot,
-              lockedOwnerId,
-            }
-          )
+          logger.info('Organization owner or overage terms changed during threshold billing', {
+            organizationId,
+            ownerChanged: lockedOwnerId !== owner.userId,
+          })
           return retryConcurrentSettlement(
             options,
-            'Organization membership changed during threshold settlement'
+            'Organization owner or overage terms changed during threshold settlement'
           )
         }
 
@@ -943,28 +969,4 @@ async function checkAndBillOrganizationOverageThreshold(
       throw settlementError
     }
   }
-}
-
-function buildOrganizationUsageSnapshot(
-  rows: {
-    userId: string
-    role: string
-  }[]
-): OrganizationUsageSnapshot | null {
-  const owner = rows.find((row) => row.role === 'owner')
-  if (!owner) return null
-
-  const sortedRows = [...rows].sort((a, b) => a.userId.localeCompare(b.userId))
-
-  return {
-    ownerId: owner.userId,
-    memberSignature: sortedRows.map((row) => `${row.userId}:${row.role}`).join('|'),
-  }
-}
-
-function organizationUsageSnapshotMatches(
-  expected: OrganizationUsageSnapshot,
-  actual: OrganizationUsageSnapshot
-): boolean {
-  return expected.ownerId === actual.ownerId && expected.memberSignature === actual.memberSignature
 }

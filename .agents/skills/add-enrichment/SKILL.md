@@ -18,7 +18,7 @@ Because enrichments run on Sim's hosted keys by default, **every provider tool y
 | 2 | **Verify each tool has `hosting`; if not, run `/add-hosted-key`** | `tools/{service}/{action}.ts` |
 | 3 | Write the enrichment definition | `enrichments/{id}/{id}.ts` + `index.ts` |
 | 4 | Register it | `enrichments/registry.ts` |
-| 5 | Verify | tsc / biome / manual run |
+| 5 | Verify | bun check / bun lint / manual run |
 
 ## Architecture (what you're plugging into)
 
@@ -130,7 +130,7 @@ export const ENRICHMENT_REGISTRY: EnrichmentRegistry = {
 
 ## Step 5: Verify
 
-1. `bun run type-check` (from `apps/sim`) and `bunx biome check` on the changed files.
+1. `bun run type-check` (from `apps/sim`) and `bun lint --no-script <files> && bun fmt --check <files>` on the changed files.
 2. In a table → **+ New column → Enrichments** → pick the new enrichment, map its inputs to columns, name the output column(s), Save. Confirm it appears in the catalog with its icon/description.
 3. With hosted keys (or a workspace BYOK key) configured for each provider's service, run a row and confirm the cell fills; the dev-server log shows `Enrichment hit { provider }`. A row whose providers all miss completes blank; a row where every provider errored shows an error cell.
 
@@ -143,4 +143,4 @@ export const ENRICHMENT_REGISTRY: EnrichmentRegistry = {
 - [ ] Enrichment file is client-safe (no `@/tools` import); uses `toolProvider` + shared helpers
 - [ ] `buildParams` returns `null` on insufficient inputs; `mapOutput` returns `null` on a miss
 - [ ] Registered in `enrichments/registry.ts`
-- [ ] tsc + biome clean; created and ran the column end-to-end
+- [ ] type-check + bun lint + bun fmt clean; created and ran the column end-to-end

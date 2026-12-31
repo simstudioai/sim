@@ -60,8 +60,7 @@ const LOOP_CONFIG_FIELDS = [
 const PARALLEL_CONFIG_FIELDS = ['parallelType', 'count', 'distribution'] as const
 
 export type ContainerConfigField =
-  | (typeof LOOP_CONFIG_FIELDS)[number]
-  | (typeof PARALLEL_CONFIG_FIELDS)[number]
+  (typeof LOOP_CONFIG_FIELDS)[number] | (typeof PARALLEL_CONFIG_FIELDS)[number]
 
 /**
  * A loop or parallel container present on both sides whose configuration or

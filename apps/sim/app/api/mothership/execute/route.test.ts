@@ -1,3 +1,4 @@
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
 import {
   billingAttributionMock,
@@ -349,6 +350,42 @@ describe('mothership private trace provenance transport', () => {
     expect(payload).not.toHaveProperty('secretMountPolicy')
     expect(payload).not.toHaveProperty('workspaceContext')
   })
+
+  it.each([
+    { signed: 'names the user', actingUserId: 'user-1', userIsActing: true },
+    { signed: 'names someone else', actingUserId: 'user-2', userIsActing: false },
+    { signed: 'names no one', actingUserId: undefined, userIsActing: false },
+  ])(
+    "counts the user's access grants only when the executor's signed delegation $signed",
+    async ({ actingUserId, userIsActing }) => {
+      authInternalMockFns.mockVerifyInternalDelegationToken.mockResolvedValueOnce({
+        workflowId: 'workflow-1',
+        executionId: 'execution-1',
+        mcpBlockId: 'block-1',
+        subjectUserId: 'user-1',
+        principal: createSessionPrincipal(),
+        ...(actingUserId ? { actingUserId } : {}),
+      })
+      mockRunHeadlessCopilotLifecycle.mockResolvedValue(successResult())
+
+      const response = await POST(
+        createMockRequest(
+          'POST',
+          requestBody,
+          {
+            'X-Sim-Mcp-Delegation': 'signed-block',
+            Authorization: 'Bearer internal',
+            'x-sim-billing-attribution': 'billing',
+          },
+          'http://localhost:3000/api/mothership/execute'
+        ),
+        undefined
+      )
+
+      expect(response.status).toBe(200)
+      expect(mockRunHeadlessCopilotLifecycle.mock.calls.at(-1)?.[1].userIsActing).toBe(userIsActing)
+    }
+  )
 
   it('fails model egress closed when catalog setup fails', async () => {
     mockGetPersonalAndWorkspaceEnv.mockRejectedValueOnce(new Error('catalog unavailable'))

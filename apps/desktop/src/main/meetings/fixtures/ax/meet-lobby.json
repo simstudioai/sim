@@ -1,0 +1,57 @@
+{
+  "synthesized": "Synthesized by hand, not recorded from a real app: a Google Meet tab in Chrome with the People panel open, as anarlog (tools/meeting-capture MeetingAdapter.swift) reads it. Replace with a scrubbed recording once one is made on a real Mac.",
+  "root": {
+    "role": "AXWebArea",
+    "title": "Meet - abc-defg-hij",
+    "children": [
+      {
+        "role": "AXGroup",
+        "description": "Call controls",
+        "children": [
+          {
+            "role": "AXButton",
+            "description": "Turn off microphone"
+          },
+          {
+            "role": "AXButton",
+            "description": "Join now"
+          }
+        ]
+      },
+      {
+        "role": "AXGroup",
+        "description": "People",
+        "children": [
+          {
+            "role": "AXList",
+            "description": "Participants",
+            "children": [
+              {
+                "role": "AXGroup",
+                "children": [
+                  {
+                    "role": "AXStaticText",
+                    "value": "Owen Lee"
+                  },
+                  {
+                    "role": "AXStaticText",
+                    "value": "(You)"
+                  }
+                ]
+              },
+              {
+                "role": "AXGroup",
+                "children": [
+                  {
+                    "role": "AXStaticText",
+                    "value": "Dana Kim"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -30,9 +30,9 @@ import {
   beginFileSearchBuild,
   bindFileSearchBuildArtifact,
   endFileSearchBuildClaim,
+  failFileSearchRevision,
   type FileSearchBuild,
   type FileSearchRevision,
-  failFileSearchRevision,
   publishFileSearchBuild,
 } from '@/lib/workspace-files/search/index-state'
 import {

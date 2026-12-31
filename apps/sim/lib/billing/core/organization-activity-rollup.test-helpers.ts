@@ -305,46 +305,73 @@ export async function legacySummary(testCase: Case, timezone: string) {
   return summarizeActivityDays(await readActivityDays(scope, timezone), timestamps, bucket)
 }
 
-/** Asserts the served summary equals the legacy summary for every case in each zone. */
-export async function expectSummariesMatch(timezones: string[], expectation: Expectation = {}) {
-  for (const timezone of timezones) {
-    for (const testCase of cases(timezone)) {
-      expect(
-        await servedSummary(testCase, timezone, expectation),
-        `${testCase.name} in ${timezone}`
-      ).toEqual(await legacySummary(testCase, timezone))
-    }
+/**
+ * Waits for every read, so none outlives the test that started it, then reports the first failure
+ * in case order.
+ */
+async function settleInOrder<T>(reads: Promise<T>[]): Promise<T[]> {
+  const values: T[] = []
+  for (const result of await Promise.allSettled(reads)) {
+    if (result.status === 'rejected') throw result.reason
+    values.push(result.value)
   }
+  return values
+}
+
+/** Every case in each zone, in the order assertions report them. */
+function zonedCases(timezones: string[]) {
+  return timezones.flatMap((timezone) =>
+    cases(timezone).map((testCase) => ({ testCase, timezone }))
+  )
+}
+
+/**
+ * Asserts the served summary equals the legacy summary for every case in each zone. The reads run
+ * concurrently; the assertions run once all have settled, in case order.
+ */
+export async function expectSummariesMatch(timezones: string[], expectation: Expectation = {}) {
+  const compared = await settleInOrder(
+    zonedCases(timezones).map(async ({ testCase, timezone }) => ({
+      label: `${testCase.name} in ${timezone}`,
+      served: await servedSummary(testCase, timezone, expectation),
+      legacy: await legacySummary(testCase, timezone),
+    }))
+  )
+  for (const { label, served, legacy } of compared) expect(served, label).toEqual(legacy)
 }
 
 /**
  * Asserts every breakdown page, for each dimension and sort, matches the legacy read for every case
- * in each zone.
+ * in each zone. Cases read concurrently; the assertions run once all have settled, in case order.
  */
 export async function expectBreakdownsMatch(
   timezones: string[],
   { served: mustServe = true }: Expectation = {}
 ) {
-  for (const timezone of timezones) {
-    for (const testCase of cases(timezone)) {
+  const compared = await settleInOrder(
+    zonedCases(timezones).map(async ({ testCase, timezone }) => {
       const scope = scopeOf(testCase)
+      const pages: { label: string; legacy: unknown; rollup: unknown }[] = []
       for (const dimension of ACTIVITY_DIMENSIONS) {
         for (const sort of ACTIVITY_SORTS) {
           for (let page = 0; ; page++) {
             const legacy = await readActivityBreakdown(scope, dimension, sort, page)
-            const label = `${testCase.name} ${dimension}/${sort} page ${page} in ${timezone}`
             const rollup = await readRollupActivityBreakdown(scope, dimension, sort, page)
-            if (mustServe) expect(rollup, `${label} served`).not.toBeNull()
-            const served = rollup ?? legacy
-            expect(
-              served,
-              `${testCase.name} ${dimension}/${sort} page ${page} in ${timezone}`
-            ).toEqual(legacy)
+            pages.push({
+              label: `${testCase.name} ${dimension}/${sort} page ${page} in ${timezone}`,
+              legacy,
+              rollup,
+            })
             if (!legacy.hasMore) break
           }
         }
       }
-    }
+      return pages
+    })
+  )
+  for (const { label, legacy, rollup } of compared.flat()) {
+    if (mustServe) expect(rollup, `${label} served`).not.toBeNull()
+    expect(rollup ?? legacy, label).toEqual(legacy)
   }
 }
 
@@ -432,7 +459,7 @@ export function registerRollupFixture() {
   beforeAll(async () => {
     await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
     await connection.unsafe(`
-      CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp);
+      CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
       CREATE TABLE workflow (id text PRIMARY KEY, name text);
       CREATE TABLE "user" (id text PRIMARY KEY, name text, image text);
       CREATE TABLE copilot_chats (id text PRIMARY KEY, workspace_id text, organization_id text);
@@ -454,7 +481,7 @@ export function registerRollupFixture() {
       CREATE TABLE activity_rollup_dirty (LIKE public.activity_rollup_dirty INCLUDING ALL);
       CREATE TABLE activity_rollup_inflight (LIKE public.activity_rollup_inflight INCLUDING ALL);
       CREATE TABLE activity_rollup_blocked (LIKE public.activity_rollup_blocked INCLUDING ALL);
-      INSERT INTO workspace VALUES ('ws1', 'Support', 'org-a', NULL), ('ws2', 'Sales', 'org-a', NULL),
+      INSERT INTO workspace (id, name, organization_id, archived_at) VALUES ('ws1', 'Support', 'org-a', NULL), ('ws2', 'Sales', 'org-a', NULL),
         ('ws3', 'Ops', 'org-a', NULL), ('ws4', 'Archive', 'org-a', now()),
         ('ws5', 'Elsewhere', 'org-b', NULL), ('ws6', 'Private', 'org-foreign', NULL);
       INSERT INTO workflow SELECT 'wf' || i, CASE WHEN i % 3 = 0 THEN 'Same name' ELSE 'Flow ' || i END

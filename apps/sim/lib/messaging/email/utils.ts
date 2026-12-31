@@ -1,3 +1,4 @@
+import { truncateAtCodePoint } from '@sim/utils/string'
 import { env } from '@/lib/core/config/env'
 import { getEmailDomain } from '@/lib/core/utils/urls'
 
@@ -7,6 +8,19 @@ export const NO_EMAIL_HEADER_CONTROL_CHARS_REGEX = /^[^\r\n]*$/
 
 export function hasEmailHeaderControlChars(value: string): boolean {
   return EMAIL_HEADER_CONTROL_CHARS_REGEX.test(value)
+}
+
+/**
+ * A name someone typed, as an email body shows it: whitespace (line breaks and tabs included) is
+ * collapsed to single spaces, the remaining control and invisible formatting characters (which
+ * could reorder or hide text) are removed, and it is cut to `maxLength` characters.
+ */
+export function cleanEmailName(name: string, maxLength: number): string {
+  const cleaned = name
+    .replace(/\s+/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .trim()
+  return truncateAtCodePoint(cleaned, maxLength, '…')
 }
 
 /**

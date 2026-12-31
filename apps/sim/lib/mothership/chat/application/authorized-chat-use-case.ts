@@ -9,8 +9,11 @@ import {
   type WorkspaceAuthorizationOptions,
   type WorkspaceOperation,
 } from '@/lib/core/application'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
+import { recordOperationRefusal, type RefusalTarget } from '@/lib/core/application/refusal-audit'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import {
   OrchestrationError,
@@ -89,17 +92,33 @@ export function defineAuthorizedChatUseCase<
   function requireWorkspace(context: C): asserts context is WorkspaceContext {
     if (!context.workspaceId) throw new OrchestrationError('not_found', 'Chat not found')
   }
-  async function resolve(principal: Principal, input: I) {
-    requirePrincipal(principal)
+  /** Only `execute` passes `onRefused`: `authorize` is a question, not an attempt. */
+  async function resolve(
+    principal: Principal,
+    input: I,
+    onRefused?: (error: unknown, target?: RefusalTarget) => void
+  ) {
+    try {
+      requirePrincipal(principal)
+    } catch (error) {
+      onRefused?.(error)
+      throw error
+    }
     const context = await definition.resolveContext({ principal, input })
     if (context.organizationId) {
-      await authorizeOrganizationOperation(principal, definition.organizationOperation, {
-        organizationId: context.organizationId,
-      })
+      const { organizationId } = context
+      try {
+        await authorizeOrganizationOperation(principal, definition.organizationOperation, {
+          organizationId,
+        })
+      } catch (error) {
+        onRefused?.(error, { workspaceId: null, organizationId })
+        throw error
+      }
       requireDelegatedChatScope(principal, context)
       return {
         kind: 'organization' as const,
-        organizationId: context.organizationId,
+        organizationId,
         principal,
         context,
       }
@@ -121,24 +140,41 @@ export function defineAuthorizedChatUseCase<
         })
     },
     async execute({ principal, input, request }) {
-      const resolved = await resolve(principal, input)
-      if (resolved.kind === 'workspace')
-        return workspaceUseCase.execute({
+      return withExemptionAudit({ principal, operation: definition.operation }, async () => {
+        const recordRefusal = (error: unknown, target?: RefusalTarget) =>
+          recordOperationRefusal({ error, principal, operation: definition.operation, target })
+        const resolved = await resolve(principal, input, recordRefusal)
+        if (resolved.kind === 'workspace')
+          return workspaceUseCase.execute({
+            principal: resolved.principal,
+            input: { originalInput: input, context: resolved.context },
+            request,
+          })
+        const execution = {
           principal: resolved.principal,
-          input: { originalInput: input, context: resolved.context },
+          input,
+          context: resolved.context,
           request,
-        })
-      const execution = { principal: resolved.principal, input, context: resolved.context, request }
-      return runWithOutboundOrganization(resolved.organizationId, () =>
-        runDeclaredContentOperation(
-          definition.operation,
-          resolved.principal,
-          () => definition.execute(execution),
-          async (result) => {
-            await definition.afterSuccess?.({ ...execution, result })
-          }
-        )
-      )
+        }
+        const { organizationId } = resolved
+        try {
+          return await runWithOutboundOrganization(organizationId, () =>
+            runDeclaredContentOperation(
+              definition.operation,
+              resolved.principal,
+              () => definition.execute(execution),
+              async (result) => {
+                await definition.afterSuccess?.({ ...execution, result })
+              }
+            )
+          )
+        } catch (error) {
+          /** A check that needs the loaded resource runs in the use case itself, and names its cause. */
+          if (error instanceof ForbiddenOperationError)
+            recordRefusal(error, { workspaceId: null, organizationId })
+          throw error
+        }
+      })
     },
   }
 }

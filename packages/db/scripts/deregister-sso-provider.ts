@@ -96,7 +96,7 @@ async function deregisterSSOProvider(): Promise<boolean> {
     logger.info(`Found user: ${targetUser.email} (ID: ${targetUser.id})`)
 
     const providers = await db
-      .select()
+      .select({ providerId: ssoProvider.providerId, domain: ssoProvider.domain })
       .from(ssoProvider)
       .where(eq(ssoProvider.userId, targetUser.id))
 

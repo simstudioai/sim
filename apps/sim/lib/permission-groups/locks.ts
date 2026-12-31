@@ -1,7 +1,7 @@
-import { sql } from 'drizzle-orm'
 import {
   acquireAdvisoryXactLock,
   acquireAdvisoryXactLocks,
+  setLockTimeout,
   withLockTimeout,
 } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
@@ -9,17 +9,15 @@ import type { DbTransaction } from '@/lib/db/types'
 const PERMISSION_GROUP_LOCK_TIMEOUT_MS = 5_000
 
 /**
- * Serialize all permission-group membership, scope, and config writes for an
- * organization via a transaction-scoped Postgres advisory lock. Callers acquire
- * it at the top of the transaction that both checks (`findScopeConflicts`) and
- * mutates, so a concurrent member add or scope change can't commit in the
- * check-to-write window and leave a user governed by two groups on the same
- * workspace.
+ * Serialize all permission-group scope and config writes for an organization via
+ * a transaction-scoped Postgres advisory lock. Callers acquire it at the top of
+ * the transaction that both checks which workspaces another group lists and
+ * mutates, so a concurrent scope change can't commit in the check-to-write
+ * window and leave a workspace listed by two groups.
  *
- * The invariant (one effective group per user per workspace) spans users and
- * groups in ways a unique constraint can't express, and these are low-frequency
- * admin writes, so a single org-scoped lock is simpler and more obviously
- * correct than fine-grained per-user/per-group locks with acquire-ordering.
+ * These are low-frequency admin writes, so a single org-scoped lock is simpler
+ * and more obviously correct than fine-grained per-group locks with
+ * acquire-ordering.
  *
  * Readers take it too, when the value they read decides whether a write in the
  * same transaction may commit. Workspace creation and OAuth refresh re-read
@@ -55,9 +53,7 @@ export async function acquirePermissionGroupOrgLock(
   options?: { lockTimeoutAlreadyBounded?: boolean }
 ): Promise<void> {
   if (!options?.lockTimeoutAlreadyBounded) {
-    await tx.execute(
-      sql`select set_config('lock_timeout', ${`${PERMISSION_GROUP_LOCK_TIMEOUT_MS}ms`}, true)`
-    )
+    await setLockTimeout(tx, PERMISSION_GROUP_LOCK_TIMEOUT_MS)
   }
   await acquireAdvisoryXactLock(tx, 'permission_group', permissionGroupLockKey(organizationId))
 }

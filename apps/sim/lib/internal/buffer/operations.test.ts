@@ -248,11 +248,15 @@ describe('Buffer operations', () => {
         mediaType: 'auto',
         media: { key: 'workspace/ws/file-1', name: 'image.png', type: 'image/png' },
       },
-      { userId: 'user-1', requestId: 'request-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
     )
 
     expect(mockResolveFileInputToUrl).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1', presignExpirySeconds: 604800 })
+      expect.objectContaining({
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        presignExpirySeconds: 604800,
+      })
     )
     const request = fetchMock.mock.calls[0][1]
     expect(JSON.parse(request.body).variables.input.assets).toEqual([
@@ -284,7 +288,7 @@ describe('Buffer operations', () => {
           assets: [],
           needsApproval: false,
         },
-        { userId: 'user-1', requestId: 'request-1' }
+        { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
       )
     ).rejects.toBeInstanceOf(OutboundRoutingError)
     expect(fetchMock).not.toHaveBeenCalled()

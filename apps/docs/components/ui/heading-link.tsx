@@ -39,7 +39,7 @@ export function HeadingLink({ id }: HeadingLinkProps) {
           setFailed(!(await copy(event.currentTarget.href)))
         }}
         className={cn(
-          'pointer-coarse:before:-inset-3.5 relative ml-2 inline-flex rounded align-middle text-[var(--docs-muted)] opacity-0 pointer-coarse:opacity-100 transition-opacity pointer-coarse:before:absolute hover:text-[var(--docs-link)] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 group-hover/heading:opacity-100 motion-reduce:transition-none',
+          'relative ml-2 inline-flex rounded align-middle text-[var(--docs-muted)] opacity-0 transition-opacity group-hover/heading:opacity-100 hover:text-[var(--docs-link)] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] motion-reduce:transition-none pointer-coarse:opacity-100 pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5',
           (copied || failed) && 'opacity-100'
         )}
       >

@@ -1,9 +1,14 @@
+import { workflowExecutionLogs } from '@sim/db/schema'
+import { queueTableRows } from '@sim/testing/mocks/database.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 
-import { describeWorkflowRunFiles } from '@/lib/workflows/executor/execution-run-files'
+import {
+  describeWorkflowRunFiles,
+  getWorkflowRunFiles,
+} from '@/lib/workflows/executor/execution-run-files'
 import type { UserFile } from '@/executor/types'
 
 const mockDownloadFile = storageServiceMockFns.mockDownloadFile
@@ -26,6 +31,25 @@ function runFile(overrides: Partial<UserFile> = {}): UserFile {
 function filesMap(files: UserFile[]): Map<string, UserFile> {
   return new Map(files.map((file) => [file.id, file]))
 }
+
+describe('getWorkflowRunFiles', () => {
+  it("finds an oversized run's files, whose stored data was summarized, but not another run's", async () => {
+    queueTableRows(workflowExecutionLogs, [
+      {
+        workspaceId: 'ws',
+        workflowId: 'wf',
+        executionId: 'run',
+        status: 'completed',
+        executionData: { executionDataTruncated: true },
+        files: [runFile(), runFile({ id: 'file_other', key: 'execution/ws/wf/run-2/other.pdf' })],
+      },
+    ])
+
+    const files = await getWorkflowRunFiles({ workflowId: 'wf', runId: 'run' })
+
+    expect([...(files?.filesById.keys() ?? [])]).toEqual(['file_report'])
+  })
+})
 
 describe('describeWorkflowRunFiles', () => {
   beforeEach(() => {

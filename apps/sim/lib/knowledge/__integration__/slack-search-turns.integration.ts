@@ -16,7 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 const title = vi.hoisted(() => ({ request: vi.fn() }))
 const mention = vi.hoisted(() => ({ authorize: vi.fn(), open: vi.fn(), post: vi.fn() }))
-vi.mock('@/lib/knowledge/application/slack-search/authorization', () => ({
+vi.mock('@/ee/slack-search/application/authorization', () => ({
   authorizeSlackSearchInstallation: mention.authorize,
 }))
 vi.mock('@/lib/internal/slack/client', () => ({
@@ -34,21 +34,21 @@ vi.mock('@/lib/core/application/organization-authorization', () => ({
   }) => ({ organizationId: principal.organizationId, userId: principal.subjectUserId }),
 }))
 
-import { resolveSlackSearchChat } from '@/lib/knowledge/application/slack-search/chat'
-import { routeSlackSearchMentionToDm } from '@/lib/knowledge/application/slack-search/mention'
-import { generateSlackSearchChatTitle } from '@/lib/knowledge/application/slack-search/title'
+import { resolveSlackSearchChat } from '@/ee/slack-search/application/chat'
+import { routeSlackSearchMentionToDm } from '@/ee/slack-search/application/mention'
+import { generateSlackSearchChatTitle } from '@/ee/slack-search/application/title'
 import {
   claimSlackSearchTurn,
   finishSlackSearchTurn,
   persistSlackSearchTurn,
   requireSlackSearchTurnLease,
   slackSearchTurnOutboxId,
-} from '@/lib/knowledge/application/slack-search/turns'
+} from '@/ee/slack-search/application/turns'
 import {
   slackSearchConversation,
   slackSearchConversationKey,
-} from '@/lib/slack-search/conversation'
-import type { SlackSearchJob } from '@/lib/slack-search/types'
+} from '@/ee/slack-search/lib/conversation'
+import type { SlackSearchJob } from '@/ee/slack-search/lib/types'
 
 describe('durable Slack Search turns in PostgreSQL', () => {
   const organizationId = generateId()

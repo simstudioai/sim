@@ -11,8 +11,8 @@ import {
 import { assertCredentialGroupOAuthAttemptVersion } from '@/lib/credential-groups/oauth-attempt-version'
 import {
   type CredentialGroupConnectionIntent,
-  type CredentialGroupLinkOAuthOrigin,
   credentialGroupConnectionIntentSchema,
+  type CredentialGroupLinkOAuthOrigin,
 } from '@/lib/credential-groups/oauth-intent'
 import {
   type CredentialGroupProvider,
@@ -21,9 +21,7 @@ import {
 
 /** Where a managed-enrollment OAuth attempt lands once the provider sends the person back. */
 export type CredentialGroupOAuthOrigin =
-  | CredentialGroupLinkOAuthOrigin
-  | 'integrations'
-  | 'github-installation'
+  CredentialGroupLinkOAuthOrigin | 'integrations' | 'github-installation'
 
 /** How long a person has at the provider before the attempt expires. */
 const OAUTH_ATTEMPT_TTL_MS = 30 * 60 * 1000

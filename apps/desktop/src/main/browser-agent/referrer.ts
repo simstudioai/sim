@@ -3,7 +3,7 @@
  * `Referer` that policy allows for a given request.
  */
 import type { ContextMenuParams, Referrer } from 'electron'
-import { parseHttpUrl } from '@/main/navigation'
+import { isPotentiallyTrustworthyUrl, parseHttpUrl } from '@/main/navigation'
 
 const isWebUrl = (url: string) => parseHttpUrl(url) !== null
 
@@ -36,13 +36,6 @@ export function menuReferrer(
 
 /** Longest referrer sent in full; a longer one is cut to its origin, as browsers do. */
 const MAX_REFERRER_LENGTH = 4096
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]'])
-
-function isPotentiallyTrustworthy(url: URL): boolean {
-  if (url.protocol === 'https:') return true
-  return LOOPBACK_HOSTS.has(url.hostname) || url.hostname.endsWith('.localhost')
-}
-
 /**
  * The `Referer` a request from `referrer`'s document to `targetUrl` carries under its
  * Referrer-Policy (W3C Referrer Policy, "determine request's referrer"), or undefined when it
@@ -59,7 +52,7 @@ export function referrerForRequest(referrer: Referrer, targetUrl: string): strin
   const origin = `${source.origin}/`
   const full = source.href.length > MAX_REFERRER_LENGTH ? origin : source.href
   const sameOrigin = source.origin === target.origin
-  const downgrade = isPotentiallyTrustworthy(source) && !isPotentiallyTrustworthy(target)
+  const downgrade = isPotentiallyTrustworthyUrl(source) && !isPotentiallyTrustworthyUrl(target)
 
   switch (referrer.policy) {
     case 'no-referrer':

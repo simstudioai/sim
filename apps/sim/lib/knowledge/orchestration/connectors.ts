@@ -59,6 +59,11 @@ import {
   stripListingCapFields,
 } from '@/lib/knowledge/connectors/member-access'
 import type { PreparedConnectorPermissions } from '@/lib/knowledge/connectors/permission-config'
+import {
+  resolveDetachedDocumentRetentionHours,
+  restorableUntilFor,
+} from '@/lib/knowledge/connectors/restorable'
+import { searchSourceIdentity } from '@/lib/knowledge/connectors/source-identity'
 import { connectorIsLive } from '@/lib/knowledge/connectors/sync-lock'
 import { allocateTagSlots } from '@/lib/knowledge/constants'
 import { isImageExtractionEnabled } from '@/lib/knowledge/documents/image-extraction-policy'
@@ -72,7 +77,6 @@ import {
 import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import { createTagDefinition } from '@/lib/knowledge/tags/service'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { searchSourceIdentity } from '@/lib/sim-search/source-identity'
 import {
   connectorAuthModeLabel,
   connectorUsesCredential,
@@ -674,12 +678,16 @@ export async function performCreateKnowledgeConnector(
   let initialSyncQueued = true
   try {
     const dispatch = membersBinding
-      ? await (await loadDispatchMemberSync())(connectorId, {
+      ? await (
+          await loadDispatchMemberSync()
+        )(connectorId, {
           billingAttribution,
           requestId,
           expectedNextMemberSyncAt: now,
         })
-      : await (await loadDispatchSync())(connectorId, { billingAttribution, requestId })
+      : await (
+          await loadDispatchSync()
+        )(connectorId, { billingAttribution, requestId })
     if (!dispatch.queued) {
       initialSyncQueued = false
       logger.warn(`Initial sync for connector ${connectorId} was not queued: ${dispatch.reason}`, {
@@ -811,11 +819,11 @@ export async function performUpdateKnowledgeConnector(
   }
   const membershipOnly = Boolean(
     params.permissionChange &&
-      !params.permissionChange.requiresContentSync &&
-      !credentialChanged &&
-      updates.sourceConfig === undefined &&
-      updates.syncIntervalMinutes === undefined &&
-      updates.status === undefined
+    !params.permissionChange.requiresContentSync &&
+    !credentialChanged &&
+    updates.sourceConfig === undefined &&
+    updates.syncIntervalMinutes === undefined &&
+    updates.status === undefined
   )
   if (existing.status === 'syncing' && !membershipOnly) {
     return fail('Sync already in progress', 'conflict')
@@ -1164,7 +1172,8 @@ export interface PerformDeleteKnowledgeConnectorParams extends KnowledgeOperatio
   connectorId: string
   /**
    * Immediately hide the connector's documents and durably queue permanent cleanup.
-   * Defaults to keeping them as ordinary standalone knowledge base entries.
+   * Defaults to keeping them: hidden and restorable while the organization's retention policy
+   * holds them, and otherwise released as ordinary standalone knowledge base entries.
    */
   deleteDocuments?: boolean
   /** False only when an authorized application use case projects the semantic audit. */
@@ -1177,11 +1186,14 @@ export interface PerformDeleteKnowledgeConnectorParams extends KnowledgeOperatio
 export type PerformDeleteKnowledgeConnectorResult = KnowledgeOrchestrationResult<{
   documentsDeleted: number
   documentsKept: number
+  /** When kept documents held by a retention policy are deleted unless restored first. */
+  restorableUntil: Date | null
 }>
 
 /**
- * Removes a connector, either tombstoning it for bounded background cleanup or
- * releasing its documents as standalone entries before deleting the connector.
+ * Removes a connector: tombstoning it for bounded background cleanup, holding its
+ * documents hidden and restorable under the organization's retention policy, or
+ * releasing them as standalone entries before deleting the connector.
  *
  * Returns the counts so callers state what happened rather than assert it. The
  * copilot tool used to reach this through an internal HTTP self-call that sent
@@ -1214,6 +1226,7 @@ export async function performDeleteKnowledgeConnector(
   }
 
   let docCount: number
+  let restorableUntil: Date | null
   let storageNotification: { context: StorageBillingContext; updatedUsage: number } | undefined
   try {
     const [owner] = await db
@@ -1233,8 +1246,16 @@ export async function performDeleteKnowledgeConnector(
     ) {
       throw new OrchestrationError('conflict', 'Knowledge base ownership changed; retry deletion')
     }
+    /**
+     * Held documents stay attached to the connector, which keeps them unbilled and out of every
+     * read, so nothing is charged for them and no release is queued.
+     */
+    const retentionHours = deleteDocuments
+      ? null
+      : await resolveDetachedDocumentRetentionHours(owner)
+    const releasesDocuments = !deleteDocuments && retentionHours === null
     const storageContext =
-      !deleteDocuments && owner.workspaceId
+      releasesDocuments && owner.workspaceId
         ? await resolveStorageBillingContext(owner.workspaceId)
         : undefined
 
@@ -1243,7 +1264,7 @@ export async function performDeleteKnowledgeConnector(
      * here. Releasing or deleting documents rewrites every search projection row of them, which
      * grows with the source and cannot fit a request transaction.
      */
-    docCount = await db.transaction(async (tx) => {
+    const removal = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL lock_timeout = '5s'`)
       await tx.execute(sql`SET LOCAL statement_timeout = '10s'`)
       if (owner.organizationId) await lockOrganizationSearchApproval(tx, owner.organizationId)
@@ -1319,12 +1340,14 @@ export async function performDeleteKnowledgeConnector(
       }
 
       const retiredAt = new Date()
+      const restorableUntil =
+        retentionHours === null ? null : restorableUntilFor(retiredAt, retentionHours)
       await tx
         .update(knowledgeConnector)
         .set({
           ...(deleteDocuments
             ? { deletedAt: retiredAt }
-            : { detachedAt: retiredAt, detachReservedBytes: reservedBytes }),
+            : { detachedAt: retiredAt, detachReservedBytes: reservedBytes, restorableUntil }),
           updatedAt: retiredAt,
           status: 'disabled',
           memberSyncStatus: 'disabled',
@@ -1355,7 +1378,7 @@ export async function performDeleteKnowledgeConnector(
           deletedAt: retiredAt.toISOString(),
           ...credentialAccess,
         })
-      } else {
+      } else if (releasesDocuments) {
         await enqueueConnectorDetachment(tx, {
           knowledgeBaseId: kb.id,
           connectorId,
@@ -1363,8 +1386,10 @@ export async function performDeleteKnowledgeConnector(
           ...credentialAccess,
         })
       }
-      return count
+      return { count, restorableUntil }
     })
+    docCount = removal.count
+    restorableUntil = removal.restorableUntil
   } catch (error) {
     if (['55P03', '57014', '40P01'].includes(getPostgresErrorCode(error) ?? '')) {
       logger.warn('Connector removal could not acquire or finish its transaction', {
@@ -1438,6 +1463,7 @@ export async function performDeleteKnowledgeConnector(
         deleteDocuments,
         documentsDeleted: deleteDocuments ? docCount : 0,
         documentsKept: deleteDocuments ? 0 : docCount,
+        ...(restorableUntil ? { restorableUntil: restorableUntil.toISOString() } : {}),
       },
       ...(request ? { request } : {}),
     })
@@ -1447,6 +1473,7 @@ export async function performDeleteKnowledgeConnector(
     success: true,
     documentsDeleted: deleteDocuments ? docCount : 0,
     documentsKept: deleteDocuments ? 0 : docCount,
+    restorableUntil,
   }
 }
 
@@ -1541,12 +1568,16 @@ export async function performSyncKnowledgeConnector(
   try {
     const dispatch =
       connector.accessMode === 'members'
-        ? await (await loadDispatchMemberSync())(connectorId, {
+        ? await (
+            await loadDispatchMemberSync()
+          )(connectorId, {
             billingAttribution,
             requestId,
             manual: true,
           })
-        : await (await loadDispatchSync())(connectorId, {
+        : await (
+            await loadDispatchSync()
+          )(connectorId, {
             billingAttribution,
             requestId,
             rehydrate,

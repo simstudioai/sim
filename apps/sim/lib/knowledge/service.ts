@@ -1,11 +1,23 @@
 import { db } from '@sim/db'
-import { document, knowledgeBase, knowledgeConnector, workspaceFiles } from '@sim/db/schema'
+import { document, documentReview, knowledgeBase, knowledgeConnector } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined } from '@sim/utils/object'
 import type { SQL } from 'drizzle-orm'
-import { and, count, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import {
+  and,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm'
 import type { V2KnowledgeBaseSortBy } from '@/lib/api/contracts/v2/knowledge'
 import type { CursorKey, KeysetKey, ListSortOrder } from '@/lib/api/list-query'
 import {
@@ -34,7 +46,10 @@ import { generateRestoreName } from '@/lib/core/utils/restore-name'
 import { textArrayLiteral } from '@/lib/db/arrays'
 import { findActiveFolder, resolveRestoredFolderId } from '@/lib/folders/queries'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
-import { knowledgeAccessCondition } from '@/lib/knowledge/access/predicate'
+import {
+  documentAccessFollowsConnector,
+  knowledgeAccessCondition,
+} from '@/lib/knowledge/access/predicate'
 import type { KnowledgeAccessProvider } from '@/lib/knowledge/access/types'
 import {
   ACTIVE_KNOWLEDGE_BASE_REFERENCE_FIELDS,
@@ -42,7 +57,13 @@ import {
   toActiveKnowledgeBaseReference,
 } from '@/lib/knowledge/active-base-reference'
 import { mirrorsSourceAcls } from '@/lib/knowledge/connectors/access-modes'
+import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { type KnowledgeReadAccess, knowledgeReadAccessBatches } from '@/lib/knowledge/read-access'
+import {
+  findKnowledgeBasesWithWorkInFlightInTx,
+  readKnowledgeBaseStorageBytesInTx,
+  rebindKnowledgeBaseFilesInTx,
+} from '@/lib/knowledge/rehome'
 import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import type {
   ChunkingConfig,
@@ -90,6 +111,17 @@ class KnowledgeBaseNotFoundError extends OrchestrationError {
   constructor(knowledgeBaseId: string) {
     super('not_found', `Knowledge base ${knowledgeBaseId} not found`)
     this.name = 'KnowledgeBaseNotFoundError'
+  }
+}
+
+/** Raised when a knowledge base would change workspace while work billed to its current one runs. */
+class KnowledgeBaseBusyError extends OrchestrationError {
+  constructor() {
+    super(
+      'conflict',
+      'This knowledge base can’t move while its documents are being synced, imported or indexed. Try again once that finishes.'
+    )
+    this.name = 'KnowledgeBaseBusyError'
   }
 }
 
@@ -227,12 +259,6 @@ async function readCountedKnowledgeBaseRows(
   }))
 }
 
-const ACTIVE_DOCUMENT_CONDITIONS = [
-  eq(document.userExcluded, false),
-  isNull(document.archivedAt),
-  isNull(document.deletedAt),
-] as const
-
 /**
  * Document totals per knowledge base for one access predicate, one row per base `subject`
  * selects from `knowledge_base` (zero when it has no readable documents).
@@ -240,36 +266,66 @@ const ACTIVE_DOCUMENT_CONDITIONS = [
  * Each base is counted on its own. One grouped scan over many bases lets the planner
  * over-estimate their documents and AND the base index with bitmaps of every tenant's documents
  * (the shared-token ACL index, a partial index of unarchived documents) before it reads a row;
- * correlated on one base ID, the count is a plain scan of that base's active documents.
+ * correlated on one base ID, each count reads only that base's index entries.
+ *
+ * Documents matching {@link documentAccessFollowsConnector} are counted per connector from the
+ * index alone, with the predicate run once per connector on the group's smallest document ID;
+ * checked one by one, the count grew with the base until the largest timed out. Every other
+ * document is still checked on its own. `accessCondition` must therefore decide such documents
+ * by their connector, as every access predicate does: a per-document filter here would count a
+ * whole connector by one document.
  */
 async function countDocumentsByKnowledgeBase(
   subject: SQL,
   accessCondition: SQL
 ): Promise<Array<{ knowledgeBaseId: string; docCount: number; tokenCount: number }>> {
-  const totals = db
+  const inBase = and(eq(document.knowledgeBaseId, knowledgeBase.id), ...ACTIVE_DOCUMENT_CONDITIONS)
+  const connectorGroups = db
     .select({
-      docCount: count().as('readable_doc_count'),
-      tokenCount: sql<number>`COALESCE(SUM(${document.tokenCount}), 0)`
-        .mapWith(Number)
-        .as('readable_token_count'),
+      representativeId: sql<string>`min(${document.id})`.as('representative_id'),
+      docCount: count().as('group_doc_count'),
+      tokenCount: sql<number>`sum(${document.tokenCount})`.as('group_token_count'),
     })
     .from(document)
-    .where(
-      and(
-        eq(document.knowledgeBaseId, knowledgeBase.id),
-        ...ACTIVE_DOCUMENT_CONDITIONS,
-        accessCondition
-      )
-    )
-    .as('totals')
+    .where(and(inBase, documentAccessFollowsConnector()))
+    .groupBy(document.connectorId)
+    .as('connector_groups')
+  const connectorTotals = db
+    .select({
+      docCount: sql<number>`COALESCE(SUM(${connectorGroups.docCount}), 0)`
+        .mapWith(Number)
+        .as('connector_doc_count'),
+      tokenCount: sql<number>`COALESCE(SUM(${connectorGroups.tokenCount}), 0)`
+        .mapWith(Number)
+        .as('connector_token_count'),
+    })
+    .from(connectorGroups)
+    .innerJoin(document, eq(document.id, connectorGroups.representativeId))
+    .where(accessCondition)
+    .as('connector_totals')
+  const documentTotals = db
+    .select({
+      docCount: count().as('document_doc_count'),
+      tokenCount: sql<number>`COALESCE(SUM(${document.tokenCount}), 0)`
+        .mapWith(Number)
+        .as('document_token_count'),
+    })
+    .from(document)
+    .where(and(inBase, not(documentAccessFollowsConnector()), accessCondition))
+    .as('document_totals')
   return db
     .select({
       knowledgeBaseId: knowledgeBase.id,
-      docCount: totals.docCount,
-      tokenCount: totals.tokenCount,
+      docCount: sql<number>`${connectorTotals.docCount} + ${documentTotals.docCount}`.mapWith(
+        Number
+      ),
+      tokenCount: sql<number>`${connectorTotals.tokenCount} + ${documentTotals.tokenCount}`.mapWith(
+        Number
+      ),
     })
     .from(knowledgeBase)
-    .crossJoinLateral(totals)
+    .crossJoinLateral(connectorTotals)
+    .crossJoinLateral(documentTotals)
     .where(subject)
 }
 
@@ -323,7 +379,8 @@ async function attachConnectorTypes<Row extends ActiveKnowledgeBaseReference>(
             and(
               inArray(knowledgeConnector.knowledgeBaseId, kbIds),
               isNull(knowledgeConnector.archivedAt),
-              isNull(knowledgeConnector.deletedAt)
+              isNull(knowledgeConnector.deletedAt),
+              isNull(knowledgeConnector.restorableUntil)
             )
           )
       : []
@@ -736,6 +793,13 @@ export async function updateKnowledgeBase(
         }
       }
 
+      if (
+        storageMove &&
+        (await findKnowledgeBasesWithWorkInFlightInTx(tx, [knowledgeBaseId])).size > 0
+      ) {
+        throw new KnowledgeBaseBusyError()
+      }
+
       if (updates.name !== undefined) {
         const effectiveWorkspaceId =
           updates.workspaceId !== undefined ? updates.workspaceId : currentKb.workspaceId
@@ -764,38 +828,10 @@ export async function updateKnowledgeBase(
        * Storage lock order for a move is KB, sorted workspaces, sorted user
        * payers, then sorted organization payers. The accounting helpers own the
        * workspace/payer portion and keep same-payer moves aggregate-neutral.
-       * Document bytes are summed in SQL while the KB lock excludes concurrent
-       * normal document insertion.
        */
       let transferUpdatedUsage: number | undefined
       if (storageMove) {
-        const [billableStorage] = await tx
-          .select({
-            bytes: sql<number>`COALESCE(SUM(${document.fileSize}), 0)`,
-          })
-          .from(document)
-          .where(
-            and(
-              eq(document.knowledgeBaseId, knowledgeBaseId),
-              isNull(document.connectorId),
-              isNull(document.deletedAt)
-            )
-          )
-          .limit(1)
-        /** A detaching connector's reservation is already on this workspace's ledger. */
-        const [reservedStorage] = await tx
-          .select({
-            bytes: sql<number>`COALESCE(SUM(${knowledgeConnector.detachReservedBytes}), 0)`,
-          })
-          .from(knowledgeConnector)
-          .where(
-            and(
-              eq(knowledgeConnector.knowledgeBaseId, knowledgeBaseId),
-              isNotNull(knowledgeConnector.detachedAt)
-            )
-          )
-        const billableBytes =
-          Number(billableStorage?.bytes ?? 0) + Number(reservedStorage?.bytes ?? 0)
+        const billableBytes = await readKnowledgeBaseStorageBytesInTx(tx, knowledgeBaseId)
         transferUpdatedUsage = await applyStorageUsageDeltasInTx(tx, {
           workspaceDeltas: [
             { context: storageMove.sourceContext, deltaBytes: -billableBytes },
@@ -824,28 +860,11 @@ export async function updateKnowledgeBase(
         const targetWorkspaceId = updates.workspaceId
 
         if (currentWorkspaceId && targetWorkspaceId !== currentWorkspaceId) {
-          await tx
-            .update(workspaceFiles)
-            .set({ workspaceId: targetWorkspaceId })
-            .where(
-              and(
-                eq(workspaceFiles.context, 'knowledge-base'),
-                eq(workspaceFiles.workspaceId, currentWorkspaceId),
-                isNull(workspaceFiles.deletedAt),
-                exists(
-                  tx
-                    .select({ one: sql`1` })
-                    .from(document)
-                    .where(
-                      and(
-                        eq(document.knowledgeBaseId, knowledgeBaseId),
-                        isNotNull(document.storageKey),
-                        eq(document.storageKey, workspaceFiles.key)
-                      )
-                    )
-                )
-              )
-            )
+          await rebindKnowledgeBaseFilesInTx(tx, {
+            knowledgeBaseId,
+            sourceWorkspaceId: currentWorkspaceId,
+            targetWorkspaceId,
+          })
         }
       }
 
@@ -1147,9 +1166,14 @@ export async function restoreKnowledgeBase(
     try {
       await db.transaction(async (tx) => {
         if (kb.organizationId) await lockOrganizationSearchApproval(tx, kb.organizationId)
-        await tx.execute(
-          sql`SELECT 1 FROM knowledge_base WHERE id = ${knowledgeBaseId} FOR NO KEY UPDATE`
-        )
+        const [locked] = await tx
+          .select({ deletedAt: knowledgeBase.deletedAt })
+          .from(knowledgeBase)
+          .where(eq(knowledgeBase.id, knowledgeBaseId))
+          .for('no key update')
+        if (!locked?.deletedAt) {
+          throw new OrchestrationError('conflict', 'Knowledge base is not archived')
+        }
 
         attemptedRestoreName = await generateRestoreName(kb.name, async (candidate) => {
           if (!kb.workspaceId) return false
@@ -1179,6 +1203,12 @@ export async function restoreKnowledgeBase(
           })
           .where(eq(knowledgeBase.id, knowledgeBaseId))
 
+        /**
+         * A document the unused document review archived stays archived until restored itself. So
+         * does the unfilled placeholder of a workspace fork copy, which only finishing the copy may
+         * activate: it has no file, and not the base's deletion time, which deleting the base gives
+         * every document it archives.
+         */
         await tx
           .update(document)
           .set({ archivedAt: null })
@@ -1186,7 +1216,23 @@ export async function restoreKnowledgeBase(
             and(
               eq(document.knowledgeBaseId, knowledgeBaseId),
               isNotNull(document.archivedAt),
-              isNull(document.deletedAt)
+              isNull(document.deletedAt),
+              or(
+                isNotNull(document.storageKey),
+                ne(document.fileUrl, ''),
+                eq(document.archivedAt, locked.deletedAt)
+              ),
+              notExists(
+                tx
+                  .select({ id: documentReview.documentId })
+                  .from(documentReview)
+                  .where(
+                    and(
+                      eq(documentReview.documentId, document.id),
+                      isNotNull(documentReview.archivedAt)
+                    )
+                  )
+              )
             )
           )
 

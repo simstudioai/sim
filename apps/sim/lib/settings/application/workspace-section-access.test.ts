@@ -61,7 +61,7 @@ vi.mock('@/components/settings/navigation', () => ({
   ),
   WORKSPACE_PERMISSION_CONFIG_KEYS: { secrets: 'hideSecretsTab' },
 }))
-vi.mock('@/ee/access-requests/lib/settings', () => ({
+vi.mock('@/lib/access-requests/settings', () => ({
   isAccessRequestEnabled: hoisted.isAccessRequestEnabled,
 }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
@@ -75,8 +75,8 @@ vi.mock('@/lib/organizations/settings-access', () => ({
 vi.mock('@/lib/permissions/super-user', () => ({ isPlatformAdmin: hoisted.isPlatformAdmin }))
 vi.mock('@/lib/workflows/custom-blocks/operations', () => customBlockOperationsMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/workspace-forking/authz', () => workspaceForkingAuthzMock)
 
 import { authorizeWorkspaceSettingsSection } from '@/lib/settings/application/workspace-section-access'
 

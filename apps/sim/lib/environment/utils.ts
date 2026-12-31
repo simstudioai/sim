@@ -4,7 +4,7 @@ import { environment, workspaceEnvironment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
-import { eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
+import { eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
@@ -337,6 +337,28 @@ export async function getWorkspaceEnvironmentVariableNames(
   )
 }
 
+/**
+ * Whether a person may use a workspace secret, by name, from their access and grants alone.
+ *
+ * {@link getWorkspaceEnvironmentVariableNames} also lists personal names, so it cannot answer this:
+ * anyone could pass for a workspace secret's user by saving a personal one under the same name.
+ * Someone who cannot reach the workspace, or is suspended, may use none.
+ */
+export async function loadWorkspaceSecretGrant(
+  userId: string,
+  workspaceId: string
+): Promise<(name: string) => boolean> {
+  const [access, bannedUserIds] = await Promise.all([
+    checkWorkspaceAccess(workspaceId, userId),
+    getActivelyBannedUserIds([userId]),
+  ])
+  if (!access.hasAccess || bannedUserIds.length > 0) return () => false
+  const credentials = access.canAdmin
+    ? []
+    : await getAccessibleEnvCredentials(workspaceId, userId, { isWorkspaceAdmin: false })
+  return envCredentialGrants(credentials, userId, access.canAdmin).usesWorkspaceKey
+}
+
 /** Names as a presence map, the names path's stand-in for a stored value. */
 function presenceOf(names: readonly string[] | undefined): Record<string, true> {
   return Object.fromEntries((names ?? []).map((name) => [name, true as const]))
@@ -470,7 +492,7 @@ export async function getPersonalAndWorkspaceEnv(
  * is, and a decryption failure is only carried over when it belongs to the slice
  * being kept.
  */
-function toWorkspaceOnlySnapshot(
+export function toWorkspaceOnlySnapshot(
   snapshot: EnvironmentResolutionSnapshot
 ): EnvironmentResolutionSnapshot {
   return {
@@ -486,6 +508,18 @@ function toWorkspaceOnlySnapshot(
 }
 
 /**
+ * Whose personal variables a workflow lends to a run with no caller: its author's, or nobody's
+ * when Sim filled in the owner (`workflow.ownerIsStandIn`). Null rather than undefined, so a
+ * caller that forgot the owner stays distinguishable from a workflow that lends nothing.
+ */
+export function personalEnvLender(workflow: {
+  userId: string
+  ownerIsStandIn: boolean
+}): string | null {
+  return workflow.ownerIsStandIn ? null : workflow.userId
+}
+
+/**
  * Resolves one execution's environment from two independent identities.
  *
  * Workspace variables authorize against the execution actor, so the
@@ -496,8 +530,8 @@ function toWorkspaceOnlySnapshot(
  * workflow is routinely authored against its owner's personal keys and would
  * otherwise lose them the moment anyone else triggered it.
  *
- * An undefined `personalUserId` means no personal namespace belongs in this run at
- * all, which is how an anonymous public-API call resolves: workspace variables only.
+ * No `personalUserId` means no personal namespace belongs in this run at all, which is how an
+ * anonymous public-API call and a workflow with a stand-in owner resolve: workspace variables only.
  *
  * A run whose two identities coincide, which is every interactive run, resolves
  * exactly as before through a single query.
@@ -535,11 +569,11 @@ function toWorkspaceOnlySnapshot(
  * infrastructure error should do — those propagate and fail the run.
  */
 export async function getExecutionEnvironment(
-  personalUserId: string | undefined,
+  personalUserId: string | null,
   workspaceUserId: string,
   workspaceId?: string
 ): Promise<EnvironmentResolutionSnapshot> {
-  if (personalUserId === undefined) {
+  if (personalUserId === null) {
     return toWorkspaceOnlySnapshot(await getPersonalAndWorkspaceEnv(workspaceUserId, workspaceId))
   }
 
@@ -764,7 +798,7 @@ export async function upsertWorkspaceEnvVars(
     // Written inside this transaction because a value committed without its
     // credential row cannot be repaired by retrying: the key is in the map by
     // then, so the next attempt reads it as pre-existing and creates nothing.
-    const newKeys = updatedKeys.filter((key) => !(key in existing))
+    const newKeys = updatedKeys.filter((key) => !Object.hasOwn(existing, key))
     await createWorkspaceEnvCredentials({
       workspaceId,
       newKeys,

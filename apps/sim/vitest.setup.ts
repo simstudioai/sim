@@ -1,7 +1,7 @@
 import { authMock } from '@sim/testing/mocks/auth.mock'
 import { databaseMock, drizzleOrmMock } from '@sim/testing/mocks/database.mock'
-import { envMock } from '@sim/testing/mocks/env.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { envMock } from '@sim/testing/mocks/env.mock'
 import { environmentUtilsMock } from '@sim/testing/mocks/environment-utils.mock'
 import { executionSignalMock } from '@sim/testing/mocks/execution-signal.mock'
 import { setupGlobalFetchMock } from '@sim/testing/mocks/fetch.mock'
@@ -133,6 +133,8 @@ vi.mock('@/blocks/registry', () => ({
   getBlockMeta: vi.fn(() => undefined),
   /** Mirrors the real module's accessor; without it consumers get "not a function". */
   getBlockRegistry: vi.fn(() => ({})),
+  /** No block owns a tool unless a test says so, so the integration allowlist governs none. */
+  getBlockTypesByToolName: vi.fn(() => []),
   getBlockByToolName: vi.fn((toolName: string) =>
     toolName.startsWith('gmail_')
       ? {

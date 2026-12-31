@@ -8,7 +8,8 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import { claimOrganizationAssistantAction } from '@/lib/assistant-actions/application/admission'
 import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { withAssistantActionExecution } from '@/lib/assistant-actions/execution-scope'
-import { asOrchestrationError, type OrchestrationError } from '@/lib/core/orchestration/types'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
+import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
 import { AsyncToolCallOwnershipError } from '@/lib/mothership/async-runs/errors'
@@ -26,7 +27,9 @@ import {
   upsertAsyncToolCall,
 } from '@/lib/mothership/async-runs/repository'
 import { hasCopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { withToolServiceMeter } from '@/lib/mothership/billing/service-meter'
+import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   PERMISSION_WAIT_TIMEOUT_MS,
@@ -40,9 +43,9 @@ import {
   MothershipStreamV1ToolOutcome,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
+import { WAIT_FOR_USER_SECONDS, WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
   ApplyFileEdit,
-  CreateWorkflow,
   Ffmpeg,
   GenerateApiKey,
   GenerateAudio,
@@ -79,8 +82,8 @@ import {
 } from '@/lib/mothership/request/tools/client-completion-seal.server'
 import {
   capToToolDeadline,
-  TOOL_DEADLINE_BEFORE_START_MESSAGE,
   toDeadlineDate,
+  TOOL_DEADLINE_BEFORE_START_MESSAGE,
   toolStartWindowClosed,
 } from '@/lib/mothership/request/tools/deadline'
 import { desktopToolNotStarted } from '@/lib/mothership/request/tools/desktop-wait'
@@ -96,7 +99,8 @@ import {
 import {
   describeWithholdingCause,
   inspectToolResultForCopilot,
-  measureWithheldContent,
+  measureToolParams,
+  measureToolResultContent,
 } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { handleResourceSideEffects } from '@/lib/mothership/request/tools/resources'
 import { toolStatusOutput } from '@/lib/mothership/request/tools/status-output'
@@ -104,7 +108,6 @@ import {
   maybeWriteOutputToTable,
   maybeWriteReadCsvToTable,
 } from '@/lib/mothership/request/tools/tables'
-import { applyCreateWorkflowOutputToContext } from '@/lib/mothership/request/tools/workflow-context'
 import {
   type ExecutionContext,
   isTerminalToolCallStatus,
@@ -113,7 +116,11 @@ import {
   type StreamingContext,
   type ToolCallState,
 } from '@/lib/mothership/request/types'
-import { ensureHandlersRegistered, executeTool } from '@/lib/mothership/tool-executor'
+import {
+  ensureHandlersRegistered,
+  executeTool,
+  recordRefusedChatTool,
+} from '@/lib/mothership/tool-executor'
 import {
   isBackgroundDesktopToolCall,
   isDesktopToolCall,
@@ -191,6 +198,8 @@ const LONG_RUNNING_TOOL_IDS: ReadonlySet<string> = new Set([
   Ffmpeg.id,
   ApplyFileEdit.id,
   PrepareFileEdit.id,
+  // Waits for Power BI's asynchronous export job under its own timeout (up to an hour).
+  'powerbi_export_report',
 ])
 
 export function toolWatchdogTimeoutMs(toolName: string | undefined): number {
@@ -237,6 +246,10 @@ function ownPendingToolWaitBudgetMs(
   )
     return CLIENT_TOOL_RESULT_TIMEOUT_MS
   if (executableName === 'computer') return COMPUTER_USE_TOOL_TIMEOUT_MS
+  // The user has the whole wait to answer; its waiter settles a timeout itself just after.
+  if (executableName === WAIT_FOR_USER_TOOL) {
+    return WAIT_FOR_USER_SECONDS * 1000 + WAIT_FOR_USER_SETTLE_HEADROOM_MS
+  }
   if (executableName && isCurrentBrowserToolName(executableName)) {
     return browserToolRendererTimeoutMs(executableName, toolCall?.params)
   }
@@ -250,6 +263,9 @@ function ownPendingToolWaitBudgetMs(
   }
   return toolWatchdogTimeoutMs(executableName)
 }
+
+/** Room past a wait for the user for its waiter to settle the timeout and read a late answer. */
+const WAIT_FOR_USER_SETTLE_HEADROOM_MS = 15_000
 
 /**
  * Past a `terminal_run`'s wait window the desktop still captures the output and reports it. The
@@ -379,6 +395,7 @@ async function executeToolWithWatchdog(
             organizationId: toolContext.organizationId,
             resourceAdmitted:
               toolContext.requestMode !== 'assistant' && hasCopilotResourceAdmission(toolContext),
+            authority: runSecretAuthority(toolContext),
             mothershipBaseURL: toolContext.mothershipBaseURL,
           },
           signal,
@@ -481,6 +498,22 @@ export async function failUnstartedToolCall(
     message,
     data: { error: message, notStarted: true },
     unclaimedOnly: true,
+  })
+}
+
+/** Fails a call Sim refuses to run, whatever its row says: it never started. */
+export async function refuseToolCall(
+  toolCallId: string,
+  context: StreamingContext,
+  execContext: ExecutionContext,
+  message: string
+): Promise<void> {
+  const toolCall = context.toolCalls.get(toolCallId)
+  if (!toolCall || toolCall.endTime || isTerminalToolCallStatus(toolCall.status)) return
+  await settleAbandonedToolCall(toolCall, context, execContext, {
+    message,
+    data: { error: message, notStarted: true },
+    unclaimedOnly: false,
   })
 }
 
@@ -803,8 +836,17 @@ async function executeToolAndReportInner(
   let executionCall = { ...toolCall, params: structuredClone(toolCall.params ?? {}) }
   const executableName = toolCall.execName ?? toolCall.name
   let assistantAction: AssistantActionBinding | undefined
-  let bindingRefusal: OrchestrationError | null = null
+  let bindingRefusal: OrchestrationError | null = (await isToolAllowed(executableName, execContext))
+    ? null
+    : new OrchestrationError('forbidden', TOOL_NOT_ALLOWED_MESSAGE)
+  if (bindingRefusal) {
+    recordRefusedChatTool(executableName, 'CHAT_TOOL_NOT_ALLOWED', {
+      ...execContext,
+      toolCallId: toolCall.id,
+    })
+  }
   if (
+    !bindingRefusal &&
     execContext.requestMode === 'assistant' &&
     execContext.organizationId &&
     isAssistantIntegrationTool(getToolMetadata(executableName))
@@ -972,6 +1014,7 @@ async function executeToolAndReportInner(
     return cancelledCompletion(message)
   }
 
+  const executionStartedAt = Date.now()
   logger.info('Tool execution started', {
     toolCallId: toolCall.id,
     ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
@@ -1073,6 +1116,7 @@ async function executeToolAndReportInner(
     const copilotResult = projection.result
     mergeToolRegistry(projection.safe)
     const modelSucceeded = copilotResult.success
+    const resultSize = measureToolResultContent(result)
 
     if (!projection.safe) {
       // A withheld SUCCESS otherwise leaves no trace anywhere: the model just sees a bare `{success: true}` with no output.
@@ -1084,7 +1128,7 @@ async function executeToolAndReportInner(
         toolName: toolCall.name,
         runtimeSucceeded: result.success,
         ...describeWithholdingCause(projection.cause),
-        ...measureWithheldContent(result),
+        ...resultSize,
       })
     }
 
@@ -1096,36 +1140,22 @@ async function executeToolAndReportInner(
       ...(copilotResult.success ? {} : { error: copilotResult.error || 'Tool failed' }),
     })
 
+    const outcomeLog = {
+      toolCallId: toolCall.id,
+      ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
+      toolName: toolCall.name,
+      durationMs: Date.now() - executionStartedAt,
+      ...resultSize,
+    }
     if (modelSucceeded) {
-      // Log the model-facing (redacted) view, not result.output — for
-      // generate_api_key the raw output carries the plaintext key, which must
-      // never reach application logs.
-      const raw = getToolCallTerminalData(toolCall)
-      const preview =
-        typeof raw === 'string'
-          ? raw.slice(0, 200)
-          : raw && typeof raw === 'object'
-            ? JSON.stringify(raw).slice(0, 200)
-            : undefined
-      logger.info('Tool execution succeeded', {
-        toolCallId: toolCall.id,
-        ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
-        toolName: toolCall.name,
-        outputPreview: preview,
-      })
+      logger.info('Tool execution succeeded', outcomeLog)
     } else {
       logger.warn('Tool execution failed', {
-        toolCallId: toolCall.id,
-        ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
-        toolName: toolCall.name,
-        error: copilotResult.error,
-        params: toolCall.params,
+        ...outcomeLog,
         runtimeSucceeded: result.success,
+        ...(result.effect ? { effectPhase: result.effect.phase } : {}),
+        ...measureToolParams(toolCall.params),
       })
-    }
-
-    if (toolCall.name === CreateWorkflow.id && result.success) {
-      applyCreateWorkflowOutputToContext(result.output, execContext)
     }
 
     const terminalStatus = modelSucceeded
@@ -1239,8 +1269,9 @@ async function executeToolAndReportInner(
       toolCallId: toolCall.id,
       ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
       toolName: toolCall.name,
-      error: toolCall.error,
-      params: toolCall.params,
+      error: getSafeErrorDiagnostics(error),
+      durationMs: Date.now() - executionStartedAt,
+      ...measureToolParams(toolCall.params),
     })
 
     markToolResultSeen(context, toolCall.id)
@@ -1294,7 +1325,7 @@ async function executeToolAndReportInner(
     logger.warn('Committed tool result could not be published to the stream', {
       toolCallId: toolCall.id,
       ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
   }
   return committedCompletion

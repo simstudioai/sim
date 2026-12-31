@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   type CaptureRequest,
   DEFAULT_INGEST_HOST,
-  type SpawnSender,
   sendCapture,
+  type SpawnSender,
 } from './transport'
 
 const request: CaptureRequest = {

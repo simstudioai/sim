@@ -6,12 +6,12 @@ import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { toV2SearchSource } from '@/lib/knowledge/api/search-source-presenter'
+import { searchSourceOperations } from '@/lib/knowledge/application/operations'
+import { cursorSortKey, decodeOffsetCursor, encodeOffsetCursor } from '@/app/api/v2/lib/response'
 import {
   createManagedSearchSource,
   listManagedSearchSources,
-} from '@/lib/knowledge/application/manage-search-sources'
-import { searchSourceOperations } from '@/lib/knowledge/application/operations'
-import { cursorSortKey, decodeOffsetCursor, encodeOffsetCursor } from '@/app/api/v2/lib/response'
+} from '@/ee/sim-search/application/manage-search-sources'
 
 const cursorScope = (organizationId: string) =>
   cursorScopeKey(cursorRoute(v2ListSearchSourcesContract, { organizationId }), {})

@@ -17,11 +17,12 @@ import type {
 } from '@/tools/google_drive/types'
 import {
   ALL_FILE_FIELDS,
-  ALL_REVISION_FIELDS,
+  collectRevisions,
   DEFAULT_EXPORT_FORMATS,
   GOOGLE_WORKSPACE_MIME_TYPES,
   MAX_EXPORT_BYTES,
   MAX_METADATA_RESPONSE_BYTES,
+  revisionsPageQuery,
 } from '@/tools/google_drive/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -81,7 +82,7 @@ export const getContentTool: ToolConfig<GoogleDriveToolParams, GoogleDriveGetCon
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Whether to include revision history in the metadata (default: true, returns first 100 revisions)',
+        'Whether to include revision history in the metadata (default: true, returns up to 5,000 revisions)',
     },
   },
 
@@ -180,31 +181,28 @@ export const getContentTool: ToolConfig<GoogleDriveToolParams, GoogleDriveGetCon
     const canReadRevisions = metadata.capabilities?.canReadRevisions === true
     if (includeRevisions && canReadRevisions) {
       try {
-        const revisionsResponse = await outboundFetch(
-          `https://www.googleapis.com/drive/v3/files/${encodedFileId}/revisions?fields=revisions(${ALL_REVISION_FIELDS})&pageSize=100`,
-          { headers: { Authorization: authHeader }, signal }
-        )
-
-        if (revisionsResponse.ok) {
-          const revisionsData = await readResponseJsonWithLimit<{
+        metadata.revisions = await collectRevisions(async (pageToken) => {
+          const revisionsResponse = await outboundFetch(
+            `https://www.googleapis.com/drive/v3/files/${encodedFileId}/revisions?${revisionsPageQuery(pageToken)}`,
+            { headers: { Authorization: authHeader }, signal }
+          )
+          if (!revisionsResponse.ok) {
+            await consumeOrCancelBody(revisionsResponse)
+            throw new Error(`Failed to fetch revisions (status ${revisionsResponse.status})`)
+          }
+          return readResponseJsonWithLimit<{
             revisions?: GoogleDriveRevision[]
+            nextPageToken?: string
           }>(revisionsResponse, {
             maxBytes: MAX_METADATA_RESPONSE_BYTES,
             label: 'Google Drive revisions',
             signal,
           })
-          metadata.revisions = revisionsData.revisions
-          logger.info('Fetched file revisions', {
-            fileId,
-            revisionCount: metadata.revisions?.length || 0,
-          })
-        } else {
-          await consumeOrCancelBody(revisionsResponse)
-          logger.warn('Failed to fetch revisions, continuing without them', {
-            status: revisionsResponse.status,
-            statusText: revisionsResponse.statusText,
-          })
-        }
+        }, signal)
+        logger.info('Fetched file revisions', {
+          fileId,
+          revisionCount: metadata.revisions.length,
+        })
       } catch (revisionError) {
         signal?.throwIfAborted()
         logger.warn('Error fetching revisions, continuing without them', {
@@ -315,7 +313,7 @@ export const getContentTool: ToolConfig<GoogleDriveToolParams, GoogleDriveGetCon
         // Revisions
         revisions: {
           type: 'json',
-          description: 'File revision history (first 100 revisions only)',
+          description: 'File revision history (up to 5,000 revisions)',
         },
       },
     },

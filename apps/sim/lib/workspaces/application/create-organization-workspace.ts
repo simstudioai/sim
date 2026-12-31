@@ -1,7 +1,8 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
+import { auditedUseCase } from '@/lib/core/application/exemption-audit'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
@@ -20,10 +21,10 @@ export const createOrganizationWorkspace: OperationUseCase<
   typeof organizationWorkspaceOperations.create,
   CreateWorkspaceInput & { organizationId: string },
   Awaited<ReturnType<typeof createWorkspace>> & { organizationId: string }
-> = {
+> = auditedUseCase({
   operation: organizationWorkspaceOperations.create,
   async execute({ principal, input, request }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       organizationWorkspaceOperations.create,
       input
@@ -32,6 +33,7 @@ export const createOrganizationWorkspace: OperationUseCase<
     if (!parsed.success) throw new OrchestrationError('validation', 'A workspace name is required')
     const policy = await getWorkspaceCreationPolicy({
       userId: context.userId,
+      grants: context.grants,
       activeOrganizationId: context.organizationId,
       pinOrganization: true,
     })
@@ -53,6 +55,7 @@ export const createOrganizationWorkspace: OperationUseCase<
       workspace = await createWorkspace({
         ...parsed.data,
         userId: context.userId,
+        grants: context.grants,
         organizationId: policy.organizationId,
         workspaceMode: policy.workspaceMode,
         billedAccountUserId: policy.billedAccountUserId,
@@ -88,4 +91,4 @@ export const createOrganizationWorkspace: OperationUseCase<
     )
     return { ...workspace, organizationId: context.organizationId }
   },
-}
+})

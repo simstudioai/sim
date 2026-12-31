@@ -22,8 +22,8 @@ import { FolderCollectionLimitExceededError } from '@/lib/folders/errors'
 import { acquireFolderMutationLock, withFolderTreeLock } from '@/lib/folders/locks'
 import { deduplicateFolderName } from '@/lib/folders/naming'
 import {
-  type FolderPathIndex,
   folderNameFromPath,
+  type FolderPathIndex,
   parentFolderPath,
   parseFolderPath,
   requireNonRootFolderPath,
@@ -55,6 +55,11 @@ export interface FolderMutationResult {
   error?: string
   errorCode?: OrchestrationErrorCode
   folder?: typeof folderTable.$inferSelect
+}
+
+interface UpdateFolderResult extends FolderMutationResult {
+  /** What the update replaced, read under the lock it was made under. */
+  previous?: Pick<typeof folderTable.$inferSelect, 'id' | 'name' | 'parentId' | 'locked'>
 }
 
 export interface UpdateFolderParams {
@@ -692,7 +697,7 @@ export async function updateFolder(
    * per item. Omitted, the orchestration notifies as before.
    */
   options?: { notify?: boolean }
-): Promise<FolderMutationResult> {
+): Promise<UpdateFolderResult> {
   const config = folderResourceConfig(params.resourceType)
 
   try {
@@ -745,24 +750,29 @@ export async function updateFolder(
           }
         }
 
-        const [folder] = await tx
-          .update(folderTable)
-          .set(updates)
-          .where(
-            and(
-              eq(folderTable.id, params.folderId),
-              eq(folderTable.workspaceId, params.workspaceId),
-              eq(folderTable.resourceType, params.resourceType),
-              isNull(folderTable.deletedAt)
-            )
-          )
-          .returning()
-        return { folder }
+        const target = and(
+          eq(folderTable.id, params.folderId),
+          eq(folderTable.workspaceId, params.workspaceId),
+          eq(folderTable.resourceType, params.resourceType),
+          isNull(folderTable.deletedAt)
+        )
+        const [previous] = await tx
+          .select({
+            id: folderTable.id,
+            name: folderTable.name,
+            parentId: folderTable.parentId,
+            locked: folderTable.locked,
+          })
+          .from(folderTable)
+          .where(target)
+          .limit(1)
+        const [folder] = await tx.update(folderTable).set(updates).where(target).returning()
+        return { folder, previous }
       },
       { label: 'update-folder' }
     )
     if ('parentError' in outcome) return { success: false, ...outcome.parentError }
-    const { folder } = outcome
+    const { folder, previous } = outcome
 
     if (!folder) {
       return { success: false, error: 'Folder not found', errorCode: 'not_found' }
@@ -778,7 +788,7 @@ export async function updateFolder(
     if (options?.notify ?? true) {
       await notifyFolderResourceChanged(params.resourceType, params.workspaceId)
     }
-    return { success: true, folder }
+    return { success: true, folder, previous }
   } catch (error) {
     if (getPostgresErrorCode(error) === '23505') {
       return { success: false, error: DUPLICATE_NAME_ERROR, errorCode: 'conflict' }

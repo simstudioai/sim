@@ -44,8 +44,10 @@ export interface UpdateWorkspaceFileContentResult {
   file: VersionedWorkspaceFileRecord
 }
 
-export interface UpdateWorkspaceFileContentBufferInput
-  extends Omit<UpdateWorkspaceFileContentInput, 'content' | 'encoding'> {
+export interface UpdateWorkspaceFileContentBufferInput extends Omit<
+  UpdateWorkspaceFileContentInput,
+  'content' | 'encoding'
+> {
   content: Buffer
 }
 

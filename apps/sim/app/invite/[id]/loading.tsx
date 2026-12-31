@@ -1,4 +1,4 @@
-import { AuthStack, AuthSkeleton as Skeleton } from '@sim/auth-ui'
+import { AuthSkeleton as Skeleton, AuthStack } from '@sim/auth-ui'
 import { InviteLayout } from '@/app/invite/components'
 
 export default function InviteLoading() {

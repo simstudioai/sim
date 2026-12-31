@@ -1,6 +1,6 @@
 # Coda indexed connector decisions and verification
 
-This document covers ordinary knowledge-base ingestion. Historical organization-indexing verification notes describe the retired indexed Search path. Default live Search uses personal Coda MCP authorization plus optional service-source verification; see [live Search](../../lib/sim-search/live/README.md) and the [Coda Search guide](../../../docs/content/docs/search/coda.mdx). Background Coda content/ACL/directory builds are not part of live Search.
+This document covers ordinary knowledge-base ingestion. Historical organization-indexing verification notes describe the retired indexed Search path. Default live Search uses personal Coda MCP authorization plus optional service-source verification; see [live Search](../../lib/knowledge/live/README.md) and the [Coda Search guide](../../../docs/content/docs/search/coda.mdx). Background Coda content/ACL/directory builds are not part of live Search.
 
 ## Precedent and authentication
 
@@ -69,7 +69,7 @@ The application test uses disposable PostgreSQL/Redis, real credentials, Coda, s
 
 ## Verification coverage
 
-- Focused connector, selector, credential, navigation, configuration, and integration-availability tests passed. App and deployment-config type checks, Biome, and the strict API-contract audit passed.
+- Focused connector, selector, credential, navigation, configuration, and integration-availability tests passed. App and deployment-config type checks, lint, and the strict API-contract audit passed.
 - Live provider tests cover page/table hydration, page edits, and row edits. Coda's real initialization `409` led to an explicit retry path.
 - Real application setup and ingestion passed in both workspace and organization scope (the live sharing cases require a workspace that allows the intended cross-domain share). Organization scope creates the token credential through the authorized application use case. Owner search/chunks were allowed; another verified user, unverified owner, and workspace API key were denied. Embeddings were substituted, so external embedding-provider behavior was not tested.
 - Sim's browser showed the Coda source Active, both indexed documents, the live document picker, inline API-token creation, credential replacement followed by a successful sync, and preserved selection across connection/input modes. Browser checks caught and fixed missing Search URL registration, scope loss when switching modes, deployment metadata rejecting Coda's token credential, and a setup allowlist hiding inline Coda credential creation. Coda's official browser app showed the fixture content.

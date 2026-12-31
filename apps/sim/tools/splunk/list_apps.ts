@@ -83,7 +83,6 @@ export const listAppsTool: ToolConfig<SplunkListAppsParams, SplunkListAppsRespon
 
   errorExtractor: ErrorExtractorId.SPLUNK_ERRORS,
 
-  /** `total`/`offset` inline by necessity — see the note on `runSearchTool.outputs`. */
   outputs: {
     apps: {
       type: 'array',

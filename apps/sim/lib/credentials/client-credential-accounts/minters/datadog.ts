@@ -9,8 +9,8 @@ import {
   assertCredentialText,
   fetchProvider,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { datadogApiUrl, isDatadogSite } from '@/tools/datadog/utils'
 

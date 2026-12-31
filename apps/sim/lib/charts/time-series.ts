@@ -3,9 +3,9 @@ import type { EChartsType } from 'echarts'
 import type { EChartsController } from '@/components/charts/echarts-view'
 import { formatChartValue, observeChartSummary, summarizeChart } from '@/lib/charts/summary'
 import {
-  type DashboardTimeRange,
   dashboardAxisFormatter,
   dashboardTimeLabel,
+  type DashboardTimeRange,
   dashboardZoomRange,
 } from '@/lib/dashboards/time'
 import type { DashboardCursorStore } from '@/stores/dashboards/cursor/store'

@@ -71,7 +71,7 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
           {copyStatus === 'copied'
             ? 'Copied'
             : copyStatus === 'failed'
-              ? 'Could not copy. Select the codes and copy them manually.'
+              ? 'Failed to copy. Select the codes and copy them manually.'
               : null}
         </p>
       </div>

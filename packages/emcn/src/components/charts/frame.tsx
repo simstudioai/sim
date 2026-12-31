@@ -30,14 +30,14 @@ export function ChartFrame({
           {description ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <button type='button' className='text-[var(--text-muted)] text-caption'>
+                <button type='button' className='text-caption text-[var(--text-muted)]'>
                   {title}
                 </button>
               </Tooltip.Trigger>
               <Tooltip.Content>{description}</Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            <p className='text-[var(--text-muted)] text-caption'>{title}</p>
+            <p className='text-caption text-[var(--text-muted)]'>{title}</p>
           )}
         </div>
       )}
@@ -60,7 +60,7 @@ export function ChartFrame({
         <div className='absolute inset-0'>
           {error ? (
             <div className='flex h-full flex-col items-center justify-center gap-2'>
-              <p role='alert' className='text-[var(--text-muted)] text-caption'>
+              <p role='alert' className='text-caption text-[var(--text-muted)]'>
                 {error}
               </p>
               {onRetry && <Chip onClick={onRetry}>Retry</Chip>}

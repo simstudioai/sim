@@ -8,6 +8,7 @@ import { requireCurrentHumanRole } from '@/lib/core/application/workspace-author
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 /** Project access stays inside the current, server-resolved conversation owner. */
 export async function resolveCopilotProjectScope(
@@ -30,6 +31,7 @@ export async function resolveCopilotProjectScope(
         chat.organizationId,
         'member',
         'copilot.use',
+        principalHoldsGrants(principal, userId),
         undefined,
         { executor: db }
       )
@@ -61,7 +63,10 @@ export async function resolveCopilotProjectScope(
     userId,
     workspaceId,
     'copilot.use',
-    context.workspaceOrganizationId,
+    {
+      grants: principalHoldsGrants(principal, userId),
+      organizationId: context.workspaceOrganizationId,
+    },
     db
   )
   return { organizationId: context.workspaceOrganizationId, workspaceId }

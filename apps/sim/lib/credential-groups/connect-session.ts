@@ -7,13 +7,13 @@ import { getSession } from '@/lib/auth'
  */
 type CredentialGroupConnectSession =
   | { kind: 'sign_in' }
-  | { kind: 'verify_email' }
+  | { kind: 'verify_email'; email: string }
   | { kind: 'signed_in'; principal: SessionPrincipal; email: string }
 
 export async function resolveCredentialGroupConnectSession(): Promise<CredentialGroupConnectSession> {
   const session = await getSession()
   if (!session?.user) return { kind: 'sign_in' }
-  if (!session.user.emailVerified) return { kind: 'verify_email' }
+  if (!session.user.emailVerified) return { kind: 'verify_email', email: session.user.email }
   return {
     kind: 'signed_in',
     principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },

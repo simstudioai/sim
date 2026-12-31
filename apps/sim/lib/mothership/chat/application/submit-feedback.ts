@@ -24,6 +24,7 @@ export const submitChatFeedback = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.submit_feedback',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'none',
     principalKinds: ['session'],

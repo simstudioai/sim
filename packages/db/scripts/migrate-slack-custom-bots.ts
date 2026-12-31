@@ -54,6 +54,7 @@ import { truncate } from '@sim/utils/string'
 import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { openSealedJsonValue } from '../sealed-json'
 
 const logger = createLogger('MigrateSlackCustomBots', { logLevel: 'INFO', enabled: true })
 
@@ -1174,8 +1175,13 @@ async function processWorkspace(params: {
               blockName: workflowBlocks.name,
               blockType: workflowBlocks.type,
               triggerMode: workflowBlocks.triggerMode,
-              subBlocks: sql<unknown>`case when octet_length(${workflowBlocks.subBlocks}::text) <= ${MAX_SUBBLOCK_BYTES} and sum(octet_length(${workflowBlocks.subBlocks}::text)) over () <= ${MAX_WORKSPACE_SUBBLOCK_BYTES} then ${workflowBlocks.subBlocks} else null end`,
+              subBlocks:
+                sql<unknown>`case when octet_length(${workflowBlocks.subBlocks}::text) <= ${MAX_SUBBLOCK_BYTES} and sum(octet_length(${workflowBlocks.subBlocks}::text)) over () <= ${MAX_WORKSPACE_SUBBLOCK_BYTES} then ${workflowBlocks.subBlocks} else null end`.mapWith(
+                  openSealedJsonValue
+                ),
+              // sealed-json-sql: byte counts of the stored form, never its values
               subBlocksBytes: sql<number>`octet_length(${workflowBlocks.subBlocks}::text)`,
+              // sealed-json-sql: byte counts of the stored form, never its values
               workspaceSubBlocksBytes: sql<number>`sum(octet_length(${workflowBlocks.subBlocks}::text)) over ()`,
               workflowId: workflow.id,
               workflowName: workflow.name,
@@ -1232,10 +1238,15 @@ async function processWorkspace(params: {
               workflowId: webhook.workflowId,
               blockId: webhook.blockId,
               routingKey: webhook.routingKey,
-              providerConfig: sql<unknown>`case when octet_length(${webhook.providerConfig}::text) <= ${MAX_WEBHOOK_PROVIDER_CONFIG_BYTES} and sum(coalesce(octet_length(${webhook.providerConfig}::text), 0)) over () <= ${MAX_WEBHOOK_PROVIDER_CONFIG_BYTES_PER_WORKSPACE} then ${webhook.providerConfig} else null end`,
+              providerConfig:
+                sql<unknown>`case when octet_length(${webhook.providerConfig}::text) <= ${MAX_WEBHOOK_PROVIDER_CONFIG_BYTES} and sum(coalesce(octet_length(${webhook.providerConfig}::text), 0)) over () <= ${MAX_WEBHOOK_PROVIDER_CONFIG_BYTES_PER_WORKSPACE} then ${webhook.providerConfig} else null end`.mapWith(
+                  openSealedJsonValue
+                ),
+              // sealed-json-sql: byte counts of the stored form, never its values
               providerConfigBytes: sql<
                 number | null
               >`octet_length(${webhook.providerConfig}::text)`,
+              // sealed-json-sql: byte counts of the stored form, never its values
               workspaceProviderConfigBytes: sql<number>`sum(coalesce(octet_length(${webhook.providerConfig}::text), 0)) over ()`,
             })
             .from(webhook)

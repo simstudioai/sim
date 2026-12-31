@@ -7,10 +7,9 @@ import {
   type ForkCopyableResources,
   listForkCopyableResourcePage,
 } from '@/lib/workflows/references/resources'
+import { defineForkUseCase } from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { workflowOperationFingerprint } from '@/lib/workspaces/operations/receipts'
-import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
-import { isForkingAvailableForWorkspace } from '@/ee/workspace-forking/lib/lineage/authz'
 import { getForkParent } from '@/ee/workspace-forking/lib/lineage/lineage'
 import { resourceTypeToForkKind } from '@/ee/workspace-forking/lib/mapping/mapping-store'
 
@@ -74,20 +73,6 @@ function pageResult<T extends { id: string; cursorCreatedAt?: string }>(
         : null,
   }
 }
-
-export const getWorkspaceForkAvailability = defineForkUseCase({
-  operation: forkOperations.discover,
-  availability: true,
-  execute: async ({
-    context,
-    input: _input,
-  }: {
-    context: { workspace: { organizationId: string | null }; userId: string }
-    input: WorkspaceInput
-  }) => ({
-    available: await isForkingAvailableForWorkspace(context.workspace.organizationId),
-  }),
-})
 
 export const getWorkspaceForkLineage = defineForkUseCase({
   operation: forkOperations.discover,

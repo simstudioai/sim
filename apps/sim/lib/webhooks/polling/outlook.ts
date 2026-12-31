@@ -1,8 +1,10 @@
 import type { Logger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { htmlToText } from 'html-to-text'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { AttachmentDownloadBudget } from '@/lib/uploads/utils/attachment-download-budget'
 import {
@@ -16,17 +18,39 @@ import {
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
+  POLL_ATTACHMENT_TIMEOUT_MS,
   PollFetchError,
   readPollRetryAfterMs,
   recordPollSourceFailure,
   resolveOAuthCredential,
   skipUncountedPollFailure,
   throwIfAdmissionRefused,
-  updateWebhookProviderConfig,
+  updateWebhookProviderConfigFromStored,
 } from '@/lib/webhooks/polling/utils'
 import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 import { downloadAttachments } from '@/tools/outlook/read'
 import type { OutlookAttachment } from '@/tools/outlook/types'
+
+/** Hard cap on new emails read per poll, including those outside the monitored folders. */
+const OUTLOOK_HARD_MAX_EMAILS = 200
+
+/** Number of items to request per Graph API page. Decoupled from the total cap so pagination actually runs. */
+const OUTLOOK_PAGE_SIZE = 50
+
+/** Ends a listing whose next links never do. One this long is continued by the next poll. */
+const MAX_PAGES_PER_POLL = 100
+
+/** How much mail before the last poll each poll reads again, for emails Graph lists late. */
+const OVERLAP_MS = 60_000
+
+/**
+ * The oldest mail a poll reads, about as far back as a Gmail trigger resumes, so one turned back
+ * on after a long pause does not run months of old mail.
+ */
+const MAX_LOOKBACK_MS = 7 * 24 * 60 * 60_000
+
+/** Bounds the stored config. Once this many are saved, each poll reads one new email. */
+const MAX_HANDLED_EMAILS = 1000
 
 interface OutlookWebhookConfig {
   credentialId: string
@@ -34,7 +58,10 @@ interface OutlookWebhookConfig {
   folderFilterBehavior?: 'INCLUDE' | 'EXCLUDE'
   markAsRead?: boolean
   maxEmailsPerPoll?: number
+  /** The next poll reads mail received since {@link OVERLAP_MS} before this. */
   lastCheckedTimestamp?: string
+  /** The emails in that range already handled, as {@link emailKey} to received time. */
+  handledEmails?: Record<string, number>
   includeAttachments?: boolean
   includeRawEmail?: boolean
 }
@@ -156,24 +183,18 @@ export const outlookPollingHandler: PollingProviderHandler = {
 
       const accessToken = await resolveOAuthCredential(webhookData, 'outlook', requestId)
       const config = getProviderConfig<OutlookWebhookConfig>(webhookData.providerConfig)
-      const now = new Date()
+      const handled = new Map(Object.entries(config.handledEmails ?? {}))
+      const readFrom = resolveReadFrom(config.lastCheckedTimestamp, handled, pollStartedAt, logger)
 
-      const { emails } = await fetchNewOutlookEmails(accessToken, config, logger)
+      const { read, emails, stoppedAt } = await fetchNewOutlookEmails(
+        accessToken,
+        config,
+        readFrom,
+        handled,
+        logger
+      )
 
-      if (!emails || !emails.length) {
-        await updateWebhookProviderConfig(
-          webhookId,
-          { lastCheckedTimestamp: now.toISOString() },
-          logger
-        )
-        await markWebhookSuccess(webhookId, logger)
-        logger.info(`No new emails found for webhook ${webhookId}`)
-        return 'success'
-      }
-
-      logger.info(`Found ${emails.length} emails for webhook ${webhookId}`)
-
-      const { processedCount, failedCount } = await processOutlookEmails(
+      const { processedCount, failed, inProgress, refused } = await processOutlookEmails(
         emails,
         webhookData,
         workflowData,
@@ -182,12 +203,30 @@ export const outlookPollingHandler: PollingProviderHandler = {
         requestId,
         logger
       )
+      const failedCount = failed.size
 
-      await updateWebhookProviderConfig(
+      await updateWebhookProviderConfigFromStored(
         webhookId,
-        { lastCheckedTimestamp: now.toISOString() },
+        (stored) =>
+          nextPollState({
+            read,
+            stoppedAt,
+            failed,
+            inProgress,
+            refused,
+            saved: getProviderConfig<OutlookWebhookConfig>(stored),
+            pollStartedAt,
+          }),
         logger
       )
+
+      if (refused) {
+        await markWebhookSuccess(webhookId, logger)
+        logger.info('Execution admission refused the webhook; left its items for a later poll', {
+          webhookId,
+        })
+        return 'skipped'
+      }
 
       if (failedCount > 0 && processedCount === 0) {
         await markWebhookFailed(webhookId, logger)
@@ -215,39 +254,135 @@ export const outlookPollingHandler: PollingProviderHandler = {
   },
 }
 
-/** Hard cap on total emails fetched per poll to prevent unbounded pagination loops. */
-const OUTLOOK_HARD_MAX_EMAILS = 200
+/** Graph reports received times in whole seconds, so every position is one too. */
+function toWholeSecond(ms: number): number {
+  return Math.floor(ms / 1000) * 1000
+}
 
-/** Number of items to request per Graph API page. Decoupled from the total cap so pagination actually runs. */
-const OUTLOOK_PAGE_SIZE = 50
+/**
+ * Identifies an email in the saved config, shorter than its ID of about 150 characters. Moving an
+ * email gives it a new ID but leaves its Message-ID, so one that ran is recognized in whichever
+ * monitored folder the workflow puts it. Outside those folders the ID is used, since the email can
+ * share its Message-ID with one still to run: the sent copy of an email to oneself, for example.
+ */
+function emailKey(email: OutlookEmail, isMonitored: boolean): string {
+  const identity =
+    isMonitored && email.internetMessageId
+      ? `${email.internetMessageId}:${email.receivedDateTime}`
+      : email.id
+  return sha256Hex(identity).slice(0, 16)
+}
 
+/** The received time this poll reads from, inclusive. */
+function resolveReadFrom(
+  lastCheckedTimestamp: string | undefined,
+  handled: ReadonlyMap<string, number>,
+  pollStartedAt: number,
+  logger: Logger
+): number {
+  const [handledSecond, ...otherSeconds] = new Set(handled.values())
+  if (handled.size >= MAX_HANDLED_EMAILS && otherSeconds.length === 0) {
+    // More than a mailbox receives in a second: emails with no Message-ID that the workflow keeps
+    // moving, each looking new after every run.
+    logger.warn('Moved past a second with too many emails', { handledCount: handled.size })
+    return handledSecond + 1000
+  }
+  const savedPosition = (Date.parse(lastCheckedTimestamp ?? '') || pollStartedAt) - OVERLAP_MS
+  const oldestPosition = pollStartedAt - MAX_LOOKBACK_MS
+  if (savedPosition < oldestPosition) {
+    logger.warn('Skipped mail older than the longest lookback', { lastCheckedTimestamp })
+  }
+  return toWholeSecond(Math.max(savedPosition, oldestPosition))
+}
+
+interface FetchedMail {
+  /** Every new email read, oldest first, whatever folder it is in. */
+  read: { email: OutlookEmail; key: string; receivedAt: number }[]
+  /** The emails in `read` that are in the monitored folders. */
+  emails: OutlookEmail[]
+  /** The received time a limit stopped the poll at; unset once nothing newer was waiting. */
+  stoppedAt?: number
+}
+
+/**
+ * The saved state that makes the next poll continue where this one stopped: a minute before this
+ * poll, or the last email it read when more are waiting and that is earlier, or an email another
+ * poll has yet to finish. A failed email from the last minute is left unhandled, so the next poll
+ * retries it; an older one is given up, so it cannot hold back the emails behind it.
+ *
+ * `saved` is the state stored now. A poll that overlapped this one may have moved it on, so its
+ * handled emails are added to and its position is never moved back.
+ */
+function nextPollState({
+  read,
+  stoppedAt,
+  failed,
+  inProgress,
+  refused,
+  saved,
+  pollStartedAt,
+}: Pick<FetchedMail, 'read' | 'stoppedAt'> &
+  Omit<ProcessedMail, 'processedCount'> & {
+    saved: OutlookWebhookConfig
+    pollStartedAt: number
+  }): Pick<OutlookWebhookConfig, 'lastCheckedTimestamp' | 'handledEmails'> {
+  const overlapStart = toWholeSecond(pollStartedAt - OVERLAP_MS)
+  const reachedAt = refused ? Date.parse(refused.receivedDateTime) : stoppedAt
+  let resumeFrom = Math.min(reachedAt ?? overlapStart, overlapStart)
+
+  const nextHandled = new Map(Object.entries(saved.handledEmails ?? {}))
+  for (const { email, key, receivedAt } of read) {
+    if (email === refused) break
+    if (inProgress.has(email)) {
+      resumeFrom = Math.min(resumeFrom, receivedAt)
+      continue
+    }
+    if (failed.has(email) && receivedAt >= overlapStart) continue
+    nextHandled.set(key, receivedAt)
+  }
+  const savedPosition = toWholeSecond(
+    (Date.parse(saved.lastCheckedTimestamp ?? '') || 0) - OVERLAP_MS
+  )
+  // Capped, so a position saved by a server whose clock runs ahead cannot skip mail yet to arrive.
+  const latestPosition = toWholeSecond(Date.now() - OVERLAP_MS)
+  resumeFrom = Math.max(resumeFrom, Math.min(savedPosition, latestPosition))
+  const reread = [...nextHandled].filter(([, receivedAt]) => receivedAt >= resumeFrom)
+
+  return {
+    lastCheckedTimestamp: new Date(resumeFrom + OVERLAP_MS).toISOString(),
+    handledEmails: reread.length > 0 ? Object.fromEntries(reread) : undefined,
+  }
+}
+
+/** Reads mail received since `readFrom`, oldest first, passing over the emails in `handled`. */
 async function fetchNewOutlookEmails(
   accessToken: string,
   config: OutlookWebhookConfig,
+  readFrom: number,
+  handled: ReadonlyMap<string, number>,
   logger: Logger
-) {
+): Promise<FetchedMail> {
   try {
-    const apiUrl = 'https://graph.microsoft.com/v1.0/me/messages'
-    const params = new URLSearchParams()
+    const isInMonitoredFolder = await createFolderFilter(accessToken, config, logger)
 
+    const params = new URLSearchParams()
     params.append(
       '$select',
       'id,conversationId,subject,bodyPreview,body,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,sentDateTime,hasAttachments,isRead,parentFolderId,internetMessageId,importance,categories,flag,webLink'
     )
-    params.append('$orderby', 'receivedDateTime desc')
-    const maxEmails = Math.min(config.maxEmailsPerPoll || 25, OUTLOOK_HARD_MAX_EMAILS)
+    params.append('$orderby', 'receivedDateTime asc')
     params.append('$top', OUTLOOK_PAGE_SIZE.toString())
+    params.append('$filter', `receivedDateTime ge ${new Date(readFrom).toISOString()}`)
+    const maxEmails = Math.min(config.maxEmailsPerPoll || 25, OUTLOOK_HARD_MAX_EMAILS)
+    const maxRead = Math.min(MAX_HANDLED_EMAILS - handled.size, OUTLOOK_HARD_MAX_EMAILS)
 
-    if (config.lastCheckedTimestamp) {
-      const lastChecked = new Date(config.lastCheckedTimestamp)
-      const bufferTime = new Date(lastChecked.getTime() - 60000)
-      params.append('$filter', `receivedDateTime gt ${bufferTime.toISOString()}`)
-    }
-    const allEmails: OutlookEmail[] = []
-    let nextUrl: string | undefined = `${apiUrl}?${params.toString()}`
+    const read: FetchedMail['read'] = []
+    const emails: OutlookEmail[] = []
+    let stoppedAt = readFrom
+    let nextUrl = `${microsoftGraphUrl('/v1.0/me/messages')}?${params.toString()}`
     logger.info(`Fetching emails from: ${nextUrl}`)
 
-    while (nextUrl && allEmails.length < maxEmails) {
+    for (let page = 0; page < MAX_PAGES_PER_POLL; page++) {
       const response = await fetchWithRetry(nextUrl, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -272,41 +407,26 @@ async function fetchNewOutlookEmails(
 
       const data = await response.json()
       const pageEmails: OutlookEmail[] = data.value || []
-      const remaining = maxEmails - allEmails.length
-      allEmails.push(...pageEmails.slice(0, remaining))
-
-      nextUrl =
-        allEmails.length < maxEmails ? (data['@odata.nextLink'] as string | undefined) : undefined
-
-      if (pageEmails.length === 0) break
-    }
-
-    logger.info(`Fetched ${allEmails.length} emails total`)
-
-    const emails = allEmails
-
-    let resolvedFolderIds: Map<string, string> | undefined
-    let skipFolderFilter = false
-    if (config.folderIds && config.folderIds.length > 0) {
-      const wellKnownFolders = config.folderIds.filter(isWellKnownFolderName)
-      if (wellKnownFolders.length > 0) {
-        resolvedFolderIds = await resolveWellKnownFolderIds(accessToken, config.folderIds, logger)
-        if (resolvedFolderIds.size < wellKnownFolders.length) {
-          logger.warn(
-            `Could not resolve all well-known folders (${resolvedFolderIds.size}/${wellKnownFolders.length}) — skipping folder filter to avoid incorrect results`
-          )
-          skipFolderFilter = true
+      for (const email of pageEmails) {
+        const isMonitored = isInMonitoredFolder(email)
+        const key = emailKey(email, isMonitored)
+        stoppedAt = Date.parse(email.receivedDateTime)
+        if (handled.has(key)) continue
+        read.push({ email, key, receivedAt: stoppedAt })
+        if (isMonitored) emails.push(email)
+        if (emails.length >= maxEmails || read.length >= maxRead) {
+          return { read, emails, stoppedAt }
         }
       }
+
+      const nextLink = data['@odata.nextLink'] as string | undefined
+      if (!nextLink) return { read, emails }
+      // A server-supplied link carries the bearer token when followed, so one off the Graph origin is dropped.
+      if (!isMicrosoftGraphUrl(nextLink)) break
+      nextUrl = nextLink
     }
 
-    const filteredEmails = skipFolderFilter
-      ? emails
-      : filterEmailsByFolder(emails, config, resolvedFolderIds)
-
-    logger.info(`Fetched ${emails.length} emails, ${filteredEmails.length} after filtering`)
-
-    return { emails: filteredEmails }
+    return { read, emails, stoppedAt }
   } catch (error) {
     const errorMessage = getErrorMessage(error, 'Unknown error')
     logger.error('Error fetching new Outlook emails:', errorMessage)
@@ -334,14 +454,11 @@ async function resolveWellKnownFolderId(
   logger: Logger
 ): Promise<string | null> {
   try {
-    const response = await fetchWithRetry(
-      `https://graph.microsoft.com/v1.0/me/mailFolders/${folderName}`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    )
+    const response = await fetchWithRetry(microsoftGraphUrl(`/v1.0/me/mailFolders/${folderName}`), {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    })
 
     if (!response.ok) {
       logger.warn(`Failed to resolve well-known folder '${folderName}': ${response.status}`)
@@ -382,28 +499,40 @@ async function resolveWellKnownFolderIds(
   return resolvedIds
 }
 
-function filterEmailsByFolder(
-  emails: OutlookEmail[],
+/** Whether an email is in a folder the trigger monitors. */
+async function createFolderFilter(
+  accessToken: string,
   config: OutlookWebhookConfig,
-  resolvedFolderIds?: Map<string, string>
-): OutlookEmail[] {
-  if (!config.folderIds || !config.folderIds.length) return emails
+  logger: Logger
+): Promise<(email: OutlookEmail) => boolean> {
+  const { folderIds, folderFilterBehavior } = config
+  if (!folderIds?.length) return () => true
 
-  const actualFolderIds = config.folderIds.map((configFolder) => {
-    if (resolvedFolderIds && isWellKnownFolderName(configFolder)) {
-      const resolvedId = resolvedFolderIds.get(configFolder.toLowerCase())
-      if (resolvedId) return resolvedId
-    }
-    return configFolder
-  })
-
-  return emails.filter((email) => {
-    const emailFolderId = email.parentFolderId
-    const hasMatchingFolder = actualFolderIds.some(
-      (folderId) => emailFolderId.toLowerCase() === folderId.toLowerCase()
+  const wellKnownFolders = folderIds.filter(isWellKnownFolderName)
+  const resolvedFolderIds = await resolveWellKnownFolderIds(accessToken, folderIds, logger)
+  if (resolvedFolderIds.size < wellKnownFolders.length) {
+    logger.warn(
+      `Could not resolve all well-known folders (${resolvedFolderIds.size}/${wellKnownFolders.length}) — skipping folder filter to avoid incorrect results`
     )
-    return config.folderFilterBehavior === 'INCLUDE' ? hasMatchingFolder : !hasMatchingFolder
-  })
+    return () => true
+  }
+
+  const monitored = new Set(
+    folderIds.map((folderId) =>
+      (resolvedFolderIds.get(folderId.toLowerCase()) ?? folderId).toLowerCase()
+    )
+  )
+  return (email) =>
+    monitored.has(email.parentFolderId.toLowerCase()) === (folderFilterBehavior === 'INCLUDE')
+}
+
+interface ProcessedMail {
+  processedCount: number
+  failed: ReadonlySet<OutlookEmail>
+  /** Emails another poll of this webhook is handing over, or was when its process died. */
+  inProgress: ReadonlySet<OutlookEmail>
+  /** The email a usage-limit refusal stopped the batch at, after earlier emails ran. */
+  refused?: OutlookEmail
 }
 
 async function processOutlookEmails(
@@ -414,13 +543,14 @@ async function processOutlookEmails(
   accessToken: string,
   requestId: string,
   logger: Logger
-) {
+): Promise<ProcessedMail> {
   let processedCount = 0
-  let failedCount = 0
+  const failed = new Set<OutlookEmail>()
+  const inProgress = new Set<OutlookEmail>()
 
   for (const email of emails) {
     try {
-      await pollingIdempotency.executeWithIdempotency(
+      const { outcome } = await pollingIdempotency.executeOrSkipInProgress(
         'outlook',
         `${webhookData.id}:${email.id}`,
         async () => {
@@ -430,7 +560,9 @@ async function processOutlookEmails(
               attachments = await downloadAttachments(
                 email.id,
                 accessToken,
-                new AttachmentDownloadBudget(),
+                new AttachmentDownloadBudget({
+                  signal: AbortSignal.timeout(POLL_ATTACHMENT_TIMEOUT_MS),
+                }),
                 {
                   fetchImpl: (url, init) => fetchWithRetry(url, init),
                   keepPartialOnLimit: true,
@@ -525,23 +657,30 @@ async function processOutlookEmails(
         }
       )
 
+      if (outcome === 'in-progress') {
+        inProgress.add(email)
+        continue
+      }
       logger.info(`Successfully processed email ${email.id} for webhook ${webhookData.id}`)
       processedCount++
     } catch (error) {
       if (holdsCursorPastCompletedItems(error)) throw error
-      if (isUncountedPollFailure(error) && processedCount === 0) throw error
+      if (isUncountedPollFailure(error)) {
+        if (processedCount === 0) throw error
+        return { processedCount, failed, inProgress, refused: email }
+      }
       logger.error(`Error processing email ${email.id}:`, error)
-      failedCount++
+      failed.add(email)
     }
   }
 
-  return { processedCount, failedCount }
+  return { processedCount, failed, inProgress }
 }
 
 async function markOutlookEmailAsRead(accessToken: string, messageId: string, logger: Logger) {
   try {
     const response = await fetchWithRetry(
-      `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}`,
+      microsoftGraphUrl(`/v1.0/me/messages/${encodeURIComponent(messageId)}`),
       {
         method: 'PATCH',
         headers: {

@@ -1,8 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { isRecordLike, omit } from '@sim/utils/object'
 import { isFilePathReference } from '@sim/utils/workflow-references'
 import { JSON_TEXT_CONTAINER_TYPES } from '@sim/workflow-code/json-text'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
+import { DEFAULT_CODE_LANGUAGE } from '@/lib/execution/languages'
 import { mergeLargeValueKeys } from '@/lib/execution/payloads/access-keys'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import {
@@ -22,6 +24,7 @@ import { BlockType, parseReferencePath, REFERENCE } from '@/executor/constants'
 import type { ExecutionState, LoopScope } from '@/executor/execution/state'
 import type { ExecutionContext, UserFile } from '@/executor/types'
 import {
+  escapeEveryCharacter,
   escapeInertStringContent,
   formatInertStringLiteral,
   type InertStringOptions,
@@ -34,12 +37,13 @@ import { LoopResolver } from '@/executor/variables/resolvers/loop'
 import { ParallelResolver } from '@/executor/variables/resolvers/parallel'
 import {
   type AsyncPathNavigator,
-  RESOLVED_EMPTY,
   type ResolutionContext,
+  RESOLVED_EMPTY,
   type Resolver,
 } from '@/executor/variables/resolvers/reference'
 import { WorkflowResolver } from '@/executor/variables/resolvers/workflow'
 import type { SerializedBlock, SerializedWorkflow } from '@/serializer/types'
+import type { BoundFunctionCode } from '@/tools/function/bound-code'
 
 /**
  * Marks a Condition branch whose author-written expression reads the environment map.
@@ -94,7 +98,7 @@ function measureJson(value: unknown): { json: string; size: number } | null {
 
 function getNestedLargeValueMaterializationError(): Error {
   return new Error(
-    'This execution value contains nested large values. Reference the nested field directly so it can be lazy-loaded.'
+    'This execution value contains nested large values. Reference the nested field directly so it can be lazy-loaded, or read the whole value in a JavaScript function without imports.'
   )
 }
 
@@ -274,11 +278,7 @@ function isStructurallyInertConditionLiteral(value: string): boolean {
 
 type ShellQuoteContext = 'single' | 'double' | null
 type CodeStringQuoteContext =
-  | ShellQuoteContext
-  | 'triple-single'
-  | 'triple-double'
-  | 'template'
-  | 'regex'
+  ShellQuoteContext | 'triple-single' | 'triple-double' | 'template' | 'regex'
 type CodeScanMode =
   | { type: 'normal' }
   | { type: 'single' }
@@ -370,6 +370,95 @@ interface TemplateResolutionOptions {
   jsonText?: boolean
 }
 
+interface CodeResolutionOptions {
+  offloadState?: FunctionContextOffloadState
+  /** Attributes secrets carried by run data to this input, and keeps them out of the display code. */
+  inputPath?: readonly string[]
+  /**
+   * Gives a reference the meaning its text has when pasted into the code, which is how Function
+   * tools have always read. Function blocks instead encode every quoted value as JSON.
+   */
+  readsAsPastedText?: boolean
+}
+
+/** Whether `key` is a field whose value is a list of tools. */
+export function isToolInputField(block: SerializedBlock | undefined, key: string): boolean {
+  const blockType = block?.metadata?.id
+  if (!blockType) return false
+  return (
+    getBlock(blockType)?.subBlocks.some(
+      (subBlock) => subBlock.id === key && subBlock.type === 'tool-input'
+    ) ?? false
+  )
+}
+
+/** The prefix of a Python string literal, matched against the text before its opening quote. */
+const PYTHON_STRING_PREFIX = /(?<!\w)(?:[rbfu]|br|rb|fr|rf)$/i
+
+/** Whether the character at `index` follows an odd run of backslashes. */
+function isEscaped(text: string, index: number): boolean {
+  let backslashes = 0
+  while (text[index - 1 - backslashes] === '\\') backslashes++
+  return backslashes % 2 === 1
+}
+
+/**
+ * Where the text of an f-string ends: in the expression of a `{field}`, in a string within that
+ * expression, in the field's format spec, or, as null, in the literal's own text.
+ */
+function getOpenPythonField(text: string): 'expression' | 'string' | 'format' | null {
+  const fields: { brackets: number; inFormat: boolean }[] = []
+  let openQuote: string | null = null
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    const field = fields.at(-1)
+    if (openQuote) {
+      if (char === openQuote && !isEscaped(text, i)) openQuote = null
+    } else if (!field || field.inFormat) {
+      if (!field && (char === '{' || char === '}') && text[i + 1] === char) i++
+      else if (char === '{') fields.push({ brackets: 0, inFormat: false })
+      else if (char === '}') fields.pop()
+    } else if (char === "'" || char === '"') {
+      openQuote = char
+    } else if ('([{'.includes(char)) {
+      field.brackets++
+    } else if (char === '}' && field.brackets === 0) {
+      fields.pop()
+    } else if (')]}'.includes(char)) {
+      field.brackets--
+    } else if (char === ':' && field.brackets === 0) {
+      field.inFormat = true
+    }
+  }
+  const field = fields.at(-1)
+  if (!field) return null
+  if (openQuote) return 'string'
+  return field.inFormat ? 'format' : 'expression'
+}
+
+/** The value that unquoted text stands for in code: what it spells if it is JSON, else a string. */
+function parsePastedText(value: unknown): unknown {
+  if (typeof value !== 'string' || !mayBeJsonText(value.trim())) return value
+  try {
+    const parsed: unknown = JSON.parse(value)
+    // An integer too long for a double keeps its digits only as text.
+    return Number.isInteger(parsed) && !Number.isSafeInteger(parsed) ? value : parsed
+  } catch {
+    return value
+  }
+}
+
+/** Human in the Loop runs a tool by its `toolId`; the agent blocks resolve it from `type`. */
+function getFunctionToolCode(tool: unknown): string | null {
+  if (!isRecordLike(tool) || !isRecordLike(tool.params)) return null
+  if (tool.type !== BlockType.FUNCTION && tool.toolId !== 'function_execute') return null
+  const { code } = tool.params
+  if (typeof code === 'string') return code || null
+  // The Function tool also accepts a list of parts, which it runs joined by newlines.
+  if (!Array.isArray(code)) return null
+  return code.map((part) => (isRecordLike(part) ? String(part.content ?? '') : '')).join('\n')
+}
+
 /**
  * Whether `key` is a block input that may hold JSON text: a JSON code field, or a container field
  * (`JSON_TEXT_CONTAINER_TYPES`) whose runtime parses text and objects alike.
@@ -435,6 +524,7 @@ export class VariableResolver {
     if (!params) {
       return { resolvedInputs: resolved, displayInputs: display, contextVariables }
     }
+    const language = block.config?.params?.language as string | undefined
 
     for (const [key, value] of Object.entries(params)) {
       if (key === 'code') {
@@ -443,10 +533,9 @@ export class VariableResolver {
             ctx,
             currentNodeId,
             value,
-            undefined,
-            block,
+            language,
             contextVariables,
-            offloadState
+            { offloadState }
           )
           resolved[key] = code.resolvedCode
           display[key] = code.displayCode
@@ -459,10 +548,9 @@ export class VariableResolver {
                 ctx,
                 currentNodeId,
                 item.content,
-                undefined,
-                block,
+                language,
                 contextVariables,
-                offloadState
+                { offloadState }
               )
               resolvedItems.push({
                 ...item,
@@ -564,6 +652,18 @@ export class VariableResolver {
       if (isConditionBlock && key === 'conditions') {
         continue
       }
+      if (Array.isArray(value) && isToolInputField(block, key)) {
+        resolved[key] = await Promise.all(
+          value.map((tool, index) => {
+            const inputPath = [key, String(index)]
+            const code = getFunctionToolCode(tool)
+            return code !== null
+              ? this.resolveFunctionTool(ctx, currentNodeId, tool, code, block, inputPath)
+              : this.resolveValue(ctx, currentNodeId, tool, undefined, block, { inputPath })
+          })
+        )
+        continue
+      }
       resolved[key] = await this.resolveValue(ctx, currentNodeId, value, undefined, block, {
         allowLargeValueRefs: this.canResolveInputToLargeValueRef(block, key),
         inputPath: [key],
@@ -571,6 +671,54 @@ export class VariableResolver {
       })
     }
     return resolved
+  }
+
+  /**
+   * Resolves a Function tool, binding the references in its code as a Function block does. The code
+   * runs in the sandbox, so a value spliced into it as text would run as part of it. The bindings
+   * travel in the tool's own params, which every block that runs tools hands to the Function tool.
+   */
+  private async resolveFunctionTool(
+    ctx: ExecutionContext,
+    currentNodeId: string,
+    tool: { params: Record<string, unknown> },
+    template: string,
+    block: SerializedBlock | undefined,
+    inputPath: readonly string[]
+  ): Promise<{ params: Record<string, unknown> }> {
+    const resolved = await this.resolveValue(
+      ctx,
+      currentNodeId,
+      { ...tool, params: omit(tool.params, ['code']) },
+      undefined,
+      block,
+      { inputPath }
+    )
+    const codePath = [...inputPath, 'params', 'code']
+    const contextVariables: Record<string, unknown> = {}
+    const { resolvedCode, displayCode } = await this.resolveCodeWithContextVars(
+      ctx,
+      currentNodeId,
+      template,
+      resolved.params.language || DEFAULT_CODE_LANGUAGE,
+      contextVariables,
+      { inputPath: codePath, readsAsPastedText: true }
+    )
+    const envContext: ResolutionContext = {
+      executionContext: ctx,
+      executionState: this.state,
+      currentNodeId,
+      inputPath: codePath,
+    }
+    // Expands `{{NAME}}` alone. Resolving `<references>` again would splice a value as source
+    // wherever binding an inner one completed an outer one, as in `<a.items.<loop.index>>`.
+    const code = await replaceEnvVarsAsync(resolvedCode, async (match) => {
+      const value = await this.resolveReference(match, envContext)
+      return typeof value === 'string' ? value : match
+    })
+    ctx.resolvedSecretTraceRegistry?.recordResolvedInputProjection(codePath, code, resolvedCode)
+    const boundCode: BoundFunctionCode = { code, sourceCode: displayCode, contextVariables }
+    return { ...resolved, params: { ...resolved.params, ...boundCode } }
   }
 
   private canResolveInputToLargeValueRef(block: SerializedBlock | undefined, key: string): boolean {
@@ -669,22 +817,23 @@ export class VariableResolver {
     ctx: ExecutionContext,
     currentNodeId: string,
     template: string,
-    loopScope: LoopScope | undefined,
-    block: SerializedBlock,
+    language: string | undefined,
     contextVarAccumulator: Record<string, unknown>,
-    offloadState: FunctionContextOffloadState = createFunctionContextOffloadState()
+    options: CodeResolutionOptions = {}
   ): Promise<{ resolvedCode: string; displayCode: string }> {
-    const resolutionContext: ResolutionContext = {
+    const { offloadState = createFunctionContextOffloadState(), inputPath } = options
+    const isPastedText = options.readsAsPastedText === true && language !== 'shell'
+    const toCodeValue = (resolved: unknown) => {
+      if (resolved === RESOLVED_EMPTY) return options.readsAsPastedText ? '' : null
+      return isPastedText ? parsePastedText(resolved) : resolved
+    }
+    const baseContext: ResolutionContext = {
       executionContext: ctx,
       executionState: this.state,
       currentNodeId,
-      loopScope,
       allowLargeValueRefs: true,
+      inputPath,
     }
-
-    const language = (block.config?.params as Record<string, unknown> | undefined)?.language as
-      | string
-      | undefined
 
     let replacementError: Error | null = null
     let displayResult = ''
@@ -695,6 +844,8 @@ export class VariableResolver {
       if (replacementError) return match
       displayResult += template.slice(displayCursor, index)
       displayCursor = index + match.length
+      const displayStart = displayResult.length
+      const { context: resolutionContext, provenance } = trackReference(baseContext)
 
       try {
         const sandboxFilePath = await this.resolveSandboxFilePathReference(
@@ -708,6 +859,23 @@ export class VariableResolver {
         if (sandboxFilePath) {
           displayResult += sandboxFilePath.display
           return sandboxFilePath.replacement
+        }
+
+        const quoteContext = isPastedText
+          ? this.getCodeStringQuoteContext(scan, index, language)
+          : null
+        if (quoteContext) {
+          const quoted = await this.resolveQuotedReference(
+            match,
+            { context: resolutionContext, provenance },
+            quoteContext,
+            language,
+            template,
+            index,
+            contextVarAccumulator
+          )
+          displayResult += quoted?.display ?? match
+          return quoted?.replacement ?? match
         }
 
         const lazyBase64 = await this.resolveLazyFileBase64Reference(
@@ -730,7 +898,21 @@ export class VariableResolver {
             return match
           }
 
-          const effectiveValue = resolved === RESOLVED_EMPTY ? null : resolved
+          const effectiveValue = toCodeValue(resolved)
+
+          const nested = await this.bindNestedLargeValues(
+            ctx,
+            effectiveValue,
+            language,
+            scan,
+            index,
+            contextVarAccumulator,
+            offloadState
+          )
+          if (nested) {
+            displayResult += nested.display
+            return nested.replacement
+          }
 
           // Block output: store in contextVarAccumulator and replace the reference
           // with language-specific runtime access to that stored value.
@@ -763,8 +945,6 @@ export class VariableResolver {
               throw getNestedLargeValueMaterializationError()
             }
             replacement = lazyReplacement
-          } else if (containsLargeValueRef(effectiveValue)) {
-            throw getNestedLargeValueMaterializationError()
           } else {
             const offloadedRef = await this.maybeOffloadInlineFunctionContextValue(
               ctx,
@@ -801,14 +981,13 @@ export class VariableResolver {
           return replacement
         }
 
-        const { context: referenceContext, provenance } = trackReference(resolutionContext)
-        const resolved = await this.resolveReference(match, referenceContext)
+        const resolved = await this.resolveReference(match, resolutionContext)
         if (resolved === undefined) {
           displayResult += match
           return match
         }
 
-        const effectiveValue = resolved === RESOLVED_EMPTY ? null : resolved
+        const effectiveValue = toCodeValue(resolved)
 
         if (isLargeValueRef(effectiveValue)) {
           const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
@@ -847,8 +1026,18 @@ export class VariableResolver {
           throw getNestedLargeValueMaterializationError()
         }
 
-        if (containsLargeValueRef(effectiveValue)) {
-          throw getNestedLargeValueMaterializationError()
+        const nested = await this.bindNestedLargeValues(
+          ctx,
+          effectiveValue,
+          language,
+          scan,
+          index,
+          contextVarAccumulator,
+          offloadState
+        )
+        if (nested) {
+          displayResult += nested.display
+          return nested.replacement
         }
 
         if (
@@ -883,6 +1072,10 @@ export class VariableResolver {
         replacementError = toError(error)
         displayResult += match
         return match
+      } finally {
+        if (inputPath && provenance.containsResolvedSecret) {
+          displayResult = displayResult.slice(0, displayStart) + match
+        }
       }
     })
     displayResult += template.slice(displayCursor)
@@ -995,6 +1188,74 @@ export class VariableResolver {
     return expression
   }
 
+  /**
+   * Splices a reference inside a JavaScript or Python literal as its text, in escape sequences.
+   *
+   * The text stays part of the author's literal, so a method call, an object key, or a joined
+   * literal still applies to all of it. Every character is escaped, and an escape sequence is not
+   * valid code, so the text cannot run even where the quote scan is wrong about the context.
+   *
+   * Returns null when the reference does not resolve.
+   */
+  private async resolveQuotedReference(
+    reference: string,
+    { context, provenance }: TrackedReference,
+    quoteContext: NonNullable<CodeStringQuoteContext>,
+    language: string | undefined,
+    template: string,
+    matchIndex: number,
+    contextVarAccumulator: Record<string, unknown>
+  ): Promise<{ replacement: string; display: string } | null> {
+    const resolved = await this.resolveReference(reference, {
+      ...context,
+      allowLargeValueRefs: false,
+    })
+    if (resolved === undefined) return null
+    const value = resolved === RESOLVED_EMPTY ? '' : resolved
+    const text = this.blockResolver.formatValueForBlock(value, undefined)
+
+    if (this.canInlineResolvedCodeLiteral(value, provenance.authoredWorkflowVariable)) {
+      return { replacement: text, display: text }
+    }
+    const bind = (bound: unknown, keyQuote: string) => {
+      const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
+      contextVarAccumulator[varName] = bound
+      return `[${keyQuote}${varName}${keyQuote}]`
+    }
+    if (quoteContext === 'template') {
+      // An interpolation reads the same in a tagged template, whose tag sees escapes unprocessed.
+      return { replacement: `\${globalThis${bind(text, '"')}}`, display: text }
+    }
+    if (language !== 'python' || !this.isPythonStringQuoteContext(quoteContext)) {
+      return { replacement: escapeEveryCharacter(text), display: text }
+    }
+
+    const quote = this.getCodeStringQuoteToken(quoteContext)
+    let literalStart = template.lastIndexOf(quote, matchIndex - 1)
+    while (literalStart > 0 && isEscaped(template, literalStart)) {
+      literalStart = template.lastIndexOf(quote, literalStart - 1)
+    }
+    const prefix = PYTHON_STRING_PREFIX.exec(template.slice(0, literalStart))?.[0].toLowerCase()
+    const field = prefix?.includes('f')
+      ? getOpenPythonField(template.slice(literalStart + quote.length, matchIndex))
+      : null
+    const keyQuote = quote.startsWith('"') ? "'" : '"'
+    if (field === 'expression') {
+      return { replacement: `globals()${bind(parsePastedText(value), keyQuote)}`, display: text }
+    }
+    if (field === 'format') {
+      return { replacement: `{globals()${bind(text, keyQuote)}}`, display: text }
+    }
+
+    const isBytes = prefix?.includes('b')
+    const escaped = escapeEveryCharacter(text, isBytes ? 'python-bytes' : 'python')
+    // A raw literal does not read escapes, so the text joins it as a literal of its own.
+    const replacement = prefix?.includes('r')
+      ? `${quote} ${isBytes ? 'b' : ''}"${escaped}" ${prefix}${quote}`
+      : escaped
+    return { replacement, display: text }
+  }
+
   private async resolveLazyFileBase64Reference(
     reference: string,
     context: ResolutionContext,
@@ -1092,6 +1353,48 @@ export class VariableResolver {
         error: toError(error).message,
       })
       return null
+    }
+  }
+
+  /**
+   * Binds a value that holds stored large values below its root, such as loop or parallel results
+   * past the large-value threshold, to a `sim.values.readNested` call that loads them when the code
+   * runs. Returns `null` for any other value, including one that is itself a stored reference.
+   */
+  private async bindNestedLargeValues(
+    ctx: ExecutionContext,
+    value: unknown,
+    language: string | undefined,
+    scan: CodeTemplateScan,
+    matchIndex: number,
+    contextVarAccumulator: Record<string, unknown>,
+    offloadState: FunctionContextOffloadState
+  ): Promise<{ replacement: string; display: string } | null> {
+    if (isLargeValueRef(value) || isLargeArrayManifest(value) || !containsLargeValueRef(value)) {
+      return null
+    }
+    if (!this.canUseJavaScriptRuntimeHelpers(language, scan)) {
+      throw getNestedLargeValueMaterializationError()
+    }
+
+    const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
+    contextVarAccumulator[varName] =
+      (await this.maybeOffloadInlineFunctionContextValue(
+        ctx,
+        value,
+        language,
+        scan,
+        offloadState
+      )) ?? value
+    const expression = `(await sim.values.readNested(globalThis[${JSON.stringify(varName)}]))`
+    return {
+      replacement: this.formatJavaScriptAsyncExpression(expression, scan, matchIndex, {
+        stringifyInStringContext: true,
+      }),
+      // As for a whole stored value, never render the internal references themselves.
+      display: Array.isArray(value)
+        ? `/* large array · ${value.length} items, fetched at runtime */`
+        : '/* large object, fetched at runtime */',
     }
   }
 
@@ -1907,8 +2210,7 @@ export class VariableResolver {
     const language =
       blockType === BlockType.FUNCTION
         ? ((block?.config?.params as Record<string, unknown> | undefined)?.language as
-            | string
-            | undefined)
+            string | undefined)
         : undefined
 
     const spliceReference = placeholderSplicer(template, options.jsonText)

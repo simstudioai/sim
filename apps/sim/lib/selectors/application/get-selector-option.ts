@@ -1,8 +1,8 @@
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  type ExecuteSelectorInput,
   executeSelector,
+  type ExecuteSelectorInput,
 } from '@/lib/selectors/application/execute-selector'
 import { selectorOperations } from '@/lib/selectors/application/operations'
 import { getSelectorManifestEntry } from '@/lib/selectors/manifest'

@@ -9,7 +9,7 @@ export const CONTEXT_DEV_API_KEY_PREFIX = 'CONTEXT_DEV_API_KEY'
 /**
  * Dollar cost of a single Context.dev credit.
  *
- * Estimated from the $25/month Developer plan (10,000 credits = $0.0025/credit)
+ * Context.dev's published entry-tier rate ($0.0025/credit)
  * — https://www.context.dev/pricing. Endpoints cost 1, 5, or 10 credits
  * depending on operation; actual usage is read from each response's
  * `key_metadata.credits_consumed` rather than hardcoded per endpoint.

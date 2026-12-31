@@ -55,6 +55,7 @@ const secretFreeGate: ContentDeliveryGate = {
   },
 }
 const chatPrincipal = createCopilotChatFilePrincipal({
+  userIsActing: true,
   userId: 'u',
   workspaceId: 'ws',
   chatId: 'chat',

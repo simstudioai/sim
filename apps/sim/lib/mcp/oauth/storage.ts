@@ -16,7 +16,8 @@ import {
   resourceScopeFromOwner,
   sameResourceScope,
 } from '@/lib/core/resource-scope'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
+import type { McpOauthGrantTokens } from '@/lib/mcp/oauth/sign-in-binding'
 
 const logger = createLogger('McpOauthStorage')
 
@@ -33,7 +34,7 @@ export interface McpOauthRow {
   workspaceId: string | null
   organizationId: string | null
   clientInformation: OAuthClientInformationMixed | null
-  tokens: OAuthTokens | null
+  tokens: McpOauthGrantTokens | null
   codeVerifier: string | null
   state: string | null
   stateCreatedAt: Date | null
@@ -131,11 +132,16 @@ async function mapOauthRow(row: RawOauthRow): Promise<McpOauthRow> {
           row.id,
           'clientInformation',
           row.clientInformation,
-          (d) => JSON.parse(d) as OAuthClientInformationMixed
+          (d) => parseSecretJson(d) as OAuthClientInformationMixed
         )
       : null,
     tokens: row.tokens
-      ? await safeDecrypt(row.id, 'tokens', row.tokens, (d) => JSON.parse(d) as OAuthTokens)
+      ? await safeDecrypt(
+          row.id,
+          'tokens',
+          row.tokens,
+          (d) => parseSecretJson(d) as McpOauthGrantTokens
+        )
       : null,
     codeVerifier: row.codeVerifier
       ? await safeDecrypt(row.id, 'codeVerifier', row.codeVerifier, (d) => d)

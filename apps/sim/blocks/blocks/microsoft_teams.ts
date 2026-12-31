@@ -1,5 +1,5 @@
 import { MicrosoftTeamsIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, normalizeFileInput } from '@/blocks/utils'
@@ -26,6 +26,9 @@ const TEAM_REQUIRED_OPERATIONS = [
   'list_team_members',
   'list_channel_members',
   'list_channels',
+  'create_channel',
+  'update_channel',
+  'list_replies',
 ] as const
 const CHAT_REQUIRED_OPERATIONS = [
   'read_chat',
@@ -33,6 +36,7 @@ const CHAT_REQUIRED_OPERATIONS = [
   'update_chat_message',
   'delete_chat_message',
   'list_chat_members',
+  'add_chat_member',
 ] as const
 const CHANNEL_REQUIRED_OPERATIONS = [
   'read_channel',
@@ -41,15 +45,17 @@ const CHANNEL_REQUIRED_OPERATIONS = [
   'delete_channel_message',
   'reply_to_message',
   'list_channel_members',
+  'update_channel',
+  'list_replies',
 ] as const
 
 export const MicrosoftTeamsBlock: BlockConfig = {
   type: 'microsoft_teams',
   name: 'Microsoft Teams',
-  description: 'Manage messages, reactions, and members in Teams',
+  description: 'Manage messages, chats, channels, reactions, and members in Teams',
   authMode: AuthMode.OAuth,
   longDescription:
-    'Read, write, update, and delete chat and channel messages. Reply to messages, add reactions, and list teams, chats, channels, and their members. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`',
+    "Read, write, update, and delete chat and channel messages. Reply to messages, list a thread's replies, add reactions, and list teams, chats, channels, and their members. Create chats and channels, add people to group chats, and rename channels. Sending files needs a Teams connection made with OneDrive upload permission; reconnect Microsoft Teams if file messages fail. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`",
   docsLink: 'https://docs.sim.ai/integrations/microsoft_teams',
   category: 'tools',
   integrationType: IntegrationType.Communication,
@@ -134,6 +140,23 @@ export const MicrosoftTeamsBlock: BlockConfig = {
         list_teams: ['List teams the signed-in user has joined'],
         list_chats: ['List chats for the signed-in user'],
         list_channels: [{ text: 'List channels in team', field: TEAM_FIELD, core: true }],
+        create_chat: [{ text: 'Start a chat with', field: 'members', core: true }],
+        add_chat_member: [
+          { text: 'Add', field: 'userId', core: true },
+          { text: 'to chat', field: CHAT_FIELD, core: true },
+        ],
+        create_channel: [
+          { text: 'Create channel', field: 'displayName', core: true },
+          { text: 'in team', field: TEAM_FIELD },
+        ],
+        update_channel: [
+          { text: 'Update channel', field: CHANNEL_FIELD, core: true },
+          { text: 'in team', field: TEAM_FIELD },
+        ],
+        list_replies: [
+          { text: 'List replies to message', field: 'messageId', core: true },
+          { text: 'in channel', field: CHANNEL_FIELD },
+        ],
       },
     },
   },
@@ -161,6 +184,11 @@ export const MicrosoftTeamsBlock: BlockConfig = {
         { label: 'List Teams', id: 'list_teams' },
         { label: 'List Chats', id: 'list_chats' },
         { label: 'List Channels', id: 'list_channels' },
+        { label: 'Create Chat', id: 'create_chat' },
+        { label: 'Add Chat Member', id: 'add_chat_member' },
+        { label: 'Create Channel', id: 'create_channel' },
+        { label: 'Update Channel', id: 'update_channel' },
+        { label: 'List Message Replies', id: 'list_replies' },
       ],
       value: () => 'read_chat',
     },
@@ -171,7 +199,7 @@ export const MicrosoftTeamsBlock: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       serviceId: 'microsoft-teams',
-      requiredScopes: getScopesForService('microsoft-teams'),
+      requiredScopes: getDefaultToolScopesForProvider('microsoft-teams'),
       placeholder: 'Select Microsoft account',
       required: true,
     },
@@ -206,6 +234,9 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'list_team_members',
           'list_channel_members',
           'list_channels',
+          'create_channel',
+          'update_channel',
+          'list_replies',
           ...MESSAGE_LOOKUP_OPERATIONS,
         ],
       },
@@ -230,6 +261,9 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'list_team_members',
           'list_channel_members',
           'list_channels',
+          'create_channel',
+          'update_channel',
+          'list_replies',
           ...MESSAGE_LOOKUP_OPERATIONS,
         ],
       },
@@ -254,6 +288,7 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'update_chat_message',
           'delete_chat_message',
           'list_chat_members',
+          'add_chat_member',
           ...MESSAGE_LOOKUP_OPERATIONS,
         ],
       },
@@ -275,6 +310,7 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'update_chat_message',
           'delete_chat_message',
           'list_chat_members',
+          'add_chat_member',
           ...MESSAGE_LOOKUP_OPERATIONS,
         ],
       },
@@ -300,6 +336,8 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'delete_channel_message',
           'reply_to_message',
           'list_channel_members',
+          'update_channel',
+          'list_replies',
           ...MESSAGE_LOOKUP_OPERATIONS,
         ],
       },
@@ -322,6 +360,8 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'delete_channel_message',
           'reply_to_message',
           'list_channel_members',
+          'update_channel',
+          'list_replies',
           ...MESSAGE_LOOKUP_OPERATIONS,
         ],
       },
@@ -343,6 +383,7 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           'get_message',
           'set_reaction',
           'unset_reaction',
+          'list_replies',
         ],
       },
       required: true,
@@ -414,7 +455,10 @@ export const MicrosoftTeamsBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '50 (max 50)',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['read_chat', 'read_channel', 'list_chats'] },
+      condition: {
+        field: 'operation',
+        value: ['read_chat', 'read_channel', 'list_chats', 'list_replies'],
+      },
     },
     {
       id: 'pageToken',
@@ -422,7 +466,80 @@ export const MicrosoftTeamsBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'nextPageToken from a previous run',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['read_chat', 'read_channel', 'list_chats'] },
+      condition: {
+        field: 'operation',
+        value: ['read_chat', 'read_channel', 'list_chats', 'list_replies'],
+      },
+    },
+    {
+      id: 'chatType',
+      title: 'Chat Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Group', id: 'group' },
+        { label: 'One-on-one', id: 'oneOnOne' },
+      ],
+      value: () => 'group',
+      condition: { field: 'operation', value: 'create_chat' },
+    },
+    {
+      id: 'members',
+      title: 'Members',
+      type: 'short-input',
+      placeholder: 'User IDs or emails, comma-separated (you are added automatically)',
+      condition: { field: 'operation', value: 'create_chat' },
+      required: true,
+    },
+    {
+      id: 'topic',
+      title: 'Chat Title',
+      type: 'short-input',
+      placeholder: 'Optional title for a group chat',
+      condition: {
+        field: 'operation',
+        value: 'create_chat',
+        and: { field: 'chatType', value: 'group' },
+      },
+    },
+    {
+      id: 'userId',
+      title: 'User',
+      type: 'short-input',
+      placeholder: 'User ID or email of the user to add',
+      condition: { field: 'operation', value: 'add_chat_member' },
+      required: true,
+    },
+    {
+      id: 'shareHistory',
+      title: 'Share Chat History',
+      type: 'switch',
+      condition: { field: 'operation', value: 'add_chat_member' },
+    },
+    {
+      id: 'displayName',
+      title: 'Channel Name',
+      type: 'short-input',
+      placeholder: 'Up to 50 characters',
+      condition: { field: 'operation', value: ['create_channel', 'update_channel'] },
+      required: { field: 'operation', value: 'create_channel' },
+    },
+    {
+      id: 'description',
+      title: 'Channel Description',
+      type: 'long-input',
+      placeholder: 'Optional description',
+      condition: { field: 'operation', value: ['create_channel', 'update_channel'] },
+    },
+    {
+      id: 'membershipType',
+      title: 'Channel Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Standard', id: 'standard' },
+        { label: 'Private', id: 'private' },
+      ],
+      value: () => 'standard',
+      condition: { field: 'operation', value: 'create_channel' },
     },
     // File upload (basic mode)
     {
@@ -470,6 +587,11 @@ export const MicrosoftTeamsBlock: BlockConfig = {
       'microsoft_teams_list_teams',
       'microsoft_teams_list_chats',
       'microsoft_teams_list_channels',
+      'microsoft_teams_create_chat',
+      'microsoft_teams_add_chat_member',
+      'microsoft_teams_create_channel',
+      'microsoft_teams_update_channel',
+      'microsoft_teams_list_replies',
     ],
     config: {
       tool: (params) => {
@@ -510,6 +632,16 @@ export const MicrosoftTeamsBlock: BlockConfig = {
             return 'microsoft_teams_list_chats'
           case 'list_channels':
             return 'microsoft_teams_list_channels'
+          case 'create_chat':
+            return 'microsoft_teams_create_chat'
+          case 'add_chat_member':
+            return 'microsoft_teams_add_chat_member'
+          case 'create_channel':
+            return 'microsoft_teams_create_channel'
+          case 'update_channel':
+            return 'microsoft_teams_update_channel'
+          case 'list_replies':
+            return 'microsoft_teams_list_replies'
           default:
             return 'microsoft_teams_read_chat'
         }
@@ -585,23 +717,31 @@ export const MicrosoftTeamsBlock: BlockConfig = {
           return { ...baseParams, teamId: effectiveTeamId }
         }
 
-        // Channel member operations
-        if (operation === 'list_channel_members') {
+        // Channel member, settings, and thread operations
+        if (
+          operation === 'list_channel_members' ||
+          operation === 'update_channel' ||
+          operation === 'list_replies'
+        ) {
           return { ...baseParams, teamId: effectiveTeamId, channelId: effectiveChannelId }
         }
 
         // Chat member operations
-        if (operation === 'list_chat_members') {
+        if (operation === 'list_chat_members' || operation === 'add_chat_member') {
           return { ...baseParams, chatId: effectiveChatId }
         }
 
-        // List channels in a team
-        if (operation === 'list_channels') {
+        // List channels in a team, or create one
+        if (operation === 'list_channels' || operation === 'create_channel') {
           return { ...baseParams, teamId: effectiveTeamId }
         }
 
-        // List the user's teams / chats — no additional identifiers required
-        if (operation === 'list_teams' || operation === 'list_chats') {
+        // List the user's teams / chats, or start a chat — no additional identifiers required
+        if (
+          operation === 'list_teams' ||
+          operation === 'list_chats' ||
+          operation === 'create_chat'
+        ) {
           return baseParams
         }
 
@@ -652,6 +792,20 @@ export const MicrosoftTeamsBlock: BlockConfig = {
     includeReplies: { type: 'boolean', description: 'Include thread replies (channel reads)' },
     top: { type: 'number', description: 'Page size (1-50)' },
     pageToken: { type: 'string', description: 'nextPageToken from a previous read or list' },
+    chatType: { type: 'string', description: 'Chat type to create: oneOnOne or group' },
+    members: {
+      type: 'string',
+      description: 'Comma-separated user IDs or user principal names of the chat members',
+    },
+    topic: { type: 'string', description: 'Group chat title' },
+    userId: { type: 'string', description: 'User ID or user principal name to add to a chat' },
+    shareHistory: {
+      type: 'boolean',
+      description: 'Let a new chat member see the history from before they joined',
+    },
+    displayName: { type: 'string', description: 'Channel name (up to 50 characters)' },
+    description: { type: 'string', description: 'Channel description' },
+    membershipType: { type: 'string', description: 'Channel type to create: standard or private' },
   },
   outputs: {
     content: { type: 'string', description: 'Formatted message content from chat/channel' },
@@ -694,7 +848,16 @@ export const MicrosoftTeamsBlock: BlockConfig = {
       type: 'string',
       description: 'Pass as Page Token to fetch the next page; null on the last page',
     },
-    chatId: { type: 'string', description: 'Chat ID that was read or written' },
+    chatId: { type: 'string', description: 'Chat ID that was read, written, or created' },
+    chatType: { type: 'string', description: 'Type of the created chat: oneOnOne or group' },
+    membershipId: { type: 'string', description: 'ID of the new chat membership' },
+    userId: { type: 'string', description: 'User added to the chat' },
+    displayName: { type: 'string', description: 'Name of the created channel' },
+    description: { type: 'string', description: 'Description of the created channel' },
+    membershipType: { type: 'string', description: 'Type of the created channel' },
+    updated: { type: 'boolean', description: 'Whether the channel was updated' },
+    replies: { type: 'json', description: 'Replies in a channel message thread' },
+    replyCount: { type: 'number', description: 'Number of replies returned' },
     teamId: { type: 'string', description: 'Team ID that was read or written' },
     attachmentCount: { type: 'number', description: 'Total number of attachments found' },
     replyToId: { type: 'string', description: 'Parent message ID (channel replies)' },
@@ -711,7 +874,10 @@ export const MicrosoftTeamsBlock: BlockConfig = {
     subject: { type: 'string', description: 'Get Message subject' },
     summary: { type: 'string', description: 'Get Message summary (channel messages)' },
     importance: { type: 'string', description: 'Get Message importance: normal, high, urgent' },
-    webUrl: { type: 'string', description: 'Get Message link in Teams' },
+    webUrl: {
+      type: 'string',
+      description: 'Link in Teams to the fetched message, or to the created chat or channel',
+    },
     contentType: { type: 'string', description: 'Get Message body type: text or html' },
     lastModifiedDateTime: {
       type: 'string',

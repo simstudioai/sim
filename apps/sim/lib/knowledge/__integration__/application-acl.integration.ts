@@ -3,6 +3,7 @@
  * vectors and the storage root is temporary; no database, principal, scope,
  * authorization, parser, chunking, ACL persistence, or search code is mocked.
  */
+
 import { createHash } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -26,6 +27,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -91,12 +93,7 @@ describe('indexed source content through real application access', () => {
   const ids = createKnowledgeAclFixtureIds()
   const { aliceId, bobId, workspaceId, knowledgeBaseId, connectorId, lockId, groups } = ids
   const alice: Principal = { kind: 'session', userId: aliceId, sessionId: 'fixture-alice' }
-  const bob: Principal = {
-    kind: 'personal_api_key',
-    userId: bobId,
-    keyId: 'fixture-bob',
-    access: 'write',
-  }
+  const bob: Principal = createPersonalApiKeyPrincipal({ userId: bobId, keyId: 'fixture-bob' })
   const workspaceKey: Principal = {
     kind: 'workspace_api_key',
     workspaceId,

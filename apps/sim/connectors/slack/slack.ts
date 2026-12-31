@@ -10,8 +10,8 @@ import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { isRateLimitError, VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import {
-  slackConversationTypes as conversationTypes,
   readSlackConversationSetting as readConversationSetting,
+  slackConversationTypes as conversationTypes,
 } from '@/connectors/slack/config'
 import { DEFAULT_MAX_MESSAGES, slackConnectorMeta } from '@/connectors/slack/meta'
 import {
@@ -516,8 +516,7 @@ function lastRootActivity(message: SlackMessage): number {
  * version and the hash of its text. Earlier listings stored only the text hash.
  */
 type SlackContentHash =
-  | { kind: 'listed'; version: string }
-  | { kind: 'hydrated'; version?: string; text: string }
+  { kind: 'listed'; version: string } | { kind: 'hydrated'; version?: string; text: string }
 
 const LISTED_HASH = /^slack-thread:v5:([0-9a-f]{32})$/
 const HYDRATED_HASH = /^slack-thread:v5:([0-9a-f]{32}):([0-9a-f]{64})$/

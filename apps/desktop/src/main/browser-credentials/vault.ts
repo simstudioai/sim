@@ -1,6 +1,7 @@
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import { compareStrings } from '@sim/utils/string'
 import { safeStorage } from 'electron'
 import {
   FileResourceLimitError,
@@ -8,7 +9,17 @@ import {
   removeFileIfPresent,
   writeJsonFileAtomically,
 } from '@/main/atomic-json-file'
-import { normalizeOrigin, normalizeUsername } from '@/main/browser-credentials/origin'
+import {
+  isSameSiteOrigin,
+  normalizeOrigin,
+  normalizeUsername,
+  registrableDomain,
+} from '@/main/browser-credentials/origin'
+import {
+  MAX_CREDENTIAL_ORIGIN_LENGTH,
+  MAX_LOGIN_NAME_LENGTH,
+  MAX_SECRET_VALUE_LENGTH,
+} from '@/shared/browser-credentials'
 
 /**
  * The encrypted credential store.
@@ -23,6 +34,11 @@ import { normalizeOrigin, normalizeUsername } from '@/main/browser-credentials/o
  * Records are decrypted per operation rather than cached. The data is small and
  * local, and not holding a decrypted password list in memory for the life of
  * the process is worth far more than the saved microseconds.
+ *
+ * Per-site choices live beside it in a second file sealed the same way: the
+ * sites the user said never to save, and the logins the agent may use. They
+ * are kept apart so the credential file keeps the exact shape older builds
+ * read, and losing them only ever means being asked again.
  */
 
 const VAULT_VERSION = 1
@@ -30,11 +46,10 @@ const MAX_VAULT_FILE_BYTES = 64 * 1024 * 1024
 const MAX_VAULT_PAYLOAD_BYTES = 45 * 1024 * 1024
 const MAX_CREDENTIAL_RECORDS = 50_000
 const MAX_CREDENTIAL_ID_LENGTH = 128
-const MAX_CREDENTIAL_ORIGIN_LENGTH = 2_048
-const MAX_LOGIN_NAME_LENGTH = 4_096
-const MAX_SECRET_VALUE_LENGTH = 65_536
 const MAX_CREDENTIAL_ICON_LENGTH = 2 * 1024 * 1024
 const MAX_CREDENTIAL_TIMESTAMP_LENGTH = 64
+const MAX_SITE_CHOICES = 10_000
+const MAX_SITE_CHOICES_FILE_BYTES = 4 * 1024 * 1024
 const logger = createLogger('BrowserCredentialVault')
 
 export interface CredentialRecord {
@@ -54,6 +69,20 @@ export interface CredentialRecord {
   passwordChangedAt?: string
   source: 'chrome' | 'manual'
 }
+
+/** A login the user let the agent fill on its own site. */
+export interface AgentSignInGrant {
+  origin: string
+  credentialId: string
+}
+
+interface SiteChoices {
+  neverSave: string[]
+  agentSignIn: AgentSignInGrant[]
+}
+
+/** Whether a typed login is new to the vault, a changed password, or already saved. */
+export type LoginSaveState = 'new' | 'update' | 'saved'
 
 /** How an import should treat a credential that already exists. */
 export type ConflictPolicy = 'keep-existing' | 'replace'
@@ -138,6 +167,37 @@ function replacesSavedPassword(incoming: number | null, saved: string | undefine
   return saved === undefined || incoming > Date.parse(saved)
 }
 
+function isSiteChoices(value: unknown): value is SiteChoices {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const { neverSave, agentSignIn } = value as Record<string, unknown>
+  const isOrigin = (origin: unknown) =>
+    typeof origin === 'string' &&
+    origin.length <= MAX_CREDENTIAL_ORIGIN_LENGTH &&
+    normalizeOrigin(origin) === origin
+  return (
+    Array.isArray(neverSave) &&
+    neverSave.length <= MAX_SITE_CHOICES &&
+    neverSave.every(isOrigin) &&
+    Array.isArray(agentSignIn) &&
+    agentSignIn.length <= MAX_SITE_CHOICES &&
+    agentSignIn.every(
+      (grant) =>
+        grant &&
+        typeof grant === 'object' &&
+        isOrigin((grant as AgentSignInGrant).origin) &&
+        typeof (grant as AgentSignInGrant).credentialId === 'string' &&
+        (grant as AgentSignInGrant).credentialId.length <= MAX_CREDENTIAL_ID_LENGTH
+    )
+  )
+}
+
+function byOriginThenUsername(
+  left: { origin: string; username: string },
+  right: { origin: string; username: string }
+): number {
+  return compareStrings(left.origin, right.origin) || compareStrings(left.username, right.username)
+}
+
 function toMetadata(record: CredentialRecord): BrowserCredentialMetadata {
   return {
     id: record.id,
@@ -162,12 +222,15 @@ export class CredentialVault {
    */
   private mutationTail: Promise<void> = Promise.resolve()
   private persistenceState: 'unknown' | 'writable' | 'blocked' = 'unknown'
+  private readonly choicesPath: string
 
   constructor(
     private readonly filePath: string,
     private readonly encryption: EncryptionProvider = safeStorage,
     private readonly now: () => Date = () => new Date()
-  ) {}
+  ) {
+    this.choicesPath = `${filePath.replace(/\.json$/, '')}-sites.json`
+  }
 
   private serializeMutation<T>(mutation: () => Promise<T>): Promise<T> {
     const result = this.mutationTail.then(mutation)
@@ -258,15 +321,9 @@ export class CredentialVault {
     return true
   }
 
-  /** Every stored credential, without passwords, newest activity first. */
+  /** Every stored credential, without passwords, by site then username. */
   async list(): Promise<BrowserCredentialMetadata[]> {
-    const records = await this.read()
-    return records
-      .map(toMetadata)
-      .sort(
-        (left, right) =>
-          left.origin.localeCompare(right.origin) || left.username.localeCompare(right.username)
-      )
+    return (await this.read()).map(toMetadata).sort(byOriginThenUsername)
   }
 
   /** Credentials whose origin exactly matches `origin`, without passwords. */
@@ -276,7 +333,36 @@ export class CredentialVault {
     return (await this.read())
       .filter((record) => record.origin === normalized)
       .map(toMetadata)
-      .sort((left, right) => left.username.localeCompare(right.username))
+      .sort(byOriginThenUsername)
+  }
+
+  /**
+   * Credentials for `origin`, without passwords, in one read: its own, and
+   * those saved for another host on the same registrable domain. The second
+   * are never the default choice: the picker shows them apart, labeled with
+   * the host they were saved for.
+   */
+  async matchesFor(
+    origin: string
+  ): Promise<{ exact: BrowserCredentialMetadata[]; sameSite: BrowserCredentialMetadata[] }> {
+    const normalized = normalizeOrigin(origin)
+    if (normalized === null) return { exact: [], sameSite: [] }
+    const domain = registrableDomain(normalized)
+    const records = await this.read()
+    const pick = (match: (record: CredentialRecord) => boolean) =>
+      records.filter(match).map(toMetadata).sort(byOriginThenUsername)
+    return {
+      exact: pick((record) => record.origin === normalized),
+      sameSite:
+        domain === null
+          ? []
+          : pick(
+              (record) =>
+                record.origin !== normalized &&
+                record.origin.endsWith(domain) &&
+                registrableDomain(record.origin) === domain
+            ),
+    }
   }
 
   /**
@@ -288,17 +374,192 @@ export class CredentialVault {
    */
   async readForFill(
     id: string,
-    origin: string
+    origin: string,
+    sameSite = false
   ): Promise<{ username: string; password: string } | null> {
     const normalized = normalizeOrigin(origin)
     if (normalized === null) return null
     // The origin is re-checked here, at the last moment before plaintext is
     // produced, so a stale or swapped id cannot pull a password for a site
-    // other than the one the fill was authorized against.
+    // other than the one the fill was authorized against. A same-site login
+    // passes only when the user picked it from the labeled same-site section.
     const record = (await this.read()).find(
-      (candidate) => candidate.id === id && candidate.origin === normalized
+      (candidate) =>
+        candidate.id === id &&
+        (candidate.origin === normalized ||
+          (sameSite && isSameSiteOrigin(normalized, candidate.origin)))
     )
     return record ? { username: record.username, password: record.password } : null
+  }
+
+  /** How a login the user just typed compares with what the vault holds. */
+  async loginSaveState(
+    origin: string,
+    username: string,
+    password: string
+  ): Promise<LoginSaveState> {
+    const normalized = normalizeOrigin(origin)
+    const name = normalizeUsername(username)
+    const existing = (await this.read()).find(
+      (record) => record.origin === normalized && record.username === name
+    )
+    if (!existing) return 'new'
+    return existing.password === password ? 'saved' : 'update'
+  }
+
+  /**
+   * Saves a login the user typed and chose to keep, adding it or replacing the
+   * password of the same site and username. False when nothing could be stored.
+   */
+  async saveLogin(origin: string, username: string, password: string): Promise<boolean> {
+    return this.serializeMutation(async () => {
+      const normalized = normalizeOrigin(origin)
+      const name = normalizeUsername(username)
+      if (
+        !this.isAvailable() ||
+        normalized === null ||
+        normalized.length > MAX_CREDENTIAL_ORIGIN_LENGTH ||
+        name.length > MAX_LOGIN_NAME_LENGTH ||
+        password.length === 0 ||
+        password.length > MAX_SECRET_VALUE_LENGTH
+      )
+        return false
+      const records = await this.read()
+      if (!this.isAvailable()) return false
+      const timestamp = this.now().toISOString()
+      const existing = records.find(
+        (record) => record.origin === normalized && record.username === name
+      )
+      if (existing) {
+        if (existing.password === password) return true
+        existing.password = password
+        existing.updatedAt = timestamp
+        existing.passwordChangedAt = timestamp
+        existing.source = 'manual'
+      } else {
+        if (records.length >= MAX_CREDENTIAL_RECORDS) return false
+        records.push({
+          id: generateId(),
+          origin: normalized,
+          username: name,
+          password,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          passwordChangedAt: timestamp,
+          source: 'manual',
+        })
+      }
+      return this.write(records)
+    })
+  }
+
+  /**
+   * The user's per-site choices. An unreadable file reads as none: the only
+   * cost is being asked again, and the next write replaces it.
+   */
+  private async readChoices(): Promise<SiteChoices> {
+    const empty: SiteChoices = { neverSave: [], agentSignIn: [] }
+    if (!this.isAvailable()) return empty
+    try {
+      const raw = JSON.parse(
+        (await readFileWithinLimit(this.choicesPath, MAX_SITE_CHOICES_FILE_BYTES)).toString('utf8')
+      ) as Partial<EncryptedVaultEnvelope> | undefined
+      if (raw?.version !== VAULT_VERSION || typeof raw.ciphertext !== 'string') return empty
+      const parsed = JSON.parse(
+        this.encryption.decryptString(Buffer.from(raw.ciphertext, 'base64'))
+      ) as unknown
+      return isSiteChoices(parsed) ? parsed : empty
+    } catch {
+      return empty
+    }
+  }
+
+  private async updateChoices(update: (choices: SiteChoices) => SiteChoices): Promise<boolean> {
+    return this.serializeMutation(async () => {
+      if (!this.isAvailable()) return false
+      const next = update(await this.readChoices())
+      if (next.neverSave.length > MAX_SITE_CHOICES || next.agentSignIn.length > MAX_SITE_CHOICES)
+        return false
+      const envelope: EncryptedVaultEnvelope = {
+        version: VAULT_VERSION,
+        ciphertext: this.encryption.encryptString(JSON.stringify(next)).toString('base64'),
+      }
+      // Never written larger than it may be read back, or every choice would be lost.
+      if (Buffer.byteLength(JSON.stringify(envelope), 'utf8') > MAX_SITE_CHOICES_FILE_BYTES)
+        return false
+      await writeJsonFileAtomically(this.choicesPath, envelope)
+      return true
+    })
+  }
+
+  /** Sites the user asked never to be offered a save for. */
+  async listNeverSave(): Promise<string[]> {
+    return [...(await this.readChoices()).neverSave].sort(compareStrings)
+  }
+
+  async isNeverSave(origin: string): Promise<boolean> {
+    const normalized = normalizeOrigin(origin)
+    return normalized !== null && (await this.readChoices()).neverSave.includes(normalized)
+  }
+
+  async setNeverSave(origin: string, never: boolean): Promise<boolean> {
+    const normalized = normalizeOrigin(origin)
+    if (normalized === null) return false
+    return this.updateChoices((choices) => ({
+      ...choices,
+      neverSave: [
+        ...choices.neverSave.filter((saved) => saved !== normalized),
+        ...(never ? [normalized] : []),
+      ],
+    }))
+  }
+
+  /**
+   * Logins the agent may fill, joined to the credentials that still exist, so
+   * a deleted login's grant disappears with it.
+   */
+  async listAgentSignIns(): Promise<Array<AgentSignInGrant & { username: string }>> {
+    const [choices, records] = await Promise.all([this.readChoices(), this.read()])
+    const byId = new Map(records.map((record) => [record.id, record]))
+    return choices.agentSignIn
+      .flatMap((grant) => {
+        const record = byId.get(grant.credentialId)
+        return record && record.origin === grant.origin
+          ? [{ ...grant, username: record.username }]
+          : []
+      })
+      .sort(byOriginThenUsername)
+  }
+
+  /** Ids of the logins the agent may fill on `origin`. */
+  async agentGrantsFor(origin: string): Promise<Set<string>> {
+    return new Set(
+      (await this.readChoices()).agentSignIn
+        .filter((grant) => grant.origin === origin)
+        .map((grant) => grant.credentialId)
+    )
+  }
+
+  /** Drops every agent sign-in with a login, once the login itself is deleted. */
+  async dropAgentSignIns(credentialId: string): Promise<boolean> {
+    return this.updateChoices((choices) => ({
+      ...choices,
+      agentSignIn: choices.agentSignIn.filter((grant) => grant.credentialId !== credentialId),
+    }))
+  }
+
+  async setAgentSignIn(grant: AgentSignInGrant, allowed: boolean): Promise<boolean> {
+    const origin = normalizeOrigin(grant.origin)
+    if (origin === null) return false
+    const matches = (candidate: AgentSignInGrant) =>
+      candidate.origin === origin && candidate.credentialId === grant.credentialId
+    return this.updateChoices((choices) => ({
+      ...choices,
+      agentSignIn: [
+        ...choices.agentSignIn.filter((candidate) => !matches(candidate)),
+        ...(allowed ? [{ origin, credentialId: grant.credentialId }] : []),
+      ],
+    }))
   }
 
   /**
@@ -437,7 +698,7 @@ export class CredentialVault {
    */
   async clear(): Promise<void> {
     await this.serializeMutation(async () => {
-      await removeFileIfPresent(this.filePath)
+      await Promise.all([removeFileIfPresent(this.filePath), removeFileIfPresent(this.choicesPath)])
       this.persistenceState = 'writable'
     })
   }

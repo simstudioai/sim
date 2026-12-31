@@ -320,7 +320,7 @@ export function WorkspaceChrome({
       data-sidebar-collapsed={isCollapsed || undefined}
     >
       {!isFullscreen && (
-        <div className='flex shrink-0 items-center border-[var(--border)] border-b bg-[var(--surface-1)] px-2 md:hidden'>
+        <div className='flex shrink-0 items-center border-b border-[var(--border)] bg-[var(--surface-1)] px-2 md:hidden'>
           <Chip
             ref={navigationToggleRef}
             mobileIconOnly

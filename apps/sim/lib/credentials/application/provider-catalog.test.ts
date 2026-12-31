@@ -175,20 +175,19 @@ describe('listCredentialProviderCatalog', () => {
     })
   })
 
-  it('does not borrow a human permission group for workspace API keys', async () => {
+  it("holds a workspace API key to its workspace's group, with no one's grants", async () => {
     await listCredentialProviderCatalog(
       createWorkspaceApiKeyPrincipal({ keyId: 'workspace-key-1' }),
       context
     )
 
-    expect(permissionGroupsResolveMockFns.mockGetUserPermissionConfig).not.toHaveBeenCalled()
-    /**
-     * The deployment allowlist alone, not the personal caller's narrower group:
-     * a workspace API key has no user and therefore no group, and borrowing the
-     * key creator's would hide Trello from every caller of a shared credential.
-     */
+    expect(permissionGroupsResolveMockFns.mockGetUserPermissionConfig).toHaveBeenCalledWith(
+      null,
+      context.workspaceId,
+      { grants: false }
+    )
     expect(mocks.createVisibility).toHaveBeenCalledWith(
-      expect.objectContaining({ allowedIntegrationTypes: new Set(['salesforce', 'trello']) })
+      expect.objectContaining({ allowedIntegrationTypes: new Set(['salesforce']) })
     )
   })
 })

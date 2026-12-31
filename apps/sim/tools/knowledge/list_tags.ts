@@ -7,6 +7,7 @@ export const knowledgeListTagsTool: InternalToolConfig<any, KnowledgeListTagsRes
   description: 'List all tag definitions for a knowledge base',
   version: '1.0.0',
   effect: 'read',
+  contentUse: 'none',
 
   params: {
     knowledgeBaseId: {

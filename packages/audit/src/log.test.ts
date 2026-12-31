@@ -17,6 +17,7 @@ import {
   recordAudit,
   recordAuditBatch,
   recordAuditOnce,
+  servedRequest,
 } from './index'
 
 idMockFns.mockGenerateId.mockReturnValue('test-uuid-123')
@@ -112,6 +113,140 @@ describe('recordAudit', () => {
         })
       )
     })
+  })
+})
+
+describe('request context', () => {
+  const headers = new Headers({ 'x-forwarded-for': '203.0.113.7', 'user-agent': 'Mozilla/5.0' })
+  const entry = {
+    workspaceId: 'ws-1',
+    actorId: 'user-1',
+    actorName: 'Test',
+    actorEmail: 'test@test.com',
+    action: AuditAction.WORKFLOW_DELETED,
+    resourceType: AuditResourceType.WORKFLOW,
+  } as const
+
+  beforeEach(() => {
+    resetDbChainMock()
+  })
+
+  it('names the operator, session, and client behind an entry whose caller passed no request', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'session' },
+      session: { id: 'session-1', impersonatedBy: 'operator-1' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', entry)
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ipAddress: '203.0.113.7',
+        userAgent: 'Mozilla/5.0',
+        metadata: {
+          context: {
+            requestId: 'request-1',
+            sessionId: 'session-1',
+            impersonatedBy: 'operator-1',
+          },
+        },
+      })
+    )
+  })
+
+  it.each([undefined, 'internal_jwt', 'delegated', 'system'])(
+    'never passes off the address of a %s caller as the actor’s',
+    async (kind) => {
+      loggerMock.getRequestContext.mockReturnValue({
+        requestId: 'request-1',
+        ...(kind ? { auth: { kind } } : {}),
+        headers,
+      })
+
+      await recordAuditOnce('entry-1', entry)
+
+      expect(dbChainMockFns.values).toHaveBeenCalledWith(
+        expect.objectContaining({ ipAddress: undefined, userAgent: undefined })
+      )
+    }
+  )
+
+  it('keeps the address and session of a signed-in visitor out of an entry that names no one', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'session' },
+      session: { id: 'visitor-session', impersonatedBy: 'operator-1' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', { ...entry, actorId: null })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ipAddress: undefined,
+        userAgent: undefined,
+        metadata: { context: { requestId: 'request-1' } },
+      })
+    )
+  })
+
+  it('keeps the address behind a shared key, which names no person', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'workspace_api_key' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', { ...entry, actorId: null })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({ ipAddress: '203.0.113.7' })
+    )
+  })
+
+  it.each([
+    [undefined, true],
+    ['personal_api_key', true],
+    ['internal_jwt', false],
+  ])('serves the address behind a refused %s caller: %s', (kind, served) => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      ...(kind ? { auth: { kind } } : {}),
+      headers,
+    })
+    expect(servedRequest()).toEqual(served ? { headers } : undefined)
+  })
+
+  it('stores nothing of the request with an entry its caller is not the subject of', async () => {
+    loggerMock.getRequestContext.mockReturnValue({
+      requestId: 'request-1',
+      auth: { kind: 'session' },
+      session: { id: 'session-1' },
+      headers,
+    })
+
+    await recordAuditOnce('entry-1', { ...entry, detached: true })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({ ipAddress: undefined, userAgent: undefined, metadata: {} })
+    )
+  })
+
+  it('drops only the oversized fields of an entry too large for a SIEM to accept', async () => {
+    loggerMock.getRequestContext.mockReturnValue(undefined)
+
+    await recordAuditOnce('entry-1', {
+      ...entry,
+      metadata: { organizationId: 'org-1', updatedKeys: Array(5_000).fill('A_LONG_SECRET_NAME') },
+    })
+
+    expect(dbChainMockFns.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: { organizationId: 'org-1', truncatedFields: ['updatedKeys'] },
+      })
+    )
   })
 })
 

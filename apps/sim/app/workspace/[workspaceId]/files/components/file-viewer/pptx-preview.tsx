@@ -1,9 +1,11 @@
 'use client'
 
 import { memo, useEffect, useState } from 'react'
-import { createLogger } from '@sim/logger'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { PptxSandboxHost } from '@/app/workspace/[workspaceId]/files/components/file-viewer/pptx-sandbox-host'
+import {
+  loadPptxRenderer,
+  PptxSandboxHost,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/pptx-sandbox-host'
 import {
   PREVIEW_LOADING_OVERLAY,
   PreviewError,
@@ -11,12 +13,6 @@ import {
   resolvePreviewError,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-doc-preview-binary'
-
-const logger = createLogger('PptxPreview')
-
-function pptxCacheKey(fileId: string, dataUpdatedAt: number, byteLength: number): string {
-  return `${fileId}:${dataUpdatedAt}:${byteLength}`
-}
 
 export const PptxPreview = memo(function PptxPreview({
   file,
@@ -27,15 +23,19 @@ export const PptxPreview = memo(function PptxPreview({
 }) {
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
-  const cacheKey = pptxCacheKey(file.id, preview.dataUpdatedAt, fileData?.byteLength ?? 0)
 
   const [hasRendered, setHasRendered] = useState(false)
-  const [renderError, setRenderError] = useState<string | null>(null)
+  const [renderError, setRenderError] = useState<Error | null>(null)
+
+  useEffect(() => {
+    // Fetched alongside the deck; a failed load is reported by the render that awaits it.
+    loadPptxRenderer().catch(() => {})
+  }, [])
 
   useEffect(() => {
     setRenderError(null)
     setHasRendered(false)
-  }, [cacheKey])
+  }, [fileData])
 
   function handleRenderStart() {
     setRenderError(null)
@@ -43,11 +43,6 @@ export const PptxPreview = memo(function PptxPreview({
 
   function handleRenderComplete() {
     setHasRendered(true)
-  }
-
-  function handleRenderError(message: string) {
-    logger.error('PPTX render failed', { error: message })
-    setRenderError(message || 'Failed to render presentation')
   }
 
   const error = resolvePreviewError(preview.error, renderError)
@@ -62,10 +57,9 @@ export const PptxPreview = memo(function PptxPreview({
     <div className='relative flex h-full min-h-0 flex-1 overflow-hidden bg-[var(--surface-1)]'>
       <PptxSandboxHost
         buffer={fileData}
-        requestId={cacheKey}
         onRenderStart={handleRenderStart}
         onRenderComplete={handleRenderComplete}
-        onRenderError={handleRenderError}
+        onRenderError={setRenderError}
       />
       {!hasRendered && PREVIEW_LOADING_OVERLAY}
     </div>

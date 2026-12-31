@@ -43,7 +43,7 @@ describe('notifyWebhookAutoDisabled', () => {
     sendEmailSpy.mockReset()
     sendEmailSpy.mockImplementation(() => Promise.resolve({ success: true }))
     renderSpy.mockClear()
-    permissionsMockFns.mockGetUsersWithPermissions.mockResolvedValue([
+    permissionsMockFns.mockFindWorkspaceMembers.mockResolvedValue([
       { userId: 'admin-1', email: 'admin@example.com', name: 'Admin', permissionType: 'admin' },
     ])
   })

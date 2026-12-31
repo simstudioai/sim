@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { chunkArray } from '@sim/utils/helpers'
 import { utf8ByteLength } from '@sim/utils/paste'
 import {
@@ -199,4 +200,16 @@ export const readWorkspaceSource = defineAuthorizedWorkspaceUseCase({
     result.kinds = kinds.filter((kind) => !unread.has(kind))
     return result
   },
+  projectAudit: ({ context, result }) => ({
+    action: AuditAction.WORKSPACE_EXPORTED,
+    resourceType: AuditResourceType.WORKSPACE,
+    resourceId: context.workspaceId,
+    description: 'Exported the workspace as source',
+    metadata: {
+      format: 'source',
+      kinds: result.kinds,
+      resourceCount: Object.keys(result.base.resources).length,
+      skippedCount: result.skipped.length,
+    },
+  }),
 })

@@ -39,6 +39,7 @@ describe('insertDispatch governed subject', () => {
       ...BASE,
       triggeredByUserId: 'billing-owner',
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     })
     const row = insertedRow()
     expect(row.triggeredByUserId).toBe('billing-owner')
@@ -50,6 +51,7 @@ describe('insertDispatch governed subject', () => {
       ...BASE,
       triggeredByUserId: 'user-1',
       capabilityGovernedUserId: 'user-1',
+      capabilityGovernedHoldsGrants: true,
     })
     const row = insertedRow()
     expect(row.capabilityGovernedUserId).toBe('user-1')
@@ -64,6 +66,7 @@ describe('insertDispatch governed subject', () => {
       ...BASE,
       triggeredByUserId: 'billing-owner',
       capabilityGovernedUserId: 'requesting-user',
+      capabilityGovernedHoldsGrants: true,
     })
     const row = insertedRow()
     expect(row.triggeredByUserId).toBe('billing-owner')
@@ -82,6 +85,7 @@ describe('insertDispatch governed subject', () => {
       ...BASE,
       triggeredByUserId: 'user-1',
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     })
     expect(insertedRow().capabilityGovernedUserId).toBeNull()
   })

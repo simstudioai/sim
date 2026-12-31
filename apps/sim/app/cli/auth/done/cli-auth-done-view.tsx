@@ -12,7 +12,7 @@ export function CliAuthDoneView({ status }: CliAuthDoneViewProps) {
       description={
         status === 'cancelled'
           ? 'You can close this tab and return to your terminal.'
-          : 'Your terminal is finishing up — you can close this tab.'
+          : 'You can close this tab while your terminal finishes.'
       }
     />
   )

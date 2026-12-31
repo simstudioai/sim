@@ -3,6 +3,7 @@ import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import OpenAI from 'openai'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
@@ -52,7 +53,7 @@ const META_BASE_URL = 'https://api.meta.ai/v1'
 export const metaProvider: ProviderConfig = {
   id: 'meta',
   name: 'Meta',
-  description: "Meta's Muse Spark models via the Meta Model API (OpenAI-compatible)",
+  description: "Meta's Muse models via the Meta Model API (OpenAI-compatible)",
   version: '1.0.0',
   models: getProviderModels('meta'),
   defaultModel: getProviderDefaultModel('meta'),
@@ -61,7 +62,7 @@ export const metaProvider: ProviderConfig = {
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
     if (!request.apiKey) {
-      throw new Error('API key is required for Meta')
+      throw new UserFailure('API key is required for Meta')
     }
 
     const providerStartTime = Date.now()
@@ -667,11 +668,15 @@ export const metaProvider: ProviderConfig = {
         throw error
       }
 
-      throw new ProviderError(toError(error).message, {
-        startTime: providerStartTimeISO,
-        endTime: providerEndTimeISO,
-        duration: totalDuration,
-      })
+      throw new ProviderError(
+        toError(error).message,
+        {
+          startTime: providerStartTimeISO,
+          endTime: providerEndTimeISO,
+          duration: totalDuration,
+        },
+        { cause: error }
+      )
     }
   },
 }

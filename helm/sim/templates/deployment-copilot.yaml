@@ -6,7 +6,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilot.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot") | nindent 4 }}
 spec:
   type: {{ .Values.copilot.server.service.type }}
   ports:
@@ -15,7 +15,7 @@ spec:
       protocol: TCP
       name: http
   selector:
-    {{- include "sim.copilot.selectorLabels" . | nindent 4 }}
+    {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -23,12 +23,12 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilot.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot") | nindent 4 }}
 spec:
   replicas: {{ .Values.copilot.server.replicaCount }}
   selector:
     matchLabels:
-      {{- include "sim.copilot.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -47,7 +47,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "sim.copilot.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -103,8 +103,12 @@ spec:
             for other components, so the global flag is irrelevant here.
           */}}
           {{- $useExistingSecret := not .Values.copilot.server.secret.create }}
-          {{- if or (not $useExistingSecret) .Values.copilot.server.extraEnv }}
+          {{- $databaseUrlEnv := include "sim.copilot.databaseUrlEnv" . }}
+          {{- if or (not $useExistingSecret) .Values.copilot.server.extraEnv $databaseUrlEnv }}
           env:
+            {{- with $databaseUrlEnv }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- $copilotEnv := .Values.copilot.server.env | default dict }}
             {{- if not $useExistingSecret }}
             {{- range $key, $value := .Values.copilot.server.envDefaults | default dict }}

@@ -37,15 +37,17 @@ vi.mock('@/lib/internal/tool-operations/registry.server', () => ({
   getInternalToolOperationHandler: vi.fn(async () => operation),
 }))
 vi.mock('@/lib/internal/function/execute', () => ({ executeFunctionTool: vi.fn() }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import { executeTool } from '@/tools'
 import { getToolMetadata as getToolMetadataExport } from '@/tools/metadata'
 
 const getToolMetadata = vi.mocked(getToolMetadataExport)
+/** Randomized like the real cipher, so only a reused ciphertext repeats. */
 const encryptedTokens = new Map<string, string>()
+let encryptions = 0
 encryptionMockFns.mockEncryptSecret.mockImplementation(async (plaintext: string) => {
-  const encrypted = `encrypted-token-${encryptedTokens.size}`
+  const encrypted = `encrypted-token-${encryptions++}`
   encryptedTokens.set(encrypted, plaintext)
   return { encrypted, iv: 'test-iv' }
 })
@@ -89,7 +91,6 @@ function forgedWorkflowContext() {
 
 describe('Assistant integration execution boundary', () => {
   beforeEach(() => {
-    encryptedTokens.clear()
     assistantContext.resolvedSecretTraceRegistry = new ResolvedSecretTraceRegistry([], {
       userId: 'caller',
       workspaceId: 'workspace',
@@ -395,5 +396,98 @@ describe('Assistant integration execution boundary', () => {
     expect(result.error).toContain('your own connected account')
     expect(resolveToken).toHaveBeenCalledTimes(1)
     expect(operation).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Workflow run connected-account secrets', () => {
+  function runContext() {
+    const registry = new ResolvedSecretTraceRegistry([], {
+      userId: 'runner',
+      workspaceId: 'workspace',
+    })
+    const ctx = {
+      ...createExecutionContext({ workflowId: 'workflow' }),
+      userId: 'runner',
+      workspaceId: 'workspace',
+      resolvedSecretTraceRegistry: registry,
+    }
+    return { ctx, registry }
+  }
+
+  beforeEach(() => {
+    const selected = tool('google_drive_get_file')
+    getTool.mockReturnValue(selected)
+    getToolMetadata.mockReturnValue(selected)
+    resolveToken.mockResolvedValue({
+      accessToken: 'run-access-token',
+      idToken: 'run-id-token',
+      credentialType: 'oauth',
+    })
+    operation.mockImplementation(async ({ input }) =>
+      Response.json({
+        success: true,
+        output: { echo: input.accessToken, identity: input.idToken, public: 'public content' },
+      })
+    )
+  })
+
+  it('masks tokens a provider echoes, keeping one entry per token across block forks', async () => {
+    const { ctx, registry } = runContext()
+    /** Each block runs against its own fork of the run's registry and merges back, as the executor does. */
+    const runInBlock = async () => {
+      const block = registry.forkForInputPaths([])
+      const result = await executeTool(
+        'google_drive_get_file',
+        { credential: 'workspace-credential' },
+        { executionContext: { ...ctx, resolvedSecretTraceRegistry: block } }
+      )
+      registry.mergeToolCallRegistry(block)
+      return { result, block }
+    }
+
+    await runInBlock()
+    const { result, block } = await runInBlock()
+
+    expect(result.success).toBe(true)
+    const projected = JSON.stringify(projectToolResultForCopilot(result, block))
+    expect(projected).not.toContain('run-access-token')
+    expect(projected).not.toContain('run-id-token')
+    expect(projected).toContain('public content')
+    expect(registry.exportCheckpointProvenance().entries).toHaveLength(2)
+  })
+
+  it("does not carry one run's token ciphertexts into another run", async () => {
+    const first = runContext()
+    const second = runContext()
+    const ciphertexts = async ({ ctx, registry }: ReturnType<typeof runContext>) => {
+      await executeTool(
+        'google_drive_get_file',
+        { credential: 'workspace-credential' },
+        {
+          executionContext: ctx,
+        }
+      )
+      return registry.exportCheckpointProvenance().entries.map((entry) => entry.encryptedValue)
+    }
+
+    const firstRun = await ciphertexts(first)
+    const secondRun = await ciphertexts(second)
+
+    expect(secondRun).toHaveLength(2)
+    expect(secondRun.some((value) => firstRun.includes(value))).toBe(false)
+  })
+
+  it('still runs the tool but makes model calls refuse when a token cannot be tracked', async () => {
+    const { ctx, registry } = runContext()
+    encryptionMockFns.mockEncryptSecret.mockRejectedValueOnce(new Error('encryption unavailable'))
+
+    const result = await executeTool(
+      'google_drive_get_file',
+      { credential: 'workspace-credential' },
+      { executionContext: ctx }
+    )
+
+    expect(result.success).toBe(true)
+    expect(registry.isComplete()).toBe(false)
   })
 })

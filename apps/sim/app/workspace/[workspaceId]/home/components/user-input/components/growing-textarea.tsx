@@ -30,7 +30,7 @@ export function GrowingTextarea({
       rows={1}
       className={cn(
         TEXTAREA_BASE_CLASSES,
-        compact && 'whitespace-pre px-0 py-[3px] [overflow-wrap:normal]',
+        compact && 'px-0 py-[3px] [overflow-wrap:normal] whitespace-pre',
         className
       )}
     />

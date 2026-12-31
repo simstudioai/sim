@@ -1,4 +1,4 @@
-import { type ComponentType, type CSSProperties, createElement, type ReactNode } from 'react'
+import { type ComponentType, createElement, type CSSProperties, type ReactNode } from 'react'
 import { Body, Head, Html, Link, Markdown, Section, Text } from '@react-email/components'
 import { colors, fontWeight, typography } from '@/components/emails/_styles'
 

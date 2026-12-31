@@ -39,8 +39,8 @@ import {
 } from '../declaration/field-table'
 import {
   checkKnownFields,
-  type FieldReport,
   fieldPointer,
+  type FieldReport,
   fieldReporter,
   isOneOf,
   readObject,
@@ -65,10 +65,7 @@ type ChatSecretDecl = { env: string } | 'stored'
 
 /** Who may open a chat: anyone, a password holder, or the listed emails (by code or by SSO). */
 export type ChatAuthDecl =
-  | 'public'
-  | { password: ChatSecretDecl }
-  | { emails: string[] }
-  | { sso: string[] }
+  'public' | { password: ChatSecretDecl } | { emails: string[] } | { sso: string[] }
 
 /** One output a chat answers with: a block by name, and the path of its output. */
 interface ChatOutputDecl {

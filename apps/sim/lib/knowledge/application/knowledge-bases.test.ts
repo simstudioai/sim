@@ -177,6 +177,7 @@ describe('knowledge base application use cases', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: 'dual-workspace-user',
           workspaceId: 'workspace-b',
           delegationId: 'vfs-1',
@@ -338,6 +339,7 @@ describe('knowledge base application use cases', () => {
       principal: {
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: true,
         subjectUserId: 'dual-workspace-user',
         workspaceId: 'workspace-1',
         delegationId: 'tool-call-1',

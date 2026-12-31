@@ -39,6 +39,8 @@ export const registerDesktopDeviceResponseSchema = z.object({
   leaseMs: z.number().int().positive(),
   leaseRenewMs: z.number().int().positive(),
   reconcileMs: z.number().int().positive(),
+  /** The inbox pull while the doorbell is open; builds that predate it pull at `reconcileMs`. */
+  connectedReconcileMs: z.number().int().positive(),
 })
 export type RegisterDesktopDeviceResponse = z.output<typeof registerDesktopDeviceResponseSchema>
 

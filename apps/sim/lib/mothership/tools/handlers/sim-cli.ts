@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { STILL_RUNNING_EXIT_CODE } from 'sim/embed'
+import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { executeAgentCliRequest } from '@/lib/mothership/agent-cli'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
@@ -59,8 +60,9 @@ export async function executeSimCli(
       parentToolCallId: context.parentToolCallId,
       userPermission: context.userPermission,
       secretActorUserId: context.secretActorUserId,
+      secretMountPolicy: context.secretMountPolicy,
+      userIsActing: context.userIsActing,
       resolvedSecretTraceRegistry: context.resolvedSecretTraceRegistry,
-      readOnly: context.benchmark === 'distill',
     })
     logger.info('CLI invocation finished', {
       exitCode: result.exitCode,
@@ -76,12 +78,20 @@ export async function executeSimCli(
       error: result.stderr.split('\n')[0] || `sim CLI exited with code ${result.exitCode}`,
     }
   } catch (error) {
+    logger.warn('CLI invocation failed', {
+      lane: parsed.data.invocation.kind,
+      error: getSafeErrorDiagnostics(error),
+    })
+    /**
+     * A command's own failure is its stderr, written for the model, so it keeps its message; a
+     * database failure never does, since its message carries the query and its parameters.
+     */
     return {
       success: false,
       error:
         parsed.data.invocation.kind === 'service' || parsed.data.invocation.kind === 'stdout'
           ? messageForCopilotApplicationError(error)
-          : getErrorMessage(error),
+          : getUserFacingErrorMessage(error),
     }
   }
 }

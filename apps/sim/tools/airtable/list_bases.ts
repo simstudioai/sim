@@ -1,4 +1,5 @@
 import type { AirtableListBasesParams, AirtableListBasesResponse } from '@/tools/airtable/types'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableListBasesTool: ToolConfig<AirtableListBasesParams, AirtableListBasesResponse> =
@@ -8,6 +9,7 @@ export const airtableListBasesTool: ToolConfig<AirtableListBasesParams, Airtable
     description: 'List all bases the authenticated user has access to',
     version: '1.0.0',
     effect: 'read',
+    errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
     oauth: {
       required: true,

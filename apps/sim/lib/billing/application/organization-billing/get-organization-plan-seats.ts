@@ -5,6 +5,7 @@ import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/applic
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
+import { memberSeatCount } from '@/lib/billing/organizations/seat-usage'
 import {
   countPendingSeatInvitations,
   resolveSeatCap,
@@ -21,6 +22,8 @@ interface OrganizationPlanSeatsResult {
   subscriptionPlan: string | null
   subscriptionStatus: string | null
   totalSeats: number
+  /** Seats committed members use; `usedSeats` adds pending invitations. */
+  memberSeats: number
   usedSeats: number
   membersTotal: number
   hasEnterprisePlan: boolean
@@ -42,19 +45,24 @@ export const getOrganizationPlanSeats = defineAuthorizedOrganizationBillingUseCa
           .where(eq(organization.id, organizationId))
           .limit(1),
         getOrganizationSubscription(organizationId, { executor: db, onError: 'throw' }),
-        db.select({ total: count() }).from(member).where(eq(member.organizationId, organizationId)),
+        db
+          .select({ total: count(), seats: memberSeatCount })
+          .from(member)
+          .where(eq(member.organizationId, organizationId)),
         countPendingSeatInvitations(organizationId, db),
         isOrganizationOnEnterprisePlan(organizationId, 'throw', db),
       ])
     if (!organizations[0]) throw new OrchestrationError('not_found', 'Organization not found')
     const membersTotal = memberCounts[0]?.total ?? 0
+    const memberSeats = memberCounts[0]?.seats ?? 0
     const seatCap = subscription ? await resolveSeatCap(subscription, db) : null
     return {
       organizationId,
       subscriptionPlan: subscription?.plan ?? null,
       subscriptionStatus: subscription?.status ?? null,
       totalSeats: seatCap?.seats ?? 0,
-      usedSeats: membersTotal + pendingSeats,
+      memberSeats,
+      usedSeats: memberSeats + pendingSeats,
       membersTotal,
       hasEnterprisePlan,
       seatCapKind: seatCap?.kind ?? null,

@@ -1,3 +1,4 @@
+import { MIMEType } from 'node:util'
 import { truncate } from '@sim/utils/string'
 import * as cheerio from 'cheerio'
 import sharp from 'sharp'
@@ -102,10 +103,8 @@ export async function fetchLinkPreview(
       Accept: 'text/html,application/xhtml+xml',
     },
   })
-  const contentType = (response.headers.get('content-type') ?? '')
-    .split(';', 1)[0]
-    .trim()
-    .toLowerCase()
+  const header = response.headers.get('content-type') ?? ''
+  const contentType = header.split(';', 1)[0].trim().toLowerCase()
   if (
     response.status < 200 ||
     response.status >= 300 ||
@@ -114,7 +113,13 @@ export async function fetchLinkPreview(
     await response.body?.cancel().catch(() => {})
     return null
   }
-  const $ = cheerio.load(await response.text())
+  // Decode the original bytes so Cheerio can honor both HTTP and in-page encodings.
+  const $ = cheerio.loadBuffer(Buffer.from(await response.arrayBuffer()), {
+    encoding: {
+      transportLayerEncodingLabel: new MIMEType(header).params.get('charset') ?? undefined,
+      defaultEncoding: 'utf-8',
+    },
+  })
   const meta = (key: string) =>
     $(`meta[property="${key}"], meta[name="${key}"]`).first().attr('content')?.trim() || null
   const title =

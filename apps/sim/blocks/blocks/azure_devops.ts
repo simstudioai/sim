@@ -1,10 +1,25 @@
 import { AzureIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  mapperOperation,
+  NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 import type { AzureDevOpsBasicWorkItemType } from '@/tools/azure_devops/types'
 import { AZURE_DEVOPS_BASIC_WORK_ITEM_STATES } from '@/tools/azure_devops/utils'
 import { getTrigger } from '@/triggers'
+
+const ACTIVITY_OPTIONS = [
+  { label: 'Deployment', id: 'Deployment' },
+  { label: 'Design', id: 'Design' },
+  { label: 'Development', id: 'Development' },
+  { label: 'Documentation', id: 'Documentation' },
+  { label: 'Requirements', id: 'Requirements' },
+  { label: 'Testing', id: 'Testing' },
+]
 
 /** Accepts ISO 8601 or YYYY-MM-DD; expands the bare date form to a UTC midnight ISO timestamp. */
 function normalizeDate(input: unknown): string | undefined {
@@ -484,12 +499,16 @@ export const AzureDevOpsBlock: BlockConfig = {
       id: 'priority',
       title: 'Priority',
       type: 'dropdown',
-      options: [
-        { label: '1 - Critical', id: '1' },
-        { label: '2 - High', id: '2' },
-        { label: '3 - Medium', id: '3' },
-        { label: '4 - Low', id: '4' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['azure_devops_create_work_item'],
+        [
+          { label: '1 - Critical', id: '1' },
+          { label: '2 - High', id: '2' },
+          { label: '3 - Medium', id: '3' },
+          { label: '4 - Low', id: '4' },
+        ]
+      ),
       condition: {
         field: 'operation',
         value: ['azure_devops_create_work_item', 'azure_devops_update_work_item'],
@@ -560,14 +579,8 @@ export const AzureDevOpsBlock: BlockConfig = {
       id: 'activity',
       title: 'Activity',
       type: 'dropdown',
-      options: [
-        { label: 'Deployment', id: 'Deployment' },
-        { label: 'Design', id: 'Design' },
-        { label: 'Development', id: 'Development' },
-        { label: 'Documentation', id: 'Documentation' },
-        { label: 'Requirements', id: 'Requirements' },
-        { label: 'Testing', id: 'Testing' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(['azure_devops_create_work_item'], ACTIVITY_OPTIONS),
       condition: {
         field: 'operation',
         value: 'azure_devops_create_work_item',
@@ -579,14 +592,7 @@ export const AzureDevOpsBlock: BlockConfig = {
       id: 'activity',
       title: 'Activity',
       type: 'dropdown',
-      options: [
-        { label: 'Deployment', id: 'Deployment' },
-        { label: 'Design', id: 'Design' },
-        { label: 'Development', id: 'Development' },
-        { label: 'Documentation', id: 'Documentation' },
-        { label: 'Requirements', id: 'Requirements' },
-        { label: 'Testing', id: 'Testing' },
-      ],
+      options: [NO_CHANGE_OPTION, ...ACTIVITY_OPTIONS],
       condition: { field: 'operation', value: 'azure_devops_update_work_item' },
       mode: 'advanced',
     },
@@ -672,10 +678,13 @@ export const AzureDevOpsBlock: BlockConfig = {
       id: 'state',
       title: 'State',
       type: 'dropdown',
-      options: AZURE_DEVOPS_BASIC_WORK_ITEM_STATES.map((state) => ({
-        label: state,
-        id: state,
-      })),
+      options: [
+        NO_CHANGE_OPTION,
+        ...AZURE_DEVOPS_BASIC_WORK_ITEM_STATES.map((state) => ({
+          label: state,
+          id: state,
+        })),
+      ],
       condition: { field: 'operation', value: 'azure_devops_update_work_item' },
     },
     {

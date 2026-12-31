@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { customBlock, workflowExecutionLogs } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { inArray } from 'drizzle-orm'
 import { flattenWorkflowChildren } from '@/lib/logs/execution/trace-spans/factory'
 import {
@@ -23,7 +24,7 @@ const DEFAULT_MAX_ROWS = 25
 
 /** Why a child run was not joined into the parent's trace. */
 interface ChildTraceDropCounts {
-  /** No child log row, or it carries no spans (in flight, pruned, never written). */
+  /** No child run this run invoked, or it carries no spans (in flight, pruned, never written). */
   missing: number
   /** Boundary sat deeper than `maxDepth`. */
   depthLimited: number
@@ -36,6 +37,8 @@ interface ChildTraceDropCounts {
 }
 
 export interface HydrateChildTracesOptions {
+  /** The run the spans belong to. Only a child run it invoked is joined. */
+  executionId: string
   /**
    * The user reading the log, when there is one. NOT an authorization input — the
    * only policy is the publisher's, and it is the same answer for every reader.
@@ -46,6 +49,8 @@ export interface HydrateChildTracesOptions {
   viewerUserId?: string
   maxDepth?: number
   maxRows?: number
+  /** Join each child run as an outline: its span content is never read or redacted. */
+  omitTraceSpanContent?: boolean
 }
 
 export interface HydrateChildTracesResult {
@@ -57,7 +62,6 @@ interface ChildLogRow {
   executionId: string
   workspaceId: string | null
   workflowId: string | null
-  stateSnapshotId: string | null
   executionData: unknown
 }
 
@@ -70,11 +74,25 @@ function markTruncated(spans: TraceSpan[]): void {
   for (const span of spans) span.childTraceAccess = 'truncated'
 }
 
-/** Spans carrying a custom-block boundary handle, anywhere in one tree. */
-function collectBoundarySpans(spans: TraceSpan[], into: TraceSpan[]): void {
+/**
+ * The run that invoked a custom block's child run, as the server recorded it on the child's own
+ * log row when the child started (`buildCustomBlockCorrelation`).
+ */
+function invokerOf(executionData: unknown): string | undefined {
+  const correlation = isRecordLike(executionData) ? executionData.correlation : undefined
+  if (!isRecordLike(correlation) || correlation.source !== 'custom_block') return undefined
+  return typeof correlation.executionId === 'string' ? correlation.executionId : undefined
+}
+
+/** Maps each span of `executionId`'s tree that carries a custom-block boundary handle to that run. */
+function collectBoundarySpans(
+  spans: TraceSpan[],
+  executionId: string,
+  into: Map<TraceSpan, string>
+): void {
   for (const span of spans) {
-    if (span.childExecutionId) into.push(span)
-    if (span.children?.length) collectBoundarySpans(span.children, into)
+    if (span.childExecutionId) into.set(span, executionId)
+    if (span.children?.length) collectBoundarySpans(span.children, executionId, into)
   }
 }
 
@@ -94,7 +112,10 @@ function collectBoundarySpans(spans: TraceSpan[], into: TraceSpan[]): void {
  * opted in. It also means turning the policy OFF closes the runs already recorded,
  * which is what a governance switch has to do to be worth anything.
  *
- * The two halves are not redundant. The handler withholds the handle at write time,
+ * The handle is run-supplied, so the child's own row must name the run being read as its
+ * invoker.
+ *
+ * The two halves of the policy are not redundant. The handler withholds the handle at write time,
  * so a run executed while the block was closed stays closed forever, even if the
  * publisher opens the block later; this check then decides whether the runs that DO
  * carry a handle may still be shown.
@@ -133,11 +154,13 @@ export async function hydrateChildTraces(
   // to it — a parent with 30 custom-block spans usually spans 1-2 blocks.
   const policyByWorkflowId = new Map<string, boolean>()
 
-  let frontier = spans
+  /** Boundary spans to join next, each with the run that must have invoked its child. */
+  let frontier = new Map<TraceSpan, string>()
+  collectBoundarySpans(spans, options.executionId, frontier)
   for (let depth = 0; ; depth++) {
-    const boundarySpans: TraceSpan[] = []
-    collectBoundarySpans(frontier, boundarySpans)
-    const pending = boundarySpans.filter((span) => !seen.has(span.childExecutionId as string))
+    const pending = Array.from(frontier.keys()).filter(
+      (span) => !seen.has(span.childExecutionId as string)
+    )
     if (pending.length === 0) break
 
     if (depth >= maxDepth) {
@@ -154,7 +177,6 @@ export async function hydrateChildTraces(
     rowBudget -= admitted.length
 
     const executionIds = Array.from(new Set(admitted.map((s) => s.childExecutionId as string)))
-    for (const id of executionIds) seen.add(id)
 
     let rows: ChildLogRow[] = []
     try {
@@ -163,7 +185,6 @@ export async function hydrateChildTraces(
           executionId: workflowExecutionLogs.executionId,
           workspaceId: workflowExecutionLogs.workspaceId,
           workflowId: workflowExecutionLogs.workflowId,
-          stateSnapshotId: workflowExecutionLogs.stateSnapshotId,
           executionData: workflowExecutionLogs.executionData,
         })
         .from(workflowExecutionLogs)
@@ -212,18 +233,20 @@ export async function hydrateChildTraces(
       }
     }
 
-    const nextFrontier: TraceSpan[] = []
+    const nextFrontier = new Map<TraceSpan, string>()
     await Promise.all(
       admitted.map(async (span) => {
         const executionId = span.childExecutionId as string
         const row = rowByExecutionId.get(executionId)
         // No row, or a row whose workspace is gone: large-value storage keys are
         // workspace-scoped, so an orphaned row has nothing materializable either way.
-        if (!row?.workspaceId) {
+        // A run someone else invoked reads as missing too, so a forged handle reveals nothing.
+        if (!row?.workspaceId || invokerOf(row.executionData) !== frontier.get(span)) {
           span.childTraceAccess = 'missing'
           dropped.missing++
           return
         }
+        seen.add(executionId)
         if (!row.workflowId || policyByWorkflowId.get(row.workflowId) !== true) {
           // Same verdict the write path records on a closed block, so a reader cannot
           // tell whether the policy shut at run time or since.
@@ -241,7 +264,8 @@ export async function hydrateChildTraces(
               workflowId: row.workflowId,
               executionId: row.executionId,
               userId: options.viewerUserId,
-            }
+            },
+            { omitTraceSpanContent: options.omitTraceSpanContent }
           )
           const raw = executionData?.traceSpans
           if (Array.isArray(raw)) childSpans = raw as TraceSpan[]
@@ -269,15 +293,11 @@ export async function hydrateChildTraces(
 
         span.children = children
         span.childTraceAccess = 'granted'
-        // Carried alongside the joined spans so canvas drill-down works for the same
-        // reader, on the same permission.
-        if (row.stateSnapshotId) span.childWorkflowSnapshotId = row.stateSnapshotId
         hydrated++
-        nextFrontier.push(...children)
+        collectBoundarySpans(children, executionId, nextFrontier)
       })
     )
 
-    if (nextFrontier.length === 0) break
     frontier = nextFrontier
   }
 

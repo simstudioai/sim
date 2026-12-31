@@ -40,8 +40,9 @@ const GLOBAL_CONSENT_SCRIPTS = [
       if (!pageLocation) return
 
       window.dataLayer ||= []
-      window.gtag ||= (...args: unknown[]) => {
-        window.dataLayer.push(args)
+      window.gtag ||= function () {
+        // eslint-disable-next-line prefer-rest-params -- an array (rest parameters) is ignored by gtag.js
+        window.dataLayer.push(arguments)
       }
       updateGooglePageContext(window.location.href, document.referrer)
       initializeGoogleAnalytics?.(info)

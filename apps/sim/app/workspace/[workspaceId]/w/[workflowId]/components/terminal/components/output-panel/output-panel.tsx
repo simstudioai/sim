@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  Code,
   cn,
+  Code,
   Input,
   Popover,
   PopoverContent,
@@ -289,12 +289,12 @@ export const OutputPanel = React.memo(function OutputPanel({
   return (
     <>
       <div
-        className='absolute top-0 right-0 bottom-0 flex flex-col border-[var(--border)] border-l bg-[var(--bg)] max-md:w-full!'
+        className='absolute top-0 right-0 bottom-0 flex flex-col border-l border-[var(--border)] bg-[var(--bg)] max-md:w-full!'
         style={{ width: 'var(--output-panel-width)' }}
       >
         {/* Horizontal Resize Handle */}
         <div
-          className='-ml-1 absolute top-0 bottom-0 left-0 z-20 hidden w-[8px] cursor-ew-resize md:block'
+          className='absolute top-0 bottom-0 left-0 z-20 -ml-1 hidden w-[8px] cursor-ew-resize md:block'
           onPointerDown={handleOutputPanelResizePointerDown}
           role='separator'
           aria-label='Resize output panel'
@@ -484,7 +484,7 @@ export const OutputPanel = React.memo(function OutputPanel({
         {/* Search Overlay */}
         {isOutputSearchActive && (
           <div
-            className='absolute top-11 right-[8px] z-30 flex h-[34px] items-center gap-1.5 rounded-b-[4px] border border-[var(--border)] border-t-0 bg-[var(--bg)] px-1.5 shadow-xs md:top-[30px]'
+            className='absolute top-11 right-[8px] z-30 flex h-[34px] items-center gap-1.5 rounded-b-[4px] border border-t-0 border-[var(--border)] bg-[var(--bg)] px-1.5 shadow-xs md:top-[30px]'
             onClick={(e) => e.stopPropagation()}
             data-toolbar-root
             data-search-active='true'
@@ -543,7 +543,7 @@ export const OutputPanel = React.memo(function OutputPanel({
           onContextMenu={handleOutputPanelContextMenu}
         >
           {!showInput && selectedEntry.agentStreamThinking && (
-            <div className='border-[var(--border)] border-b px-3 pt-3'>
+            <div className='border-b border-[var(--border)] px-3 pt-3'>
               <AgentStreamThinkingChrome
                 thinking={selectedEntry.agentStreamThinking}
                 isStreaming={Boolean(selectedEntry.isRunning && selectedEntry.agentStreamActive)}

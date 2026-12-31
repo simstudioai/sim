@@ -1,57 +1,28 @@
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { getDashboardOrganization, renameDashboardOrganization } from '@/lib/admin/dashboard'
+import {
+  getDashboardOrganizationUseCase,
+  renameOrganizationUseCase,
+} from '@/lib/admin/dashboard-organization-settings'
 import {
   adminDashboardGetOrganizationContract,
   adminDashboardRenameOrganizationContract,
 } from '@/lib/api/contracts/v1/admin/dashboard'
-import { parseRequest } from '@/lib/api/server'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
-import {
-  adminBadRequestResponse,
-  adminInternalErrorResponse,
-  adminInvalidJsonResponse,
-  adminNotFoundResponse,
-  adminValidationErrorResponse,
-  singleResponse,
-} from '@/app/api/v1/admin/responses'
+import { adminDashboardErrorPolicy, adminErrorPolicy, adminRoute } from '@/lib/api/server/admin'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 
-const logger = createLogger('AdminDashboardOrganizationAPI')
+export const GET = defineInternalJsonRoute({
+  ...adminRoute,
+  contract: adminDashboardGetOrganizationContract,
+  operation: getDashboardOrganizationUseCase.operation,
+  useCase: getDashboardOrganizationUseCase,
+  errorPolicy: adminErrorPolicy('Failed to get organization'),
+  mapInput: ({ params, query }) => ({ organizationId: params.id, pagination: query }),
+})
 
-export const GET = withRouteHandler(
-  withAdminAuthParams<{ id: string }>(async (request, context) => {
-    const parsed = await parseRequest(adminDashboardGetOrganizationContract, request, context, {
-      validationErrorResponse: adminValidationErrorResponse,
-    })
-    if (!parsed.success) return parsed.response
-    try {
-      const organization = await getDashboardOrganization(parsed.data.params.id, parsed.data.query)
-      return organization ? singleResponse(organization) : adminNotFoundResponse('Organization')
-    } catch (error) {
-      logger.error('Failed to get dashboard organization', { error })
-      return adminInternalErrorResponse('Failed to get organization')
-    }
-  })
-)
-
-export const PATCH = withRouteHandler(
-  withAdminAuthParams<{ id: string }>(async (request, context) => {
-    const parsed = await parseRequest(adminDashboardRenameOrganizationContract, request, context, {
-      validationErrorResponse: adminValidationErrorResponse,
-      invalidJsonResponse: adminInvalidJsonResponse,
-    })
-    if (!parsed.success) return parsed.response
-    try {
-      await renameDashboardOrganization(
-        parsed.data.params.id,
-        parsed.data.body.name,
-        await getAdminAuditActor(request)
-      )
-      return singleResponse({ success: true as const })
-    } catch (error) {
-      return adminBadRequestResponse(getErrorMessage(error, 'Failed to rename organization'))
-    }
-  })
-)
+export const PATCH = defineInternalJsonRoute({
+  ...adminRoute,
+  contract: adminDashboardRenameOrganizationContract,
+  operation: renameOrganizationUseCase.operation,
+  useCase: renameOrganizationUseCase,
+  errorPolicy: adminDashboardErrorPolicy('Failed to rename organization'),
+  mapInput: ({ params, body }) => ({ organizationId: params.id, name: body.name }),
+})

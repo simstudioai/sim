@@ -1,84 +1,26 @@
 'use client'
 
-import {
-  createContext,
-  type MouseEvent,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useMemo,
-} from 'react'
+import { createContext, type MouseEvent, type ReactNode, useCallback, useContext } from 'react'
 import { noop } from '@sim/utils/helpers'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type { SearchOpenSurface } from '@/lib/api/contracts/knowledge/search-activity'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
-import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
-import { isLiveSearchProviderId } from '@/lib/sim-search/live/provider-catalog'
 import { handleExternalLinkClick } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
-import { useRecordSearchOpen } from '@/hooks/queries/search-activity'
-import { useRecordSearchHistory } from '@/hooks/queries/search-history'
 
 interface SourceHistoryContextValue {
   recordSource: (source: ViewedSearchSource) => void
   recordQuery: (query: string) => void
   recordOpen: (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => void
 }
-const SourceHistoryContext = createContext<SourceHistoryContextValue>({
+/** No-ops outside an organization, whose provider (`ee/sim-search`) records Search history. */
+export const SourceHistoryContext = createContext<SourceHistoryContextValue>({
   recordSource: noop,
   recordQuery: noop,
   recordOpen: noop,
 })
 /** Where the sources below it are opened from; none outside an organization's Search surfaces. */
 const SourceOpenSurfaceContext = createContext<SearchOpenSurface | undefined>(undefined)
-
-interface SourceHistoryProviderProps {
-  organizationId?: string
-  userId?: string
-  children: ReactNode
-}
-
-/** Navigation is never delayed by history persistence; rendering and previews perform no writes. */
-export function SourceHistoryProvider({
-  organizationId,
-  userId,
-  children,
-}: SourceHistoryProviderProps) {
-  const { mutate } = useRecordSearchHistory(organizationId, userId)
-  const { mutate: countOpen } = useRecordSearchOpen()
-  const recordSource = useCallback(
-    (source: ViewedSearchSource) => {
-      if (
-        organizationId &&
-        userId &&
-        source.url.length <= 4096 &&
-        isKnowledgeSourceUrl(source.url)
-      ) {
-        mutate({ kind: 'source', source })
-      }
-    },
-    [organizationId, userId, mutate]
-  )
-  const recordQuery = useCallback(
-    (query: string) => {
-      if (organizationId && userId && query.trim() && query.trim().length <= 4000)
-        mutate({ kind: 'query', query: query.trim() })
-    },
-    [organizationId, userId, mutate]
-  )
-  const recordOpen = useCallback(
-    (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => {
-      if (organizationId && userId && surface && isLiveSearchProviderId(connectorType))
-        countOpen({ organizationId, connectorType, surface })
-    },
-    [organizationId, userId, countOpen]
-  )
-  const value = useMemo(
-    () => ({ recordSource, recordQuery, recordOpen }),
-    [recordSource, recordQuery, recordOpen]
-  )
-  return <SourceHistoryContext.Provider value={value}>{children}</SourceHistoryContext.Provider>
-}
 
 interface SourceOpenSurfaceProviderProps {
   surface: SearchOpenSurface

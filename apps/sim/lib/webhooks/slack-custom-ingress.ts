@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { toRecord } from '@sim/utils/object'
 import type { NextRequest } from 'next/server'
@@ -90,8 +91,13 @@ export async function verifySlackCustomBotCredentialRequest({
     rawBody,
     requestId,
   })
-  return result instanceof Response ? result : null
+  return 'error' in result ? result.error : null
 }
+
+type SlackCustomBotAuthentication =
+  | { credentialVersion: string }
+  /** `workspaceId` is the bot's own, present once its credential was found and refused the request. */
+  | { error: NextResponse; workspaceId?: string | null }
 
 /** Captures the exact credential version that authenticated this delivery. */
 export async function authenticateSlackCustomBotRequest({
@@ -99,15 +105,15 @@ export async function authenticateSlackCustomBotRequest({
   request,
   rawBody,
   requestId,
-}: SlackCustomBotRequestOptions): Promise<NextResponse | { credentialVersion: string }> {
+}: SlackCustomBotRequestOptions): Promise<SlackCustomBotAuthentication> {
   const botCredential = await getSlackBotCredential(credentialId)
   if (!botCredential) {
     logger.warn(`Unknown Slack bot credential ${credentialId}`, { requestId })
-    return new NextResponse(null, { status: 404 })
+    return { error: new NextResponse(null, { status: 404 }) }
   }
   if (!botCredential.signingSecret) {
     logger.warn(`Slack bot credential ${credentialId} has no signing secret`, { requestId })
-    return new NextResponse(null, { status: 404 })
+    return { error: new NextResponse(null, { status: 404 }) }
   }
 
   const error = await verifySlackRequestSignature(
@@ -116,8 +122,29 @@ export async function authenticateSlackCustomBotRequest({
     rawBody,
     requestId
   )
-  if (error) return error
+  if (error) return { error, workspaceId: botCredential.workspaceId }
   return { credentialVersion: botCredential.credentialVersion }
+}
+
+/** Records a request to a bot's own URL that failed its signature, in the bot's workspace. */
+export function recordRejectedSlackCustomBotRequest(
+  credentialId: string,
+  workspaceId: string,
+  request: NextRequest
+): void {
+  recordAccessDenied({
+    key: credentialId,
+    params: {
+      workspaceId,
+      actorId: null,
+      action: AuditAction.WEBHOOK_REQUEST_REJECTED,
+      resourceType: AuditResourceType.CREDENTIAL,
+      resourceId: credentialId,
+      description: 'Rejected a request to the Slack bot that failed its authentication',
+      metadata: { provider: 'slack' },
+      request,
+    },
+  })
 }
 
 export async function dispatchSlackCustomBotCredential({

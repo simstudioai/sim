@@ -73,8 +73,8 @@ import type { DisplayColumn } from './types'
 import {
   buildHeaderGroups,
   buildTableSelectionContext,
-  type CellCoord,
   canWriteRowsWithChip,
+  type CellCoord,
   checkboxColLayout,
   chipRowCount,
   classifyExecStatusMix,
@@ -2985,7 +2985,7 @@ export function TableGrid({
           await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
         })().catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error('Failed to clear cells — please try again')
+          toast.error('Failed to clear cells. Try again.')
         })
         return
       }
@@ -3251,7 +3251,7 @@ export function TableGrid({
             await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
           })().catch((error) => {
             logger.error('Failed to clear column values', { error })
-            toast.error('Failed to clear column values — please try again')
+            toast.error('Failed to clear column values. Try again.')
           })
           return
         }
@@ -3275,7 +3275,7 @@ export function TableGrid({
         }
         void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error('Failed to clear cells — please try again')
+          toast.error('Failed to clear cells. Try again.')
         })
         if (undoCells.length > 0) {
           pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3329,7 +3329,7 @@ export function TableGrid({
       afterCopy?: (copiedRows: TableRowType[]) => Promise<void> | void
     }) => {
       if (typeof ClipboardItem === 'undefined' || !navigator.clipboard) {
-        toast.error('Clipboard access is unavailable in this context')
+        toast.error('Clipboard access is unavailable')
         return
       }
       const isCopy = opts.verb === 'Copied'
@@ -3338,7 +3338,7 @@ export function TableGrid({
       // duration:0 keeps the in-progress toast up through long page loads; it is
       // dismissed explicitly on every settle path below.
       const loadingToastId = toast({
-        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}…`,
+        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}...`,
         duration: 0,
       })
       let rowCount = 0
@@ -3373,7 +3373,7 @@ export function TableGrid({
           // a DOMException (e.g. lost transient activation) serializes to `{}`.
           logger.error(`Failed to ${verbLower} rows`, { error: getErrorMessage(error) })
           dismissToastRef.current(loadingToastId)
-          toast.error(`Failed to ${verbLower} — please try again`)
+          toast.error(`Failed to ${verbLower}. Try again.`)
           return
         }
         // The clipboard now holds the data; a clear failure must not be reported
@@ -3383,13 +3383,13 @@ export function TableGrid({
         } catch (error) {
           logger.error('Failed to clear cut cells', { error })
           dismissToastRef.current(loadingToastId)
-          toast.error('Copied to clipboard, but clearing the cells failed — please try again')
+          toast.error('Copied to clipboard, but clearing the cells failed. Try again.')
           return
         }
         dismissToastRef.current(loadingToastId)
         if (truncated) {
           toast({
-            message: `${opts.verb} first ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows — export to CSV for the rest`,
+            message: `${opts.verb} first ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows. Export to CSV for the rest.`,
           })
         } else {
           toast.success(
@@ -3638,7 +3638,7 @@ export function TableGrid({
       e.clipboardData?.setData('text/plain', lines.join('\n'))
       void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
         logger.error('Failed to cut selected cells', { error })
-        toast.error('Failed to cut — please try again')
+        toast.error('Failed to cut. Try again.')
       })
       if (undoCells.length > 0) {
         pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3662,14 +3662,14 @@ export function TableGrid({
         maxPastedBytes: PASTE_LIMITS.STRUCTURED_BYTES,
       })
       if (!admission.accepted) {
-        toast.warning('Paste is too large for the table editor', {
-          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.STRUCTURED_BYTES)} at once, or use CSV import for larger datasets.`,
+        toast.warning('Paste is too large', {
+          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.STRUCTURED_BYTES)} at once, or import a CSV for more.`,
         })
         return
       }
       if (exceedsTablePasteRowLimit(text, TABLE_LIMITS.MAX_BATCH_INSERT_SIZE)) {
         toast.warning('Paste has too many rows', {
-          description: `Paste up to ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows at once, or use CSV import for larger datasets.`,
+          description: `Paste up to ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows at once, or import a CSV for more.`,
         })
         return
       }
@@ -4288,9 +4288,9 @@ export function TableGrid({
    */
   const contextMenuIsSelectAll = Boolean(
     contextMenu.isOpen &&
-      contextMenu.row &&
-      rowSelection.kind === 'all' &&
-      rowSelectionIncludes(rowSelection, contextMenu.row.id)
+    contextMenu.row &&
+    rowSelection.kind === 'all' &&
+    rowSelectionIncludes(rowSelection, contextMenu.row.id)
   )
 
   const selectedRowCount = contextMenuIsSelectAll
@@ -4691,7 +4691,7 @@ export function TableGrid({
         <TableX className='size-[32px] text-[var(--text-muted)]' />
         <div className='flex flex-col items-center gap-1'>
           <h2 className='text-[20px] text-[var(--text-secondary)]'>Table not found</h2>
-          <p className='text-[var(--text-muted)] text-small'>
+          <p className='text-small text-[var(--text-muted)]'>
             This table may have been deleted or moved
           </p>
         </div>
@@ -4759,7 +4759,7 @@ export function TableGrid({
                   <>
                     {hasWorkflowGroup && (
                       <tr>
-                        <th className='sticky left-0 z-[12] border-[var(--border)] border-b bg-[var(--bg)] px-1 py-[5px]' />
+                        <th className='sticky left-0 z-[12] border-b border-[var(--border)] bg-[var(--bg)] px-1 py-[5px]' />
                         {headerGroups.map((g) => {
                           const firstCol = displayColumns[g.startColIndex]
                           if (!firstCol) {
@@ -4865,7 +4865,7 @@ export function TableGrid({
                               key={`meta-${g.startColIndex}`}
                               data-column-drag-target={firstCol.key}
                               className={cn(
-                                'border-[var(--border)] border-b bg-[var(--bg)] px-2 py-[5px]',
+                                'border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]',
                                 stickyLeft !== undefined && 'z-[11]',
                                 isLastFrz && '[box-shadow:2px_0_0_0_var(--border)]'
                               )}
@@ -4878,7 +4878,7 @@ export function TableGrid({
                           )
                         })}
                         {userPermissions.canEdit && (
-                          <th className='border-[var(--border)] border-b bg-[var(--bg)] px-2 py-[5px]' />
+                          <th className='border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]' />
                         )}
                       </tr>
                     )}
@@ -4978,8 +4978,9 @@ export function TableGrid({
                   <tr>
                     <td
                       colSpan={displayColumns.length + 1}
+                      // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- the load error replaces every row, so its one cell is the live region that announces it
                       role='alert'
-                      className='px-4 py-3 text-[var(--text-error)] text-caption'
+                      className='px-4 py-3 text-caption text-[var(--text-error)]'
                     >
                       {rowsError.message}
                     </td>
@@ -5096,7 +5097,7 @@ export function TableGrid({
             )}
             {resizingColumn && (
               <div
-                className='-translate-x-[1.5px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]'
+                className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[1.5px] bg-[var(--selection)]'
                 style={{ left: resizeIndicatorLeft }}
               />
             )}
@@ -5110,7 +5111,7 @@ export function TableGrid({
                   style={{ left: dropColumnBounds.left, width: dropColumnBounds.width }}
                 />
                 <div
-                  className='-translate-x-[1px] pointer-events-none absolute top-0 z-20 h-full w-[2px] bg-[var(--selection)]'
+                  className='pointer-events-none absolute top-0 z-20 h-full w-[2px] -translate-x-[1px] bg-[var(--selection)]'
                   style={{ left: dropColumnBounds.lineLeft }}
                 />
               </>

@@ -20,8 +20,7 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
   const { workflowId } = useWorkflowScope()
 
   const scheduleTimezone = useSubBlockStore((state) => state.getValue(blockId, 'timezone')) as
-    | string
-    | undefined
+    string | undefined
 
   const { data: schedule, isLoading } = useScheduleQuery(workflowId ?? undefined, blockId, {
     enabled: !isPreview,
@@ -77,23 +76,21 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
             ) : null}
           </div>
           {isAutoDisabled && (
-            <p className='text-[var(--text-tertiary)] text-caption'>
+            <p className='text-caption text-[var(--text-tertiary)]'>
               {disabledReason
                 ? describeScheduleDisable(disabledReason)
                 : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`}
             </p>
           )}
           {redeployMutation.isError && (
-            <p className='text-[var(--text-error)] text-caption'>
-              Failed to redeploy. Please try again.
-            </p>
+            <p className='text-caption text-[var(--text-error)]'>Failed to redeploy. Try again.</p>
           )}
         </div>
       )}
 
       {/* Schedule info - only show when active */}
       {!isDisabled && (
-        <div className='text-[var(--text-tertiary)] text-caption'>
+        <div className='text-caption text-[var(--text-tertiary)]'>
           {schedule?.cronExpression && (
             <span>{parseCronToHumanReadable(schedule.cronExpression, timezone)}</span>
           )}

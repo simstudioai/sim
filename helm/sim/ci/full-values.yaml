@@ -10,6 +10,8 @@ app:
     # Object storage: autoscaling below runs several app replicas, which local storage refuses.
     AWS_REGION: "us-east-1"
     S3_BUCKET_NAME: "ci-sim-workspace-files"
+    S3_EXECUTION_FILES_BUCKET_NAME: "ci-sim-execution-files"
+    NEXT_PUBLIC_APP_URL: "https://ci.example.com"
 
 postgresql:
   auth:

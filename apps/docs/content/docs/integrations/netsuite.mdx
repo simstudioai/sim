@@ -18,17 +18,17 @@ Follow the [Oracle NetSuite service-account setup](/integrations/netsuite-servic
 
 ## Usage notes
 
-- Record fields and supported actions vary by account, enabled features, custom records, forms, role, and permissions. Use **List Record Types** and **Get Record Metadata** before constructing create, update, upsert, action, or transform bodies. Sim intentionally accepts JSON for these dynamic record shapes instead of guessing a fixed schema.
+- Record fields and supported actions vary by account, enabled features, custom records, forms, role, and permissions. Use **List Record Types** and **Get Record Metadata** before constructing create, update, upsert, action, or transform bodies. These inputs take JSON because record shapes differ per account.
 - Select the stored NetSuite account once per block. Record Type and known-job Async Task fields use account-backed pickers; switch a field to Advanced mode to type or reference an identifier that is not present in the bounded picker result. Enter SuiteAnalytics dataset IDs manually after finding them with **List SuiteAnalytics Datasets**.
-- **Create Record** without `replace` returns NetSuite's HTTP 204 response with no body; with `replace`, it returns HTTP 201 and the created record object. Both cases expose the validated `location` returned by NetSuite. The `replace` option applies to create and update, not upsert.
+- **Create Record** returns the new record's `location`. Its `data` is empty unless you set `replace`, in which case it can include the created record. The `replace` option applies to create and update, not upsert.
 - Paged operations return one page only. The default limit is 100, the maximum is 1,000, and the offset must be a non-negative multiple of the limit. Sim never fetches later pages automatically. Requests must stay within NetSuite's first 100,000 results and first 1,000 pages.
 - Homogeneous batch operations accept 1–100 records of one record type and always run asynchronously. NetSuite processes records in parallel, and individual tasks can fail independently; submission is not an all-or-none transaction. Preserve the returned `location` or `jobId`, use **Get Async Status** with **Job Status** until the job completes, choose **List Tasks** to collect task IDs, check each ID with **Task Status**, then use completed IDs with **Get Async Operation Result**. Canceling or timing out the local Sim request does not cancel a batch that NetSuite has already accepted.
 - Sim gives the OAuth token exchange and each SuiteTalk request up to 30 seconds. A timed-out request fails locally, but a mutation that NetSuite already accepted may still finish remotely.
-- Sim limits each materialized request body and successful SuiteTalk response to 16 MiB. Request JSON is also limited to 100 levels of nesting and 100,000 JSON values. Split work into smaller pages or batches when a request or response would exceed these ceilings, even if NetSuite would otherwise accept the payload.
+- Sim limits each request body and successful SuiteTalk response to 16 MiB. Request JSON is also limited to 100 levels of nesting and 100,000 JSON values. Split work into smaller pages or batches when a request or response would exceed these ceilings, even if NetSuite would otherwise accept the payload.
 - When attaching a contact with a role, provide either the role's internal ID or external ID, not both. File attachments do not use a contact role.
 - **Attach/Detach**, homogeneous batch operations, **Get Record Form**, and **Get Select Options** require a NetSuite 2026.1-compatible account. Oracle introduced these SuiteTalk REST capabilities in [NetSuite 2026.1](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_N3950559.html).
 - **Get Governance Limits** returns data only for roles allowed by NetSuite; Oracle documents Administrator access for that operation.
-- This integration does not include a trigger. SuiteTalk has no generic API for registering record-change webhooks; polling or customer-deployed SuiteScript requires a separate design.
+- This integration does not include a trigger.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [Service account](/integrations/netsuite-service-account).
@@ -60,7 +60,7 @@ List one page of a NetSuite record collection, optionally filtered with a q expr
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | One documented NetSuite collection page |
+| `data` | json | One page of NetSuite results |
 |   ↳ `links` | array | Oracle HATEOAS links for the response |
 |     ↳ `rel` | string | Link relationship |
 |     ↳ `href` | string | Link target |
@@ -122,7 +122,7 @@ Create a NetSuite record using the account-specific record metadata schema.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for standard HTTP 204 creation; replacement creation can return the documented HTTP 201 post-state object |
+| `data` | json | Empty unless replace is set; with replace, NetSuite can return the created record |
 | `location` | string | Newly created record URL from the Location response header |
 
 </ReferenceDetails>
@@ -148,7 +148,7 @@ Update fields on an existing NetSuite record with PATCH.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 204 No Content response |
+| `data` | json | Empty: NetSuite returns no response body for this action |
 | `location` | string | Updated record URL from the Location response header |
 
 </ReferenceDetails>
@@ -173,7 +173,7 @@ Create or update a NetSuite record by external ID with PUT.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 204 No Content response |
+| `data` | json | Empty: NetSuite returns no response body for this action |
 | `location` | string | URL of the created or updated record, when NetSuite returns a Location header |
 
 </ReferenceDetails>
@@ -197,7 +197,7 @@ Delete one NetSuite record by internal or external ID.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 204 No Content response |
+| `data` | json | Empty: NetSuite returns no response body for this action |
 
 </ReferenceDetails>
 
@@ -306,7 +306,7 @@ Attach a contact or file to another NetSuite record.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 204 No Content response |
+| `data` | json | Empty: NetSuite returns no response body for this action |
 
 </ReferenceDetails>
 
@@ -331,7 +331,7 @@ Detach a contact or file from another NetSuite record.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 204 No Content response |
+| `data` | json | Empty: NetSuite returns no response body for this action |
 
 </ReferenceDetails>
 
@@ -382,7 +382,7 @@ Transform a supported source record into another NetSuite record type.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 204 No Content response |
+| `data` | json | Empty: NetSuite returns no response body for this action |
 | `location` | string | URL of the transformed record, when NetSuite returns a Location header |
 
 </ReferenceDetails>
@@ -410,7 +410,7 @@ Submit an asynchronous request to retrieve up to 100 records of one type.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 202 Accepted submission response |
+| `data` | json | Empty: NetSuite accepts the batch and processes it asynchronously |
 | `location` | string | Asynchronous job URL from the Location response header |
 | `jobId` | string | Asynchronous job ID parsed from the Location header |
 
@@ -436,7 +436,7 @@ Submit an asynchronous batch that creates up to 100 records of one type.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 202 Accepted submission response |
+| `data` | json | Empty: NetSuite accepts the batch and processes it asynchronously |
 | `location` | string | Asynchronous job URL from the Location response header |
 | `jobId` | string | Asynchronous job ID parsed from the Location header |
 
@@ -462,7 +462,7 @@ Submit an asynchronous batch that updates up to 100 records of one type.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 202 Accepted submission response |
+| `data` | json | Empty: NetSuite accepts the batch and processes it asynchronously |
 | `location` | string | Asynchronous job URL from the Location response header |
 | `jobId` | string | Asynchronous job ID parsed from the Location header |
 
@@ -488,7 +488,7 @@ Submit an asynchronous batch that creates or updates up to 100 records by extern
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 202 Accepted submission response |
+| `data` | json | Empty: NetSuite accepts the batch and processes it asynchronously |
 | `location` | string | Asynchronous job URL from the Location response header |
 | `jobId` | string | Asynchronous job ID parsed from the Location header |
 
@@ -514,7 +514,7 @@ Submit an asynchronous request to delete up to 100 records of one type.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | Empty for the documented HTTP 202 Accepted submission response |
+| `data` | json | Empty: NetSuite accepts the batch and processes it asynchronously |
 | `location` | string | Asynchronous job URL from the Location response header |
 | `jobId` | string | Asynchronous job ID parsed from the Location header |
 
@@ -540,7 +540,7 @@ Execute one page of a SuiteQL query through SuiteTalk REST web services.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | One documented NetSuite collection page |
+| `data` | json | One page of NetSuite results |
 |   ↳ `links` | array | Oracle HATEOAS links for the response |
 |     ↳ `rel` | string | Link relationship |
 |     ↳ `href` | string | Link target |
@@ -571,7 +571,7 @@ List one page of SuiteAnalytics Workbook datasets available to the authenticated
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | One documented NetSuite collection page |
+| `data` | json | One page of NetSuite results |
 |   ↳ `links` | array | Oracle HATEOAS links for the response |
 |     ↳ `rel` | string | Link relationship |
 |     ↳ `href` | string | Link target |
@@ -603,7 +603,7 @@ Execute one page of a standard or custom SuiteAnalytics Workbook dataset.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `status` | number | HTTP status returned by NetSuite |
-| `data` | json | One documented NetSuite collection page |
+| `data` | json | One page of NetSuite results |
 |   ↳ `links` | array | Oracle HATEOAS links for the response |
 |     ↳ `rel` | string | Link relationship |
 |     ↳ `href` | string | Link target |

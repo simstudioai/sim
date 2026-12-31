@@ -15,7 +15,7 @@
  */
 
 import { isRecordLike } from '@sim/utils/object'
-import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
+import { findParentCycles, normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { isIdentifierName } from './code-files/ref-path'
 import type { LockDiagnosticCode } from './diagnostics/codes'
 import { diagnostic } from './diagnostics/factory'
@@ -136,9 +136,9 @@ export type DefinedField<T> = Exclude<keyof T, LockExtensionKey>
  * too few or one too many is a type error, so a field added to `T` fails to compile until its
  * validator learns it.
  */
-export function fieldNames<T>(
-  fields: { readonly [K in DefinedField<T>]-?: true }
-): readonly string[] {
+export function fieldNames<T>(fields: {
+  readonly [K in DefinedField<T>]-?: true
+}): readonly string[] {
   return Object.keys(fields)
 }
 
@@ -473,7 +473,9 @@ class LockReader {
       }
     }
 
-    const cyclic = blocksOnParentCycles(blocks)
+    const cyclic = findParentCycles(Object.keys(blocks), (key) =>
+      Object.hasOwn(blocks, key) ? blocks[key].parent : null
+    )
     for (const [key, block] of Object.entries(blocks)) {
       if (block.parent === null) continue
       if (!Object.hasOwn(blocks, block.parent)) {
@@ -508,33 +510,6 @@ class LockReader {
     }
     return variables
   }
-}
-
-/**
- * The blocks whose parent chain leads back to themselves. Each block is walked once: a walk stops
- * at a block an earlier walk finished, and the blocks from where it meets its own path onward are
- * the cycle.
- */
-function blocksOnParentCycles(blocks: Record<BlockKey, WorkflowLockBlock>): Set<BlockKey> {
-  const cyclic = new Set<BlockKey>()
-  const finished = new Set<BlockKey>()
-  for (const start of Object.keys(blocks)) {
-    const path: BlockKey[] = []
-    const onPath = new Map<BlockKey, number>()
-    let current: BlockKey | null = start
-    while (current !== null && Object.hasOwn(blocks, current) && !finished.has(current)) {
-      const index = onPath.get(current)
-      if (index !== undefined) {
-        for (const key of path.slice(index)) cyclic.add(key)
-        break
-      }
-      onPath.set(current, path.length)
-      path.push(current)
-      current = blocks[current].parent
-    }
-    for (const key of path) finished.add(key)
-  }
-  return cyclic
 }
 
 /**

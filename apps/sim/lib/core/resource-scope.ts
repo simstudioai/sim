@@ -1,7 +1,6 @@
 /** Canonical ownership of resources available in a workspace or an organization. */
 export type ResourceScope =
-  | { kind: 'workspace'; workspaceId: string }
-  | { kind: 'organization'; organizationId: string }
+  { kind: 'workspace'; workspaceId: string } | { kind: 'organization'; organizationId: string }
 
 export interface ResourceOwner {
   workspaceId?: string | null

@@ -38,8 +38,8 @@ import {
   diagnostic,
   MAX_FINDINGS_PER_FILE,
   resourceOf,
-  type WorkspaceDiagnostic,
   wholeFile,
+  type WorkspaceDiagnostic,
 } from '../diagnostics'
 import { type BlobEntry, isWellFormedBlob, KIND_DIRS, type KindCodec } from '../kind'
 import { WORKSPACE_SOURCE_LIMITS } from '../limits'

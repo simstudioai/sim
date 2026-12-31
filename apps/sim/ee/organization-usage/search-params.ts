@@ -14,6 +14,8 @@ import {
   USAGE_WINDOW_PRESETS,
 } from '@/lib/api/contracts/organization-usage'
 import { ACTIVITY_DIMENSIONS, ACTIVITY_SORTS } from '@/lib/billing/core/organization-activity'
+import { SEARCH_REQUEST_GROUPINGS } from '@/lib/billing/search-requests/types'
+import { GLEAN_ADOPTION_STATES } from '@/lib/glean/import/ledger'
 import { parseAsDateString } from '@/app/workspace/[workspaceId]/logs/search-params'
 import {
   DEFAULT_USAGE_PRESET,
@@ -35,6 +37,8 @@ export const organizationUsageParsers = {
   adoptionSort: parseAsStringLiteral(ADOPTION_MEMBER_SORTS).withDefault('days'),
   adoptionPage: parseAsInteger.withDefault(0),
   adoptionDimension: parseAsStringLiteral(ADOPTION_BREAKDOWN_DIMENSIONS).withDefault('department'),
+  searchGroup: parseAsStringLiteral(SEARCH_REQUEST_GROUPINGS).withDefault('member'),
+  gleanImportState: parseAsStringLiteral(['all', ...GLEAN_ADOPTION_STATES]).withDefault('all'),
   /** Track expanded dimensions separately because workspace detail contains multiple lists. */
   expanded: parseAsArrayOf(parseAsStringLiteral(USAGE_BREAKDOWN_DIMENSIONS)).withDefault([]),
 } as const
@@ -53,6 +57,8 @@ export const organizationUsageUrlKeys = {
     adoptionSort: 'adoption-sort',
     adoptionPage: 'adoption-page',
     adoptionDimension: 'adoption-group',
+    searchGroup: 'search-group',
+    gleanImportState: 'glean-import',
   },
 } as const
 

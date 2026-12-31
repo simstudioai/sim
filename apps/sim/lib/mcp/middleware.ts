@@ -1,12 +1,12 @@
 import { createLogger } from '@sim/logger'
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { toError } from '@sim/utils/errors'
 import type { NextRequest, NextResponse } from 'next/server'
 import {
+  type AuthResult as HybridAuthResult,
   type AuthTypeValue,
   capabilityGovernedAuthUserId,
   checkSessionOrInternalAuth,
-  type AuthResult as HybridAuthResult,
 } from '@/lib/auth/hybrid'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -64,12 +64,17 @@ export type McpRouteCapability = StaticPermissionGroupCapability | 'none'
 async function capabilityRefusalResponse(
   auth: HybridAuthResult,
   workspaceId: string,
-  capability: McpRouteCapability
+  capability: McpRouteCapability,
+  isPageLoad: boolean
 ): Promise<NextResponse | null> {
   if (capability === 'none') return null
   const userId = capabilityGovernedAuthUserId(auth)
   if (!userId) return null
-  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability))) return null
+  const isWithheld = await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, {
+    grants: true,
+    ...(isPageLoad ? {} : { attempt: 'mcp_servers.manage' }),
+  })
+  if (!isWithheld) return null
 
   logger.warn('MCP request blocked by permission group', { workspaceId, userId, capability })
   return createMcpErrorResponse(null, capabilityRefusal(capability), 403)
@@ -80,6 +85,8 @@ interface McpAuthContext {
   userName?: string | null
   userEmail?: string | null
   authType?: AuthTypeValue
+  /** The person acting; null for an internal call, whose `userId` is only its run's subject. */
+  personUserId: string | null
   workspaceId: string
   requestId: string
   /**
@@ -252,7 +259,15 @@ async function validateMcpAuth(
       }
     }
 
-    const capabilityFailure = await capabilityRefusalResponse(auth, workspaceId, capability)
+    const capabilityFailure = await capabilityRefusalResponse(
+      auth,
+      workspaceId,
+      capability,
+      // Pages get servers and tools as they load. Someone asks for a sign-in or a refresh.
+      request.method === 'GET' &&
+        permissionLevel === 'read' &&
+        request.nextUrl.searchParams.get('refresh') !== 'true'
+    )
     if (capabilityFailure) {
       return { success: false, errorResponse: capabilityFailure }
     }
@@ -264,6 +279,7 @@ async function validateMcpAuth(
         userName: auth.userName,
         userEmail: auth.userEmail,
         authType: auth.authType,
+        personUserId: capabilityGovernedAuthUserId(auth),
         workspaceId,
         requestId,
         permission: userPermissions,

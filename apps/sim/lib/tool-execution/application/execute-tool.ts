@@ -2,10 +2,14 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
+import {
+  authorizeCredentialUseForAuth,
+  NOT_A_CONNECTION_MEMBER,
+} from '@/lib/auth/credential-access'
 import { resolveBillingAttribution, toBillingContext } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
+import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import {
   isBlockTypeAllowed,
   loadCatalogWorkspaceContext,
@@ -20,12 +24,19 @@ import {
   defineAuthorizedWorkspaceUseCase,
   mustClassifyContent,
 } from '@/lib/core/application'
+import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getEffectiveDecryptedEnv } from '@/lib/environment/utils'
 import { durableSecretProvenanceFromRegistry } from '@/lib/execution/durable-secret-provenance'
 import { principalUserId } from '@/lib/integrations/principal-scope.server'
+import {
+  filterSecretNamesByMountPolicy,
+  type TurnSecretAuthority,
+} from '@/lib/mothership/secret-mount-policy'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import { toolExecutionOperations } from '@/lib/tool-execution/application/operations'
 import { isEnvVarReference } from '@/executor/constants'
 import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
@@ -104,8 +115,10 @@ async function resolveUserOnlyReferences(
   tool: ExecutableToolConfig,
   params: Record<string, unknown>,
   userId: string,
-  workspaceId: string
+  workspaceId: string,
+  secretAuthority: TurnSecretAuthority | undefined
 ): Promise<Record<string, unknown>> {
+  if (secretAuthority?.secretActorUserId === null) return params
   const referenced = Object.entries(tool.params ?? {})
     .filter(([name, declaration]) => {
       const value = params[name]
@@ -118,7 +131,12 @@ async function resolveUserOnlyReferences(
     .map(([name]) => name)
   if (referenced.length === 0) return params
 
-  const env = await getEffectiveDecryptedEnv(userId, workspaceId)
+  const available = await getEffectiveDecryptedEnv(userId, workspaceId)
+  const env = Object.fromEntries(
+    filterSecretNamesByMountPolicy(Object.keys(available), secretAuthority?.secretMountPolicy).map(
+      (name) => [name, available[name]]
+    )
+  )
   const resolved = { ...params }
   for (const name of referenced) {
     resolved[name] = resolveEnvVarReferences(params[name], env, { allowEmbedded: false })
@@ -249,9 +267,11 @@ function assertRequiredCallerInputsPresent(
   tool: ExecutableToolConfig,
   toolId: string,
   params: Record<string, unknown>,
+  resolvedParams: Record<string, unknown>,
   hasCredential: boolean
 ): void {
-  const hostedKeyParam = hostedKeyParamFor(tool, params)
+  // Which provider a call selects can hide behind a {{VAR}}, so the key gate reads resolved values.
+  const hostedKeyParam = hostedKeyParamFor(tool, resolvedParams)
   // A saved credential fills these server-side; the caller does not pass them.
   const credentialSupplied = new Set(hasCredential ? tool.oauth?.credentialSuppliedParams : [])
 
@@ -314,7 +334,7 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   resolveContext: ({ input }: { input: ExecuteToolInput }) =>
     loadCatalogWorkspaceContext(input.workspaceId),
   authorizationOptions: {
-    delegation: { audience: 'sim:tool-execution', isWithinScope: () => true },
+    delegation: { audience: TOOL_EXECUTION_DELEGATION_AUDIENCE, isWithinScope: () => true },
   },
   execute: async ({ principal, input, context }): Promise<ExecuteToolResult> => {
     const gate = await resolveCatalogGate(principal, context)
@@ -365,24 +385,45 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       ...input.input,
       ...(input.credentialId ? { [selector ?? 'credential']: input.credentialId } : {}),
     }
-    assertRequiredCallerInputsPresent(tool, toolId, callerParams, Boolean(input.credentialId))
-
     const userId = principalUserId(principal)
     if (!userId) {
       throw new OrchestrationError('forbidden', 'Tool execution requires an acting user')
     }
+
+    // A Copilot run's secret authority bounds every reference, as its own tools are bound.
+    const secretAuthority = copilotInvocationSecretAuthority(principal)
+    const resolvedCallerParams = await resolveUserOnlyReferences(
+      tool,
+      callerParams,
+      userId,
+      context.workspaceId,
+      secretAuthority
+    )
+    assertRequiredCallerInputsPresent(
+      tool,
+      toolId,
+      callerParams,
+      resolvedCallerParams,
+      Boolean(input.credentialId)
+    )
 
     // The executor authorizes credentials with no workflow, so only this ties the credential
     // to the workspace whose allowedIntegrations and deniedTools govern the call.
     if (input.credentialId) {
       const access = await authorizeCredentialUseForAuth(
         { success: true, userId },
-        { credentialId: input.credentialId, workspaceId: context.workspaceId }
+        {
+          credentialId: input.credentialId,
+          workspaceId: context.workspaceId,
+          direct: true,
+        }
       )
       if (!access.ok) {
         throw new OrchestrationError(
           'forbidden',
-          'credentialId is not a credential you can use in this workspace'
+          access.error === NOT_A_CONNECTION_MEMBER
+            ? NOT_A_CONNECTION_MEMBER
+            : 'credentialId is not a credential you can use in this workspace'
         )
       }
     }
@@ -397,16 +438,11 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     })
 
     /**
-     * Admission before Sim's key is spent: metering runs only after the provider
-     * has charged it. A BYOK workspace is gated too, since only the registry can
-     * see that key — the same standing every workflow run is held to.
+     * Admission before Sim's money is spent: metering runs only after the provider
+     * has charged it. A BYOK workspace is gated too, since that key is resolved
+     * only after dispatch — the same standing every workflow run is held to.
      */
-    if (
-      hostedKeyParamFor(
-        tool,
-        await resolveUserOnlyReferences(tool, callerParams, userId, context.workspaceId)
-      )
-    ) {
+    if (tool.callerBillsCost || hostedKeyParamFor(tool, resolvedCallerParams)) {
       const usage = await checkExecutionUsageLimits(billingAttribution)
       if (usage.isExceeded) {
         throw new ToolUsageLimitExceededError(
@@ -426,7 +462,9 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
          * accepts reads any identifier-shaped value as a variable lookup, which
          * would silently swap a caller's literal secret for a different one.
          */
-        envReferenceMode: 'explicit' as const,
+        envReferenceMode:
+          secretAuthority?.secretActorUserId === null ? ('off' as const) : ('explicit' as const),
+        ...(secretAuthority ? { secretMountPolicy: secretAuthority.secretMountPolicy } : {}),
         billingAttribution,
       },
     }
@@ -446,42 +484,30 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       signal: AbortSignal.timeout((input.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000),
       operationContext: {
         /**
-         * No workflow owns this call. The empty string is what the Copilot
-         * in-band route already passes for the same reason — the field is
-         * required because most in-process tool operations run inside a run,
-         * and a direct API call is one of the few that does not.
+         * No workflow owns this call. The field is required because most
+         * in-process tool operations run inside a run, and a direct API call
+         * is one of the few that does not.
          */
         workflowId: '',
         callerPrincipal: principal,
         resolvedSecretTraceRegistry: registry,
         userId,
+        governedUserId: userId,
+        governedSubjectHoldsGrants: principalHoldsGrants(principal, userId),
         workspaceId: context.workspaceId,
         billingAttribution,
       },
     })
 
     /**
-     * Only a successful call that spent Sim's key — and that verdict is the
-     * registry's, not re-derived here.
-     *
-     * The registry decides whether Sim's key was used inside
-     * `injectHostedKeyIfNeeded`, and a workspace or organization BYOK key is
-     * one of the ways it decides *no*: the org's own key is injected and
-     * `isUsingHostedKey` is false. A pre-dispatch derivation cannot see that
-     * (it would need the BYOK lookup), so an earlier version of this gate
-     * treated every omitted key as Sim's and was wrong for BYOK.
-     *
-     * The verdict does propagate, by one path: on a tool with `hosting`,
-     * `output.cost` has a single writer, `applyHostedKeyCostToResult`, and it
-     * runs only under `hostedKeyInfo.isUsingHostedKey && finalResult.success`.
-     * So `hosting` present + success + cost present *is* "Sim's key paid".
-     * `hosting` is checked because tools without it — `knowledge_upload_chunk`,
-     * the enrichment runner — report their own cost in that field and are
-     * metered elsewhere. That no hosted tool does the same is what
-     * `check-tool-param-reachability` now pins.
+     * On a tool with `hosting`, `output.cost` is present only when the registry spent Sim's key: a
+     * BYOK call leaves it absent, and `check-tool-param-reachability` keeps hosted tools from
+     * reporting their own. `callerBillsCost` marks the tools without `hosting` whose reported cost is
+     * Sim's spend. They are billed on failure too, since a Function whose code threw still used the
+     * sandbox. Any other `output.cost` is not Sim's: an MCP server can put one in its result.
      */
-    if (result.success && tool.hosting) {
-      await meterHostedKeySpend({
+    if (tool.callerBillsCost || (result.success && tool.hosting)) {
+      await meterToolSpend({
         callId,
         toolId,
         userId,
@@ -526,27 +552,22 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         status: result.status,
         effect: tool?.effect === 'read' ? 'read' : 'write',
         ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+        ...(result.toolId === 'mcp_run_operation'
+          ? { mcpServerId: input.input.server, mcpToolName: input.input.tool }
+          : {}),
       },
     }
   },
 })
 
 /**
- * Charges hosted-key spend this call incurred.
+ * Records what this call spent on Sim's accounts, from the `output.cost.total` it reported.
  *
- * `@/tools` computes the cost and hands it back on `output.cost.total`, but it
- * writes no ledger row: a workflow run bills through the execution ledger and
- * Copilot bills through service receipts recorded by `recordServiceCost`, and
- * this surface is neither. Its own doc comment says so — "any new caller of
- * executeTool that is not Copilot must arrange its own metering" — and this is
- * that arrangement.
- *
- * The provider already ran and already charged Sim's key by the time this runs,
- * so a metering failure must not destroy the caller's result: it is logged for
- * reconciliation and the call still answers, the same choice
- * `applyHostedKeyCostToResult` makes one layer down.
+ * A workflow run bills that through its execution ledger and Chat through service receipts; a direct
+ * call has neither. The money is already spent by now, so a metering failure is logged for
+ * reconciliation and the caller still gets the result.
  */
-async function meterHostedKeySpend(args: {
+async function meterToolSpend(args: {
   callId: string
   toolId: string
   userId: string
@@ -574,8 +595,9 @@ async function meterHostedKeySpend(args: {
         },
       ],
     })
+    await checkAndBillPayerOverageThreshold(billingEntity)
   } catch (error) {
-    logger.error('Hosted-key metering failed; tool call succeeded unbilled', {
+    logger.error('Direct tool call metering failed', {
       toolId: args.toolId,
       workspaceId: args.workspaceId,
       cost,

@@ -16,7 +16,7 @@ export const gmailPollingTrigger: TriggerConfig = {
       title: 'Credentials',
       type: 'oauth-input',
       canonicalParamId: 'oauthCredential',
-      description: 'This trigger requires google email credentials to access your account.',
+      description: 'The Gmail account to check for new email.',
       serviceId: 'gmail',
       requiredScopes: [],
       required: true,

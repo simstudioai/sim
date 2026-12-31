@@ -17,7 +17,7 @@ kind: ValidatingAdmissionPolicy
 metadata:
   name: {{ $name }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -65,7 +65,7 @@ kind: ValidatingAdmissionPolicyBinding
 metadata:
   name: {{ $name }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 spec:
   policyName: {{ $name }}
   validationActions: [Deny]

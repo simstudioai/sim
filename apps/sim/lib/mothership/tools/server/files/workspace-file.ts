@@ -1,8 +1,9 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
 import { isDocSandboxEnabled } from '@/lib/core/config/env-flags'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { runSandboxTask } from '@/lib/execution/sandbox/run-task'
 import {
@@ -36,6 +37,7 @@ import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { readWorkspaceFileContent } from '@/lib/workspace-files/application/read-workspace-file-content'
 import { readWorkspaceFileMetadata } from '@/lib/workspace-files/application/read-workspace-file-metadata'
 import { renameWorkspaceFile } from '@/lib/workspace-files/application/rename-workspace-file'
+import { decodeEditableText } from '@/lib/workspace-files/decode-editable-text'
 import { parseOwnedFileReference } from '@/lib/workspace-files/owned-files'
 import type { SandboxTaskId } from '@/sandboxes/registry'
 import { buildEmbeddedImageRefWarning } from './embedded-image-refs'
@@ -189,8 +191,7 @@ export function getDocumentFormatInfo(fileName: string): DocumentFormatInfo {
 }
 
 export type CompileForWriteResult =
-  | { ok: true; sourceMime: string }
-  | { ok: false; message: string }
+  { ok: true; sourceMime: string } | { ok: false; message: string }
 
 /**
  * Shared write-time doc handling for create + apply_file_edit: validates and builds
@@ -492,6 +493,7 @@ export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, Workspac
               { fileId: existingFile.id }
             )
           ).content
+          const existingContent = decodeEditableText(currentBuffer)
           await storeFileIntent(workspaceId, existingFile.id, {
             operation: 'append',
             fileId: existingFile.id,
@@ -501,7 +503,7 @@ export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, Workspac
             messageId: context.messageId,
             channelId: context.parentToolCallId,
             fileRecord: existingFile,
-            existingContent: currentBuffer.toString('utf-8'),
+            existingContent,
             contentType: normalized.contentType,
             title: normalized.title,
             createdAt: Date.now(),
@@ -676,7 +678,7 @@ export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, Workspac
               { fileId: fileRecord.id }
             )
           ).content
-          const existingContent = currentBuffer.toString('utf-8')
+          const existingContent = decodeEditableText(currentBuffer)
 
           if (normalized.edit.strategy === 'search_replace') {
             const search = normalized.edit.search
@@ -755,16 +757,15 @@ export const workspaceFileServerTool: BaseServerTool<WorkspaceFileArgs, Workspac
           }
       }
     } catch (error) {
-      const errorMessage = getErrorMessage(error, 'Unknown error occurred')
       logger.error('Error in prepare_file_edit tool', {
         operation,
-        error: errorMessage,
+        error: getSafeErrorDiagnostics(error),
         userId: context.userId,
       })
 
       return {
         success: false,
-        message: `Failed to ${operation} file: ${errorMessage}`,
+        message: messageForCopilotFileError(error, `Failed to ${operation} file`),
       }
     }
   },

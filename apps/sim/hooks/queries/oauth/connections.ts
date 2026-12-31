@@ -165,7 +165,7 @@ export function useConnectOAuthService() {
           draftId ? { draftId } : undefined
         )
         if (!opened) {
-          throw new Error('Could not open your browser to connect this account.')
+          throw new Error('Failed to open your browser. Try again.')
         }
         return { success: true }
       }
@@ -191,9 +191,11 @@ export function useConnectOAuthService() {
         return { success: true }
       }
 
-      if (providerId === 'quickbooks') {
+      if (providerId === 'quickbooks' || providerId === 'bamboohr') {
         if (!draftId) {
-          throw new Error('QuickBooks authorization requires a credential connection draft.')
+          throw new Error(
+            `${OAUTH_PROVIDERS[providerId].name} authorization requires a credential connection draft.`
+          )
         }
         const authorizeUrl = new URL('/api/auth/oauth2/authorize', window.location.origin)
         authorizeUrl.searchParams.set('draftId', draftId)

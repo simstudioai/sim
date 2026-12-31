@@ -17,8 +17,8 @@ import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
-  type MothershipTab,
   mothershipParsers,
+  type MothershipTab,
   mothershipUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/mothership/search-params'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -75,7 +75,7 @@ function Divider() {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className='text-[var(--text-muted)] text-small'>{children}</p>
+  return <p className='text-small text-[var(--text-muted)]'>{children}</p>
 }
 
 export function Mothership() {
@@ -92,7 +92,7 @@ export function Mothership() {
     <SettingsPanel>
       <div className='flex flex-col gap-6'>
         <div className='flex items-center gap-2'>
-          <Label className='text-[var(--text-secondary)] text-sm'>Environment</Label>
+          <Label className='text-sm text-[var(--text-secondary)]'>Environment</Label>
           <ChipSelect
             align='start'
             dropdownWidth={160}
@@ -121,7 +121,7 @@ export function Mothership() {
 
         <div className='flex items-center gap-3'>
           <div className='flex items-center gap-2'>
-            <Label className='text-[var(--text-secondary)] text-caption'>From</Label>
+            <Label className='text-caption text-[var(--text-secondary)]'>From</Label>
             <ChipInput
               type='datetime-local'
               value={start}
@@ -129,7 +129,7 @@ export function Mothership() {
             />
           </div>
           <div className='flex items-center gap-2'>
-            <Label className='text-[var(--text-secondary)] text-caption'>To</Label>
+            <Label className='text-caption text-[var(--text-secondary)]'>To</Label>
             <ChipInput type='datetime-local' value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
         </div>
@@ -151,12 +151,12 @@ function ByokTab() {
   const workspaceId = targetWorkspaceId.trim()
   return (
     <div className='flex flex-col gap-4'>
-      <p className='text-[var(--text-secondary)] text-sm'>
+      <p className='text-sm text-[var(--text-secondary)]'>
         Mothership uses the enterprise workspace's Anthropic key from Sim BYOK settings, including
         keys inherited from its organization.
       </p>
       <div className='flex items-center gap-2'>
-        <Label className='text-[var(--text-secondary)] text-sm'>Target workspace</Label>
+        <Label className='text-sm text-[var(--text-secondary)]'>Target workspace</Label>
         <ChipInput
           value={targetWorkspaceId}
           onChange={(event) => setTargetWorkspaceId(event.target.value)}
@@ -200,13 +200,13 @@ function OverviewTab({
     <div className='flex flex-col gap-5'>
       <div className='grid grid-cols-4 gap-3'>
         <StatCard
-          label='Total Requests'
+          label='Total requests'
           value={breakdown?.total_requests}
           loading={breakdownLoading}
         />
-        <StatCard label='Unique Users' value={breakdown?.total_users} loading={breakdownLoading} />
+        <StatCard label='Unique users' value={breakdown?.total_users} loading={breakdownLoading} />
         <StatCard
-          label='Total Cost'
+          label='Total cost'
           value={
             breakdown?.users
               ? formatCost(
@@ -220,7 +220,7 @@ function OverviewTab({
           loading={breakdownLoading}
         />
         <StatCard
-          label='Avg Cost/Request'
+          label='Avg cost per request'
           value={
             breakdown?.total_requests && breakdown.users
               ? formatCost(
@@ -235,7 +235,7 @@ function OverviewTab({
         />
       </div>
 
-      <SectionLabel>User Breakdown</SectionLabel>
+      <SectionLabel>User breakdown</SectionLabel>
       {breakdownLoading && (
         <div className='flex flex-col gap-2'>
           {Array.from({ length: 5 }).map((_, i) => (
@@ -245,11 +245,11 @@ function OverviewTab({
       )}
       {breakdown?.users && (
         <div className='flex flex-col gap-0.5'>
-          <div className='flex items-center gap-3 border-[var(--border)] border-b px-3 py-2 text-[var(--text-tertiary)] text-caption'>
+          <div className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-caption text-[var(--text-tertiary)]'>
             <span className='flex-1'>User ID</span>
             <span className='w-[100px] text-right'>Requests</span>
             <span className='w-[100px] text-right'>Cost</span>
-            <span className='w-[160px] text-right'>Last Request</span>
+            <span className='w-[160px] text-right'>Last request</span>
           </div>
           {breakdown.users.map(
             (u: {
@@ -260,9 +260,9 @@ function OverviewTab({
             }) => (
               <div
                 key={u.user_id}
-                className='flex items-center gap-3 border-[var(--border)] border-b px-3 py-2 text-small last:border-b-0'
+                className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-small last:border-b-0'
               >
-                <span className='flex-1 truncate font-mono text-[var(--text-primary)] text-caption'>
+                <span className='flex-1 truncate font-mono text-caption text-[var(--text-primary)]'>
                   {u.user_id}
                 </span>
                 <span className='w-[100px] text-right text-[var(--text-secondary)]'>
@@ -271,7 +271,7 @@ function OverviewTab({
                 <span className='w-[100px] text-right text-[var(--text-secondary)]'>
                   {formatCost(u.total_cost)}
                 </span>
-                <span className='w-[160px] text-right text-[var(--text-tertiary)] text-caption'>
+                <span className='w-[160px] text-right text-caption text-[var(--text-tertiary)]'>
                   {formatDate(u.last_request)}
                 </span>
               </div>
@@ -292,7 +292,7 @@ function OverviewTab({
       {requests?.requests && (
         <div className='max-h-[400px] overflow-auto'>
           <div className='flex flex-col gap-0.5'>
-            <div className='sticky top-0 z-10 flex items-center gap-3 border-[var(--border)] border-b bg-[var(--surface-1)] px-3 py-2 text-[var(--text-tertiary)] text-caption'>
+            <div className='sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-caption text-[var(--text-tertiary)]'>
               <span className='w-[180px]'>Request ID</span>
               <span className='w-[80px]'>Model</span>
               <span className='w-[80px] text-right'>Duration</span>
@@ -316,21 +316,21 @@ function OverviewTab({
                 }) => (
                   <div
                     key={r.request_id}
-                    className='flex items-center gap-3 border-[var(--border)] border-b px-3 py-1.5 text-small last:border-b-0'
+                    className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-1.5 text-small last:border-b-0'
                   >
-                    <span className='w-[180px] truncate font-mono text-[var(--text-primary)] text-caption'>
+                    <span className='w-[180px] truncate font-mono text-caption text-[var(--text-primary)]'>
                       {r.request_id ?? '—'}
                     </span>
-                    <span className='w-[80px] truncate text-[var(--text-secondary)] text-caption'>
+                    <span className='w-[80px] truncate text-caption text-[var(--text-secondary)]'>
                       {(r.model ?? '').replace('claude-', '')}
                     </span>
-                    <span className='w-[80px] text-right text-[var(--text-secondary)] text-caption'>
+                    <span className='w-[80px] text-right text-caption text-[var(--text-secondary)]'>
                       {r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : '—'}
                     </span>
-                    <span className='w-[80px] text-right text-[var(--text-secondary)] text-caption'>
+                    <span className='w-[80px] text-right text-caption text-[var(--text-secondary)]'>
                       {formatCost(r.billed_total_cost ?? 0)}
                     </span>
-                    <span className='w-[60px] text-right text-[var(--text-secondary)] text-caption'>
+                    <span className='w-[60px] text-right text-caption text-[var(--text-secondary)]'>
                       {r.tool_call_count ?? 0}
                     </span>
                     <span className='w-[70px] text-right'>
@@ -342,7 +342,7 @@ function OverviewTab({
                         <Badge variant='green'>OK</Badge>
                       )}
                     </span>
-                    <span className='flex-1 text-right text-[var(--text-tertiary)] text-caption'>
+                    <span className='flex-1 text-right text-caption text-[var(--text-tertiary)]'>
                       {formatDate(r.created_at)}
                     </span>
                   </div>
@@ -396,10 +396,10 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
 
   return (
     <div className='flex flex-col gap-5'>
-      <SectionLabel>Generate License</SectionLabel>
+      <SectionLabel>Generate license</SectionLabel>
       <div className='flex items-end gap-2'>
         <div className='flex flex-col gap-1'>
-          <Label className='text-[var(--text-secondary)] text-caption'>Enterprise Name</Label>
+          <Label className='text-caption text-[var(--text-secondary)]'>Enterprise name</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             value={newName}
@@ -409,7 +409,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
           />
         </div>
         <div className='flex flex-col gap-1'>
-          <Label className='text-[var(--text-secondary)] text-caption'>Approval reference</Label>
+          <Label className='text-caption text-[var(--text-secondary)]'>Approval reference</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             value={approvalReference}
@@ -419,7 +419,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
           />
         </div>
         <div className='flex flex-col gap-1'>
-          <Label className='text-[var(--text-secondary)] text-caption'>Expiration (optional)</Label>
+          <Label className='text-caption text-[var(--text-secondary)]'>Expiration (optional)</Label>
           <ChipInput
             disabled={generateLicense.isPending}
             type='date'
@@ -445,7 +445,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
 
       {generatedKey && (
         <div className='flex flex-col gap-1.5'>
-          <p className='text-[var(--text-secondary)] text-caption'>
+          <p className='text-caption text-[var(--text-secondary)]'>
             License key (only shown once):
           </p>
           <div className='flex items-center gap-2'>
@@ -456,11 +456,11 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
       )}
 
       {generateLicense.error && (
-        <p className='text-[var(--text-error)] text-small'>{generateLicense.error.message}</p>
+        <p className='text-small text-[var(--text-error)]'>{generateLicense.error.message}</p>
       )}
 
       <Divider />
-      <SectionLabel>All Licenses</SectionLabel>
+      <SectionLabel>All licenses</SectionLabel>
 
       {isLoading && (
         <div className='flex flex-col gap-2'>
@@ -472,7 +472,7 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
 
       {data?.licenses && (
         <div className='flex flex-col gap-0.5'>
-          <div className='flex items-center gap-3 border-[var(--border)] border-b px-3 py-2 text-[var(--text-tertiary)] text-caption'>
+          <div className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-caption text-[var(--text-tertiary)]'>
             <span className='flex-1'>Name</span>
             <span className='w-[100px] text-right'>Validations</span>
             <span className='w-[140px] text-right'>Expiration</span>
@@ -491,16 +491,16 @@ function LicensesTab({ environment }: { environment: MothershipEnv }) {
             }) => (
               <div
                 key={lic.id}
-                className='flex items-center gap-3 border-[var(--border)] border-b px-3 py-2 text-small last:border-b-0'
+                className='flex items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-small last:border-b-0'
               >
                 <span className='flex-1 text-[var(--text-primary)]'>{lic.name}</span>
                 <span className='w-[100px] text-right text-[var(--text-secondary)]'>
                   {lic.count}
                 </span>
-                <span className='w-[140px] text-right text-[var(--text-tertiary)] text-caption'>
+                <span className='w-[140px] text-right text-caption text-[var(--text-tertiary)]'>
                   {lic.expiration_date ? formatDate(lic.expiration_date) : 'Never'}
                 </span>
-                <span className='w-[140px] text-right text-[var(--text-tertiary)] text-caption'>
+                <span className='w-[140px] text-right text-caption text-[var(--text-tertiary)]'>
                   {formatDate(lic.created_at)}
                 </span>
               </div>
@@ -523,11 +523,11 @@ function StatCard({
 }) {
   return (
     <div className='rounded-md border border-[var(--border)] p-3'>
-      <p className='text-[var(--text-tertiary)] text-caption'>{label}</p>
+      <p className='text-caption text-[var(--text-tertiary)]'>{label}</p>
       {loading ? (
         <Skeleton className='mt-1 h-[24px] w-[80px] rounded-sm' />
       ) : (
-        <p className='mt-1 text-[var(--text-primary)] text-lg'>{value ?? '—'}</p>
+        <p className='mt-1 text-lg text-[var(--text-primary)]'>{value ?? '—'}</p>
       )}
     </div>
   )

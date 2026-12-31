@@ -22,6 +22,30 @@ export interface ConfigureOrganizationMcpInput {
   name?: string
 }
 
+/** The organization's connected accounts group, which owns its managed MCP providers. */
+export async function requireOrganizationAccountsGroupId(organizationId: string): Promise<string> {
+  const group = await loadScopedAccountsCredentialListContext({
+    kind: 'organization',
+    organizationId,
+  })
+  if (!group)
+    throw new OrchestrationError('not_found', 'Organization connected accounts are not configured')
+  return group.credentialGroupId
+}
+
+/** Drops pending sign-ins and pooled connections that a provider reconfiguration invalidated. */
+export async function evictReconfiguredMcpServers(result: {
+  resetMcpServerIds: string[]
+  retiredMcpConnectionIds: string[]
+}): Promise<void> {
+  await clearCredentialGroupMcpOAuthAttempts(result.resetMcpServerIds)
+  await Promise.all(
+    [...result.resetMcpServerIds, ...result.retiredMcpConnectionIds].map((id) =>
+      evictMcpServerConnections(id, 'organization MCP configuration changed')
+    )
+  )
+}
+
 export const configureOrganizationMcp = defineOrganizationAccountsUseCase({
   operation: configureOrganizationMcpOperation,
   async execute({
@@ -31,18 +55,10 @@ export const configureOrganizationMcp = defineOrganizationAccountsUseCase({
     input: ConfigureOrganizationMcpInput
     context: OrganizationMembershipContext
   }) {
-    const group = await loadScopedAccountsCredentialListContext({
-      kind: 'organization',
-      organizationId: context.organizationId,
-    })
-    if (!group)
-      throw new OrchestrationError(
-        'not_found',
-        'Organization connected accounts are not configured'
-      )
+    const credentialGroupId = await requireOrganizationAccountsGroupId(context.organizationId)
     const result = await updateManagedMcpConnector({
       organizationId: context.organizationId,
-      credentialGroupId: group.credentialGroupId,
+      credentialGroupId,
       connectorId: 'databricks',
       input: {
         url: input.url,
@@ -51,19 +67,12 @@ export const configureOrganizationMcp = defineOrganizationAccountsUseCase({
         name: input.name,
       },
     })
-    return { ...result, credentialGroupId: group.credentialGroupId }
+    return { ...result, credentialGroupId }
   },
   projectAudit: ({ credentialGroupId }) => ({
     resourceId: credentialGroupId,
     resourceName: 'Connected accounts',
     description: 'Configured the organization Databricks provider',
   }),
-  async afterSuccess({ result }) {
-    await clearCredentialGroupMcpOAuthAttempts(result.resetMcpServerIds)
-    await Promise.all(
-      [...result.resetMcpServerIds, ...result.retiredMcpConnectionIds].map((id) =>
-        evictMcpServerConnections(id, 'organization MCP configuration changed')
-      )
-    )
-  },
+  afterSuccess: ({ result }) => evictReconfiguredMcpServers(result),
 })

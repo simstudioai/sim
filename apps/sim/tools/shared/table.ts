@@ -20,7 +20,7 @@ export const transformTable = (
   if (Array.isArray(table)) {
     return table.reduce(
       (acc, row) => {
-        if (row.cells?.Key && row.cells?.Value !== undefined) {
+        if (row?.cells?.Key && row.cells.Value !== undefined) {
           const value = row.cells.Value
           acc[row.cells.Key] = value
         }

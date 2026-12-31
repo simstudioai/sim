@@ -29,7 +29,7 @@ export function MemberRow({ name, email, image, status, roleControl, menu }: Mem
   return (
     <div className={ROW_CLASSES}>
       <Avatar size='xs' name={name} src={image} />
-      <OverflowText label={email} className='flex-1 text-[var(--text-body)] text-sm' />
+      <OverflowText label={email} className='flex-1 text-sm text-[var(--text-body)]' />
       <span className={ROW_STATUS_CLASSES}>{status}</span>
       {roleControl}
       {menu}

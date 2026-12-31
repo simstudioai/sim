@@ -73,7 +73,7 @@ vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReserv
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock('@/lib/workflows/utils', () => workflowsUtilsMock)
 vi.mock('@/lib/execution/preprocessing', () => executionPreprocessingMock)
@@ -256,22 +256,17 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       rateLimitSubscription: null,
       keyType: 'workspace',
     })
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([
-        {
-          workflowId: workflowRecord.id,
-          workflow: workflowRecord,
-          workspaceId: workflowRecord.workspaceId,
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        workflow: workflowRecord,
+        workspace: {
           id: applicationContext.workspaceId,
           organizationId: applicationContext.workspaceOrganizationId,
           allowPersonalApiKeys: applicationContext.allowPersonalApiKeys,
           billedAccountUserId: applicationContext.billedAccountUserId,
         },
-      ])
+      },
+    ])
     mockAuthorize.mockResolvedValue({ allowed: true, workflow: workflowRecord })
     mockClaimExecutionId.mockImplementation(async (executionId: string) => ({
       key: `workflow-execution-id:${executionId}`,
@@ -937,22 +932,17 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
       keyType: 'personal',
     })
     dbChainMockFns.limit.mockReset()
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([
-        {
-          workflowId: workflowRecord.id,
-          workflow: workflowRecord,
-          workspaceId: workflowRecord.workspaceId,
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        workflow: workflowRecord,
+        workspace: {
           id: applicationContext.workspaceId,
           organizationId: applicationContext.workspaceOrganizationId,
           allowPersonalApiKeys: false,
           billedAccountUserId: applicationContext.billedAccountUserId,
         },
-      ])
+      },
+    ])
 
     const res = await callExecute({ input: {} })
 
@@ -1067,6 +1057,32 @@ describe('POST /api/v2/workflows/[workflowId]/execute', () => {
     queuePublicWorkflowReads()
     const asyncRes = await callPublicExecute({ input: {}, async: true })
     expect(asyncRes.status).toBe(400)
+  })
+
+  it('refuses an anonymous caller an intermediate block output before running', async () => {
+    const fetchId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const replyId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    mockLoadDeployedWorkflowState.mockResolvedValue({
+      blocks: {
+        [fetchId]: { id: fetchId, name: 'Fetch', type: 'api', enabled: true },
+        [replyId]: { id: replyId, name: 'Reply', type: 'response', enabled: true },
+      },
+      edges: [{ id: 'edge-1', source: fetchId, target: replyId }],
+      loops: {},
+      parallels: {},
+      variables: {},
+    })
+    dbChainMockFns.limit.mockReset()
+    queuePublicWorkflowReads()
+
+    const res = await callPublicExecute({
+      input: {},
+      selectedOutputs: ['fetch.data'],
+    })
+
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.message).not.toContain('Reply')
+    expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
   })
 
   it('never permits manual execution on the anonymous public path', async () => {

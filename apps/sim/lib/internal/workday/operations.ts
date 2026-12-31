@@ -10,17 +10,18 @@ import type {
   WorkdayTerminateBody,
   WorkdayUpdateWorkerBody,
 } from '@/lib/api/contracts/tools/workday'
+import { parseUtcDateTime } from '@/lib/core/utils/utc-date-time'
 import {
   createWorkdaySoapClient,
   extractRefId,
   normalizeSoapArray,
   parseSoapBoolean,
   parseSoapNumber,
+  wdRef,
   type WorkdayCompensationDataSoap,
   type WorkdayCompensationPlanSoap,
   type WorkdayOrganizationSoap,
   type WorkdayWorkerSoap,
-  wdRef,
 } from '@/lib/internal/workday/client'
 import { WorkdayOperationError } from '@/lib/internal/workday/errors'
 
@@ -48,11 +49,13 @@ function createClient(
 }
 
 function workerSummary(worker: WorkdayWorkerSoap) {
+  const managementChainData = worker.Worker_Data?.Management_Chain_Data
   return {
     id: extractRefId(worker.Worker_Reference) ?? null,
     descriptor: worker.Worker_Descriptor ?? null,
     personalData: worker.Worker_Data?.Personal_Data ?? null,
     employmentData: worker.Worker_Data?.Employment_Data ?? null,
+    ...(managementChainData === undefined ? {} : { managementChainData }),
   }
 }
 
@@ -65,12 +68,187 @@ function responseFilterCount(limit: number | undefined): number {
   return Math.min(999, Math.max(1, Math.trunc(limit)))
 }
 
+/**
+ * A paged `Response_Filter`, children in WSDL order. `As_Of_Entry_DateTime` is set only when a
+ * mid-page offset may make one call read two pages, so both see the same result set; a
+ * page-aligned request is unchanged.
+ */
+function pageResponseFilter(page: number, count: number, asOfEntryDateTime: string | undefined) {
+  return asOfEntryDateTime === undefined
+    ? { Page: page, Count: count }
+    : { As_Of_Entry_DateTime: asOfEntryDateTime, Page: page, Count: count }
+}
+
+/**
+ * Workday rejects an `Updated_Through` later than its own clock, so a window ends at most this far
+ * back.
+ */
+const CHANGED_THROUGH_LAG_MS = 60_000
+
+/** A date input as the UTC `xsd:dateTime` Workday expects. */
+function toWorkdayDateTime(value: string, field: string): string {
+  const date = parseUtcDateTime(value)
+  if (!date) {
+    throw new WorkdayOperationError(`${field} must be an ISO 8601 date or date-time`, 400)
+  }
+  return date.toISOString()
+}
+
+/**
+ * The Get_Workers request for one page of List Workers. The list filters become `Request_Criteria`,
+ * children in `Worker_Request_Criteria` order (Human_Resources v45.2), left out when none is set.
+ *
+ * The transaction log criteria, children in `Effective_And_Updated_DateTime_DataType` and
+ * `Transaction_Log_CriteriaType` order:
+ * - A changed-since window searches by entry time (`Updated_From` and `Updated_Through`, both
+ *   required by Workday). It ends at most a minute ago.
+ * - An effective-since window searches by effective date (`Effective_From` and
+ *   `Effective_Through`, both required by Workday), so a change entered earlier but effective in
+ *   the window, such as a future-dated termination, is found once it takes effect. It ends now
+ *   unless set, and may end in the future.
+ * - Transaction types keep only entries of those business process types.
+ *
+ * Each window's end is returned so the next poll, or the next page, can reuse it.
+ */
+function workerListRequest(input: WorkdayListWorkersBody): {
+  changedThrough: string | undefined
+  effectiveThrough: string | undefined
+  forPage: (
+    page: number,
+    count: number,
+    asOfEntryDateTime: string | undefined
+  ) => Record<string, unknown>
+} {
+  const criteria: Record<string, unknown> = {}
+  const dateRange: Record<string, string> = {}
+  let changedThrough: string | undefined
+  if (input.changedSince || input.changedThrough) {
+    if (!input.changedSince) {
+      throw new WorkdayOperationError('changedSince is required when changedThrough is set', 400)
+    }
+    const changedFrom = toWorkdayDateTime(input.changedSince, 'changedSince')
+    const latest = new Date(Date.now() - CHANGED_THROUGH_LAG_MS).toISOString()
+    if (changedFrom > latest) {
+      throw new WorkdayOperationError('changedSince must be at least one minute in the past', 400)
+    }
+    const requested = input.changedThrough
+      ? toWorkdayDateTime(input.changedThrough, 'changedThrough')
+      : latest
+    changedThrough = requested > latest ? latest : requested
+    if (changedFrom > changedThrough) {
+      throw new WorkdayOperationError('changedSince must not be later than changedThrough', 400)
+    }
+    dateRange.Updated_From = changedFrom
+    dateRange.Updated_Through = changedThrough
+  }
+  let effectiveThrough: string | undefined
+  if (input.effectiveSince || input.effectiveThrough) {
+    if (!input.effectiveSince) {
+      throw new WorkdayOperationError(
+        'effectiveSince is required when effectiveThrough is set',
+        400
+      )
+    }
+    const effectiveFrom = toWorkdayDateTime(input.effectiveSince, 'effectiveSince')
+    effectiveThrough = input.effectiveThrough
+      ? toWorkdayDateTime(input.effectiveThrough, 'effectiveThrough')
+      : new Date().toISOString()
+    if (effectiveFrom > effectiveThrough) {
+      throw new WorkdayOperationError(
+        'effectiveSince must not be later than effectiveThrough (default: now)',
+        400
+      )
+    }
+    dateRange.Effective_From = effectiveFrom
+    dateRange.Effective_Through = effectiveThrough
+  }
+  const transactionTypes = (input.transactionTypes ?? '')
+    .split(',')
+    .map((type) => type.trim())
+    .filter(Boolean)
+  if (Object.keys(dateRange).length > 0 || transactionTypes.length > 0) {
+    criteria.Transaction_Log_Criteria_Data = {
+      ...(Object.keys(dateRange).length > 0 ? { Transaction_Date_Range_Data: dateRange } : {}),
+      ...(transactionTypes.length > 0
+        ? {
+            Transaction_Type_References: {
+              Transaction_Type_Reference: transactionTypes.map((type) =>
+                wdRef('Business_Process_Type', type)
+              ),
+            },
+          }
+        : {}),
+    }
+  }
+  if (input.activeOnly) criteria.Exclude_Inactive_Workers = true
+  if (input.workerType === 'contingent') criteria.Exclude_Employees = true
+  if (input.workerType === 'employees') criteria.Exclude_Contingent_Workers = true
+  return {
+    changedThrough,
+    effectiveThrough,
+    forPage: (page, count, asOfEntryDateTime) => ({
+      Request_Criteria: Object.keys(criteria).length > 0 ? criteria : undefined,
+      Response_Filter: pageResponseFilter(page, count, asOfEntryDateTime),
+      Response_Group: {
+        Include_Reference: true,
+        Include_Personal_Information: true,
+        Include_Employment_Information: true,
+        Include_Management_Chain_Data: input.includeManagementChain || undefined,
+      },
+    }),
+  }
+}
+
+/**
+ * Reads `limit` rows starting at `offset`. Workday pages only by `Page` and `Count`, so an offset
+ * that is not a multiple of the page size starts mid-page: this reads that page and, unless it
+ * is the last one, the next (never more than two), and slices out the requested rows.
+ *
+ * A read that may span two pages passes both the same `As_Of_Entry_DateTime`, so rows entered
+ * between the reads cannot shift the page boundary. It is one minute before the call, the same
+ * margin as `CHANGED_THROUGH_LAG_MS`, so Sim's clock running ahead of Workday's cannot name a
+ * future moment. It is never a changed-since window's end: the window's criteria already choose
+ * the rows, and reading them as of now keeps the data the same as a page-aligned read's. A
+ * page-aligned offset reads one page and passes none.
+ */
+async function readOffsetWindow<T>(
+  limit: number | undefined,
+  offset: number | undefined,
+  readPage: (
+    page: number,
+    count: number,
+    asOfEntryDateTime: string | undefined
+  ) => Promise<{ items: T[]; total: number | null }>
+): Promise<{ items: T[]; total: number | null }> {
+  const count = responseFilterCount(limit)
+  const start =
+    offset !== undefined && Number.isFinite(offset) && offset > 0 ? Math.trunc(offset) : 0
+  const page = Math.floor(start / count) + 1
+  const skip = start % count
+  const asOfEntryDateTime =
+    skip === 0 ? undefined : new Date(Date.now() - CHANGED_THROUGH_LAG_MS).toISOString()
+  const first = await readPage(page, count, asOfEntryDateTime)
+  const firstIsLast =
+    first.items.length < count || (first.total !== null && page * count >= first.total)
+  if (skip === 0 || firstIsLast) {
+    return { items: first.items.slice(skip), total: first.total }
+  }
+  const next = await readPage(page + 1, count, asOfEntryDateTime)
+  return {
+    items: [...first.items.slice(skip), ...next.items.slice(0, skip)],
+    total: first.total ?? next.total,
+  }
+}
+
 export async function executeWorkdayGetWorker(input: WorkdayGetWorkerBody, signal?: AbortSignal) {
   const client = await createClient(input, 'humanResources', signal)
   const [result] = await client.Get_WorkersAsync({
     Request_References: {
       Worker_Reference: {
-        ID: { attributes: { 'wd:type': 'Employee_ID' }, $value: input.workerId },
+        ID: {
+          attributes: { 'wd:type': input.workerIdType ?? 'Employee_ID' },
+          $value: input.workerId,
+        },
       },
     },
     Response_Group: {
@@ -79,6 +257,7 @@ export async function executeWorkdayGetWorker(input: WorkdayGetWorkerBody, signa
       Include_Employment_Information: true,
       Include_Compensation: true,
       Include_Organizations: true,
+      Include_Management_Chain_Data: input.includeManagementChain || undefined,
     },
   })
   signal?.throwIfAborted()
@@ -104,24 +283,33 @@ export async function executeWorkdayListWorkers(
   input: WorkdayListWorkersBody,
   signal?: AbortSignal
 ) {
+  const request = workerListRequest(input)
   const client = await createClient(input, 'humanResources', signal)
-  const limit = responseFilterCount(input.limit)
-  const offset = input.offset ?? 0
-  const page = offset > 0 ? Math.floor(offset / limit) + 1 : 1
-  const [result] = await client.Get_WorkersAsync({
-    Response_Filter: { Page: page, Count: limit },
-    Response_Group: {
-      Include_Reference: true,
-      Include_Personal_Information: true,
-      Include_Employment_Information: true,
+  const { items: workers, total } = await readOffsetWindow(
+    input.limit,
+    input.offset,
+    async (page, count, asOfEntryDateTime) => {
+      const [result] = await client.Get_WorkersAsync(
+        request.forPage(page, count, asOfEntryDateTime)
+      )
+      signal?.throwIfAborted()
+      return {
+        items: normalizeSoapArray(
+          result?.Response_Data?.Worker as WorkdayWorkerSoap | WorkdayWorkerSoap[] | undefined
+        ).map(workerSummary),
+        total: parseSoapNumber(result?.Response_Results?.Total_Results),
+      }
+    }
+  )
+  return {
+    success: true as const,
+    output: {
+      workers,
+      total: total ?? workers.length,
+      ...(request.changedThrough ? { changedThrough: request.changedThrough } : {}),
+      ...(request.effectiveThrough ? { effectiveThrough: request.effectiveThrough } : {}),
     },
-  })
-  signal?.throwIfAborted()
-  const workers = normalizeSoapArray(
-    result?.Response_Data?.Worker as WorkdayWorkerSoap | WorkdayWorkerSoap[] | undefined
-  ).map(workerSummary)
-  const total = parseSoapNumber(result?.Response_Results?.Total_Results) ?? workers.length
-  return { success: true as const, output: { workers, total } }
+  }
 }
 
 export async function executeWorkdayCreatePrehire(
@@ -277,27 +465,32 @@ export async function executeWorkdayGetOrganizations(
   signal?: AbortSignal
 ) {
   const client = await createClient(input, 'humanResources', signal)
-  const limit = responseFilterCount(input.limit)
-  const offset = input.offset ?? 0
-  const page = offset > 0 ? Math.floor(offset / limit) + 1 : 1
-  const [result] = await client.Get_OrganizationsAsync({
-    Request_Criteria: input.type
-      ? {
-          Organization_Type_Reference: {
-            ID: { attributes: { 'wd:type': 'Organization_Type_ID' }, $value: input.type },
-          },
-        }
-      : undefined,
-    Response_Filter: { Page: page, Count: limit },
-    Response_Group: { Include_Hierarchy_Data: true },
-  })
-  signal?.throwIfAborted()
-  const organizations = normalizeSoapArray(
-    result?.Response_Data?.Organization as
-      | WorkdayOrganizationSoap
-      | WorkdayOrganizationSoap[]
-      | undefined
-  ).map((organization) => {
+  const { items, total } = await readOffsetWindow(
+    input.limit,
+    input.offset,
+    async (page, count, asOfEntryDateTime) => {
+      const [result] = await client.Get_OrganizationsAsync({
+        Request_Criteria: input.type
+          ? {
+              Organization_Type_Reference: {
+                ID: { attributes: { 'wd:type': 'Organization_Type_ID' }, $value: input.type },
+              },
+            }
+          : undefined,
+        Response_Filter: pageResponseFilter(page, count, asOfEntryDateTime),
+        Response_Group: { Include_Hierarchy_Data: true },
+      })
+      signal?.throwIfAborted()
+      return {
+        items: normalizeSoapArray(
+          result?.Response_Data?.Organization as
+            WorkdayOrganizationSoap | WorkdayOrganizationSoap[] | undefined
+        ),
+        total: parseSoapNumber(result?.Response_Results?.Total_Results),
+      }
+    }
+  )
+  const organizations = items.map((organization) => {
     const inactive = parseSoapBoolean(organization.Organization_Data?.Inactive)
     return {
       id: extractRefId(organization.Organization_Reference) ?? null,
@@ -310,8 +503,10 @@ export async function executeWorkdayGetOrganizations(
       isActive: inactive == null ? null : !inactive,
     }
   })
-  const total = parseSoapNumber(result?.Response_Results?.Total_Results) ?? organizations.length
-  return { success: true as const, output: { organizations, total } }
+  return {
+    success: true as const,
+    output: { organizations, total: total ?? organizations.length },
+  }
 }
 
 export async function executeWorkdayChangeJob(input: WorkdayChangeJobBody, signal?: AbortSignal) {

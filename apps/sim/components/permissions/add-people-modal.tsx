@@ -1,18 +1,18 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
-import {
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-} from '@sim/emcn'
+import { useCallback, useState } from 'react'
+import { ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { partitionSettledFailures, resolveAddEmail } from '@/lib/workspaces/sharing'
-import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useQueryClient } from '@tanstack/react-query'
+import { useParams } from 'next/navigation'
+import { ShareDialog, ShareDialogAddPeople, type ShareDialogKind } from '@/components/share-dialog'
+import {
+  existingAccessError,
+  partitionSettledFailures,
+  resolveAddEmail,
+} from '@/lib/workspaces/sharing'
+import { workspacePermissionsQueryOptions } from '@/hooks/queries/workspace'
 import { MEMBER_ROLE_OPTIONS, type MemberRole } from './member-role-options'
 
 const logger = createLogger('AddPeopleModal')
@@ -24,6 +24,9 @@ export interface AddPeopleTarget {
 
 interface AddPeopleModalProps {
   open: boolean
+  kind: Extract<ShareDialogKind, 'secret' | 'integration' | 'skill'>
+  /** The shared resource's name. */
+  name: string
   onOpenChange: (open: boolean) => void
   /** Lowercased emails that already have access — rejected as duplicates. */
   existingMemberEmails: Set<string>
@@ -37,41 +40,30 @@ interface AddPeopleModalProps {
 }
 
 /**
- * Shared "Add people" modal for member-managed resources (credentials, skills):
+ * Share dialog for member-managed resources (credentials, skills):
  * grants existing workspace members access, optionally with a chosen role.
- * Emails are validated against the workspace roster and current membership;
- * each add is an idempotent upsert and partial failures keep only the people
- * that still need adding.
+ * Each email is checked against current membership as it is typed, and against the workspace
+ * roster on submit, which is read only then; each add is an idempotent upsert, and emails that
+ * are not workspace members or failed to add stay in the field.
  */
 export function AddPeopleModal({
   open,
+  kind,
+  name,
   onOpenChange,
   existingMemberEmails,
   addMember,
   hideRole = false,
 }: AddPeopleModalProps) {
-  const { workspacePermissions } = useWorkspacePermissionsContext()
+  const { workspaceId } = useParams<{ workspaceId: string }>()
+  const queryClient = useQueryClient()
 
   const [emailsToAdd, setEmailsToAdd] = useState<string[]>([])
   const [roleToAdd, setRoleToAdd] = useState<MemberRole>('member')
   const [isAdding, setIsAdding] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
-  const workspaceUserIdByEmail = useMemo(
-    () =>
-      new Map(
-        (workspacePermissions?.users ?? []).map((user) => [user.email.toLowerCase(), user.userId])
-      ),
-    [workspacePermissions?.users]
-  )
-
-  const validateAddEmail = useCallback(
-    (email: string): string | null => {
-      const result = resolveAddEmail(email, { workspaceUserIdByEmail, existingMemberEmails })
-      return 'error' in result ? result.error : null
-    },
-    [workspaceUserIdByEmail, existingMemberEmails]
-  )
+  const validateAddEmail = (email: string) => existingAccessError(email, existingMemberEmails)
 
   const handleClose = useCallback(() => {
     setEmailsToAdd([])
@@ -80,92 +72,91 @@ export function AddPeopleModal({
     onOpenChange(false)
   }, [onOpenChange])
 
-  const handleAddPeople = useCallback(async () => {
+  const handleAddPeople = async () => {
     if (emailsToAdd.length === 0 || isAdding) return
     setSubmitError(null)
-    const targets = emailsToAdd
-      .map((email) => {
-        const result = resolveAddEmail(email, { workspaceUserIdByEmail, existingMemberEmails })
-        return 'userId' in result ? { email, userId: result.userId } : null
-      })
-      .filter((target): target is AddPeopleTarget => target !== null)
-    if (targets.length === 0) return
-
     setIsAdding(true)
     try {
+      const { users } = await queryClient.fetchQuery(workspacePermissionsQueryOptions(workspaceId))
+      const workspaceUserIdByEmail = new Map(
+        users.map((user) => [user.email.toLowerCase(), user.userId])
+      )
+      const targets: AddPeopleTarget[] = []
+      const refused: string[] = []
+      const errors: string[] = []
+      for (const email of emailsToAdd) {
+        const result = resolveAddEmail(email, { workspaceUserIdByEmail, existingMemberEmails })
+        if ('userId' in result) targets.push({ email, userId: result.userId })
+        else {
+          refused.push(email)
+          errors.push(result.error)
+        }
+      }
+
       const results = await Promise.allSettled(
         targets.map((target) => addMember(target, roleToAdd))
       )
       const failures = partitionSettledFailures(targets, results)
-      if (failures.length === 0) {
+      if (refused.length === 0 && failures.length === 0) {
         handleClose()
         return
       }
-      setEmailsToAdd(failures.map((target) => target.email))
-      const firstError = results.find(
-        (result): result is PromiseRejectedResult => result.status === 'rejected'
-      )
-      logger.error('Failed to add some members', firstError?.reason)
-      const reason = getErrorMessage(firstError?.reason, 'Please try again in a moment.')
-      setSubmitError(
-        failures.length === targets.length
-          ? `Couldn't add people. ${reason}`
-          : `Couldn't add ${failures.length} of ${targets.length} people. ${reason}`
-      )
+      setEmailsToAdd([...refused, ...failures.map((target) => target.email)])
+      if (failures.length > 0) {
+        const firstError = results.find(
+          (result): result is PromiseRejectedResult => result.status === 'rejected'
+        )
+        logger.error('Failed to add some members', firstError?.reason)
+        const reason = getErrorMessage(firstError?.reason, 'Try again in a moment.')
+        errors.push(
+          failures.length === targets.length
+            ? `Failed to add people. ${reason}`
+            : `Failed to add ${failures.length} of ${targets.length} people. ${reason}`
+        )
+      }
+      setSubmitError(errors.join(' '))
+    } catch (error) {
+      logger.error('Failed to look up workspace members', error)
+      setSubmitError(`Failed to add people. ${getErrorMessage(error, 'Try again in a moment.')}`)
     } finally {
       setIsAdding(false)
     }
-  }, [
-    emailsToAdd,
-    isAdding,
-    workspaceUserIdByEmail,
-    existingMemberEmails,
-    roleToAdd,
-    addMember,
-    handleClose,
-  ])
+  }
 
   return (
-    <ChipModal
+    <ShareDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) handleClose()
+      onClose={handleClose}
+      kind={kind}
+      name={name}
+      pending={isAdding}
+      error={submitError}
+      primaryAction={{
+        label: isAdding ? 'Adding...' : 'Add',
+        onClick: handleAddPeople,
+        disabled: emailsToAdd.length === 0 || isAdding,
       }}
-      srTitle='Add people'
     >
-      <ChipModalHeader onClose={handleClose}>Add people</ChipModalHeader>
-      <ChipModalBody>
+      <ShareDialogAddPeople
+        type='emails'
+        value={emailsToAdd}
+        onChange={setEmailsToAdd}
+        validate={validateAddEmail}
+        placeholder='Enter emails'
+        disabled={isAdding}
+      />
+      {!hideRole && (
         <ChipModalField
-          type='emails'
-          title='Emails'
-          value={emailsToAdd}
-          onChange={setEmailsToAdd}
-          validate={validateAddEmail}
-          placeholder='Enter emails'
+          type='dropdown'
+          title='Role'
+          options={MEMBER_ROLE_OPTIONS}
+          value={roleToAdd}
+          placeholder='Select role'
+          align='start'
+          onChange={(role) => setRoleToAdd(role as MemberRole)}
           disabled={isAdding}
         />
-        {!hideRole && (
-          <ChipModalField
-            type='dropdown'
-            title='Role'
-            options={MEMBER_ROLE_OPTIONS}
-            value={roleToAdd}
-            placeholder='Select role'
-            align='start'
-            onChange={(role) => setRoleToAdd(role as MemberRole)}
-            disabled={isAdding}
-          />
-        )}
-        <ChipModalError>{submitError}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={handleClose}
-        primaryAction={{
-          label: isAdding ? 'Adding...' : 'Add',
-          onClick: handleAddPeople,
-          disabled: emailsToAdd.length === 0 || isAdding,
-        }}
-      />
-    </ChipModal>
+      )}
+    </ShareDialog>
   )
 }

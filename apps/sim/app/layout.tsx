@@ -8,7 +8,6 @@ import { PasteAdmissionGuard } from '@/app/_shell/paste-admission-guard'
 import { BrowserTelemetry } from '@/app/_shell/providers/browser-telemetry'
 import { PostHogProvider } from '@/app/_shell/providers/posthog-provider'
 import '@/app/_styles/globals.css'
-import { env } from '@/lib/core/config/env'
 import {
   isChatEnabled,
   isHosted,
@@ -16,6 +15,7 @@ import {
   isReactScanEnabled,
 } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { isTelemetryDisabled } from '@/lib/monitoring/otlp'
 import { ConsentProvider } from '@/app/_shell/consent/consent-provider'
 import { DesktopUpdateGate } from '@/app/_shell/desktop-update-gate'
 import { DesktopUpdateNotification } from '@/app/_shell/desktop-update-notification'
@@ -26,8 +26,8 @@ import { ThemeProvider } from '@/app/_shell/providers/theme-provider'
 import { TooltipProvider } from '@/app/_shell/providers/tooltip-provider'
 import {
   deploymentShapeHtmlAttributes,
-  PublicEnvScript,
   publicEnvHtmlAttributes,
+  PublicEnvScript,
   RuntimePublicEnvScript,
 } from '@/app/_shell/public-env-script'
 import { season } from '@/app/_styles/fonts/season/season'
@@ -42,8 +42,8 @@ export const viewport: Viewport = {
   ],
 }
 
-const SUMMARY_FULL = `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM to create agents that automate real work — visually, conversationally, or with code. Trusted by over 100,000 builders — from startups to Fortune 500 companies. SOC 2 Type II audited.`
-const SUMMARY_SHORT = `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM to create agents that automate real work.`
+const SUMMARY_FULL = `Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM. Trusted by over 100,000 builders, from startups to Fortune 500 companies. SOC 2 Type II audited.`
+const SUMMARY_SHORT = `Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM.`
 
 /**
  * Root metadata every route inherits. Deliberately sets no `alternates.canonical`
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
   authors: [{ name: 'Sim' }],
   generator: 'Next.js',
   keywords: [
-    'AI workspace',
+    'background agents',
     'AI agent builder',
     'AI agent workflow builder',
     'build AI agents',
@@ -165,10 +165,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <QueryProvider>
             <SessionProvider>
-              <BrowserTelemetry
-                disabled={env.NEXT_TELEMETRY_DISABLED === '1'}
-                consentRequired={isHosted}
-              />
+              <BrowserTelemetry disabled={isTelemetryDisabled()} consentRequired={isHosted} />
               <TooltipProvider>{children}</TooltipProvider>
             </SessionProvider>
           </QueryProvider>

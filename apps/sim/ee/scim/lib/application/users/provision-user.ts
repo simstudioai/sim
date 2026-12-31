@@ -1,13 +1,17 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import type { ScimUserAttributes } from '@sim/db/schema'
+import type { MemberSeatClass, ScimUserAttributes } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
 import { auth } from '@/lib/auth'
-import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
-import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationUserMutationLocks,
+  ensureUserInOrganizationTx,
+  type OrganizationLockMode,
+} from '@/lib/billing/organizations/membership'
 import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
@@ -17,10 +21,6 @@ import {
   isInstanceOrganizationMode,
 } from '@/lib/organizations/instance-org'
 import { suspendMemberTx, unsuspendMemberTx } from '@/lib/organizations/members/lifecycle'
-import {
-  invalidateAfterSessionRevocation,
-  revokeUserSessionsTx,
-} from '@/lib/organizations/members/revocation'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { deleteUserAccount } from '@/lib/users/account-deletion'
@@ -29,13 +29,14 @@ import {
   type ScimUseCaseArgs,
 } from '@/ee/scim/lib/application/authorized-scim-use-case'
 import { scimOperations } from '@/ee/scim/lib/application/operations'
+import { scimTransaction } from '@/ee/scim/lib/db'
 import { syncAccountIdentityTx } from '@/ee/scim/lib/identity/account-identity'
 import {
+  assertAddressProven,
   assertEmailAvailable,
   consumeTombstone,
   resolveProvisionedIdentity,
 } from '@/ee/scim/lib/identity/resolve-user'
-import { reconcileUserProjection } from '@/ee/scim/lib/projection/reconcile-user'
 import { accountName, primaryEmail } from '@/ee/scim/lib/protocol/canonical'
 import { ScimError, uniqueness } from '@/ee/scim/lib/protocol/errors'
 import { toUserResource } from '@/ee/scim/lib/protocol/resources'
@@ -62,7 +63,7 @@ export interface ProvisionScimUserResult {
   /** The subscription seats were validated against, so the post-commit seat sync targets the same one. */
   subscriptionId: string | undefined
   organizationId: string
-  emailChanged: boolean
+  seatClass: MemberSeatClass
   resource: ReturnType<typeof toUserResource>
 }
 
@@ -146,6 +147,10 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
         if (error instanceof APIError && error.statusCode === 422) {
           throw uniqueness('Another Sim account already uses this email address')
         }
+        /** The deployment's email lists refuse the address: a policy answer, not a fault to retry. */
+        if (error instanceof APIError && error.statusCode === 403) {
+          throw new ScimError(403, undefined, error.message)
+        }
         throw error
       }
       createdAccount = true
@@ -162,37 +167,40 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
       scimUserId: string
       joinedOrganization: boolean
       subscriptionId: string | undefined
-      emailChanged: boolean
       resource: ReturnType<typeof toUserResource>
     }
+    /**
+     * A directory pushes a whole organization at once, so admissions hold the organization lock
+     * shared and run side by side; only their seat decisions are ordered. That includes an
+     * inactive create, which suspends the member: see `suspendMemberTx` for why shared suffices.
+     */
+    const organizationLock: OrganizationLockMode = 'shared'
+    const seatClass = context.connection.settings.defaultSeatClass ?? 'platform'
     try {
-      provisioned = await db.transaction(async (tx) => {
-        const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, context.organizationId)
-        const membership = await ensureUserInOrganizationTx(tx, {
+      provisioned = await scimTransaction(async (tx) => {
+        await acquireOrganizationUserMutationLocks(tx, {
           userId,
-          organizationId: context.organizationId,
-          role: 'member',
-          ...seatPolicy,
+          organizationIds: [context.organizationId],
+          organizationLock,
         })
-        if (!membership.success) throw membershipFailure(membership.failureCode)
-        let emailChanged = false
+        const seatPolicy = await resolveOrganizationSeatPolicyTx(
+          tx,
+          context.organizationId,
+          organizationLock
+        )
 
         /**
-         * A relinked account takes the directory's current identity. A rename
-         * that arrives as delete-and-recreate must land the same way as one that
-         * arrives as a PATCH, or the response would describe an address the
-         * account does not have.
+         * A relinked account takes the directory's name, and its address while
+         * nobody has claimed the account's own.
          */
         if (resolution.action === 'link') {
-          emailChanged = await syncAccountIdentityTx(tx, {
+          await assertAddressProven(tx, userId)
+          await syncAccountIdentityTx(tx, {
             userId,
+            organizationId: context.organizationId,
             email,
             name: accountName(attributes),
           })
-          if (emailChanged) {
-            await revokeUserSessionsTx(tx, { userId, organizationId: context.organizationId })
-            await revokeUserOAuthGrants(userId, tx)
-          }
           /** A relinked account may still carry the suspension a lost deprovisioning left behind. */
           if (attributes.active) await unsuspendMemberTx(tx, { userId, source: 'scim' })
         }
@@ -203,6 +211,34 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
           attributes,
           active: attributes.active,
         })
+        await consumeTombstone(tx, {
+          connectionId: context.connection.id,
+          externalId: attributes.externalId,
+        })
+        /**
+         * No projection: group memberships and projection grants reference the directory record
+         * inserted above, which no other transaction can see yet, so a new user has neither and
+         * there is no access to grant or withdraw. Their groups project when they are added.
+         */
+        const record = await findScimUserById(tx, context.connection.id, inserted.id)
+        if (!record) {
+          throw new ScimError(500, undefined, 'The provisioned user could not be read back')
+        }
+
+        /**
+         * Admission comes after this person's own rows. In an organization with a fixed number of
+         * seats it holds the seat lock from its count to commit, so everything that can run side
+         * by side with other admissions has already run; a refusal rolls all of it back.
+         */
+        const membership = await ensureUserInOrganizationTx(tx, {
+          userId,
+          organizationId: context.organizationId,
+          role: 'member',
+          seatClass,
+          organizationLock,
+          ...seatPolicy,
+        })
+        if (!membership.success) throw membershipFailure(membership.failureCode)
 
         /**
          * Microsoft Entra pre-provisions a disabled account before its start date,
@@ -215,31 +251,18 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
             userId,
             organizationId: context.organizationId,
             source: 'scim',
+            organizationLock,
           })
           stoppedRuns = suspension.stoppedRuns
         }
 
-        await consumeTombstone(tx, {
-          connectionId: context.connection.id,
-          externalId: attributes.externalId,
-        })
-        /** The new directory record has no provenance to withdraw, so this stops no runs. */
-        await reconcileUserProjection(tx, {
-          connectionId: context.connection.id,
-          organizationId: context.organizationId,
-          scimUserId: inserted.id,
-        })
+        /** Last: every create in the organization updates this one row and waits on it until commit. */
         await markScimPeopleChanged(tx, context.organizationId)
-        const record = await findScimUserById(tx, context.connection.id, inserted.id)
-        if (!record) {
-          throw new ScimError(500, undefined, 'The provisioned user could not be read back')
-        }
         return {
           stoppedRuns,
           scimUserId: inserted.id,
           joinedOrganization: !membership.alreadyMember,
           subscriptionId: seatPolicy.organizationSubscriptionId,
-          emailChanged,
           resource: toUserResource(toUserResourceRow(record, []), context.baseUrl),
         }
       })
@@ -266,6 +289,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
       ...result,
       userId,
       createdAccount,
+      seatClass,
       organizationId: context.organizationId,
     }
   },
@@ -284,7 +308,11 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
             resourceType: AuditResourceType.ORGANIZATION,
             resourceId: result.organizationId,
             description: 'Joined the organization through directory provisioning',
-            metadata: { memberRole: 'member', scimUserId: result.scimUserId },
+            metadata: {
+              memberRole: 'member',
+              seatClass: result.seatClass,
+              scimUserId: result.scimUserId,
+            },
           },
         ]
       : []),
@@ -297,11 +325,8 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
    */
   afterSuccess: async ({ result, context }) => {
     /** A member provisioned already inactive had their sessions revoked inside the transaction. */
-    if (!result.resource.active || result.emailChanged) {
-      invalidateAfterSessionRevocation({
-        userId: result.userId,
-        organizationId: context.organizationId,
-      })
+    if (!result.resource.active) {
+      invalidateMembershipCache(result.userId)
     }
     try {
       await applySessionPolicyToNewMember(result.userId, context.organizationId)

@@ -10,11 +10,12 @@ import type { ToolConfig } from '@/tools/types'
 export const closeSessionTool: ToolConfig<ExcelSessionParams, ExcelCloseSessionResponse> = {
   id: 'microsoft_excel_close_session',
   name: 'Microsoft Excel Close Session',
-  description: 'Close Session in a Microsoft Excel workbook.',
+  description:
+    'Close a Microsoft Excel workbook session. An idle session also expires on its own after about 5 minutes (about 7 minutes when changes are not saved).',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: {
     ...EXCEL_WORKBOOK_PARAMS,
     sessionId: { ...EXCEL_WORKBOOK_PARAMS.sessionId, required: true },

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChipTag, chipHoverSurfaceClass, chipTagVariants, cn, OverflowText } from '@sim/emcn'
+import { chipHoverSurfaceClass, ChipTag, chipTagVariants, cn, OverflowText } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 
 interface ResourceMentionProps {

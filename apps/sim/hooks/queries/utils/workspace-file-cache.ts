@@ -177,11 +177,7 @@ export function findCachedWorkspaceFile(
  * - `record`: the file's own record.
  */
 export type PatchableWorkspaceFileRead =
-  | 'list'
-  | 'search'
-  | 'identityLookup'
-  | 'referenceLookup'
-  | 'record'
+  'list' | 'search' | 'identityLookup' | 'referenceLookup' | 'record'
 
 /** Every read: what a write that changes neither a file's name nor its place can patch. */
 export const EVERY_WORKSPACE_FILE_READ: readonly PatchableWorkspaceFileRead[] = [

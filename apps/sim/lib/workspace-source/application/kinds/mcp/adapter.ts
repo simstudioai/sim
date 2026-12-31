@@ -25,7 +25,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { didYouMean, type SourceSpan } from '@sim/workflow-code'
 import { type BaseResource, fingerprintOf, resourceAddress } from '@sim/workspace-code'
-import { MCP_DEFAULTS, type McpServerDecl, mcpCodec } from '@sim/workspace-code/kinds/mcp'
+import { MCP_DEFAULTS, mcpCodec, type McpServerDecl } from '@sim/workspace-code/kinds/mcp'
 import type { CursorKey } from '@/lib/api/list-query'
 import { authorizeWorkspaceOperation, ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -397,6 +397,24 @@ async function getServer(ctx: SourceContext, serverId: string): Promise<McpServe
   return server
 }
 
+/**
+ * Refuses a URL set in place on a server whose saved OAuth client secret is still in use. The
+ * write needs the secret entered again for the new URL, and a declaration cannot carry one.
+ */
+async function assertClientSecretStays(
+  ctx: SourceContext,
+  serverId: string,
+  decl: McpServerDecl
+): Promise<void> {
+  if (decl.auth?.type !== 'oauth' || !decl.auth.clientId) return
+  const server = await getServer(ctx, serverId)
+  if (!server.oauthClientSecret) return
+  throw new OrchestrationError(
+    'validation',
+    `"${server.name}" has a saved OAuth client secret. Change its URL in MCP settings, where the secret can be entered again.`
+  )
+}
+
 function written(key: string, row: McpServerRow): AppliedResource {
   return {
     id: row.id,
@@ -524,6 +542,9 @@ export const mcpAdapter: KindAdapter<'mcp-server', McpServerRow> = {
     // write would refuse refuses the plan, not the apply after other resources were written. It
     // runs last, so only a caller who may write the server learns how its URL fares.
     if (decl && (createsServer || change.detail?.changed.includes('url'))) {
+      if (change.storedId && !change.detail?.replace) {
+        await assertClientSecretStays(ctx, change.storedId, decl)
+      }
       await assertMcpServerUrlAccepted(decl.url)
     }
   },

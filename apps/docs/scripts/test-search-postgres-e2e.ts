@@ -8,7 +8,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { type Server, serve } from 'bun'
+import { serve, type Server } from 'bun'
 import { toString as markdownToString } from 'mdast-util-to-string'
 import postgres from 'postgres'
 import remarkGfm from 'remark-gfm'
@@ -57,14 +57,7 @@ const vector = JSON.stringify([1, ...Array.from({ length: 1535 }, () => 0)])
 let created = false
 const preloadPath = join(directory, 'embedding-transport.mjs')
 type ProviderScenario =
-  | 'success'
-  | '429'
-  | '503'
-  | '401'
-  | 'dimensions'
-  | 'indices'
-  | 'batch-failure'
-  | 'long-retry'
+  'success' | '429' | '503' | '401' | 'dimensions' | 'indices' | 'batch-failure' | 'long-retry'
 let providerScenario: ProviderScenario = 'success'
 let scenarioRequests = 0
 let provider: Server<undefined> | undefined

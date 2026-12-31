@@ -1,8 +1,8 @@
 import {
   buildMailchimpUrl,
   handleMailchimpError,
-  type MailchimpTag,
   mailchimpMemberSegment,
+  type MailchimpTag,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'

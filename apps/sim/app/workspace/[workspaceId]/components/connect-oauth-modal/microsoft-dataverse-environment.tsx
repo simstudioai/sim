@@ -108,7 +108,7 @@ export function MicrosoftDataverseEnvironmentField({
         copyLabel='Copy environment URL'
         required
         error={form.error ?? undefined}
-        hint='This connection is locked to the environment selected by the workflow or credential.'
+        hint='Set by the workflow or credential.'
       />
     )
   }
@@ -124,7 +124,7 @@ export function MicrosoftDataverseEnvironmentField({
       autoComplete='off'
       required
       error={form.error ?? undefined}
-      hint='This credential is restricted to one public-cloud Dataverse environment.'
+      hint='This credential works with one public-cloud environment only.'
     />
   )
 }

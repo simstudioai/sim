@@ -49,6 +49,7 @@ describe('bounded Settings collection projections', () => {
       })),
       pendingInvitations: [],
       workspaces: [],
+      nextCursorKeys: null,
     }
     const result = projectSettingsRoster(roster)
     expect(result.members).toMatchObject({ total: 120, truncated: true, nextOffset: 25 })

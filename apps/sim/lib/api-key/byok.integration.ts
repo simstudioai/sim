@@ -50,7 +50,7 @@ describe('BYOK resolution across database failures', () => {
       CREATE TABLE stored_keys (
         id text, workspace_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
-      CREATE TABLE workspace (id text, organization_id text);
+      CREATE TABLE workspace (id text, organization_id text, retired_at timestamp);
       CREATE TABLE organization_byok_keys (
         id text, organization_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
@@ -99,6 +99,7 @@ describe('BYOK resolution across database failures', () => {
       isBYOK: true,
       scope: 'workspace',
       baseUrl: null,
+      source: 'workspace',
     })
     expect(await attempts()).toBe(2)
   })
@@ -131,6 +132,10 @@ describe('BYOK resolution across database failures', () => {
 
   it('permits a platform credential after successfully confirming customer keys are absent', async () => {
     await admin`TRUNCATE stored_keys`
-    await expect(resolve()).resolves.toEqual({ apiKey: 'platform-fixture-key', isBYOK: false })
+    await expect(resolve()).resolves.toEqual({
+      apiKey: 'platform-fixture-key',
+      isBYOK: false,
+      source: 'hosted',
+    })
   })
 })

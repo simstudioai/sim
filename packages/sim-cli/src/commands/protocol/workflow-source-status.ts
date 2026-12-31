@@ -30,8 +30,8 @@ import {
   readFolderWritten,
   readPreviousLock,
   readSourceText,
-  type Written,
   withSourceCommandLock,
+  type Written,
 } from './source-dir'
 import {
   baseUnavailable,
@@ -45,9 +45,9 @@ import {
   printDiffReport,
   printStatusReport,
   type ServerCheck,
-  type StatusReport,
   statusExitCode,
   statusHelp,
+  type StatusReport,
   textDiff,
   unreachableReason,
 } from './source-status'

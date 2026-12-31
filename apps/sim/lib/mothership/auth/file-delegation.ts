@@ -14,12 +14,13 @@ export type CopilotFileDelegationContext = CopilotExecutionContext
 
 export interface CopilotChatFileDelegationContext {
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   workspaceId: string
   chatId?: string
 }
 
-export interface CopilotWorkspaceContextFileDelegationContext
-  extends CopilotChatFileDelegationContext {
+export interface CopilotWorkspaceContextFileDelegationContext extends CopilotChatFileDelegationContext {
   executionId?: string
 }
 
@@ -55,6 +56,7 @@ export function createCopilotWorkspaceContextFilePrincipal(
   return createTrustedCopilotPrincipal(
     {
       userId: context.userId,
+      userIsActing: context.userIsActing,
       workspaceId: context.workspaceId,
       delegationId: `copilot-workspace-context:${context.chatId ?? context.executionId ?? context.workspaceId}`,
       chatId: context.chatId,

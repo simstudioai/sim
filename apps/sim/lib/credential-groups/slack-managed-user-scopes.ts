@@ -1,4 +1,4 @@
-import { SLACK_RTS_USER_SCOPES } from '@/lib/sim-search/live/scopes'
+import { SLACK_RTS_USER_SCOPES } from '@/lib/knowledge/live/scopes'
 
 /**
  * User-token policy requested and verified by Credential Group Slack OAuth.

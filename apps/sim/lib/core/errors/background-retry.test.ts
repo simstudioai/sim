@@ -1,9 +1,9 @@
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { describe, expect, it } from 'vitest'
 import {
+  backgroundRetryAttemptCeiling,
   type BackgroundRetryDecision,
   type BackgroundRetryPolicy,
-  backgroundRetryAttemptCeiling,
   getBackgroundRetryDecision,
   getDatabaseRetryAt,
 } from '@/lib/core/errors/background-retry'

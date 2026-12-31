@@ -3,23 +3,25 @@
 import { useMemo, useState } from 'react'
 import {
   ChipCombobox,
+  cn,
   Combobox,
   type ComboboxOption,
   type ComboboxOptionGroup,
-  cn,
 } from '@sim/emcn'
 import { ArrowLeft, ChevronRight } from '@sim/emcn/icons'
-import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
+import type { BlockState } from '@sim/workflow-types/workflow'
 import { useShallow } from 'zustand/react/shallow'
 import {
   buildWorkflowOutputMenu,
   buildWorkflowOutputOptions,
   collectReferencedWorkflowIds,
+  type OutputWorkflowState,
   selectBlockPathOptions,
   type WorkflowOutputMenuNode,
   type WorkflowOutputOption,
 } from '@/lib/workflows/streaming/nested-output-options'
 import { formatPublicOutputSelector } from '@/lib/workflows/streaming/output-selector'
+import { getReturnedBlockIds } from '@/lib/workflows/streaming/resolve-output-selectors'
 import { BlockTile } from '@/blocks/block-tile'
 import { DEFAULTS, normalizeName } from '@/executor/constants'
 import { useWorkflowStates } from '@/hooks/queries/workflows'
@@ -45,6 +47,8 @@ interface OutputSelectProps {
   placeholder?: string
   /** Offers one option per block of this type, selecting this output path */
   outputFilter?: { blockType: string; path: string }
+  /** The live version of a public workflow. Offers only what an anonymous caller may select from it */
+  publicState?: OutputWorkflowState
   /** Whether to emit internal IDs, display labels, or public dot selectors */
   valueMode?: 'id' | 'label' | 'public'
   /** Alignment of the dropdown relative to the trigger */
@@ -131,6 +135,7 @@ function OutputSelectContent({
   disabled = false,
   placeholder = 'Select outputs',
   outputFilter,
+  publicState,
   valueMode = 'id',
   align = 'start',
   maxHeight = 200,
@@ -160,7 +165,8 @@ function OutputSelectContent({
   const workflowBlocks = shouldUseBaseline && baselineWorkflow ? baselineWorkflow.blocks : blocks
   const workflowEdges = shouldUseBaseline && baselineWorkflow ? baselineWorkflow.edges : edges
 
-  const rootState = useMemo<Pick<WorkflowState, 'blocks' | 'edges'>>(() => {
+  const rootState = useMemo<OutputWorkflowState>(() => {
+    if (publicState) return publicState
     if (!workflowId || !workflowBlocks || typeof workflowBlocks !== 'object') {
       return { blocks: {}, edges: [] }
     }
@@ -191,6 +197,7 @@ function OutputSelectContent({
       edges: workflowEdges,
     }
   }, [
+    publicState,
     workflowBlocks,
     workflowEdges,
     workflowId,
@@ -199,9 +206,13 @@ function OutputSelectContent({
     shouldUseBaseline,
   ])
 
+  const publicBlockIds = useMemo(
+    () => (publicState ? getReturnedBlockIds(publicState.blocks, publicState.edges) : undefined),
+    [publicState]
+  )
   const firstLevelWorkflowIds = useMemo(
-    () => collectReferencedWorkflowIds([rootState]),
-    [rootState]
+    () => (publicState ? [] : collectReferencedWorkflowIds([rootState])),
+    [publicState, rootState]
   )
   const firstLevelStates = useWorkflowStates(firstLevelWorkflowIds)
   const secondLevelWorkflowIds = collectReferencedWorkflowIds(firstLevelStates.values())
@@ -220,7 +231,9 @@ function OutputSelectContent({
     : []
   const workflowOutputs = outputFilter
     ? selectBlockPathOptions(allWorkflowOutputs, outputFilter.blockType, outputFilter.path)
-    : allWorkflowOutputs
+    : publicBlockIds
+      ? allWorkflowOutputs.filter((output) => publicBlockIds.has(output.blockId))
+      : allWorkflowOutputs
   const outputMenu = buildWorkflowOutputMenu(workflowOutputs)
   const outputMenuRevision = JSON.stringify([
     workflowId,

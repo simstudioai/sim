@@ -14,10 +14,10 @@ import {
   user,
   workflowTest,
   workspace,
+  workspaceFiles,
   workspaceFileSearchBuild,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import {
@@ -1105,9 +1105,8 @@ describe('owner-scoped indexed file search on PostgreSQL and stored bytes', () =
         .select()
         .from(workspaceFileSearchRevision)
         .where(eq(workspaceFileSearchRevision.fileId, generated.file.id))
-      const { markFileSearchArtifactReadyInTx } = await import(
-        '@/lib/workspace-files/search/artifact-ready'
-      )
+      const { markFileSearchArtifactReadyInTx } =
+        await import('@/lib/workspace-files/search/artifact-ready')
       expect(await db.transaction((tx) => markFileSearchArtifactReadyInTx(tx, completion))).toBe(
         false
       )
@@ -1157,9 +1156,8 @@ describe('owner-scoped indexed file search on PostgreSQL and stored bytes', () =
           )
         ),
       }
-      const { markFileSearchArtifactReadyInTx } = await import(
-        '@/lib/workspace-files/search/artifact-ready'
-      )
+      const { markFileSearchArtifactReadyInTx } =
+        await import('@/lib/workspace-files/search/artifact-ready')
       const revisionOf = async () =>
         (
           await db
@@ -1274,9 +1272,8 @@ describe('owner-scoped indexed file search on PostgreSQL and stored bytes', () =
           fileDocumentInputIdentity(f.owner, [dependencyRow])
         )
       )
-      const { markFileSearchArtifactReadyInTx } = await import(
-        '@/lib/workspace-files/search/artifact-ready'
-      )
+      const { markFileSearchArtifactReadyInTx } =
+        await import('@/lib/workspace-files/search/artifact-ready')
       let completion: Promise<boolean> | undefined
       let completionPid: number | undefined
       let completionError: unknown

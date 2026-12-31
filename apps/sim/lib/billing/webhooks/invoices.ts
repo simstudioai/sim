@@ -2,8 +2,8 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   member,
-  subscriptionSponsorship,
   subscription as subscriptionTable,
+  subscriptionSponsorship,
   user,
   userStats,
 } from '@sim/db/schema'
@@ -80,9 +80,7 @@ const METADATA_SUBSCRIPTION_INVOICE_TYPES = new Set<string>([
 ])
 
 type InvoiceSubscriptionResolutionSource =
-  | 'parent.subscription_details.subscription'
-  | 'metadata.subscriptionId'
-  | 'none'
+  'parent.subscription_details.subscription' | 'metadata.subscriptionId' | 'none'
 
 interface InvoiceSubscriptionContext {
   invoiceType: string | null
@@ -607,11 +605,28 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
 }
 
 /**
+ * Whether a payment for an open invoice is still processing, which can take days for bank debits
+ * and some cards. The invoice itself only says it was attempted.
+ */
+async function isInvoicePaymentProcessing(invoiceId: string): Promise<boolean> {
+  const payments = await requireStripeClient().invoicePayments.list({
+    invoice: invoiceId,
+    status: 'open',
+    expand: ['data.payment.payment_intent'],
+  })
+  return payments.data.some(({ payment }) => {
+    const intent = payment.payment_intent
+    return typeof intent === 'object' && intent.status === 'processing'
+  })
+}
+
+/**
  * Whether the same subscription still has another open, automatically charged invoice that failed:
  * its renewals and its metadata-linked overage and seat true-up invoices. An open invoice Stripe
  * has attempted is unpaid, including a charge outside the retry schedule, which counts no
- * attempts. A Stripe customer can pay for several subscriptions, so invoices for any other one
- * never hold this one's access.
+ * attempts. One still processing has not failed; if it does, {@link handleInvoicePaymentFailed}
+ * decides whether to block. A Stripe customer can pay for several subscriptions, so invoices for
+ * any other one never hold this one's access.
  */
 async function hasOtherFailedInvoice(
   invoice: Stripe.Invoice,
@@ -625,10 +640,12 @@ async function hasOtherFailedInvoice(
     limit: 100,
   })) {
     if (
+      open.id &&
       open.id !== invoice.id &&
       open.collection_method === 'charge_automatically' &&
       (open.attempted || (open.attempt_count ?? 0) > 0) &&
-      resolveInvoiceSubscriptionContext(open).stripeSubscriptionId === stripeSubscriptionId
+      resolveInvoiceSubscriptionContext(open).stripeSubscriptionId === stripeSubscriptionId &&
+      !(await isInvoicePaymentProcessing(open.id))
     ) {
       return true
     }

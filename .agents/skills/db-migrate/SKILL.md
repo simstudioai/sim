@@ -36,8 +36,9 @@ Never put expand and contract in the same PR. If this PR both removes the code t
 | Index an existing table | `COMMIT;` breakpoint → `SET lock_timeout = 0` → `CREATE INDEX CONCURRENTLY IF NOT EXISTS` → `SET lock_timeout = '5s'` (see `packages/db/scripts/migrate.ts`) | — |
 | Drop an index | `COMMIT;` breakpoint → `DROP INDEX CONCURRENTLY IF EXISTS` — plain `DROP INDEX` takes ACCESS EXCLUSIVE on the table | — |
 | Backfill data | batched + idempotent `UPDATE` (keyset/`WHERE`, bounded) | — |
+| Anything in a migration with a `COMMIT;`, or in a later one released with it | write every statement to run twice: `IF NOT EXISTS` / `IF EXISTS`, `OR REPLACE`, `ADD VALUE IF NOT EXISTS`, and `ADD CONSTRAINT` or `CREATE TYPE` inside a `DO` block that checks the catalog first (see `0540` and `0541`) | — |
 
-A `CREATE INDEX`, `ADD COLUMN`, or `ADD CONSTRAINT` against a table **created in the same migration** is always safe (no rows, no live traffic) — the lint already suppresses those.
+A `CREATE INDEX`, `ADD COLUMN`, or `ADD CONSTRAINT` against a table **created in the same migration** is always safe (no rows, no live traffic) — the lint already suppresses those. Replay safety is the exception: drizzle journals a migration only after its last statement, so once a `COMMIT;` has ended its transaction a failed run replays the whole file, and every later one, from the top (`not-replay-safe`).
 
 ## Tracking the contract (don't let it rot)
 
@@ -75,7 +76,7 @@ The lint flags risky *shapes*; it cannot know whether a given drop is *safe righ
 1. Edit `packages/db/schema.ts`, then `cd packages/db && bunx drizzle-kit generate` to produce the SQL. If this is an expand that defers a drop, leave a `contract-pending` marker on the legacy column (see "Tracking the contract"). If this is the contract, delete the marker it resolves.
 2. Hand-edit the generated SQL where the playbook requires it: `CONCURRENTLY` + `COMMIT;` breakpoint for indexes on existing tables, `NOT VALID` for constraints, batching for backfills.
 3. Run `bun run check:migrations` (base defaults to `origin/staging`).
-   - **Hard errors** (`add-not-null-no-default`, `rename`, `index-not-concurrent`, `concurrent-index-not-idempotent`, `concurrent-index-no-commit`, `drop-index-not-concurrent`, `concurrent-drop-index-not-idempotent`, `concurrent-drop-index-no-commit`, `constraint-not-valid`, …): rewrite into expand/contract. Do **not** try to annotate them away — the lint won't accept it.
+   - **Hard errors** (`add-not-null-no-default`, `rename`, `index-not-concurrent`, `concurrent-index-not-idempotent`, `concurrent-index-no-commit`, `drop-index-not-concurrent`, `concurrent-drop-index-not-idempotent`, `concurrent-drop-index-no-commit`, `constraint-not-valid`, `not-replay-safe`, …): rewrite into expand/contract. Do **not** try to annotate them away — the lint won't accept it.
    - **Annotate tier** (`drop-table`, `drop-column`, `drop-constraint`, `drop-default`, `set-not-null`, `alter-type`): only after you've confirmed steps 1–3 above, add a comment on the line directly above the statement:
      ```sql
      -- migration-safe: `secret` read removed in v0.6.1 (#1234), shipped two deploys ago

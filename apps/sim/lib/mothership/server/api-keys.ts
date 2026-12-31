@@ -1,3 +1,5 @@
+import { AuditAction, type AuditLogParams, AuditResourceType, recordAudit } from '@sim/audit'
+import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { env } from '@/lib/core/config/env'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
@@ -89,8 +91,7 @@ export async function listCopilotApiKeys(userId: string): Promise<CopilotApiKeyS
     body: {},
     failure: 'Failed to get keys',
   })) as
-    | { id: string; apiKey: string; name?: string; createdAt?: string; lastUsed?: string }[]
-    | null
+    { id: string; apiKey: string; name?: string; createdAt?: string; lastUsed?: string }[] | null
 
   if (!Array.isArray(data)) {
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
@@ -107,7 +108,8 @@ export async function listCopilotApiKeys(userId: string): Promise<CopilotApiKeyS
 
 export async function generateCopilotApiKey(
   userId: string,
-  name: string
+  name: string,
+  audit: { source?: string; request?: AuditLogParams['request'] } = {}
 ): Promise<GeneratedCopilotApiKey> {
   const data = (await callValidateKey({
     userId,
@@ -120,6 +122,24 @@ export async function generateCopilotApiKey(
   if (!data?.apiKey) {
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
   }
+
+  const organization = await memberOrganizationMetadata(userId)
+  recordAudit({
+    workspaceId: null,
+    actorId: userId,
+    action: AuditAction.PERSONAL_API_KEY_CREATED,
+    resourceType: AuditResourceType.API_KEY,
+    resourceId: data.id,
+    resourceName: name,
+    description: `Created Copilot API key: ${name}`,
+    metadata: {
+      keyName: name,
+      keyType: 'copilot',
+      source: audit.source ?? 'settings',
+      ...organization,
+    },
+    request: audit.request,
+  })
 
   return { id: data.id || 'new', apiKey: data.apiKey }
 }
@@ -137,4 +157,15 @@ export async function deleteCopilotApiKey(userId: string, apiKeyId: string): Pro
   if (!data?.success) {
     throw new CopilotApiKeyError('Invalid response from Sim Agent', 500)
   }
+
+  const organization = await memberOrganizationMetadata(userId)
+  recordAudit({
+    workspaceId: null,
+    actorId: userId,
+    action: AuditAction.PERSONAL_API_KEY_REVOKED,
+    resourceType: AuditResourceType.API_KEY,
+    resourceId: apiKeyId,
+    description: 'Revoked Copilot API key',
+    metadata: { keyType: 'copilot', ...organization },
+  })
 }

@@ -1,4 +1,4 @@
-import type { permissionTypeEnum } from '@sim/db/schema'
+import type { MemberSeatClass, permissionTypeEnum } from '@sim/db/schema'
 
 /** Workspace permission level: read < write < admin. */
 export type PermissionType = (typeof permissionTypeEnum.enumValues)[number]
@@ -46,4 +46,18 @@ export const ORG_ADMIN_ROLES = ['owner', 'admin'] as const
  */
 export function isOrgAdminRole(role: string | null | undefined): boolean {
   return role === 'owner' || role === 'admin'
+}
+
+/** Every class a membership can have; see {@link MemberSeatClass}. */
+export const MEMBER_SEAT_CLASSES = [
+  'platform',
+  'search',
+] as const satisfies readonly MemberSeatClass[]
+
+/**
+ * Whether a membership is Search-only: Sim Search and nothing else of the organization, with no
+ * seat. The SQL form every seat count uses is `memberUsesSeat` in the app's billing code.
+ */
+export function isSearchOnlySeat(seatClass: MemberSeatClass | null | undefined): boolean {
+  return seatClass === 'search'
 }

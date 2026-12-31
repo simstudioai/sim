@@ -89,6 +89,16 @@ function packageDir(arch: string): string {
   return join(workspaceRoot, 'node_modules', '@lydell', `node-pty-${arch}`)
 }
 
+/**
+ * The version of the package on disk. An install never touches the other architecture's package,
+ * so after a node-pty upgrade it is still the one an earlier run of this script fetched.
+ */
+function installedVersion(arch: string): string | undefined {
+  const manifest = join(packageDir(arch), 'package.json')
+  if (!existsSync(manifest)) return undefined
+  return (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }).version
+}
+
 function expectedIntegrity(arch: string, version: string): string {
   const packageName = `@lydell/node-pty-${arch}`
   const prefix = `"${packageName}": ["${packageName}@${version}"`
@@ -159,7 +169,7 @@ async function run(): Promise<void> {
   for (const { arch, binaries } of required) {
     const missing = () =>
       binaries.filter((binary) => !existsSync(join(packageDir(arch), 'prebuilds', arch, binary)))
-    if (missing().length === 0) {
+    if (installedVersion(arch) === version && missing().length === 0) {
       logger.info('node-pty prebuild present', { arch })
       continue
     }

@@ -39,8 +39,7 @@ export interface ResourcePolicyPrincipalEvaluationFacts {
 }
 
 type ResourcePolicyPrincipalSelector =
-  | { type: 'catalog'; catalog: 'workflows' | 'workspaces' }
-  | { type: 'internal' }
+  { type: 'catalog'; catalog: 'workflows' | 'workspaces' } | { type: 'internal' }
 
 export interface ResourcePolicyPrincipalDefinition<
   Principal extends ResourcePolicyPrincipal = ResourcePolicyPrincipal,

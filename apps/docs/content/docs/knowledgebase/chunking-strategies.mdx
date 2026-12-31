@@ -22,11 +22,11 @@ Set these values when creating a base:
 
 | Setting | Unit | Default | Range | Behavior |
 | --- | --- | --- | --- | --- |
-| **Max Chunk Size** | Estimated tokens | 1,024 | 100–4,000 | Size target before overlap; splitters can append overlapping text afterward. |
-| **Min Chunk Size** | Characters | 100 | 1–2,000 | Minimum fragment size in strategies that apply it; it is not enforced by every splitter. |
-| **Overlap** | Estimated tokens | 200 | 0–500 | Context repeated between adjacent chunks in strategies that support overlap. |
+| **Max chunk size (tokens)** | Estimated tokens | 1,024 | 100–4,000 | Size target before overlap; splitters can append overlapping text afterward. |
+| **Min chunk size (characters)** | Characters | 100 | 1–2,000 | Minimum fragment size in strategies that apply it; it is not enforced by every splitter. |
+| **Overlap (tokens)** | Estimated tokens | 200 | 0–500 | Context repeated between adjacent chunks in strategies that support overlap. |
 
-Overlap must be smaller than Max Chunk Size. Min Chunk Size must be smaller than Max Chunk Size converted to characters (`maxSize × 4`).
+Overlap must be smaller than max chunk size. Min chunk size must be smaller than max chunk size converted to characters (`maxSize × 4`).
 
 The prose splitters estimate one token as roughly four characters. Tabular chunking uses a denser estimate of roughly three characters per token. These estimates guide splitting; they are not exact model-tokenizer counts.
 
@@ -82,7 +82,7 @@ Patterns can be up to **500 characters**. Negative lookaround, backreferences, a
 
 ### Strict boundaries
 
-Enable **Each match is its own chunk (don't merge)** under **Chunk Boundaries** to keep each nonempty segment separate:
+Enable **Each match is its own chunk (don't merge)** under **Chunk boundaries** to keep each nonempty segment separate:
 
 - Adjacent segments are not merged.
 - Overlap is disabled.
@@ -127,7 +127,7 @@ For structured input, JSONL makes record boundaries explicit:
 {"id":"invoices","question":"Where can I find invoices?","answer":"In Billing settings."}
 ```
 
-Auto can batch these small records into one chunk. Lowering Max Chunk Size reduces batching, but records that exceed the target can still be split. Use strict Regex boundaries when each delimited segment must stay separate, subject to its oversized-segment behavior.
+Auto can batch these small records into one chunk. Lowering max chunk size reduces batching, but records that exceed the target can still be split. Use strict Regex boundaries when each delimited segment must stay separate, subject to its oversized-segment behavior.
 
 Structural parsing is useful for nested records and escaped values. It does not guarantee recovery of malformed entries; inspect parsing errors and the resulting chunks.
 
@@ -141,4 +141,4 @@ The [Update knowledge base API](/api-reference/knowledge-bases/updateKnowledgeBa
 
 - [Debugging retrieval](/knowledgebase/debugging-retrieval) — decide whether the problem comes from chunk boundaries.
 - [Using a knowledge base in a workflow](/knowledgebase/using-in-workflows) — inspect retrieved content and order.
-- [Knowledge Base](/knowledgebase) — supported uploads and processing.
+- [Knowledge bases](/knowledgebase) — supported uploads and processing.

@@ -13,8 +13,9 @@ type Job =
   | 'e2e-production'
   | 'desktop-live'
   | 'lint'
+  | 'docs-content'
+  | 'type-check'
   | 'test'
-  | 'test-types'
   | 'build'
 type Results = Partial<Record<Job, Result>>
 
@@ -25,7 +26,6 @@ const GATED: Job[] = [
   'e2e-production',
   'desktop-live',
   'test',
-  'test-types',
   'build',
 ]
 const ALL_FALSE = {
@@ -34,7 +34,6 @@ const ALL_FALSE = {
   production: 'false',
   e2e_build: 'false',
   test: 'false',
-  test_app: 'false',
   build: 'false',
   desktop_live: 'false',
 }
@@ -44,7 +43,7 @@ const ALL_FALSE = {
  * with `results` overriding individual jobs.
  */
 function needs(outputs: unknown, results: Results = {}) {
-  const jobs: Job[] = ['changes', ...GATED, 'lint']
+  const jobs: Job[] = ['changes', ...GATED, 'lint', 'docs-content', 'type-check']
   return Object.fromEntries(
     jobs.map((job) => [
       job,
@@ -139,7 +138,6 @@ describe('CI gate', () => {
         'e2e-production: skipped',
         'e2e: skipped',
         'integration: skipped',
-        'test-types: skipped',
         'test: skipped',
       ],
     },
@@ -154,7 +152,6 @@ describe('CI gate', () => {
         'e2e-production: skipped',
         'e2e: skipped',
         'integration: skipped',
-        'test-types: skipped',
         'test: skipped',
       ],
     },
@@ -170,7 +167,6 @@ describe('CI gate', () => {
         'e2e-production: skipped',
         'e2e: skipped',
         'integration: skipped',
-        'test-types: skipped',
         'test: skipped',
       ],
     },
@@ -217,9 +213,17 @@ describe('CI gate', () => {
     expect(result.reported).toEqual(reported)
   })
 
-  it('fails if an expected dependency is missing from the aggregate gate', () => {
-    const { integration: _integration, ...context } = needs(ALL_FALSE)
-    expect(gate(JSON.stringify(context)).status).toBe(1)
+  it.each(['integration', 'lint', 'docs-content', 'type-check'])(
+    'fails if %s is missing from the aggregate gate',
+    (job) => {
+      const { [job]: _dropped, ...context } = needs(ALL_FALSE)
+      const result = gate(JSON.stringify(context))
+      expect(result.status).toBe(1)
+      expect(result.stdout).toContain(`${job}: missing`)
+    }
+  )
+
+  it('fails on an empty needs context', () => {
     expect(gate('{}').status).toBe(1)
   })
 

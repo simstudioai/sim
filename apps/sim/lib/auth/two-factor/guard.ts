@@ -427,7 +427,7 @@ export function twoFactorGuardPlugin() {
           use: [sessionMiddleware],
         },
         async (ctx) => {
-          /** Read the role fresh: the cached session cookie could still carry a revoked role. */
+          /** Read the role fresh rather than from the session, which may predate a role change. */
           const actor = (await ctx.context.internalAdapter.findUserById(
             ctx.context.session.user.id
           )) as { id: string; role?: string | null } | null

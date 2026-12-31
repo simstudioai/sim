@@ -29,7 +29,7 @@ import {
   storageToDisplay,
   todayLocalCalendarDate,
 } from '../../../utils'
-import { SelectPill, selectedOptionIds } from '../../select-field'
+import { selectedOptionIds, SelectPill } from '../../select-field'
 
 interface InlineEditorProps {
   value: unknown
@@ -86,9 +86,9 @@ function InlineDateEditor(props: InlineEditorProps) {
 
   if (timezoneUnavailable) {
     return (
-      <span role='status' className='w-full min-w-0 truncate text-[var(--text-muted)] text-small'>
+      <span role='status' className='w-full min-w-0 truncate text-small text-[var(--text-muted)]'>
         {timezoneState.status === 'loading'
-          ? 'Loading timezone…'
+          ? 'Loading timezone...'
           : timezoneState.status === 'invalid'
             ? 'Invalid timezone'
             : 'Timezone unavailable'}
@@ -280,7 +280,7 @@ function ReadyInlineDateEditor({
         readOnly={readOnly}
         placeholder={isOffsetDate ? 'YYYY-MM-DDTHH:mm:ss±HH:mm' : 'mm/dd/yyyy'}
         className={cn(
-          'w-full min-w-0 select-text border-none bg-transparent p-0 text-[var(--text-primary)] text-small outline-hidden',
+          'w-full min-w-0 border-none bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden select-text',
           invalid && 'text-[var(--text-error)]'
         )}
       />
@@ -405,7 +405,7 @@ function InlineTextEditor({
       onBlur={() => doSave('blur')}
       readOnly={readOnly}
       className={cn(
-        'w-full min-w-0 select-text border-none bg-transparent p-0 text-[var(--text-primary)] text-small outline-hidden',
+        'w-full min-w-0 border-none bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden select-text',
         invalid && 'text-[var(--text-error)]'
       )}
     />

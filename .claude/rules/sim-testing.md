@@ -157,6 +157,7 @@ Helpers — use these instead of redefining them:
 | Principal | `createSessionPrincipal`, `createPersonalApiKeyPrincipal`, `createWorkspaceApiKeyPrincipal`, `createDelegatedPrincipal`, `createExecutorPrincipal` (`factories/principal.factory`; pass `audience` when it is checked) |
 | Sequencing | `createDeferred<T>()` (`helpers/deferred`) |
 | Settling async work | `flushMicrotasks(n)` (fake-timer safe), `flushMacrotask()` (`helpers/async`) |
+| Sign-in window that reports over a `BroadcastChannel` | `stubSignInWindows()` (`helpers/sign-in-windows`) |
 | Draining a stream | `collectStream(stream)` (`helpers/async`) |
 
 ### Shared config
@@ -173,11 +174,19 @@ suffix, sets the environment.
 
 `apps/sim` unit runs reuse each worker across files (`isolate: false` with `vitest.runner.ts`).
 Before each file the runner deletes globals earlier files added (including `Symbol.for('sim.…')`
-keys), puts back any original global a file replaced, and resets the module registry, so source
-modules, `vi.mock` factories and `globalThis` singletons are fresh per file; `node_modules` packages
-are evaluated once per worker and keep their own state. Files run in a random order: a
-failure that only shows up next to another file is a leak in one of them; reproduce it with the
-`--sequence.seed` the run prints and fix the leak, never the order.
+keys), puts back any original global a file replaced, unregisters every OpenTelemetry API
+global, restores `process.env`, and resets the module registry, so source modules,
+`vi.mock` factories and `globalThis` singletons are fresh per file;
+`node_modules` packages are evaluated once per worker and keep their own state. Files that declare
+`@vitest-environment jsdom` run in their own `dom` project with a fresh worker each: a shared jsdom
+`window` would carry mounted nodes, `history`, `navigator` and DOM prototype patches into the next
+file, so they need no cleanup for later files. An import made by work a file left running after it
+finished, `afterAll` hooks included (an uncleared timer, an unawaited promise), fails with an error
+naming that file, since it would otherwise load modules under no mocks or under the next file's
+`vi.mock` factories. Work that catches its own errors hides that failure, so mock the module that
+starts such work (a relay, a dispatch) rather than let it run past the test. Files
+run in a random order: a failure that only shows up next to another file is a leak in one of them;
+reproduce it with the `--sequence.seed` the run prints and fix the leak, never the order.
 
 Those resets clear call history and undo spies, but not an implementation you install on a central
 mock's `vi.fn`: `xMockFns.mockFoo.mockReturnValue(...)` carries into later tests in the file. Prefer

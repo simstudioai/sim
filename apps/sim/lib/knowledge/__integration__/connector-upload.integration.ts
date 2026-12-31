@@ -273,8 +273,7 @@ describe('connector upload crash recovery', () => {
 
       let releaseUpload: (() => void) | undefined
       let announceUpload:
-        | ((file: Awaited<ReturnType<typeof storage.uploadFile>>) => void)
-        | undefined
+        ((file: Awaited<ReturnType<typeof storage.uploadFile>>) => void) | undefined
       const uploadReleased = new Promise<void>((resolve) => {
         releaseUpload = resolve
       })

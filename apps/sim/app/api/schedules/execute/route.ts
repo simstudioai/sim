@@ -23,8 +23,8 @@ import {
 } from '@/lib/core/async-jobs'
 import {
   isAsyncJobEnqueueError,
-  JOB_STATUS,
   type Job,
+  JOB_STATUS,
   TERMINAL_JOB_STATUSES,
 } from '@/lib/core/async-jobs/types'
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
@@ -49,8 +49,8 @@ import {
   carrierNotReconciledSql,
 } from '@/lib/workflows/schedules/carrier-metadata'
 import {
-  type ClaimedWorkflowSchedule,
   claimDueWorkflowSchedules,
+  type ClaimedWorkflowSchedule,
 } from '@/lib/workflows/schedules/claim'
 import {
   notifyScheduleAutoDisabled,
@@ -162,8 +162,7 @@ type ScheduleRecoveryEvidence = {
   logFound: boolean
 }
 type SchedulePayloadValidation =
-  | { success: true; payload: ScheduleExecutionPayload }
-  | { success: false; error: string }
+  { success: true; payload: ScheduleExecutionPayload } | { success: false; error: string }
 
 function getScheduleRecoveryMetadataFromValue(payload: unknown): ScheduleRecoveryMetadata | null {
   if (!payload || typeof payload !== 'object') return null

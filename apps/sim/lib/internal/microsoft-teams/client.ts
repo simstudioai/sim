@@ -2,9 +2,9 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { MicrosoftTeamsOperationError } from '@/lib/internal/microsoft-teams/errors'
 
-const MICROSOFT_GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
 const MICROSOFT_GRAPH_RESPONSE_MAX_BYTES = 2 * 1024 * 1024
 
 export type MicrosoftTeamsGraphObject = Record<string, unknown>
@@ -24,7 +24,7 @@ export class MicrosoftTeamsClient {
     signal?: AbortSignal
   ): Promise<MicrosoftTeamsGraphObject> {
     signal?.throwIfAborted()
-    const response = await outboundFetch(`${MICROSOFT_GRAPH_BASE_URL}${path}`, {
+    const response = await outboundFetch(microsoftGraphUrl(`/v1.0${path}`), {
       ...init,
       headers: {
         Authorization: `Bearer ${this.accessToken}`,

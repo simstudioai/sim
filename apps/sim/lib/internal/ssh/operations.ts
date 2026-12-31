@@ -28,9 +28,9 @@ import {
   executeSSHCommand,
   getFileType,
   parsePermissions,
-  type SSHConnectionConfig,
   sanitizeCommand,
   sanitizePath,
+  type SSHConnectionConfig,
 } from '@/lib/internal/ssh/client'
 import { SshOperationError } from '@/lib/internal/ssh/errors'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'

@@ -3,6 +3,7 @@ import {
   type BillingAttributionSnapshot,
   resolveBillingAttribution,
 } from '@/lib/billing/core/attribution'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type CopilotEnvironmentContext,
   prepareCopilotEnvironmentContext,
@@ -34,7 +35,10 @@ export async function prepareExecutionContext(
     billingAttribution &&
     (billingAttribution.actorUserId !== userId || billingAttribution.workspaceId !== workspaceId)
   ) {
-    throw new Error('Copilot billing attribution does not match its actor and workspace')
+    throw new OrchestrationError(
+      'forbidden',
+      'Copilot billing attribution does not match its actor and workspace'
+    )
   }
 
   return {

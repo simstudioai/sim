@@ -13,7 +13,7 @@ import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import {
@@ -253,9 +253,9 @@ export async function resolveGitHubInstallationReadGrants(input: {
       try {
         let installation = installations.get(content.id)
         if (!installation) {
+          const encryptedKey = content.key
           installation = (async () => {
-            const { decrypted } = await decryptSecret(content.key!)
-            const binding = parseGitHubInstallationBinding(JSON.parse(decrypted))
+            const binding = parseGitHubInstallationBinding(await decryptSecretJson(encryptedKey))
             if (
               binding.installationId !== content.installationId ||
               binding.accountId !== content.accountId

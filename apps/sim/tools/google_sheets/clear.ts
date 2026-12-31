@@ -7,7 +7,7 @@ import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const clearV2Tool: ToolConfig<GoogleSheetsV2ClearParams, GoogleSheetsV2ClearResponse> = {
   id: 'google_sheets_clear_v2',
-  name: 'Clear Google Sheets Range V2',
+  name: 'Clear Google Sheets Range',
   description: 'Clear values from a specific range in a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',

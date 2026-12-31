@@ -16,9 +16,15 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { updateLastUsed } = vi.hoisted(() => ({ updateLastUsed: vi.fn() }))
 
-vi.mock('@/lib/api-key/crypto', () => ({ hashApiKey: (value: string) => `hash:${value}` }))
+vi.mock('@/lib/api-key/crypto', () => ({
+  hashApiKey: (value: string) => `hash:${value}`,
+  isOrganizationApiKeyFormat: () => false,
+}))
 vi.mock('@sim/security/hash', () => ({ sha256Hex: (value: string) => `oauth-hash:${value}` }))
-vi.mock('@/lib/api-key/service', () => ({ updateApiKeyLastUsed: updateLastUsed }))
+vi.mock('@/lib/api-key/service', () => ({
+  updateApiKeyLastUsed: updateLastUsed,
+  updateOrganizationApiKeyLastUsed: vi.fn(),
+}))
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
@@ -54,7 +60,9 @@ describe('v2 API key authentication', () => {
         userId: 'user-1',
         workspaceId: null,
         type: 'personal',
+        name: 'Key',
         access: 'write',
+        scopes: ['api:write'],
         expiresAt: null,
         userBanned: false,
       },
@@ -63,7 +71,7 @@ describe('v2 API key authentication', () => {
     const result = await authenticateV2ApiKey({ apiKey: 'secret', bearer: null })
 
     expect(result).toEqual({
-      principal: createPersonalApiKeyPrincipal(),
+      principal: createPersonalApiKeyPrincipal({ scopes: ['api:write'], keyName: 'Key' }),
       rateLimitSubjectIds: ['api-key:key-1', 'user:user-1'],
       rateLimitSubscription: null,
       keyType: 'personal',
@@ -86,7 +94,9 @@ describe('v2 API key authentication', () => {
         userId: 'user-1',
         workspaceId: null,
         type: 'personal',
+        name: 'Key',
         access: 'write',
+        scopes: ['api:write'],
         expiresAt: new Date('2027-01-01T00:00:00.000Z'),
         userBanned: false,
       },
@@ -174,7 +184,9 @@ describe('v2 API key authentication', () => {
         userId: 'user-1',
         workspaceId: null,
         type: 'personal',
+        name: 'Key',
         access: 'write',
+        scopes: ['api:write'],
         expiresAt: null,
         userBanned: true,
       },
@@ -189,7 +201,9 @@ describe('v2 API key authentication', () => {
         userId: 'user-1',
         workspaceId: null,
         type: 'personal',
+        name: 'Key',
         access: 'write',
+        scopes: ['api:write'],
         expiresAt: new Date(Date.now() - 1),
         userBanned: false,
       },
@@ -206,7 +220,9 @@ describe('v2 API key authentication', () => {
         userId: 'user-1',
         workspaceId: null,
         type: 'personal',
+        name: 'Key',
         access: 'write',
+        scopes: ['api:write'],
         expiresAt: null,
         ownerUserId: 'user-1',
         userBanned: null,
@@ -216,7 +232,9 @@ describe('v2 API key authentication', () => {
 
     const result = await authenticateV2ApiKey({ apiKey: 'secret', bearer: null })
 
-    expect(result.principal).toEqual(createPersonalApiKeyPrincipal())
+    expect(result.principal).toEqual(
+      createPersonalApiKeyPrincipal({ scopes: ['api:write'], keyName: 'Key' })
+    )
   })
 
   it('refuses a personal key whose owner row is gone as invalid, expired or not', async () => {
@@ -227,7 +245,9 @@ describe('v2 API key authentication', () => {
           userId: 'user-gone',
           workspaceId: null,
           type: 'personal',
+          name: 'Key',
           access: 'write',
+          scopes: ['api:write'],
           expiresAt,
           ownerUserId: null,
           userBanned: null,
@@ -338,7 +358,9 @@ describe('v2 bearer token authentication', () => {
         userId: 'user-1',
         workspaceId: null,
         type: 'personal',
+        name: 'Key',
         access: 'write',
+        scopes: ['api:write'],
         expiresAt: null,
         userBanned: false,
       },

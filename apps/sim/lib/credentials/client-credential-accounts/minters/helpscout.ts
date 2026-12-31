@@ -10,8 +10,8 @@ import {
   fetchProvider,
   isTransientProviderStatus,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 
 const MAX_HELPSCOUT_AUTH_RESPONSE_BYTES = 64 * 1024

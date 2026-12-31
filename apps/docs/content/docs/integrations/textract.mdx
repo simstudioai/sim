@@ -105,10 +105,42 @@ Extract structured invoice and receipt fields using AWS Textract AnalyzeExpense
 | `expenseDocuments` | array | Detected expense documents with summary fields and line items |
 |   ↳ `expenseIndex` | number | Index of the expense document |
 |   ↳ `summaryFields` | array | Header fields such as vendor name, invoice date, and totals |
+|     ↳ `type` | object | Normalized field label \(e.g., VENDOR_NAME, TOTAL, ITEM, QUANTITY, PRICE\) |
+|       ↳ `text` | string | Field label text |
+|       ↳ `confidence` | number | Confidence score \(0-100\) |
+|     ↳ `valueDetection` | object | Detected value for the field |
+|       ↳ `text` | string | Field value text |
+|       ↳ `confidence` | number | Confidence score \(0-100\) |
+|     ↳ `labelDetection` | object | The printed label detected next to the value, if any |
+|       ↳ `text` | string | Label text |
+|       ↳ `confidence` | number | Confidence score \(0-100\) |
+|     ↳ `pageNumber` | number | Page number the field was found on |
+|     ↳ `currency` | object | Currency of a monetary value, if detected |
+|       ↳ `code` | string | ISO currency code \(e.g., USD\) |
+|       ↳ `confidence` | number | Confidence score \(0-100\) |
+|     ↳ `groupProperties` | array | Grouping metadata \(e.g., distinguishes vendor vs. recipient address lines\) |
+|       ↳ `id` | string | Group identifier |
+|       ↳ `types` | array | Group type tags |
 |   ↳ `lineItemGroups` | array | Groups of line items \(e.g., purchased items and their prices\) |
 |     ↳ `lineItemGroupIndex` | number | Index of the line item group |
 |     ↳ `lineItems` | array | Individual line items within the group |
 |       ↳ `lineItemExpenseFields` | array | Fields for a single line item \(description, quantity, price\) |
+|         ↳ `type` | object | Normalized field label \(e.g., VENDOR_NAME, TOTAL, ITEM, QUANTITY, PRICE\) |
+|           ↳ `text` | string | Field label text |
+|           ↳ `confidence` | number | Confidence score \(0-100\) |
+|         ↳ `valueDetection` | object | Detected value for the field |
+|           ↳ `text` | string | Field value text |
+|           ↳ `confidence` | number | Confidence score \(0-100\) |
+|         ↳ `labelDetection` | object | The printed label detected next to the value, if any |
+|           ↳ `text` | string | Label text |
+|           ↳ `confidence` | number | Confidence score \(0-100\) |
+|         ↳ `pageNumber` | number | Page number the field was found on |
+|         ↳ `currency` | object | Currency of a monetary value, if detected |
+|           ↳ `code` | string | ISO currency code \(e.g., USD\) |
+|           ↳ `confidence` | number | Confidence score \(0-100\) |
+|         ↳ `groupProperties` | array | Grouping metadata \(e.g., distinguishes vendor vs. recipient address lines\) |
+|           ↳ `id` | string | Group identifier |
+|           ↳ `types` | array | Group type tags |
 | `documentMetadata` | object | Metadata about the analyzed document |
 |   ↳ `pages` | number | Number of pages in the document |
 | `modelVersion` | string | Version of the AnalyzeExpense model used \(multi-page/async only\) |

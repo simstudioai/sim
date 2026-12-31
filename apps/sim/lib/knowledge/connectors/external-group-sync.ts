@@ -33,6 +33,7 @@ import { getConnectorFailureDiagnostic } from '@/lib/knowledge/connectors/error'
 import { requiresConnectorIndexing } from '@/lib/knowledge/connectors/indexing-policy'
 import { RUNNABLE_CONNECTOR_STATUSES } from '@/lib/knowledge/connectors/sync-lock'
 import { isRateLimitError } from '@/lib/knowledge/documents/utils'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
 import {
   ConnectorDirectoryError,
@@ -54,8 +55,7 @@ const DIRECTORY_ERROR_PREFIX = 'Directory refresh failed: '
 const DIRECTORY_WARNING_PREFIX = 'Directory refresh incomplete: '
 
 export type DirectoryRefreshResult =
-  | { status: 'refreshed' | 'skipped' }
-  | { status: 'partial'; notice: string }
+  { status: 'refreshed' | 'skipped' } | { status: 'partial'; notice: string }
 
 /** Directory workers replace only their notice, preserving content-sync diagnostics. */
 function replaceDirectorySyncNotice(previous: string | null, notice: string | null) {
@@ -586,7 +586,9 @@ export async function refreshConnectorDirectory(
         inArray(knowledgeConnector.status, RUNNABLE_CONNECTOR_STATUSES),
         isNull(knowledgeConnector.archivedAt),
         isNull(knowledgeConnector.deletedAt),
-        isNull(knowledgeBase.deletedAt)
+        isNull(knowledgeBase.deletedAt),
+        /** Queued before its workspace retired; nothing in a retired workspace syncs. */
+        workspaceNotRetired(knowledgeBase.workspaceId)
       )
     )
     .limit(1)

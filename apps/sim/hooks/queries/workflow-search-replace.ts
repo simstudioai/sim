@@ -4,24 +4,24 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import type { KnowledgeBaseData } from '@/lib/api/contracts/knowledge'
 import {
-  type DiscoverMcpToolsResponse,
   discoverMcpToolsContract,
-  type ListMcpServersResponse,
+  type DiscoverMcpToolsResponse,
   listManagedMcpCatalogContract,
   listMcpServersContract,
+  type ListMcpServersResponse,
 } from '@/lib/api/contracts/mcp'
 import {
-  type GetTableResponse,
   getTableContract,
-  type ListTablesResponse,
+  type GetTableResponse,
   listTablesContract,
+  type ListTablesResponse,
 } from '@/lib/api/contracts/tables'
 import { createMcpToolId } from '@/lib/mcp/shared'
 import type { Credential } from '@/lib/oauth'
 import {
   executeSelectorRequest,
-  type LoadedSelectorOptions,
   loadAllSelectorOptions,
+  type LoadedSelectorOptions,
 } from '@/lib/selectors/client/execute-selector'
 import { projectSelectorContext } from '@/lib/selectors/context'
 import {
@@ -543,9 +543,9 @@ export function useWorkflowSearchSelectorDetails(matches: WorkflowSearchMatch[])
         },
         enabled: Boolean(
           selectorKey &&
-            match.rawValue &&
-            baseEnabled &&
-            (manifest.classification === 'local' || scope)
+          match.rawValue &&
+          baseEnabled &&
+          (manifest.classification === 'local' || scope)
         ),
         staleTime: manifest.staleTime ?? WORKFLOW_SEARCH_SELECTOR_DETAIL_STALE_TIME,
         select: ({ option, truncated }): WorkflowSearchResolvedResource => {
@@ -736,20 +736,18 @@ export function useWorkflowSearchFileReplacementOptions(
     return [
       {
         data: fileGroups.flatMap((match) =>
-          files.map(
-            (file): WorkflowSearchReplacementOption => ({
-              kind: 'file',
-              value: JSON.stringify({
-                name: file.name,
-                path: file.path,
-                key: file.key,
-                size: file.size,
-                type: file.type,
-              }),
-              label: file.name,
-              resourceGroupKey: match.resource?.resourceGroupKey,
-            })
-          )
+          files.map((file): WorkflowSearchReplacementOption => ({
+            kind: 'file',
+            value: JSON.stringify({
+              name: file.name,
+              path: file.path,
+              key: file.key,
+              size: file.size,
+              type: file.type,
+            }),
+            label: file.name,
+            resourceGroupKey: match.resource?.resourceGroupKey,
+          }))
         ),
       },
     ]

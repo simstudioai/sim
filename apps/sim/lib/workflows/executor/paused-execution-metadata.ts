@@ -1,11 +1,11 @@
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import {
   assertBillingAttributionSnapshot,
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
 import {
   type AutomaticResumeWaitingMetadata,
-  normalizeAutomaticResumeWaitingReason,
+  readableResumeReason,
 } from '@/lib/workflows/executor/resume-policy'
 
 export interface PausedExecutionResumeMetadata {
@@ -74,6 +74,7 @@ export function parsePausedExecutionResumeMetadata(
   }
 }
 
+/** The waiting state as a reader may see it: its `reason` follows `readableResumeReason`. */
 export function getAutomaticResumeWaitingMetadata(
   value: unknown
 ): AutomaticResumeWaitingMetadata | null {
@@ -89,10 +90,12 @@ export function getAutomaticResumeWaitingMetadata(
   ) {
     return null
   }
+  const reason = readableResumeReason(waiting.reason, waiting.message)
+  if (!reason) return null
 
   return {
     contextId: waiting.contextId,
-    reason: normalizeAutomaticResumeWaitingReason(waiting.reason),
+    reason,
     recordedAt: waiting.recordedAt,
     state: waiting.state === 'intervention_required' ? 'intervention_required' : 'waiting',
     retryCount:
@@ -101,5 +104,13 @@ export function getAutomaticResumeWaitingMetadata(
       waiting.retryCount >= 0
         ? waiting.retryCount
         : 0,
+  }
+}
+
+/** A paused execution's metadata as a reader may see it. */
+export function readablePausedExecutionMetadata(value: unknown): Record<string, unknown> {
+  return {
+    ...toRecord(value),
+    automaticResumeWaiting: getAutomaticResumeWaitingMetadata(value) ?? undefined,
   }
 }

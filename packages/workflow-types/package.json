@@ -6,7 +6,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=20.0.0"
   },
   "exports": {
@@ -24,18 +24,13 @@
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format ."
+    "type-check": "bun check"
   },
   "peerDependencies": {
     "@xyflow/react": "^12.11.3"
   },
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
-    "@xyflow/react": "12.12.1",
-    "typescript": "^7.0.2"
+    "@xyflow/react": "12.12.1"
   }
 }

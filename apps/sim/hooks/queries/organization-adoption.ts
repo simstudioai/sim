@@ -8,8 +8,8 @@ import {
   listOrganizationAdoptionMembersContract,
 } from '@/lib/api/contracts/organization-adoption'
 import {
-  type OrganizationUsageWindowKey,
   organizationUsageKeys,
+  type OrganizationUsageWindowKey,
 } from '@/hooks/queries/utils/organization-usage-keys'
 
 const ORGANIZATION_ADOPTION_STALE_TIME = 60 * 1000

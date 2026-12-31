@@ -17,6 +17,8 @@ export interface SkillInput {
 export interface AgentInputs {
   evaluationState?: unknown
   evaluationQuestions?: unknown
+  /** The Files input of a decision model that reads files, sent beside the state. */
+  evaluationFiles?: unknown
   model?: string
   responseFormat?: string | object
   tools?: ToolInput[]

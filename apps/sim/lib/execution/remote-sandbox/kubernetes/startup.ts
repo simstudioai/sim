@@ -108,6 +108,24 @@ function isSandboxContainerRunning(pod: V1Pod): boolean {
 }
 
 /**
+ * How each of the pod's containers ended, such as `sim-agent terminated: OOMKilled (exit 137)`.
+ * A pod whose init container fails carries no pod-level reason, so this is what names the cause.
+ */
+function terminatedContainers(pod: V1Pod): string {
+  return [...(pod.status?.initContainerStatuses ?? []), ...(pod.status?.containerStatuses ?? [])]
+    .flatMap(({ name, state }) => {
+      const terminated = state?.terminated
+      if (!terminated) return []
+      const detail = terminated.message?.trim()
+      const message = detail ? `: ${detail}` : ''
+      return [
+        `${name} terminated: ${terminated.reason ?? 'unknown'} (exit ${terminated.exitCode})${message}`,
+      ]
+    })
+    .join('; ')
+}
+
+/**
  * Where a starting pod stands. `failed` when it can no longer become ready: it finished, is being
  * deleted, or a container is stuck on a problem no retry fixes. A transient pull failure stays
  * `pending`, carrying its message for the deadline error. Returned rather than thrown, because it
@@ -120,10 +138,11 @@ function podProgress(pod: V1Pod, kind: SandboxKind): PodProgress {
   }
   const phase = pod.status?.phase
   if (phase === 'Succeeded' || phase === 'Failed') {
+    const terminated = terminatedContainers(pod)
     return {
       state: 'failed',
       error: new Error(
-        `Sandbox pod ${name} stopped before its agent started (${pod.status?.reason ?? phase}${pod.status?.message ? `: ${pod.status.message}` : ''})`
+        `Sandbox pod ${name} stopped before its agent started (${pod.status?.reason ?? phase}${pod.status?.message ? `: ${pod.status.message}` : ''})${terminated ? `: ${terminated}` : ''}`
       ),
     }
   }
@@ -387,7 +406,7 @@ export async function waitUntilReady(
     return progress
   }
   try {
-    for (let quietEnds = 0; ; ) {
+    for (let quietEnds = 0; ;) {
       const progress = observe(pod)
       if (progress.state === 'failed') throw progress.error
       if (progress.state === 'ready') {

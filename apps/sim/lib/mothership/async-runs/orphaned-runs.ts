@@ -1,11 +1,11 @@
 import { db } from '@sim/db'
 import {
-  type CopilotRunStatus,
   copilotAsyncToolCalls,
   copilotChats,
   copilotOrganizationRequestStops,
   copilotRequestStops,
   copilotRuns,
+  type CopilotRunStatus,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -135,6 +135,11 @@ export interface UnownedRun {
   workspaceId: string | null
   organizationId: string | null
   controllerToken: string | null
+  /**
+   * Whether the run's person is acting: an interactive stream always, an unattended one as its
+   * record says (a record without it counts no grants), as `recoverStreamRun` resumes it.
+   */
+  userIsActing: boolean
 }
 
 const unownedRunColumns = {
@@ -145,6 +150,7 @@ const unownedRunColumns = {
   workspaceId: copilotRuns.workspaceId,
   organizationId: copilotRuns.organizationId,
   controllerToken,
+  userIsActing: sql<boolean>`(${copilotRuns.requestContext}->'recovery'->>'kind' IS DISTINCT FROM 'unattended_stream' OR (${copilotRuns.requestContext}->'secretAuthority'->>'userIsActing') = 'true')`,
 }
 
 const SETTLED_RUN_ERRORS = {

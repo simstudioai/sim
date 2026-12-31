@@ -1,7 +1,10 @@
 import { useCallback, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { getChildFolders, getFolderById } from '@/lib/folders/tree'
+import type { FailedItem } from '@/lib/workflows/operations/import-export'
+import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { useDuplicateFolderMutation } from '@/hooks/queries/folders'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { useFolderStore } from '@/stores/folders/store'
@@ -57,6 +60,7 @@ export function useDuplicateFolder({ workspaceId, folderIds, onSuccess }: UseDup
       const folderIdsToDuplicate = Array.isArray(folderIds) ? folderIds : [folderIds]
 
       const duplicatedIds: string[] = []
+      const failed: FailedItem[] = []
       const folderMap = getFolderMap(workspaceId)
 
       for (const folderId of folderIdsToDuplicate) {
@@ -74,31 +78,33 @@ export function useDuplicateFolder({ workspaceId, folderIds, onSuccess }: UseDup
 
         const duplicateName = generateDuplicateName(folder.name, siblingNames)
 
-        const result = await duplicateFolderMutation.mutateAsync({
-          id: folderId,
-          workspaceId,
-          name: duplicateName,
-          parentId: folder.parentId,
-          newId: generateId(),
-        })
-        const newFolderId = result?.id
-        if (newFolderId) {
-          duplicatedIds.push(newFolderId)
+        try {
+          const result = await duplicateFolderMutation.mutateAsync({
+            id: folderId,
+            workspaceId,
+            name: duplicateName,
+            parentId: folder.parentId,
+            newId: generateId(),
+          })
+          duplicatedIds.push(result.id)
+        } catch (error) {
+          logger.error('Failed to duplicate folder', { folderId, error })
+          failed.push({ name: folder.name, reason: getErrorMessage(error, 'Try again.') })
         }
       }
+
+      toastFailedItems('duplicate', failed, folderIdsToDuplicate.length)
+      if (duplicatedIds.length === 0) return
 
       const { clearSelection } = useFolderStore.getState()
       clearSelection()
 
-      logger.info('Folder(s) duplicated successfully', {
+      logger.info('Folder(s) duplicated', {
         folderIds: folderIdsToDuplicate,
         duplicatedIds,
       })
 
       onSuccess?.()
-    } catch (error) {
-      logger.error('Error duplicating folder(s):', { error })
-      throw error
     } finally {
       setIsDuplicating(false)
     }

@@ -2,7 +2,13 @@ import { SalesforceIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
+import { NO_CHANGE_OPTION } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
+
+const YES_NO_OPTIONS = [
+  { label: 'Yes', id: 'true' },
+  { label: 'No', id: 'false' },
+]
 
 export const SalesforceBlock: BlockConfig = {
   type: 'salesforce',
@@ -931,10 +937,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       id: 'required',
       title: 'Required',
       type: 'dropdown',
-      options: [
-        { label: 'Yes', id: 'true' },
-        { label: 'No', id: 'false' },
-      ],
+      dependsOn: ['operation'],
+      options: [NO_CHANGE_OPTION, ...YES_NO_OPTIONS],
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_custom_field', 'update_custom_field'] },
     },
@@ -942,10 +946,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       id: 'unique',
       title: 'Unique',
       type: 'dropdown',
-      options: [
-        { label: 'Yes', id: 'true' },
-        { label: 'No', id: 'false' },
-      ],
+      dependsOn: ['operation'],
+      options: [NO_CHANGE_OPTION, ...YES_NO_OPTIONS],
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_custom_field', 'update_custom_field'] },
     },
@@ -953,10 +955,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       id: 'externalId',
       title: 'External ID',
       type: 'dropdown',
-      options: [
-        { label: 'Yes', id: 'true' },
-        { label: 'No', id: 'false' },
-      ],
+      dependsOn: ['operation'],
+      options: [NO_CHANGE_OPTION, ...YES_NO_OPTIONS],
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_custom_field', 'update_custom_field'] },
     },

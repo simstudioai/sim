@@ -81,6 +81,7 @@ describe('updateWorkflowGroup folds a column rename into the mapping update', ()
         workspaceId,
         groupId: GROUP_ID,
         capabilityGovernedUserId: userId,
+        capabilityGovernedHoldsGrants: true,
         mappingUpdates: [{ columnName: columnRef, blockId: 'block-b', path: 'new', newName }],
         resolvedMappingTypes: {
           workflowId: WORKFLOW_ID,
@@ -165,6 +166,7 @@ describe('updateWorkflowGroup folds a column rename into the mapping update', ()
           workspaceId,
           groupId: GROUP_ID,
           capabilityGovernedUserId: userId,
+          capabilityGovernedHoldsGrants: true,
           mappingUpdates: [
             { columnName: 'col_one', blockId: 'block-b', path: 'one', newName: 'same' },
             { columnName: 'col_two', blockId: 'block-b', path: 'two', newName: 'Same' },
@@ -218,6 +220,7 @@ describe('updateWorkflowGroup folds a column rename into the mapping update', ()
         workspaceId,
         groupId: GROUP_ID,
         capabilityGovernedUserId: userId,
+        capabilityGovernedHoldsGrants: true,
         mappingUpdates: [
           { columnName: 'col_one', blockId: 'block-b', path: 'one', newName: 'two' },
           { columnName: 'col_two', blockId: 'block-b', path: 'two', newName: 'three' },

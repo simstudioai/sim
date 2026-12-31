@@ -14,7 +14,7 @@ import {
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
-import { slackSearchSetupHref } from '@/lib/sim-search/setup-navigation'
+import { slackSearchSetupHref } from '@/lib/knowledge/connectors/search-setup-navigation'
 import { connectorMemberProvider } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import {
   SettingsEmptyState,
@@ -198,7 +198,7 @@ export function ConnectorAccessField({
             ))}
           </ChipButtonGroup>
         ) : (
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             {modes.find((entry) => entry.mode === value.accessMode)?.label}
           </p>
         )}
@@ -207,13 +207,13 @@ export function ConnectorAccessField({
           (accountsQuery.isError ? (
             <SettingsQueryErrorState
               error={accountsQuery.error}
-              fallback='Could not check Slack setup'
+              fallback='Failed to check Slack setup'
               isRetrying={accountsQuery.isFetching}
               onRetry={() => void accountsQuery.refetch()}
               variant='inline'
             />
           ) : accountsQuery.isPending ? (
-            <SettingsEmptyState variant='inline'>Checking Slack setup…</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>Checking Slack setup...</SettingsEmptyState>
           ) : accountsQuery.isSuccess && !configured ? (
             <SlackMemberSetup
               scope={scope}

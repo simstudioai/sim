@@ -1,4 +1,9 @@
-import type { FetchQueryOptions, QueryClient, QueryKey } from '@tanstack/react-query'
+import type {
+  FetchInfiniteQueryOptions,
+  FetchQueryOptions,
+  QueryClient,
+  QueryKey,
+} from '@tanstack/react-query'
 
 type QueryFilterKey = NonNullable<
   NonNullable<Parameters<QueryClient['removeQueries']>[0]>['queryKey']
@@ -26,5 +31,21 @@ export function prefetchQueryOnIntent<TQueryFnData, TError, TData, TQueryKey ext
 ): void {
   void queryClient
     .prefetchQuery(options)
+    .then(() => dropFailedSpeculativeQuery(queryClient, options.queryKey))
+}
+
+/** {@link prefetchQueryOnIntent} for a paged list: warms its first page the same way. */
+export function prefetchInfiniteQueryOnIntent<
+  TQueryFnData,
+  TError,
+  TData,
+  TQueryKey extends QueryKey,
+  TPageParam,
+>(
+  queryClient: QueryClient,
+  options: FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>
+): void {
+  void queryClient
+    .prefetchInfiniteQuery(options)
     .then(() => dropFailedSpeculativeQuery(queryClient, options.queryKey))
 }

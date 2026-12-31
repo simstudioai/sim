@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { requestTool } from '@/tools/http/request'
 import type { RequestParams } from '@/tools/http/types'
 import { processUrl } from '@/tools/http/utils'
+import { prepareToolRequest } from '@/tools/request-transport'
 
 process.env.VITEST = 'true'
 
@@ -423,5 +424,98 @@ describe('HTTP Request Tool - Stringified Params Fix', () => {
       requestTool.request.headers as (input: RequestParams) => Record<string, string>
     )(params)
     expect(headers).toBeDefined()
+  })
+})
+
+describe('HTTP Request Tool - form data', () => {
+  function send(params: Partial<RequestParams>) {
+    const { body, headers } = prepareToolRequest(requestTool, {
+      url: 'https://api.example.com/form',
+      method: 'POST',
+      ...params,
+    })
+    return { contentType: headers.get('content-type'), body }
+  }
+
+  const fields = {
+    grant_type: 'client_credentials',
+    scope: 'read & write = 日本語 🎉',
+    count: 3,
+    active: false,
+    meta: { region: 'eu' },
+    skipped: null,
+  }
+
+  it.each([
+    ['an object', fields],
+    ['a JSON string', JSON.stringify(fields)],
+  ])('sends formData given as %s as URL-encoded fields a form parser reads back', (_, formData) => {
+    const { contentType, body } = send({ formData })
+    expect(contentType).toBe('application/x-www-form-urlencoded')
+    expect([...new URLSearchParams(body)]).toEqual([
+      ['grant_type', 'client_credentials'],
+      ['scope', 'read & write = 日本語 🎉'],
+      ['count', '3'],
+      ['active', 'false'],
+      ['meta', '{"region":"eu"}'],
+    ])
+  })
+
+  it('replaces a Content-Type the caller set in any letter case with the form type', () => {
+    const { contentType } = send({
+      headers: { 'CONTENT-TYPE': 'multipart/form-data' },
+      formData: { a: 'b' },
+    })
+    expect(contentType).toBe('application/x-www-form-urlencoded')
+  })
+
+  it.each([
+    ['encoded text', 'grant_type=client_credentials'],
+    ['JSON text of a string', '"grant_type"'],
+    ['a list that is not table rows', [{ grant_type: 'client_credentials' }]],
+    ['a list holding null', [null]],
+  ])('refuses formData given as %s, pointing to body instead', (_label, formData) => {
+    expect(() => send({ formData: formData as RequestParams['formData'] })).toThrow(
+      /formData must be an object.*put it in body/
+    )
+  })
+
+  it.each(['', ' {} ', '{ }', '[\n]', '[]'])('treats formData %j as no form data', (formData) => {
+    const { contentType, body } = send({ body: { a: 'b' }, formData })
+    expect(contentType).toBe('application/json')
+    expect(body).toBe('{"a":"b"}')
+  })
+
+  it.each([
+    ['with a charset', { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }],
+    ['in capitals', { 'CONTENT-TYPE': 'application/x-www-form-urlencoded' }],
+  ])('URL-encodes body when the form Content-Type is set %s', (_label, headers) => {
+    const { contentType, body } = send({ headers, body: { a: 'b c', n: 1 } })
+    expect(contentType).toBe(Object.values(headers)[0])
+    expect(body).toBe('a=b+c&n=1')
+  })
+
+  it.each([
+    ['JSON text', '{"a":"b c","n":1}'],
+    ['table rows', [{ cells: { Key: 'a', Value: 'b c' } }, { cells: { Key: 'n', Value: 1 } }]],
+  ])('URL-encodes a form body given as %s', (_label, body) => {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    expect(send({ headers, body }).body).toBe('a=b+c&n=1')
+  })
+
+  it('still encodes a form body array that is not table rows by its indexes', () => {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    expect(send({ headers, body: ['a', null, 'b'] }).body).toBe('0=a&2=b')
+  })
+
+  it('sends a form body that is already encoded unchanged', () => {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
+    expect(send({ headers, body: 'a=b%20c&n=1' }).body).toBe('a=b%20c&n=1')
+  })
+
+  it('still sends the JSON body when formData is empty', () => {
+    const { contentType, body } = send({ body: { a: 'b' }, formData: {} })
+    expect(contentType).toBe('application/json')
+    expect(body).toBe('{"a":"b"}')
   })
 })

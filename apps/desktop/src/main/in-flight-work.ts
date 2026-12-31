@@ -71,6 +71,8 @@ export interface InFlightWork {
   browserToolRunning: boolean
   /** Whether a chat has desktop work claimed on this machine. */
   agentWorkRunning: boolean
+  /** Whether a meeting is being recorded, or is paused. */
+  meetingRecording: boolean
   /** Agent-browser and app-window downloads still in progress. */
   downloadCount: number
   unsavedWindowCount: number
@@ -105,6 +107,7 @@ function describeTerminalCommands(commands: readonly RunningTerminalCommand[]): 
  */
 export function describeInFlightWork(work: InFlightWork): string[] {
   const sentences: string[] = []
+  if (work.meetingRecording) sentences.push('A meeting is being recorded.')
   const terminalSentence = describeTerminalCommands(work.terminalCommands)
   if (terminalSentence) sentences.push(terminalSentence)
   if (work.uncheckedTerminalCount === 1) {

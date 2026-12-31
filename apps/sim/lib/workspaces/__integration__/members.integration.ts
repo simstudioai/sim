@@ -30,7 +30,7 @@ import {
   PATCH as updateMember,
 } from '@/app/api/v2/workspaces/[workspaceId]/members/[userId]/route'
 import { GET as listMembers } from '@/app/api/v2/workspaces/[workspaceId]/members/route'
-import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
 /** Directory provisioning on a self-hosted deployment, so a locked SCIM member is refused. */
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isScimEnabled: true }))
@@ -455,7 +455,7 @@ describe('v2 workspace member management against PostgreSQL', () => {
       .select({ id: scimUser.id })
       .from(scimUser)
       .where(eq(scimUser.userId, f.users.managed))
-    await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
+    await addGroupMembers(db, { groupId: group.id, scimUserIds: [managed.id] })
     const response = await call(key('admin'), 'PATCH', f.users.managed, { body: { role: 'read' } })
     expect(response).toMatchObject({
       status: 403,

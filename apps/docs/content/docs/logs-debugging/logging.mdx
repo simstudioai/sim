@@ -5,7 +5,7 @@ description: Find recorded runs, inspect their details, and compare them with th
 
 import { Image } from '@/components/ui/image'
 
-Use **Logs** to find recorded runs in your workspace. Use the workflow builder's console to watch a manual or chat run as it executes. For a debugging procedure, see [Trace a failure](/logs-debugging).
+**Logs** lists recorded runs in your workspace; the workflow builder's console shows a manual or chat run as it executes. To debug a failure, see [Logs and debugging](/logs-debugging).
 
 ## Find a run
 
@@ -15,7 +15,7 @@ The list shows workflow, date, status, cost in credits, trigger, and duration. F
 status:error workflow:"Support" duration:>5s
 ```
 
-The list holds a stable snapshot. Select **Refresh**, **N new logs**, or **Updates available** to load new or changed runs. With editing access, select **Export** to download a CSV using the current filters.
+The list doesn't update on its own; refresh it to load new runs. With write access, **Export** downloads a CSV of the filtered runs.
 
 <Image
   src="/static/docs-captures/logs.webp"
@@ -28,31 +28,29 @@ The list holds a stable snapshot. Select **Refresh**, **N new logs**, or **Updat
 
 ## Read log details
 
-Select an entry to open **Log Details**. The run records its execution ID, workflow ID, trigger, start and end timestamps, duration in milliseconds, final output, trace spans, and associated files where available. Use the copy controls to copy identifiers or data.
+Each run records its execution ID, workflow ID, trigger, start and end times, duration, final output, trace spans, and any files it produced.
 
 ### Overview
 
-**Overview** shows run metadata and available **Workflow Input**, **Workflow Output**, and cost details. Current usage-ledger itemization can include **Base Run**, model and tool usage, and token totals. Older runs may have a total without itemized rows.
+**Overview** shows the run's **Workflow Input**, **Workflow Output**, and cost. Cost can be itemized into **Base Run**, model and tool usage, and tokens, or shown as a total only.
 
 ### Trace
 
-**Trace** shows the block and child spans with their timing and status. Select a span to inspect stacked, collapsible **Input**, **Output** or **Error**, and any **Thinking** or **Error message** sections. Inputs contain resolved variable values and referenced outputs. Structured data can be inspected and copied; agent text can render as Markdown.
+**Trace** shows each block and its child spans with timing and status. A span's **Input** holds resolved values, and its **Output** or **Error** what it returned, plus any **Thinking**.
 
-Workspace access settings govern which trace, workflow data, snapshot, and cost details are visible. Protected resolved secret values are masked in the log-facing copy, subject to documented exceptions. See [Permission groups](/platform/enterprise/access-control) and [Execution log protection](/platform/credentials#execution-log-protection).
+[Permission groups](/platform/enterprise/access-control) can hide trace spans and cost. Secret values are masked; see [Execution log protection](/platform/credentials#execution-log-protection).
 
 ## Watch a manual run
 
-During manual or chat runs, the workflow builder's console highlights active blocks and shows outputs as they complete, per-block timing, and success or error status. Select a block and use its **Output** and **Input** tabs to inspect values as a typed tree. These console tabs are separate from the recorded run's trace sections.
+During manual or chat runs, the workflow builder's console highlights the active block and shows each block's input, output, timing, and status as it completes.
 
 ## Open the run snapshot
 
-Select **View Snapshot** to inspect the saved workflow structure, block configurations, and connections from that run, where available. Inspect its blocks and recorded inputs and outputs to compare the version that ran with your current draft.
-
-Some older migrated logs have no saved workflow state and show **Logged State Not Found**. A log's existence does not guarantee that a snapshot is available or that your access settings allow it.
+**View Snapshot** shows the workflow as it was when the run happened, with each block's recorded inputs and outputs, to compare with your current draft. Runs without a saved snapshot show **Logged State Not Found**.
 
 ## Retention
 
-Sim Cloud Free defaults to 30 days. Paid plans and billing-disabled deployments have no plan-based default log expiry. Organization or workspace policies can change effective retention; cleanup removes expired data rather than providing a recoverable archive. See [Data retention](/platform/enterprise/data-retention).
+On Sim Cloud, the **Free** plan keeps logs for 30 days. Paid plans and billing-disabled deployments have no default expiry. Organization or workspace policies can set a retention window; expired logs are deleted permanently. See [Data retention](/platform/enterprise/data-retention).
 
 ## Related docs
 

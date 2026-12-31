@@ -2,6 +2,7 @@ import { type ReactNode, useMemo } from 'react'
 import { isPlainRecord } from '@sim/utils/object'
 import { AssistantActionReviewStatus } from '@/components/assistant-actions'
 import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
+import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
   CallIntegrationTool,
   Read as ReadTool,
@@ -10,8 +11,10 @@ import {
 import { getReadTargetBlock } from '@/lib/mothership/tools/client/read-block'
 import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
+import { waitForUserReason } from '@/lib/mothership/tools/wait-for-user'
 import { useToolCallTitle } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-call-title'
 import { ToolPermissionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-permission-card'
+import { WaitForUserCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/wait-for-user-card'
 import {
   BrowserTakeoverQuestion,
   CredentialDisplay,
@@ -160,6 +163,17 @@ export function ToolCallItem({
       <BrowserTakeoverQuestion
         reason={stringParam(params, 'reason')}
         answer={browserTakeoverAnswer(result)}
+      />
+    )
+  }
+
+  if (toolName === WAIT_FOR_USER_TOOL && toolCallId && (isExecuting || status === 'success')) {
+    return (
+      <WaitForUserCard
+        toolCallId={toolCallId}
+        reason={waitForUserReason(params)}
+        waiting={isExecuting}
+        output={result?.output}
       />
     )
   }

@@ -5,6 +5,7 @@
  * browser bundle.
  */
 export {
+  DEFAULT_BEDROCK_EMBEDDING_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   findEmbeddingModelInfo,
   resolveDimensions,

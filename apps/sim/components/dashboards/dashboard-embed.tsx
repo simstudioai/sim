@@ -48,7 +48,7 @@ function EmbedMessage({ children, tone = 'muted' }: EmbedMessageProps) {
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
         NOTICE_CLASS,
-        'overflow-auto whitespace-pre-wrap pr-16 text-caption',
+        'overflow-auto pr-16 text-caption whitespace-pre-wrap',
         tone === 'error' ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
       )}
     >
@@ -117,9 +117,9 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
       className='@container/dashboard relative flex flex-col gap-3 pt-8 font-season'
     >
       {spec.title && (
-        <p className='pr-40 font-medium text-[var(--text-primary)] text-base'>{spec.title}</p>
+        <p className='pr-40 text-base font-medium text-[var(--text-primary)]'>{spec.title}</p>
       )}
-      <p className='absolute top-8 right-0 text-[var(--text-muted)] text-caption leading-6'>
+      <p className='absolute top-8 right-0 text-caption leading-6 text-[var(--text-muted)]'>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <span>{caption}</span>
@@ -143,7 +143,7 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
         )}
       </p>
       {time.rangeError ? (
-        <p role='status' className='text-[var(--text-muted)] text-caption'>
+        <p role='status' className='text-caption text-[var(--text-muted)]'>
           {time.rangeError}
         </p>
       ) : (

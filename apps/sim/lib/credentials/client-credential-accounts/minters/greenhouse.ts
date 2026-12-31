@@ -8,8 +8,8 @@ import type {
 import {
   fetchProvider,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { GREENHOUSE_TOKEN_URL } from '@/lib/oauth/greenhouse'
 

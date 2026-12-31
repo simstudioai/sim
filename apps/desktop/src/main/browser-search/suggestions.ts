@@ -1,4 +1,5 @@
 import { net } from 'electron'
+import { LRUCache } from 'lru-cache'
 
 const GOOGLE_SUGGESTIONS_ENDPOINT = 'https://suggestqueries.google.com/complete/search'
 const SEARCH_SUGGESTION_TIMEOUT_MS = 2_500
@@ -9,11 +10,6 @@ const MAX_SEARCH_SUGGESTION_LENGTH = 256
 const MAX_SEARCH_SUGGESTIONS = 7
 
 type SearchSuggestionFetch = (url: string, init: RequestInit) => Promise<Response>
-
-interface CachedSearchSuggestions {
-  expiresAt: number
-  values: string[]
-}
 
 /**
  * Validates the small portion of Google's Firefox-completion response that the
@@ -42,12 +38,12 @@ export function parseSearchSuggestionResponse(payload: unknown, query: string): 
  * Google suggestions origin and are never logged or written to disk.
  */
 export class SearchSuggestionService {
-  private readonly cache = new Map<string, CachedSearchSuggestions>()
+  private readonly cache = new LRUCache<string, readonly string[]>({
+    max: MAX_SEARCH_SUGGESTION_CACHE_ENTRIES,
+    ttl: SEARCH_SUGGESTION_CACHE_TTL_MS,
+  })
 
-  constructor(
-    private readonly fetcher: SearchSuggestionFetch,
-    private readonly now: () => number = Date.now
-  ) {}
+  constructor(private readonly fetcher: SearchSuggestionFetch) {}
 
   async suggest(rawQuery: unknown): Promise<string[]> {
     if (typeof rawQuery !== 'string') return []
@@ -56,8 +52,7 @@ export class SearchSuggestionService {
 
     const cacheKey = query.toLocaleLowerCase()
     const cached = this.cache.get(cacheKey)
-    if (cached && cached.expiresAt > this.now()) return [...cached.values]
-    if (cached) this.cache.delete(cacheKey)
+    if (cached !== undefined) return [...cached]
 
     const url = new URL(GOOGLE_SUGGESTIONS_ENDPOINT)
     url.searchParams.set('client', 'firefox')
@@ -73,24 +68,13 @@ export class SearchSuggestionService {
       })
       if (!response.ok) return []
       const values = parseSearchSuggestionResponse(await response.json(), query)
-      this.remember(cacheKey, values)
+      this.cache.set(cacheKey, values)
       return [...values]
     } catch {
       return []
     } finally {
       clearTimeout(timeout)
     }
-  }
-
-  private remember(key: string, values: string[]): void {
-    if (this.cache.size >= MAX_SEARCH_SUGGESTION_CACHE_ENTRIES) {
-      const oldest = this.cache.keys().next().value
-      if (typeof oldest === 'string') this.cache.delete(oldest)
-    }
-    this.cache.set(key, {
-      expiresAt: this.now() + SEARCH_SUGGESTION_CACHE_TTL_MS,
-      values: [...values],
-    })
   }
 }
 

@@ -14,8 +14,8 @@ import {
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import {
   FOLDER_LIST_STALE_TIME,
-  type FolderQueryScope,
   folderKeys,
+  type FolderQueryScope,
   mapFolder,
 } from '@/hooks/queries/utils/folder-keys'
 import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'

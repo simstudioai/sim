@@ -174,6 +174,8 @@ export interface DesktopChatCapabilities {
     computerUse?: true
     platform?: DesktopPlatform
     computerUseAppCommands?: true
+    /** The shell runs `browser_fill_saved_login`. */
+    browserSavedLogins?: true
     browserSessions?: BrowserKnownSession[]
     terminals?: DesktopTerminalHint[]
     /** The desktop's background executor, offered to run this turn's desktop tools. */
@@ -259,6 +261,9 @@ export async function getDesktopChatCapabilities(
             ...(platform ? { platform } : {}),
             ...(computerUse && bridge?.computerUse?.appCommands === true
               ? { computerUseAppCommands: true as const }
+              : {}),
+            ...(browser && bridge?.browserAgent.savedLoginFill === true
+              ? { browserSavedLogins: true as const }
               : {}),
             ...(terminals.length > 0 ? { terminals } : {}),
             ...(browserSessions.length > 0 ? { browserSessions } : {}),

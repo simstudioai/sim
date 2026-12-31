@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { getConnectorFailureDiagnostic } from '@/lib/knowledge/connectors/error'
 import { githubConnector } from '@/connectors/github/github'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 
 vi.mock('@/lib/core/rate-limiter/provider-capacity', () => ({
   acquireProviderCapacity: vi.fn(async () => ({ settle: vi.fn(async () => 0) })),
@@ -88,6 +90,35 @@ describe('githubConnector member listing', () => {
     const error = await githubConnector.listDocuments('token', source).catch((error) => error)
     expect(githubConnector.isListingScopeUnavailableError?.(error)).toBe(false)
     expect(githubConnector.isCredentialInvalidError?.(error)).toBe(false)
+  })
+
+  it('lists a complete tree whose response body is over 16 MiB', async () => {
+    const files = Array.from({ length: 80_000 }, (_, index) => {
+      const sha = String(index).padStart(40, '0')
+      return {
+        ...treeFile(`src/${index}.md`, sha),
+        url: `https://api.github.com/repos/owner/repository/git/blobs/${sha}`,
+      }
+    })
+    const response = treeResponse(files)
+    expect((await response.clone().arrayBuffer()).byteLength).toBeGreaterThan(16 * 1024 * 1024)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+    const context: Record<string, unknown> = {}
+    const page = await githubConnector.listDocuments('token', source, undefined, context)
+    expect(page.documents).toHaveLength(200)
+    expect(context.filteredTree).toHaveLength(files.length)
+    expect(context.listingCapped).toBeUndefined()
+  })
+
+  it('reports a tree over the size limit as a capacity problem, not a failure to retry', async () => {
+    const oversized = new Response('{}', {
+      headers: { 'content-length': String(64 * 1024 * 1024) },
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(oversized))
+    const error = await githubConnector.listDocuments('token', source).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ConnectorSyncCapacityError)
+    expect(getConnectorFailureDiagnostic(error)).toBeNull()
+    expect((error as Error).message).toContain('too many files to sync')
   })
 
   it('prevents deletion reconciliation after GitHub truncates the tree', async () => {

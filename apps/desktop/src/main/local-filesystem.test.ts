@@ -128,23 +128,32 @@ describe('LocalFilesystemService', () => {
 
   it('trims long runs of slashes in grep and glob paths in linear time', async () => {
     const granted = await mount(service)
-    const slashes = `${'/'.repeat(200_000)}x`
-    const startedAt = performance.now()
+    /** The fastest of three runs, so a busy machine's pauses don't count as growth. */
+    const fastestMs = async (length: number) => {
+      const slashes = `${'/'.repeat(length)}x`
+      const runs: number[] = []
+      for (let run = 0; run < 3; run++) {
+        const startedAt = performance.now()
+        expect(
+          service.isAuthorizedClientToolRequest(
+            { operation: 'grep', uri: granted.uri, pattern: 'TODO', requestId: 'grep-tool' },
+            { toolName: 'grep', args: { path: slashes, pattern: 'TODO' } }
+          )
+        ).toBe(false)
+        await service.handle({
+          operation: 'glob',
+          uri: granted.uri,
+          pattern: '**/*.ts',
+          pathPrefix: slashes,
+        })
+        runs.push(performance.now() - startedAt)
+      }
+      return Math.min(...runs)
+    }
 
-    expect(
-      service.isAuthorizedClientToolRequest(
-        { operation: 'grep', uri: granted.uri, pattern: 'TODO', requestId: 'grep-tool' },
-        { toolName: 'grep', args: { path: slashes, pattern: 'TODO' } }
-      )
-    ).toBe(false)
-    await service.handle({
-      operation: 'glob',
-      uri: granted.uri,
-      pattern: '**/*.ts',
-      pathPrefix: slashes,
-    })
-
-    expect(performance.now() - startedAt).toBeLessThan(1000)
+    // Ten times the slashes cost about 10 times as much when linear and about 100 when quadratic.
+    const growth = (await fastestMs(50_000)) / (await fastestMs(5_000))
+    expect(growth).toBeLessThan(30)
   })
 
   it('binds privileged client reads and searches to server-persisted tool args', async () => {

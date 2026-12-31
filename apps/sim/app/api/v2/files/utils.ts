@@ -43,6 +43,7 @@ function serializeV2File(
     uploadedByEmail,
     uploadedAt: record.uploadedAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
+    lastUsedAt: record.lastUsedAt?.toISOString() ?? null,
     deletedAt: record.deletedAt?.toISOString() ?? null,
   }
 }

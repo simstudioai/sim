@@ -32,11 +32,10 @@ describe('parseSearchSuggestionResponse', () => {
 
 describe('SearchSuggestionService', () => {
   it('uses only the fixed provider URL and caches repeated queries', async () => {
-    const fetcher = vi.fn(
-      async (_url: string, _init: RequestInit): Promise<Response> =>
-        Response.json(['sim studio', ['sim studio ai', 'sim studio workflow']])
+    const fetcher = vi.fn(async (_url: string, _init: RequestInit): Promise<Response> =>
+      Response.json(['sim studio', ['sim studio ai', 'sim studio workflow']])
     )
-    const service = new SearchSuggestionService(fetcher, () => 1_000)
+    const service = new SearchSuggestionService(fetcher)
 
     await expect(service.suggest(' sim studio ')).resolves.toEqual([
       'sim studio ai',

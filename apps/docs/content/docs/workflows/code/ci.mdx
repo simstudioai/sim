@@ -7,7 +7,7 @@ Result: a pull request that shows what an apply would change, an apply on merge,
 
 ## Credentials
 
-Saving and dry-running source act as a person. Use a personal API key (**Settings → Sim API keys**, passed as `SIM_API_KEY`) or an OAuth login. A workspace API key is refused with `403` for workflows, and for a workspace directory it can apply only the kinds it can write; see [Workspace API keys](/workflows/code/workspace#workspace-api-keys). Set `SIM_WORKSPACE` unless you pass `--workspace`, and `SIM_ENDPOINT` if you use a self-hosted Sim. See [Authenticating CI](/cli/authentication#authenticating-ci).
+Saving and dry-running source act as a person. Use a personal API key (**Settings → Sim API keys**, passed as `SIM_API_KEY`) or an OAuth sign-in. A workspace API key is refused with `403` for workflows, and for a workspace directory it can apply only the kinds it can write; see [Workspace API keys](/workflows/code/workspace#workspace-api-keys). Set `SIM_WORKSPACE` unless you pass `--workspace`, and `SIM_ENDPOINT` if you use a self-hosted Sim. See [Authenticating CI](/cli/authentication#authenticating-ci).
 
 ## What to commit
 
@@ -46,7 +46,9 @@ jobs:
 
 ## A workspace
 
-Keep a [workspace directory](/workflows/code/workspace) in a repository, `.sim/` included, and let CI plan each pull request and apply each merge. The dry run exits `1` on errors, `5` when the workspace changed since the committed base, and `15` when the apply would hold back changes that use a secret with no value or a credential nothing binds to. `check` downloads the block catalog once on a fresh runner. On GitHub Actions (`GITHUB_ACTIONS=true`), every source command also annotates each error and warning at its file and line, so they show inline on the pull request, and an `apply` (a dry run too), `create` and `status` append the plan and errors to the job's step summary. `--summary-file <path>` (or `SIM_SUMMARY_FILE`) also writes the same Markdown to a file on any CI, replacing it each run.
+Keep a [workspace directory](/workflows/code/workspace) in a repository, `.sim/` included, and let CI plan each pull request and apply each merge. The dry run exits `1` on errors, `5` when the workspace changed since the committed base, and `15` when the apply would hold back changes that use a secret with no value or a credential nothing binds to.
+
+On GitHub Actions (`GITHUB_ACTIONS=true`), every source command annotates each error and warning at its file and line, so they show inline on the pull request, and `apply` (a dry run too), `create` and `status` append the plan and errors to the job's step summary. On any CI, `--summary-file <path>` (or `SIM_SUMMARY_FILE`) writes the same Markdown to a file, replacing it each run.
 
 ```yaml title=".github/workflows/sim-workspace.yml"
 on:
@@ -88,7 +90,9 @@ jobs:
           fi
 ```
 
-`check` runs first because it is fast and, after a one-time catalog download, needs no server: it compiles every workflow and type-checks the directory after regenerating `.sim/sdk/workspace.d.ts`, so resources the pull request adds are typed. Each finding is also a GitHub annotation at its line. Apply rewrites files under the directory (each `.sim/base.json`, ids it allocated, values the server normalized), and the next apply compares with them, so the last step commits them back to the branch; `[skip ci]` keeps that commit from running the job again. That step runs even when the apply failed (`!cancelled()`), because an apply can fail having written part of its plan: exit `15` means it held back changes that use a secret with no value or a credential nothing binds to and applied the rest, and exit `8` means it stopped part-way. Either way the directory records what was written, so committing it keeps the next run from being refused as stale (exit `5`) for resources this run wrote; the job still fails, so set the secret, connect the credential or fix the failure, and push again. Where the branch is protected, run `sim workspaces source get --dir workspace` on a new branch instead and open a pull request.
+`check` runs first because it is fast and, after a one-time catalog download, needs no server. It compiles every workflow and type-checks the directory after regenerating `.sim/sdk/workspace.d.ts`, so resources the pull request adds are typed.
+
+An apply rewrites files under the directory (each `.sim/base.json`, ids it allocated, values the server normalized), and the next apply compares with them, so the last step commits them back to the branch; `[skip ci]` keeps that commit from running the job again. That step runs even when the apply failed (`!cancelled()`): exit `15` (changes held back) and exit `8` (stopped part-way) both mean part of the plan was written, and committing what the directory records keeps the next run from being refused as stale (exit `5`) for those resources. The job still fails, so set the secret, connect the credential or fix the failure, and push again. Where the branch is protected, run `sim workspaces source get --dir workspace` on a new branch instead and open a pull request.
 
 After merging two branches that each applied, a dry run with no changes means the files match the workspace. Exit `5` means a resource changed since this branch's base: get the workspace into a fresh directory and carry the edit over. Exit `10` means another apply is writing the workspace (or another command is using the directory), so retry; the `concurrency` key keeps two runs of this job from overlapping. Pull requests from forks do not receive repository secrets, so the dry run needs a branch in the same repository.
 

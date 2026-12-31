@@ -13,6 +13,7 @@ vi.mock('@/lib/uploads/upload-session/application', () => ({
 }))
 
 import { createFileUploadTransport } from '@/lib/mothership/agent-cli/file-upload-transport'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const workspaceId = '7727ef3f-8cf6-4686-b063-2bb006a10785'
 const principal = {
@@ -85,7 +86,12 @@ describe('private embedded upload control', () => {
       userId: 'reader',
       fallback,
       uploadProvenance: mocks.evidence,
-      invocation: { userId: 'reader', workspaceId, chatId: 'chat' },
+      invocation: {
+        userId: 'reader',
+        workspaceId,
+        chatId: 'chat',
+        secretAuthority: NO_SECRET_AUTHORITY,
+      },
     })
     expect((await create(transport)).status).toBe(200)
     expect((await complete(transport)).status).toBe(200)

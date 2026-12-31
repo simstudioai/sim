@@ -2,9 +2,9 @@ import type { ReactElement } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  Code,
   calculateGutterWidth,
   cn,
+  Code,
   getCodeEditorProps,
   highlight,
   languages,
@@ -17,8 +17,8 @@ import { isElseConditionTitle } from '@sim/workflow-types/workflow'
 import Editor from 'react-simple-code-editor'
 import {
   isLikelyReferenceSegment,
-  SYSTEM_REFERENCE_PREFIXES,
   splitReferenceSegment,
+  SYSTEM_REFERENCE_PREFIXES,
 } from '@/lib/workflows/sanitization/references'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/constants'
@@ -526,7 +526,7 @@ export function ConditionInput({
         numbers.push(
           <div
             key={`${blockId}-${lineNumber}-${i}`}
-            className={cn('text-muted-foreground text-xs leading-[21px]', i > 0 && 'invisible')}
+            className={cn('text-xs leading-[21px] text-muted-foreground', i > 0 && 'invisible')}
           >
             {lineNumber}
           </div>
@@ -880,7 +880,7 @@ export function ConditionInput({
   if (!isReady || conditionalBlocks.length === 0) {
     return (
       <div className='flex min-h-[150px] items-center justify-center text-muted-foreground'>
-        Loading conditions…
+        Loading conditions...
       </div>
     )
   }
@@ -903,13 +903,13 @@ export function ConditionInput({
               className={cn(
                 'flex items-center justify-between overflow-hidden bg-transparent px-2.5 py-[5px]',
                 isRouterMode
-                  ? 'rounded-t-[4px] border-[var(--border-1)] border-b'
+                  ? 'rounded-t-[4px] border-b border-[var(--border-1)]'
                   : isElseConditionTitle(block.title)
                     ? 'rounded-sm border-0'
-                    : 'rounded-t-[4px] border-[var(--border-1)] border-b'
+                    : 'rounded-t-[4px] border-b border-[var(--border-1)]'
               )}
             >
-              <span className='text-[var(--text-tertiary)] text-sm'>
+              <span className='text-sm text-[var(--text-tertiary)]'>
                 {isRouterMode ? `Route ${index + 1}` : block.title}
               </span>
               <div className='flex items-center gap-2'>
@@ -926,10 +926,12 @@ export function ConditionInput({
                       className='h-auto p-0'
                     >
                       <Plus className='size-[14px]' />
-                      <span className='sr-only'>Add Block</span>
+                      <span className='sr-only'>
+                        {isRouterMode ? 'Add route' : 'Add condition'}
+                      </span>
                     </Button>
                   </Tooltip.Trigger>
-                  <Tooltip.Content>Add Block</Tooltip.Content>
+                  <Tooltip.Content>{isRouterMode ? 'Add route' : 'Add condition'}</Tooltip.Content>
                 </Tooltip.Root>
 
                 <Tooltip.Root>
@@ -946,10 +948,10 @@ export function ConditionInput({
                       className='h-auto p-0'
                     >
                       <ChevronUp className='size-[14px]' />
-                      <span className='sr-only'>Move Up</span>
+                      <span className='sr-only'>Move up</span>
                     </Button>
                   </Tooltip.Trigger>
-                  <Tooltip.Content>Move Up</Tooltip.Content>
+                  <Tooltip.Content>Move up</Tooltip.Content>
                 </Tooltip.Root>
 
                 <Tooltip.Root>
@@ -968,10 +970,10 @@ export function ConditionInput({
                       className='h-auto p-0'
                     >
                       <ChevronDown className='size-[14px]' />
-                      <span className='sr-only'>Move Down</span>
+                      <span className='sr-only'>Move down</span>
                     </Button>
                   </Tooltip.Trigger>
-                  <Tooltip.Content>Move Down</Tooltip.Content>
+                  <Tooltip.Content>Move down</Tooltip.Content>
                 </Tooltip.Root>
 
                 <Tooltip.Root>
@@ -985,11 +987,13 @@ export function ConditionInput({
                       className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
                     >
                       <Trash className='size-[14px]' />
-                      <span className='sr-only'>Delete Block</span>
+                      <span className='sr-only'>
+                        {isRouterMode ? 'Delete route' : 'Delete condition'}
+                      </span>
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
-                    {isRouterMode ? 'Delete Route' : 'Delete Condition'}
+                    {isRouterMode ? 'Delete route' : 'Delete condition'}
                   </Tooltip.Content>
                 </Tooltip.Root>
               </div>
@@ -1059,7 +1063,7 @@ export function ConditionInput({
                   }}
                   placeholder='Describe when this route should be taken...'
                   disabled={disabled || isPreview}
-                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm text-transparent caret-foreground [letter-spacing:inherit] placeholder:text-muted-foreground/50 focus-visible:ring-0 focus-visible:ring-offset-0'
+                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50 focus-visible:ring-0 focus-visible:ring-offset-0'
                   rows={4}
                   style={{ height: `${getRouterHeight(block.id)}px` }}
                 />
@@ -1072,7 +1076,7 @@ export function ConditionInput({
                     }
                   }}
                   className={cn(
-                    'pointer-events-none absolute inset-0 box-border overflow-auto whitespace-pre-wrap break-words border border-transparent bg-transparent px-3 py-2 font-sans text-sm',
+                    'pointer-events-none absolute inset-0 box-border overflow-auto border border-transparent bg-transparent px-3 py-2 font-sans text-sm break-words whitespace-pre-wrap',
                     (isPreview || disabled) && 'opacity-50'
                   )}
                   style={{

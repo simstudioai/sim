@@ -231,8 +231,8 @@ interface ProjectedRequired {
 
 /**
  * A `required` as data: evaluated when it reads no value; opaque when it reads values, expanded
- * per model into `requiredForModel` when it reads the model (the agent API key, optional on hosted
- * Sim for a provider that runs on the workspace's BYOK key).
+ * per model into `requiredForModel` when it reads the model (the agent API key, optional
+ * for a provider that runs on the workspace's BYOK key).
  */
 function projectRequired(
   required: NonNullable<SubBlockConfig['required']>,

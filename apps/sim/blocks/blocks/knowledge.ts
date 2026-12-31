@@ -1,8 +1,14 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { isPlainRecord } from '@sim/utils/object'
 import { PackageSearchIcon } from '@/components/icons'
 import { DEFAULT_RERANKER_MODEL, SUPPORTED_RERANKER_MODELS } from '@/lib/knowledge/reranker-models'
 import type { BlockConfig } from '@/blocks/types'
-import { getCohereRerankerApiKeyCondition, mapperOperation, toolCallArg } from '@/blocks/utils'
+import {
+  getCohereRerankerApiKeyCondition,
+  mapperOperation,
+  NO_CHANGE_OPTION,
+  toolCallArg,
+} from '@/blocks/utils'
 
 /*
  * Canonical basic/advanced pairs, shared by the card sentences below. Listing
@@ -359,10 +365,7 @@ export const KnowledgeBlock: BlockConfig = {
       id: 'enabled',
       title: 'Enabled',
       type: 'dropdown',
-      options: [
-        { label: 'Yes', id: 'true' },
-        { label: 'No', id: 'false' },
-      ],
+      options: [NO_CHANGE_OPTION, { label: 'Yes', id: 'true' }, { label: 'No', id: 'false' }],
       condition: { field: 'operation', value: 'update_chunk' },
     },
 
@@ -523,9 +526,9 @@ export const KnowledgeBlock: BlockConfig = {
           } catch {}
         }
 
-        // Convert enabled dropdown string to boolean for update_chunk
+        // "No change" ('') leaves the chunk's enabled state alone
         if (operation === 'update_chunk' && typeof params.enabled === 'string') {
-          params.enabled = params.enabled === 'true'
+          params.enabled = toBooleanFromInput(params.enabled)
         }
 
         return params

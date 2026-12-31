@@ -334,8 +334,8 @@ async function contextFor(browser: Browser, profile: Profile, disablePrefetch = 
       method: request.method(),
       prefetch: Boolean(
         headers['next-router-prefetch'] ||
-          headers['next-router-segment-prefetch'] ||
-          headers.purpose === 'prefetch'
+        headers['next-router-segment-prefetch'] ||
+        headers.purpose === 'prefetch'
       ),
     }
     requests.set(request, record)

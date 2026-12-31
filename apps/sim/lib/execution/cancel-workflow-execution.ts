@@ -19,8 +19,8 @@ import {
   isWorkflowRunAlreadyTerminalStatus,
   WorkflowRunAlreadyTerminalError,
 } from '@/lib/execution/workflow-run-already-terminal-error'
-import { cancelledExecutionLogFields } from '@/lib/logs/execution/cancellation'
 import { workflowExecutionOriginSql } from '@/lib/logs/execution-origin'
+import { cancelledExecutionLogFields } from '@/lib/logs/execution/cancellation'
 import {
   cancelWorkflowGroupExecution,
   type PublishableWorkflowGroupCancellation,
@@ -232,9 +232,7 @@ async function clearStopSignalMarkers(summary: ExecutionStopSummary): Promise<vo
 }
 
 type ExecutionLogCancellationClaim =
-  | { kind: 'cancelled' }
-  | { kind: 'conflict'; status: string }
-  | { kind: 'not_found' }
+  { kind: 'cancelled' } | { kind: 'conflict'; status: string } | { kind: 'not_found' }
 
 async function claimExecutionLogCancellation(args: {
   executionId: string

@@ -15,12 +15,12 @@ vi.mock('@/lib/mcp/middleware', () => ({
   withMcpAuth: (requiredRole: string) => {
     requiredRoles.push(requiredRole)
     return (
-      handler: (
-        request: NextRequest,
-        context: { userId: string; workspaceId: string; requestId: string },
-        routeContext: { params: Promise<{ id: string }> }
-      ) => Promise<Response>
-    ) =>
+        handler: (
+          request: NextRequest,
+          context: { userId: string; workspaceId: string; requestId: string },
+          routeContext: { params: Promise<{ id: string }> }
+        ) => Promise<Response>
+      ) =>
       (request: NextRequest, routeContext: { params: Promise<{ id: string }> }) =>
         handler(
           request,

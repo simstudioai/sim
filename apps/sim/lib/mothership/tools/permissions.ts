@@ -1,4 +1,4 @@
-import { type PermissionType, permissionSatisfies } from '@sim/platform-authz/workspace'
+import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 
 /**
  * Whether a copilot tool call may write. Fails closed: `userPermission` is

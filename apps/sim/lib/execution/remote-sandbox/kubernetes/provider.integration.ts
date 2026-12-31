@@ -92,9 +92,7 @@ interface StoredEvent {
 
 /** How the next watch request is answered; unscripted watches stream normally. */
 type WatchStep =
-  | { kind: 'status'; code: number }
-  | { kind: 'close' }
-  | { kind: 'error-event'; code: number }
+  { kind: 'status'; code: number } | { kind: 'close' } | { kind: 'error-event'; code: number }
 
 /** How the next pod create is answered; unscripted creates succeed. */
 type CreateStep = 'store-then-drop' | 'store-then-hang' | 'conflict' | 'quota' | 'forbidden'
@@ -143,6 +141,8 @@ class FakeKubernetes {
   /** When set, every request is refused as unauthenticated, as for a revoked token. */
   rejectCredentials = false
   private hung: ServerResponse[] = []
+  /** Kept apart from `hung`: a dropped read is retried, and would land in a later test. */
+  private hungRuntimeClassReads: ServerResponse[] = []
   /** The API may return fewer items than `limit`; a small page exercises `continue`. */
   maxPageSize = Number.POSITIVE_INFINITY
   /** Runs after a pod is stored, standing in for the scheduler and kubelet. */
@@ -190,6 +190,12 @@ class FakeKubernetes {
     this.rejectCredentials = false
     for (const response of this.hung) response.destroy()
     this.hung = []
+    for (const response of this.hungRuntimeClassReads) {
+      response
+        .writeHead(404, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify(statusBody(404, 'NotFound', 'not found')))
+    }
+    this.hungRuntimeClassReads = []
     this.log = []
     this.maxPageSize = Number.POSITIVE_INFINITY
     this.onCreate = () => {}
@@ -274,7 +280,7 @@ class FakeKubernetes {
     const runtimeClass = /^\/apis\/node\.k8s\.io\/v1\/runtimeclasses\/([^/]+)$/.exec(url.pathname)
     if (runtimeClass && method === 'GET') {
       if (this.hangRuntimeClassReads) {
-        this.hung.push(response)
+        this.hungRuntimeClassReads.push(response)
         return
       }
       if (this.runtimeClassReadDelayMs > 0) {

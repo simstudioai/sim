@@ -51,6 +51,8 @@ import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthResult } from '@/lib/auth/hybrid'
 import { AsyncJobEnqueueError } from '@/lib/core/async-jobs/types'
+import { markFailureKind } from '@/lib/core/errors/failure-log'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { getRemainingExecutionMs } from '@/lib/core/execution-limits'
 import { INTERNAL_EXECUTION_DEADLINE_HEADER } from '@/lib/execution/deadline-header'
 import {
@@ -76,6 +78,7 @@ const {
   mockMarkExecutionStreamTerminal,
   mockSetExecutionActiveBlockStarts,
   mockReleaseExecutionIdClaim,
+  mockUserCredentialRefusal,
 } = vi.hoisted(() => ({
   mockClaimExecutionId: vi.fn(),
   mockExecuteWorkflowJob: vi.fn(),
@@ -88,6 +91,7 @@ const {
   mockMarkExecutionStreamTerminal: vi.fn(),
   mockSetExecutionActiveBlockStarts: vi.fn(),
   mockReleaseExecutionIdClaim: vi.fn(),
+  mockUserCredentialRefusal: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
@@ -98,7 +102,11 @@ vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReserv
 
 vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/auth/user-credential-policy', () => ({
+  userCredentialRefusal: mockUserCredentialRefusal,
+}))
+
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 const mockPreprocessExecution = executionPreprocessingMockFns.mockPreprocessExecution
 
@@ -160,6 +168,8 @@ vi.mock('@sim/utils/id', () => idMock)
 import { PERSONAL_KEY_DENIED, WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
 import { storeLargeValue } from '@/lib/execution/payloads/store'
+import { RunUsageLimitError } from '@/providers/run-usage-limit'
+import { HostedKeyRateLimitedError } from '@/tools/errors'
 import { POST } from './route'
 
 const { mockGetWorkspaceBillingSettings } = workspacesUtilsMockFns
@@ -474,6 +484,7 @@ describe('workflow execute async route', () => {
       billedAccountUserId: 'owner-1',
       allowPersonalApiKeys: true,
     })
+    mockUserCredentialRefusal.mockResolvedValue(null)
     mockRequireBillingAttributionHeader.mockReturnValue(undefined)
     mockShouldExecuteInline.mockReturnValue(false)
     mockValidatePublicApiAllowed.mockResolvedValue(undefined)
@@ -823,6 +834,39 @@ describe('workflow execute async route', () => {
     resolveExecution?.()
     await detach
     expect(capturedSignal?.aborted).toBe(false)
+  })
+
+  it.each([
+    [
+      'select an intermediate block output',
+      { stream: true, selectedOutputs: ['fetch.data'] },
+      '"fetch.data" is not an output this public workflow returns',
+    ],
+    ['stop at an intermediate block', { stopAfterBlockId: 'fetch-1' }, 'starts or stops at'],
+    ['start at an intermediate block', { triggerBlockId: 'fetch-1' }, 'starts or stops at'],
+    ['start there by the older field', { startBlockId: 'fetch-1' }, 'starts or stops at'],
+  ])('refuses an anonymous public caller that tries to %s', async (_case, options, message) => {
+    const caller = EXECUTION_CALLERS.find(({ isPublic }) => isPublic)
+    if (!caller) throw new Error('Missing the public API caller fixture')
+    configureExecutionCaller(caller)
+    workflowsPersistenceUtilsMockFns.mockLoadDeployedWorkflowState.mockResolvedValue({
+      blocks: {
+        'fetch-1': { id: 'fetch-1', name: 'Fetch', type: 'api', enabled: true, subBlocks: {} },
+        'reply-1': { id: 'reply-1', name: 'Reply', type: 'response', enabled: true, subBlocks: {} },
+      },
+      edges: [{ id: 'edge-1', source: 'fetch-1', target: 'reply-1' }],
+      loops: {},
+      parallels: {},
+    })
+
+    const response = await POST(
+      createMockRequest('POST', options, { 'Content-Type': 'application/json' }),
+      createRouteContext({ id: 'workflow-1' })
+    )
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toContain(message)
+    expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
   })
 
   it('fails the observer closed when an active-block snapshot cannot be persisted', async () => {
@@ -1544,12 +1588,13 @@ describe('workflow execute async route', () => {
     expect(mockClaimExecutionId).not.toHaveBeenCalled()
   })
 
-  it('rejects a personal API key disabled by workspace policy before preprocessing', async () => {
+  it('rejects a refused personal API key before preprocessing', async () => {
     const caller = EXECUTION_CALLERS[1]
     configureExecutionCaller(caller)
-    mockGetWorkspaceBillingSettings.mockResolvedValueOnce({
-      billedAccountUserId: 'owner-1',
-      allowPersonalApiKeys: false,
+    mockUserCredentialRefusal.mockResolvedValueOnce({
+      status: 403,
+      message: PERSONAL_KEY_DENIED,
+      details: { code: 'PERSONAL_API_KEYS_DISABLED' },
     })
 
     const response = await POST(
@@ -1560,6 +1605,7 @@ describe('workflow execute async route', () => {
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual({
       error: PERSONAL_KEY_DENIED,
+      details: { code: 'PERSONAL_API_KEYS_DISABLED' },
     })
     expect(mockAuthorizeWorkflowByWorkspacePermission).toHaveBeenCalled()
     expect(mockPreprocessExecution).not.toHaveBeenCalled()
@@ -1580,6 +1626,49 @@ describe('workflow execute async route', () => {
     expect(mockReleaseExecutionIdClaim).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'workflow-execution-id:execution-123' })
     )
+  })
+
+  it.each([
+    ["the author's own mistake", 422, () => new UserFailure('Conversation ID is required')],
+    [
+      "a provider rejecting the author's own key, under the block error",
+      422,
+      () =>
+        new Error('Agent 1: Incorrect API key', {
+          cause: markFailureKind(
+            Object.assign(new Error('Incorrect API key'), { status: 401 }),
+            'user'
+          ),
+        }),
+    ],
+    [
+      'the usage limit reached mid-run',
+      402,
+      () => markFailureKind(new RunUsageLimitError('Usage limit exceeded'), 'user'),
+    ],
+    [
+      'an external service rejecting the request',
+      424,
+      () => Object.assign(new Error('HTTP 404: Not Found'), { status: 404 }),
+    ],
+    [
+      'an external service outage',
+      500,
+      () => Object.assign(new Error('Service unavailable'), { status: 503 }),
+    ],
+    ['a status Sim set itself', 429, () => new HostedKeyRateLimitedError('Rate limit exceeded')],
+  ])('answers a failed synchronous run caused by %s with %i', async (_, status, failure) => {
+    const caller = EXECUTION_CALLERS[0]
+    configureExecutionCaller(caller)
+    mockExecuteWorkflowCore.mockRejectedValueOnce(failure())
+
+    const response = await POST(
+      createCallerExecutionRequest(caller, undefined, 'sync'),
+      createRouteContext({ id: 'workflow-1' })
+    )
+
+    expect(response.status).toBe(status)
+    await expect(response.json()).resolves.toMatchObject({ success: false })
   })
 
   it('retains the execution ID claim after a durable log owner is established', async () => {
@@ -2233,7 +2322,8 @@ describe('workflow execute async route', () => {
   describe('execution access level', () => {
     it.each([
       [{}, 'write'],
-      [{ useDraftState: false }, 'read'],
+      [{ useDraftState: false }, 'write'],
+      [{ useDraftState: false, triggerType: 'api' }, 'read'],
     ] as const)('session run with %o authorizes at %s', async (bodyExtra, action) => {
       const response = await POST(
         createMockRequest(

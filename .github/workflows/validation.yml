@@ -8,8 +8,39 @@ permissions:
   contents: read
 
 jobs:
+  # Staging pushes that repeat a passed merge-queue run skip the checks while a recent full run
+  # stands; needs-full-validation.sh holds the rule. Everything runs unless this job says `false`:
+  # on main, where it never runs, and when it fails or times out.
+  decide:
+    name: decide
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      full: ${{ steps.decide.outputs.full }}
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Decide whether this push needs a full validation
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/needs-full-validation.sh
+
+  # The deploy gate looks for this job's `checks / ci` check: keep both names.
   checks:
     name: checks
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.full != 'false' }}
     # `actions: read` and `checks: read` let each e2e job watch this run's build (e2e) job.
     permissions:
       contents: read

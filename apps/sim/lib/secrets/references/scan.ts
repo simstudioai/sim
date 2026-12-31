@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { customTools, mcpServers, workflow, workflowBlocks } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { ENV_REF_PATTERN, remapSubBlocks } from '@/lib/workflows/references/remap-references'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
@@ -34,6 +34,13 @@ const BLOCK_RESULT_LIMIT = 2000
  * see. It counts results.
  */
 const BLOCK_CANDIDATE_CEILING = 4000
+
+/**
+ * Ceiling on rows read because they hold a sealed value ({@link holdsSealedValue}), kept apart from
+ * {@link BLOCK_CANDIDATE_CEILING} so sealed rows never displace rows whose `{{name}}` the text match
+ * found. Each is opened and walked, so this is also the decryption bound.
+ */
+const SEALED_CANDIDATE_CEILING = 4000
 
 /** Matching cap for each cascade table, which are far smaller than the block table. */
 const RESOURCE_SCAN_LIMIT = 200
@@ -195,6 +202,24 @@ function referencesKey(column: unknown, envKey: string) {
 }
 
 /**
+ * A row holding a sealed value. A sealed secret field may hide a reference (`Bearer {{KEY}}` is a
+ * literal secret) that no text match can see, so such rows are read on their own budget and the
+ * walk over their opened values decides. Only a whole envelope counts, so text that merely starts
+ * like one never spends that budget.
+ */
+function holdsSealedValue(column: unknown) {
+  return sql`${column} ~ ${SEALED_VALUE_PATTERN}`
+}
+
+/**
+ * A whole envelope as a JSON string, the only form the codec opens (`isSealed`). The string must
+ * start where a JSON value can (after `:`, `,` or `[`), so an envelope quoted inside another value
+ * (`"\"enc:v1:…"`) does not count.
+ */
+const SEALED_VALUE_PATTERN =
+  '[:,[]\\s*"enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:([0-9a-f]{2})*:[0-9a-f]{32}"'
+
+/**
  * Every place in a workspace that names one secret: the blocks that reference it as
  * `{{KEY}}`, plus the custom tools and MCP servers whose own bodies carry it.
  *
@@ -226,7 +251,7 @@ export async function scanSecretReferences({
    * `blockId` still closes the ordering, so repeated scans of an unchanged workspace return the
    * same list in the same order rather than an arbitrary one among ties.
    */
-  const readCandidates = () =>
+  const readCandidates = (match: SQL, limit: number) =>
     db
       .select({
         blockId: workflowBlocks.id,
@@ -239,13 +264,7 @@ export async function scanSecretReferences({
       })
       .from(workflowBlocks)
       .innerJoin(workflow, eq(workflow.id, workflowBlocks.workflowId))
-      .where(
-        and(
-          eq(workflow.workspaceId, workspaceId),
-          isNull(workflow.archivedAt),
-          referencesKey(sql`${workflowBlocks.subBlocks}::text`, name)
-        )
-      )
+      .where(and(eq(workflow.workspaceId, workspaceId), isNull(workflow.archivedAt), match))
       .orderBy(
         asc(workflow.name),
         asc(workflow.id),
@@ -254,10 +273,16 @@ export async function scanSecretReferences({
       )
       // Limit-plus-one, like the resource reads: the extra row is how "there were more" is known
       // without claiming truncation on a set that ended exactly on the bound.
-      .limit(BLOCK_CANDIDATE_CEILING + 1)
+      .limit(limit + 1)
 
-  const [candidates, tools, servers] = await Promise.all([
-    readCandidates(),
+  const blockText = sql`${workflowBlocks.subBlocks}::text`
+  // `headers` is a `json` column, so `::text` is the only safe read here — a jsonb
+  // operator would raise 42883 and abort the statement.
+  const headersText = sql`${mcpServers.headers}::text`
+  const serverNamesKey = sql`(${referencesKey(mcpServers.url, name)} OR ${referencesKey(headersText, name)})`
+  const [candidates, sealedCandidates, tools, servers] = await Promise.all([
+    readCandidates(referencesKey(blockText, name), BLOCK_CANDIDATE_CEILING),
+    readCandidates(holdsSealedValue(blockText), SEALED_CANDIDATE_CEILING),
     db
       .select({ id: customTools.id, title: customTools.title, code: customTools.code })
       .from(customTools)
@@ -276,12 +301,11 @@ export async function scanSecretReferences({
         and(
           eq(mcpServers.workspaceId, workspaceId),
           isNull(mcpServers.deletedAt),
-          // `headers` is a `json` column, so `::text` is the only safe read here — a jsonb
-          // operator would raise 42883 and abort the statement.
-          sql`(${referencesKey(mcpServers.url, name)} OR ${referencesKey(sql`${mcpServers.headers}::text`, name)})`
+          or(serverNamesKey, holdsSealedValue(headersText))
         )
       )
-      .orderBy(asc(mcpServers.name))
+      // Servers whose text names the key come first, so sealed ones never displace them from the cap.
+      .orderBy(desc(sql`${serverNamesKey} IS TRUE`), asc(mcpServers.name))
       .limit(RESOURCE_SCAN_LIMIT + 1),
   ])
 
@@ -289,13 +313,19 @@ export async function scanSecretReferences({
   let truncated =
     tools.length > RESOURCE_SCAN_LIMIT ||
     servers.length > RESOURCE_SCAN_LIMIT ||
-    candidates.length > BLOCK_CANDIDATE_CEILING
+    candidates.length > BLOCK_CANDIDATE_CEILING ||
+    sealedCandidates.length > SEALED_CANDIDATE_CEILING
 
   const workflows: SecretReferenceWorkflow[] = []
   const workflowIndex = new Map<string, SecretReferenceWorkflow>()
   let reported = 0
 
-  for (const row of candidates.slice(0, BLOCK_CANDIDATE_CEILING)) {
+  const textMatched = candidates.slice(0, BLOCK_CANDIDATE_CEILING)
+  const readBlockIds = new Set(textMatched.map((row) => row.blockId))
+  const sealedOnly = sealedCandidates
+    .slice(0, SEALED_CANDIDATE_CEILING)
+    .filter((row) => !readBlockIds.has(row.blockId))
+  for (const row of [...textMatched, ...sealedOnly]) {
     /* Reporting stops at the result limit, but the read does not: the remaining candidates are
        still worth walking only insofar as they cannot add results, so stop here and say so. */
     if (reported >= BLOCK_RESULT_LIMIT) {

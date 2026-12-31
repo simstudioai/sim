@@ -84,7 +84,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
 
   if (!fileDiff)
     return (
-      <p className='text-[var(--text-tertiary)] text-caption'>
+      <p className='text-caption text-[var(--text-tertiary)]'>
         Too long to compare line by line: {oldLines} lines before, {newLines} lines after.
       </p>
     )
@@ -92,7 +92,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
   const regions = fileDiff.hunks.length
   /* Normalizing endings can leave nothing to show for a value that did change. */
   if (regions === 0)
-    return <p className='text-[var(--text-secondary)] text-small'>Only line endings changed</p>
+    return <p className='text-small text-[var(--text-secondary)]'>Only line endings changed</p>
 
   return (
     <div className='overflow-hidden rounded-sm border border-[var(--border-1)]'>
@@ -102,7 +102,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
           variant='quiet'
           size='sm'
           onClick={() => setExpandAll((value) => !value)}
-          className='w-full justify-between rounded-none border-[var(--border-1)] border-b text-left'
+          className='w-full justify-between rounded-none border-b border-[var(--border-1)] text-left'
         >
           <span>{regions} changed regions</span>
           <span>{expandAll ? 'Collapse unchanged' : 'Show all lines'}</span>
@@ -123,7 +123,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
           variant='quiet'
           size='sm'
           onClick={() => setShowRest(true)}
-          className='w-full justify-start rounded-none border-[var(--border-1)] border-t text-left'
+          className='w-full justify-start rounded-none border-t border-[var(--border-1)] text-left'
         >
           {oneSidedLines - ONE_SIDED_VISIBLE_LINES} more{' '}
           {oneSidedLines - ONE_SIDED_VISIBLE_LINES === 1 ? 'line' : 'lines'}
@@ -147,7 +147,7 @@ export function InlineDiff({ oldText, newText }: InlineDiffProps) {
   // Whitespace counts, so a value that differs only by a space still shows where.
   const parts = useMemo(() => diffWordsWithSpace(oldText, newText), [oldText, newText])
   return (
-    <span className='whitespace-pre-wrap break-words text-[var(--text-primary)] text-small'>
+    <span className='text-small break-words whitespace-pre-wrap text-[var(--text-primary)]'>
       {parts.map((part, index) => (
         <span
           key={index}

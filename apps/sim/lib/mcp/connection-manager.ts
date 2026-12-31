@@ -1,4 +1,4 @@
-import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { createLogger } from '@sim/logger'
 /**
  * MCP Connection Manager
  *
@@ -10,11 +10,10 @@ import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.ser
  * Servers that do not support `listChanged` fall back to the existing
  * stale-time cache approach — no persistent connection is kept.
  */
-
-import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { isTest } from '@/lib/core/config/env-flags'
+import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { McpClient } from '@/lib/mcp/client'
 import { validateMcpDomain, validateMcpServerSsrf } from '@/lib/mcp/domain-check'
 import { getOrCreateOauthRow, loadPreregisteredClient, SimMcpOauthProvider } from '@/lib/mcp/oauth'
@@ -78,7 +77,8 @@ export class McpConnectionManager {
   private states = new Map<string, ManagedConnectionState>()
   private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private listeners = new Set<ToolsChangedListener>()
-  private connectingServers = new Set<string>()
+  /** Connects in flight, marked `stale` when the server's settings change before they finish. */
+  private connectingServers = new Map<string, { settings: string; stale: boolean }>()
   private idleCheckTimer: ReturnType<typeof setInterval> | null = null
   private disposed = false
   private unsubscribePubSub?: () => void
@@ -126,6 +126,9 @@ export class McpConnectionManager {
    * is validated here on every dial, including reconnects, so the address is
    * never carried over from an earlier resolution.
    *
+   * `settings` identifies the stored settings `config` was resolved from. A connection opened
+   * with different ones is replaced, so one that outlived an edit ends at the next connect.
+   *
    * @throws McpDomainNotAllowedError when the domain is not allowlisted
    * @throws McpSsrfError when the egress policy refuses the destination
    * @throws McpDnsResolutionError when the hostname cannot be resolved
@@ -133,7 +136,8 @@ export class McpConnectionManager {
   async connect(
     config: McpServerConfig,
     userId: string,
-    workspaceId: string
+    workspaceId: string,
+    settings: string
   ): Promise<{ supportsListChanged: boolean }> {
     if (this.disposed) {
       logger.warn('Connection manager is disposed, ignoring connect request')
@@ -141,13 +145,15 @@ export class McpConnectionManager {
     }
 
     const key = connectionKey(config)
+    const previous = this.connectingServers.get(key) ?? this.states.get(key)
+    if (previous && previous.settings !== settings) await this.disconnectServer(config.id)
 
     if (this.connections.has(key) || this.connectingServers.has(key)) {
       logger.info('Already has a managed connection or is connecting, skipping', {
         serverName: config.name,
       })
       const state = this.states.get(key)
-      return { supportsListChanged: state?.supportsListChanged ?? false }
+      return { supportsListChanged: Boolean(state?.connected && state.supportsListChanged) }
     }
 
     if (this.connections.size >= MAX_CONNECTIONS) {
@@ -155,7 +161,8 @@ export class McpConnectionManager {
       return { supportsListChanged: false }
     }
 
-    this.connectingServers.add(key)
+    const connecting = { settings, stale: false }
+    this.connectingServers.set(key, connecting)
 
     try {
       return await withResourceOutboundScope({ workspaceId }, async () => {
@@ -184,7 +191,7 @@ export class McpConnectionManager {
             initialProvider: new SimMcpOauthProvider({
               row,
               serverUrl,
-              preregistered: await loadPreregisteredClient(config.id),
+              preregistered: await loadPreregisteredClient(config.id, serverUrl),
             }),
             loadProvider: async () => {
               const current = await getOrCreateOauthRow({
@@ -195,7 +202,7 @@ export class McpConnectionManager {
               if (!current.tokens) {
                 throw new McpOauthAuthorizationRequiredError(config.id, config.name)
               }
-              const preregistered = await loadPreregisteredClient(config.id)
+              const preregistered = await loadPreregisteredClient(config.id, serverUrl)
               return new SimMcpOauthProvider({ row: current, serverUrl, preregistered })
             },
           }
@@ -235,6 +242,11 @@ export class McpConnectionManager {
           return { supportsListChanged: false }
         }
 
+        if (connecting.stale) {
+          await client.disconnect()
+          return { supportsListChanged: false }
+        }
+
         this.clearReconnectTimer(key)
 
         this.connections.set(key, client)
@@ -245,6 +257,7 @@ export class McpConnectionManager {
           userId,
           connected: true,
           supportsListChanged: true,
+          settings,
           reconnectAttempts: 0,
           lastActivity: Date.now(),
         })
@@ -288,14 +301,13 @@ export class McpConnectionManager {
   }
 
   /**
-   * Disconnect the managed connection for the given server.
+   * Disconnect the managed connection for the given server, including one still connecting or
+   * waiting to reconnect, so nothing keeps using the settings it was opened with.
    */
   async disconnectServer(serverId: string): Promise<void> {
-    const keys: string[] = []
-    for (const [key, state] of this.states) {
-      if (state.serverId === serverId) keys.push(key)
-    }
-    await Promise.all(keys.map((key) => this.disconnectByKey(key)))
+    const connecting = this.connectingServers.get(serverId)
+    if (connecting) connecting.stale = true
+    if (this.states.has(serverId)) await this.disconnectByKey(serverId)
   }
 
   /**
@@ -377,7 +389,6 @@ export class McpConnectionManager {
 
     const event: ToolsChangedEvent = {
       serverId: state.serverId,
-      serverName: state.serverName,
       workspaceId: state.workspaceId,
       timestamp: Date.now(),
     }
@@ -441,23 +452,21 @@ export class McpConnectionManager {
         return
       }
 
-      const attempts = state.reconnectAttempts
       this.connections.delete(key)
-      this.states.delete(key)
 
       try {
-        const result = await this.connect(config, userId, workspaceId)
+        const result = await this.connect(config, userId, workspaceId, state.settings)
         if (result.supportsListChanged) {
           logger.info('Reconnected successfully', { serverName: config.name })
-        } else {
-          this.restoreReconnectState(config, userId, workspaceId, attempts)
-          this.scheduleReconnect(config, userId, workspaceId)
+          return
         }
       } catch (error) {
         logger.error('Reconnect failed:', error, { serverName: config.name })
-        this.restoreReconnectState(config, userId, workspaceId, attempts)
-        this.scheduleReconnect(config, userId, workspaceId)
       }
+      // Gone when the server was disconnected during the attempt, which ends the retries.
+      if (this.states.get(key) !== state) return
+      state.lastActivity = Date.now()
+      this.scheduleReconnect(config, userId, workspaceId)
     }, delay)
 
     this.reconnectTimers.set(key, timer)
@@ -468,30 +477,6 @@ export class McpConnectionManager {
     if (timer) {
       clearTimeout(timer)
       this.reconnectTimers.delete(key)
-    }
-  }
-
-  /**
-   * Restore minimal state so `scheduleReconnect` can check attempts and continue the retry loop.
-   */
-  private restoreReconnectState(
-    config: McpServerConfig,
-    userId: string,
-    workspaceId: string,
-    reconnectAttempts: number
-  ): void {
-    const key = connectionKey(config)
-    if (!this.states.has(key)) {
-      this.states.set(key, {
-        serverId: config.id,
-        serverName: config.name,
-        workspaceId,
-        userId,
-        connected: false,
-        supportsListChanged: false,
-        reconnectAttempts,
-        lastActivity: Date.now(),
-      })
     }
   }
 

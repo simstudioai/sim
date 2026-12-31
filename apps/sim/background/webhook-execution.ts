@@ -42,6 +42,7 @@ import {
   RESERVATION_TTL_BUFFER_MS,
   toTriggerMaxDurationSeconds,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import {
   IdempotencyService,
   WEBHOOK_IN_PROGRESS_LEASE_SECONDS,
@@ -52,8 +53,10 @@ import {
   type EnvironmentResolutionSnapshot,
   getEffectiveEnvironmentSnapshot,
   getExecutionEnvironment,
+  personalEnvLender,
 } from '@/lib/environment/utils'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
+import { slackAskClaim } from '@/lib/internal/principals/run-person-claim'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { resolveOAuthAccountId } from '@/lib/oauth/credential-service'
@@ -70,6 +73,7 @@ import {
   createWebhookExecutionPrincipal,
 } from '@/lib/webhooks/execution-principal'
 import { getProviderHandler } from '@/lib/webhooks/providers'
+import { readSlackAsk } from '@/lib/webhooks/slack-ask'
 import { SlackExecutionStreamController } from '@/lib/webhooks/slack-execution-stream'
 import { readSlackStreamResponseConfig } from '@/lib/webhooks/slack-stream-config'
 import {
@@ -86,6 +90,7 @@ import {
   loadWorkflowDeploymentVersionState,
   resolveDeployedRunVariables,
 } from '@/lib/workflows/persistence/utils'
+import { WORKSPACE_RETIRED_CODE } from '@/lib/workspaces/retirement/state'
 import { WEBHOOK_EXECUTION_CONCURRENCY_LIMIT } from '@/background/concurrency-limits'
 import { getBlock } from '@/blocks'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
@@ -388,7 +393,9 @@ async function requeueWebhookExecutionAfterSetupFailure(
       correlation,
       infraRetryCount: retryAttempt,
     }
-    const jobId = await (await getJobQueue()).enqueue('webhook-execution', retryPayload, {
+    const jobId = await (
+      await getJobQueue()
+    ).enqueue('webhook-execution', retryPayload, {
       delayMs,
       metadata: {
         workflowId: payload.workflowId,
@@ -829,6 +836,23 @@ async function executeWebhookJobInternal(
 
   if (!preprocessResult.success) {
     const failure = preprocessResult.error
+    /** Queued just before its workspace retired: an expected outcome, not a job fault. */
+    if (failure?.code === WORKSPACE_RETIRED_CODE) {
+      logger.info('Skipping webhook execution in a retired workspace', {
+        requestId,
+        workflowId: payload.workflowId,
+      })
+      await releaseExecutionSlot(executionId)
+      return {
+        success: false,
+        skipped: true,
+        workflowId: payload.workflowId,
+        executionId,
+        output: {},
+        executedAt: new Date().toISOString(),
+        provider: payload.provider,
+      }
+    }
     const failureMessage = failure?.message || 'Preprocessing failed in background job'
     if (failure && failure.statusCode >= 500 && failure.retryable === true) {
       throw new RetryableSetupError(failureMessage, { cause: failure.cause })
@@ -878,6 +902,7 @@ async function executeWebhookJobInternal(
    * double-run the workflow.
    */
   let workflowCoreStarted = false
+  const personalEnvUserId = personalEnvLender(workflowRecord)
 
   try {
     return await withResourceOutboundScope({ workspaceId }, async () => {
@@ -885,7 +910,7 @@ async function executeWebhookJobInternal(
        * The run's environment depends only on identities preprocessing already
        * settled, so it loads alongside the workflow state rather than after it.
        */
-      const environment = getExecutionEnvironment(workflowRecord.userId, actorUserId, workspaceId)
+      const environment = getExecutionEnvironment(personalEnvUserId, actorUserId, workspaceId)
       environment.catch(() => {})
       const workflowStatePromise = payload.deploymentVersionId
         ? loadWorkflowDeploymentVersionState(
@@ -951,7 +976,7 @@ async function executeWebhookJobInternal(
           environment,
           onEnvironmentSnapshot: async (secretEnvironment) => {
             preloadedEnvironment = {
-              personalUserId: workflowRecord.userId,
+              personalUserId: personalEnvUserId,
               workspaceUserId: actorUserId,
               workspaceId,
               snapshot: secretEnvironment,
@@ -1097,11 +1122,9 @@ async function executeWebhookJobInternal(
             userId: payload.userId,
           })
         } catch (error) {
-          logger.error(
-            'Error processing provider-specific files',
-            loggingSession.projectDiagnosticError(error),
-            { requestId }
-          )
+          logFailureOnce(logger, 'Error processing provider-specific files', error, {
+            metadata: () => ({ ...loggingSession.projectDiagnosticError(error), requestId }),
+          })
         }
       }
 
@@ -1116,7 +1139,7 @@ async function executeWebhookJobInternal(
         principal,
         billingAttribution,
         sessionUserId: undefined,
-        workflowUserId: workflowRecord.userId,
+        workflowUserId: personalEnvUserId,
         triggerType: payload.provider || 'webhook',
         triggerBlockId: payload.blockId,
         useDraftState: false,
@@ -1124,6 +1147,12 @@ async function executeWebhookJobInternal(
         isClientSession: false,
         credentialAccountUserId,
         correlation,
+        personClaim:
+          payload.provider === 'slack'
+            ? slackAskClaim(
+                readSlackAsk(payload.body, payload.credentialId, payload.webhookReceivedAt)
+              )
+            : undefined,
         workflowStateOverride: {
           blocks,
           edges,
@@ -1380,6 +1409,7 @@ export const webhookExecution = task({
   queue: {
     concurrencyLimit: WEBHOOK_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: WebhookExecutionJobPayload, { signal }: { signal: AbortSignal }) =>
-    executeWebhookJob(payload, signal),
+  run: guardExecutionMemory((payload: WebhookExecutionJobPayload, signal: AbortSignal) =>
+    executeWebhookJob(payload, signal)
+  ),
 })

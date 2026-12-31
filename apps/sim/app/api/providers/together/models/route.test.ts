@@ -26,7 +26,7 @@ const STATIC_MODELS = getStaticProviderModels('together').map((model) => model.i
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 const { mockResolveEffectiveWorkspacePermission } = workspaceAuthzMockFns
 
 /**
@@ -52,7 +52,6 @@ describe('GET /api/providers/together/models', () => {
     vi.stubGlobal('fetch', mockFetch)
 
     setEnv({ TOGETHER_API_KEY: undefined })
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)

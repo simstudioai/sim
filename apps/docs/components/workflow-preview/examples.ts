@@ -1211,7 +1211,7 @@ export const EVALUATOR_GATE_WORKFLOW: PreviewWorkflow = {
       bgColor: '#4D5FFF',
       position: { x: 320, y: 0 },
       rows: [
-        { title: 'Metrics', value: 'Accuracy, Clarity' },
+        { title: 'Metrics', value: 'Accuracy (pass at 3), Clarity' },
         { title: 'Model', value: 'claude-sonnet-5-5' },
       ],
     },
@@ -1224,7 +1224,7 @@ export const EVALUATOR_GATE_WORKFLOW: PreviewWorkflow = {
       position: { x: 640, y: 0 },
       rows: [],
       branches: [
-        { id: 'condition-if', label: 'If', value: '<evaluator.accuracy> >= 4' },
+        { id: 'condition-if', label: 'If', value: '<evaluator.passed>' },
         { id: 'condition-else', label: 'else' },
       ],
     },

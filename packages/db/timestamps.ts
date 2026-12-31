@@ -14,7 +14,7 @@
  *
  * Pinned at the driver boundary rather than at the call sites, so no future
  * writer can reintroduce it: {@link UTC_CONNECTION_PARAMETERS} forces every
- * session's `TimeZone`, and {@link UTC_TIMESTAMP_TYPES} pins the read.
+ * session's `TimeZone` and `DateStyle`, and {@link UTC_TIMESTAMP_TYPES} pins the read.
  *
  * `timestamptz` columns (oid 1184) are deliberately untouched: they already
  * carry an offset on the wire and round-trip correctly on their own.
@@ -24,11 +24,17 @@
 const TIMESTAMP_OID = 1114
 
 /**
- * postgres.js startup parameters that pin the session's `TimeZone`, so `now()`
- * and any `timestamptz → timestamp` cast render the UTC wall clock drizzle's
- * `toISOString()` write already stores.
+ * postgres.js startup parameters that pin how a session writes and prints timestamps.
+ *
+ * `TimeZone` makes `now()` and any `timestamptz → timestamp` cast render the UTC wall
+ * clock drizzle's `toISOString()` write already stores.
+ *
+ * `DateStyle` makes Postgres print the ISO text both parsers expect. Under a server,
+ * database or role default of `SQL, DMY`, 1 December prints as `01/12/2026`, which
+ * JavaScript reads as 12 January. The value is spelled exactly as Postgres reports it,
+ * because PgBouncer compares the two as text and sends an extra `SET` when they differ.
  */
-export const UTC_CONNECTION_PARAMETERS = { TimeZone: 'UTC' } as const
+export const UTC_CONNECTION_PARAMETERS = { TimeZone: 'UTC', DateStyle: 'ISO, MDY' } as const
 
 /**
  * postgres.js `types` entry that reads and writes oid 1114 as UTC.
@@ -65,7 +71,7 @@ interface PostgresConnectionOptions {
  * Every client is built through this rather than spreading the two constants by
  * hand, because `connection` is a nested object: a client that sets its own
  * `application_name` replaces the whole sub-object and would silently drop the
- * session `TimeZone`.
+ * session `TimeZone` and `DateStyle`.
  */
 export function withUtcTimestamps<T extends PostgresConnectionOptions>(options: T) {
   return {

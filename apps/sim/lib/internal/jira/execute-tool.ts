@@ -19,6 +19,7 @@ import {
   executeJiraWrite,
   type JiraOperationContext,
 } from '@/lib/internal/jira/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
@@ -125,6 +126,8 @@ export const executeJiraTool: InternalToolOperationHandler = async (request) => 
   try {
     const result = await dispatch(request, {
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       requestId: request.requestId,
       signal: request.signal,
     })

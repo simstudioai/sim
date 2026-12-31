@@ -429,8 +429,7 @@ export function isToolInputOnlySubBlock(subBlock: Pick<SubBlockConfig, 'context'
  *
  * A gate may name several vars, comma-separated, meaning "any of these" — that
  * is what lets a renamed flag ship without every existing deployment losing the
- * field until it sets the new var. Shared by both gates so the two cannot
- * interpret their value differently.
+ * field until it sets the new var.
  */
 function anyEnvSet(spec: string): boolean {
   return spec.split(',').some((name) => isTruthyEnv(getEnv(name.trim())))
@@ -452,19 +451,53 @@ export function isSubBlockFeatureEnabled(
   return anyEnvSet(subBlock.showWhenEnvSet)
 }
 
+type DeploymentSuppliedCredential = NonNullable<SubBlockConfig['hideWhenDeploymentSupplies']>
+
 /**
- * Check if a subblock should be hidden based on environment conditions.
+ * The fields that together carry a block's own copy of a credential the deployment can supply.
+ * The blocks that declare `hideWhenDeploymentSupplies` share these ids (the Agent-family
+ * provider fields and the Embeddings block), so they are named once here.
+ */
+const OWN_CREDENTIAL_FIELDS: Record<DeploymentSuppliedCredential, readonly string[]> = {
+  bedrockDeploymentCredentials: ['bedrockAccessKeyId', 'bedrockSecretKey'],
+  azureConfigured: ['azureEndpoint', 'azureApiVersion', 'apiKey'],
+}
+
+/**
+ * Whether a block holds its own copy of a credential the deployment can supply: any of its
+ * fields has a value. Such a block keeps signing as itself, so the fields stay visible and
+ * serialized; only a block holding none falls back to the deployment's credentials.
+ */
+export function holdsOwnDeploymentSuppliedCredential(
+  credential: DeploymentSuppliedCredential,
+  values: Record<string, unknown> | undefined
+): boolean {
+  if (!values) return false
+  return OWN_CREDENTIAL_FIELDS[credential].some((id) => {
+    const value = values[id]
+    return typeof value === 'string' ? value.trim() !== '' : value !== null && value !== undefined
+  })
+}
+
+/**
+ * Check if a subblock should be hidden based on deployment conditions.
  * Covers two cases:
  * - `hideWhenHosted`: hidden when running on hosted Sim (tool API key fields)
- * - `hideWhenEnvSet`: hidden when a specific NEXT_PUBLIC_ env var is truthy
- *   (credential fields hidden when the deployment provides them server-side)
+ * - `hideWhenDeploymentSupplies`: hidden when the deployment shape reports the deployment
+ *   supplies those credentials itself (Azure endpoint and key, Bedrock AWS credentials), unless
+ *   the block's `values` hold its own copy ({@link holdsOwnDeploymentSuppliedCredential}). A caller
+ *   without the block's values treats the fields as hidden.
  */
 export function isSubBlockHidden(
   subBlock: SubBlockConfig,
-  options?: { hosted?: boolean }
+  options?: { hosted?: boolean; values?: Record<string, unknown> }
 ): boolean {
-  const hosted = options?.hosted ?? getDeploymentShape().hosted
+  const shape = getDeploymentShape()
+  const hosted = options?.hosted ?? shape.hosted
   if (subBlock.hideWhenHosted && hosted) return true
-  if (subBlock.hideWhenEnvSet && anyEnvSet(subBlock.hideWhenEnvSet)) return true
+  const supplied = subBlock.hideWhenDeploymentSupplies
+  if (supplied && shape[supplied] === true) {
+    return !holdsOwnDeploymentSuppliedCredential(supplied, options?.values)
+  }
   return false
 }

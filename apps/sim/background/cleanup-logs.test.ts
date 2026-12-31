@@ -2,11 +2,11 @@ import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
 import { drizzleOrmMock } from '@sim/testing/mocks'
 import { largeValueMetadataMock } from '@sim/testing/mocks/large-value-metadata.mock'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface CleanupRow {

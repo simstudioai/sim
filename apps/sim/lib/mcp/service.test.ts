@@ -1,9 +1,9 @@
 import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 import { dbChainMockFns, loggerMock, resetDbChainMock } from '@sim/testing'
 import {
-  McpOauthRedirectRequiredMock,
   mcpOauthMock,
   mcpOauthMockFns,
+  McpOauthRedirectRequiredMock,
 } from '@sim/testing/mocks/mcp-oauth.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -101,10 +101,8 @@ vi.mock('@/lib/mcp/connection-manager', () => ({
   mcpConnectionManager: null,
 }))
 
-vi.mock('@/lib/mcp/domain-check', () => ({
-  MCP_EGRESS_PROFILE: 'selfHostedService',
-  OAUTH_EGRESS_PROFILE: 'contentFetch',
-  McpSsrfError: class McpSsrfError extends Error {},
+vi.mock('@/lib/mcp/domain-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mcp/domain-check')>()),
   isMcpDomainAllowed: (...args: unknown[]) => mockIsDomainAllowed(...args),
   validateMcpDomain: (...args: unknown[]) => mockValidateDomain(...args),
   validateMcpServerSsrf: (...args: unknown[]) => mockValidateSsrf(...args),
@@ -122,14 +120,20 @@ vi.mock('@/lib/mcp/storage', () => ({
 }))
 
 import { MAX_MCP_LAST_ERROR_LENGTH } from '@/lib/mcp/constants'
+import { McpDomainNotAllowedError, McpSsrfError } from '@/lib/mcp/domain-check'
 import { mcpService } from '@/lib/mcp/service'
-import { McpOauthAuthorizationRequiredError } from '@/lib/mcp/types'
+import {
+  McpMissingEnvVarsError,
+  McpOauthAuthorizationRequiredError,
+  McpServerUrlRefusedError,
+} from '@/lib/mcp/types'
 import { MCP_CONSTANTS } from '@/lib/mcp/utils'
 
 const mockLogger = vi.mocked(loggerMock.createLogger).mock.results.at(-1)?.value
 
 const WORKSPACE_ID = 'workspace-test'
 const USER_ID = 'user-test'
+const ACTING_USER = { userId: USER_ID, workspaceSecretsOnly: false }
 
 function dbRow(id: string, name: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -236,13 +240,13 @@ describe('McpService.discoverTools per-server caching', () => {
       .mockResolvedValueOnce([tool('a1', 'mcp-a')])
       .mockRejectedValueOnce(new McpOauthAuthorizationRequiredError('mcp-b', 'B'))
 
-    const first = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    const first = await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(first.map((t) => t.name)).toEqual(['a1'])
 
     mockListTools.mockClear()
     mockListTools.mockRejectedValueOnce(new McpOauthAuthorizationRequiredError('mcp-b', 'B'))
 
-    await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(mockListTools).toHaveBeenCalledTimes(1)
   })
 
@@ -256,8 +260,8 @@ describe('McpService.discoverTools per-server caching', () => {
       .mockResolvedValueOnce([tool('a1', 'mcp-a')])
       .mockResolvedValueOnce([tool('a-other', 'mcp-a')])
 
-    const first = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
-    const second = await mcpService.discoverTools(USER_ID, otherWorkspaceId)
+    const first = await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
+    const second = await mcpService.discoverTools(ACTING_USER, otherWorkspaceId)
 
     expect(first.map((t) => t.name)).toEqual(['a1'])
     expect(second.map((t) => t.name)).toEqual(['a-other'])
@@ -270,13 +274,13 @@ describe('McpService.discoverTools per-server caching', () => {
       .mockResolvedValueOnce([tool('a1', 'mcp-a')])
       .mockRejectedValueOnce(new Error('Request timed out'))
 
-    await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(mockListTools).toHaveBeenCalledTimes(2)
 
     mockListTools.mockClear()
     // Second call: a1 is success-cached, b is failure-cached. Neither should
     // hit the live transport — the slow server no longer blocks the response.
-    const second = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    const second = await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(second.map((t) => t.name)).toEqual(['a1'])
     expect(mockListTools).not.toHaveBeenCalled()
   })
@@ -292,7 +296,7 @@ describe('McpService.discoverTools per-server caching', () => {
       new UnauthorizedError(`Rejected Authorization: ${reflectedCredential}`)
     )
 
-    const first = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    const first = await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(first).toEqual([])
 
     await vi.waitFor(() => {
@@ -308,7 +312,7 @@ describe('McpService.discoverTools per-server caching', () => {
     expect(JSON.stringify(mockLogger?.warn.mock.calls)).not.toContain(reflectedCredential)
 
     mockListTools.mockClear()
-    const second = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    const second = await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(second).toEqual([])
     expect(mockListTools).not.toHaveBeenCalled()
   })
@@ -317,7 +321,7 @@ describe('McpService.discoverTools per-server caching', () => {
     mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A', { authType: 'oauth' })])
     mockResolveEnvVars.mockRejectedValue(new UnauthorizedError('OAuth token rejected'))
 
-    const first = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    const first = await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(first).toEqual([])
 
     await vi.waitFor(() => {
@@ -335,7 +339,7 @@ describe('McpService.discoverTools per-server caching', () => {
     )
 
     mockResolveEnvVars.mockClear()
-    await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
+    await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)
     expect(mockResolveEnvVars).toHaveBeenCalledTimes(1)
   })
 
@@ -350,7 +354,7 @@ describe('McpService.discoverTools per-server caching', () => {
       new McpOauthRedirectRequiredMock('https://auth.example.com/authorize')
     )
 
-    expect(await mcpService.discoverTools(USER_ID, WORKSPACE_ID)).toEqual([])
+    expect(await mcpService.discoverTools(ACTING_USER, WORKSPACE_ID)).toEqual([])
 
     await vi.waitFor(() => {
       expect(dbChainMockFns.set).toHaveBeenCalledWith(
@@ -364,13 +368,79 @@ describe('McpService.discoverTools per-server caching', () => {
     )
   })
 
+  it.each([
+    [
+      'environment variables the requester has not set',
+      () =>
+        mockResolveEnvVars.mockRejectedValue(
+          new McpMissingEnvVarsError(
+            ['TOKEN'],
+            { configuredBy: 'user-1' },
+            { userId: 'user-1', workspaceSecretsOnly: false }
+          )
+        ),
+      McpMissingEnvVarsError,
+    ],
+    [
+      'a stored URL the egress policy refuses',
+      () => mockValidateSsrf.mockRejectedValue(new McpSsrfError('resolves to a private address')),
+      McpServerUrlRefusedError,
+    ],
+    [
+      'a stored URL the domain allowlist no longer admits',
+      () => {
+        mockIsDomainAllowed.mockReturnValue(false)
+        mockValidateDomain.mockImplementation(() => {
+          throw new McpDomainNotAllowedError('removed.example.com')
+        })
+      },
+      McpServerUrlRefusedError,
+    ],
+  ])(
+    'answers a retry for %s with the same refusal, not a cooldown outage',
+    async (_, arrange, refusal) => {
+      mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
+      arrange()
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await expect(
+          mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
+        ).rejects.toBeInstanceOf(refusal)
+      }
+      expect(mockCacheAdapter.set).not.toHaveBeenCalledWith(
+        `workspace:${WORKSPACE_ID}:server:mcp-a:failure`,
+        expect.anything(),
+        expect.any(Number)
+      )
+    }
+  )
+
+  it('still cools down a server whose own reply points at a refused URL', async () => {
+    mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
+    mockListTools.mockRejectedValue(
+      new McpSsrfError('redirect target resolves to a private address')
+    )
+
+    await expect(
+      mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
+    ).rejects.toThrow()
+
+    await vi.waitFor(() =>
+      expect(mockCacheAdapter.set).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE_ID}:server:mcp-a:failure`,
+        expect.anything(),
+        expect.any(Number)
+      )
+    )
+  })
+
   it('retries a transient tools/list timeout and succeeds on the second attempt', async () => {
     mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
     mockListTools
       .mockRejectedValueOnce(new Error('Request timed out'))
       .mockResolvedValueOnce([tool('a1', 'mcp-a')])
 
-    const tools = await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+    const tools = await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
 
     expect(tools.map((t) => t.name)).toEqual(['a1'])
     expect(mockListTools).toHaveBeenCalledTimes(2)
@@ -383,7 +453,7 @@ describe('McpService.discoverTools per-server caching', () => {
       .mockRejectedValueOnce(new UnauthorizedError('stale key'))
       .mockResolvedValueOnce([tool('a1', 'mcp-a')])
 
-    const tools = await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+    const tools = await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
 
     expect(tools).toHaveLength(1)
     expect(mockListTools).toHaveBeenCalledTimes(2)
@@ -404,9 +474,9 @@ describe('McpService.discoverTools per-server caching', () => {
     ])
     mockListTools.mockRejectedValueOnce(new Error('Connection refused'))
 
-    await expect(mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)).rejects.toThrow(
-      'Connection refused'
-    )
+    await expect(
+      mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
+    ).rejects.toThrow('Connection refused')
 
     expectSqlSideFailureIncrement(failureStatusWrite('Connection refused'))
   })
@@ -423,7 +493,9 @@ describe('McpService.discoverTools per-server caching', () => {
     mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
     mockListTools.mockRejectedValueOnce(new Error(remoteBody))
 
-    await expect(mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)).rejects.toThrow()
+    await expect(
+      mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
+    ).rejects.toThrow()
 
     const write = dbChainMockFns.set.mock.calls
       .map(([values]) => values as Record<string, unknown> | undefined)
@@ -444,7 +516,7 @@ describe('McpService.discoverTools per-server caching', () => {
     mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
     mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
 
-    await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+    await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
 
     const guard = JSON.stringify(dbChainMockFns.where.mock.calls)
     expect(guard).toContain('deletedAt')
@@ -457,12 +529,12 @@ describe('McpService.discoverTools per-server caching', () => {
     mockListTools.mockRejectedValueOnce(new Error('Older request failed'))
     dbChainMockFns.returning.mockResolvedValueOnce([])
 
-    await expect(mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)).rejects.toThrow(
-      'Older request failed'
-    )
+    await expect(
+      mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
+    ).rejects.toThrow('Older request failed')
 
     mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
-    const tools = await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+    const tools = await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
 
     expect(tools.map((tool) => tool.name)).toEqual(['a1'])
     expect(mockListTools).toHaveBeenCalledTimes(2)
@@ -517,15 +589,22 @@ describe('McpService best-effort discovery', () => {
     mockListTools.mockRejectedValueOnce(new Error('Connection refused'))
 
     await expect(
-      mcpService.discoverServerTools(MEMBER_B, 'mcp-a', WORKSPACE_ID, 'cache-aside', undefined, {
-        bestEffort: true,
-      })
+      mcpService.discoverServerTools(
+        { userId: MEMBER_B, workspaceSecretsOnly: false },
+        'mcp-a',
+        WORKSPACE_ID,
+        'cache-aside',
+        undefined,
+        {
+          bestEffort: true,
+        }
+      )
     ).rejects.toThrow('Connection refused')
     expectNoSharedStateWrites()
 
     mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
     const tools = await mcpService.discoverServerTools(
-      USER_ID,
+      ACTING_USER,
       'mcp-a',
       WORKSPACE_ID,
       'cache-aside',
@@ -540,7 +619,7 @@ describe('McpService best-effort discovery', () => {
       dbRow('mcp-a', 'A', { headers: { Authorization: 'Bearer {{MY_TOKEN}}' } }),
     ])
     mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
-    expect(await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)).toHaveLength(1)
+    expect(await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)).toHaveLength(1)
     resetDbChainMock()
     wireSelectsToWorkspaceRows()
     mockCacheAdapter.set.mockClear()
@@ -548,20 +627,28 @@ describe('McpService best-effort discovery', () => {
     mockListTools.mockClear()
     mockConnect.mockClear()
 
-    mockFindMissingEnvVars.mockImplementation(async (_config: unknown, userId: string) =>
-      userId === MEMBER_B ? ['MY_TOKEN'] : []
+    mockFindMissingEnvVars.mockImplementation(
+      async (_config: unknown, { userId }: { userId: string }) =>
+        userId === MEMBER_B ? ['MY_TOKEN'] : []
     )
     await expect(
-      mcpService.discoverServerTools(MEMBER_B, 'mcp-a', WORKSPACE_ID, 'cache-aside', undefined, {
-        bestEffort: true,
-      })
+      mcpService.discoverServerTools(
+        { userId: MEMBER_B, workspaceSecretsOnly: false },
+        'mcp-a',
+        WORKSPACE_ID,
+        'cache-aside',
+        undefined,
+        {
+          bestEffort: true,
+        }
+      )
     ).rejects.toThrow('MY_TOKEN')
     expect(mockConnect).not.toHaveBeenCalled()
     expect(mockListTools).not.toHaveBeenCalled()
     expectNoSharedStateWrites()
 
     const tools = await mcpService.discoverServerTools(
-      USER_ID,
+      ACTING_USER,
       'mcp-a',
       WORKSPACE_ID,
       'cache-aside',
@@ -582,7 +669,7 @@ describe('McpService best-effort discovery', () => {
 
       await expect(
         mcpService.discoverServerTools(
-          MEMBER_B,
+          { userId: MEMBER_B, workspaceSecretsOnly: false },
           'mcp-a',
           WORKSPACE_ID,
           'cache-aside',
@@ -615,7 +702,7 @@ describe('McpService best-effort discovery', () => {
 
       await expect(
         mcpService.discoverServerTools(
-          MEMBER_B,
+          { userId: MEMBER_B, workspaceSecretsOnly: false },
           'mcp-a',
           WORKSPACE_ID,
           'cache-aside',
@@ -636,7 +723,7 @@ describe('McpService best-effort discovery', () => {
     mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
 
     await mcpService.discoverServerTools(
-      MEMBER_B,
+      { userId: MEMBER_B, workspaceSecretsOnly: false },
       'mcp-a',
       WORKSPACE_ID,
       'cache-aside',
@@ -658,7 +745,7 @@ describe('McpService best-effort discovery', () => {
     it('leaves status, cooldown and the cached tools as they were when discovery fails', async () => {
       mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A')])
       mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
-      await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+      await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
       resetDbChainMock()
       wireSelectsToWorkspaceRows()
       mockCacheAdapter.set.mockClear()
@@ -667,14 +754,21 @@ describe('McpService best-effort discovery', () => {
       mockListTools.mockRejectedValueOnce(new Error('Connection refused'))
 
       await expect(
-        mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID, 'skip-cache', undefined, {
-          requireComplete: true,
-          readOnly: true,
-        })
+        mcpService.discoverServerTools(
+          ACTING_USER,
+          'mcp-a',
+          WORKSPACE_ID,
+          'skip-cache',
+          undefined,
+          {
+            requireComplete: true,
+            readOnly: true,
+          }
+        )
       ).rejects.toThrow('Connection refused')
 
       expectNoSharedStateWrites()
-      const cached = await mcpService.discoverServerTools(USER_ID, 'mcp-a', WORKSPACE_ID)
+      const cached = await mcpService.discoverServerTools(ACTING_USER, 'mcp-a', WORKSPACE_ID)
       expect(cached.map((t) => t.name)).toEqual(['a1'])
       expect(mockListTools).toHaveBeenCalledOnce()
     })
@@ -684,7 +778,7 @@ describe('McpService best-effort discovery', () => {
       mockListTools.mockResolvedValueOnce([tool('a1', 'mcp-a')])
 
       await mcpService.discoverServerTools(
-        USER_ID,
+        ACTING_USER,
         'mcp-a',
         WORKSPACE_ID,
         'skip-cache',

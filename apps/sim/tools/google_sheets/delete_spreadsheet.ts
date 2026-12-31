@@ -18,7 +18,7 @@ export const deleteSpreadsheetV2Tool: ToolConfig<
   GoogleSheetsV2DeleteSpreadsheetResponse
 > = {
   id: 'google_sheets_delete_spreadsheet_v2',
-  name: 'Delete Spreadsheet V2',
+  name: 'Delete Spreadsheet',
   description: 'Permanently delete a Google Sheets spreadsheet using the Google Drive API',
   version: '2.0.0',
   effect: 'write',

@@ -2,8 +2,8 @@ import type { CreatePurchaseParams, CreatePurchaseResponse } from '@/tools/reven
 import {
   extractCustomer,
   extractSubscriber,
-  SUBSCRIBER_OUTPUT,
   shapeSubscriber,
+  SUBSCRIBER_OUTPUT,
   throwIfRevenueCatError,
 } from '@/tools/revenuecat/types'
 import type { ToolConfig } from '@/tools/types'

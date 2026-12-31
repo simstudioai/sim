@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 import type { QuickBooksEnvironment } from '@/tools/quickbooks/client'
 
 export interface QuickBooksOAuthClientConfig {
@@ -90,7 +90,7 @@ export async function decryptQuickBooksOAuthClientConfig(
   const { decrypted } = await decryptSecret(encryptedValue)
   let value: unknown
   try {
-    value = JSON.parse(decrypted)
+    value = parseSecretJson(decrypted)
   } catch {
     throw new QuickBooksOAuthClientConfigurationError(
       'QuickBooks OAuth client configuration is invalid'

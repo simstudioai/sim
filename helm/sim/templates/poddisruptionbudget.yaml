@@ -22,7 +22,7 @@ metadata:
   name: {{ include "sim.fullname" $ }}-app-pdb
   namespace: {{ $.Release.Namespace }}
   labels:
-    {{- include "sim.app.labels" $ | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" $ "component" "app") | nindent 4 }}
 spec:
   {{- if .minAvailable }}
   minAvailable: {{ .minAvailable }}
@@ -36,10 +36,15 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "sim.app.selectorLabels" $ | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" $ "component" "app") | nindent 6 }}
 {{- end }}
 {{- end }}
-{{- $rtPdbAuto := and (kindIs "invalid" .Values.podDisruptionBudget.enabled) (or (gt (int .Values.realtime.replicaCount) 1) (gt $hpaMin 1)) -}}
+{{- /* Realtime has its own HPA only when autoscaling.realtime.enabled (see hpa.yaml). */ -}}
+{{- $rtHpaMin := 0 -}}
+{{- if and .Values.autoscaling.enabled .Values.autoscaling.realtime.enabled -}}
+{{- $rtHpaMin = $hpaMin -}}
+{{- end -}}
+{{- $rtPdbAuto := and (kindIs "invalid" .Values.podDisruptionBudget.enabled) (or (gt (int .Values.realtime.replicaCount) 1) (gt $rtHpaMin 1)) -}}
 {{- if and .Values.realtime.enabled (or (eq .Values.podDisruptionBudget.enabled true) $rtPdbAuto) }}
 {{- with .Values.podDisruptionBudget }}
 ---
@@ -49,7 +54,7 @@ metadata:
   name: {{ include "sim.fullname" $ }}-realtime-pdb
   namespace: {{ $.Release.Namespace }}
   labels:
-    {{- include "sim.realtime.labels" $ | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" $ "component" "realtime") | nindent 4 }}
 spec:
   {{- if .minAvailable }}
   minAvailable: {{ .minAvailable }}
@@ -63,7 +68,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "sim.realtime.selectorLabels" $ | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" $ "component" "realtime") | nindent 6 }}
 {{- end }}
 {{- end }}
 {{- if and .Values.copilot.enabled .Values.copilot.server.podDisruptionBudget.enabled }}
@@ -75,7 +80,7 @@ metadata:
   name: {{ include "sim.fullname" $ }}-copilot-pdb
   namespace: {{ $.Release.Namespace }}
   labels:
-    {{- include "sim.copilot.labels" $ | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" $ "component" "copilot") | nindent 4 }}
 spec:
   {{- if .minAvailable }}
   minAvailable: {{ .minAvailable }}
@@ -89,6 +94,6 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "sim.copilot.selectorLabels" $ | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" $ "component" "copilot") | nindent 6 }}
 {{- end }}
 {{- end }}

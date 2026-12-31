@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { JupyterUploadBody } from '@/lib/api/contracts/storage-transfer'
 import type { JupyterProxyBody } from '@/lib/api/contracts/tools/jupyter'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
@@ -24,6 +25,7 @@ import { createInternalToolFileResult } from '@/lib/internal/tool-operations/fil
 import type { InternalToolOperationResult } from '@/lib/internal/tool-operations/types'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 
 const uploadLogger = createLogger('JupyterUploadAPI')
 
@@ -34,6 +36,8 @@ export interface JupyterOperationContext {
 
 export interface JupyterUploadOperationContext extends JupyterOperationContext {
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 function validationErrorResponse(error: UnsafeJupyterPathError | InvalidJupyterTargetError) {
@@ -180,6 +184,8 @@ export async function executeJupyterUpload(
 
   const file = await resolveJupyterUploadFile(input, {
     userId: context.userId,
+    workspaceId: context.workspaceId,
+    fileReader: context.fileReader,
     requestId,
     logger: uploadLogger,
     signal,
@@ -193,7 +199,7 @@ export async function executeJupyterUpload(
     )
   }
 
-  const destinationDirectory = (input.directory ?? '').replace(/\/+$/, '')
+  const destinationDirectory = stripTrailingSlashes(input.directory ?? '')
   const destinationPath = destinationDirectory
     ? `${destinationDirectory}/${file.fileName}`
     : file.fileName

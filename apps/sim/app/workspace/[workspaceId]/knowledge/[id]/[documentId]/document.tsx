@@ -26,8 +26,8 @@ import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { formatTokenCount } from '@/lib/tokenization'
 import {
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
@@ -92,9 +92,7 @@ const logger = createLogger('Document')
  * action starts the download first.
  */
 const loadChunkEditor = () =>
-  import(
-    '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/chunk-editor/chunk-editor'
-  )
+  import('@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/chunk-editor/chunk-editor')
 const ChunkEditor = dynamic(() => loadChunkEditor().then((m) => m.ChunkEditor), {
   loading: () => null,
 })
@@ -122,11 +120,11 @@ function UnsavedChangesModal({ open, onOpenChange, onDiscard }: UnsavedChangesMo
     <ChipConfirmModal
       open={open}
       onOpenChange={onOpenChange}
-      srTitle='Unsaved Changes'
-      title='Unsaved Changes'
-      text='You have unsaved changes. Are you sure you want to discard them?'
+      srTitle='Unsaved changes'
+      title='Unsaved changes'
+      text='Discard your unsaved changes?'
       dismissLabel='Keep editing'
-      confirm={{ label: 'Discard Changes', onClick: onDiscard }}
+      confirm={{ label: 'Discard changes', onClick: onDiscard }}
     />
   )
 }
@@ -202,7 +200,7 @@ function ChunkLoadError({ message, kind }: ChunkLoadErrorProps) {
   return (
     <EmptyState
       graphic={<TriangleAlert className='size-[24px] text-[var(--text-error)]' />}
-      title={kind === 'search' ? 'Search failed' : "Couldn't load chunks"}
+      title={kind === 'search' ? 'Search failed' : 'Failed to load chunks'}
       description={truncate(message, ERROR_MESSAGE_MAX_LENGTH)}
     />
   )
@@ -784,7 +782,7 @@ export function Document({
               setEnabledFilter([])
               setSelectedChunks(new Set())
             }}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-[var(--text-secondary)] text-caption transition-colors hover-hover:bg-[var(--surface-active)]'
+            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
           >
             Clear all filters
           </button>
@@ -1033,10 +1031,10 @@ export function Document({
               content: (
                 <div className='flex items-center gap-2'>
                   <FileText className='size-5 shrink-0 text-[var(--text-muted)]' />
-                  <span className='text-[var(--text-muted)] text-sm italic'>
-                    {processingStatus === 'pending' && 'Document processing pending...'}
-                    {processingStatus === 'processing' && 'Document processing in progress...'}
-                    {processingStatus === 'failed' && 'Document processing failed'}
+                  <span className='text-sm text-[var(--text-muted)] italic'>
+                    {processingStatus === 'pending' && 'Waiting to process...'}
+                    {processingStatus === 'processing' && 'Processing document...'}
+                    {processingStatus === 'failed' && 'Failed to process document'}
                     {processingStatus === 'skipped' &&
                       (processingError ? `Skipped · ${processingError}` : 'Document skipped')}
                     {!processingStatus && 'Document not ready'}
@@ -1099,11 +1097,11 @@ export function Document({
             ? 'Create failed'
             : 'Save failed'
           : isCreatingNewChunk
-            ? 'Create Chunk'
+            ? 'Create chunk'
             : 'Save'
 
   const newChunkBreadcrumbs = useMemo<BreadcrumbItem[]>(
-    () => documentTrail({ label: 'New Chunk', terminal: true }, handleBackAttempt),
+    () => documentTrail({ label: 'New chunk', terminal: true }, handleBackAttempt),
     [documentTrail, handleBackAttempt]
   )
 
@@ -1232,7 +1230,7 @@ export function Document({
         <Resource>
           <Resource.Header icon={FileText} breadcrumbs={loadingBreadcrumbs} />
           <div className='flex flex-1 items-center justify-center'>
-            <span className='text-[var(--text-muted)] text-sm'>Loading chunk…</span>
+            <span className='text-sm text-[var(--text-muted)]'>Loading chunk...</span>
           </div>
         </Resource>
       )
@@ -1302,7 +1300,7 @@ export function Document({
               <EmptyState
                 graphic={<FileX className='size-[24px] text-[var(--text-icon)]' />}
                 title='Nothing to index'
-                description='This image holds no searchable information, such as a logo or an icon.'
+                description='This image has no searchable content.'
               />
             ) : undefined
           }
@@ -1344,26 +1342,21 @@ export function Document({
       <ChipConfirmModal
         open={showDeleteDocumentDialog}
         onOpenChange={setShowDeleteDocumentDialog}
-        srTitle='Delete Document'
-        title='Delete Document'
+        srTitle='Delete document'
+        title='Delete document'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: effectiveDocumentName, bold: true },
           '? ',
           {
-            text: `This will permanently delete the document and all ${documentData?.chunkCount ?? 0} chunk${documentData?.chunkCount === 1 ? '' : 's'} within it.`,
+            text: documentData?.connectorId
+              ? 'It will be excluded from search and future syncs. To only hide it from search, disable it instead.'
+              : 'This cannot be undone.',
             error: true,
           },
-          ' ',
-          documentData?.connectorId
-            ? {
-                text: 'This document is synced from a connector. Deleting it will permanently exclude it from future syncs. To temporarily hide it from search, disable it instead.',
-                error: true,
-              }
-            : 'This action cannot be undone.',
         ]}
         confirm={{
-          label: 'Delete Document',
+          label: 'Delete document',
           onClick: handleDeleteDocument,
           pending: isDeletingDocument,
           pendingLabel: 'Deleting...',

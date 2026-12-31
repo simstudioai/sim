@@ -16,13 +16,25 @@ describe('parseSetupArguments', () => {
     })
   })
 
-  it('accepts --yes only for update', () => {
-    expect(parseSetupArguments(['update', '--yes'])).toEqual({
+  it.each(['update', 'down', 'reset'] as const)('accepts --yes for %s', (command) => {
+    expect(parseSetupArguments([command, '--yes'])).toEqual({
       kind: 'lifecycle',
-      command: 'update',
+      command,
       yes: true,
     })
+  })
+
+  it('rejects --yes for commands that never ask', () => {
     expect(() => parseSetupArguments(['stop', '--yes'])).toThrow('stop does not accept: --yes')
+  })
+
+  it('rejects an unknown add feature as a usage error', () => {
+    expect(() => parseSetupArguments(['add', 'emial'])).toThrow(
+      expect.objectContaining({
+        name: 'SetupArgumentError',
+        message: expect.stringContaining('Unknown feature "emial"'),
+      })
+    )
   })
 
   it.each([

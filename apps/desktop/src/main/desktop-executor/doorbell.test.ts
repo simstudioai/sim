@@ -1,3 +1,4 @@
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { describe, expect, it, vi } from 'vitest'
 import { DeviceRequestError } from '@/main/desktop-executor/client'
 import { InboxDoorbell, parseServerSentEvents } from '@/main/desktop-executor/doorbell'
@@ -150,6 +151,42 @@ describe('InboxDoorbell', () => {
     await vi.waitFor(() => expect(connections).toHaveLength(2))
     await vi.waitFor(() => expect(counts.rings).toBe(2))
     doorbell.stop()
+  })
+
+  it('stays connected when a stopped connection ends after its replacement opened', async () => {
+    /** Streams that ignore abort, so the test decides when a stopped one finally ends. */
+    const streams: ReadableStreamDefaultController<Uint8Array>[] = []
+    const counts = { rings: 0, disconnects: 0 }
+    const doorbell = new InboxDoorbell({
+      client: {
+        openInboxStream: async () =>
+          new ReadableStream<Uint8Array>({ start: (c) => void streams.push(c) }),
+      },
+      onRing: () => {
+        counts.rings += 1
+      },
+      onDisconnect: () => {
+        counts.disconnects += 1
+      },
+      onUnregistered: () => {},
+      retryBaseMs: 5,
+    })
+    doorbell.start()
+    await vi.waitFor(() => expect(doorbell.connected).toBe(true))
+
+    doorbell.stop()
+    doorbell.start()
+    await vi.waitFor(() => expect(counts.rings).toBe(2))
+    streams[0]?.close()
+    await flushMacrotask()
+
+    expect(doorbell.connected).toBe(true)
+    expect(counts.disconnects).toBe(0)
+
+    doorbell.stop()
+    streams[1]?.close()
+    await vi.waitFor(() => expect(doorbell.connected).toBe(false))
+    expect(counts.disconnects).toBe(1)
   })
 
   it('starts on wake after sleep stopped it', async () => {

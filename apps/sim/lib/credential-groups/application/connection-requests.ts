@@ -1,8 +1,13 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { ExecutorOrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import { user } from '@sim/db/schema'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
+import { and, eq } from 'drizzle-orm'
 import { type AuthorizingUseCase, defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
+  CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
   credentialGroupDelegationPolicy,
   requireCredentialGroupWorkflowActor,
   requireCurrentWorkflow,
@@ -32,6 +37,10 @@ import {
   recordCredentialGroupConnectionRequest,
 } from '@/lib/credential-groups/connection-requests'
 import {
+  type CredentialGroupEnrollmentAccess,
+  loadCredentialGroupEnrollmentAccessForSubject,
+} from '@/lib/credential-groups/credentials'
+import {
   activeOptionsForProviderId,
   findCredentialGroupProviderFromProviderId,
   getCredentialGroupProviderService,
@@ -44,6 +53,14 @@ interface OrganizationAccountConnectionInput {
   providerId: string
   /** Where the connect page offers to send the person once connected; never a URL. */
   returnTo?: ConnectReturnDestination
+}
+
+type AskerAccountInput = Omit<OrganizationAccountConnectionInput, 'email'> & {
+  /**
+   * The run's person, as a second principal beside the run's workspace authority, never as an ID:
+   * the organization delegation `createExecutorOrganizationPrincipal` minted from `principal`.
+   */
+  asker: ExecutorOrganizationDelegatedPrincipal
 }
 
 interface OrganizationAccountConnectionStatusResult {
@@ -116,7 +133,7 @@ function requireAllowedProviderOptions(
 function personConnectUrl(
   context: OrganizationAccountsWorkspaceContext,
   email: string,
-  input: OrganizationAccountConnectionInput
+  input: Pick<OrganizationAccountConnectionInput, 'providerId' | 'returnTo'>
 ): string {
   return buildCredentialGroupConnectUrl({
     publicId: context.publicId,
@@ -141,26 +158,143 @@ export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceU
     requireCredentialGroupWorkflowActor(principal)
     context.workspaceAccessPolicy = await requireOrganizationAccountsWorkspaceAccess(context)
   },
-  execute: async ({ input, context }): Promise<OrganizationAccountConnectionStatusResult> => {
+  execute: async ({ input, context }) => {
     const email = requireEmail(input.email)
     const { options } = requireAllowedProviderOptions(
       context,
       requireWorkspacePolicy(context),
       input.providerId
     )
-    const { status, credentialId } = await loadOrganizationAccountConnectionStatus({
-      organizationId: context.organizationId,
-      credentialGroupId: context.credentialGroupId,
-      credentialGroupOptionIds: options.map((option) => option.id),
-      email,
-      providerId: input.providerId,
-    })
-    return {
-      status,
-      connected: status === 'connected',
-      credentialId,
-      connectUrl: personConnectUrl(context, email, input),
-    }
+    return connectionStatusFor(context, options, { ...input, email }, email)
+  },
+})
+
+/**
+ * The person's status, read from the enrollment at `enrolledEmail` (none: not connected), with a
+ * connect link for `input.email`, the address the connect page checks the viewer against.
+ */
+async function connectionStatusFor(
+  context: OrganizationAccountsWorkspaceContext,
+  options: { id: string }[],
+  input: OrganizationAccountConnectionInput,
+  enrolledEmail: string | null
+): Promise<OrganizationAccountConnectionStatusResult> {
+  const { status, credentialId } = enrolledEmail
+    ? await loadOrganizationAccountConnectionStatus({
+        organizationId: context.organizationId,
+        credentialGroupId: context.credentialGroupId,
+        credentialGroupOptionIds: options.map((option) => option.id),
+        email: enrolledEmail,
+        providerId: input.providerId,
+      })
+    : { status: 'not_connected' as const, credentialId: null }
+  return {
+    status,
+    connected: status === 'connected',
+    credentialId,
+    connectUrl: personConnectUrl(context, input.email, input),
+  }
+}
+
+/** Shown for a run with no person: a schedule, workspace API key, chat, or other webhook. */
+export const NO_ASKER_MESSAGE =
+  'This uses the account of the person who started the run, and this run has no person: start it in Sim, or from a message to your own Slack bot.'
+
+const ASKER_MISMATCH =
+  'Sim could not match the person asking to their own organization accounts, so it used none.'
+
+/**
+ * The asker's user ID, from the organization delegation the executor minted out of the same
+ * binding as `principal`: one `delegationId`, audience and organization.
+ */
+function requireRunAsker(
+  principal: Principal,
+  asker: ExecutorOrganizationDelegatedPrincipal,
+  context: OrganizationAccountsWorkspaceContext
+): string {
+  if (
+    principal.kind !== 'delegated' ||
+    asker.kind !== 'organization_delegated' ||
+    asker.delegationId !== principal.delegationId ||
+    asker.audience !== CREDENTIAL_GROUP_DELEGATION_AUDIENCE ||
+    asker.organizationId !== context.organizationId ||
+    asker.resourceScope.workspaceId !== context.workspaceId
+  )
+    throw new OrchestrationError('forbidden', ASKER_MISMATCH)
+  return asker.subjectUserId
+}
+
+/**
+ * The asker's own enrollment, after checking that the asker is this run's subject: the Sim user
+ * who started it, or the member whose connected Slack account sent the message.
+ */
+async function requireAskerEnrollment(
+  principal: Principal,
+  credentialGroupId: string,
+  askerUserId: string
+): Promise<CredentialGroupEnrollmentAccess | null> {
+  const subject = requireCredentialGroupWorkflowActor(principal)
+  if (!subject) throw new OrchestrationError('forbidden', NO_ASKER_MESSAGE)
+  if (subject.kind === 'sim_user' && subject.userId !== askerUserId)
+    throw new OrchestrationError('forbidden', ASKER_MISMATCH)
+  const own = await loadCredentialGroupEnrollmentAccessForSubject(credentialGroupId, {
+    kind: 'sim_user',
+    userId: askerUserId,
+  })
+  if (subject.kind === 'sim_user') return own
+  const bySender = await loadCredentialGroupEnrollmentAccessForSubject(credentialGroupId, subject)
+  if (!own || bySender?.enrollmentId !== own.enrollmentId)
+    throw new OrchestrationError('forbidden', ASKER_MISMATCH)
+  return own
+}
+
+/** The address the connect page checks a link against: the person's current verified email. */
+async function requireVerifiedEmail(userId: string): Promise<string> {
+  const [row] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(and(eq(user.id, userId), eq(user.emailVerified, true)))
+    .limit(1)
+  if (!row)
+    throw new OrchestrationError(
+      'forbidden',
+      'Verify your email address in Sim before a workflow can use your organization accounts.'
+    )
+  return normalizeEmail(row.email)
+}
+
+/**
+ * Get Connection Status for the person who started the run instead of an email the workflow
+ * supplies. Someone with no enrollment is never looked up by email, which could land on an
+ * enrollment another person still holds.
+ *
+ * Two identities, each doing one job: `principal` is the run's executor delegation and authorizes
+ * the workspace as every Credential block operation does, and `input.asker` names the person,
+ * accepted only as a delegation minted from that same binding. No input can name anyone else.
+ */
+export const getAskerAccountConnectionStatus = defineAuthorizedWorkspaceUseCase({
+  operation: credentialGroupOperations.getConnectionStatus,
+  resolveContext: ({ input }: { input: AskerAccountInput }) =>
+    resolveOrganizationAccountsWorkspaceContext(input.workspaceId),
+  authorizationOptions: { delegation: credentialGroupDelegationPolicy },
+  async authorizeResource({ principal, context }) {
+    requireCredentialGroupWorkflowActor(principal)
+    context.workspaceAccessPolicy = await requireOrganizationAccountsWorkspaceAccess(context)
+  },
+  execute: async ({ principal, input: { asker, ...request }, context }) => {
+    const { options } = requireAllowedProviderOptions(
+      context,
+      requireWorkspacePolicy(context),
+      request.providerId
+    )
+    const askerUserId = requireRunAsker(principal, asker, context)
+    const enrollment = await requireAskerEnrollment(
+      principal,
+      context.credentialGroupId,
+      askerUserId
+    )
+    const email = await requireVerifiedEmail(askerUserId)
+    return connectionStatusFor(context, options, { ...request, email }, enrollment?.email ?? null)
   },
 })
 

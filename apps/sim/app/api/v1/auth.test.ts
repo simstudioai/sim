@@ -22,6 +22,8 @@ describe('v1 API key authentication', () => {
       keyId: 'key-1',
       keyType: 'personal',
       access: 'write',
+      keyName: 'Key',
+      scopes: null,
     })
 
     await expect(

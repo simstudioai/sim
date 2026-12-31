@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { webhook, workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -17,8 +18,8 @@ const logger = createLogger('WebhookDisableNotifications')
 const MAX_TRIGGER_DISABLE_RECIPIENTS = 20
 
 /**
- * Emails the workflow's owner and the workspace admins after Sim turns a polling
- * trigger off on its own. Callers invoke it once per `active -> disabled`
+ * Records in the audit log that Sim turned a polling trigger off on its own, then emails the
+ * workflow's owner and the workspace admins. Callers invoke it once per `active -> disabled`
  * transition. Best-effort by contract: this never throws, because a mail failure
  * must not fault the poll that called it.
  */
@@ -36,6 +37,7 @@ export async function notifyWebhookAutoDisabled(params: {
         workflowName: workflow.name,
         ownerUserId: workflow.userId,
         workspaceId: workflow.workspaceId,
+        provider: webhook.provider,
       })
       .from(webhook)
       .innerJoin(workflow, eq(workflow.id, webhook.workflowId))
@@ -46,6 +48,24 @@ export async function notifyWebhookAutoDisabled(params: {
       logger.warn('Webhook auto-disabled but its workflow could not be read', { webhookId, reason })
       return
     }
+
+    recordAudit({
+      workspaceId: row.workspaceId,
+      actorId: null,
+      actorName: 'System',
+      action: AuditAction.WEBHOOK_UPDATED,
+      resourceType: AuditResourceType.WEBHOOK,
+      resourceId: webhookId,
+      resourceName: row.provider ?? undefined,
+      description: `Sim turned off a trigger of workflow "${row.workflowName}"`,
+      metadata: {
+        workflowId: row.workflowId,
+        provider: row.provider,
+        enabled: false,
+        reason,
+        ...(failedCount !== undefined ? { failedCount } : {}),
+      },
+    })
 
     const recipients = await resolveOwnerAndAdminRecipients(
       row.ownerUserId,

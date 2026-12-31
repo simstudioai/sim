@@ -1,7 +1,7 @@
 import {
   type AnchorKey,
-  type CompileResult,
   codeFrame,
+  type CompileResult,
   type Diagnostic,
   encodeAnchor,
   framesSource,
@@ -168,10 +168,11 @@ export function normalizeChangedValues(
         .filter((field) => evaluateSubBlockCondition(field.condition, values))
         .map((field) => [field.id, field])
     )
-    let subBlocks = block.subBlocks
+    /** Copied on the first normalized field, so an unchanged block is never rewritten. */
+    let subBlocks: typeof block.subBlocks | undefined
     for (const fieldId of modifiedFields.get(id) ?? Object.keys(original.subBlocks ?? {})) {
       const field = visible.get(fieldId)
-      const stored = subBlocks?.[fieldId]
+      const stored = (subBlocks ?? block.subBlocks)?.[fieldId]
       if (!field || !stored) continue
       const result = validateValueForSubBlockType(field, stored.value, field.id, block.type, id)
       if (!result.valid) {
@@ -197,13 +198,11 @@ export function normalizeChangedValues(
             param: fieldId,
           })
         }
-        subBlocks = {
-          ...subBlocks,
-          [fieldId]: { ...stored, value: result.value, type: field.type },
-        }
+        subBlocks ??= { ...block.subBlocks }
+        subBlocks[fieldId] = { ...stored, value: result.value, type: field.type }
       }
     }
-    if (subBlocks !== block.subBlocks) write(id, { ...block, subBlocks })
+    if (subBlocks) write(id, { ...block, subBlocks })
   }
   return { blocks, diagnostics }
 }

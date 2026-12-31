@@ -14,7 +14,13 @@ vi.mock('@/lib/internal/sendgrid/client', () => ({ sendSendGridMail: mocks.send 
 
 import { executeSendGridSend } from '@/lib/internal/sendgrid/operations'
 
-const context = { headers: new Headers(), requestId: 'request-1', userId: 'user-1' }
+const context = {
+  headers: new Headers(),
+  requestId: 'request-1',
+  userId: 'user-1',
+  workspaceId: 'workspace-1',
+  fileReader: () => null,
+}
 
 describe('SendGrid operation', () => {
   beforeEach(() => {

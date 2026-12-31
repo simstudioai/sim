@@ -10,10 +10,18 @@ import {
   type TokenBucketConfig,
 } from '@/lib/core/rate-limiter'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { hasEmailService } from '@/lib/messaging/email/mailer'
 
 export const dynamic = 'force-dynamic'
 
 const logger = createLogger('ForgetPasswordAPI')
+
+/**
+ * Read by the person asking for a reset and by an administrator adding a user without a password,
+ * so it states the cause rather than whom to ask.
+ */
+const NO_EMAIL_SERVICE_MESSAGE =
+  'No email service is set up on this deployment, so password reset emails can’t be sent.'
 
 /** Sized to absorb a frustrated user retrying, not to be tight. */
 const RESET_EMAIL_RATE_LIMIT: TokenBucketConfig = {
@@ -47,6 +55,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     if (!parsed.success) return parsed.response
 
     const { email, redirectTo } = parsed.data.body
+
+    // Refused before Better Auth looks the address up, so every address gets the same answer.
+    if (!hasEmailService()) {
+      return NextResponse.json({ message: NO_EMAIL_SERVICE_MESSAGE }, { status: 503 })
+    }
 
     /**
      * Enforced before any lookup, and identically whether or not the account

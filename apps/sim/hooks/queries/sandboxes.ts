@@ -62,6 +62,7 @@ export function useSandboxes(workspaceId?: string) {
     enabled: Boolean(workspaceId),
     // Builds are the only thing that changes without a user action, so the poll
     // runs only while one is in flight and stops on the first terminal read.
+    // rq-lint-allow: known gap: the MAX_BUILD_POLLS counter cap never resets; pending a server stalled signal for dead builds
     refetchInterval: (query) =>
       query.state.data &&
       hasPendingBuild(query.state.data.sandboxes) &&

@@ -102,6 +102,30 @@ export function getBlockByToolName(toolName: string): BlockConfig | undefined {
   return blockByTool.get(toolName)
 }
 
+let blockTypesByTool: Map<string, string[]> | undefined
+
+/**
+ * Every registered block type whose `tools.access` declares any version of the tool, hidden and
+ * superseded blocks included, in registry order. Versions are folded together, as the integration
+ * catalog folds them, so a tool version no block lists still has the owners of the versions that
+ * are listed. Empty for a tool no block exposes.
+ */
+export function getBlockTypesByToolName(toolName: string): readonly string[] {
+  if (!blockTypesByTool) {
+    const index = new Map<string, string[]>()
+    for (const block of Object.values(BLOCK_REGISTRY)) {
+      for (const accessId of block.tools?.access ?? []) {
+        const key = stripVersionSuffix(accessId)
+        const owners = index.get(key)
+        if (!owners) index.set(key, [block.type])
+        else if (!owners.includes(block.type)) owners.push(block.type)
+      }
+    }
+    blockTypesByTool = index
+  }
+  return blockTypesByTool.get(stripVersionSuffix(toolName)) ?? []
+}
+
 /**
  * Resolve the canonical (highest-version) block for a base type. Handles
  * versioned variants like `confluence_v2`: callers pass `confluence` and

@@ -21,7 +21,7 @@ export const updateTableRowTool: ToolConfig<ExcelUpdateRowParams, ExcelRowRespon
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: {
     ...EXCEL_WORKBOOK_PARAMS,
     tableName: EXCEL_TABLE_PARAM,

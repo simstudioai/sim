@@ -3,6 +3,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 export const organizationSearchChatOperation = defineOrganizationOperation({
   id: 'knowledge.chat',
   oauthScope: 'search:read',
+  personalApiKeyScopes: ['assistant:use'],
   minimumRole: 'member',
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
   capability: 'copilot.use',
@@ -16,6 +17,8 @@ export const organizationSearchChatOperation = defineOrganizationOperation({
 export const listMyChatHistoryOperation = defineOrganizationOperation({
   id: 'knowledge.chat_history.list',
   oauthScope: 'search:read',
+  /** What it lists is the person's chats, answers included, so a Search key does not read it. */
+  personalApiKeyScopes: ['assistant:use'],
   minimumRole: 'member',
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
   delegationAudience: 'sim:knowledge',

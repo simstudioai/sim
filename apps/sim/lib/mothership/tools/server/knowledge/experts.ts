@@ -3,14 +3,18 @@ import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { searchExpertsInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
-import { ORGANIZATION_TOOL_CATALOG } from '@/lib/internal/organization-search/catalog'
-import { searchExperts } from '@/lib/knowledge/application/experts'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
+import {
+  expertReportingLineHint,
+  ORGANIZATION_TOOL_CATALOG,
+} from '@/lib/internal/organization-search/catalog'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
   executeCopilotOrganizationKnowledgeUseCase,
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('SearchExpertsTool')
@@ -46,6 +50,7 @@ export const searchExpertsServerTool: BaseServerTool = {
           success: false,
           message: 'Expert search arguments contain protected content. Rephrase them.',
         }
+      const { searchExperts } = await import('@/ee/sim-search/application/experts')
       const data = await executeCopilotOrganizationKnowledgeUseCase(context, searchExperts, {
         ...input.data,
         organizationId: context.organizationId,
@@ -68,6 +73,7 @@ export const searchExpertsServerTool: BaseServerTool = {
         success: true,
         message: [
           `Found ${data.experts.length} experts in the directory, highest score first.`,
+          data.experts.length ? expertReportingLineHint('search_people') : '',
           data.otherContributors?.length
             ? `otherContributors lists ${data.otherContributors.length} more people the sources name who are not matched to the directory.`
             : '',
@@ -92,7 +98,9 @@ export const searchExpertsServerTool: BaseServerTool = {
           success: false,
           message: getValidationErrorMessage(error, 'Invalid expert search arguments'),
         }
-      logger.error('Expert search failed', { error })
+      logFailureOnce(logger, 'Expert search failed', attributeKnowledgeFailure(error), {
+        metadata: { error },
+      })
       return { success: false, message: messageForCopilotKnowledgeError(error) }
     }
   },

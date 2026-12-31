@@ -29,7 +29,7 @@ vi.mock('@/ee/workspace-forking/lib/copy/copy-files', () => ({
   executeForkFileBlobCopies: vi.fn(),
 }))
 
-import type { ForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import {
   buildPromoteCopySelection,
   copyPromoteUnmappedResources,
@@ -212,6 +212,7 @@ describe('copyPromoteUnmappedResources - files + folder content-refs', () => {
       sourceWorkspaceId: 'src-ws',
       targetWorkspaceId: 'target-ws',
       userId: 'user-1',
+      userHoldsGrants: true,
       now: new Date(),
       selection: {
         customTools: [],

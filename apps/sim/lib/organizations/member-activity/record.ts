@@ -12,11 +12,11 @@ import { sql } from 'drizzle-orm'
 import type { LiveSearchAccountStatus } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { ResourceScope } from '@/lib/core/resource-scope'
-import type { LiveSearchProviderId } from '@/lib/sim-search/live/provider-catalog'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 
 const logger = createLogger('OrganizationMemberActivity')
 
-/** Where a member used Sim: the organization Assistant, an agent chat, the Search page, the Search MCP server, the Slack app, or a workflow they ran themselves. */
+/** Where a member used Sim: the organization Assistant, an agent chat, the Search page, the Search MCP server, the Slack app, the Search API, or a workflow they ran themselves. */
 export type MemberActivitySurface = (typeof organizationMemberActivityDaily.$inferSelect)['surface']
 
 /** An organization chat in Assistant mode is Assistant use; every other chat turn is agent use. */
@@ -42,8 +42,7 @@ export function isPersonWorkflowRun(
 export type SearchIntegrationOutcome = LiveSearchAccountStatus['status']
 
 export type SearchIntegrationEvent =
-  | { kind: 'search'; outcome: SearchIntegrationOutcome }
-  | { kind: 'open' }
+  { kind: 'search'; outcome: SearchIntegrationOutcome } | { kind: 'open' }
 
 type IntegrationCounter = SearchIntegrationOutcome | 'open'
 

@@ -17,6 +17,7 @@
     "okta_delete_group_rule": "deleteGroupRule",
     "okta_delete_user": "deleteUser",
     "okta_enroll_factor": "enrollFactor",
+    "okta_expire_password": "expirePassword",
     "okta_get_app": "getApplication",
     "okta_get_factor": "getFactor",
     "okta_get_group": "getGroup",
@@ -34,6 +35,7 @@
     "okta_list_user_groups": "listUserGroups",
     "okta_list_user_roles": "listUserRoles",
     "okta_list_users": "listUsers",
+    "okta_reactivate_user": "reactivateUser",
     "okta_remove_group_from_app": "removeGroupFromApplication",
     "okta_remove_user_from_app": "removeUserFromApplication",
     "okta_remove_user_from_group": "removeUserFromGroup",
@@ -48,8 +50,32 @@
     "okta_update_group": "updateGroup",
     "okta_update_user": "updateUser"
   },
+  "triggers": {
+    "okta_user_activated": "userActivated",
+    "okta_user_added_to_group": "userAddedToGroup",
+    "okta_user_app_assignment_updated": "userAppAssignmentUpdated",
+    "okta_user_assigned_to_app": "userAssignedToApp",
+    "okta_user_created": "userCreated",
+    "okta_user_deactivated": "userDeactivated",
+    "okta_user_deletion_initiated": "userDeletionInitiated",
+    "okta_user_locked": "userLocked",
+    "okta_user_password_reset": "userPasswordReset",
+    "okta_user_password_updated": "userPasswordUpdated",
+    "okta_user_profile_updated": "userProfileUpdated",
+    "okta_user_reactivated": "userReactivated",
+    "okta_user_removed_from_group": "userRemovedFromGroup",
+    "okta_user_suspended": "userSuspended",
+    "okta_user_unassigned_from_app": "userUnassignedFromApp",
+    "okta_user_unlocked": "userUnlocked",
+    "okta_user_unlocked_by_admin": "userUnlockedByAdmin",
+    "okta_user_unsuspended": "userUnsuspended",
+    "okta_webhook": "webhook"
+  },
   "paramAliases": {
     "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
       "oauthCredential": "credential"
     }
   }

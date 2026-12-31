@@ -2,7 +2,7 @@ import { dbFor } from '@sim/db'
 import { memory } from '@sim/db/schema'
 import { isRecordLike } from '@sim/utils/object'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 
 export const MAX_MEMORY_SUMMARY_CHARS = 6000
 const MAX_ENCRYPTED_SUMMARY_BYTES = 64 * 1024
@@ -47,8 +47,7 @@ export async function readMemorySummary(
     .where(predicate(scope))
     .limit(1)
   if (!row?.value) return undefined
-  const { decrypted } = await decryptSecret(row.value, { logFailure: false })
-  const value: unknown = JSON.parse(decrypted)
+  const value = await decryptSecretJson(row.value, { logFailure: false })
   if (
     !isRecordLike(value) ||
     value.version !== 2 ||

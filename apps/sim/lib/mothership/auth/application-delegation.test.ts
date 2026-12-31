@@ -12,6 +12,7 @@ const trustedContext = {
   executionId: 'execution-1',
   toolCallId: 'tool-call-1',
   copilotToolExecution: true,
+  userIsActing: true,
 } as const
 
 describe('Copilot application delegation', () => {
@@ -46,6 +47,7 @@ describe('Copilot application delegation', () => {
     ).toEqual({
       kind: 'delegated',
       serviceId: 'copilot',
+      userIsActing: true,
       subjectUserId: 'user-1',
       workspaceId: 'workspace-1',
       delegationId: 'copilot-tool:tool-call-1',

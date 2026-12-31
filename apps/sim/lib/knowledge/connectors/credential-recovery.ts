@@ -1,7 +1,13 @@
 import { db } from '@sim/db'
 import { account, credential, knowledgeConnector } from '@sim/db/schema'
-import { and, eq, inArray } from 'drizzle-orm'
-import { CREDENTIAL_REVOKED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
+import type { DbOrTx } from '@/lib/db/types'
+import { CONTENT_ENGINE_ACCESS_MODES } from '@/lib/knowledge/connectors/access-modes'
+import {
+  CREDENTIAL_REMOVED_SYNC_ERROR,
+  CREDENTIAL_REVOKED_SYNC_ERROR,
+} from '@/lib/knowledge/connectors/sync-limits'
+import { buildSyncUnscheduledUpdate } from '@/lib/knowledge/connectors/sync-lock'
 import { extractSlackTeamId, installationFilter, isSlackProvider } from '@/lib/oauth/slack'
 
 /**
@@ -54,4 +60,36 @@ export async function resumeConnectorsAfterCredentialReconnect(
         eq(knowledgeConnector.lastSyncError, CREDENTIAL_REVOKED_SYNC_ERROR)
       )
     )
+}
+
+/**
+ * Takes the credential away from the connectors `matching` selects. A content-engine connector
+ * with no API key of its own cannot sync without it, so it leaves the due sweep with the reconnect
+ * error; paused and disabled connectors keep their status. A connector that still holds an API key,
+ * or a members-mode connector that only loses its optional dedicated content credential, keeps
+ * running and merely drops the reference.
+ */
+export async function removeConnectorCredential(
+  executor: DbOrTx,
+  matching: SQL,
+  now: Date
+): Promise<void> {
+  await executor
+    .update(knowledgeConnector)
+    .set({
+      ...buildSyncUnscheduledUpdate(now, CREDENTIAL_REMOVED_SYNC_ERROR),
+      credentialId: null,
+      status: sql`CASE WHEN ${knowledgeConnector.status} IN ('paused', 'disabled') THEN ${knowledgeConnector.status} ELSE 'error' END`,
+    })
+    .where(
+      and(
+        matching,
+        inArray(knowledgeConnector.accessMode, [...CONTENT_ENGINE_ACCESS_MODES]),
+        isNull(knowledgeConnector.encryptedApiKey)
+      )
+    )
+  await executor
+    .update(knowledgeConnector)
+    .set({ credentialId: null, updatedAt: now })
+    .where(matching)
 }

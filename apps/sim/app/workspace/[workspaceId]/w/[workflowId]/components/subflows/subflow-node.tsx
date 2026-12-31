@@ -55,18 +55,18 @@ export const SubflowNodeComponent = memo(({ data, id, selected }: NodeProps<Subf
    * container styling.
    */
   const nestingLevel = useMemo(() => {
-    let level = 0
+    const visited = new Set<string>()
     let currentParentId = data?.parentId
 
-    while (currentParentId) {
-      level++
+    while (currentParentId && !visited.has(currentParentId)) {
+      visited.add(currentParentId)
       const parentNode = getNodes().find((n) => n.id === currentParentId)
       if (!parentNode) break
       currentParentId =
         typeof parentNode.data?.parentId === 'string' ? parentNode.data.parentId : undefined
     }
 
-    return level
+    return visited.size
   }, [data?.parentId, getNodes])
 
   return (

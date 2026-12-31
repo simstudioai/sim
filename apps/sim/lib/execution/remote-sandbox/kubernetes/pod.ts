@@ -52,8 +52,15 @@ const AGENT_VOLUME = 'sim-agent'
 const AGENT_DIRECTORY = '/opt/sim-agent'
 const AGENT_BINARY = `${AGENT_DIRECTORY}/sim-sandbox-agent`
 const AGENT_PORT_NAME = 'agent'
-/** The agent binary is ~100 MB per architecture; the volume holds only it. */
-const AGENT_VOLUME_SIZE = '256Mi'
+/** The agent binary is ~155 MiB on x64 (arm64 is unmeasured); the volume holds only it. */
+const AGENT_VOLUME_MIB = 256
+/**
+ * The installer's memory limit; the chart mirrors it in `sim.sandbox.agentInitLimit`. The kernel
+ * charges the page cache of the binary it writes to the installer, so the limit holds a full
+ * volume plus the Bun runtime (~8 MiB measured). Below the binary's size, reclaim stalls on dirty
+ * pages and the copy is OOM-killed.
+ */
+const AGENT_INSTALLER_MEMORY = `${AGENT_VOLUME_MIB + 64}Mi`
 
 /**
  * Writable scratch the sandbox user and dependency installs need. Each is an emptyDir capped at
@@ -108,11 +115,12 @@ function agentInstallerContainer(input: SandboxPodInput, security: V1SecurityCon
     command: ['/sim-sandbox-agent', 'install', AGENT_BINARY],
     volumeMounts: [{ name: AGENT_VOLUME, mountPath: AGENT_DIRECTORY }],
     // Explicit, because the namespace's ResourceQuota counts limits and a LimitRange default
-    // would otherwise size it. Copying one binary needs little CPU; the limit leaves the Bun
-    // runtime its working set.
+    // would otherwise size it. Copying one binary needs little CPU. An init container's limit
+    // counts toward the pod's only where it exceeds the sandbox container's, so the quota is
+    // unchanged for any sandbox given at least AGENT_INSTALLER_MEMORY.
     resources: {
       requests: { cpu: '10m', memory: '32Mi', 'ephemeral-storage': '32Mi' },
-      limits: { cpu: '100m', memory: '128Mi', 'ephemeral-storage': '32Mi' },
+      limits: { cpu: '100m', memory: AGENT_INSTALLER_MEMORY, 'ephemeral-storage': '32Mi' },
     },
     securityContext: { ...security, capabilities: { drop: ['ALL'] }, readOnlyRootFilesystem: true },
   }
@@ -212,7 +220,7 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
         },
       ],
       volumes: [
-        { name: AGENT_VOLUME, emptyDir: { sizeLimit: AGENT_VOLUME_SIZE } },
+        { name: AGENT_VOLUME, emptyDir: { sizeLimit: `${AGENT_VOLUME_MIB}Mi` } },
         ...SCRATCH_MOUNTS.map(({ name }) => ({
           name,
           emptyDir: { sizeLimit: ephemeralStorage },

@@ -28,7 +28,7 @@ export const tableAddTool: ToolConfig<
   description: 'Add new rows to a Microsoft Excel table',
   version: '1.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

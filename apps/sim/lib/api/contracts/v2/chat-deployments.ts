@@ -196,7 +196,7 @@ export const v2ChatDeploymentSchema = z
     allowedEmails: z
       .array(z.string())
       .describe(
-        'Email addresses or domains admitted under `email` and `sso` gating. Empty otherwise.'
+        'Email addresses or domains allowed under `email` and `sso` gating. Empty otherwise.'
       ),
     customizations: v2StoredChatDeploymentCustomizationsSchema.describe(
       'Presentation overrides. Unset fields fall back to platform defaults.'
@@ -361,7 +361,7 @@ export const v2ReplaceChatDeploymentBodySchema = z
     allowedEmails: chatAllowedEmailsSchema
       .optional()
       .describe(
-        'Email addresses or domains admitted under `email` and `sso` gating. At least one is required for those modes.'
+        'Email addresses or domains allowed under `email` and `sso` gating. At least one is required for those modes.'
       ),
     outputConfigs: chatOutputConfigsSchema
       .optional()

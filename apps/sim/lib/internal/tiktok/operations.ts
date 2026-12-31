@@ -24,6 +24,7 @@ const TIKTOK_VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/quicktime', 'video/
 
 export interface TikTokOperationContext {
   userId: string
+  workspaceId: string | undefined
   requestId: string
   signal?: AbortSignal
 }
@@ -52,12 +53,7 @@ export async function executeTikTokUploadVideoDraft(
       return failureResponse(getErrorMessage(error, 'Failed to process file'), 400)
     }
 
-    const denied = await assertToolFileAccess(
-      userFile.key,
-      context.userId,
-      context.requestId,
-      logger
-    )
+    const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
     signal.throwIfAborted()
     if (denied) return denied
 

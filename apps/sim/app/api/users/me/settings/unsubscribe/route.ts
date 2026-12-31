@@ -19,6 +19,11 @@ import {
 
 const logger = createLogger('UnsubscribeAPI')
 
+const LINK_ERRORS = {
+  invalid: 'Invalid unsubscribe link',
+  expired: 'This unsubscribe link has expired. Use the link in a more recent email from Sim.',
+} as const
+
 const UNSUBSCRIBE_RATE_LIMIT = {
   maxTokens: 10,
   refillRate: 10,
@@ -47,8 +52,8 @@ export const GET = withRouteHandler(async (req: NextRequest) => {
 
     const tokenVerification = verifyUnsubscribeToken(email, token)
     if (!tokenVerification.valid) {
-      logger.warn(`Invalid unsubscribe token for email: ${email}`)
-      return NextResponse.json({ error: 'Invalid or expired unsubscribe link' }, { status: 400 })
+      logger.warn('Rejected unsubscribe link', { reason: tokenVerification.reason })
+      return NextResponse.json({ error: LINK_ERRORS[tokenVerification.reason] }, { status: 400 })
     }
 
     const emailType = tokenVerification.emailType as EmailType
@@ -56,12 +61,11 @@ export const GET = withRouteHandler(async (req: NextRequest) => {
 
     const preferences = await getEmailPreferences(email)
 
-    logger.info(`Valid unsubscribe GET request for email: ${email}, type: ${emailType}`)
+    logger.info('Opened unsubscribe link', { emailType })
 
     return NextResponse.json({
       success: true,
       email,
-      token,
       emailType,
       isTransactional,
       currentPreferences: preferences || {},
@@ -83,7 +87,10 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     let token: string
     let type: 'all' | 'marketing' | 'updates' | 'notifications' = 'all'
 
-    if (contentType.includes('application/x-www-form-urlencoded')) {
+    if (
+      contentType.includes('application/x-www-form-urlencoded') ||
+      contentType.includes('multipart/form-data')
+    ) {
       const parsed = await parseRequest(
         unsubscribeFormContract,
         req,
@@ -101,7 +108,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       email = parsed.data.query.email
       token = parsed.data.query.token
 
-      logger.info(`Processing one-click unsubscribe for: ${email}`)
+      logger.info('Processing one-click unsubscribe')
     } else {
       const parsed = await parseRequest(
         unsubscribePostContract,
@@ -127,15 +134,15 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
 
     const tokenVerification = verifyUnsubscribeToken(email, token)
     if (!tokenVerification.valid) {
-      logger.warn(`Invalid unsubscribe token for email: ${email}`)
-      return NextResponse.json({ error: 'Invalid or expired unsubscribe link' }, { status: 400 })
+      logger.warn('Rejected unsubscribe link', { reason: tokenVerification.reason })
+      return NextResponse.json({ error: LINK_ERRORS[tokenVerification.reason] }, { status: 400 })
     }
 
     const emailType = tokenVerification.emailType as EmailType
     const isTransactional = isTransactionalEmail(emailType)
 
     if (isTransactional) {
-      logger.warn(`Attempted to unsubscribe from transactional email: ${email}`)
+      logger.warn('Refused to unsubscribe from transactional email')
       return NextResponse.json(
         {
           error: 'Cannot unsubscribe from transactional emails',
@@ -164,11 +171,11 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     }
 
     if (!success) {
-      logger.error(`Failed to update unsubscribe preferences for: ${email}`)
+      logger.error('Failed to update unsubscribe preferences', { type })
       return NextResponse.json({ error: 'Failed to process unsubscribe request' }, { status: 500 })
     }
 
-    logger.info(`Successfully unsubscribed ${email} from ${type}`)
+    logger.info('Unsubscribed', { type, emailType })
 
     return NextResponse.json(
       {

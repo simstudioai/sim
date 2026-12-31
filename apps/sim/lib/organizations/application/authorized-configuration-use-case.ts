@@ -1,13 +1,11 @@
 import type { Principal } from '@sim/auth/principal'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import {
-  authorizeOrganizationOperation,
-  type OrganizationMembershipContext,
-} from '@/lib/core/application/organization-authorization'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   asOrchestrationError,
@@ -43,7 +41,7 @@ export function defineOrganizationConfigurationUseCase<
     async execute(args) {
       let context: OrganizationMembershipContext
       try {
-        context = await authorizeOrganizationOperation(
+        context = await authorizeOrganizationAttempt(
           args.principal,
           definition.operation,
           args.input

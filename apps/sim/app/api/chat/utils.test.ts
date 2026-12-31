@@ -11,6 +11,9 @@ import {
   requestUtilsMockFns,
   workflowsUtilsMock,
 } from '@sim/testing'
+import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,6 +60,7 @@ vi.mock('@/lib/core/security/deployment', () => ({
 }))
 
 vi.mock('@/lib/workflows/utils', () => workflowsUtilsMock)
+vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { validateChatAuth } from '@/app/api/chat/utils'
@@ -233,6 +237,26 @@ describe('Chat API Utils', () => {
           'session@example.com',
           ssoDeployment.allowedEmails
         )
+      })
+
+      it('admits an unverified email where Microsoft is the only sign-in provider, and logs it without the address', async () => {
+        setEnv({ MICROSOFT_CLIENT_ID: 'client', MICROSOFT_CLIENT_SECRET: 'secret' })
+        mockGetSession.mockResolvedValue({
+          user: { email: 'visitor@company.com', emailVerified: false },
+        })
+        mockIsEmailAllowed.mockReturnValue(true)
+
+        const result = await validateChatAuth('request-id', ssoDeployment, postRequest, {
+          input: 'hello',
+        })
+        resetEnvMock()
+
+        expect(result).toEqual({ authorized: true })
+        const warnings = getMockLogger('DeploymentAuth').warn.mock.calls
+        expect(warnings).toEqual([
+          [expect.any(String), expect.objectContaining({ resourceId: ssoDeployment.id })],
+        ])
+        expect(JSON.stringify(warnings)).not.toContain('visitor@company.com')
       })
 
       it('rejects execution when session email is not allowlisted', async () => {

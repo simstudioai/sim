@@ -324,12 +324,15 @@ describe('CI task attribution through real Turborepo', () => {
     expect(groups(plan)).toEqual([
       'assistant-actions',
       'browser-extension-access',
+      'browser-extension-capture',
       'browser-extension-composer',
       'browser-extension-navigation',
-      'markdown-viewer',
+      'markdown-viewer-chromium',
+      'markdown-viewer-webkit',
       'mobile',
       'organization-search',
       'public-routes',
+      'sign-in-lockout',
       'workflow-code-ui',
     ])
     expect(plan.flags).toMatchObject({
@@ -439,6 +442,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-desktop-inbox-e2e.ts', 'desktop-inbox'],
     ['test-assistant-actions-e2e.ts', 'assistant-actions'],
     ['test-organization-search-e2e.ts', 'organization-search'],
+    ['test-organization-composer-requests-e2e.ts', 'organization-search'],
     ['test-gitlab-csv-permissions-e2e.ts', 'search-permissions'],
   ])('selects the owning organization acceptance job for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
@@ -453,11 +457,12 @@ describe('CI task attribution through real Turborepo', () => {
   })
   it.each([
     ['test-mobile-e2e.ts', 'mobile'],
-    ['test-markdown-viewer-e2e.ts', 'markdown-viewer'],
     ['test-workflow-code-ui-e2e.ts', 'workflow-code-ui'],
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
     ['test-public-routes-e2e.ts', 'public-routes'],
+    ['test-sign-in-lockout-e2e.ts', 'sign-in-lockout'],
+    ['test-sso-oidc-e2e.ts', 'sso-oidc'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -471,11 +476,25 @@ describe('CI task attribution through real Turborepo', () => {
       e2e_build: true,
     })
   })
+  it('selects both browser groups for a Markdown viewer harness change', () => {
+    const plan = classifyFiles(['apps/sim/scripts/test-markdown-viewer-e2e.ts'])
+    expect(plan.fallback).toBeUndefined()
+    expect(groups(plan)).toEqual(['markdown-viewer-chromium', 'markdown-viewer-webkit'])
+    expect(plan.flags).toMatchObject({
+      http: true,
+      production: false,
+      integration: false,
+      test: false,
+      build: false,
+      e2e_build: true,
+    })
+  })
   it('selects every isolated extension group for an extension harness change', () => {
     const plan = classifyFiles(['apps/sim/scripts/test-browser-extension-e2e.ts'])
     expect(plan.fallback).toBeUndefined()
     expect(groups(plan)).toEqual([
       'browser-extension-access',
+      'browser-extension-capture',
       'browser-extension-composer',
       'browser-extension-navigation',
     ])
@@ -494,19 +513,23 @@ describe('CI task attribution through real Turborepo', () => {
     expect(groups(plan)).toEqual([
       'assistant-actions',
       'browser-extension-access',
+      'browser-extension-capture',
       'browser-extension-composer',
       'browser-extension-navigation',
       'cli',
       'desktop-inbox',
-      'markdown-viewer',
+      'markdown-viewer-chromium',
+      'markdown-viewer-webkit',
       'mobile',
       'organization-search',
       'project-files',
       'public-routes',
       'scim',
       'search-permissions',
-      'stop-after',
+      'sign-in-lockout',
+      'sso-oidc',
       'workflow-code-ui',
+      'workflow-stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
     expect(plan.typecheckPackages).toContain('@sim/realtime')

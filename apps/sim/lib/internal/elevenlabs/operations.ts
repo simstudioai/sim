@@ -31,7 +31,7 @@ export interface ElevenLabsOperationContext {
   requestId: string
   signal?: AbortSignal
   userId: string
-  workspaceId?: string
+  workspaceId: string | undefined
   workflowId?: string
   executionId?: string
 }
@@ -61,7 +61,7 @@ async function loadSourceAudio(
   context: ElevenLabsOperationContext
 ): Promise<ElevenLabsSourceAudio> {
   context.signal?.throwIfAborted()
-  const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(file.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) {
     throw new ElevenLabsOperationError(

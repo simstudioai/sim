@@ -144,7 +144,7 @@ Checks are already quiet in CI and when stderr is redirected. Manual `sim update
 
 ## A sync apply or wait did not return a clear outcome
 
-Retain the original request/operation IDs and exact input. An operation may have committed even when its response was lost or its follow-up copying/deployment failed. Query it in the receipt workspace or retry only identical input with the original request ID. See [Reconcile completion and retries](/cli/workflow-sync#reconcile-completion-and-retries).
+Retain the original request/operation IDs and exact input. An operation may have committed even when its response was lost or its follow-up copying/deployment failed. Query it in the receipt workspace or retry only identical input with the original request ID. See [Check completion and retry](/cli/workflow-sync#reconcile-completion-and-retries).
 
 A workflow wait timeout also leaves its run active. Inspect that run ID; do not assume another execution is a retry of the same work.
 

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsReactionParams,
   MicrosoftTeamsReactionResponse,
@@ -78,11 +79,15 @@ export const unsetReactionTool: ToolConfig<
       if (params.teamId && params.channelId) {
         const teamId = params.teamId.trim()
         const channelId = params.channelId.trim()
-        return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/unsetReaction`
+        return microsoftGraphUrl(
+          `/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/unsetReaction`
+        )
       }
       if (params.chatId) {
         const chatId = params.chatId.trim()
-        return `https://graph.microsoft.com/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/unsetReaction`
+        return microsoftGraphUrl(
+          `/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/unsetReaction`
+        )
       }
 
       throw new Error('Either (teamId and channelId) or chatId is required')

@@ -20,9 +20,9 @@ import type { PreparedDocumentIndex } from '@/lib/knowledge/documents/service'
 import {
   decodeVectorBase64,
   KNOWLEDGE_BUNDLE_MANIFEST_ENTRY,
+  knowledgeBundleChunkLineSchema,
   type KnowledgeBundleDocument,
   type KnowledgeBundleManifest,
-  knowledgeBundleChunkLineSchema,
   knowledgeBundleManifestSchema,
 } from '@/lib/knowledge/transfer/bundle'
 import { MAX_KNOWLEDGE_DOCUMENT_FILE_SIZE } from '@/lib/uploads/shared/types'

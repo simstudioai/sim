@@ -12,6 +12,7 @@ export interface PulseOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 export async function executePulseParse(
@@ -38,6 +39,7 @@ export async function executePulseParse(
     file: input.file,
     filePath: input.filePath,
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId: context.requestId,
     logger,
     modelEgress: true,

@@ -183,8 +183,11 @@
 /* A checklist is not a bulleted list, so this has to outrank whatever the host set on `ul` — hence
    the doubled-up root selector. Both classes are always on the ProseMirror root; the extra class
    buys the specificity to beat a host's own `ul` rule, which would otherwise tie and be decided by
-   stylesheet order. Losing that tie puts a disc bullet beside every checkbox. */
-.ProseMirror.rich-markdown-nodes ul[data-type="taskList"] {
+   stylesheet order. Losing that tie puts a disc bullet beside every checkbox. A document rendered
+   without the editor (a meeting summary read by someone it was shared with) has no ProseMirror root,
+   so it marks its own with `rich-markdown-static`. */
+.ProseMirror.rich-markdown-nodes ul[data-type="taskList"],
+.rich-markdown-static.rich-markdown-nodes ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0;
 }
@@ -229,6 +232,10 @@
   border-radius: 3px;
   background: transparent;
   cursor: pointer;
+}
+
+.rich-markdown-nodes ul[data-type="taskList"] input[type="checkbox"]:disabled {
+  cursor: default;
 }
 
 .rich-markdown-nodes ul[data-type="taskList"] input[type="checkbox"]:checked {
@@ -501,6 +508,13 @@
 
 .rich-markdown-field-prose p.is-editor-empty:first-child::before {
   color: var(--text-muted);
+}
+
+/*
+ * A document that is one part of a page, whose own title outranks every heading in it.
+ */
+.rich-markdown-page-prose :is(h1, h2, h3, h4, h5, h6, strong) {
+  font-weight: 500;
 }
 
 /*

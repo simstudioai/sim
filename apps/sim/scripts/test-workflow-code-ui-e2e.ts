@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { type Browser, expect as browserExpect, chromium, type Page } from '@playwright/test'
+import { type Browser, chromium, expect as browserExpect, type Page } from '@playwright/test'
 import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
@@ -280,9 +280,16 @@ function scoreBlock(page: Page) {
   return page.locator(`.react-flow__node[data-id="${scoreBlockId}"]`)
 }
 
+/**
+ * Hovers the block and clicks its toolbar button once the toolbar has opened, as a user does. The
+ * closed toolbar takes no clicks, and Playwright answers a refused click by scrolling the button
+ * with `scrollIntoView`. That shifts the canvas until React Flow resets it, so the retried click
+ * can land on empty canvas and close the toolbar.
+ */
 async function toggleScoreBlock(page: Page, action: 'Disable' | 'Enable') {
   const block = scoreBlock(page)
   await block.hover()
+  await expect(block.locator('[data-action-menu-ready]')).toBeVisible()
   await block.getByRole('button', { name: action, exact: true }).click()
 }
 

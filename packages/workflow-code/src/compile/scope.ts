@@ -23,14 +23,14 @@ import {
   EDGE_METHODS,
   isSdkImportable,
   lookup,
-  type ResolvedBuilder,
   rangeOf,
   recordSpan,
   reportNotImported,
+  type ResolvedBuilder,
   type Scope,
   unsupported,
 } from './context'
-import { builderNamedLike, closest, HINTS, hintForNode, nodeLabel, suggestBuilder } from './hints'
+import { builderNamedLike, closest, hintForNode, HINTS, nodeLabel, suggestBuilder } from './hints'
 import { calleePath, SDK_VALUE_FUNCTIONS } from './values'
 
 type CallClass =
@@ -465,8 +465,14 @@ function collectDeclaration(
   }
   const { name } = declarator.id
   const refuseValue = () => {
-    ctx.valueConsts.add(name)
-    unsupported(ctx, statement, `${name} holds a value, not a block.`, HINTS.nonBuilderConst)
+    const declined = ctx.declinedConsts.get(statement) ?? null
+    ctx.valueConsts.set(name, declined ?? ctx.valueConsts.get(name) ?? null)
+    unsupported(
+      ctx,
+      statement,
+      `${name} holds a value, not a block.`,
+      declined ?? HINTS.nonBuilderConst
+    )
   }
   if (!init || init.type !== 'CallExpression') {
     refuseValue()

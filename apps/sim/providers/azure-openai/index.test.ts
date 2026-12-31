@@ -4,11 +4,11 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import { providersModelsMock } from '@sim/testing/mocks/providers-models.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStreamEvent } from '@/providers/stream-events'
@@ -272,5 +272,50 @@ describe('azureOpenAIProvider — SSRF pinning', () => {
         readAgentEvents(result.stream as ReadableStream<AgentStreamEvent>)
       ).resolves.toEqual([{ type: 'text_delta', text: 'done', turn: 'final' }])
     })
+  })
+})
+
+describe('azureOpenAIProvider: which endpoint gets the deployment key', () => {
+  beforeEach(() => {
+    setEnv({
+      AZURE_OPENAI_ENDPOINT: 'https://trusted.openai.azure.com',
+      AZURE_OPENAI_API_KEY: 'deployment-key',
+    })
+    mockIsChatCompletionsEndpoint.mockReturnValue(false)
+    mockIsResponsesEndpoint.mockReturnValue(false)
+    mockValidate.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.10' })
+    mockExecuteResponses.mockResolvedValue({ content: 'ok' })
+    mockChatCreate.mockResolvedValue({
+      choices: [{ message: { content: 'hi' } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    })
+  })
+
+  it('refuses a caller endpoint without a caller key and sends nothing', async () => {
+    await expect(
+      azureOpenAIProvider.executeRequest(
+        request({ azureEndpoint: 'https://caller.example.com', apiKey: '' })
+      )
+    ).rejects.toThrow('API key is required for Azure OpenAI')
+
+    expect(mockExecuteResponses).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a caller endpoint', 'https://caller.example.com', 'caller-key', 'caller-key'],
+    ['the deployment endpoint', undefined, undefined, 'deployment-key'],
+    ['the deployment endpoint with a caller key', undefined, 'caller-key', 'caller-key'],
+  ])('authenticates the Responses API at %s', async (_label, azureEndpoint, apiKey, expected) => {
+    await azureOpenAIProvider.executeRequest(request({ azureEndpoint, apiKey }))
+
+    expect(responsesConfig().headers['api-key']).toBe(expected)
+  })
+
+  it('authenticates Chat Completions at the deployment endpoint with the deployment key', async () => {
+    mockIsChatCompletionsEndpoint.mockReturnValue(true)
+
+    await azureOpenAIProvider.executeRequest(request({ azureEndpoint: undefined, apiKey: '' }))
+
+    expect(azureOpenAIArgs()[0].apiKey).toBe('deployment-key')
   })
 })

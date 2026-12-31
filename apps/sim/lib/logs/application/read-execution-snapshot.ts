@@ -1,7 +1,12 @@
-import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { jobExecutionLogs, workflowExecutionLogs, workflowExecutionSnapshots } from '@sim/db/schema'
-import { eq, inArray } from 'drizzle-orm'
+import {
+  jobExecutionLogs,
+  workflow,
+  workflowExecutionLogs,
+  workflowExecutionSnapshots,
+} from '@sim/db/schema'
+import { chunkArray } from '@sim/utils/helpers'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { ExecutionSnapshotData } from '@/lib/api/contracts/logs'
 import { defineAuthorizedWorkspaceUseCase, type OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -10,13 +15,8 @@ import {
   logDelegationAuthorization,
 } from '@/lib/logs/application/authorization'
 import { logOperations } from '@/lib/logs/application/operations'
-import { hydrateChildTraces } from '@/lib/logs/execution/hydrate-child-traces'
 import { materializeExecutionData } from '@/lib/logs/execution/trace-store'
-import {
-  logProjectionSubjectUserId,
-  projectCostTotal,
-  resolveLogFieldProjection,
-} from '@/lib/logs/projection'
+import { projectCostTotal, resolvePrincipalLogFieldProjection } from '@/lib/logs/projection'
 import type { TraceSpan, WorkflowExecutionLog } from '@/lib/logs/types'
 import {
   type ActiveWorkspaceApplicationContext,
@@ -116,12 +116,27 @@ async function resolveExecutionSnapshotContext(
   return { ...workspace, executionId, record: { kind: 'job', ...jobRecord } }
 }
 
-async function readSnapshotStates(
+async function readRunSnapshotState(id: string): Promise<unknown> {
+  const [row] = await db
+    .select({ stateData: workflowExecutionSnapshots.stateData })
+    .from(workflowExecutionSnapshots)
+    .where(eq(workflowExecutionSnapshots.id, id))
+    .limit(1)
+  return row?.stateData
+}
+
+/**
+ * The child workflow graphs among `ids` that belong to `workspaceId`. A stored graph carries the
+ * credentials typed into it, and the ids come from trace spans, which can name a workflow in a
+ * workspace the caller was never authorized for, so any other graph is left out.
+ */
+async function readChildSnapshotStates(
   ids: string[],
+  workspaceId: string,
   signal: AbortSignal | undefined
-): Promise<Map<string, unknown>> {
-  const states = new Map<string, unknown>()
-  for (let index = 0; index < ids.length; index += SNAPSHOT_QUERY_CHUNK_SIZE) {
+): Promise<Record<string, unknown>> {
+  const states: Record<string, unknown> = {}
+  for (const chunk of chunkArray(ids, SNAPSHOT_QUERY_CHUNK_SIZE)) {
     signal?.throwIfAborted()
     const rows = await db
       .select({
@@ -129,10 +144,11 @@ async function readSnapshotStates(
         stateData: workflowExecutionSnapshots.stateData,
       })
       .from(workflowExecutionSnapshots)
+      .innerJoin(workflow, eq(workflow.id, workflowExecutionSnapshots.workflowId))
       .where(
-        inArray(workflowExecutionSnapshots.id, ids.slice(index, index + SNAPSHOT_QUERY_CHUNK_SIZE))
+        and(inArray(workflowExecutionSnapshots.id, chunk), eq(workflow.workspaceId, workspaceId))
       )
-    for (const row of rows) states.set(row.id, row.stateData)
+    for (const row of rows) states[row.id] = row.stateData
   }
   return states
 }
@@ -192,11 +208,7 @@ const authorizedReadExecutionSnapshotUseCase = defineAuthorizedWorkspaceUseCase(
      *
      * permission-group-enforced: logs.cost
      */
-    const projection = await resolveLogFieldProjection(
-      logProjectionSubjectUserId(principal),
-      context.workspaceId,
-      context.workspaceOrganizationId
-    )
+    const projection = await resolvePrincipalLogFieldProjection(principal, context)
 
     if (record.kind === 'job') {
       return {
@@ -214,9 +226,7 @@ const authorizedReadExecutionSnapshotUseCase = defineAuthorizedWorkspaceUseCase(
       }
     }
 
-    const workflowState = (await readSnapshotStates([record.stateSnapshotId], input.signal)).get(
-      record.stateSnapshotId
-    )
+    const workflowState = await readRunSnapshotState(record.stateSnapshotId)
     if (workflowState === undefined) {
       throw new OrchestrationError('not_found', 'Workflow state snapshot not found')
     }
@@ -233,16 +243,9 @@ const authorizedReadExecutionSnapshotUseCase = defineAuthorizedWorkspaceUseCase(
       }
     )) as WorkflowExecutionLog['executionData']
     const traceSpans = (executionData?.traceSpans as TraceSpan[]) || []
-    if (traceSpans.length > 0) {
-      // Attribution, not authorization: the publisher's policy is the only gate,
-      // and an actorless run has no user to name.
-      await hydrateChildTraces(traceSpans, {
-        viewerUserId: resolvePrincipalSubjectUserId(principal),
-      })
-    }
-
-    const childWorkflowSnapshots = await readSnapshotStates(
+    const childWorkflowSnapshots = await readChildSnapshotStates(
       collectChildSnapshotIds(traceSpans),
+      context.workspaceId,
       input.signal
     )
 
@@ -251,7 +254,7 @@ const authorizedReadExecutionSnapshotUseCase = defineAuthorizedWorkspaceUseCase(
       executionId: record.executionId,
       workflowId: record.workflowId,
       workflowState: workflowState as Record<string, unknown>,
-      childWorkflowSnapshots: Object.fromEntries(childWorkflowSnapshots),
+      childWorkflowSnapshots,
       executionMetadata: {
         trigger: record.trigger,
         startedAt: record.startedAt.toISOString(),

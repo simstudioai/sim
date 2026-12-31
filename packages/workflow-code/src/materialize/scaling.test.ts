@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest'
 import type { CanonicalBlock } from '../model'
 import {
   blockState,
-  CATALOG,
   canonical,
+  CATALOG,
   edge,
   fixtureHooks,
   lockFor,

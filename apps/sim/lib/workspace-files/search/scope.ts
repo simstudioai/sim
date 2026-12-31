@@ -1,14 +1,13 @@
 import { changelogRelease, workflowTest, workspaceFiles } from '@sim/db/schema'
 import { isRecordLike } from '@sim/utils/object'
-import { and, eq, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, eq, type SQL, sql, type SQLWrapper } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 export type FileSearchOwnerScope =
-  | { owner: EditableFileOwner; workspaceId?: never }
-  | { owner?: never; workspaceId: string }
+  { owner: EditableFileOwner; workspaceId?: never } | { owner?: never; workspaceId: string }
 
 /** Old workspace jobs decode explicitly; future or conflicting scopes never fall back. */
 export function resolveFileSearchOwner(input: unknown): EditableFileOwner {

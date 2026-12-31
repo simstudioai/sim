@@ -7,6 +7,7 @@ export const knowledgeTriggerSyncTool: InternalToolConfig<any, KnowledgeTriggerS
   description: 'Trigger a manual sync for a knowledge base connector',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     knowledgeBaseId: {

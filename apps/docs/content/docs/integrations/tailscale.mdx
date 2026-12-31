@@ -14,7 +14,7 @@ Use [Tailscale](https://tailscale.com) to manage devices, users, device posture,
 
 ## Authentication
 
-Save a Tailscale **API access token** as a Tailscale credential and select it in the block; Sim sends it using Bearer authentication. Create a personal token in the [Keys page of the admin console](https://login.tailscale.com/admin/settings/keys); personal tokens expire after 1–90 days and inherit the user's permissions. Replace the credential's token before it expires.
+Save a Tailscale **API access token** as a Tailscale credential and select it in the block. Create a personal token in the [Keys page of the admin console](https://login.tailscale.com/admin/settings/keys); personal tokens expire after 1–90 days and inherit the user's permissions. Replace the credential's token before it expires.
 
 Don't save an access token minted by a Tailscale OAuth client: it expires after about an hour, and Sim does not refresh it. Device enrollment keys (`tskey-auth-`) and OAuth client secrets (`tskey-client-`) cannot authenticate these API requests.
 
@@ -34,7 +34,7 @@ Use **Validate ACL** to validate JSON or HuJSON policy files, or run a JSON arra
 
 List inputs accept comma-separated values or a JSON array of strings. Use `[]` to clear tags, enabled routes, nameservers, or search paths. **Set Split DNS** replaces every split DNS entry; **Update Split DNS** changes only specified entries and accepts `null` to remove a domain. **Set DNS Configuration** replaces the complete DNS configuration, including resolver options and preferences. **Update Tailnet Settings** updates only supplied settings; do not specify both `routeSelection` and `regionalRoutingOn`.
 
-List endpoints return a single API response and do not support pagination. Sim applies its shared response byte limit before transforming the result.
+List actions return everything in one response, without pagination. A response larger than 10 MiB fails; narrow it with filters or by selecting fewer device fields.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]

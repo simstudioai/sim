@@ -27,3 +27,19 @@ export function parseSimFileReference(reference: string, defaultOwner?: Editable
   }
   return { fileId, owner, fragment: match[3] ?? '' }
 }
+
+/**
+ * Whether a reference that names `named` as its file's owner may point at a file `owner` holds. A
+ * workspace named by a reference is where the file was when the reference was written, and a file can
+ * move to another workspace, so any workspace may name a workspace's file: the file's row decides
+ * which one holds it, never the reference. Project files never move, so a Project must match.
+ */
+export function mayNameFileOwner(
+  owner: EditableFileOwner,
+  named: { entityType: string; entityId: string | undefined }
+): boolean {
+  return (
+    owner.entityType === named.entityType &&
+    (owner.entityType === 'workspace' || owner.entityId === named.entityId)
+  )
+}

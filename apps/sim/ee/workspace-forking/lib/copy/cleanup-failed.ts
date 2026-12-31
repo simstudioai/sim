@@ -7,6 +7,7 @@ import {
   workflowBlocks,
   workflowDeploymentVersion,
 } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -20,7 +21,9 @@ import {
   remapForkSubBlocks,
 } from '@/lib/workflows/references/remap-references'
 import {
+  discardUnfinishedDocumentCopy,
   FORK_DOCUMENT_ID_PATTERN,
+  type ForkContentPlan,
   type ForkFailedResource,
 } from '@/ee/workspace-forking/lib/copy/copy-resources'
 import type { ForkCopyResolver } from '@/ee/workspace-forking/lib/remap/fork-bootstrap'
@@ -96,14 +99,22 @@ function clearFailedSubBlockReferences(
  * fill window), so scoping to draft divergence alone would miss it.
  *
  * Best-effort and isolated: a failure cleaning one resource is logged and the rest continue, so
- * a cleanup error never aborts the others. The placeholder drop is SKIPPED when a reference-clear
- * phase threw - dropping it then would turn an empty placeholder into a dangling reference to a
- * deleted row; leaving it keeps the reference resolvable (to empty content) until a later retry.
+ * a cleanup error never aborts the others. The table and KB placeholder drop is SKIPPED when a
+ * reference-clear phase threw - dropping it then would turn an empty placeholder into a dangling
+ * reference to a deleted row; leaving it keeps the reference resolvable (to empty content) until a
+ * later retry.
  *
- * Returns `{ cleared, clearingFailed }` for the fork activity metadata. `clearingFailed` is true
- * when a reference-clear phase threw - placeholders were then NOT dropped - and `cleared` is 0 in
- * that case, so the report never claims references it did not actually clear. On success `cleared`
- * is the count of failed resources whose references were cleared.
+ * A failed document's placeholder is dropped FIRST, with its mapping, and its references cleared only
+ * once it is gone: another sync may be copying the same document, and the drop decides between them.
+ * A copy the other sync has finished stays, with its mapping and references; an unfinished one loses
+ * all three. References a failed clear then leaves are no worse off: an archived placeholder already
+ * reads as missing, and the next sync copies the document under the same id.
+ *
+ * Returns `{ cleared, clearingFailed }` for the fork activity metadata. `cleared`
+ * is the count of failed resources whose references were cleared. `clearingFailed` is true when some
+ * were not: a document drop threw, which leaves only that document as it was, or a reference-clear
+ * phase threw - table and KB placeholders were then NOT dropped, and `cleared` is 0, so the report
+ * never claims references it did not actually clear.
  *
  * Storage accounting: this cleanup never decrements storage usage because it never removes
  * anything that remains counted. A failed file copy is not charged and leaves its metadata row
@@ -115,6 +126,7 @@ export async function clearFailedForkResourceReferences(params: {
   failures: ForkFailedResource[]
   /** Target workflows this sync deployed; their deployed versions are swept regardless of draft. */
   deployedTargetWorkflowIds?: string[]
+  documentMappingContext?: ForkContentPlan['documentMappingContext']
   requestId?: string
 }): Promise<{ cleared: number; clearingFailed: boolean }> {
   const { childWorkspaceId, failures, requestId = generateRequestId() } = params
@@ -132,11 +144,35 @@ export async function clearFailedForkResourceReferences(params: {
     if (set) set.add(id)
     else failedByKind.set(kind, new Set([id]))
   }
+  let documentDropFailed = false
+  /**
+   * Drops a document copied into a KB that stays, unless it is finished, and marks it for clearing.
+   * Returns whether it was dropped.
+   */
+  const discardDocument = async (
+    childDocumentId: string,
+    childKnowledgeBaseId: string
+  ): Promise<boolean> => {
+    try {
+      const discarded = await discardUnfinishedDocumentCopy(
+        { childDocumentId, childKnowledgeBaseId },
+        params.documentMappingContext
+      )
+      if (discarded) markFailed('knowledge-document', childDocumentId)
+      return discarded
+    } catch (error) {
+      documentDropFailed = true
+      logger.error('Failed to drop the placeholder of a failed document copy', {
+        requestId,
+        childWorkspaceId,
+        childDocumentId,
+        error: getErrorMessage(error),
+      })
+      return false
+    }
+  }
   const tableIds: string[] = []
   const kbIds: string[] = []
-  // Standalone documents copied into an already-existing target KB (the doc-into-mapped-KB sync
-  // path) - dropped individually, since their KB is not ours to remove.
-  const docIds: string[] = []
   let cleanupCount = 0
   for (const failure of failures) {
     if (failure.kind === 'table') {
@@ -144,9 +180,7 @@ export async function clearFailedForkResourceReferences(params: {
       tableIds.push(failure.childId)
       cleanupCount += 1
     } else if (failure.kind === 'knowledge-document') {
-      markFailed('knowledge-document', failure.childId)
-      docIds.push(failure.childId)
-      cleanupCount += 1
+      if (await discardDocument(failure.childId, failure.childKnowledgeBaseId)) cleanupCount += 1
     } else if (failure.kind === 'file') {
       // A failed file blob: clear `file-upload` references to its copied storage key. No row to
       // drop - the metadata row is left in place so the user can re-upload the missing blob.
@@ -154,11 +188,11 @@ export async function clearFailedForkResourceReferences(params: {
       cleanupCount += 1
     } else {
       if (retainedKnowledgeBaseIds.has(failure.childId)) {
+        let discarded = false
         for (const docId of failure.documentChildIds) {
-          markFailed('knowledge-document', docId)
-          docIds.push(docId)
+          if (await discardDocument(docId, failure.childId)) discarded = true
         }
-        if (failure.documentChildIds.length > 0) cleanupCount += 1
+        if (discarded) cleanupCount += 1
         logger.warn('Keeping a failed copied knowledge base that contains non-fork documents', {
           requestId,
           childWorkspaceId,
@@ -173,11 +207,14 @@ export async function clearFailedForkResourceReferences(params: {
     }
   }
 
-  if (failedByKind.size === 0) return { cleared: 0, clearingFailed: false }
+  if (failedByKind.size === 0) {
+    return { cleared: 0, clearingFailed: documentDropFailed }
+  }
 
-  // Whether BOTH reference-clear phases completed without throwing. The placeholder drop below is
-  // gated on this: if clearing threw, a workflow (draft or deployed version) may still reference
-  // the failed id, so dropping its placeholder would create a dangling reference to a deleted row.
+  // Whether BOTH reference-clear phases completed without throwing. The table and KB placeholder
+  // drop below is gated on this: if clearing threw, a workflow (draft or deployed version) may still
+  // reference the failed id, so dropping its placeholder would create a dangling reference to a
+  // deleted row.
   let clearingSucceeded = true
 
   let affectedWorkflowIds: Set<string> = new Set()
@@ -213,18 +250,17 @@ export async function clearFailedForkResourceReferences(params: {
     })
   }
 
-  // Drop the orphaned placeholders. The KB delete cascades its documents + embeddings; the
-  // table delete cascades its rows; a standalone document delete cascades its embeddings. Done
-  // after the refs are cleared so a drop failure can't strand a workflow still pointing at the
-  // (now content-less) resource - and ONLY when clearing succeeded, so a clear failure never
-  // turns an empty placeholder into a dangling reference to a deleted row.
+  // Drop the orphaned table and KB placeholders. The KB delete cascades its documents +
+  // embeddings; the table delete cascades its rows. Done after the refs are cleared so a drop
+  // failure can't strand a workflow still pointing at the (now content-less) resource - and ONLY
+  // when clearing succeeded, so a clear failure never turns an empty placeholder into a dangling
+  // reference to a deleted row.
   if (!clearingSucceeded) {
     logger.warn('Skipping fork resource placeholder drop after a reference-clear failure', {
       requestId,
       childWorkspaceId,
       tables: tableIds.length,
       knowledgeBases: kbIds.length,
-      documents: docIds.length,
     })
     return { cleared: 0, clearingFailed: true }
   }
@@ -237,9 +273,6 @@ export async function clearFailedForkResourceReferences(params: {
         .delete(knowledgeBase)
         .where(and(inArray(knowledgeBase.id, kbIds), notExists(liveNonForkDocumentQuery())))
     }
-    if (docIds.length > 0) {
-      await db.delete(document).where(inArray(document.id, docIds))
-    }
   } catch (error) {
     logger.error('Failed to drop orphaned fork resource placeholders', {
       requestId,
@@ -248,7 +281,7 @@ export async function clearFailedForkResourceReferences(params: {
     })
   }
 
-  return { cleared: cleanupCount, clearingFailed: false }
+  return { cleared: cleanupCount, clearingFailed: documentDropFailed }
 }
 
 /**
@@ -301,7 +334,7 @@ export async function clearFailedReferencesInWorkflows(
       if (!changed) continue
       await db
         .update(workflowBlocks)
-        .set({ subBlocks: cleared })
+        .set({ subBlocks: sealBlockSubBlocks(block.type, cleared) })
         .where(eq(workflowBlocks.id, block.id))
       affectedWorkflowIds.add(block.workflowId)
     }

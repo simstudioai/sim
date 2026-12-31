@@ -14,7 +14,6 @@ vi.mock('dns/promises', () => ({ default: { lookup: mockDnsLookup } }))
  * the mock above.
  */
 declare module '@/lib/core/security/input-validation.server?ssrf-guarded-lookup-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/security/input-validation.server'
 }
 

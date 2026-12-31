@@ -8,7 +8,7 @@ export default function TablesError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Failed to load tables'
-      description='Something went wrong while loading the tables. Please try again.'
+      description='Try again.'
       loggerName='TablesError'
     />
   )

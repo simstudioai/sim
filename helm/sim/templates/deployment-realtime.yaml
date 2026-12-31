@@ -1,12 +1,13 @@
 {{- if .Values.realtime.enabled }}
 {{- include "sim.validateSecrets" . }}
+{{- include "sim.validatePublicUrl" (dict "root" . "component" "realtime") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "sim.fullname" . }}-realtime
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.realtime.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "realtime") | nindent 4 }}
 spec:
   {{- /* The HPA owns replicas only when the realtime HPA actually renders —
       with autoscaling.realtime.enabled=false, replicaCount stays in charge. */}}
@@ -15,7 +16,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "sim.realtime.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -24,12 +25,12 @@ spec:
           enabled the inline Secret renders empty and would hash to a constant).
           Rotated values inside the external store still can't be detected at
           render time — ESO's own reconciliation handles those. */}}
-        checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-app.yaml") .) (include (print $.Template.BasePath "/external-secret-app.yaml") .) | sha256sum }}
+        checksum/secret: {{ include "sim.appSecretChecksum" . }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "sim.realtime.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -60,8 +61,7 @@ spec:
             need to be mapped when externalSecrets.enabled=true.
           */}}
           env:
-            - name: DATABASE_URL
-              value: {{ include "sim.databaseUrl" . | quote }}
+            {{- include "sim.databaseUrlEnv" . | nindent 12 }}
             {{- if .Values.telemetry.enabled }}
             {{- $nodeEnv := default (default "production" (index (.Values.realtime.envDefaults | default dict) "NODE_ENV")) (index (.Values.realtime.env | default dict) "NODE_ENV") }}
             # OpenTelemetry configuration

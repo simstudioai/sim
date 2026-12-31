@@ -17,16 +17,11 @@ import {
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
+import { personalSearchIntegrationKeys } from '@/hooks/queries/utils/personal-search-integration-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 
 const PERSONAL_SEARCH_INTEGRATIONS_STALE_TIME = 15_000
-export const personalSearchIntegrationKeys = {
-  all: ['personal-search-integrations'] as const,
-  lists: () => [...personalSearchIntegrationKeys.all, 'list'] as const,
-  list: (query: PersonalSearchIntegrationsQuery) =>
-    [...personalSearchIntegrationKeys.lists(), query] as const,
-}
 
 export function usePersonalSearchIntegrations(
   query: PersonalSearchIntegrationsQuery,

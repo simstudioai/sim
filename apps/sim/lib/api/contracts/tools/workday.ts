@@ -19,6 +19,7 @@ const workdayWorkerSummarySchema = z.object({
   employmentData: z.unknown().nullable(),
   compensationData: z.unknown().nullable().optional(),
   organizationData: z.unknown().nullable().optional(),
+  managementChainData: z.unknown().nullable().optional(),
 })
 
 const workdayOrganizationSchema = z.object({
@@ -49,7 +50,12 @@ const workdayGetWorkerResponseSchema = workdaySuccessOutputSchema(
   z.object({ worker: workdayWorkerSummarySchema.nullable() })
 )
 const workdayListWorkersResponseSchema = workdaySuccessOutputSchema(
-  z.object({ workers: z.array(workdayWorkerSummarySchema), total: workdayTotalSchema })
+  z.object({
+    workers: z.array(workdayWorkerSummarySchema),
+    total: workdayTotalSchema,
+    changedThrough: z.string().optional(),
+    effectiveThrough: z.string().optional(),
+  })
 )
 const workdayCreatePrehireResponseSchema = workdaySuccessOutputSchema(
   z.object({ preHireId: nullableStringSchema, descriptor: nullableStringSchema })
@@ -85,13 +91,26 @@ const workdayTerminateResponseSchema = workdaySuccessOutputSchema(
   z.object({ eventId: workdayEventIdSchema, workerId: z.string(), terminationDate: z.string() })
 )
 
+/** `WorkerObjectID` types Get_Workers accepts in `Worker_Reference` (Human_Resources v45.2). */
+const workdayWorkerIdTypeSchema = z.enum(['Employee_ID', 'Contingent_Worker_ID', 'WID'])
+
 const workdayGetWorkerBodySchema = workdayBaseBodySchema.extend({
   workerId: z.string().min(1),
+  workerIdType: workdayWorkerIdTypeSchema.optional(),
+  includeManagementChain: z.boolean().optional(),
 })
 
 const workdayListWorkersBodySchema = workdayBaseBodySchema.extend({
   limit: z.number().optional(),
   offset: z.number().optional(),
+  activeOnly: z.boolean().optional(),
+  workerType: z.enum(['all', 'employees', 'contingent']).optional(),
+  changedSince: z.string().optional(),
+  changedThrough: z.string().optional(),
+  effectiveSince: z.string().optional(),
+  effectiveThrough: z.string().optional(),
+  transactionTypes: z.string().optional(),
+  includeManagementChain: z.boolean().optional(),
 })
 
 const workdayCreatePrehireBodySchema = workdayBaseBodySchema.extend({

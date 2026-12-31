@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { discover } = vi.hoisted(() => ({ discover: vi.fn() }))
-vi.mock('@/lib/internal/mcp/discover-tools', () => ({ discoverMcpServerToolsAsExecutor: discover }))
+vi.mock('@/lib/internal/mcp/discover-tools', () => ({ discoverMcpToolsForOperation: discover }))
 
 import { listMcpOperations } from '@/lib/internal/mcp/list-operations'
 

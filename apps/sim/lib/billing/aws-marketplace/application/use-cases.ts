@@ -269,6 +269,7 @@ export const linkAwsMarketplaceLicense = defineAuthorizedOrganizationUseCase({
         input.organizationId,
         'admin',
         'none',
+        true,
         undefined,
         { executor: tx, forShare: true }
       )

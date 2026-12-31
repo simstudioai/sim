@@ -11,8 +11,8 @@ import {
 import { ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
 import {
   readSsoRequirement,
-  type SsoRequirement,
   setSsoRequirement,
+  type SsoRequirement,
 } from '@/lib/auth/sso/application/requirement'
 
 const present = (requirement: SsoRequirement) => ({ success: true as const, data: requirement })

@@ -5,19 +5,15 @@ interface AirtableRecord {
   id: string
   createdTime: string
   fields: Record<string, any>
+  /** Present only when List Records asks for `recordMetadata: ["commentCount"]`. */
+  commentCount?: number
 }
 
 interface AirtableBase {
   id: string
   name: string
   permissionLevel:
-    | 'none'
-    | 'read'
-    | 'comment'
-    | 'edit'
-    | 'create'
-    | 'interfaceOnly'
-    | 'permissionSetOnly'
+    'none' | 'read' | 'comment' | 'edit' | 'create' | 'interfaceOnly' | 'permissionSetOnly'
 }
 
 interface AirtableFieldOption {
@@ -92,12 +88,26 @@ export interface AirtableListTablesResponse extends ToolResponse {
 }
 
 // List Records Types
+export interface AirtableSort {
+  field: string
+  direction?: 'asc' | 'desc'
+}
+
 export interface AirtableListParams extends AirtableBaseParams {
   maxRecords?: number
   filterFormula?: string
   pageSize?: number
   offset?: string
   view?: string
+  /** A JSON array, its text, or a comma-separated list. */
+  fields?: string[] | string
+  /** An array of sorts, or its JSON text. */
+  sort?: AirtableSort[] | string
+  cellFormat?: 'json' | 'string'
+  timeZone?: string
+  userLocale?: string
+  returnFieldsByFieldId?: boolean
+  includeCommentCount?: boolean
 }
 
 export interface AirtableListResponse extends ToolResponse {
@@ -205,5 +215,118 @@ export interface AirtableUpsertResponse extends ToolResponse {
       createdCount: number
       updatedCount: number
     }
+  }
+}
+
+// Record Comment Types
+interface AirtableCommentUser {
+  id: string
+  email: string
+  name: string | null
+}
+
+export interface AirtableComment {
+  id: string
+  text: string
+  author: AirtableCommentUser
+  createdTime: string
+  lastUpdatedTime: string | null
+  parentCommentId: string | null
+  mentioned: Record<string, unknown> | null
+  reactions: unknown[]
+  attachments: unknown[]
+}
+
+export interface AirtableListCommentsParams extends AirtableBaseParams {
+  recordId: string
+  pageSize?: number
+  offset?: string
+}
+
+export interface AirtableListCommentsResponse extends ToolResponse {
+  output: {
+    comments: AirtableComment[]
+    metadata: {
+      offset: string | null
+      totalComments: number
+    }
+  }
+}
+
+export interface AirtableCreateCommentParams extends AirtableBaseParams {
+  recordId: string
+  text: string
+  parentCommentId?: string
+}
+
+export interface AirtableCreateCommentResponse extends ToolResponse {
+  output: {
+    comment: AirtableComment
+  }
+}
+
+// Table and Field Schema Types
+interface AirtableView {
+  id: string
+  name: string
+  type: string
+}
+
+export interface AirtableFieldModel {
+  id: string
+  name: string
+  type: string | null
+  description: string | null
+  options: Record<string, unknown> | null
+}
+
+export interface AirtableTableModel {
+  id: string
+  name: string
+  description: string | null
+  primaryFieldId: string
+  fields: AirtableFieldModel[]
+  views: AirtableView[]
+}
+
+export interface AirtableCreateTableParams {
+  accessToken: string
+  baseId: string
+  name: string
+  description?: string
+  /** An array of field configs, or its JSON text. */
+  fields: Array<Record<string, unknown>> | string
+}
+
+export interface AirtableUpdateTableParams extends AirtableBaseParams {
+  name?: string
+  description?: string
+}
+
+export interface AirtableTableResponse extends ToolResponse {
+  output: {
+    table: AirtableTableModel
+  }
+}
+
+export interface AirtableCreateFieldParams extends AirtableBaseParams {
+  name: string
+  type: string
+  description?: string
+  /** An object, or its JSON text. */
+  options?: Record<string, unknown> | string
+}
+
+export interface AirtableUpdateFieldParams extends AirtableBaseParams {
+  fieldId: string
+  name?: string
+  description?: string
+  /** An object, or its JSON text. */
+  options?: Record<string, unknown> | string
+}
+
+export interface AirtableFieldResponse extends ToolResponse {
+  output: {
+    field: AirtableFieldModel
   }
 }

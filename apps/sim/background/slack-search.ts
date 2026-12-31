@@ -2,8 +2,8 @@ import { task } from '@trigger.dev/sdk'
 import {
   SLACK_SEARCH_CONCURRENCY,
   SLACK_SEARCH_MAX_DURATION_SECONDS,
-} from '@/lib/slack-search/constants'
-import { handleSlackSearchMessage } from '@/lib/slack-search/handlers/search-message'
+} from '@/ee/slack-search/lib/constants'
+import { handleSlackSearchMessage } from '@/ee/slack-search/lib/handlers/search-message'
 
 export const slackSearchTask = task({
   id: 'slack-search',

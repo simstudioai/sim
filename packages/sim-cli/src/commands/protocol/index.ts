@@ -15,9 +15,9 @@ import { attachKnowledgeImport } from './knowledge-import'
 import { attachLogsFollow } from './logs-follow'
 import { attachResourceDirectoryCommands } from './resource-directory'
 import {
-  WORKSPACE_SOURCE_LOOP_HELP,
   workflowSourceLoopHelp,
   workflowSourceScopeHelp,
+  WORKSPACE_SOURCE_LOOP_HELP,
 } from './source-loop-help'
 import { primerSurface } from './source-primer'
 import { attachTableImport } from './tables-import'

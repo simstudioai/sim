@@ -14,9 +14,9 @@ import {
 } from 'react'
 import {
   Button,
+  cellIconNodeClass,
   Checkbox,
   Chip,
-  cellIconNodeClass,
   chipActiveSurfaceClass,
   chipContentGap,
   chipContentLabelClass,
@@ -408,7 +408,7 @@ const ResourceTable = memo(function ResourceTable({
       >
         <div
           role='table'
-          className='grid w-full min-w-[var(--resource-table-min-width)] text-small md:min-w-0 max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width))]'
+          className='grid w-full min-w-[var(--resource-table-min-width)] text-small max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width))] md:min-w-0'
           style={
             {
               '--resource-table-min-width': `calc(100cqw + ${Math.max(0, columns.length - 1) * 136}px)`,
@@ -418,7 +418,7 @@ const ResourceTable = memo(function ResourceTable({
         >
           <div
             role='rowgroup'
-            className='sticky top-0 z-10 grid border-[var(--border)] border-b bg-[var(--bg)]'
+            className='sticky top-0 z-10 grid border-b border-[var(--border)] bg-[var(--bg)]'
           >
             <div role='row' className='grid' style={{ gridTemplateColumns }}>
               {hasCheckbox && (
@@ -440,7 +440,7 @@ const ResourceTable = memo(function ResourceTable({
                 <div
                   key={col.id}
                   role='columnheader'
-                  className='flex h-10 min-w-0 items-center px-3 py-1.5 text-left font-normal text-[var(--text-muted)] text-small max-md:h-11 md:px-6'
+                  className='flex h-10 min-w-0 items-center px-3 py-1.5 text-left text-small font-normal text-[var(--text-muted)] max-md:h-11 md:px-6'
                 >
                   <span className='min-w-0 truncate'>{col.header}</span>
                 </div>
@@ -538,7 +538,7 @@ const Pagination = memo(function Pagination({
   onPageChange: (page: number) => void
 }) {
   return (
-    <div className='flex items-center justify-center border-[var(--border)] border-t bg-[var(--bg)] px-4 py-2.5'>
+    <div className='flex items-center justify-center border-t border-[var(--border)] bg-[var(--bg)] px-4 py-2.5'>
       <div className='flex items-center gap-1'>
         <Button
           aria-label='Previous page'
@@ -806,7 +806,7 @@ const DataRow = memo(function DataRow({
           <div
             key={col.id}
             role='cell'
-            className='flex min-h-11 min-w-0 items-center gap-1 px-3 pointer-coarse:py-0 py-0 md:min-h-0 md:px-6 md:py-2.5'
+            className='flex min-h-11 min-w-0 items-center gap-1 px-3 py-0 md:min-h-0 md:px-6 md:py-2.5 pointer-coarse:py-0'
           >
             <CellContent
               icon={cell?.icon}
@@ -817,7 +817,7 @@ const DataRow = memo(function DataRow({
               highlight={cell?.highlight}
             />
             {index === 0 && onRowContextMenu && (
-              <div className='ml-auto pointer-coarse:flex hidden shrink-0 max-md:flex'>
+              <div className='ml-auto hidden shrink-0 max-md:flex pointer-coarse:flex'>
                 <Chip
                   leftIcon={MoreHorizontal}
                   mobileIconOnly

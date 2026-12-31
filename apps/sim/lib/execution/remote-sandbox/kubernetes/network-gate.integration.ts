@@ -15,7 +15,7 @@ import {
   SANDBOX_NETWORK_GATE_PORT,
   SANDBOX_NETWORK_GATE_PORT_ENV,
 } from '@sim/sandbox-agent-protocol'
-import { startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
+import { freeListenPort, startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { sleep } from '@sim/utils/helpers'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -89,16 +89,6 @@ async function relay(isOpen: () => boolean, target: () => number): Promise<numbe
   return address.port
 }
 
-/** A free port for the agent's gate: both ends of a real gate listen on 19984, on two hosts. */
-async function freePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const address = server.address()
-  await new Promise((resolve) => server.close(resolve))
-  if (!address || typeof address === 'string') throw new Error('no free port')
-  return address.port
-}
-
 let agent: TestAgent | null = null
 let pod: V1Pod | null = null
 const deleted: string[] = []
@@ -107,7 +97,8 @@ const cluster: SandboxCluster = {
   namespace: 'sim-sandboxes',
   readRuntimeClassHandler: async () => 'runsc',
   async createPod(created) {
-    agentGatePort = await freePort()
+    /** Both ends of a real gate listen on 19984, on two hosts; here they share one. */
+    agentGatePort = await freeListenPort()
     const container = created.spec?.containers[0]
     const environment = Object.fromEntries(
       (container?.env ?? []).map(({ name, value }) => [name, value ?? ''])

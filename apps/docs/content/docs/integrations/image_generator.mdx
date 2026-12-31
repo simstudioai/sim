@@ -1,0 +1,66 @@
+---
+title: Image Generator
+description: Generate images
+integration:
+  type: "image_generator_v2"
+  color: "#4D5FFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Generate images using OpenAI GPT Image, Google Nano Banana, Higgsfield SOUL and Z-Image, or Fal.ai image models.
+
+## Actions
+
+### Image Generator
+
+Generate images from a text prompt, and optionally reference images, with OpenAI GPT Image, Google Nano Banana, Higgsfield SOUL and Z-Image, or Fal.ai image models
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `provider` | string | Yes | Image generation provider: openai, gemini, higgsfield, or falai |
+| `apiKey` | string | Yes | Provider API key |
+| `model` | string | Yes | Provider model ID, such as gpt-image-2.5-sunburst, gemini-3-pro-image, higgsfield-ai/soul/standard, z-image/turbo, nano-banana-pro, or a fal endpoint ID. An unlisted model ID or endpoint path is sent with the prompt only. |
+| `prompt` | string | Yes | Text prompt describing the image to generate, up to 4,000 characters. Some models have a lower limit. |
+| `size` | string | No | Provider-specific image size |
+| `aspectRatio` | string | No | Aspect ratio, such as auto, 1:1, 16:9, or 9:16 |
+| `resolution` | string | No | Provider-specific image resolution, such as 1K, 2K, 4K, 1k, or 2k |
+| `quality` | string | No | Provider-specific image quality |
+| `background` | string | No | Background setting when supported |
+| `outputFormat` | string | No | Output image format: png, jpeg, or webp where supported |
+| `moderation` | string | No | OpenAI moderation level: auto or low |
+| `safetyTolerance` | string | No | Fal.ai safety tolerance when supported |
+| `numImages` | number | No | Must be 1; each execution returns one image |
+| `seed` | number | No | Random seed when supported |
+| `enableSafetyChecker` | boolean | No | Enable the Fal.ai safety checker when supported |
+| `enableWebSearch` | boolean | No | Enable web search grounding when supported by the selected Fal.ai model |
+| `thinkingLevel` | string | No | Thinking level supported by the selected Fal.ai model |
+| `referenceImages` | file[] | No | Reference images \(PNG, JPEG, or WebP, up to 14 MB together\) for the model to edit or follow. OpenAI, Google Gemini, and most Fal.ai models accept them, each up to its own count; Fal.ai models use their image editing endpoint. Higgsfield models don't accept them. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `content` | string | Generated image URL or identifier |
+| `image` | file | Generated image file |
+| `imageUrl` | string | Generated image URL |
+| `provider` | string | Provider used |
+| `model` | string | Model used |
+| `metadata` | json | Generation metadata |
+|   ↳ `provider` | string | Provider used |
+|   ↳ `model` | string | Model used |
+|   ↳ `description` | string | Provider description |
+|   ↳ `revisedPrompt` | string | Revised prompt |
+|   ↳ `seed` | number | Seed used for generation |
+|   ↳ `jobId` | string | Provider job ID |
+|   ↳ `contentType` | string | Image MIME type |
+
+</ReferenceDetails>
+
+

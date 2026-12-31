@@ -26,7 +26,7 @@ export const deleteRowsV2Tool: ToolConfig<
   GoogleSheetsV2DeleteRowsResponse
 > = {
   id: 'google_sheets_delete_rows_v2',
-  name: 'Delete Rows from Google Sheets V2',
+  name: 'Delete Rows from Google Sheets',
   description: 'Delete rows from a sheet in a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',

@@ -8,7 +8,6 @@ import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import { getExecutionKeyParts } from '@/lib/execution/payloads/access-keys'
 import {
   getLargeValueMaterializationError,
-  isGrantedLargeValueKey,
   isLargeValueRef,
   isLargeValueStorageKey,
   type LargeValueRef,
@@ -20,6 +19,7 @@ import {
   MAX_INLINE_MATERIALIZATION_BYTES,
 } from '@/lib/execution/payloads/limits'
 import { ExecutionResourceLimitError } from '@/lib/execution/resource-errors'
+import { isRunOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import { createKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import type { StorageContext } from '@/lib/uploads'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -29,12 +29,19 @@ import {
   isGeneratedDocumentSourceType,
   isPublicStorageContext,
 } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
-import { rebindWorkspaceFileDelegatedPrincipal } from '@/lib/workspace-files/application/delegated-principal'
+import {
+  downloadServableFileFromStorage,
+  recordServableFileUse,
+} from '@/lib/uploads/utils/file.server'
+import {
+  bindWorkspaceFilePrincipal,
+  rebindWorkspaceFileDelegatedPrincipal,
+} from '@/lib/workspace-files/application/delegated-principal'
 import {
   readStoredWorkspaceFileRecordByKey,
   StoredWorkspaceFileUnavailableError,
 } from '@/lib/workspace-files/application/read-stored-workspace-file-record-by-key'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import type { UserFile } from '@/executor/types'
 
 const logger = createLogger('ExecutionPayloadMaterialization')
@@ -49,6 +56,8 @@ export interface ExecutionMaterializationContext {
   fileKeys?: string[]
   allowLargeValueWorkflowScope?: boolean
   userId?: string
+  /** Whether `userId`'s personal files count. By default, only when `principal` is that user. */
+  personalFiles?: boolean
   requestId?: string
   logger?: Logger
 }
@@ -64,6 +73,8 @@ export interface ReadUserFileContentOptions extends ExecutionMaterializationCont
   length?: number
   chunked?: boolean
   encoding: 'base64' | 'text'
+  /** Who files embedded in this one are read as; the `principal` behind the read by default. */
+  reader?: FileReader
 }
 
 export interface ReadUserFileContentResult {
@@ -71,6 +82,8 @@ export interface ReadUserFileContentResult {
   contributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
   /** Subset transformed by the renderer; consumers apply their own admission policy. */
   renderedContributingFiles?: readonly WorkspaceFileSecretProvenanceIdentity[]
+  /** The bytes were rendered against other files, so another reader or a later read may get others. */
+  dependsOnReferencedFiles?: boolean
 }
 
 function getLogger(options: ExecutionMaterializationContext): Logger {
@@ -105,10 +118,20 @@ export function isValidLargeValueKey(ref: LargeValueRef): boolean {
   return Boolean(ref.key && isLargeValueStorageKey(ref.key, ref.id, ref.executionId))
 }
 
-export function assertLargeValueRefAccess(
+const LARGE_VALUE_UNAVAILABLE = 'Large execution value is not available in this execution.'
+
+/**
+ * Admits a read of `ref` in `context`: the value was written by an execution the context may read,
+ * or belongs to the context's workflow and is covered by its workflow scope or an exact key grant;
+ * and it is in the context's workspace. An execution's values may sit under several workflows,
+ * since a child workflow runs under its parent's execution id and stores under its own workflow. A
+ * key naming another workspace is checked against its metadata row, which a move of its workflow
+ * re-stamps (`isLargeValueInWorkspace`).
+ */
+export async function assertLargeValueRefAccess(
   ref: LargeValueRef,
   context: ExecutionMaterializationContext
-): void {
+): Promise<void> {
   if (!context.executionId) {
     throw new Error('Large execution value requires an execution context.')
   }
@@ -117,53 +140,66 @@ export function assertLargeValueRefAccess(
     ...(context.largeValueExecutionIds ?? []),
   ])
 
-  const parts = ref.key?.split('/') ?? []
-  const [, workspaceId, workflowId, executionId] = parts
-
   if (!ref.key) {
     if (ref.executionId && !allowedExecutionIds.has(ref.executionId)) {
-      throw new Error('Large execution value is not available in this execution.')
+      throw new Error(LARGE_VALUE_UNAVAILABLE)
     }
     return
   }
   if (!context.workspaceId || !context.workflowId) {
     throw new Error('Large execution value requires workspace and workflow context.')
   }
-  const workflowScopeAllowed =
-    context.allowLargeValueWorkflowScope &&
-    context.workspaceId === workspaceId &&
-    context.workflowId === workflowId
-  if (context.workspaceId && workspaceId !== context.workspaceId) {
-    throw new Error('Large execution value is not available in this execution.')
+  const key = getExecutionKeyParts(ref.key)
+  if (!key) {
+    throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
-  if (context.workflowId && workflowId !== context.workflowId) {
-    throw new Error('Large execution value is not available in this execution.')
+  const writtenByReadableExecution =
+    allowedExecutionIds.has(key.executionId) &&
+    (!ref.executionId || allowedExecutionIds.has(ref.executionId))
+  // Key grants are collected from run data, so they are not trusted across workflows.
+  const grantedInWorkflow =
+    key.workflowId === context.workflowId &&
+    (context.allowLargeValueWorkflowScope || context.largeValueKeys?.includes(ref.key))
+  if (!writtenByReadableExecution && !grantedInWorkflow) {
+    throw new Error(LARGE_VALUE_UNAVAILABLE)
   }
-  if (isGrantedLargeValueKey(ref.key, context)) {
-    return
-  }
-  if (ref.executionId && !allowedExecutionIds.has(ref.executionId) && !workflowScopeAllowed) {
-    throw new Error('Large execution value is not available in this execution.')
-  }
-  if (!allowedExecutionIds.has(executionId) && !workflowScopeAllowed) {
-    throw new Error('Large execution value is not available in this execution.')
+  if (key.workspaceId !== context.workspaceId) {
+    const { isLargeValueInWorkspace } =
+      await import('@/lib/execution/payloads/large-value-metadata')
+    if (!(await isLargeValueInWorkspace(ref.key, context.workspaceId))) {
+      throw new Error(LARGE_VALUE_UNAVAILABLE)
+    }
   }
 }
 
 /**
- * Downloads and parses a durable large value. Callers admit reads by the declared `ref.size`, so
- * the stored bytes may never exceed it; `bytes` is the measured length for cache accounting.
+ * Downloads and parses a durable large value after admitting the read
+ * ({@link assertLargeValueRefAccess}). Callers admit reads by the declared `ref.size`, so the
+ * stored bytes may never exceed it; `bytes` is the measured length for cache accounting.
  */
 export async function readLargeValueRefFromStorage(
   ref: LargeValueRef,
   options: MaterializeLargeValueOptions = {}
 ): Promise<{ value: unknown; bytes: number } | undefined> {
-  const log = getLogger(options)
   if (!isLargeValueRef(ref) || !ref.key || !isValidLargeValueKey(ref)) {
     return undefined
   }
+  await assertLargeValueRefAccess(ref, options)
+  return readAdmittedLargeValueRef(ref, options)
+}
 
-  assertLargeValueRefAccess(ref, options)
+/**
+ * {@link readLargeValueRefFromStorage} for a ref whose read the caller has just admitted with
+ * {@link assertLargeValueRefAccess} in the same context, so it is not checked twice.
+ */
+export async function readAdmittedLargeValueRef(
+  ref: LargeValueRef,
+  options: Pick<MaterializeLargeValueOptions, 'maxBytes' | 'logger'>
+): Promise<{ value: unknown; bytes: number } | undefined> {
+  const log = getLogger(options)
+  if (!ref.key || !isValidLargeValueKey(ref)) {
+    return undefined
+  }
   assertInlineMaterializationSize(ref.size, options.maxBytes)
   const maxBytes = ref.size
 
@@ -340,9 +376,10 @@ export async function assertUserFileContentAccess(
 
   const { verifyFileAccess } = await import('@/app/api/files/authorization')
   /**
-   * A knowledge-base file is read as the principal behind the run, when there
-   * is one; `options.userId` alone may be the workflow owner standing in for an
-   * actorless run and must not widen what the run can read.
+   * `options.userId` alone may be the workflow owner standing in for an actorless
+   * run and must not widen what the run can read. With a principal behind the run,
+   * a knowledge-base file is read as it, and the user's personal files are read
+   * only when the user is its subject.
    */
   const knowledgeAccess =
     context === 'knowledge-base' && options.principal
@@ -350,6 +387,8 @@ export async function assertUserFileContentAccess(
       : undefined
   const hasAccess = await verifyFileAccess(file.key, options.userId, undefined, context, {
     knowledgeAccess,
+    workspaceId: options.workspaceId,
+    personalFiles: options.personalFiles ?? isRunOfUser(options.principal, options.userId),
   })
   if (!hasAccess) {
     throw new Error('File is not available in this execution.')
@@ -376,9 +415,8 @@ export async function readUserFileContentWithContributors(
     options.principal &&
     options.workspaceId
   ) {
-    const { resolveStoredFileProvenanceSource } = await import(
-      '@/lib/execution/payloads/file-secret-provenance'
-    )
+    const { resolveStoredFileProvenanceSource } =
+      await import('@/lib/execution/payloads/file-secret-provenance')
     sourceIdentity = (
       await resolveStoredFileProvenanceSource(file, {
         ...options,
@@ -402,15 +440,26 @@ export async function readUserFileContentWithContributors(
   let buffer: Buffer | null = null
   let contributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] | undefined
   let renderedContributingFiles: readonly WorkspaceFileSecretProvenanceIdentity[] | undefined
+  let dependsOnReferencedFiles = false
   const log = getLogger(options)
   const requestId = options.requestId ?? generateRequestId()
 
+  const { principal, workspaceId } = options
   try {
     const servable = await downloadServableFileFromStorage(file, requestId, log, {
       maxBytes: maxSourceBytes,
+      reader:
+        options.reader ??
+        (() =>
+          principal && workspaceId
+            ? bindWorkspaceFilePrincipal(principal, workspaceId, requestId)
+            : null),
+      // Recorded once the bytes pass every check below and are returned.
+      recordUse: false,
     })
     buffer = servable.buffer
     renderedContributingFiles = servable.contributingFiles
+    dependsOnReferencedFiles = servable.dependsOnReferencedFiles === true
     contributingFiles = sourceIdentity
       ? [sourceIdentity, ...(servable.contributingFiles ?? [])]
       : servable.contributingFiles
@@ -446,11 +495,13 @@ export async function readUserFileContentWithContributors(
     options.chunked || options.offset !== undefined || options.length !== undefined
   const selected = shouldSlice ? normalizeRange(buffer, options) : buffer
   assertInlineMaterializationSize(selected.length, options.maxBytes ?? MAX_FUNCTION_INLINE_BYTES)
+  recordServableFileUse(file, renderedContributingFiles)
 
   return {
     content: options.encoding === 'base64' ? bufferToBase64(selected) : selected.toString('utf8'),
     ...(contributingFiles && contributingFiles.length > 0 ? { contributingFiles } : {}),
     ...(renderedContributingFiles?.length ? { renderedContributingFiles } : {}),
+    ...(dependsOnReferencedFiles ? { dependsOnReferencedFiles } : {}),
   }
 }
 

@@ -9,7 +9,7 @@ import {
 } from '@/lib/file-parsers/errors'
 import { extractOpenDocumentText } from '@/lib/file-parsers/odf-text'
 import { parseOfficeText } from '@/lib/file-parsers/officeparser-module'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
 import { assertOoxmlArchiveWithinLimits } from '@/lib/file-parsers/zip-guard'
 

@@ -14,9 +14,9 @@ import { createMarkdownEditorExtensions } from '@/app/workspace/[workspaceId]/fi
 import { createMarkdownContentExtensions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/extensions'
 import {
   getFindTally,
-  RichMarkdownFind,
   replaceActiveFindMatch,
   replaceAllFindMatches,
+  RichMarkdownFind,
   setFindQuery,
   stepFindMatch,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/find/find-extension'

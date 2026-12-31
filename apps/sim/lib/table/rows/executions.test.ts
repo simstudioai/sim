@@ -76,8 +76,7 @@ describe('writeExecutionsPatch guards', () => {
     ).resolves.toBe('guard-rejected')
 
     const conflict = dbChainMockFns.onConflictDoUpdate.mock.calls[0]?.[0] as
-      | { where?: unknown }
-      | undefined
+      { where?: unknown } | undefined
     const condition = renderCondition(conflict?.where)
     expect(condition).toContain("<> 'cancelled'")
     expect(condition).toContain('IS NULL OR')
@@ -101,8 +100,7 @@ describe('writeExecutionsPatch guards', () => {
     ).resolves.toBe('guard-rejected')
 
     const conflict = dbChainMockFns.onConflictDoUpdate.mock.calls[0]?.[0] as
-      | { where?: unknown }
-      | undefined
+      { where?: unknown } | undefined
     const condition = renderCondition(conflict?.where)
     expect(condition).toContain('IS DISTINCT FROM')
     expect(condition).toContain("= 'pending'")

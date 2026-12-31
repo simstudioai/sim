@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import {
+  MEMBER_SEAT_CLASS_DESCRIPTION,
+  memberSeatClassSchema,
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
@@ -47,6 +49,14 @@ const v2SsoProviderSchema = z.object({
     .boolean()
     .describe(
       'Whether successful SSO sign-in may add organization members, subject to membership and seat policies.'
+    ),
+  jitSeatClass: memberSeatClassSchema.describe(
+    `What a member added by SSO sign-in joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION}`
+  ),
+  ownerApproved: z
+    .boolean()
+    .describe(
+      "Whether the provider can sign in the organization's owner. True once an owner approves its current settings by saving it, and for providers set up before approval was required or registered by the deployment's operator, until their identity settings change. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
     ),
   domainVerified: z.boolean().describe('Whether the provider has a verified domain grant.'),
   isPrimary: z
@@ -108,6 +118,11 @@ const shared = {
     .default(true)
     .describe(
       'Allow SSO sign-in to provision organization membership, subject to eligibility and available seats.'
+    ),
+  jitSeatClass: memberSeatClassSchema
+    .optional()
+    .describe(
+      `What a member added by SSO sign-in joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION} Omit to keep the current value, which starts as \`platform\`.`
     ),
 }
 const v2SaveSsoProviderBodySchema = z.discriminatedUnion('providerType', [

@@ -1,6 +1,6 @@
 import type {
-  Message as BedrockMessage,
   ContentBlock,
+  Message as BedrockMessage,
   SystemContentBlock,
   ToolUseBlock,
 } from '@aws-sdk/client-bedrock-runtime'

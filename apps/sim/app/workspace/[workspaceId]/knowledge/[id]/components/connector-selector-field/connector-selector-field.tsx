@@ -5,10 +5,10 @@ import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim
 import { isEqual } from 'es-toolkit'
 import { useParams } from 'next/navigation'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import type { SourceSelectionLabel } from '@/lib/knowledge/connectors/source-identity'
 import { projectSelectorContext } from '@/lib/selectors/context'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import type { SelectorContext } from '@/lib/selectors/types'
-import type { SourceSelectionLabel } from '@/lib/sim-search/source-identity'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import type {
@@ -241,8 +241,8 @@ export function ConnectorSelectorField({
         context,
         message:
           result.status === 'partial'
-            ? 'There are too many results to select all. Select items individually or enter keys.'
-            : 'Could not load all options. Try again.',
+            ? 'Too many results to select all. Select items individually or enter keys.'
+            : 'Failed to load all options. Try again.',
       })
       return
     }
@@ -299,7 +299,7 @@ export function ConnectorSelectorField({
           error={error?.message}
         />
         {bulkError && isEqual(bulkError.context, context) && (
-          <p role='alert' className='text-[var(--text-error)] text-caption'>
+          <p role='alert' className='text-caption text-[var(--text-error)]'>
             {bulkError.message}
           </p>
         )}
@@ -345,8 +345,8 @@ function getEmptyMessage(
     truncated: boolean
   }
 ): string {
-  if (state.error) return 'Could not load options. Try again.'
-  if (state.truncated) return 'No match — too many to list. Try a more exact term'
+  if (state.error) return 'Failed to load options. Try again.'
+  if (state.truncated) return 'Too many to list. Try a more exact term.'
   return `No ${noun} found`
 }
 

@@ -40,7 +40,7 @@ curl -N -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/execute' \
   -d '{"input":{"message":"Research this topic"},"stream":true,"selectedOutputs":["agent.content"],"includeThinking":true,"includeToolCalls":true}'
 ```
 
-Tool frames contain names and lifecycle status, not arguments or results. The authenticated workflow API's terminal envelope can contain full tool arguments and results. Public deployed chat removes those payloads from its own tool-call metadata.
+Tool frames contain names and lifecycle status, not arguments or results. The authenticated workflow API's terminal envelope can contain full tool arguments and results.
 
 Thinking is delivered through `thinking` frames when supported and enabled. It is removed from `providerTiming.timeSegments` in terminal envelopes, so timing metadata is not an alternative route to reasoning content.
 
@@ -65,7 +65,7 @@ The stream closes with the JSON-encoded sentinel:
 data: "[DONE]"
 ```
 
-Exactly one terminal `final` or `error` frame precedes it. Unknown event types should be ignored, allowing the protocol to add frames without breaking clients.
+Exactly one terminal `final` or `error` frame precedes it. Ignore unknown event types: the protocol can add frames.
 
 ### Live answer text and intermediate turns
 
@@ -73,40 +73,25 @@ A model turn can emit text before deciding to call a tool. An opted-in client re
 
 Append `chunk` values per `blockId` and honor resets. Frames from several blocks can interleave. Clients without the header receive only settled final-turn text and do not need to handle provisional turns.
 
-The block's `content` and plain-message memory view contain its final response. With [durable tool history](/workflows/blocks/agent#memory), internal memory also preserves completed assistant tool-call messages and results, not individual token deltas. Those internal exchanges are not added to the Memory API's `data` response.
+The block's `content` and its memory contain the final response, not individual token deltas. See [Memory](/workflows/blocks/agent#memory) for what memory keeps from tool calls.
 
 ### Abort
 
 Client disconnect or **Stop** aborts the provider stream. In-flight tools settle as `cancelled`; cancellation is distinct from execution timeout.
 
-### Reconnect
-
-Editor execution-events `stream:chunk`, `stream:chunk_reset`, `stream:thinking`, and `stream:tool` are live-only. They are not buffered for reconnect replay; the protocol does not guarantee `seq` replay.
-
 ## Editor runs [#canvas-draft-run]
 
-The workflow builder's execution-events stream forwards:
-
-| Event | Data |
-| --- | --- |
-| `stream:chunk` | Live answer text |
-| `stream:chunk_reset` | `{ blockId }` |
-| `stream:thinking` | `{ blockId, text }` |
-| `stream:tool` | `{ blockId, phase, id, name, status? }` |
-
-Draft **Run** is opted in without the public protocol header or deployment policy switches. The terminal output panel shows thinking and tool activity when available. Block-output PII redaction disables live forwarding.
+When you run the draft with **Run** in the workflow builder, Agent blocks stream answer text, thinking, and tool activity live, without the protocol header or deployment settings. The terminal output panel shows thinking and tool activity when available. Block-output PII redaction turns live streaming off. Live text, thinking, and tool activity are not replayed after a reconnect.
 
 ## Chat deployment toggles
 
-In **Deploy → Chat**, enable **Include thinking** and **Include tool calls** as needed. They do not change answer-text cadence. The hosted chat UI sends the protocol header; a custom client must send it itself.
+**Include thinking** and **Include tool calls** in **Deploy → Chat** do not change answer-text cadence. Sim's chat page sends the protocol header; a custom client must send it itself. Redeploy after changing the workflow's models or tools.
 
 Public chat reduces its own tool-call metadata to names and lifecycle status in both streamed fields and the terminal envelope. Do not use a workflow's arbitrary output fields as a way to expose private tool arguments or results.
 
-After changing the workflow's models or tools, deploy an updated workflow snapshot. Save chat settings when changing its event policies.
-
 ### Structured chat outputs
 
-The hosted chat also negotiates `chat-outputs-v1` for selected non-text outputs, including file metadata:
+Sim's chat page also negotiates `chat-outputs-v1` for selected non-text outputs, including file metadata:
 
 ```http
 X-Sim-Stream-Protocol: agent-events-v1, chat-outputs-v1

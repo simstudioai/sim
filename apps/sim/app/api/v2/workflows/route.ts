@@ -65,22 +65,20 @@ export const GET = defineV2JsonRoute({
   present: ({ workflows, nextCursorKeys }, { query }) => {
     const baseUrl = getBaseUrl()
     return {
-      data: workflows.map(
-        (workflow): V2WorkflowListItem => ({
-          id: workflow.id,
-          webUrl: workspaceResourceWebUrl(baseUrl, workflow.workspaceId, 'workflow', workflow.id),
-          name: workflow.name,
-          description: workflow.description,
-          folderPath: workflow.folderPath,
-          workspaceId: workflow.workspaceId,
-          isDeployed: workflow.isDeployed,
-          deployedAt: workflow.deployedAt?.toISOString() ?? null,
-          runCount: workflow.runCount,
-          lastRunAt: workflow.lastRunAt?.toISOString() ?? null,
-          createdAt: workflow.createdAt.toISOString(),
-          updatedAt: workflow.updatedAt.toISOString(),
-        })
-      ),
+      data: workflows.map((workflow): V2WorkflowListItem => ({
+        id: workflow.id,
+        webUrl: workspaceResourceWebUrl(baseUrl, workflow.workspaceId, 'workflow', workflow.id),
+        name: workflow.name,
+        description: workflow.description,
+        folderPath: workflow.folderPath,
+        workspaceId: workflow.workspaceId,
+        isDeployed: workflow.isDeployed,
+        deployedAt: workflow.deployedAt?.toISOString() ?? null,
+        runCount: workflow.runCount,
+        lastRunAt: workflow.lastRunAt?.toISOString() ?? null,
+        createdAt: workflow.createdAt.toISOString(),
+        updatedAt: workflow.updatedAt.toISOString(),
+      })),
       nextCursor: writeSortedCursor(
         nextCursorKeys,
         query.sortBy,

@@ -5,6 +5,7 @@ import {
   failToolCallOnError,
   isToolCall,
   mapperOperation,
+  noChangeOptionsUnless,
   parseOptionalBooleanInput,
   parseOptionalNumberInput,
   toolCallArg,
@@ -775,7 +776,8 @@ export const AffinityBlock: BlockConfig = {
       id: 'optionColor',
       title: 'Option Color',
       type: 'dropdown',
-      options: DROPDOWN_COLOR_OPTIONS,
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(['create_list_field_dropdown_option'], DROPDOWN_COLOR_OPTIONS),
       condition: { field: 'operation', value: [...DROPDOWN_OPTION_WRITE_OPERATIONS] },
       required: {
         field: 'operation',
@@ -787,12 +789,16 @@ export const AffinityBlock: BlockConfig = {
       id: 'optionStatusCategory',
       title: 'Status Category',
       type: 'dropdown',
-      options: [
-        { label: 'Open', id: 'open' },
-        { label: 'Won', id: 'won' },
-        { label: 'Lost', id: 'lost' },
-        { label: 'On Hold', id: 'on-hold' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_list_field_dropdown_option'],
+        [
+          { label: 'Open', id: 'open' },
+          { label: 'Won', id: 'won' },
+          { label: 'Lost', id: 'lost' },
+          { label: 'On Hold', id: 'on-hold' },
+        ]
+      ),
       condition: { field: 'operation', value: [...DROPDOWN_OPTION_WRITE_OPERATIONS] },
       required: {
         field: 'operation',

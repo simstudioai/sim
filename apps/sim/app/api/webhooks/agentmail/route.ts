@@ -111,6 +111,7 @@ export const POST = withRouteHandler(async (req: Request) => {
         id: workspace.id,
         inboxEnabled: workspace.inboxEnabled,
         inboxAddress: workspace.inboxAddress,
+        retiredAt: workspace.retiredAt,
         webhookSecret: mothershipInboxWebhook.secret,
       })
       .from(workspace)
@@ -166,6 +167,11 @@ export const POST = withRouteHandler(async (req: Request) => {
       return NextResponse.json({ ok: true })
     }
 
+    if (result.retiredAt) {
+      logger.info('Inbox workspace is retired, dropping message', { workspaceId: result.id })
+      return NextResponse.json({ ok: true })
+    }
+
     const sender = parseSender(message.from)
     const fromEmail = sender.email
     const senderAuthenticated = isSenderAuthenticated(sender, message)
@@ -190,7 +196,8 @@ export const POST = withRouteHandler(async (req: Request) => {
     const inReplyTo = message.in_reply_to || null
 
     // Message ids are sender-controlled and shared with every recipient of a mail,
-    // so a task is only ever matched inside the workspace that owns this inbox.
+    // so a task is only ever matched inside the workspace that owns this inbox, and a reply
+    // continues a thread only for the sender who started it.
     const [existingResult, isAllowed, recentCount, parentTaskResult, isEntitled] =
       await Promise.all([
         emailMessageId
@@ -214,6 +221,7 @@ export const POST = withRouteHandler(async (req: Request) => {
               .where(
                 and(
                   eq(mothershipInboxTask.workspaceId, result.id),
+                  eq(mothershipInboxTask.fromEmail, fromEmail),
                   eq(mothershipInboxTask.responseMessageId, inReplyTo)
                 )
               )

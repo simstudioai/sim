@@ -24,7 +24,7 @@ export function jsmSetupInstructions(eventType: string, additionalNotes?: string
     'Paste the <strong>Webhook URL</strong> from above into the URL field.',
     'Optionally, enter the <strong>Webhook Secret</strong> from above into the secret field for added security.',
     `Select the events you want to trigger this workflow. For this trigger, select <strong>${eventType}</strong>.`,
-    'Optionally add a JQL filter to restrict webhooks to your service desk project (e.g., <code>project = SD</code>).',
+    "Optionally enter JQL in the webhook's JQL field to restrict it to your service desk project (e.g., <code>project = SD</code>). Jira applies this filter; Sim does not.",
     'Click <strong>"Create"</strong> to activate the webhook.',
   ]
 
@@ -58,18 +58,19 @@ function jsmWebhookSecretField(triggerId: string): SubBlockConfig {
 }
 
 /**
- * Extra fields for JSM triggers (webhook secret + JQL filter)
+ * Extra fields for JSM triggers: the webhook secret, plus a reference copy of the webhook's JQL.
+ * Sim never applies the JQL (Jira filters before sending); `jqlFilter` keeps saved values in place.
  */
 export function buildJsmExtraFields(triggerId: string): SubBlockConfig[] {
   return [
     jsmWebhookSecretField(triggerId),
     {
       id: 'jqlFilter',
-      title: 'JQL Filter',
+      title: 'Jira Webhook JQL (reference only)',
       type: 'long-input',
       placeholder: 'project = SD AND issuetype = "Service Request"',
       description:
-        'Filter which service desk requests trigger this workflow using JQL (Jira Query Language)',
+        "A record of the JQL on your Jira webhook. Jira does the filtering: enter the JQL in the webhook's JQL field so Jira sends only matching requests.",
       required: false,
       mode: 'trigger',
       condition: { field: 'selectedTriggerId', value: triggerId },

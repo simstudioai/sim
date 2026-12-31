@@ -24,10 +24,7 @@ export const jiraIssueDeletedTrigger: TriggerConfig = {
     triggerId: 'jira_issue_deleted',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('jira:issue_deleted'),
-    extraFields: buildJiraExtraFields(
-      'jira_issue_deleted',
-      'Filter which issue deletions trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_issue_deleted', true),
   }),
 
   outputs: buildIssueOutputs(),

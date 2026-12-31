@@ -6,12 +6,12 @@ import {
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { toV2SearchSource } from '@/lib/knowledge/api/search-source-presenter'
+import { searchSourceOperations } from '@/lib/knowledge/application/operations'
 import {
   deleteManagedSearchSource,
   readManagedSearchSource,
   updateManagedSearchSource,
-} from '@/lib/knowledge/application/manage-search-sources'
-import { searchSourceOperations } from '@/lib/knowledge/application/operations'
+} from '@/ee/sim-search/application/manage-search-sources'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetSearchSourceContract,

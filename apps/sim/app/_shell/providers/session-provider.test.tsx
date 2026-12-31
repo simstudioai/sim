@@ -111,9 +111,9 @@ async function flushUntil(predicate: () => boolean, attempts = 40) {
 function isUpgradeCall(arg: unknown): boolean {
   return Boolean(
     arg &&
-      typeof arg === 'object' &&
-      'query' in (arg as Record<string, unknown>) &&
-      (arg as { query?: { disableCookieCache?: boolean } }).query?.disableCookieCache === true
+    typeof arg === 'object' &&
+    'query' in (arg as Record<string, unknown>) &&
+    (arg as { query?: { disableCookieCache?: boolean } }).query?.disableCookieCache === true
   )
 }
 

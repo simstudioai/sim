@@ -40,7 +40,7 @@ const formSchema = z.object({
   subject: z.string().min(1, 'Subject is required'),
   message: z.string().min(1, 'Message is required'),
   type: z.enum(['bug', 'feedback', 'feature_request', 'other'], {
-    error: 'Please select a request type',
+    error: 'Select a request type',
   }),
 })
 
@@ -289,7 +289,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                 title='Subject'
                 value={field.value}
                 onChange={field.onChange}
-                placeholder='Brief description of your request'
+                placeholder='Short summary'
                 error={fieldState.error?.message}
               />
             )}
@@ -303,7 +303,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                 title='Message'
                 value={field.value}
                 onChange={field.onChange}
-                placeholder='Please provide details about your request...'
+                placeholder='Describe your request...'
                 rows={6}
                 error={fieldState.error?.message}
               />

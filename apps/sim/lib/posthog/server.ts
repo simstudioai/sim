@@ -1,4 +1,5 @@
 import { createLogger, getRequestContext } from '@sim/logger'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import type { PostHog } from 'posthog-node'
 import type { PostHogEventMap, PostHogEventName } from '@/lib/posthog/events'
 
@@ -16,9 +17,7 @@ function getClient(): PostHog | null {
   if (_client) return _client
 
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY
-  const enabled = process.env.NEXT_PUBLIC_POSTHOG_ENABLED
-
-  if (!key || !enabled || enabled === 'false' || enabled === '0') {
+  if (!key || !isTruthyEnv(process.env.NEXT_PUBLIC_POSTHOG_ENABLED)) {
     _disabled = true
     return null
   }

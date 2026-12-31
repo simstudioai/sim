@@ -37,6 +37,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 const logger = createLogger('S3Operations')
@@ -46,6 +47,8 @@ export interface S3OperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 async function withS3Client<T>(
@@ -335,7 +338,7 @@ export async function executeS3PresignedUrl(input: AwsS3PresignedUrlBody, signal
 }
 
 export async function executeS3PutObject(input: AwsS3PutObjectBody, context: S3OperationContext) {
-  const { requestId, signal, userId } = context
+  const { requestId, signal, userId, workspaceId } = context
   signal?.throwIfAborted()
   if (!userId) throw new S3OperationError('Authentication required', 401)
 
@@ -349,12 +352,18 @@ export async function executeS3PutObject(input: AwsS3PutObjectBody, context: S3O
       throw new S3OperationError(getErrorMessage(error, 'Failed to process file'), 400)
     }
 
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId, workspaceId },
+      requestId,
+      logger
+    )
     if (denied) throw new S3OperationError('File not found', 404)
     signal?.throwIfAborted()
 
     try {
       const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       })
       signal?.throwIfAborted()

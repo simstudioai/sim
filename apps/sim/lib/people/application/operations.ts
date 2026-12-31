@@ -9,6 +9,7 @@ const session = { principalKinds: ['session'] } as const
 const directoryReaders = {
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
   oauthScope: 'search:read',
+  personalApiKeyScopes: ['search:read'],
   delegationAudience: 'sim:knowledge',
   delegatedServices: ['copilot', 'executor'],
   contentDelivery: 'none',

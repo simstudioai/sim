@@ -36,13 +36,18 @@ type FolderDomain = keyof typeof FOLDER_DOMAINS
  * recheck access and pick up moves, renames, and deletions. Generic folder chips
  * retain their stable ID across clipboard and persisted-chat round trips.
  */
-export function createChatFolderResolver(userId: string, workspaceId: string, chatId?: string) {
+export function createChatFolderResolver(
+  userId: string,
+  userIsActing: boolean,
+  workspaceId: string,
+  chatId?: string
+) {
   const paths = new Map<FolderDomain, Promise<Map<string, string>>>()
   const filePaths = new Map<string, Promise<string | null>>()
 
   async function loadPaths(domain: FolderDomain): Promise<Map<string, string>> {
     const principal = createCopilotChatPrincipal(
-      { userId, workspaceId, chatId },
+      { userId, userIsActing, workspaceId, chatId },
       FOLDER_DOMAINS[domain].policy.audience
     )
     const input = { workspaceId, sortBy: 'name', sortOrder: 'asc' } as const
@@ -71,7 +76,12 @@ export function createChatFolderResolver(userId: string, workspaceId: string, ch
       if (!pending) {
         pending = resolveWorkspaceFileFolderPathOperation
           .execute({
-            principal: createCopilotChatFilePrincipal({ userId, workspaceId, chatId }),
+            principal: createCopilotChatFilePrincipal({
+              userId,
+              userIsActing,
+              workspaceId,
+              chatId,
+            }),
             input: { workspaceId, folderId },
           })
           .then(({ path }) =>

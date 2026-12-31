@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { context, diag, metrics, propagation, trace } from '@opentelemetry/api'
 import { TestRunner, vi } from 'vitest'
 
 /**
@@ -85,6 +87,85 @@ function restoreGlobals() {
   }
 }
 
+const LATE_IMPORT_GUARD = Symbol.for('vitest-runner.late-import-guard')
+
+/** One run of one test file; identity, not the path, tells two runs of the same file apart. */
+interface FileRun {
+  file: string
+}
+
+interface LateImportGuard {
+  /** The file run whose collection, hooks or tests started the current async work. */
+  owner: AsyncLocalStorage<FileRun>
+  /** The file run in progress, or `undefined` between files. */
+  current?: FileRun
+}
+
+type ModuleRequest = (url: string, ...rest: unknown[]) => Promise<unknown>
+
+/**
+ * The steps of every static, dynamic and mocked import: look the module up, resolve its mock, then
+ * evaluate it (`_cachedRequest`, where the module's promise is cached).
+ */
+const IMPORT_STEPS = ['cachedModule', 'cachedRequest', '_cachedRequest'] as const
+
+type GuardedModuleRunner = Record<(typeof IMPORT_STEPS)[number], ModuleRequest> & {
+  [LATE_IMPORT_GUARD]?: true
+}
+
+type GlobalsWithLateImportGuard = typeof globalThis & {
+  [LATE_IMPORT_GUARD]?: LateImportGuard
+  __vitest_mocker__?: { moduleRunner?: Partial<GuardedModuleRunner> }
+}
+
+/**
+ * Refuses an import started by work a file left running after its last test: a timer it never
+ * cleared, a promise it never awaited. Between files such an import would evaluate real modules
+ * with no mocks at all; once the next file starts, it resolves against that file's `vi.mock`
+ * factories while the file is still loading its own imports, so a factory runs before the import
+ * it returns is initialised (`Cannot access '__vi_import_N__' before initialization`), every module
+ * on the way caches that failure, and the next file fails to load although nothing in it is wrong.
+ * Every step of an import checks, since one can start while the leaking file is still running and
+ * continue after it ends, so the leftover work's import fails instead. A file finishes after its
+ * `afterAll` hooks. The failure reaches only the leftover work: a test sees it as an unhandled
+ * rejection naming the file, unless that work catches its own errors. Ownership follows async
+ * context, so a listener a finished file left on a long-lived emitter runs as whichever file
+ * emits, and is not caught.
+ *
+ * The state lives on a worker-local symbol, like the baselines above, so it does not depend on how
+ * often Vitest loads this module. The worker's module runner is internal to Vitest and reached
+ * through its `__vitest_mocker__` global; a Vitest upgrade that moves it or renames a step fails
+ * here, so the guard cannot silently stop working.
+ */
+function guardLateImports(): LateImportGuard {
+  const scope = globalThis as GlobalsWithLateImportGuard
+  const guard = (scope[LATE_IMPORT_GUARD] ??= { owner: new AsyncLocalStorage<FileRun>() })
+  const runner = scope.__vitest_mocker__?.moduleRunner
+  if (runner?.[LATE_IMPORT_GUARD]) return guard
+  if (!runner || IMPORT_STEPS.some((step) => typeof runner[step] !== 'function')) {
+    throw new Error(
+      `vitest.runner.ts: the module runner no longer exposes ${IMPORT_STEPS.join(', ')}; update guardLateImports for this Vitest version.`
+    )
+  }
+  runner[LATE_IMPORT_GUARD] = true
+  for (const step of IMPORT_STEPS) {
+    const original = (runner[step] as ModuleRequest).bind(runner)
+    runner[step] = (url, ...rest) => {
+      const owner = guard.owner.getStore()
+      if (owner !== undefined && owner !== guard.current) {
+        const now = guard.current ? `while ${guard.current.file} was running` : 'between files'
+        return Promise.reject(
+          new Error(
+            `${owner.file} imported ${url} after it finished, ${now}. Await or stop that work before the file ends.`
+          )
+        )
+      }
+      return original(url, ...rest)
+    }
+  }
+  return guard
+}
+
 const ENV_BASELINE = Symbol.for('vitest-runner.env-baseline')
 
 type ProcessWithEnvBaseline = NodeJS.Process & {
@@ -113,6 +194,19 @@ function restoreEnv() {
 }
 
 /**
+ * Unregisters the OpenTelemetry API globals an earlier file registered. `@opentelemetry/api` stays
+ * cached in a reused worker and refuses to replace a registered global, so a later file that
+ * registers its own tracer provider would otherwise record nothing.
+ */
+function resetOpenTelemetry() {
+  trace.disable()
+  context.disable()
+  propagation.disable()
+  metrics.disable()
+  diag.disable()
+}
+
+/**
  * Unit-test runner for `isolate: false`: workers are reused across test files, modules and app
  * globals are not.
  *
@@ -123,16 +217,27 @@ function restoreEnv() {
  * between files, so a module imported under one file's `vi.mock` factories would leak into the
  * next file.
  *
- * Before each file is collected this removes the globals earlier files added, restores
- * `process.env`, and resets the module registry, so every source module, the setup file, and
- * every `vi.mock` factory is evaluated again for each file, exactly as in a fresh worker. Vitest
- * already resets the mock registry and restores spies after each file; `vitest.setup.ts` hands
- * back real timers and undoes stubs left by a file's last test.
+ * Before each file is collected this removes the globals earlier files added, unregisters the
+ * OpenTelemetry globals they registered, restores `process.env`, and resets the module registry,
+ * so every source module, the setup file, and every `vi.mock` factory is evaluated again for each
+ * file, exactly as in a fresh worker. It also marks the file as the owner of the async work it
+ * starts, so `guardLateImports` can refuse an import that the file's leftover work makes once it
+ * has finished. Vitest already resets the mock registry and restores spies after each file;
+ * `vitest.setup.ts` hands back real timers and undoes stubs left by a file's last test.
  */
 export default class ModuleIsolatingRunner extends TestRunner {
-  onBeforeCollect() {
+  onBeforeCollect(paths: string[]) {
+    const guard = guardLateImports()
+    guard.current = { file: paths.join(', ') }
+    guard.owner.enterWith(guard.current)
     restoreGlobals()
     restoreEnv()
+    resetOpenTelemetry()
     vi.resetModules()
+  }
+
+  onAfterRunFiles(files: Parameters<TestRunner['onAfterRunFiles']>[0]) {
+    super.onAfterRunFiles(files)
+    guardLateImports().current = undefined
   }
 }

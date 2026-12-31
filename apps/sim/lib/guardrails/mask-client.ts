@@ -2,9 +2,10 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
+import { canonicalJson } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { sanitizeForJsonb } from '@sim/utils/string'
-import type { GuardrailsMaskBatchResult } from '@/lib/api/contracts'
+import type { GuardrailsMaskBatchResult, PiiMaskPriority } from '@/lib/api/contracts'
 import { generateInternalToken } from '@/lib/auth/internal'
 import { env, envNumber } from '@/lib/core/config/env'
 import { getInternalApiBaseUrl } from '@/lib/core/utils/urls'
@@ -34,13 +35,15 @@ const CHUNK_CONCURRENCY = envNumber(env.PII_MASK_CHUNK_CONCURRENCY, 64, { min: 1
  * retry re-runs the chunk's full NER pass, so a chunk that fails on its own input (a
  * 500 from a recognizer) only repeats that work before reaching the fail-safe.
  * Without a `Retry-After`, the jittered backoff spans about 1.5s; an outage
- * (502/503/504) that outlasts it falls to the caller's fail-safe, which with
+ * (502/503) that outlasts it falls to the caller's fail-safe, which with
  * {@link MaskPIIBatchOptions.failedChunkPlaceholder} also scrubs chunks not yet sent.
- * Any other status and shape mismatches throw immediately.
+ * A 504 is final: the route returns it when the chunk outlasted Presidio's load
+ * balancer, and sending it again would only repeat that work. Any other status and
+ * shape mismatches throw immediately.
  */
 const MAX_CHUNK_ATTEMPTS = 3
 
-const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504])
+const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503])
 
 class MaskChunkHttpError extends Error {
   constructor(
@@ -85,13 +88,13 @@ function isRetryableChunkError(error: unknown): boolean {
 
 /**
  * Statuses that mean the service is down rather than that one request was bad:
- * the load balancer has no healthy target (502/503/504), or the mask-batch route
+ * the load balancer has no healthy target (502/503), or the mask-batch route
  * could not reach Presidio (503). A 500 is retried but never read as an outage —
  * Presidio answers 500 for deterministic per-input failures too (an input that
  * raises inside a recognizer), and one such chunk must not scrub the rest of the
  * payload.
  */
-const OUTAGE_STATUSES = new Set([502, 503, 504])
+const OUTAGE_STATUSES = new Set([502, 503])
 
 function isOutageError(error: unknown): boolean {
   if (error instanceof MaskChunkHttpError) {
@@ -108,6 +111,38 @@ interface MaskPIIBatchOptions {
    * retries, chunks not yet sent are replaced the same way.
    */
   failedChunkPlaceholder?: string
+  /** Results of earlier calls of the same run, reused and extended (see {@link PiiMaskMemo}). */
+  memo?: PiiMaskMemo
+  /** How Presidio schedules these requests; it treats a request without one as interactive. */
+  priority?: PiiMaskPriority
+}
+
+/**
+ * Masked results of one execution's mask calls, keyed by original string and kept
+ * per policy (entity types, language, custom patterns), so a result is reused only
+ * under the policy that produced it. An execution log masks its trace spans and
+ * then the rest of the run (block states, block logs, final output), which repeat
+ * the same block outputs, so the second call sends only what the first did not.
+ * A scrubbed string is never recorded. Created for one run's log finalization and
+ * never shared across runs.
+ */
+export class PiiMaskMemo {
+  private readonly byPolicy = new Map<string, Map<string, string>>()
+
+  /** This policy's original-to-masked results, created on first use. */
+  forPolicy(
+    entityTypes: string[],
+    language: string | undefined,
+    customPatterns: CustomPiiPattern[] | undefined
+  ): Map<string, string> {
+    const policy = canonicalJson([entityTypes, language, customPatterns ?? []])
+    let results = this.byPolicy.get(policy)
+    if (!results) {
+      results = new Map()
+      this.byPolicy.set(policy, results)
+    }
+    return results
+  }
 }
 
 interface MaskPIIBatchResult {
@@ -123,12 +158,16 @@ interface MaskPIIBatchResult {
  * Only the app task reaches the Presidio service (it holds `PII_URL`), but the
  * log-redaction persist path also runs inside the trigger.dev runtime — so
  * redaction always routes through HTTP, the same way the guardrails tool does.
+ * Each distinct string is sent once, however often it occurs (an execution log
+ * repeats every block output across its block state, block log, loop state, and
+ * final output), and its result is copied to every occurrence. Masking is a
+ * function of the string and the policy, so this changes nothing but the work.
  * Strings are grouped into byte/count-budgeted chunks (keeping each request far
  * under the 10MB Next body limit) and the chunks are sent with bounded
  * concurrency, so a large payload fans out rather than serializing; order is
  * preserved, so the returned `masked` array matches `texts` length.
  *
- * Transient chunk failures (network errors, 408/429/5xx) retry with jittered
+ * Transient chunk failures (network errors and {@link RETRYABLE_STATUSES}) retry with jittered
  * backoff (see {@link MAX_CHUNK_ATTEMPTS}); only a deterministic failure or an
  * exhausted retry budget fails a chunk. By default a failed chunk rejects the
  * whole call, so the caller can apply its own fail-safe (scrubbing rather than
@@ -146,37 +185,73 @@ export async function maskPIIBatchViaHttp(
 
   const url = `${getInternalApiBaseUrl()}/api/guardrails/mask-batch`
   const placeholder = options.failedChunkPlaceholder
-  const masked = new Array<string>(texts.length)
+  const memo = options.memo?.forPolicy(entityTypes, language, customPatterns)
+
+  // One slot per distinct string, holding its result once known: from the memo,
+  // or the string itself until its chunk is masked.
+  const values: string[] = []
+  const slotByText = new Map<string, number>()
+  const pendingSlots: number[] = []
+  const slots = texts.map((text) => {
+    let slot = slotByText.get(text)
+    if (slot === undefined) {
+      slot = values.length
+      slotByText.set(text, slot)
+      const known = memo?.get(text)
+      values.push(known ?? text)
+      if (known === undefined) pendingSlots.push(slot)
+    }
+    return slot
+  })
+  const pendingTexts = pendingSlots.map((slot) => values[slot])
+
+  const scrubbedSlots = new Set<number>()
   let serviceUnavailable = false
-  let scrubbedCount = 0
   let firstFailure: unknown
 
   const scrubChunk = (indices: number[], value: string) => {
-    for (const i of indices) masked[i] = value
-    scrubbedCount += indices.length
+    for (const i of indices) {
+      values[pendingSlots[i]] = value
+      scrubbedSlots.add(pendingSlots[i])
+    }
   }
 
-  await mapWithConcurrency(chunkIndicesByBudget(texts), CHUNK_CONCURRENCY, async (indices) => {
-    if (serviceUnavailable && placeholder !== undefined) {
-      scrubChunk(indices, placeholder)
-      return
-    }
-    try {
-      const chunk = indices.map((i) => texts[i])
-      const out = await postChunk(url, chunk, entityTypes, language, customPatterns)
-      if (out.length !== chunk.length) {
-        throw new Error('PII mask-batch returned an unexpected result')
+  await mapWithConcurrency(
+    chunkIndicesByBudget(pendingTexts),
+    CHUNK_CONCURRENCY,
+    async (indices) => {
+      if (serviceUnavailable && placeholder !== undefined) {
+        scrubChunk(indices, placeholder)
+        return
       }
-      indices.forEach((originalIndex, k) => {
-        masked[originalIndex] = out[k]
-      })
-    } catch (error) {
-      if (placeholder === undefined) throw error
-      if (isOutageError(error)) serviceUnavailable = true
-      firstFailure ??= error
-      scrubChunk(indices, placeholder)
+      try {
+        const chunk = indices.map((i) => pendingTexts[i])
+        const out = await postChunk(
+          url,
+          chunk,
+          entityTypes,
+          language,
+          customPatterns,
+          options.priority
+        )
+        if (out.length !== chunk.length) {
+          throw new Error('PII mask-batch returned an unexpected result')
+        }
+        indices.forEach((i, k) => {
+          values[pendingSlots[i]] = out[k]
+          memo?.set(pendingTexts[i], out[k])
+        })
+      } catch (error) {
+        if (placeholder === undefined) throw error
+        if (isOutageError(error)) serviceUnavailable = true
+        firstFailure ??= error
+        scrubChunk(indices, placeholder)
+      }
     }
-  })
+  )
+
+  const masked = slots.map((slot) => values[slot])
+  const scrubbedCount = slots.filter((slot) => scrubbedSlots.has(slot)).length
 
   if (scrubbedCount > 0) {
     logger.error('PII masking failed for some chunks; replaced their strings', {
@@ -195,11 +270,12 @@ async function postChunk(
   texts: string[],
   entityTypes: string[],
   language: string | undefined,
-  customPatterns: CustomPiiPattern[] | undefined
+  customPatterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
 ): Promise<string[]> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await postChunkOnce(url, texts, entityTypes, language, customPatterns)
+      return await postChunkOnce(url, texts, entityTypes, language, customPatterns, priority)
     } catch (error) {
       if (attempt >= MAX_CHUNK_ATTEMPTS || !isRetryableChunkError(error)) {
         throw error
@@ -215,7 +291,8 @@ async function postChunkOnce(
   texts: string[],
   entityTypes: string[],
   language: string | undefined,
-  customPatterns: CustomPiiPattern[] | undefined
+  customPatterns: CustomPiiPattern[] | undefined,
+  priority: PiiMaskPriority | undefined
 ): Promise<string[]> {
   // Mint per attempt: a single token (5min TTL) can expire mid-batch when a
   // large execution fans out into many sequential chunk requests.
@@ -236,6 +313,7 @@ async function postChunkOnce(
       entityTypes,
       language,
       customPatterns,
+      priority,
     }),
   })
 

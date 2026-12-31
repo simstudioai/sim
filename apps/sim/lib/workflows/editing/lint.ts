@@ -2,8 +2,8 @@ import { toRecordOrNull } from '@sim/utils/object'
 import { collectStringLeaves, findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
 import {
   didYouMean,
-  RESPONSE_OUTPUTS,
   readsIterationOutOfScope,
+  RESPONSE_OUTPUTS,
   type ScopeNode,
 } from '@sim/workflow-code'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
@@ -142,7 +142,7 @@ export interface WorkflowLintTableFieldIssue extends WorkflowLintBlockRef {
 
 /**
  * Aggregate lint report: the graph lint plus the config (Tier 1) and resolution
- * (Tier 2) checks. Returned in the edit_workflow result and written to lint.json.
+ * (Tier 2) checks. Returned in the workflow operations result and written to lint.json.
  */
 export interface WorkflowLintReport extends WorkflowLintResult {
   fieldIssues: WorkflowLintFieldIssue[]
@@ -703,7 +703,7 @@ export function summarizeWorkflowLintIssues(lint: WorkflowLintIssueView) {
  * normalization.
  */
 const BLOCK_REF_TOKEN = /<([^<>]+)>/g
-const REF_TOKEN_SHAPE = /^[A-Za-z_][\w-]*(?:[\w\s-]*[\w-])?\.[A-Za-z0-9_.[\]]+$/
+const REF_TOKEN_SHAPE = /^[A-Za-z_](?:[\w\s-]*[\w-])?\.[A-Za-z0-9_.[\]]+$/
 
 /** Candidate `block.path` bodies in one string leaf; code goes through the runtime scanner. */
 function referenceCandidates(leaf: string, isCode: boolean): string[] {
@@ -739,8 +739,11 @@ function isErrorOutputKey(block: BlockState, key: string): boolean {
   return errorOutputs !== undefined && Object.hasOwn(errorOutputs, key)
 }
 
-/** Trailing `[n]` index suffixes, so `items[0]` compares as the key `items`. */
-const INDEX_SUFFIX = /(?:\[\d+\])+$/
+/**
+ * Trailing `[n]` index suffixes, so `items[0]` compares as the key `items`. The lookbehind starts
+ * a match only at the first index of a run, so a run that does not end the segment is read once.
+ */
+const INDEX_SUFFIX = /(?<!\[\d+\])(?:\[\d+\])+$/
 
 /**
  * The first path segment of a `block.path` token as an output key, or

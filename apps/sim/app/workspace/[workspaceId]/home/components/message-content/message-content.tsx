@@ -18,6 +18,7 @@ import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { PrepareFileEdit, Read as ReadTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
+import { revealHiddenText, toolApprovalTitleArgs } from '@/lib/mothership/tools/approval'
 import { isToolHiddenInUi } from '@/lib/mothership/tools/client/hidden-tools'
 import { resolveToolDisplay } from '@/lib/mothership/tools/client/store-utils'
 import { ClientToolCallState } from '@/lib/mothership/tools/client/tool-call-state'
@@ -44,6 +45,7 @@ import { WatchActivity } from '@/app/workspace/[workspaceId]/home/components/mes
 import { collectMessageSources } from '@/app/workspace/[workspaceId]/home/components/message-content/message-sources'
 import { resolveMessageCitations } from '@/app/workspace/[workspaceId]/home/components/message-content/resolve-citations'
 import { indexSourcesByUrl } from '@/app/workspace/[workspaceId]/home/components/message-content/sources-by-url'
+import { resolveToolDisplayTitle } from '@/app/workspace/[workspaceId]/home/hooks/stream/stream-helpers'
 import { useToolResourceTitles } from '@/app/workspace/[workspaceId]/home/hooks/use-tool-resource-titles'
 import type {
   ContentBlock,
@@ -102,11 +104,7 @@ interface TaskSegment {
 }
 
 type MessageSegment =
-  | TextSegment
-  | AgentGroupSegment
-  | OptionsSegment
-  | StoppedSegment
-  | TaskSegment
+  TextSegment | AgentGroupSegment | OptionsSegment | StoppedSegment | TaskSegment
 
 function getAgentGroupActivityKey(items: AgentGroupItem[]): string {
   return items
@@ -231,11 +229,19 @@ function getOverrideDisplayTitle(tc: NonNullable<ContentBlock['toolCall']>): str
   return undefined
 }
 
+/**
+ * A call awaiting approval is titled from its tool and arguments alone. Its
+ * stored title and description may be the model's own words, and what a person
+ * approves must be described by the call itself.
+ */
 function toToolData(tc: NonNullable<ContentBlock['toolCall']>): ToolCallData {
-  const activityDescription = normalizeToolActivityDescription(tc.activityDescription)
-  const overrideDisplayTitle = getOverrideDisplayTitle(tc)
-  const resolvedTitle =
-    overrideDisplayTitle || tc.displayTitle || getToolDisplayTitle(tc.name, tc.params)
+  const isAwaitingApproval = tc.status === 'awaiting_approval'
+  const activityDescription = isAwaitingApproval
+    ? undefined
+    : normalizeToolActivityDescription(tc.activityDescription)
+  const resolvedTitle = isAwaitingApproval
+    ? revealHiddenText(resolveToolDisplayTitle(tc.name, toolApprovalTitleArgs(tc.params)))
+    : getOverrideDisplayTitle(tc) || tc.displayTitle || getToolDisplayTitle(tc.name, tc.params)
   const displayTitle = getToolStatusDisplayTitle(
     resolvedTitle,
     tc.status,

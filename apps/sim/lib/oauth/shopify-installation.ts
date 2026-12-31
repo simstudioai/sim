@@ -3,7 +3,7 @@ import { account } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { requireConfiguredOAuthClient } from '@/lib/core/config/env-capabilities.server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
@@ -189,7 +189,7 @@ export async function connectShopifyInstallation(params: {
     const identities = await tx
       .selectDistinct({ accountId: account.accountId })
       .from(account)
-      .where(and(eq(account.providerId, 'shopify'), sql`lower(${account.idToken}) = ${shopDomain}`))
+      .where(and(eq(account.providerId, 'shopify'), eq(account.tenantDomain, shopDomain)))
       .limit(2)
     const verifiedShopId = identities[0]?.accountId
     if (identities.length > 1 || (verifiedShopId !== undefined && !/^\d+$/.test(verifiedShopId))) {
@@ -214,7 +214,7 @@ export async function connectShopifyInstallation(params: {
     const installation = and(eq(account.providerId, 'shopify'), eq(account.accountId, shopId))
     const existing = verifiedShopId ? verifiedAccount : await findUserAccount(shopId)
     const now = new Date()
-    const data = { ...chain, idToken: shopDomain, updatedAt: now }
+    const data = { ...chain, idToken: shopDomain, tenantDomain: shopDomain, updatedAt: now }
     await tx.update(account).set(data).where(installation)
     const accountId = existing?.id ?? generateId()
     if (!existing) {

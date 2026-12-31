@@ -1,8 +1,7 @@
-import {
-  savedCredentialTokenParam,
-  ZOOMINFO_CREDENTIAL_OAUTH,
-} from '@/tools/shared/saved-credentials'
+import { ZOOMINFO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig } from '@/tools/types'
+import { CONTACT_ENRICH_OUTPUT } from '@/tools/zoominfo/outputs'
+import { zoominfoAuthParams } from '@/tools/zoominfo/params'
 import type {
   ZoomInfoEnrichContactsParams,
   ZoomInfoEnrichContactsResponse,
@@ -22,32 +21,20 @@ export const zoominfoEnrichContactsTool: InternalToolConfig<
   oauth: ZOOMINFO_CREDENTIAL_OAUTH,
 
   params: {
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client secret',
-    },
-    accessToken: savedCredentialTokenParam('ZoomInfo'),
+    ...zoominfoAuthParams,
     matchPersonInput: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
       description:
-        'JSON array (1-25 items) of contact matching criteria, e.g. [{"firstName":"Jane","lastName":"Doe","companyName":"Acme"}]',
+        'JSON array (1-25 items) of contact matching criteria, e.g. [{"firstName":"Jane","lastName":"Doe","companyName":"Acme"}]. Accepts personId, fullName, firstName, lastName, emailAddress, phone, jobTitle, hashedEmail, externalURL, companyId, companyName, lastUpdatedDateAfter, validDateAfter, and contactAccuracyScoreMin.',
     },
     outputFields: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'JSON array or comma-separated list of fields to return (e.g. ["id","firstName","email","phone","jobTitle"]). Defaults to a standard contact set if omitted.',
+        'JSON array or comma-separated list of fields to return (e.g. ["id","firstName","email","phone","jobTitle"]). Defaults to a standard contact set if omitted. Use Lookup Enrich Fields to list them.',
     },
     requiredFields: {
       type: 'string',
@@ -64,18 +51,10 @@ export const zoominfoEnrichContactsTool: InternalToolConfig<
 
   transformResponse: async (response: Response) => {
     const { data } = await transformZoomInfoResponse(response)
-    const results = extractDataArray(data)
-    return {
-      success: true,
-      output: { results },
-    }
+    return { success: true, output: { results: extractDataArray(data) } }
   },
 
   outputs: {
-    results: {
-      type: 'array',
-      description: 'Enrichment results, one per input with match status and attributes',
-      items: { type: 'json' },
-    },
+    results: CONTACT_ENRICH_OUTPUT,
   },
 }

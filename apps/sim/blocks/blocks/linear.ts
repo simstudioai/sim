@@ -6,6 +6,7 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   isToolCall,
   mapperOperation,
+  noChangeOptionsUnless,
   normalizeFileInput,
   parseOptionalBooleanInput,
   toolCallArg,
@@ -2042,11 +2043,16 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       id: 'projectStatusIndefinite',
       title: 'Can Stay Indefinitely',
       type: 'dropdown',
-      options: [
-        { label: 'No', id: 'false' },
-        { label: 'Yes', id: 'true' },
-      ],
-      value: () => 'false',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['linear_create_project_status'],
+        [
+          { label: 'No', id: 'false' },
+          { label: 'Yes', id: 'true' },
+        ]
+      ),
+      value: (params) =>
+        params?.operation === 'linear_create_project_status' ? 'false' : undefined,
       condition: {
         field: 'operation',
         value: ['linear_create_project_status', 'linear_update_project_status'],

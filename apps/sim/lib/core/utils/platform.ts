@@ -14,3 +14,11 @@ export function isMacPlatform(): boolean {
 export function formatShortcut(key: string): string {
   return isMacPlatform() ? `⌘${key}` : `Ctrl+${key}`
 }
+
+/**
+ * Whether a key event holds the primary shortcut modifier: Command on macOS, where Control
+ * keys edit text (Ctrl+E ends the line), and Control elsewhere.
+ */
+export function hasPrimaryModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
+  return isMacPlatform() ? event.metaKey : event.ctrlKey
+}

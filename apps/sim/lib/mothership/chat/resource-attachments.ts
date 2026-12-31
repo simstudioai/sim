@@ -61,6 +61,7 @@ function isPersistableAttachment(resource: ResourceAttachment): boolean {
 export async function resolveResourceAttachmentContexts(params: {
   resourceAttachments?: ResourceAttachment[]
   userId: string
+  userIsActing: boolean
   workspaceId?: string
   organizationId?: string
   chatId?: string
@@ -72,6 +73,7 @@ export async function resolveResourceAttachmentContexts(params: {
   const {
     resourceAttachments,
     userId,
+    userIsActing,
     workspaceId,
     organizationId,
     chatId,
@@ -140,6 +142,7 @@ export async function resolveResourceAttachmentContexts(params: {
       if (resource.type === 'file') {
         const { context, tab } = await resolveFileAttachment(resource, {
           userId,
+          userIsActing,
           workspaceId,
           organizationId,
           chatId,
@@ -151,7 +154,7 @@ export async function resolveResourceAttachmentContexts(params: {
       const target =
         organizationId || resource.workspaceId
           ? await resolveInvocationWorkspace(
-              { userId, workspaceId, organizationId, chatId },
+              { userId, userIsActing, workspaceId, organizationId, chatId },
               resource.workspaceId
             )
           : workspaceId
@@ -172,6 +175,7 @@ export async function resolveResourceAttachmentContexts(params: {
             resource.id,
             target.workspaceId,
             userId,
+            userIsActing,
             chatId,
             resource.viewId,
             resource.currentView

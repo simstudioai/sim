@@ -33,8 +33,8 @@ describe('resolvePermissionGroupConfig scope memo', () => {
   it('shares one query between the looked-up and the already-loaded form', async () => {
     const [first, second] = await withPermissionGroupScope(() =>
       Promise.all([
-        resolvePermissionGroupConfig('user-1', 'workspace-1', undefined),
-        resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1'),
+        resolvePermissionGroupConfig('user-1', 'workspace-1', undefined, { grants: true }),
+        resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', { grants: true }),
       ])
     )
 
@@ -47,30 +47,44 @@ describe('resolvePermissionGroupConfig scope memo', () => {
   it('bypasses the scope memo for explicit executors without replacing the cached request result', async () => {
     const updated = { ...CONFIG, disablePersonalApiKeys: true }
     await withPermissionGroupScope(async () => {
-      expect(await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1')).toEqual(CONFIG)
+      expect(
+        await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', { grants: true })
+      ).toEqual(CONFIG)
       mockResolveVerifiedContext.mockResolvedValue({ config: updated })
-      expect(await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', db)).toEqual(
-        updated
-      )
+      expect(
+        await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', { grants: true }, db)
+      ).toEqual(updated)
       expect(mockResolveVerifiedContext).toHaveBeenLastCalledWith(
         'user-1',
         'workspace-1',
         'org-1',
+        { grants: true },
         db
       )
-      expect(await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1')).toEqual(CONFIG)
+      expect(
+        await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', { grants: true })
+      ).toEqual(CONFIG)
       mockResolveVerifiedContext.mockResolvedValue({ config: null })
-      expect(await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', db)).toBeNull()
+      expect(
+        await resolvePermissionGroupConfig('user-1', 'workspace-1', 'org-1', { grants: true }, db)
+      ).toBeNull()
     })
     expect(mockResolveVerifiedContext).toHaveBeenCalledTimes(3)
   })
 
   it('forwards an explicit executor when the organization must be loaded', async () => {
     await withPermissionGroupScope(async () => {
-      await resolvePermissionGroupConfig('user-1', 'workspace-1', undefined)
+      await resolvePermissionGroupConfig('user-1', 'workspace-1', undefined, { grants: true })
       mockGetUserPermissionConfig.mockResolvedValue(null)
-      expect(await resolvePermissionGroupConfig('user-1', 'workspace-1', undefined, db)).toBeNull()
+      expect(
+        await resolvePermissionGroupConfig('user-1', 'workspace-1', undefined, { grants: true }, db)
+      ).toBeNull()
     })
-    expect(mockGetUserPermissionConfig).toHaveBeenLastCalledWith('user-1', 'workspace-1', db)
+    expect(mockGetUserPermissionConfig).toHaveBeenLastCalledWith(
+      'user-1',
+      'workspace-1',
+      { grants: true },
+      db
+    )
   })
 })

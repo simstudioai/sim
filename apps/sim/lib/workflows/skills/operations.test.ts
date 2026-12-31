@@ -11,7 +11,7 @@ vi.mock('@/lib/skills/access', () => ({
   getEditableSkillIds: getEditableSkillIdsMock,
 }))
 
-import { listSkillSummariesPage, listSkillsForUser } from '@/lib/workflows/skills/operations'
+import { listSkillsForUser, listSkillSummariesPage } from '@/lib/workflows/skills/operations'
 
 idMockFns.mockGenerateId.mockReturnValue('gen-uuid')
 idMockFns.mockGenerateShortId.mockReturnValue('gen-id')

@@ -2,7 +2,12 @@ import { toError } from '@sim/utils/errors'
 import { DynamoDBIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 export const DynamoDBBlock: BlockConfig = {
   type: 'dynamodb',
@@ -889,8 +894,11 @@ Return ONLY the expression - no explanations.`,
           if (values !== undefined) result.expressionAttributeValues = values
           if (params.updateConditionExpression)
             result.conditionExpression = params.updateConditionExpression
-          const returnValues =
-            toolCallArg(context, params.returnValues) || params.updateReturnValues
+          const returnValues = blockFieldOrToolArg(
+            context,
+            params.updateReturnValues,
+            params.returnValues
+          )
           if (returnValues) result.returnValues = returnValues
         }
 

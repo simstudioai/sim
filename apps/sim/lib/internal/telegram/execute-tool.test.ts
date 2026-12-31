@@ -32,7 +32,7 @@ describe('executeTelegramTool', () => {
       toolId: 'telegram_send_document',
       input,
       headers: new Headers(),
-      context: { ...createExecutionContext(), userId: 'user-1' },
+      context: { ...createExecutionContext(), userId: 'user-1', workspaceId: 'workspace-1' },
       requestId: 'request-1',
       signal: controller.signal,
     }
@@ -40,6 +40,8 @@ describe('executeTelegramTool', () => {
     expect(await executeTelegramTool(request)).toBe(fileResult)
     expect(mocks.sendTelegramDocument).toHaveBeenCalledWith(input, {
       userId: 'user-1',
+      workspaceId: 'workspace-1',
+      fileReader: expect.any(Function),
       requestId: 'request-1',
       signal: controller.signal,
     })

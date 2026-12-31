@@ -55,6 +55,7 @@ describe('executeTikTokUploadVideoDraft', () => {
       { accessToken: 'access-token', file: FILE },
       {
         userId: 'user-1',
+        workspaceId: 'workspace-1',
         requestId: 'request-1',
         signal: controller.signal,
       }
@@ -97,7 +98,7 @@ describe('executeTikTokUploadVideoDraft', () => {
 
     const response = await executeTikTokUploadVideoDraft(
       { accessToken: 'access-token', file: FILE },
-      { userId: 'user-1', requestId: 'request-1' }
+      { userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
     )
 
     expect(response.status).toBe(403)

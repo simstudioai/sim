@@ -37,8 +37,8 @@ import type {
   WorkspaceSourceDiagnostic,
 } from '@/lib/workspace-source/application/types'
 import {
-  type ApplyLease,
   acquireApplyLease,
+  type ApplyLease,
   isApplyLeaseLost,
   WorkspaceSourceBusyError,
 } from '@/lib/workspace-source/lease/store'

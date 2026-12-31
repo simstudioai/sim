@@ -4,11 +4,11 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   type CreateDataDrainBody,
   createDataDrainContract,
-  type DataDrain,
   type DataDrainRun,
   deleteDataDrainContract,
   listDataDrainRunsContract,
   listDataDrainsContract,
+  type ListedDataDrain,
   runDataDrainContract,
   testDataDrainContract,
   type UpdateDataDrainBody,
@@ -30,7 +30,10 @@ const dataDrainKeys = {
     [...dataDrainKeys.runs(drainId), organizationId ?? '', limit ?? 10] as const,
 }
 
-async function fetchDataDrains(organizationId: string, signal?: AbortSignal): Promise<DataDrain[]> {
+async function fetchDataDrains(
+  organizationId: string,
+  signal?: AbortSignal
+): Promise<ListedDataDrain[]> {
   const { drains } = await requestJson(listDataDrainsContract, {
     params: { id: organizationId },
     signal,
@@ -53,7 +56,7 @@ async function fetchDataDrainRuns(
 }
 
 export function useDataDrains(organizationId?: string) {
-  return useQuery<DataDrain[]>({
+  return useQuery<ListedDataDrain[]>({
     queryKey: dataDrainKeys.list(organizationId),
     queryFn: ({ signal }) => fetchDataDrains(organizationId as string, signal),
     enabled: Boolean(organizationId),
@@ -91,8 +94,12 @@ export function useCreateDataDrain() {
     // Seed the list so the caller can navigate straight to the new drain's detail
     // without that handoff depending on the invalidation refetch succeeding.
     onSuccess: (drain, variables) =>
-      queryClient.setQueryData<DataDrain[]>(dataDrainKeys.list(variables.organizationId), (prev) =>
-        prev?.some((d) => d.id === drain.id) ? prev : [...(prev ?? []), drain]
+      queryClient.setQueryData<ListedDataDrain[]>(
+        dataDrainKeys.list(variables.organizationId),
+        (prev) =>
+          prev?.some((d) => d.id === drain.id)
+            ? prev
+            : [...(prev ?? []), { ...drain, failing: false }]
       ),
     onSettled: (_drain, _error, variables) =>
       queryClient.invalidateQueries({ queryKey: dataDrainKeys.list(variables.organizationId) }),

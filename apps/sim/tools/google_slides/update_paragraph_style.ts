@@ -5,6 +5,7 @@ import {
   buildCellLocation,
   buildTextRange,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -233,7 +234,7 @@ export const updateParagraphStyleTool: ToolConfig<
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, style)
 
       const updateRequest: Record<string, unknown> = {
         objectId,

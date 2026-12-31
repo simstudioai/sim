@@ -13,8 +13,10 @@ export interface ResponseErrorSummary {
   errorField?: string
   /** The cause the refusal named (`READ_ONLY_API_KEY`) or the validation issue kind (`invalid_type`). */
   errorReason?: string
-  /** A short, bounded header value the reason turns on, e.g. the protocol version a client asked for. */
+  /** A short, bounded request value the reason turns on, e.g. the protocol version a client asked for or an OAuth grant type. */
   errorDetail?: string
+  /** The refusal is the protocol's ordinary answer, such as a version negotiation, so it is logged at info. */
+  expected?: true
 }
 
 /**

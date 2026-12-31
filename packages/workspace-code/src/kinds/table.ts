@@ -36,8 +36,8 @@ import {
 } from '../declaration/field-table'
 import {
   checkKnownFields,
-  type FieldReport,
   fieldPointer,
+  type FieldReport,
   fieldReporter,
   isOneOf,
   readBooleanField,
@@ -46,7 +46,7 @@ import {
 } from '../declaration/fields'
 import { call, printDeclaration } from '../declaration/print'
 import { isDeclarationCall, readDeclaration } from '../declaration/read'
-import { diagnostic, resourceOf, type WorkspaceDiagnostic, wholeFile } from '../diagnostics'
+import { diagnostic, resourceOf, wholeFile, type WorkspaceDiagnostic } from '../diagnostics'
 import { KIND_DIRS, type KindCodec, type KindLayout } from '../kind'
 import { DECLARATION_EXTENSION } from '../layout'
 import { WORKSPACE_SOURCE_LIMITS } from '../limits'

@@ -38,6 +38,7 @@ import { readInboxSettings, updateInboxSettings } from '@/lib/workspaces/applica
 
 const base = {
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   delegationId: 'call',
   audience: 'sim:settings',
@@ -124,13 +125,13 @@ describe('settings management adapter boundaries', () => {
       execute('account', 'billing', 'get_spending_limit', { userId: 'payer' })
     ).rejects.toThrow('Unrecognized')
   })
-  it.each([400, null])(
-    'keeps member credit units and nullable clear value %s',
+  it.each([400, 'unlimited', null] as const)(
+    'keeps member credit units, the unlimited value and the nullable clear value %s',
     async (creditLimit) => {
       target('organization')
       const update = vi
         .spyOn(updateOrganizationMemberUsageLimit, 'execute')
-        .mockResolvedValue({ creditLimit })
+        .mockResolvedValue({ creditLimit, previousCreditLimit: null })
       await execute('organization', 'billing', 'set_member_limit', {
         userId: 'external-member',
         creditLimit,

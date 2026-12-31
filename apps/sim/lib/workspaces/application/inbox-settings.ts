@@ -1,4 +1,8 @@
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import { AuditAction, auditChanges, AuditResourceType } from '@sim/audit'
+import {
+  defineAuthorizedWorkspaceUseCase,
+  recordProjectedUseCaseAuditEntries,
+} from '@/lib/core/application'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -53,9 +57,29 @@ export const updateInboxSettings = defineAuthorizedWorkspaceUseCase({
   operation: inboxSettingsOperations.update,
   resolveContext: ({ input }: { input: UpdateInboxSettingsInput }) => resolveContext({ input }),
   authorizationOptions,
-  execute: ({ context, input }) => {
+  async execute({ principal, context, input, request }) {
     const parsed = inboxSettingsPatchSchema.safeParse(input.patch)
     if (!parsed.success) throw new OrchestrationError('validation', parsed.error.issues[0].message)
-    return updateInboxSettingsRecord(context.workspaceId, parsed.data)
+    const { previous, settings } = await updateInboxSettingsRecord(context.workspaceId, parsed.data)
+    const { providerId, ...recorded } = settings
+    const changes = auditChanges(previous, recorded)
+    if (changes.length > 0) {
+      recordProjectedUseCaseAuditEntries(
+        inboxSettingsOperations.update,
+        context.workspaceId,
+        principal,
+        request,
+        [
+          {
+            action: AuditAction.INBOX_UPDATED,
+            resourceType: AuditResourceType.WORKSPACE,
+            resourceId: context.workspaceId,
+            description: `Updated the workspace inbox (${changes.map(({ field }) => field).join(', ')})`,
+            metadata: { changes },
+          },
+        ]
+      )
+    }
+    return settings
   },
 })

@@ -43,6 +43,7 @@ const mockAudit = auditMockFns.mockRecordAudit
 const principal = {
   kind: 'delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'real-actor',
   workspaceId: 'source',
   audience: 'sim:settings',

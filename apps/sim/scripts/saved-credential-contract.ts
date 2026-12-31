@@ -57,6 +57,12 @@ const OPERATION_PAYLOAD_PARAMS: Readonly<Record<string, readonly string[]>> = {
   vanta_list_vulnerable_assets: ['assetExternalAccountId'],
   // Search filters sent in the request body; the token goes only to api.zoominfo.com.
   zoominfo_search_companies: ['companyWebsite', 'metroRegion'],
+  zoominfo_search_contacts: ['companyWebsite', 'metroRegion'],
+  zoominfo_search_intent: ['metroRegion'],
+  zoominfo_search_scoops: ['companyWebsite', 'metroRegion'],
+  zoominfo_enrich_intent: ['companyWebsite'],
+  zoominfo_enrich_news: ['url'],
+  zoominfo_enrich_scoops: ['companyWebsite'],
   zoominfo_search_news: ['url'],
   // The status page's own domain, sent as a form field to the UptimeRobot API.
   uptimerobot_create_psp: ['customDomain'],
@@ -81,6 +87,8 @@ const STRING_PLACEHOLDERS = [
   'example.com',
   'https://example.com',
   'dbc-00000000-0000.cloud.databricks.com',
+  // A Duo API host: Duo tools refuse to build a URL for any other.
+  'api-00000000.duosecurity.com',
   // A Twilio account SID: Twilio tools refuse to build a URL without one.
   'AC00000000000000000000000000000000',
 ]

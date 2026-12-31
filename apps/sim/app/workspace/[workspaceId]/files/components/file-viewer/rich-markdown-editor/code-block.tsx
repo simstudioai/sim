@@ -199,7 +199,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <span className='flex h-[24px] items-center px-1.5 text-[var(--text-muted)] text-caption'>
+            <span className='flex h-[24px] items-center px-1.5 text-caption text-[var(--text-muted)]'>
               {label}
             </span>
           ))}

@@ -9,8 +9,8 @@
  */
 import { compareStrings } from '@sim/utils/string'
 import {
-  type CanonicalWorkflow,
   canonicalize,
+  type CanonicalWorkflow,
   catalogBlock,
   compileWorkflow,
   executableView,

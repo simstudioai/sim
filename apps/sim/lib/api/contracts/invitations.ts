@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
+import {
+  memberSeatClassSchema,
+  organizationIdSchema,
+  workspaceIdSchema,
+} from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { workspacePermissionSchema, workspaceSchema } from '@/lib/api/contracts/workspaces'
 import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
@@ -66,6 +70,8 @@ export const batchWorkspaceInvitationBodySchema = z
     /** Workspace access level applied to every selected workspace. */
     permission: workspacePermissionSchema.optional(),
     membership: invitationMembershipSchema.optional(),
+    /** `search` only for an organization invitation, one with no workspaces. */
+    seatClass: memberSeatClassSchema.optional(),
     organizationId: organizationIdSchema.optional(),
   })
   .superRefine((body, context) => {
@@ -130,6 +136,23 @@ export const batchInvitationResultSchema = z.object({
       })
     )
     .describe('Invitation and immediate-access results for successful recipients.'),
+  requested: z
+    .array(
+      z.object({
+        email: z.string().describe('Organization member the invitation asked to add.'),
+        workspaceId: z.string().describe('Workspace the request adds them to.'),
+        requestId: z.string().describe('Access request an organization admin reviews.'),
+        alreadyPending: z
+          .boolean()
+          .describe(
+            'Whether an earlier invitation had already sent this request. The pending request keeps the permission it was sent with, even if this invitation asked for another.'
+          ),
+      })
+    )
+    .default([])
+    .describe(
+      'Invitations that became requests for an organization admin to approve, one per recipient and workspace, where your permission group requires invitation approval.'
+    ),
 })
 
 const removeWorkspaceMemberBodySchema = z.object({
@@ -216,6 +239,10 @@ const acceptInvitationResponseSchema = z.object({
     kind: z.enum(['organization', 'workspace']),
     organizationId: z.string().nullable(),
     acceptedWorkspaceIds: z.array(z.string()),
+    /** Workspaces whose access now waits for an organization admin to approve it. */
+    pendingApprovalWorkspaceIds: z.array(z.string()).optional(),
+    /** Workspaces the invitation could not add the invitee to, with no request filed for them. */
+    withheldWorkspaceIds: z.array(z.string()).optional(),
   }),
 })
 

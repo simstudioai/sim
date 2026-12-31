@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { credentialGroup } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
@@ -29,6 +30,8 @@ import {
   verifySlackUserIdentity,
 } from '@/lib/credential-groups/slack-managed-users'
 import type { DbOrTx } from '@/lib/db/types'
+
+const logger = createLogger('SlackCredentialGroupProvider')
 
 const PROVIDER = 'slack' as const
 
@@ -213,10 +216,7 @@ export const slackCredentialGroupProviderAdapter: CredentialGroupProviderAdapter
       })
     } catch (error) {
       if (isUnavailableFailure(error)) throw error
-      throw new CredentialGroupOAuthError(
-        'Slack could not complete authorization. Please try again.',
-        502
-      )
+      throw new CredentialGroupOAuthError('Slack could not complete authorization. Try again.', 502)
     }
 
     if (grant.expiresIn !== undefined || grant.refreshToken) {
@@ -237,6 +237,14 @@ export const slackCredentialGroupProviderAdapter: CredentialGroupProviderAdapter
         grant.teamId !== currentPolicy.teamId ||
         !hasRequiredSlackScopes(grant.scopes, policy.requiredScopes)
       ) {
+        // The exchange used this app's own client, so a grant from another app is configuration
+        // gone wrong, not the person's choice: it stays loud here, where it can be told apart.
+        if (grant.appId !== currentPolicy.appId) {
+          logger.error('Slack granted access for a different app than the one configured', {
+            configuredAppId: currentPolicy.appId,
+            grantedAppId: grant.appId,
+          })
+        }
         throw new CredentialGroupOAuthError(
           'All requested Slack permissions are required to connect this account.',
           403

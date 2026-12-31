@@ -1,7 +1,7 @@
 import { WorkdayIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { IntegrationType } from '@/blocks/types'
-import { mapperOperation } from '@/blocks/utils'
+import { mapperOperation, parseOptionalBooleanInput } from '@/blocks/utils'
 
 export const WorkdayBlock: BlockConfig = {
   type: 'workday',
@@ -19,7 +19,11 @@ export const WorkdayBlock: BlockConfig = {
     sentences: {
       byOperation: {
         get_worker: [{ text: 'Read profile of worker', field: 'workerId', core: true }],
-        list_workers: ['List workers', { text: ', up to', field: 'limit', after: 'per page' }],
+        list_workers: [
+          'List workers',
+          { text: ', changed since', field: 'changedSince' },
+          { text: ', up to', field: 'limit', after: 'per page' },
+        ],
         create_prehire: [
           { text: 'Create a pre-hire for', field: 'legalName', core: true },
           { text: ', with email', field: 'email' },
@@ -138,7 +142,122 @@ export const WorkdayBlock: BlockConfig = {
       },
     },
 
+    {
+      id: 'workerIdType',
+      title: 'Worker ID Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Employee ID (default)', id: '' },
+        { label: 'Contingent Worker ID', id: 'Contingent_Worker_ID' },
+        { label: 'Workday ID (WID)', id: 'WID' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'get_worker' },
+      mode: 'advanced',
+    },
+
     // List Workers
+    {
+      id: 'activeOnly',
+      title: 'Active Workers Only',
+      type: 'switch',
+      description:
+        'Leave out terminated employees and contingent workers whose contracts have ended',
+      condition: { field: 'operation', value: 'list_workers' },
+    },
+    {
+      id: 'workerType',
+      title: 'Worker Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Employees and Contingent Workers', id: '' },
+        { label: 'Employees Only', id: 'employees' },
+        { label: 'Contingent Workers Only', id: 'contingent' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'list_workers' },
+      mode: 'advanced',
+    },
+    {
+      id: 'changedSince',
+      title: 'Changed Since',
+      type: 'short-input',
+      placeholder: 'e.g., 2026-01-01T00:00:00Z',
+      description:
+        'Only workers with a change entered in Workday since this time (from the transaction log)',
+      condition: { field: 'operation', value: 'list_workers' },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'changedThrough',
+      title: 'Changed Through',
+      type: 'short-input',
+      placeholder: 'Defaults to one minute ago',
+      description:
+        "When paging with Offset, set this to the first page's changedThrough output so every page searches the same window",
+      condition: { field: 'operation', value: 'list_workers' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'effectiveSince',
+      title: 'Effective Since',
+      type: 'short-input',
+      placeholder: 'e.g., 2026-01-01T00:00:00Z',
+      description:
+        'Only workers with a change effective since this time, whenever it was entered, so future-dated terminations are found once they take effect',
+      condition: { field: 'operation', value: 'list_workers' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'effectiveThrough',
+      title: 'Effective Through',
+      type: 'short-input',
+      placeholder: 'Defaults to now',
+      description:
+        "May be in the future. When paging with Offset, set this to the first page's effectiveThrough output",
+      condition: { field: 'operation', value: 'list_workers' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'transactionTypes',
+      title: 'Business Process Types',
+      type: 'short-input',
+      placeholder: 'Comma-separated Business_Process_Type reference IDs',
+      description:
+        'Only workers with transaction log entries of these business process types, as configured in your tenant',
+      condition: { field: 'operation', value: 'list_workers' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeManagementChain',
+      title: 'Include Management Chain',
+      type: 'switch',
+      condition: { field: 'operation', value: ['get_worker', 'list_workers'] },
+      mode: 'advanced',
+    },
     {
       id: 'limit',
       title: 'Limit',
@@ -417,6 +536,17 @@ Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Stat
         if (rest.limit != null && rest.limit !== '') rest.limit = Number(rest.limit)
         if (rest.offset != null && rest.offset !== '') rest.offset = Number(rest.offset)
 
+        /** Assigned even when blank: the executor merges the raw value otherwise. */
+        rest.workerIdType = rest.workerIdType || undefined
+        rest.workerType = rest.workerType || undefined
+        rest.changedSince = rest.changedSince || undefined
+        rest.changedThrough = rest.changedThrough || undefined
+        rest.effectiveSince = rest.effectiveSince || undefined
+        rest.effectiveThrough = rest.effectiveThrough || undefined
+        rest.transactionTypes = rest.transactionTypes || undefined
+        rest.activeOnly = parseOptionalBooleanInput(rest.activeOnly)
+        rest.includeManagementChain = parseOptionalBooleanInput(rest.includeManagementChain)
+
         if (orgType) rest.type = orgType
 
         if (operation === 'change_job') {
@@ -449,6 +579,33 @@ Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Stat
     username: { type: 'string', description: 'ISU username' },
     password: { type: 'string', description: 'ISU password' },
     workerId: { type: 'string', description: 'Worker ID' },
+    workerIdType: {
+      type: 'string',
+      description: 'Worker ID type: Employee_ID, Contingent_Worker_ID, or WID',
+    },
+    activeOnly: { type: 'boolean', description: 'List only active workers' },
+    workerType: {
+      type: 'string',
+      description: 'Workers to list: all, employees, or contingent',
+    },
+    changedSince: {
+      type: 'string',
+      description: 'List only workers changed since this ISO 8601 date-time',
+    },
+    changedThrough: { type: 'string', description: 'End of the changed-since window' },
+    effectiveSince: {
+      type: 'string',
+      description: 'List only workers with a change effective since this ISO 8601 date-time',
+    },
+    effectiveThrough: { type: 'string', description: 'End of the effective-date window' },
+    transactionTypes: {
+      type: 'string',
+      description: 'Comma-separated Business_Process_Type reference IDs to match',
+    },
+    includeManagementChain: {
+      type: 'boolean',
+      description: "Include the worker's management chain",
+    },
     limit: { type: 'number', description: 'Result limit' },
     offset: { type: 'number', description: 'Pagination offset' },
     legalName: { type: 'string', description: 'Legal name for pre-hire' },
@@ -477,13 +634,22 @@ Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Stat
     worker: {
       type: 'json',
       description:
-        'Worker profile (id, descriptor, personalData, employmentData, compensationData, organizationData)',
+        'Worker profile (id, descriptor, personalData, employmentData, compensationData, organizationData, managementChainData when requested)',
     },
     workers: {
       type: 'json',
-      description: 'Array of worker profiles (id, descriptor, personalData, employmentData)',
+      description:
+        'Array of worker profiles (id, descriptor, personalData, employmentData, managementChainData when requested)',
     },
     total: { type: 'number', description: 'Total count of results' },
+    changedThrough: {
+      type: 'string',
+      description: 'End of the changed-since window searched; use it as the next Changed Since',
+    },
+    effectiveThrough: {
+      type: 'string',
+      description: 'End of the effective-date window searched; use it as the next Effective Since',
+    },
     preHireId: { type: 'string', description: 'Created pre-hire ID' },
     descriptor: { type: 'string', description: 'Display name of pre-hire' },
     workerId: { type: 'string', description: 'Worker ID' },

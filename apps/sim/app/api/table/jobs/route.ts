@@ -49,7 +49,9 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   const governedUserId = capabilityGovernedAuthUserId(authResult)
   if (
     governedUserId &&
-    (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.export'))
+    (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.export', {
+      grants: true,
+    }))
   ) {
     return NextResponse.json({ success: true, data: { jobs: [] } })
   }

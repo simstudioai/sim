@@ -4,10 +4,10 @@ import {
   mapPsp,
   PSP_OUTPUT_PROPERTIES,
   UPTIMEROBOT_API_BASE,
-  type UptimeRobotListPspsParams,
-  type UptimeRobotListPspsResponse,
   uptimeRobotError,
   uptimeRobotHeaders,
+  type UptimeRobotListPspsParams,
+  type UptimeRobotListPspsResponse,
 } from '@/tools/uptimerobot/types'
 
 export const uptimeRobotListPspsTool: ToolConfig<

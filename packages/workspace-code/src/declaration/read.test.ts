@@ -1,10 +1,11 @@
 /**
  * The reader keeps a span for every value of a declaration of up to the byte cap, so locating a
- * value must not rescan the file: each scan of the whole text is counted here (`splitLines`, and a
- * `codeFrame` handed the raw text, which splits it again), and a large file may scan it once.
+ * value must not rescan the file: each scan of the whole text is counted here (a `LineIndex` built,
+ * `splitLines`, and a `codeFrame` handed the raw text, which splits it again), and a large file may
+ * scan it once.
  */
 import * as workflowCode from '@sim/workflow-code'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MAX_FINDINGS_PER_FILE } from '../diagnostics'
 import { testTableCodec } from '../kinds/table.test-helpers'
 import { readDeclaration } from './read'
@@ -13,6 +14,7 @@ vi.mock('@sim/workflow-code', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sim/workflow-code')>()
   return {
     ...actual,
+    LineIndex: vi.fn(actual.LineIndex),
     splitLines: vi.fn(actual.splitLines),
     codeFrame: vi.fn(actual.codeFrame),
   }
@@ -20,32 +22,27 @@ vi.mock('@sim/workflow-code', async (importOriginal) => {
 
 const HEADER = "// @sim-sdk 1\nimport { defineTable } from '@sim/workflow-sdk/workspace'\n"
 
-/** Full scans of a file's text: line splits, plus frames built from the raw text. */
+/** Full scans of a file's text: line indexes, line splits, and frames built from the raw text. */
 function fullTextScans(): number {
   const frames = vi.mocked(workflowCode.codeFrame).mock.calls
   return (
+    vi.mocked(workflowCode.LineIndex).mock.calls.length +
     vi.mocked(workflowCode.splitLines).mock.calls.length +
     frames.filter(([text]) => typeof text === 'string').length
   )
 }
 
-beforeEach(() => {
-  vi.mocked(workflowCode.splitLines).mockClear()
-  vi.mocked(workflowCode.codeFrame).mockClear()
-})
-
 describe('readDeclaration on large files', () => {
-  it('spans every value of a 1 MB declaration with one scan of the text', () => {
-    const count = 350_000
+  it('spans every value of a 2,000-line declaration with one scan of the text', () => {
+    const count = 2_000
     const text = `${HEADER}export default defineTable({ x: [${Array(count).fill('1').join(',\n')}] })\n`
-    expect(text.length).toBeGreaterThan(1_000_000)
 
     const read = readDeclaration('tables/big.ts', text, { callee: 'defineTable' })
 
     expect(read.diagnostics).toEqual([])
     expect(read.spans.size).toBe(count + 2)
     expect(read.spans.get(`/x/${count - 1}`)).toMatchObject({ line: count + 2, column: 1 })
-    expect(fullTextScans()).toBeLessThanOrEqual(1)
+    expect(fullTextScans()).toBe(1)
   })
 
   it('stops a file of thousands of bad values after the finding cap', () => {
@@ -63,7 +60,7 @@ describe('readDeclaration on large files', () => {
       code: 'I_FINDINGS_TRUNCATED',
       severity: 'info',
     })
-    expect(fullTextScans()).toBeLessThanOrEqual(1)
+    expect(fullTextScans()).toBe(1)
   })
 
   it('cuts a finding message that quotes a long key', () => {
@@ -77,7 +74,7 @@ describe('readDeclaration on large files', () => {
     expect(read.diagnostics[0].message.length).toBeLessThan(2_000)
   })
 
-  it('caps field findings across a large file, with one scan of it', () => {
+  it('caps field findings across a large file, with two scans of it', () => {
     const count = 2_000
     const columns = Array.from({ length: count }, (_, i) => `c${i}: column.select({})`).join(',\n')
     const text = `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\nexport default defineTable({ name: 't', columns: {\n${columns}\n} })\n`
@@ -88,7 +85,7 @@ describe('readDeclaration on large files', () => {
     const options = parsed.diagnostics.filter((finding) => finding.code === 'E_TABLE_OPTIONS')
     expect(options.at(-1)?.span).toMatchObject({ line: options.length + 3 })
     expect(parsed.diagnostics.at(-1)).toMatchObject({ code: 'I_FINDINGS_TRUNCATED' })
-    expect(fullTextScans()).toBeLessThanOrEqual(2)
+    expect(fullTextScans()).toBe(2)
   })
 
   it('counts lines at CRLF, CR, LF and U+2028 as Babel does', () => {

@@ -1,7 +1,7 @@
 /**
  * Random canvas edits for the editing fidelity fuzz: every operation the canvas and the JSON API
  * make, applied through the real editing engine (`applyOperationsToWorkflowState`, the engine
- * behind `POST /api/v2/workflows/{id}/operations` and Copilot's `edit_workflow`), the enablement
+ * behind `POST /api/v2/workflows/{id}/operations`), the enablement
  * slice (`decideBlockEnablement`), and the shapes a canvas drag or a variables write stores.
  *
  * Operations are plain data generated from a seeded PRNG against the current state, so a failing

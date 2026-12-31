@@ -52,10 +52,8 @@ export class StreamingResponseFormatProcessor {
     let hasProcessedComplete = false
     let endsWithBracket = false
 
-    const self = this
-
     return new ReadableStream({
-      async start(controller) {
+      start: async (controller) => {
         const reader = originalStream.getReader()
         const decoder = new TextDecoder()
 
@@ -65,7 +63,7 @@ export class StreamingResponseFormatProcessor {
 
             if (done) {
               if (buffer.trim() && !hasProcessedComplete) {
-                self.processCompleteJson(buffer, selectedFields, controller)
+                this.processCompleteJson(buffer, selectedFields, controller)
               }
               controller.close()
               break
@@ -80,7 +78,7 @@ export class StreamingResponseFormatProcessor {
             if (trimmedChunk) endsWithBracket = /[}\]]$/.test(trimmedChunk)
 
             if (!hasProcessedComplete && endsWithBracket) {
-              const processedChunk = self.processStreamingChunk(buffer, selectedFields)
+              const processedChunk = this.processStreamingChunk(buffer, selectedFields)
 
               if (processedChunk) {
                 controller.enqueue(new TextEncoder().encode(processedChunk))

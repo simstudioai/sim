@@ -10,7 +10,8 @@ const logger = createLogger('DesktopActivity')
 
 /**
  * - `running`: the desktop is working on the chat's turn.
- * - `needs_input`: the turn waits on the user: an approval, a terminal handoff, a browser takeover.
+ * - `needs_input`: the turn waits on the user: an approval, a terminal handoff, a browser takeover
+ *   or a wait for them to finish a step in the browser.
  * - `blocked`: the desktop the turn runs on is offline; its desktop calls fail as not run until it
  *   returns, while the rest of the turn carries on.
  */

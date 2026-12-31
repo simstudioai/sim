@@ -1,4 +1,5 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -11,7 +12,6 @@ import {
   storedGoogleReconnectFields,
 } from '@/lib/credentials/google-workload-identity.server'
 import { storedMicrosoftAppReconnectFields } from '@/lib/credentials/microsoft-app-service-account.server'
-import type { MicrosoftCloudId } from '@/lib/credentials/microsoft-clouds'
 import { storedSnowflakeReconnectFields } from '@/lib/credentials/snowflake-service-account.server'
 import {
   fixedWorkloadIdentityAudience,

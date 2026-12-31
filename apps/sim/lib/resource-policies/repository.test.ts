@@ -11,9 +11,9 @@ import {
   credentialGroupWorkflowAccessPolicyCodec,
 } from '@/lib/credential-groups/application/workflow-access-policy'
 import {
+  requireResourcePolicy,
   ResourcePolicyNotFoundError,
   ResourcePolicyRevisionConflictError,
-  requireResourcePolicy,
   writeResourcePolicy,
 } from '@/lib/resource-policies/repository'
 

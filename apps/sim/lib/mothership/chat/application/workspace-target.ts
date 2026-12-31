@@ -6,6 +6,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export const WORKSPACE_TARGET_AUDIENCE = 'sim:workspaces'
@@ -44,7 +45,7 @@ export const authorizeChatWorkspaceTarget = defineAuthorizedChatUseCase({
       isWithinScope: (principal, context) => principal.resourceScope?.chatId === context.chatId,
     },
   },
-  async execute({ context, input }) {
+  async execute({ principal: caller, context, input }) {
     if (context.organizationId && context.mode !== 'agent' && context.mode !== 'plan')
       throw new OrchestrationError('forbidden', 'Workspace actions require organization agent mode')
     const target = await resolveActiveWorkspaceApplicationContext(input.workspaceId)
@@ -54,7 +55,12 @@ export const authorizeChatWorkspaceTarget = defineAuthorizedChatUseCase({
     )
       throw new OrchestrationError('not_found', 'Workspace not found in this conversation')
     const principal = createCopilotChatPrincipal(
-      { userId: context.userId, workspaceId: target.workspaceId, chatId: context.chatId },
+      {
+        userId: context.userId,
+        userIsActing: principalHoldsGrants(caller, context.userId),
+        workspaceId: target.workspaceId,
+        chatId: context.chatId,
+      },
       WORKSPACE_TARGET_AUDIENCE
     )
     await authorizeWorkspaceOperation(principal, targetOperation, target, {

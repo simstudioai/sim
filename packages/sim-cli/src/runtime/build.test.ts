@@ -111,6 +111,7 @@ describe('commands parsed through commander', () => {
       ['100', 100],
       ['0', 0],
       ['null', null],
+      ['unlimited', 'unlimited'],
     ] as const)('sends --credit-limit %s without changing its meaning', async (value, expected) => {
       profileState.workspaceId = null
       const [path, options] = await run(
@@ -598,6 +599,26 @@ describe('a body field the contract clears with null', () => {
     await expect(
       run(['workflows', 'update', '00000000-0000-4000-8000-00000000000a', '--no-description'])
     ).rejects.toThrow(/unknown option/)
+  })
+})
+
+describe('a date or identifier field the contract clears with null', () => {
+  it('sends the word null as JSON null where the command declares it, and a value as itself', async () => {
+    const member = [
+      'grants',
+      'members',
+      'update',
+      'user_1',
+      '--organization',
+      'org_1',
+      '--grant',
+      'grant_1',
+    ]
+    const [, cleared] = await run([...member, '--ends-at', 'null'], { data: {} })
+    expect(cleared.body).toEqual({ endsAt: null })
+
+    const [, dated] = await run([...member, '--ends-at', '2027-01-31'], { data: {} })
+    expect(dated.body).toEqual({ endsAt: '2027-01-31' })
   })
 })
 

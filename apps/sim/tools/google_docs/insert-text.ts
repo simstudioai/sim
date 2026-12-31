@@ -51,6 +51,13 @@ export const insertTextTool: ToolConfig<GoogleDocsToolParams, GoogleDocsInsertTe
       description:
         'ID of the tab to insert the text into (from Read with includeTabsContent). When omitted, the first tab is used.',
     },
+    segmentId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of a header or footer to insert into (the headerId or footerId from Create Header or Create Footer). When omitted, text goes into the document body. The index, when given, counts from the start of that header or footer.',
+    },
   },
   request: {
     url: (params) => {
@@ -75,7 +82,11 @@ export const insertTextTool: ToolConfig<GoogleDocsToolParams, GoogleDocsInsertTe
         requests: [
           {
             insertText: {
-              ...buildInsertLocation(params.index, resolveTabId(params.tabId)),
+              ...buildInsertLocation(
+                params.index,
+                resolveTabId(params.tabId),
+                resolveTabId(params.segmentId, 'Segment ID')
+              ),
               text: params.text,
             },
           },

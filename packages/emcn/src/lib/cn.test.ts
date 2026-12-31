@@ -14,7 +14,7 @@ describe('cn', () => {
     })
 
     it('resolves the custom sizes per variant, not across them', () => {
-      expect(cn('hover:text-small hover:text-md')).toBe('hover:text-md')
+      expect(cn('hover:text-small', 'hover:text-md')).toBe('hover:text-md')
       expect(cn('text-small hover:text-md')).toBe('text-small hover:text-md')
     })
   })

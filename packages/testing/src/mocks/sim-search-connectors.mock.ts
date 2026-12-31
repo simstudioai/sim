@@ -31,7 +31,7 @@ function personalSetupFields(meta: MockConnectorMeta): MockConnectorConfigField[
 }
 
 /**
- * Controllable mock functions for `@/lib/sim-search/connectors`.
+ * Controllable mock functions for `@/lib/knowledge/connectors/search-connectors`.
  *
  * Defaults (faithful ports of the real pure logic, reading only the `meta` passed in):
  * - `mockCanConnectPersonally`: `search === true`, OAuth auth, and a `permissionScopedListing`.
@@ -88,14 +88,14 @@ export const simSearchConnectorsMockFns = {
 }
 
 /**
- * Static mock module for `@/lib/sim-search/connectors`. `SIM_SEARCH_KNOWLEDGE_BASE_NAME` carries the
+ * Static mock module for `@/lib/knowledge/connectors/search-connectors`. `SIM_SEARCH_KNOWLEDGE_BASE_NAME` carries the
  * real value; `SEARCH_CONNECTORS` and `SEARCH_SOURCE_TYPES` are empty (the real ones derive from the
  * connector registry). A file that needs connectors spreads the mock and supplies its own list.
  *
  * @example
  * ```ts
- * vi.mock('@/lib/sim-search/connectors', () => simSearchConnectorsMock)
- * vi.mock('@/lib/sim-search/connectors', () => ({
+ * vi.mock('@/lib/knowledge/connectors/search-connectors', () => simSearchConnectorsMock)
+ * vi.mock('@/lib/knowledge/connectors/search-connectors', () => ({
  *   ...simSearchConnectorsMock,
  *   SEARCH_CONNECTORS: [{ type: 'slack', providerId: 'slack' }],
  * }))

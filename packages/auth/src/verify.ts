@@ -26,6 +26,8 @@ interface VerifiedOneTimeTokenSession {
   session: {
     id: string
     activeOrganizationId?: string | null
+    /** The platform admin acting as the user, when the session is impersonated. */
+    impersonatedBy?: string | null
   }
 }
 
@@ -60,6 +62,10 @@ export function createVerifyAuth(options: VerifyAuthOptions): VerifyAuth {
       provider: 'pg',
       schema,
     }),
+    /** Written by the main app's admin plugin, and returned only when declared here. */
+    session: {
+      additionalFields: { impersonatedBy: { type: 'string', required: false, input: false } },
+    },
     plugins: [
       oneTimeToken({
         /**
@@ -89,6 +95,7 @@ export function createVerifyAuth(options: VerifyAuthOptions): VerifyAuth {
               typeof result.session.activeOrganizationId === 'string'
                 ? result.session.activeOrganizationId
                 : null,
+            impersonatedBy: result.session.impersonatedBy ?? null,
           },
         }
       },

@@ -5,6 +5,7 @@ import {
   textractParseContract,
 } from '@/lib/api/contracts/tools/media/document-parse'
 import { getValidationErrorMessage } from '@/lib/api/server'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import {
   executeTextractAnalyzeExpense,
   executeTextractAnalyzeId,
@@ -14,8 +15,7 @@ import {
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 type ParseResult<C extends AnyApiRouteContract> =
-  | { success: true; data: ContractBody<C> }
-  | { success: false; response: Response }
+  { success: true; data: ContractBody<C> } | { success: false; response: Response }
 
 function parseTextractInput<C extends AnyApiRouteContract>(
   contract: C,
@@ -55,6 +55,8 @@ export const executeTextractTool: InternalToolOperationHandler = async ({
   const operationContext: TextractOperationContext = {
     headers,
     userId: context.userId,
+    workspaceId: context.workspaceId,
+    fileReader: createToolFileReader(context),
     requestId,
     signal,
   }

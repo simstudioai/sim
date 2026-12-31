@@ -32,7 +32,7 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
       const response = await select({ ...scope, action })
       window.location.replace(resolveGitHubSetupUrl(response.url, window.location.origin))
     } catch (failure) {
-      setError(getErrorMessage(failure, 'Could not connect GitHub. Try again.'))
+      setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
     }
   }
 
@@ -60,7 +60,7 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
     )
   }
   if (result?.status !== 'choosing') {
-    return <AuthHeader title='Connecting GitHub…' />
+    return <AuthHeader title='Connecting GitHub...' />
   }
 
   return (
@@ -73,7 +73,7 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
             value: installation.installationId,
             label: installation.accountLogin,
           }))}
-          placeholder={isPending ? 'Connecting GitHub…' : 'Select an account'}
+          placeholder={isPending ? 'Connecting GitHub...' : 'Select an account'}
           disabled={isPending}
           onChange={(installationId) => void choose({ kind: 'select', installationId })}
         />

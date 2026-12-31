@@ -4,6 +4,7 @@ import {
   authParams,
   recordOutputs,
   requiredSysIdParam,
+  SERVICENOW_TOOL_BASE,
   writeParams,
 } from '@/tools/servicenow/params'
 import type {
@@ -16,7 +17,6 @@ import {
   buildTableRecordUrl,
   transformRecordResponse,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const updateIncidentTool: ToolConfig<
@@ -29,7 +29,7 @@ export const updateIncidentTool: ToolConfig<
     'Update fields on an existing ServiceNow incident. Only the fields you supply are changed. Reference fields take sys_ids unless input display value is enabled.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

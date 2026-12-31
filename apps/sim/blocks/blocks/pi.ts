@@ -8,6 +8,7 @@ import {
   getProviderCredentialSubBlocks,
   PROVIDER_CREDENTIAL_INPUTS,
 } from '@/blocks/utils'
+import { PI_DEFAULT_MODEL } from '@/providers/default-model'
 import { isPiByokOnlyMode } from '@/providers/pi-providers'
 
 const CLOUD: { field: 'mode'; value: 'cloud' } = { field: 'mode', value: 'cloud' }
@@ -213,7 +214,7 @@ export const PiBlock: BlockConfig = {
       type: 'combobox',
       placeholder: 'Type or select a model...',
       required: true,
-      defaultValue: 'claude-sonnet-4-6',
+      defaultValue: PI_DEFAULT_MODEL,
       options: getPiModelOptions,
       commandSearchable: true,
     },

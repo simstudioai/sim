@@ -1,5 +1,6 @@
 import { omit } from '@sim/utils/object'
 import { describe, expect, it } from 'vitest'
+import { diffCanonical, renamesBetween, replacedBetween } from '.'
 import { encodeAnchor } from '../anchors'
 import type { LockIdentity } from '../lock'
 import {
@@ -11,7 +12,6 @@ import {
 } from '../materialize/fixtures.test-helpers'
 import type { CanonicalWorkflow, CodeComment } from '../model'
 import { setOwn } from '../records'
-import { diffCanonical, renamesBetween, replacedBetween } from '.'
 
 const base = canonical(
   workflowState(

@@ -45,6 +45,8 @@ function createContext(headers = new Headers(), signal?: AbortSignal) {
   return {
     headers,
     userId: 'user-1',
+    workspaceId: 'workspace-1',
+    fileReader: () => null,
     requestId: 'request-1',
     signal,
   }

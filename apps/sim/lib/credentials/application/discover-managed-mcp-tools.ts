@@ -1,6 +1,8 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalSubject } from '@sim/auth/principal'
+import { OAUTH_API_WRITE_SCOPE } from '@/lib/auth/oauth-provider'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import { requireDelegatedApiScope } from '@/lib/core/application/oauth-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireCredentialGroupCredentialAccess } from '@/lib/credential-groups/application/authorization'
 import { managedMcpCredentialDelegationPolicy } from '@/lib/credentials/application/authorization'
@@ -16,6 +18,7 @@ import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 export interface DiscoverManagedMcpToolsInput {
   workspaceId: string
@@ -38,14 +41,14 @@ export const discoverManagedMcpToolsUseCase = defineAuthorizedWorkspaceUseCase({
   },
   authorizationOptions: { delegation: managedMcpCredentialDelegationPolicy },
   async authorizeResource({ principal, context, resourcePolicy }) {
+    /** Contacts the server as the connection's person, so it needs what `mcp_servers.tools.discover` does. */
+    requireDelegatedApiScope(OAUTH_API_WRITE_SCOPE)
     const subject = resolvePrincipalSubject(principal)
     if (subject?.kind === 'sim_user')
-      await assertWorkspaceCapability(
-        subject.userId,
-        context.workspaceId,
-        'integrations.manage',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'integrations.manage', {
+        grants: principalHoldsGrants(principal, subject.userId),
+        organizationId: context.workspaceOrganizationId,
+      })
     await requireCredentialGroupCredentialAccess(principal, context, resourcePolicy)
   },
   async execute({ principal, input, context }) {

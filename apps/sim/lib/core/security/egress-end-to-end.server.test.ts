@@ -11,7 +11,10 @@ import type { AddressInfo } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
+import {
+  secureFetchWithPinnedIP,
+  secureFetchWithValidation,
+} from '@/lib/core/security/input-validation.server'
 
 /** A non-loopback RFC1918 address on this machine, or null when there is none. */
 function privateInterfaceAddress(): string | null {
@@ -83,21 +86,27 @@ describe.skipIf(!host)('reaching a service on a private network', () => {
 
 // Needs no private interface, so it runs everywhere the suite above may not.
 describe('reaching a loopback service', () => {
-  it('works without any allowlist, as a self-hosted deployment expects', async () => {
-    const local = createServer((request, response) => {
+  let local: Server
+  let localPort = 0
+  let received = 0
+
+  beforeAll(async () => {
+    local = createServer((request, response) => {
+      received += 1
       request.resume()
       response.end('local')
     })
     await new Promise<void>((resolve) => local.listen(0, '127.0.0.1', resolve))
-    const localPort = (local.address() as AddressInfo).port
-    try {
-      const response = await secureFetchWithValidation(`http://localhost:${localPort}/`, {
-        profile: 'selfHostedService',
-      })
-      expect(await response.text()).toBe('local')
-    } finally {
-      await new Promise<void>((resolve) => local.close(() => resolve()))
-    }
+    localPort = (local.address() as AddressInfo).port
+  })
+
+  afterAll(() => new Promise<void>((resolve) => local.close(() => resolve())))
+
+  it('works without any allowlist, as a self-hosted deployment expects', async () => {
+    const response = await secureFetchWithValidation(`http://localhost:${localPort}/`, {
+      profile: 'selfHostedService',
+    })
+    expect(await response.text()).toBe('local')
   })
 
   it('does not extend that to a content-provenance URL', async () => {
@@ -105,4 +114,27 @@ describe('reaching a loopback service', () => {
       secureFetchWithValidation('https://localhost:1/', { profile: 'contentFetch' })
     ).rejects.toThrow(/loopback/)
   })
+
+  it.each(['127.0.0.1', '[::ffff:127.0.0.1]'])(
+    'refuses to dial %s when a different address was validated',
+    async (literal) => {
+      received = 0
+      await expect(
+        secureFetchWithPinnedIP(`http://${literal}:${localPort}/`, '203.0.113.10', {
+          profile: 'requestTarget',
+        })
+      ).rejects.toThrow(/is not the address validated for this request/)
+      expect(received).toBe(0)
+    }
+  )
+
+  it.each(['127.1', '::ffff:127.0.0.1'])(
+    'dials an IP literal when the validated address is the same one, spelled %s',
+    async (validated) => {
+      const response = await secureFetchWithPinnedIP(`http://127.0.0.1:${localPort}/`, validated, {
+        profile: 'requestTarget',
+      })
+      expect(await response.text()).toBe('local')
+    }
+  )
 })

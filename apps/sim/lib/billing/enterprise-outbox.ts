@@ -235,11 +235,7 @@ export const enterpriseMemberReconciliationPayloadSchema = z.object({
 })
 
 export type EnterpriseOperationStatus =
-  | 'pending'
-  | 'processing'
-  | 'dead_letter'
-  | 'awaiting_webhook'
-  | 'applied'
+  'pending' | 'processing' | 'dead_letter' | 'awaiting_webhook' | 'applied'
 
 export function parseEnterpriseProvisionPayload(value: unknown): EnterpriseProvisionPayload | null {
   const result = enterpriseProvisionPayloadSchema.safeParse(value)

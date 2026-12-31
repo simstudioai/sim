@@ -34,7 +34,7 @@ Open a Claude Platform Managed Agent session and return the assistant response a
 | `credential` | string | Yes | Claude Platform credential \(Anthropic workspace API key\) to run the agent with. |
 | `agent` | string | Yes | Managed-agent id inside the linked Claude workspace. |
 | `environment` | string | Yes | Environment id inside the linked Claude workspace. |
-| `environmentType` | string | No | Environment execution model hint \('cloud' \| 'self_hosted'\); the actual type is re-resolved server-side for routing. |
+| `environmentType` | string | No | Environment type hint \('cloud' \| 'self_hosted'\); Sim uses the selected environment's actual type. |
 | `userMessage` | string | Yes | The user message to send to the Managed Agent. |
 | `vaults` | array | No | Zero or more vault ids for MCP tool auth. |
 | `vaultsAck` | boolean | No | Acknowledgement that the author may use the attached vaults. |

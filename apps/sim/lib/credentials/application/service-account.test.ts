@@ -158,6 +158,7 @@ describe('credential service-account application operations', () => {
   }
   const copilotContext = {
     userId: 'user-1',
+    userIsActing: true,
     workspaceId: WORKSPACE_ID,
     toolCallId: 'tool-1',
     copilotToolExecution: true,

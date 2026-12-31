@@ -425,8 +425,7 @@ async function main(): Promise<void> {
   console.log('')
   console.log('Workspaces')
   console.log(
-    `  to attach                 ${workspacesToAttach}` +
-      (options.skipWorkspaces ? ' (--skip-workspaces)' : ` across ${ownersToAttach.length} owners`)
+    `  to attach                 ${workspacesToAttach}${options.skipWorkspaces ? ' (--skip-workspaces)' : ` across ${ownersToAttach.length} owners`}`
   )
   console.log('')
   console.log('Sessions')

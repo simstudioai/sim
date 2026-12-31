@@ -1,8 +1,8 @@
 import { backoffWithJitter } from '@sim/utils/retry'
 import { EMBEDDING_QUOTA_CIRCUIT_TTL_MS } from '@/lib/embeddings/quota-circuit'
 import {
-  type DocumentProcessingContinuation,
   dispatchDocumentProcessingContinuation,
+  type DocumentProcessingContinuation,
 } from '@/lib/knowledge/documents/processing-continuation-dispatch'
 import {
   createDocumentProcessingContinuationToken,

@@ -124,6 +124,37 @@ Create an Oracle Fusion expense line.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `expenseLine` | object | Projected expense line |
+|   ↳ `expenseLineUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseId` | string | Expense Id |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReference` | number | Expense Reference |
+|   ↳ `ExpenseType` | string | Expense Type |
+|   ↳ `ExpenseTypeId` | string | Expense Type Id |
+|   ↳ `ExpenseTemplate` | string | Expense Template |
+|   ↳ `ExpenseTemplateId` | string | Expense Template Id |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Description` | string | Description |
+|   ↳ `Justification` | string | Justification |
+|   ↳ `ReceiptAmount` | number | Receipt Amount |
+|   ↳ `ReceiptCurrencyCode` | string | Receipt Currency Code |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `ReimbursableAmount` | number | Reimbursable Amount |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `MerchantName` | string | Merchant Name |
+|   ↳ `StartDate` | string | Start Date |
+|   ↳ `EndDate` | string | End Date |
+|   ↳ `ItemizationParentExpenseId` | string | Itemization Parent Expense Id |
+|   ↳ `ReceiptMissingFlag` | boolean | Receipt Missing Flag |
+|   ↳ `ImageReceiptRequiredFlag` | boolean | Image Receipt Required Flag |
+|   ↳ `ValidationErrorFlag` | boolean | Validation Error Flag |
+|   ↳ `ValidationErrorMessages` | string | Validation Error Messages |
+|   ↳ `ValidationWarningMessages` | string | Validation Warning Messages |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -157,6 +188,25 @@ Create an Oracle Fusion expense report.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `expenseReport` | object | Projected expense report |
+|   ↳ `expenseReportUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReportNumber` | string | Expense Report Number |
+|   ↳ `ExpenseReportStatus` | string | Expense Report Status |
+|   ↳ `ExpenseStatusCode` | string | Expense Status Code |
+|   ↳ `ExpenseReportTotal` | number | Expense Report Total |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Purpose` | string | Purpose |
+|   ↳ `ExpenseReportDate` | string | Expense Report Date |
+|   ↳ `ReportSubmitDate` | string | Report Submit Date |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `PaymentMethodCode` | string | Payment Method Code |
+|   ↳ `SubmitErrors` | string | Submit Errors |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -196,6 +246,25 @@ Create Oracle Fusion receivables credit memo.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesCreditMemo` | json | Projected receivables credit memo |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `CreditMemoCurrency` | string | Credit Memo Currency |
+|   ↳ `CreditMemoStatus` | string | Credit Memo Status |
+|   ↳ `CreditReason` | string | Credit Reason |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `TransactionBalanceDue` | number | Transaction Balance Due |
+|   ↳ `FreightCreditAmount` | string | Freight Credit Amount |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `CreditMemoComments` | string | Credit Memo Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -235,6 +304,25 @@ Create Oracle Fusion receivables invoice.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesInvoice` | json | Projected receivables invoice |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `DueDate` | string | Due Date |
+|   ↳ `InvoiceCurrencyCode` | string | Invoice Currency Code |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `InvoiceBalanceAmount` | number | Invoice Balance Amount |
+|   ↳ `InvoiceStatus` | string | Invoice Status |
+|   ↳ `PaymentTerms` | string | Payment Terms |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -271,6 +359,24 @@ Create Oracle Fusion receivables receipt.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesReceipt` | json | Projected receivables receipt |
+|   ↳ `StandardReceiptId` | string | Standard Receipt Id as an exact decimal string |
+|   ↳ `ReceiptNumber` | string | Receipt Number |
+|   ↳ `Amount` | number | Amount |
+|   ↳ `AccountedAmount` | number | Accounted Amount |
+|   ↳ `UnappliedAmount` | number | Unapplied Amount |
+|   ↳ `Currency` | string | Currency |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `ReceiptMethod` | string | Receipt Method |
+|   ↳ `CustomerName` | string | Customer Name |
+|   ↳ `CustomerAccountNumber` | string | Customer Account Number |
+|   ↳ `CustomerSite` | string | Customer Site |
+|   ↳ `State` | string | State |
+|   ↳ `Status` | string | Status |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -293,6 +399,37 @@ Get an Oracle Fusion expense line.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `expenseLine` | object | Projected expense line |
+|   ↳ `expenseLineUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseId` | string | Expense Id |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReference` | number | Expense Reference |
+|   ↳ `ExpenseType` | string | Expense Type |
+|   ↳ `ExpenseTypeId` | string | Expense Type Id |
+|   ↳ `ExpenseTemplate` | string | Expense Template |
+|   ↳ `ExpenseTemplateId` | string | Expense Template Id |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Description` | string | Description |
+|   ↳ `Justification` | string | Justification |
+|   ↳ `ReceiptAmount` | number | Receipt Amount |
+|   ↳ `ReceiptCurrencyCode` | string | Receipt Currency Code |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `ReimbursableAmount` | number | Reimbursable Amount |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `MerchantName` | string | Merchant Name |
+|   ↳ `StartDate` | string | Start Date |
+|   ↳ `EndDate` | string | End Date |
+|   ↳ `ItemizationParentExpenseId` | string | Itemization Parent Expense Id |
+|   ↳ `ReceiptMissingFlag` | boolean | Receipt Missing Flag |
+|   ↳ `ImageReceiptRequiredFlag` | boolean | Image Receipt Required Flag |
+|   ↳ `ValidationErrorFlag` | boolean | Validation Error Flag |
+|   ↳ `ValidationErrorMessages` | string | Validation Error Messages |
+|   ↳ `ValidationWarningMessages` | string | Validation Warning Messages |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -314,6 +451,25 @@ Get an Oracle Fusion expense report.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `expenseReport` | object | Projected expense report |
+|   ↳ `expenseReportUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReportNumber` | string | Expense Report Number |
+|   ↳ `ExpenseReportStatus` | string | Expense Report Status |
+|   ↳ `ExpenseStatusCode` | string | Expense Status Code |
+|   ↳ `ExpenseReportTotal` | number | Expense Report Total |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Purpose` | string | Purpose |
+|   ↳ `ExpenseReportDate` | string | Expense Report Date |
+|   ↳ `ReportSubmitDate` | string | Report Submit Date |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `PaymentMethodCode` | string | Payment Method Code |
+|   ↳ `SubmitErrors` | string | Submit Errors |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -335,6 +491,33 @@ Get an Oracle Fusion gl journal batch.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `glJournalBatch` | object | Projected gl journal batch |
+|   ↳ `JeBatchId` | string | Je Batch Id |
+|   ↳ `BatchName` | string | Batch Name |
+|   ↳ `BatchDescription` | string | Batch Description |
+|   ↳ `DefaultPeriodName` | string | Default Period Name |
+|   ↳ `Status` | string | Status |
+|   ↳ `StatusMeaning` | string | Status Meaning |
+|   ↳ `CompletionStatusMeaning` | string | Completion Status Meaning |
+|   ↳ `ApprovalStatusMeaning` | string | Approval Status Meaning |
+|   ↳ `FundsStatusMeaning` | string | Funds Status Meaning |
+|   ↳ `UserJeSourceName` | string | User Je Source Name |
+|   ↳ `ChartOfAccountsName` | string | Chart Of Accounts Name |
+|   ↳ `UserPeriodSetName` | string | User Period Set Name |
+|   ↳ `AccountedPeriodType` | string | Accounted Period Type |
+|   ↳ `ActualFlagMeaning` | string | Actual Flag Meaning |
+|   ↳ `RunningTotalCr` | number | Running Total Cr |
+|   ↳ `RunningTotalDr` | number | Running Total Dr |
+|   ↳ `RunningTotalAccountedCr` | number | Running Total Accounted Cr |
+|   ↳ `RunningTotalAccountedDr` | number | Running Total Accounted Dr |
+|   ↳ `ControlTotal` | number | Control Total |
+|   ↳ `PostedDate` | string | Posted Date |
+|   ↳ `ReversalFlag` | boolean | Reversal Flag |
+|   ↳ `ReversalDate` | string | Reversal Date |
+|   ↳ `ReversalMethodMeaning` | string | Reversal Method Meaning |
+|   ↳ `ReversalPeriod` | string | Reversal Period |
+|   ↳ `ErrorMessage` | string | Error Message |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -356,6 +539,16 @@ Get an Oracle Fusion gl ledger.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `glLedger` | object | Projected gl ledger |
+|   ↳ `LedgerId` | string | Ledger Id |
+|   ↳ `Name` | string | Name |
+|   ↳ `Description` | string | Description |
+|   ↳ `CurrencyCode` | string | Currency Code |
+|   ↳ `ChartOfAccountsId` | string | Chart Of Accounts Id |
+|   ↳ `AccountedPeriodType` | string | Accounted Period Type |
+|   ↳ `PeriodSetName` | string | Period Set Name |
+|   ↳ `LedgerCategoryCode` | string | Ledger Category Code |
+|   ↳ `LedgerTypeCode` | string | Ledger Type Code |
+|   ↳ `EnableBudgetaryControlFlag` | boolean | Enable Budgetary Control Flag |
 
 </ReferenceDetails>
 
@@ -377,6 +570,27 @@ Get one Oracle Fusion Payables invoice by its opaque Oracle resource key.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `invoice` | object | The Payables invoice |
+|   ↳ `invoiceUniqId` | string | Opaque Oracle invoice resource key |
+|   ↳ `InvoiceId` | string | Oracle invoice identifier as a decimal string |
+|   ↳ `InvoiceNumber` | string | Supplier invoice number |
+|   ↳ `Supplier` | string | Supplier name |
+|   ↳ `SupplierNumber` | string | Supplier number |
+|   ↳ `SupplierSite` | string | Supplier site |
+|   ↳ `BusinessUnit` | string | Invoice business unit |
+|   ↳ `InvoiceAmount` | number | Invoice amount in transaction currency |
+|   ↳ `InvoiceCurrency` | string | Invoice currency code |
+|   ↳ `InvoiceDate` | string | Date on the supplier invoice |
+|   ↳ `AccountingDate` | string | Invoice accounting date |
+|   ↳ `AmountPaid` | number | Amount paid |
+|   ↳ `PaidStatus` | string | Invoice paid status |
+|   ↳ `ApprovalStatus` | string | Invoice approval status |
+|   ↳ `ValidationStatus` | string | Invoice validation status |
+|   ↳ `PaymentTerms` | string | Invoice payment terms |
+|   ↳ `PaymentMethod` | string | Invoice payment method |
+|   ↳ `PurchaseOrderNumber` | string | Matched purchase order number |
+|   ↳ `Description` | string | Invoice description |
+|   ↳ `CreationDate` | string | Record creation timestamp |
+|   ↳ `LastUpdateDate` | string | Record last-update timestamp |
 
 </ReferenceDetails>
 
@@ -399,6 +613,31 @@ Get one Oracle Fusion Payables invoice line by its Oracle-derived opaque key.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `invoiceLine` | object | The Payables invoice line |
+|   ↳ `invoiceLineUniqId` | string | Opaque Oracle invoice-line resource key |
+|   ↳ `LineNumber` | string | Invoice line number as an exact decimal string |
+|   ↳ `LineType` | string | Invoice line type |
+|   ↳ `LineAmount` | number | Line amount in invoice currency |
+|   ↳ `BaseAmount` | number | Line amount in ledger currency |
+|   ↳ `Description` | string | Invoice line description |
+|   ↳ `Quantity` | number | Quantity invoiced |
+|   ↳ `UOM` | string | Unit of measure |
+|   ↳ `UnitPrice` | number | Unit price |
+|   ↳ `AccountingDate` | string | Line accounting date |
+|   ↳ `ApprovalStatus` | string | Invoice line approval status |
+|   ↳ `DiscardedFlag` | boolean | Whether the line is discarded |
+|   ↳ `CanceledFlag` | boolean | Whether the line is canceled |
+|   ↳ `TrackAsAssetFlag` | boolean | Whether the line is tracked as an asset |
+|   ↳ `PurchaseOrderNumber` | string | Matched purchase order number |
+|   ↳ `PurchaseOrderLineNumber` | number | Matched purchase order line number |
+|   ↳ `ReceiptNumber` | string | Matched receipt number |
+|   ↳ `ReceiptLineNumber` | string | Matched receipt line number as an exact decimal string |
+|   ↳ `Item` | string | Inventory item name |
+|   ↳ `ItemDescription` | string | Inventory item description |
+|   ↳ `TaxClassification` | string | Tax classification code |
+|   ↳ `TaxRateCode` | string | Tax rate code |
+|   ↳ `ShipToLocation` | string | Ship-to location |
+|   ↳ `CreationDate` | string | Record creation timestamp |
+|   ↳ `LastUpdateDate` | string | Record last-update timestamp |
 
 </ReferenceDetails>
 
@@ -420,6 +659,25 @@ Get one Oracle Fusion Payables payment by its CheckId.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `payment` | object | The Payables payment |
+|   ↳ `CheckId` | string | Unique Oracle payment identifier as a decimal string |
+|   ↳ `PaymentId` | string | Payments application identifier as a decimal string |
+|   ↳ `PaymentReference` | string | User- and bank-facing payment reference as a decimal string |
+|   ↳ `PaymentNumber` | string | Payment or printed check number as a decimal string |
+|   ↳ `PaymentAmount` | number | Payment amount |
+|   ↳ `PaymentCurrency` | string | Payment currency code |
+|   ↳ `PaymentDate` | string | Payment date |
+|   ↳ `AccountingDate` | string | Payment accounting date |
+|   ↳ `Payee` | string | Payee name |
+|   ↳ `PayeeSite` | string | Payee supplier site |
+|   ↳ `SupplierNumber` | string | Supplier number |
+|   ↳ `PaymentMethod` | string | Payment method |
+|   ↳ `PaymentStatus` | string | Payment status |
+|   ↳ `PaymentType` | string | Payment type |
+|   ↳ `BusinessUnit` | string | Payment business unit |
+|   ↳ `LegalEntity` | string | Payment legal entity |
+|   ↳ `ReconciledFlag` | boolean | Whether the payment is reconciled |
+|   ↳ `CreationDate` | string | Record creation timestamp |
+|   ↳ `LastUpdateDate` | string | Record last-update timestamp |
 
 </ReferenceDetails>
 
@@ -441,6 +699,25 @@ Get Oracle Fusion receivables credit memo.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesCreditMemo` | json | Projected receivables credit memo |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `CreditMemoCurrency` | string | Credit Memo Currency |
+|   ↳ `CreditMemoStatus` | string | Credit Memo Status |
+|   ↳ `CreditReason` | string | Credit Reason |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `TransactionBalanceDue` | number | Transaction Balance Due |
+|   ↳ `FreightCreditAmount` | string | Freight Credit Amount |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `CreditMemoComments` | string | Credit Memo Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -462,6 +739,25 @@ Get Oracle Fusion receivables invoice.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesInvoice` | json | Projected receivables invoice |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `DueDate` | string | Due Date |
+|   ↳ `InvoiceCurrencyCode` | string | Invoice Currency Code |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `InvoiceBalanceAmount` | number | Invoice Balance Amount |
+|   ↳ `InvoiceStatus` | string | Invoice Status |
+|   ↳ `PaymentTerms` | string | Payment Terms |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -484,6 +780,21 @@ Get Oracle Fusion receivables invoice installment.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesInvoiceInstallment` | json | Projected receivables invoice installment |
+|   ↳ `InstallmentId` | string | Installment Id as an exact decimal string |
+|   ↳ `InstallmentSequenceNumber` | string | Installment Sequence Number as an exact decimal string |
+|   ↳ `InstallmentDueDate` | string | Installment Due Date |
+|   ↳ `OriginalAmount` | number | Original Amount |
+|   ↳ `InstallmentBalanceDue` | number | Installment Balance Due |
+|   ↳ `AccountedBalanceDue` | number | Accounted Balance Due |
+|   ↳ `AmountPaid` | number | Amount Paid |
+|   ↳ `InstallmentAmountAdjusted` | number | Installment Amount Adjusted |
+|   ↳ `InstallmentAmountCredited` | number | Installment Amount Credited |
+|   ↳ `InstallmentStatus` | string | Installment Status |
+|   ↳ `DisputeAmount` | number | Dispute Amount |
+|   ↳ `DisputeDate` | string | Dispute Date |
+|   ↳ `PaymentDaysLate` | number | Payment Days Late |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -506,6 +817,22 @@ Get Oracle Fusion receivables invoice line.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesInvoiceLine` | json | Projected receivables invoice line |
+|   ↳ `CustomerTransactionLineId` | string | Customer Transaction Line Id as an exact decimal string |
+|   ↳ `LineNumber` | number | Line Number |
+|   ↳ `Description` | string | Description |
+|   ↳ `ItemNumber` | string | Item Number |
+|   ↳ `MemoLine` | string | Memo Line |
+|   ↳ `LineAmount` | number | Line Amount |
+|   ↳ `Quantity` | number | Quantity |
+|   ↳ `UnitSellingPrice` | number | Unit Selling Price |
+|   ↳ `UnitOfMeasure` | string | Unit Of Measure |
+|   ↳ `AccountingRule` | string | Accounting Rule |
+|   ↳ `AccountingRuleDuration` | string | Accounting Rule Duration as an exact decimal string |
+|   ↳ `RuleStartDate` | string | Rule Start Date |
+|   ↳ `RuleEndDate` | string | Rule End Date |
+|   ↳ `TaxClassificationCode` | string | Tax Classification Code |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -527,6 +854,24 @@ Get Oracle Fusion receivables receipt.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesReceipt` | json | Projected receivables receipt |
+|   ↳ `StandardReceiptId` | string | Standard Receipt Id as an exact decimal string |
+|   ↳ `ReceiptNumber` | string | Receipt Number |
+|   ↳ `Amount` | number | Amount |
+|   ↳ `AccountedAmount` | number | Accounted Amount |
+|   ↳ `UnappliedAmount` | number | Unapplied Amount |
+|   ↳ `Currency` | string | Currency |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `ReceiptMethod` | string | Receipt Method |
+|   ↳ `CustomerName` | string | Customer Name |
+|   ↳ `CustomerAccountNumber` | string | Customer Account Number |
+|   ↳ `CustomerSite` | string | Customer Site |
+|   ↳ `State` | string | State |
+|   ↳ `Status` | string | Status |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -554,6 +899,37 @@ List one bounded page of Oracle Fusion expense lines.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Expense Lines in this page |
+|   ↳ `expenseLineUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseId` | string | Expense Id |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReference` | number | Expense Reference |
+|   ↳ `ExpenseType` | string | Expense Type |
+|   ↳ `ExpenseTypeId` | string | Expense Type Id |
+|   ↳ `ExpenseTemplate` | string | Expense Template |
+|   ↳ `ExpenseTemplateId` | string | Expense Template Id |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Description` | string | Description |
+|   ↳ `Justification` | string | Justification |
+|   ↳ `ReceiptAmount` | number | Receipt Amount |
+|   ↳ `ReceiptCurrencyCode` | string | Receipt Currency Code |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `ReimbursableAmount` | number | Reimbursable Amount |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `MerchantName` | string | Merchant Name |
+|   ↳ `StartDate` | string | Start Date |
+|   ↳ `EndDate` | string | End Date |
+|   ↳ `ItemizationParentExpenseId` | string | Itemization Parent Expense Id |
+|   ↳ `ReceiptMissingFlag` | boolean | Receipt Missing Flag |
+|   ↳ `ImageReceiptRequiredFlag` | boolean | Image Receipt Required Flag |
+|   ↳ `ValidationErrorFlag` | boolean | Validation Error Flag |
+|   ↳ `ValidationErrorMessages` | string | Validation Error Messages |
+|   ↳ `ValidationWarningMessages` | string | Validation Warning Messages |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -585,6 +961,25 @@ List one bounded page of Oracle Fusion expense reports.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Expense Reports in this page |
+|   ↳ `expenseReportUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReportNumber` | string | Expense Report Number |
+|   ↳ `ExpenseReportStatus` | string | Expense Report Status |
+|   ↳ `ExpenseStatusCode` | string | Expense Status Code |
+|   ↳ `ExpenseReportTotal` | number | Expense Report Total |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Purpose` | string | Purpose |
+|   ↳ `ExpenseReportDate` | string | Expense Report Date |
+|   ↳ `ReportSubmitDate` | string | Report Submit Date |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `PaymentMethodCode` | string | Payment Method Code |
+|   ↳ `SubmitErrors` | string | Submit Errors |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -616,6 +1011,25 @@ List one bounded page of Oracle Fusion gl balances.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | GL Balances in this page |
+|   ↳ `AccountCombination` | string | Account Combination |
+|   ↳ `AccountGroupName` | string | Account Group Name |
+|   ↳ `AccountName` | string | Account Name |
+|   ↳ `ActualBalance` | string | Actual Balance |
+|   ↳ `AmountType` | string | Amount Type |
+|   ↳ `BeginningBalance` | string | Beginning Balance |
+|   ↳ `BudgetBalance` | string | Budget Balance |
+|   ↳ `Currency` | string | Currency |
+|   ↳ `CurrencyType` | string | Currency Type |
+|   ↳ `CurrentAccountingPeriod` | string | Current Accounting Period |
+|   ↳ `CurrentPeriodBalance` | string | Current Period Balance |
+|   ↳ `DetailAccountCombination` | string | Detail Account Combination |
+|   ↳ `EndingBalance` | string | Ending Balance |
+|   ↳ `ErrorDetail` | string | Error Detail |
+|   ↳ `LedgerName` | string | Ledger Name |
+|   ↳ `LedgerSetName` | string | Ledger Set Name |
+|   ↳ `PeriodActivity` | string | Period Activity |
+|   ↳ `PeriodName` | string | Period Name |
+|   ↳ `Scenario` | string | Scenario |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -647,6 +1061,33 @@ List one bounded page of Oracle Fusion gl journal batches.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | GL Journal Batches in this page |
+|   ↳ `JeBatchId` | string | Je Batch Id |
+|   ↳ `BatchName` | string | Batch Name |
+|   ↳ `BatchDescription` | string | Batch Description |
+|   ↳ `DefaultPeriodName` | string | Default Period Name |
+|   ↳ `Status` | string | Status |
+|   ↳ `StatusMeaning` | string | Status Meaning |
+|   ↳ `CompletionStatusMeaning` | string | Completion Status Meaning |
+|   ↳ `ApprovalStatusMeaning` | string | Approval Status Meaning |
+|   ↳ `FundsStatusMeaning` | string | Funds Status Meaning |
+|   ↳ `UserJeSourceName` | string | User Je Source Name |
+|   ↳ `ChartOfAccountsName` | string | Chart Of Accounts Name |
+|   ↳ `UserPeriodSetName` | string | User Period Set Name |
+|   ↳ `AccountedPeriodType` | string | Accounted Period Type |
+|   ↳ `ActualFlagMeaning` | string | Actual Flag Meaning |
+|   ↳ `RunningTotalCr` | number | Running Total Cr |
+|   ↳ `RunningTotalDr` | number | Running Total Dr |
+|   ↳ `RunningTotalAccountedCr` | number | Running Total Accounted Cr |
+|   ↳ `RunningTotalAccountedDr` | number | Running Total Accounted Dr |
+|   ↳ `ControlTotal` | number | Control Total |
+|   ↳ `PostedDate` | string | Posted Date |
+|   ↳ `ReversalFlag` | boolean | Reversal Flag |
+|   ↳ `ReversalDate` | string | Reversal Date |
+|   ↳ `ReversalMethodMeaning` | string | Reversal Method Meaning |
+|   ↳ `ReversalPeriod` | string | Reversal Period |
+|   ↳ `ErrorMessage` | string | Error Message |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -678,6 +1119,16 @@ List one bounded page of Oracle Fusion gl ledgers.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | GL Ledgers in this page |
+|   ↳ `LedgerId` | string | Ledger Id |
+|   ↳ `Name` | string | Name |
+|   ↳ `Description` | string | Description |
+|   ↳ `CurrencyCode` | string | Currency Code |
+|   ↳ `ChartOfAccountsId` | string | Chart Of Accounts Id |
+|   ↳ `AccountedPeriodType` | string | Accounted Period Type |
+|   ↳ `PeriodSetName` | string | Period Set Name |
+|   ↳ `LedgerCategoryCode` | string | Ledger Category Code |
+|   ↳ `LedgerTypeCode` | string | Ledger Type Code |
+|   ↳ `EnableBudgetaryControlFlag` | boolean | Enable Budgetary Control Flag |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -710,6 +1161,31 @@ List one page of lines for an Oracle Fusion Payables invoice.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Invoice lines in this page |
+|   ↳ `invoiceLineUniqId` | string | Opaque Oracle invoice-line resource key |
+|   ↳ `LineNumber` | string | Invoice line number as an exact decimal string |
+|   ↳ `LineType` | string | Invoice line type |
+|   ↳ `LineAmount` | number | Line amount in invoice currency |
+|   ↳ `BaseAmount` | number | Line amount in ledger currency |
+|   ↳ `Description` | string | Invoice line description |
+|   ↳ `Quantity` | number | Quantity invoiced |
+|   ↳ `UOM` | string | Unit of measure |
+|   ↳ `UnitPrice` | number | Unit price |
+|   ↳ `AccountingDate` | string | Line accounting date |
+|   ↳ `ApprovalStatus` | string | Invoice line approval status |
+|   ↳ `DiscardedFlag` | boolean | Whether the line is discarded |
+|   ↳ `CanceledFlag` | boolean | Whether the line is canceled |
+|   ↳ `TrackAsAssetFlag` | boolean | Whether the line is tracked as an asset |
+|   ↳ `PurchaseOrderNumber` | string | Matched purchase order number |
+|   ↳ `PurchaseOrderLineNumber` | number | Matched purchase order line number |
+|   ↳ `ReceiptNumber` | string | Matched receipt number |
+|   ↳ `ReceiptLineNumber` | string | Matched receipt line number as an exact decimal string |
+|   ↳ `Item` | string | Inventory item name |
+|   ↳ `ItemDescription` | string | Inventory item description |
+|   ↳ `TaxClassification` | string | Tax classification code |
+|   ↳ `TaxRateCode` | string | Tax rate code |
+|   ↳ `ShipToLocation` | string | Ship-to location |
+|   ↳ `CreationDate` | string | Record creation timestamp |
+|   ↳ `LastUpdateDate` | string | Record last-update timestamp |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -742,6 +1218,27 @@ List one page of Oracle Fusion Payables invoices using a fixed safe projection.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Payables invoices in this page |
+|   ↳ `invoiceUniqId` | string | Opaque Oracle invoice resource key |
+|   ↳ `InvoiceId` | string | Oracle invoice identifier as a decimal string |
+|   ↳ `InvoiceNumber` | string | Supplier invoice number |
+|   ↳ `Supplier` | string | Supplier name |
+|   ↳ `SupplierNumber` | string | Supplier number |
+|   ↳ `SupplierSite` | string | Supplier site |
+|   ↳ `BusinessUnit` | string | Invoice business unit |
+|   ↳ `InvoiceAmount` | number | Invoice amount in transaction currency |
+|   ↳ `InvoiceCurrency` | string | Invoice currency code |
+|   ↳ `InvoiceDate` | string | Date on the supplier invoice |
+|   ↳ `AccountingDate` | string | Invoice accounting date |
+|   ↳ `AmountPaid` | number | Amount paid |
+|   ↳ `PaidStatus` | string | Invoice paid status |
+|   ↳ `ApprovalStatus` | string | Invoice approval status |
+|   ↳ `ValidationStatus` | string | Invoice validation status |
+|   ↳ `PaymentTerms` | string | Invoice payment terms |
+|   ↳ `PaymentMethod` | string | Invoice payment method |
+|   ↳ `PurchaseOrderNumber` | string | Matched purchase order number |
+|   ↳ `Description` | string | Invoice description |
+|   ↳ `CreationDate` | string | Record creation timestamp |
+|   ↳ `LastUpdateDate` | string | Record last-update timestamp |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -773,6 +1270,25 @@ List one page of Oracle Fusion Payables payments using a fixed safe projection.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | Payables payments in this page |
+|   ↳ `CheckId` | string | Unique Oracle payment identifier as a decimal string |
+|   ↳ `PaymentId` | string | Payments application identifier as a decimal string |
+|   ↳ `PaymentReference` | string | User- and bank-facing payment reference as a decimal string |
+|   ↳ `PaymentNumber` | string | Payment or printed check number as a decimal string |
+|   ↳ `PaymentAmount` | number | Payment amount |
+|   ↳ `PaymentCurrency` | string | Payment currency code |
+|   ↳ `PaymentDate` | string | Payment date |
+|   ↳ `AccountingDate` | string | Payment accounting date |
+|   ↳ `Payee` | string | Payee name |
+|   ↳ `PayeeSite` | string | Payee supplier site |
+|   ↳ `SupplierNumber` | string | Supplier number |
+|   ↳ `PaymentMethod` | string | Payment method |
+|   ↳ `PaymentStatus` | string | Payment status |
+|   ↳ `PaymentType` | string | Payment type |
+|   ↳ `BusinessUnit` | string | Payment business unit |
+|   ↳ `LegalEntity` | string | Payment legal entity |
+|   ↳ `ReconciledFlag` | boolean | Whether the payment is reconciled |
+|   ↳ `CreationDate` | string | Record creation timestamp |
+|   ↳ `LastUpdateDate` | string | Record last-update timestamp |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -804,6 +1320,25 @@ List one page of Oracle Fusion receivables credit memos.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | receivables credit memos in this page |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `CreditMemoCurrency` | string | Credit Memo Currency |
+|   ↳ `CreditMemoStatus` | string | Credit Memo Status |
+|   ↳ `CreditReason` | string | Credit Reason |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `TransactionBalanceDue` | number | Transaction Balance Due |
+|   ↳ `FreightCreditAmount` | string | Freight Credit Amount |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `CreditMemoComments` | string | Credit Memo Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -836,6 +1371,21 @@ List one page of Oracle Fusion receivables invoice installments.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | receivables invoice installments in this page |
+|   ↳ `InstallmentId` | string | Installment Id as an exact decimal string |
+|   ↳ `InstallmentSequenceNumber` | string | Installment Sequence Number as an exact decimal string |
+|   ↳ `InstallmentDueDate` | string | Installment Due Date |
+|   ↳ `OriginalAmount` | number | Original Amount |
+|   ↳ `InstallmentBalanceDue` | number | Installment Balance Due |
+|   ↳ `AccountedBalanceDue` | number | Accounted Balance Due |
+|   ↳ `AmountPaid` | number | Amount Paid |
+|   ↳ `InstallmentAmountAdjusted` | number | Installment Amount Adjusted |
+|   ↳ `InstallmentAmountCredited` | number | Installment Amount Credited |
+|   ↳ `InstallmentStatus` | string | Installment Status |
+|   ↳ `DisputeAmount` | number | Dispute Amount |
+|   ↳ `DisputeDate` | string | Dispute Date |
+|   ↳ `PaymentDaysLate` | number | Payment Days Late |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -868,6 +1418,22 @@ List one page of Oracle Fusion receivables invoice lines.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | receivables invoice lines in this page |
+|   ↳ `CustomerTransactionLineId` | string | Customer Transaction Line Id as an exact decimal string |
+|   ↳ `LineNumber` | number | Line Number |
+|   ↳ `Description` | string | Description |
+|   ↳ `ItemNumber` | string | Item Number |
+|   ↳ `MemoLine` | string | Memo Line |
+|   ↳ `LineAmount` | number | Line Amount |
+|   ↳ `Quantity` | number | Quantity |
+|   ↳ `UnitSellingPrice` | number | Unit Selling Price |
+|   ↳ `UnitOfMeasure` | string | Unit Of Measure |
+|   ↳ `AccountingRule` | string | Accounting Rule |
+|   ↳ `AccountingRuleDuration` | string | Accounting Rule Duration as an exact decimal string |
+|   ↳ `RuleStartDate` | string | Rule Start Date |
+|   ↳ `RuleEndDate` | string | Rule End Date |
+|   ↳ `TaxClassificationCode` | string | Tax Classification Code |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -899,6 +1465,25 @@ List one page of Oracle Fusion receivables invoices.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | receivables invoices in this page |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `DueDate` | string | Due Date |
+|   ↳ `InvoiceCurrencyCode` | string | Invoice Currency Code |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `InvoiceBalanceAmount` | number | Invoice Balance Amount |
+|   ↳ `InvoiceStatus` | string | Invoice Status |
+|   ↳ `PaymentTerms` | string | Payment Terms |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -930,6 +1515,24 @@ List one page of Oracle Fusion receivables receipts.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `items` | array | receivables receipts in this page |
+|   ↳ `StandardReceiptId` | string | Standard Receipt Id as an exact decimal string |
+|   ↳ `ReceiptNumber` | string | Receipt Number |
+|   ↳ `Amount` | number | Amount |
+|   ↳ `AccountedAmount` | number | Accounted Amount |
+|   ↳ `UnappliedAmount` | number | Unapplied Amount |
+|   ↳ `Currency` | string | Currency |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `ReceiptMethod` | string | Receipt Method |
+|   ↳ `CustomerName` | string | Customer Name |
+|   ↳ `CustomerAccountNumber` | string | Customer Account Number |
+|   ↳ `CustomerSite` | string | Customer Site |
+|   ↳ `State` | string | State |
+|   ↳ `Status` | string | Status |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 | `count` | number | Number of records in this page |
 | `hasMore` | boolean | Whether Oracle has another page |
 | `limit` | number | Page size returned by Oracle |
@@ -1006,6 +1609,37 @@ Update an Oracle Fusion expense line.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `expenseLine` | object | Projected expense line |
+|   ↳ `expenseLineUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseId` | string | Expense Id |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReference` | number | Expense Reference |
+|   ↳ `ExpenseType` | string | Expense Type |
+|   ↳ `ExpenseTypeId` | string | Expense Type Id |
+|   ↳ `ExpenseTemplate` | string | Expense Template |
+|   ↳ `ExpenseTemplateId` | string | Expense Template Id |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Description` | string | Description |
+|   ↳ `Justification` | string | Justification |
+|   ↳ `ReceiptAmount` | number | Receipt Amount |
+|   ↳ `ReceiptCurrencyCode` | string | Receipt Currency Code |
+|   ↳ `ReceiptDate` | string | Receipt Date |
+|   ↳ `ReimbursableAmount` | number | Reimbursable Amount |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `MerchantName` | string | Merchant Name |
+|   ↳ `StartDate` | string | Start Date |
+|   ↳ `EndDate` | string | End Date |
+|   ↳ `ItemizationParentExpenseId` | string | Itemization Parent Expense Id |
+|   ↳ `ReceiptMissingFlag` | boolean | Receipt Missing Flag |
+|   ↳ `ImageReceiptRequiredFlag` | boolean | Image Receipt Required Flag |
+|   ↳ `ValidationErrorFlag` | boolean | Validation Error Flag |
+|   ↳ `ValidationErrorMessages` | string | Validation Error Messages |
+|   ↳ `ValidationWarningMessages` | string | Validation Warning Messages |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -1036,6 +1670,25 @@ Update an Oracle Fusion expense report.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `expenseReport` | object | Projected expense report |
+|   ↳ `expenseReportUniqId` | string | Oracle-derived opaque resource key |
+|   ↳ `ExpenseReportId` | string | Expense Report Id |
+|   ↳ `ExpenseReportNumber` | string | Expense Report Number |
+|   ↳ `ExpenseReportStatus` | string | Expense Report Status |
+|   ↳ `ExpenseStatusCode` | string | Expense Status Code |
+|   ↳ `ExpenseReportTotal` | number | Expense Report Total |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `OrgId` | string | Org Id |
+|   ↳ `AssignmentId` | string | Assignment Id |
+|   ↳ `PersonId` | string | Person Id |
+|   ↳ `PersonName` | string | Person Name |
+|   ↳ `Purpose` | string | Purpose |
+|   ↳ `ExpenseReportDate` | string | Expense Report Date |
+|   ↳ `ReportSubmitDate` | string | Report Submit Date |
+|   ↳ `ReimbursementCurrencyCode` | string | Reimbursement Currency Code |
+|   ↳ `PaymentMethodCode` | string | Payment Method Code |
+|   ↳ `SubmitErrors` | string | Submit Errors |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 
@@ -1060,6 +1713,25 @@ Update Oracle Fusion receivables invoice.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `receivablesInvoice` | json | Projected receivables invoice |
+|   ↳ `CustomerTransactionId` | string | Customer Transaction Id as an exact decimal string |
+|   ↳ `TransactionNumber` | string | Transaction Number |
+|   ↳ `BillToCustomerName` | string | Bill To Customer Name |
+|   ↳ `BillToCustomerNumber` | string | Bill To Customer Number |
+|   ↳ `BillToSite` | string | Bill To Site |
+|   ↳ `BusinessUnit` | string | Business Unit |
+|   ↳ `TransactionDate` | string | Transaction Date |
+|   ↳ `AccountingDate` | string | Accounting Date |
+|   ↳ `DueDate` | string | Due Date |
+|   ↳ `InvoiceCurrencyCode` | string | Invoice Currency Code |
+|   ↳ `EnteredAmount` | number | Entered Amount |
+|   ↳ `InvoiceBalanceAmount` | number | Invoice Balance Amount |
+|   ↳ `InvoiceStatus` | string | Invoice Status |
+|   ↳ `PaymentTerms` | string | Payment Terms |
+|   ↳ `TransactionSource` | string | Transaction Source |
+|   ↳ `TransactionType` | string | Transaction Type |
+|   ↳ `Comments` | string | Comments |
+|   ↳ `CreationDate` | string | Creation Date |
+|   ↳ `LastUpdateDate` | string | Last Update Date |
 
 </ReferenceDetails>
 

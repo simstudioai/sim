@@ -2,8 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
-  type V1ImportWorkflowData,
   v1ImportWorkflowContract,
+  type V1ImportWorkflowData,
 } from '@/lib/api/contracts/v1/workflows'
 import { parseRequest } from '@/lib/api/server'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -73,6 +73,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     )
     if (accessError) return accessError
 
+    /** Null for a workspace key, which names no person, only whoever created the key. */
+    const capabilityUserId = capabilityGovernedUserId(rateLimit)
     const result = await importWorkflowIntoWorkspace({
       workspaceId,
       folderId,
@@ -80,7 +82,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       description,
       workflow: parsed.data.body.workflow,
       userId,
-      capabilityUserId: capabilityGovernedUserId(rateLimit),
+      ownerIsStandIn: capabilityUserId === null,
+      capabilityUserId,
+      /**
+       * A personal key acts as its person; a workspace key is held to the workspace's group and
+       * grants.
+       */
+      capabilityHoldsGrants: capabilityUserId !== null,
       requestId,
     })
 

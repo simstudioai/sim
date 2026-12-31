@@ -4,10 +4,10 @@ import {
   document,
   knowledgeBase,
   user,
+  workspace as workspaceTable,
   workspaceFile,
   workspaceFiles,
   workspaceFileVersion,
-  workspace as workspaceTable,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
@@ -24,8 +24,8 @@ import {
   notInArray,
   or,
   type SQL,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import {
   continueOutboxHandler,
@@ -42,8 +42,8 @@ import {
   deleteStorageKeysUnderPrefix,
   listStorageKeyPage,
   outboxDeadlineNear,
-  type StorageKeyPage,
   storageCleanupAvailableAt,
+  type StorageKeyPage,
 } from '@/lib/uploads/core/prefix-sweep'
 import { LOCAL_UPLOAD_METADATA_SUFFIX } from '@/lib/uploads/core/storage-key'
 import { deleteFile } from '@/lib/uploads/core/storage-service'

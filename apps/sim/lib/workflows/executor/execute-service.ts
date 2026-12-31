@@ -3,13 +3,15 @@ import type { workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId, isValidUuid } from '@sim/utils/id'
-import type { BlockState } from '@sim/workflow-types/workflow'
+import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
+import type { V2WorkflowRunNotice } from '@/lib/api/contracts/v2/workflows'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { createTimeoutAbortController, getTimeoutErrorMessage } from '@/lib/core/execution-limits'
 import { SSE_HEADERS } from '@/lib/core/utils/sse'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { personalEnvLender } from '@/lib/environment/utils'
 import { validateCallChain } from '@/lib/execution/call-chain'
 import {
   registerManualExecutionAborter,
@@ -33,6 +35,7 @@ import {
   releaseExecutionIdClaim,
 } from '@/lib/workflows/executor/execution-id-claim'
 import { handlePostExecutionPauseState } from '@/lib/workflows/executor/pause-persistence'
+import { collectRunNotices } from '@/lib/workflows/executor/run-notices'
 import { type RunPause, runPauseOf } from '@/lib/workflows/executor/run-pause'
 import {
   loadDeployedWorkflowState,
@@ -205,12 +208,13 @@ export interface ExecuteWorkflowServiceRun {
   sideEffects?: SideEffectsSummary
   /** A dry run's overrides, which a rerun of it passes again; absent otherwise. */
   overrides?: RunOverrides
+  /** What the run met that its status and output do not show, once each; see {@link collectRunNotices}. */
+  notices?: V2WorkflowRunNotice[]
 }
 
 /** A run's result before the applied timeout is stamped onto it. */
 type UnstampedTerminalResult =
-  | Omit<ExecuteWorkflowServiceRun, 'executionTimeoutMs'>
-  | ExecuteWorkflowServiceFailureResult
+  Omit<ExecuteWorkflowServiceRun, 'executionTimeoutMs'> | ExecuteWorkflowServiceFailureResult
 
 interface ExecuteWorkflowServiceQueued {
   ok: true
@@ -248,8 +252,7 @@ export interface ExecuteWorkflowServiceFailureResult {
 }
 
 export type ExecuteWorkflowServiceTerminalResult =
-  | ExecuteWorkflowServiceRun
-  | ExecuteWorkflowServiceFailureResult
+  ExecuteWorkflowServiceRun | ExecuteWorkflowServiceFailureResult
 
 export type ExecuteWorkflowServiceResult =
   | ExecuteWorkflowServiceTerminalResult
@@ -566,6 +569,7 @@ export async function executeWorkflowService(
     const processedInput = input
     let workflowVariables: Record<string, unknown> = {}
     let workflowBlocks: Record<string, unknown> = {}
+    let workflowEdges: WorkflowState['edges'] = []
     try {
       const workflowData = useDraftState
         ? (draftState ?? (await loadWorkflowFromNormalizedTables(workflowId)))
@@ -589,6 +593,7 @@ export async function executeWorkflowService(
 
       if (workflowData) {
         workflowBlocks = workflowData.blocks
+        workflowEdges = workflowData.edges
         workflowVariables =
           ('variables' in workflowData
             ? (workflowData.variables as Record<string, unknown> | undefined)
@@ -628,7 +633,11 @@ export async function executeWorkflowService(
      */
     let resolvedSelectedOutputs: string[] | undefined
     try {
-      resolvedSelectedOutputs = await resolveOutputIds(selectedOutputs, workflowBlocks)
+      resolvedSelectedOutputs = await resolveOutputIds(
+        selectedOutputs,
+        workflowBlocks,
+        isPublicApiAccess ? { edges: workflowEdges } : undefined
+      )
     } catch (error) {
       await releaseExecutionSlot(executionId)
       return failure({
@@ -648,6 +657,7 @@ export async function executeWorkflowService(
          * resolve the actor where the JSON path resolves the owner.
          */
         userId: workflow.userId,
+        ownerIsStandIn: workflow.ownerIsStandIn,
         workspaceId,
         isDeployed: workflow.isDeployed,
         variables: workflowVariables,
@@ -744,7 +754,7 @@ export async function executeWorkflowService(
       userId: actorUserId,
       principal,
       billingAttribution,
-      workflowUserId: workflow.userId,
+      workflowUserId: personalEnvLender(workflow),
       triggerType,
       triggerBlockId,
       useDraftState,
@@ -865,6 +875,7 @@ export async function executeWorkflowService(
               compactionContext
             ),
             error: { message: timeoutErrorMessage, code: 'TIMEOUT' },
+            notices: collectRunNotices(result.logs),
             resolvedSecretTraceProvenance: result.executionState?.resolvedSecretTraceProvenance,
             hasResponseBlock: false,
             startedAt: result.metadata?.startTime,
@@ -919,6 +930,7 @@ export async function executeWorkflowService(
           ),
           error: runError,
           rerunFromBlockId: rerunStartOf(runError, workflowBlocks),
+          notices: collectRunNotices(result.logs),
           resolvedSecretTraceProvenance: result.executionState?.resolvedSecretTraceProvenance,
           hasResponseBlock: workflowHasResponseBlock(result),
           startedAt: result.metadata?.startTime,
@@ -987,6 +999,7 @@ export async function executeWorkflowService(
           blockOutputs: compactErrorBlockOutputs,
           error: thrownError,
           rerunFromBlockId: rerunStartOf(thrownError, workflowBlocks),
+          notices: collectRunNotices(executionResult?.logs),
           resolvedSecretTraceProvenance:
             executionResult?.executionState?.resolvedSecretTraceProvenance,
           hasResponseBlock: false,
@@ -1042,9 +1055,8 @@ export async function executeWorkflowService(
 
     const pending = runSynchronousWorkflow()
       .then(withSideEffects)
-      .then(
-        (result): ExecuteWorkflowServiceTerminalResult =>
-          result.ok ? { ...result, executionTimeoutMs } : result
+      .then((result): ExecuteWorkflowServiceTerminalResult =>
+        result.ok ? { ...result, executionTimeoutMs } : result
       )
     if (mode === 'sync-result-stream') {
       /** Keep the claim until the pending run can prove whether durable ownership exists. */
@@ -1080,11 +1092,13 @@ export async function executeWorkflowService(
  */
 async function resolveOutputIds(
   selectedOutputs: string[] | undefined,
-  blocks: Record<string, unknown>
+  blocks: Record<string, unknown>,
+  publicAccess?: { edges: WorkflowState['edges'] }
 ): Promise<string[] | undefined> {
   return resolveOutputSelectors({
     selectedOutputs,
     currentBlocks: blocks as Record<string, BlockState>,
+    publicAccess,
   })
 }
 

@@ -81,6 +81,22 @@ function visible<T extends Element>(el: T): T {
   return el
 }
 
+/** Moves an element's rendered box so its top edge sits `top` pixels into the viewport. */
+function placeAt<T extends Element>(el: T, top: number): T {
+  el.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: top,
+      width: 100,
+      height: 20,
+      top,
+      left: 0,
+      right: 100,
+      bottom: top + 20,
+    }) as DOMRect
+  return el
+}
+
 /**
  * Overrides the focus getter instead of calling `focus()`: jsdom's focus
  * handling varies across element types and frames, and every guard under test
@@ -775,6 +791,38 @@ describe('collectSnapshot', () => {
     for (const ref of indexedRefs) {
       expect(lines[snapshot.refLineIndexes[ref]]).toContain(`[ref=${ref}]`)
     }
+  })
+
+  it('says where on the page the first content a cap dropped sits', () => {
+    document.body.innerHTML = `${Array.from(
+      { length: 600 },
+      (_, index) => `<h1>Heading ${index}</h1>`
+    ).join('')}<button>Dropped</button>`
+    for (const element of document.body.children) visible(element)
+    placeAt(document.querySelector('button') as HTMLButtonElement, 2_400)
+
+    expect(collectSnapshot()).toMatchObject({ truncated: true, omittedFromY: 2_400 })
+  })
+
+  it('names a dropdown by its label and shows its choice, not its option text', () => {
+    const options = Array.from({ length: 20 }, (_, index) => `<option>Region ${index}</option>`)
+    document.body.innerHTML = `<label>Region <select>${options.join('')}</select></label>`
+    const select = visible(document.querySelector('select') as HTMLSelectElement)
+    select.selectedIndex = 3
+
+    const line = outlineOf(collectSnapshot())
+      .split('\n')
+      .find((candidate) => candidate.includes('combobox')) as string
+
+    expect(line).toMatch(/^- combobox "Region" \[ref=\d+\] selected="Region 3"$/)
+  })
+
+  it('keeps an unlabeled dropdown actionable by its ref', () => {
+    document.body.innerHTML = '<select><option>A</option><option>B</option></select>'
+    visible(document.querySelector('select') as HTMLSelectElement)
+    const ref = Number(outlineOf(collectSnapshot()).match(/\[ref=(\d+)\]/)?.[1])
+
+    expect(selectOptionInElement(ref, 'B')).toMatchObject({ selected: 'B' })
   })
 
   it('labels file inputs and refuses to open a native chooser', () => {

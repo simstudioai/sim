@@ -40,8 +40,16 @@ Search for academic papers on ArXiv by keywords, authors, titles, or other field
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `papers` | array | Array of papers matching the search query |
+|   ↳ `id` | string |  |
+|   ↳ `title` | string |  |
+|   ↳ `summary` | string |  |
 |   ↳ `authors` | array |  |
+|   ↳ `published` | string |  |
+|   ↳ `updated` | string |  |
+|   ↳ `link` | string |  |
+|   ↳ `pdfLink` | string |  |
 |   ↳ `categories` | array |  |
+|   ↳ `primaryCategory` | string |  |
 |   ↳ `comment` | string |  |
 |   ↳ `journalRef` | string |  |
 |   ↳ `doi` | string |  |
@@ -67,8 +75,16 @@ Get detailed information about a specific ArXiv paper by its ID.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `paper` | object | Detailed information about the requested ArXiv paper |
+|   ↳ `id` | string |  |
+|   ↳ `title` | string |  |
+|   ↳ `summary` | string |  |
 |   ↳ `authors` | array |  |
+|   ↳ `published` | string |  |
+|   ↳ `updated` | string |  |
+|   ↳ `link` | string |  |
+|   ↳ `pdfLink` | string |  |
 |   ↳ `categories` | array |  |
+|   ↳ `primaryCategory` | string |  |
 |   ↳ `comment` | string |  |
 |   ↳ `journalRef` | string |  |
 |   ↳ `doi` | string |  |
@@ -93,8 +109,16 @@ Search for papers by a specific author on ArXiv.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `authorPapers` | array | Array of papers authored by the specified author |
+|   ↳ `id` | string |  |
+|   ↳ `title` | string |  |
+|   ↳ `summary` | string |  |
 |   ↳ `authors` | array |  |
+|   ↳ `published` | string |  |
+|   ↳ `updated` | string |  |
+|   ↳ `link` | string |  |
+|   ↳ `pdfLink` | string |  |
 |   ↳ `categories` | array |  |
+|   ↳ `primaryCategory` | string |  |
 |   ↳ `comment` | string |  |
 |   ↳ `journalRef` | string |  |
 |   ↳ `doi` | string |  |

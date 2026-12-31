@@ -72,6 +72,7 @@ export const fileListTool: InternalToolConfig<ListParams, ToolResponse> = {
     'List what is inside a workspace folder: its subfolders and its files together. Lists direct children by default; set Recursive to walk the whole subtree.',
   version: '1.0.0',
   effect: 'read',
+  contentUse: 'none',
 
   params: {
     path: {
@@ -145,6 +146,7 @@ export const fileCreateFolderTool: InternalToolConfig<CreateFolderParams, ToolRe
     'Create a workspace file folder at a path. Parent folders are created as needed. Fails if a folder already exists at the path.',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     path: {
@@ -181,6 +183,7 @@ export const fileUpdateFolderTool: InternalToolConfig<UpdateFolderParams, ToolRe
     'Move or rename a workspace file folder by giving its full destination path. Everything inside the folder moves with it.',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     path: {
@@ -221,6 +224,7 @@ export const fileDeleteFolderTool: InternalToolConfig<DeleteFolderParams, ToolRe
     'Delete a workspace file folder. It moves to Recently deleted and can be brought back with Restore File Folder. Deleting a folder that still has contents requires the recursive option.',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     path: {
@@ -271,6 +275,7 @@ export const fileRestoreFolderTool: InternalToolConfig<RestoreFolderParams, Tool
     'Restore a deleted workspace file folder and its contents from Recently deleted. Addressed by folder ID, because a deleted folder has no live path.',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     folderId: {
@@ -307,6 +312,7 @@ export const fileMoveTool: InternalToolConfig<MoveFileParams, ToolResponse> = {
     'Move an existing workspace file into a folder. Moves the file itself; use Move File Folder to relocate a whole folder.',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     fileId: {

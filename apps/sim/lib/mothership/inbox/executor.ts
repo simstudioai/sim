@@ -1,10 +1,11 @@
-import { copilotChats, db, mothershipInboxTask, user, workspace } from '@sim/db'
+import { copilotChats, copilotRuns, db, mothershipInboxTask, user, workspace } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds, isEmailBlocked } from '@/lib/auth/ban'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
 import { persistCopilotChatTurn } from '@/lib/mothership/chat/messages-store'
 import {
@@ -12,7 +13,7 @@ import {
   buildPersistedUserMessage,
   type PersistedFileAttachment,
 } from '@/lib/mothership/chat/persisted-message'
-import { chatPubSub } from '@/lib/mothership/chat-status'
+import { markStandInChat, standInSelection } from '@/lib/mothership/chat/stand-in'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import * as agentmail from '@/lib/mothership/inbox/agentmail-client'
@@ -29,6 +30,7 @@ import {
   getUserEntityPermissions,
   type PermissionType,
 } from '@/lib/workspaces/permissions/utils'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { getWorkspaceBilledAccountUserId } from '@/lib/workspaces/utils'
 
 const logger = createLogger('InboxExecutor')
@@ -69,6 +71,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       inboxProviderId: workspace.inboxProviderId,
       inboxSecretScope: workspace.inboxSecretScope,
       inboxMountedSecrets: workspace.inboxMountedSecrets,
+      retiredAt: workspace.retiredAt,
     })
     .from(workspace)
     .where(eq(workspace.id, inboxTask.workspaceId))
@@ -83,26 +86,31 @@ export async function executeInboxTask(taskId: string): Promise<void> {
     return
   }
 
+  if (ws.retiredAt) {
+    await markTaskFailed(taskId, WORKSPACE_RETIRED_MESSAGE)
+    return
+  }
+
   let chatId: string | null = null
   let responseSent = false
 
   try {
-    const [[claimed], actor, workspaceChatId] = await Promise.all([
+    const [[claimed], actor] = await Promise.all([
       db
         .update(mothershipInboxTask)
         .set({ status: 'processing', processingStartedAt: new Date() })
         .where(and(eq(mothershipInboxTask.id, taskId), eq(mothershipInboxTask.status, 'received')))
         .returning({ id: mothershipInboxTask.id }),
       resolveInboxExecutionActor(inboxTask, ws),
-      resolveWorkspaceChatId(inboxTask),
     ])
     const userId = actor.executionUserId
-    chatId = workspaceChatId
 
     if (!claimed) {
       logger.info('Task already claimed by another execution, skipping', { taskId })
       return
     }
+
+    chatId = await resolveContinuedChatId(inboxTask, actor)
 
     // Blocked senders and banned accounts must not drive the agent; the sender
     // email is checked directly (domain list + the sender's own account ban)
@@ -149,6 +157,8 @@ export async function executeInboxTask(taskId: string): Promise<void> {
         type: 'mothership',
       })
       chatId = chatResult.chatId
+      /** Before anything can fail, so an external sender's chat never passes for the owner's own. */
+      if (actor.secretActorUserId === null) await markStandInChat(chatId)
 
       await db.update(mothershipInboxTask).set({ chatId }).where(eq(mothershipInboxTask.id, taskId))
 
@@ -161,6 +171,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
         message: titleInput,
         model: 'claude-opus-4-8',
         userId,
+        userIsActing: actor.secretActorUserId !== null,
         workspaceId: ws.id,
       })
         .then(async (title) => {
@@ -273,6 +284,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       billingAttribution,
       ...(userPermission ? { userPermission } : {}),
       secretActorUserId: actor.secretActorUserId,
+      userIsActing: actor.secretActorUserId !== null,
       secretMountPolicy,
     })
 
@@ -350,31 +362,58 @@ export async function executeInboxTask(taskId: string): Promise<void> {
   }
 }
 
+/** Any run not recorded as having no caller (`runHasNoCaller`), one that recorded nothing included. */
+const RUN_HAD_CALLER = sql`(${copilotRuns.requestContext}->'secretAuthority' @> '{"secretActorUserId": null, "userIsActing": false}'::jsonb) IS NOT TRUE`
+
 /**
- * The chat a task continues, only when it is a live chat in the task's
- * workspace. A reply inherits its parent task's chat, so a chat from any other
- * workspace (or one since deleted) is dropped and the run starts a fresh chat
- * instead of writing across tenants.
+ * The chat a task continues, only when it is a live chat in the task's workspace that belongs to
+ * this actor. An external sender runs as the workspace owner, so owning the chat is not enough: an
+ * external run continues only a chat marked as external, and a member only one of their own. The mark
+ * does not say which sender started the chat, so one holding another sender's mail is refused too.
+ * Nor does an external run continue a chat its owner has since used: those turns had their access.
+ * Any other chat is dropped and the run starts a fresh one.
  */
-async function resolveWorkspaceChatId(
-  inboxTask: Pick<InboxTask, 'id' | 'workspaceId' | 'chatId'>
+async function resolveContinuedChatId(
+  inboxTask: Pick<InboxTask, 'id' | 'workspaceId' | 'chatId' | 'fromEmail'>,
+  actor: InboxExecutionActor
 ): Promise<string | null> {
   if (!inboxTask.chatId) return null
 
+  const external = actor.secretActorUserId === null
   const [chat] = await db
-    .select({ id: copilotChats.id })
+    .select({ id: copilotChats.id, standIn: standInSelection })
     .from(copilotChats)
     .where(
       and(
         eq(copilotChats.id, inboxTask.chatId),
         eq(copilotChats.workspaceId, inboxTask.workspaceId),
-        isNull(copilotChats.deletedAt)
+        eq(copilotChats.userId, actor.executionUserId),
+        isNull(copilotChats.deletedAt),
+        notExists(
+          db
+            .select({ id: mothershipInboxTask.id })
+            .from(mothershipInboxTask)
+            .where(
+              and(
+                eq(mothershipInboxTask.chatId, copilotChats.id),
+                ne(mothershipInboxTask.fromEmail, inboxTask.fromEmail)
+              )
+            )
+        ),
+        external
+          ? notExists(
+              db
+                .select({ id: copilotRuns.id })
+                .from(copilotRuns)
+                .where(and(eq(copilotRuns.chatId, copilotChats.id), RUN_HAD_CALLER))
+            )
+          : undefined
       )
     )
     .limit(1)
-  if (chat) return chat.id
+  if (chat && chat.standIn === external) return chat.id
 
-  logger.warn('Dropping inbox task chat that is not live in the task workspace', {
+  logger.warn("Dropping inbox task chat that is not the sender's live chat in this workspace", {
     taskId: inboxTask.id,
     chatId: inboxTask.chatId,
     workspaceId: inboxTask.workspaceId,
@@ -412,17 +451,18 @@ interface InboxExecutionActor {
  * An unattributed message resolves to the workspace owner so the run has a real
  * user for billing and workspace reads, and the owner is typically an admin. Left
  * alone, that hands an allowlisted external correspondent the owner's write
- * authority: `create_workflow` and `edit_workflow` gate on
- * `requiredPermission: 'write'`, and `run_workflow` is gated by the headless
- * client-fallback bar in `executeTool` — it carries no catalog permission of its
- * own. A workflow built or run through any of them executes with
+ * authority: workflow edits through `sim_cli` need the write role, and
+ * `run_workflow` is gated by the headless client-fallback bar in `executeTool` —
+ * it carries no catalog permission of its own. A workflow built or run through
+ * either executes with
  * `enforceCredentialAccess`, resolving the owner's workspace *and personal*
  * secrets. That is the same reach `secretActorUserId: null` already refuses for a
  * direct mount, so refusing it here keeps one answer rather than two.
  *
  * Read is the ceiling rather than no permission at all because answering an
  * external correspondent from workspace context is the point of the inbox; only
- * mutation and execution are withheld.
+ * mutation and execution are withheld. The owner's connections and personal data are
+ * too, which no permission level describes: see `runHasNoCaller`.
  */
 function inboxToolPermission(
   actor: InboxExecutionActor,

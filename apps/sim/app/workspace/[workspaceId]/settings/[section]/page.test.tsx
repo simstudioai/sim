@@ -13,7 +13,7 @@ const { mockAuthorizeSection, mockGetQueryClient, mockSectionPrefetch, mockGetHo
   }))
 
 vi.mock('next/navigation', () => nextNavigationMock)
-vi.mock('@/ee/access-requests/components/permission-access-boundary', () => ({
+vi.mock('@/components/access-requests/permission-access-boundary', () => ({
   PermissionAccessBoundary: vi.fn(() => null),
 }))
 vi.mock('@/lib/settings/application/workspace-section-access', () => ({

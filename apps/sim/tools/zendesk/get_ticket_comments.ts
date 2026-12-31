@@ -15,10 +15,10 @@ import {
   ZENDESK_ACCOUNT_PARAMS,
   ZENDESK_CURSOR_PARAMS,
   type ZendeskAccountParams,
-  type ZendeskListResponse,
-  type ZendeskPaginationParams,
   zendeskJsonHeaders,
   zendeskListOutput,
+  type ZendeskListResponse,
+  type ZendeskPaginationParams,
 } from '@/tools/zendesk/types'
 
 interface ZendeskGetTicketCommentsParams extends ZendeskAccountParams, ZendeskPaginationParams {

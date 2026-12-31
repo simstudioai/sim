@@ -10,11 +10,7 @@ import { createLogger } from '@sim/logger'
 const persistenceLogger = createLogger('DurableSecretProvenancePersistence')
 
 export type DurableSecretProvenanceSurface =
-  | 'memory'
-  | 'table-row'
-  | 'knowledge'
-  | 'workspace-file'
-  | 'tool-result'
+  'memory' | 'table-row' | 'knowledge' | 'workspace-file' | 'tool-result'
 
 type DurableSecretProvenanceWriteCause =
   | 'source-provenance-unknown'

@@ -38,19 +38,19 @@ export function Article({ page, children, aside }: ArticleProps) {
       <div className='min-w-0'>
         <header className='mb-7 space-y-3'>
           <div className='flex min-h-7 items-center justify-between gap-4'>
-            <p className='text-[var(--docs-muted)] text-docs-control'>{group}</p>
+            <p className='text-docs-control text-[var(--docs-muted)]'>{group}</p>
             <PageActions key={page.url} url={page.url} />
           </div>
-          <h1 className='flex items-center gap-3 font-medium text-[var(--docs-heading)] text-docs-title tracking-[-0.02em] [overflow-wrap:anywhere]'>
+          <h1 className='flex items-center gap-3 text-docs-title font-medium tracking-[-0.02em] [overflow-wrap:anywhere] text-[var(--docs-heading)]'>
             {page.integration && <IntegrationIcon {...page.integration} />}
             <span>{page.title}</span>
           </h1>
           {page.description && (
-            <p className='text-[var(--docs-muted)] text-docs-lead'>{page.description}</p>
+            <p className='text-docs-lead text-[var(--docs-muted)]'>{page.description}</p>
           )}
         </header>
         <article className='min-w-0'>{children}</article>
-        <div className='mt-12 flex flex-wrap items-center justify-between gap-4 border-[var(--docs-border)] border-t pt-5 text-[var(--docs-muted)] text-docs-caption'>
+        <div className='mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--docs-border)] pt-5 text-docs-caption text-[var(--docs-muted)]'>
           <Feedback key={page.url} page={page.url} />
           <a href={editUrl} className='flex items-center gap-1.5 hover:text-[var(--docs-heading)]'>
             Suggest an edit

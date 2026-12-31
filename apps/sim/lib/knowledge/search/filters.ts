@@ -1,5 +1,5 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { includesLiveDocument } from '@/lib/sim-search/live/reference'
+import { includesLiveDocument } from '@/lib/knowledge/search/live-reference'
 
 /** Document constraints shared by Search and Assistant, applied before ranking. */
 export interface WorkspaceSearchFilters {

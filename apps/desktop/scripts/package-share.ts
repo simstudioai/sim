@@ -105,7 +105,8 @@ function buildChannel(channel: ChannelIdentity): void {
   run('bunx', [
     'electron-builder',
     '--mac',
-    ...(dirOnly ? ['dir'] : []),
+    // The MDM pkg is a release artifact; a share build only needs dmg and zip.
+    ...(dirOnly ? ['dir'] : ['dmg', 'zip', '--universal']),
     '--publish',
     'never',
     // Trusted timestamps make codesign do a network round trip to Apple per

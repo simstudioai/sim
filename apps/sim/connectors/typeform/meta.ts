@@ -12,6 +12,7 @@ export const typeformConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Personal Access Token',
     placeholder: 'Enter your Typeform personal access token',
+    keyDestination: 'fixed',
   },
 
   /**

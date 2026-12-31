@@ -1,0 +1,1575 @@
+{
+  "list tables": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "webUrl": "<app>/workspace/<id-2>/tables/<id-1>",
+            "name": "contract_people",
+            "description": null,
+            "ownerEmail": "<id-3>@api-contract.test",
+            "schema": {
+              "columns": [
+                {
+                  "id": "<id-4>",
+                  "name": "email",
+                  "type": "string",
+                  "required": true,
+                  "unique": true
+                },
+                {
+                  "id": "<id-5>",
+                  "name": "age",
+                  "type": "number",
+                  "required": false,
+                  "unique": false
+                },
+                {
+                  "id": "<id-6>",
+                  "name": "active",
+                  "type": "boolean",
+                  "required": false,
+                  "unique": false
+                }
+              ]
+            },
+            "rowCount": 30,
+            "maxRows": 9007199254740991,
+            "folderPath": "/",
+            "locks": {
+              "schemaLocked": false,
+              "insertLocked": false,
+              "updateLocked": false,
+              "deleteLocked": false
+            },
+            "job": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-7>",
+            "webUrl": "<app>/workspace/<id-2>/tables/<id-7>",
+            "name": "contract_notes",
+            "description": null,
+            "ownerEmail": "<id-3>@api-contract.test",
+            "schema": {
+              "columns": [
+                {
+                  "id": "<id-8>",
+                  "name": "note",
+                  "type": "string",
+                  "required": false,
+                  "unique": false
+                }
+              ]
+            },
+            "rowCount": 0,
+            "maxRows": 9007199254740991,
+            "folderPath": "/Contacts",
+            "locks": {
+              "schemaLocked": false,
+              "insertLocked": false,
+              "updateLocked": false,
+              "deleteLocked": false
+            },
+            "job": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 9
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "webUrl": "<app>/workspace/<id-2>/tables/<id-1>",
+            "name": "contract_people",
+            "description": null,
+            "ownerEmail": "<id-3>@api-contract.test",
+            "schema": {
+              "columns": [
+                {
+                  "id": "<id-4>",
+                  "name": "email",
+                  "type": "string",
+                  "required": true,
+                  "unique": true
+                },
+                {
+                  "id": "<id-5>",
+                  "name": "age",
+                  "type": "number",
+                  "required": false,
+                  "unique": false
+                },
+                {
+                  "id": "<id-6>",
+                  "name": "active",
+                  "type": "boolean",
+                  "required": false,
+                  "unique": false
+                }
+              ]
+            },
+            "rowCount": 30,
+            "maxRows": 9007199254740991,
+            "folderPath": "/",
+            "locks": {
+              "schemaLocked": false,
+              "insertLocked": false,
+              "updateLocked": false,
+              "deleteLocked": false
+            },
+            "job": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-7>",
+            "webUrl": "<app>/workspace/<id-2>/tables/<id-7>",
+            "name": "contract_notes",
+            "description": null,
+            "ownerEmail": "<id-3>@api-contract.test",
+            "schema": {
+              "columns": [
+                {
+                  "id": "<id-8>",
+                  "name": "note",
+                  "type": "string",
+                  "required": false,
+                  "unique": false
+                }
+              ]
+            },
+            "rowCount": 0,
+            "maxRows": 9007199254740991,
+            "folderPath": "/Contacts",
+            "locks": {
+              "schemaLocked": false,
+              "insertLocked": false,
+              "updateLocked": false,
+              "deleteLocked": false
+            },
+            "job": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 8
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "badInput": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "query.limit: limit must be a number",
+          "details": [
+            {
+              "expected": "number",
+              "code": "invalid_type",
+              "received": "NaN",
+              "path": ["limit"],
+              "message": "limit must be a number"
+            }
+          ],
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list tables in a missing folder": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [],
+        "nextCursor": null
+      },
+      "roundTrips": 6
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [],
+        "nextCursor": null
+      },
+      "roundTrips": 5
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "query rows": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "data": {
+              "active": true,
+              "email": "person-0@example.com",
+              "age": 20
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-2>",
+            "data": {
+              "active": false,
+              "email": "person-1@example.com",
+              "age": 21
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-3>",
+            "data": {
+              "active": true,
+              "email": "person-2@example.com",
+              "age": 22
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-4>",
+            "data": {
+              "active": false,
+              "email": "person-3@example.com",
+              "age": 23
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-5>",
+            "data": {
+              "active": true,
+              "email": "person-4@example.com",
+              "age": 24
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": "<nextCursor>"
+      },
+      "roundTrips": 11
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "data": {
+              "active": true,
+              "email": "person-0@example.com",
+              "age": 20
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-2>",
+            "data": {
+              "active": false,
+              "email": "person-1@example.com",
+              "age": 21
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-3>",
+            "data": {
+              "active": true,
+              "email": "person-2@example.com",
+              "age": 22
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-4>",
+            "data": {
+              "active": false,
+              "email": "person-3@example.com",
+              "age": 23
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-5>",
+            "data": {
+              "active": true,
+              "email": "person-4@example.com",
+              "age": 24
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": "<nextCursor>"
+      },
+      "roundTrips": 10
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Table not found in this workspace, by id or by name. It may not exist or may belong to a different workspace; list the tables in this workspace to see the ids and names you can use here.",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "badInput": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "body.limit: Limit must be a number",
+          "details": [
+            {
+              "expected": "number",
+              "code": "invalid_type",
+              "path": ["limit"],
+              "message": "Limit must be a number"
+            }
+          ],
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list rows": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "data": {
+              "active": true,
+              "email": "person-0@example.com",
+              "age": 20
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-2>",
+            "data": {
+              "active": false,
+              "email": "person-1@example.com",
+              "age": 21
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-3>",
+            "data": {
+              "active": true,
+              "email": "person-2@example.com",
+              "age": 22
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-4>",
+            "data": {
+              "active": false,
+              "email": "person-3@example.com",
+              "age": 23
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-5>",
+            "data": {
+              "active": true,
+              "email": "person-4@example.com",
+              "age": 24
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": "<nextCursor>"
+      },
+      "roundTrips": 11
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "data": {
+              "active": true,
+              "email": "person-0@example.com",
+              "age": 20
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-2>",
+            "data": {
+              "active": false,
+              "email": "person-1@example.com",
+              "age": 21
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-3>",
+            "data": {
+              "active": true,
+              "email": "person-2@example.com",
+              "age": 22
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-4>",
+            "data": {
+              "active": false,
+              "email": "person-3@example.com",
+              "age": 23
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": "<id-5>",
+            "data": {
+              "active": true,
+              "email": "person-4@example.com",
+              "age": 24
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": "<nextCursor>"
+      },
+      "roundTrips": 10
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Table not found in this workspace, by id or by name. It may not exist or may belong to a different workspace; list the tables in this workspace to see the ids and names you can use here.",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "upsert an existing row": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": {
+          "row": {
+            "id": "<id-1>",
+            "data": {
+              "active": true,
+              "email": "person-1@example.com",
+              "age": 40
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          "operation": "update"
+        }
+      },
+      "roundTrips": 22
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": {
+          "row": {
+            "id": "<id-1>",
+            "data": {
+              "active": true,
+              "email": "person-1@example.com",
+              "age": 40
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          },
+          "operation": "update"
+        }
+      },
+      "roundTrips": 21
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Table not found in this workspace, by id or by name. It may not exist or may belong to a different workspace; list the tables in this workspace to see the ids and names you can use here.",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "badInput": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "Schema validation failed: Missing required field: email, age must be number",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "read a missing row": {
+    "owner": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Row not found",
+          "requestId": "<requestId>"
+        }
+      },
+      "roundTrips": 7
+    },
+    "workspaceKey": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Row not found",
+          "requestId": "<requestId>"
+        }
+      },
+      "roundTrips": 6
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Table not found in this workspace, by id or by name. It may not exist or may belong to a different workspace; list the tables in this workspace to see the ids and names you can use here.",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list workflows": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "webUrl": "<app>/workspace/<id-2>/w/<id-1>",
+            "name": "Contract workflow",
+            "description": null,
+            "folderPath": "/",
+            "workspaceId": "<id-2>",
+            "isDeployed": true,
+            "deployedAt": "<time>",
+            "runCount": 0,
+            "lastRunAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 7
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "webUrl": "<app>/workspace/<id-2>/w/<id-1>",
+            "name": "Contract workflow",
+            "description": null,
+            "folderPath": "/",
+            "workspaceId": "<id-2>",
+            "isDeployed": true,
+            "deployedAt": "<time>",
+            "runCount": 0,
+            "lastRunAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 6
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "badInput": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "query.workspaceId: Workspace ID is required",
+          "details": [
+            {
+              "expected": "string",
+              "code": "invalid_type",
+              "path": ["workspaceId"],
+              "message": "Workspace ID is required"
+            }
+          ],
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list logs": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "kind": "workflow",
+            "runId": "<id-1>",
+            "workflowId": "<id-2>",
+            "deploymentVersionId": null,
+            "status": "completed",
+            "level": "info",
+            "trigger": "api",
+            "startedAt": "<time>",
+            "endedAt": "<time>",
+            "totalDurationMs": 1000,
+            "cost": {
+              "total": 0.005
+            },
+            "files": null,
+            "hasHandledErrors": false
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 6
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "kind": "workflow",
+            "runId": "<id-1>",
+            "workflowId": "<id-2>",
+            "deploymentVersionId": null,
+            "status": "completed",
+            "level": "info",
+            "trigger": "api",
+            "startedAt": "<time>",
+            "endedAt": "<time>",
+            "totalDurationMs": 1000,
+            "cost": {
+              "total": 0.005
+            },
+            "files": null,
+            "hasHandledErrors": false
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 5
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "read a log": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": {
+          "runId": "<id-1>",
+          "workflowId": "<id-2>",
+          "deploymentVersionId": null,
+          "status": "completed",
+          "level": "info",
+          "trigger": "api",
+          "startedAt": "<time>",
+          "endedAt": "<time>",
+          "totalDurationMs": 1000,
+          "failure": null,
+          "files": null,
+          "executedByEmail": null,
+          "workflow": {
+            "id": "<id-2>",
+            "name": "Contract workflow",
+            "description": null,
+            "folderPath": "/",
+            "ownerEmail": "<id-3>@api-contract.test",
+            "workspaceId": "<id-4>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "deleted": false
+          },
+          "workflowState": {
+            "edges": [],
+            "loops": {},
+            "blocks": {},
+            "parallels": {}
+          },
+          "traceSpans": [],
+          "finalOutput": {
+            "answer": 42
+          },
+          "cost": {
+            "total": 0.005,
+            "items": [
+              {
+                "category": "fixed",
+                "description": "execution_fee",
+                "cost": 0.005
+              }
+            ]
+          },
+          "workflowInput": null,
+          "createdAt": "<time>"
+        }
+      },
+      "roundTrips": 9
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": {
+          "runId": "<id-1>",
+          "workflowId": "<id-2>",
+          "deploymentVersionId": null,
+          "status": "completed",
+          "level": "info",
+          "trigger": "api",
+          "startedAt": "<time>",
+          "endedAt": "<time>",
+          "totalDurationMs": 1000,
+          "failure": null,
+          "files": null,
+          "executedByEmail": null,
+          "workflow": {
+            "id": "<id-2>",
+            "name": "Contract workflow",
+            "description": null,
+            "folderPath": "/",
+            "ownerEmail": "<id-3>@api-contract.test",
+            "workspaceId": "<id-4>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "deleted": false
+          },
+          "workflowState": {
+            "edges": [],
+            "loops": {},
+            "blocks": {},
+            "parallels": {}
+          },
+          "traceSpans": [],
+          "finalOutput": {
+            "answer": 42
+          },
+          "cost": {
+            "total": 0.005,
+            "items": [
+              {
+                "category": "fixed",
+                "description": "execution_fee",
+                "cost": 0.005
+              }
+            ]
+          },
+          "workflowInput": null,
+          "createdAt": "<time>"
+        }
+      },
+      "roundTrips": 8
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Log not found",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list tables in a folder": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "webUrl": "<app>/workspace/<id-2>/tables/<id-1>",
+            "name": "contract_notes",
+            "description": null,
+            "ownerEmail": "<id-3>@api-contract.test",
+            "schema": {
+              "columns": [
+                {
+                  "id": "<id-4>",
+                  "name": "note",
+                  "type": "string",
+                  "required": false,
+                  "unique": false
+                }
+              ]
+            },
+            "rowCount": 0,
+            "maxRows": 9007199254740991,
+            "folderPath": "/Contacts",
+            "locks": {
+              "schemaLocked": false,
+              "insertLocked": false,
+              "updateLocked": false,
+              "deleteLocked": false
+            },
+            "job": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 9
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "<id-1>",
+            "webUrl": "<app>/workspace/<id-2>/tables/<id-1>",
+            "name": "contract_notes",
+            "description": null,
+            "ownerEmail": "<id-3>@api-contract.test",
+            "schema": {
+              "columns": [
+                {
+                  "id": "<id-4>",
+                  "name": "note",
+                  "type": "string",
+                  "required": false,
+                  "unique": false
+                }
+              ]
+            },
+            "rowCount": 0,
+            "maxRows": 9007199254740991,
+            "folderPath": "/Contacts",
+            "locks": {
+              "schemaLocked": false,
+              "insertLocked": false,
+              "updateLocked": false,
+              "deleteLocked": false
+            },
+            "job": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>"
+          }
+        ],
+        "nextCursor": null
+      },
+      "roundTrips": 8
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "read a deployment": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": {
+          "id": "<id-1>",
+          "isDeployed": true,
+          "deployedAt": "<time>",
+          "warnings": [],
+          "activeDeployment": {
+            "deploymentVersionId": "<id-2>",
+            "version": 1,
+            "deployedAt": "<time>"
+          },
+          "latestDeploymentAttempt": {
+            "id": "<id-3>",
+            "deploymentVersionId": "<id-2>",
+            "version": 1,
+            "action": "deploy",
+            "status": "active",
+            "isCurrent": true,
+            "readiness": {
+              "webhooks": "ready",
+              "schedules": "ready",
+              "mcp": "ready"
+            },
+            "requestedAt": "<time>",
+            "activatedAt": "<time>",
+            "error": null
+          },
+          "needsRedeployment": false,
+          "isPublicApi": false,
+          "webhooks": []
+        }
+      },
+      "roundTrips": 18
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": {
+          "id": "<id-1>",
+          "isDeployed": true,
+          "deployedAt": "<time>",
+          "warnings": [],
+          "activeDeployment": {
+            "deploymentVersionId": "<id-2>",
+            "version": 1,
+            "deployedAt": "<time>"
+          },
+          "latestDeploymentAttempt": {
+            "id": "<id-3>",
+            "deploymentVersionId": "<id-2>",
+            "version": 1,
+            "action": "deploy",
+            "status": "active",
+            "isCurrent": true,
+            "readiness": {
+              "webhooks": "ready",
+              "schedules": "ready",
+              "mcp": "ready"
+            },
+            "requestedAt": "<time>",
+            "activatedAt": "<time>",
+            "error": null
+          },
+          "needsRedeployment": false,
+          "isPublicApi": false,
+          "webhooks": []
+        }
+      },
+      "roundTrips": 17
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Workflow not found",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "read a missing log": {
+    "owner": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Log not found",
+          "requestId": "<requestId>"
+        }
+      },
+      "roundTrips": 4
+    },
+    "workspaceKey": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Log not found",
+          "requestId": "<requestId>"
+        }
+      },
+      "roundTrips": 4
+    },
+    "outsider": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Log not found",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list files": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [],
+        "nextCursor": null
+      },
+      "roundTrips": 6
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [],
+        "nextCursor": null
+      },
+      "roundTrips": 5
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  },
+  "list knowledge bases": {
+    "owner": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [],
+        "nextCursor": null
+      },
+      "roundTrips": 9
+    },
+    "workspaceKey": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "data": [],
+        "nextCursor": null
+      },
+      "roundTrips": 6
+    },
+    "outsider": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "Insufficient workspace permissions",
+          "requestId": "<requestId>"
+        }
+      }
+    },
+    "signedOut": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "private, no-store",
+        "www-authenticate": "SimApiKey realm=\"Sim API\", header=\"x-api-key\", Bearer realm=\"Sim API\"",
+        "vary": "Origin, rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding"
+      },
+      "body": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "API key or OAuth access token required",
+          "requestId": "<requestId>"
+        }
+      }
+    }
+  }
+}

@@ -26,6 +26,7 @@ describe('script collection command', () => {
       )
       for (const file of [
         'scripts/check-script-test-coverage.ts',
+        'scripts/duration-shards.ts',
         'scripts/local-bin.ts',
         'scripts/vitest.config.ts',
         'vitest.shared.ts',

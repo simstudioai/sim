@@ -58,7 +58,7 @@ export function McpOperationPolicyEditor({
       />
       {policy.mode !== 'all' && (
         <div className='flex flex-col gap-[9px]'>
-          <label htmlFor={inputId} className='text-[var(--text-muted)] text-small'>
+          <label htmlFor={inputId} className='text-small text-[var(--text-muted)]'>
             Tool IDs
           </label>
           <TagInput
@@ -76,18 +76,18 @@ export function McpOperationPolicyEditor({
             onInputChange={() => setError(null)}
           />
           {error && (
-            <p role='alert' className='text-[var(--text-error)] text-caption'>
+            <p role='alert' className='text-caption text-[var(--text-error)]'>
               {error}
             </p>
           )}
         </div>
       )}
-      <p className='text-[var(--text-tertiary)] text-caption'>
+      <p className='text-caption text-[var(--text-tertiary)]'>
         {policy.mode === 'all'
-          ? 'All tools available to the authorized connection can run.'
+          ? 'All tools available to this connection can run.'
           : policy.mode === 'allow'
-            ? 'Only these exact tool names can run on the resolved connection. An empty list grants no access.'
-            : 'These exact tool names cannot run on the resolved connection.'}
+            ? 'Only these tools can run. An empty list allows none.'
+            : 'These tools cannot run.'}
       </p>
     </div>
   )

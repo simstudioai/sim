@@ -1,11 +1,19 @@
 import type { DelegatedPrincipal, Principal } from '@sim/auth/principal'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 
-/** In-process admission evidence, never serialized into a job, token, checkpoint, or wire field. */
-const ADMITTED = new WeakSet<DelegatedPrincipal>()
+/**
+ * In-process admission evidence, never serialized into a job, token, checkpoint, or wire field.
+ * Each admitted invocation keeps its run's secret authority, so every route the run reaches
+ * resolves secrets as the run itself may.
+ */
+const ADMITTED = new WeakMap<DelegatedPrincipal, TurnSecretAuthority>()
 
-export function markCopilotWorkspaceInvocation(principal: DelegatedPrincipal): void {
+export function markCopilotWorkspaceInvocation(
+  principal: DelegatedPrincipal,
+  secretAuthority: TurnSecretAuthority
+): void {
   if (
     principal.serviceId !== 'copilot' ||
     !principal.subjectUserId ||
@@ -16,7 +24,16 @@ export function markCopilotWorkspaceInvocation(principal: DelegatedPrincipal): v
       'Private workspace invocation requires current subject-bearing Copilot delegation'
     )
   }
-  ADMITTED.add(principal)
+  ADMITTED.set(principal, secretAuthority)
+}
+
+/** The run's secret authority when `principal` is a current Copilot invocation, else none. */
+export function copilotInvocationSecretAuthority(
+  principal: Principal
+): TurnSecretAuthority | undefined {
+  return principal.kind === 'delegated' && isCopilotWorkspaceInvocation(principal)
+    ? ADMITTED.get(principal)
+    : undefined
 }
 
 export function isCopilotWorkspaceInvocation(principal: DelegatedPrincipal): boolean {
@@ -82,6 +99,8 @@ export function bindCopilotWorkspaceOperation<P extends Principal>(
       ? { resourceScope: narrowResourceScope(principal.resourceScope, resourceScope) }
       : {}),
   }
-  if (derived.kind === 'delegated') markCopilotWorkspaceInvocation(derived)
+  const secretAuthority = ADMITTED.get(principal)
+  if (derived.kind === 'delegated' && secretAuthority)
+    markCopilotWorkspaceInvocation(derived, secretAuthority)
   return derived
 }

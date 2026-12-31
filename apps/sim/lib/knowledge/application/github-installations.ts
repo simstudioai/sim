@@ -25,8 +25,8 @@ import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/au
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
-  GitHubInstallationError,
   getGitHubInstallationConfiguration,
+  GitHubInstallationError,
   listUserAdminGitHubInstallations,
   verifyGitHubInstallationBinding,
 } from '@/lib/oauth/github-installation'

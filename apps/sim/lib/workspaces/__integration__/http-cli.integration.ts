@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { workflowDeploymentOutboxHandlers } from '@/lib/workflows/deployment-outbox'
-import { performFullDeploy } from '@/lib/workflows/orchestration/deploy'
+import { admitAnyGraph, performFullDeploy } from '@/lib/workflows/orchestration/deploy'
 import { workspaceOperationOutboxHandlers } from '@/lib/workspaces/operations/outbox'
 import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
 import { GET as logGet } from '@/app/api/v2/logs/[runId]/route'
@@ -409,7 +409,12 @@ describe('v2 and CLI workflow protocol against PostgreSQL', () => {
       .from(workflow)
       .where(eq(workflow.workspaceId, workspaceId))
       .limit(1)
-    const deployed = await performFullDeploy({ workflowId: sourceWorkflow.id, userId })
+    const deployed = await performFullDeploy({
+      admitDraft: admitAnyGraph,
+      workflowId: sourceWorkflow.id,
+      auditActor: { actorId: userId },
+      userId,
+    })
     expect(deployed.success).toBe(true)
     const preview = await cli(['workspaces', 'fork-preview', '--name', 'CLI fork fixture'])
     expect(preview.code, preview.stderr).toBe(0)

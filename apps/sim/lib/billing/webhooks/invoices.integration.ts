@@ -18,6 +18,7 @@ import {
 const { stripeStub } = vi.hoisted(() => ({
   stripeStub: {
     invoices: { list: vi.fn(), retrieve: vi.fn() },
+    invoicePayments: { list: vi.fn() },
     subscriptions: { retrieve: vi.fn() },
   },
 }))
@@ -115,6 +116,34 @@ function paidOverageInvoice(team: {
   )
 }
 
+/** The plan's renewal, still open after Stripe charged it, with its payment in `paymentStatus`. */
+function stubOpenRenewal(
+  team: { stripeSubscriptionId: string },
+  paymentStatus: Stripe.PaymentIntent.Status
+) {
+  const renewalId = `in_${generateId()}`
+  stripeStub.invoices.list.mockImplementation(async function* () {
+    yield {
+      id: renewalId,
+      collection_method: 'charge_automatically',
+      attempted: true,
+      attempt_count: 0,
+      parent: {
+        type: 'subscription_details',
+        subscription_details: { subscription: team.stripeSubscriptionId },
+      },
+    }
+  })
+  stripeStub.invoicePayments.list.mockImplementation(
+    async ({ invoice, expand }: Stripe.InvoicePaymentListParams) => {
+      const intent = { id: 'pi_renewal', status: paymentStatus }
+      const isExpanded = expand?.includes('data.payment.payment_intent')
+      const payment = { payment_intent: isExpanded ? intent : intent.id }
+      return { data: invoice === renewalId ? [{ payment }] : [] }
+    }
+  )
+}
+
 async function blockedUserIds(ids: string[]): Promise<string[]> {
   const rows = await db
     .select({ userId: userStats.userId, billingBlocked: userStats.billingBlocked })
@@ -126,6 +155,8 @@ async function blockedUserIds(ids: string[]): Promise<string[]> {
 beforeEach(() => {
   stripeStub.invoices.list.mockReset()
   stripeStub.invoices.list.mockImplementation(async function* () {})
+  stripeStub.invoicePayments.list.mockReset()
+  stripeStub.invoicePayments.list.mockResolvedValue({ data: [] })
   stripeStub.invoices.retrieve.mockReset()
   stripeStub.invoices.retrieve.mockImplementation(async () => ({
     status: 'open',
@@ -183,6 +214,24 @@ describe('a paid invoice after a failed one', () => {
     expect((await blockedUserIds([team.ownerId, ...team.memberIds])).sort()).toEqual(
       [team.ownerId, ...team.memberIds].sort()
     )
+  })
+
+  it("unblocks members while the plan's renewal payment is still processing", async () => {
+    const team = await createTeam(true, true)
+    stubOpenRenewal(team, 'processing')
+
+    await handleInvoicePaymentSucceeded(paidOverageInvoice(team))
+
+    expect(await blockedUserIds([team.ownerId, ...team.memberIds])).toEqual([])
+  })
+
+  it("keeps members blocked while the plan's renewal payment has failed", async () => {
+    const team = await createTeam(true, true)
+    stubOpenRenewal(team, 'requires_payment_method')
+
+    await handleInvoicePaymentSucceeded(paidOverageInvoice(team))
+
+    expect(await blockedUserIds([team.ownerId, ...team.memberIds])).toHaveLength(3)
   })
 
   it('skips the Stripe invoice listing for an organization nobody is blocked in', async () => {

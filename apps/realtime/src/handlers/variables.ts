@@ -1,4 +1,3 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -7,6 +6,7 @@ import { VARIABLE_OPERATIONS } from '@sim/realtime-protocol/constants'
 import { ROOM_TYPES } from '@sim/realtime-protocol/rooms'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
+import { recordVariableEdit } from '@/database/edit-audit'
 import type { AuthenticatedSocket } from '@/middleware/auth'
 import { checkWorkflowOperationPermission } from '@/middleware/permissions'
 import { type IRoomManager, workflowRoom as wf } from '@/rooms'
@@ -236,6 +236,8 @@ async function flushVariableUpdate(
   pending: PendingVariable,
   roomManager: IRoomManager
 ) {
+  /** Read with the value, since another writer can take over `pending` while this one saves. */
+  const { actorId, actorName } = pending
   const { variableId, field, value, timestamp } = pending.latest
   const io = roomManager.io
 
@@ -312,17 +314,15 @@ async function flushVariableUpdate(
     })
 
     if (updateSuccessful) {
-      const workflowRow = workflowExists[0]
-      recordAudit({
-        workspaceId: workflowRow.workspaceId ?? null,
-        actorId: pending.actorId,
-        actorName: pending.actorName,
-        action: AuditAction.WORKFLOW_VARIABLES_UPDATED,
-        resourceType: AuditResourceType.WORKFLOW,
-        resourceId: workflowId,
-        resourceName: workflowRow.name ?? undefined,
-        description: `Updated workflow variables`,
-        metadata: { variableId, field },
+      const [workflowRow] = workflowExists
+      recordVariableEdit({
+        workflowId,
+        workflowName: workflowRow.name,
+        workspaceId: workflowRow.workspaceId,
+        actorId,
+        actorName,
+        variableId,
+        field,
       })
 
       // Broadcast to room excluding all senders (works cross-pod via Redis adapter)

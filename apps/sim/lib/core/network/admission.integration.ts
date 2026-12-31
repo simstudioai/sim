@@ -21,6 +21,12 @@ import {
   secureFetchWithPinnedIP,
 } from '@/lib/core/security/input-validation.server'
 
+/**
+ * Thirty seconds between requests. At one request a minute the wait is as long as the longest queue
+ * time admission allows, so a second request may be refused at once instead of queued.
+ */
+const QUEUED_REQUESTS_PER_MINUTE = 2
+
 describe('organization outbound admission with real Redis', () => {
   const origin = 'https://gitlab.fixture.test'
   let client: Redis
@@ -68,7 +74,7 @@ describe('organization outbound admission with real Redis', () => {
     const org = generateId()
     setEnv({
       OUTBOUND_REQUEST_LIMITS: JSON.stringify([
-        { organizationId: org, origin, requestsPerMinute: 1 },
+        { organizationId: org, origin, requestsPerMinute: QUEUED_REQUESTS_PER_MINUTE },
       ]),
     })
     await runWithOutboundOrganization(org, () => waitForOutboundAdmission(origin))
@@ -76,7 +82,7 @@ describe('organization outbound admission with real Redis', () => {
       runWithOutboundOrganization(org, () =>
         waitForOutboundAdmission(origin, AbortSignal.timeout(30))
       )
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
     fixture.client = undefined
     await expect(
       runWithOutboundOrganization(org, () => waitForOutboundAdmission(origin))
@@ -117,7 +123,11 @@ describe('organization outbound admission with real Redis', () => {
     })
     setEnv({
       OUTBOUND_REQUEST_LIMITS: JSON.stringify([
-        { organizationId: org, origin: target, requestsPerMinute: 1 },
+        {
+          organizationId: org,
+          origin: target,
+          requestsPerMinute: QUEUED_REQUESTS_PER_MINUTE,
+        },
       ]),
     })
     try {

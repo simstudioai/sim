@@ -60,13 +60,15 @@ const migration = [
   readMigration('0426_file_search_owner_scope.sql'),
   readMigration('0428_file_search_dependency_owner.sql'),
   currentMarkPending,
+  readMigration('0529_file_search_owner_cover_index.sql'),
 ]
   .join('\n--> statement-breakpoint\n')
   .replaceAll('"public".', `"${schemaName}".`)
 
 /**
- * Applies the owner-scope search migrations (0426, 0428, and 0468's current trigger) to the private
- * schema in one transaction.
+ * Applies the owner-scope search migrations (0426, 0428, 0468's current trigger, and 0529's walk
+ * index) to the private schema in order, the way the migrator replays them: everything after an
+ * embedded COMMIT autocommits.
  */
 export async function migrateOwnerSearch() {
   const session = await connection.reserve()

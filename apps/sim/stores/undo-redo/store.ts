@@ -93,7 +93,7 @@ function isOperationApplicable(
     }
     case UNDO_REDO_OPERATIONS.BATCH_ADD_BLOCKS: {
       const op = operation as BatchAddBlocksOperation
-      return op.data.blockSnapshots.every((block) => !graph.blocksById[block.id])
+      return op.data.blockSnapshots.some((block) => !graph.blocksById[block.id])
     }
     case UNDO_REDO_OPERATIONS.BATCH_MOVE_BLOCKS: {
       const op = operation as BatchMoveBlocksOperation

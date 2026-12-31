@@ -3,8 +3,8 @@ import { useMutation } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type SubmitCopilotFeedbackBody,
-  type SubmitCopilotFeedbackResult,
   submitCopilotFeedbackContract,
+  type SubmitCopilotFeedbackResult,
 } from '@/lib/api/contracts'
 
 const logger = createLogger('CopilotFeedbackMutation')

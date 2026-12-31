@@ -5,10 +5,22 @@
  * malformed field reads as absent rather than throwing at the read site.
  */
 
-/** Whether an environment flag is on: `true` in any case, or `1`. */
+const TRUTHY_ENV_VALUES = new Set(['true', '1', 'yes', 'on'])
+const FALSY_ENV_VALUES = new Set(['false', '0', 'no', 'off'])
+
+/** Whether an environment flag is on: `true`, `1`, `yes`, or `on`, in any case and trimmed. */
 export function isTruthyEnv(value: unknown): boolean {
-  if (typeof value === 'string') return value.toLowerCase() === 'true' || value === '1'
+  if (typeof value === 'string') return TRUTHY_ENV_VALUES.has(value.trim().toLowerCase())
   return value === true || value === 1
+}
+
+/**
+ * Whether an environment flag is explicitly off: `false`, `0`, `no`, or `off`, in any case and
+ * trimmed. Unset is neither on nor off, so a flag that defaults on checks this, not `!isTruthyEnv`.
+ */
+export function isFalsyEnv(value: unknown): boolean {
+  if (typeof value === 'string') return FALSY_ENV_VALUES.has(value.trim().toLowerCase())
+  return value === false || value === 0
 }
 
 /** Returns {@link value} when it is a string, `null` otherwise. */

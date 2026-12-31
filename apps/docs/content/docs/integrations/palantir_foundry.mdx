@@ -84,7 +84,6 @@ List who created, changed, or deleted Foundry objects of one type, with the valu
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `objectEdits` | array | Edits on this page; link changes are not included |
 |   ↳ `type` | string | createEdit, modifyEdit, or deleteEdit |
 |   ↳ `objectPrimaryKey` | json | Primary key property and value of the object |
@@ -94,6 +93,7 @@ List who created, changed, or deleted Foundry objects of one type, with the valu
 |   ↳ `operationId` | string | RID of the operation that made it |
 |   ↳ `properties` | json | Values after the edit |
 |   ↳ `previousProperties` | json | Values before the edit |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -353,6 +353,7 @@ Apply a Foundry action to create, change, or delete objects.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `operationId` | string | RID of the operation |
 | `validation` | object | Validation result |
 |   ↳ `result` | string | VALID or INVALID |
 |   ↳ `failedCriteria` | array | Messages of the submission criteria that failed |
@@ -369,7 +370,6 @@ Apply a Foundry action to create, change, or delete objects.
 |   ↳ `addedLinksCount` | number | Links added |
 |   ↳ `deletedLinksCount` | number | Links deleted |
 |   ↳ `editedObjectTypes` | array | Object types touched by a large-scale action |
-| `operationId` | string | RID of the operation |
 | `returnValue` | json | Value the action returned, if any |
 
 </ReferenceDetails>
@@ -423,6 +423,7 @@ Check whether a Foundry action would be accepted with the given parameters, with
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `valid` | boolean | Whether Foundry would accept the action |
 | `validation` | object | Validation result |
 |   ↳ `result` | string | VALID or INVALID |
 |   ↳ `failedCriteria` | array | Messages of the submission criteria that failed |
@@ -430,7 +431,6 @@ Check whether a Foundry action would be accepted with the given parameters, with
 |     ↳ `name` | string | Parameter ID |
 |     ↳ `required` | boolean | Whether a value is required |
 |     ↳ `constraints` | json | Constraints Foundry evaluated |
-| `valid` | boolean | Whether Foundry would accept the action |
 
 </ReferenceDetails>
 
@@ -576,7 +576,6 @@ List the object types in a Foundry ontology with their primary keys.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `objectTypes` | array | Object types on this page |
 |   ↳ `apiName` | string | Object type API name |
 |   ↳ `rid` | string | Object type RID |
@@ -587,6 +586,7 @@ List the object types in a Foundry ontology with their primary keys.
 |   ↳ `visibility` | string | NORMAL, PROMINENT, or HIDDEN |
 |   ↳ `primaryKey` | string | API name of the primary key property |
 |   ↳ `titleProperty` | string | API name of the title property |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -644,7 +644,6 @@ List the links that lead from a Foundry object type to related object types.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `linkTypes` | array | Outgoing link types on this page |
 |   ↳ `apiName` | string | Link type API name |
 |   ↳ `displayName` | string | Display name |
@@ -652,6 +651,7 @@ List the links that lead from a Foundry object type to related object types.
 |   ↳ `objectTypeApiName` | string | Object type the link leads to |
 |   ↳ `cardinality` | string | ONE or MANY |
 |   ↳ `foreignKeyPropertyApiName` | string | Foreign key property on this object type, if it holds one |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -673,7 +673,6 @@ List the actions a Foundry ontology offers, with the parameters each one takes.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `actionTypes` | array | Action types on this page |
 |   ↳ `apiName` | string | Action type API name |
 |   ↳ `rid` | string | Action type RID |
@@ -686,6 +685,7 @@ List the actions a Foundry ontology offers, with the parameters each one takes.
 |     ↳ `description` | string | Description |
 |     ↳ `required` | boolean | Whether a value is required |
 |     ↳ `dataType` | json | Foundry data type |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -739,7 +739,6 @@ List the published query functions in a Foundry ontology with their parameters.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `queryTypes` | array | Queries on this page |
 |   ↳ `apiName` | string | Query API name |
 |   ↳ `rid` | string | Function RID |
@@ -753,6 +752,7 @@ List the published query functions in a Foundry ontology with their parameters.
 |     ↳ `required` | boolean | Whether a value is required |
 |     ↳ `dataType` | json | Foundry data type |
 |   ↳ `output` | json | Foundry data type the query returns |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -881,12 +881,12 @@ List the files in a Foundry dataset.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `files` | array | Files on this page |
 |   ↳ `path` | string | File path inside the dataset |
 |   ↳ `transactionRid` | string | Transaction that last changed the file |
 |   ↳ `sizeBytes` | number | Size in bytes |
 |   ↳ `updatedTime` | string | When the file was last updated |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -986,7 +986,6 @@ List the most recent runs of a Foundry build schedule and the builds they starte
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `nextPageToken` | string | Token for the next page; null on the last page |
 | `runs` | array | Schedule runs on this page |
 |   ↳ `rid` | string | Schedule run RID |
 |   ↳ `scheduleRid` | string | Schedule RID |
@@ -996,6 +995,7 @@ List the most recent runs of a Foundry build schedule and the builds they starte
 |   ↳ `buildRid` | string | Build the run started, for Get Build |
 |   ↳ `errorName` | string | Error name when the run failed to start |
 |   ↳ `errorDescription` | string | Error description when the run failed to start |
+| `nextPageToken` | string | Token for the next page; null on the last page |
 
 </ReferenceDetails>
 

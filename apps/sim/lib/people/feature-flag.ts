@@ -26,13 +26,18 @@ const logger = createLogger('People')
  */
 export const canBrowsePeople = cache(async function canBrowsePeople(
   organizationId: string,
+  userId: string,
   role: string
 ): Promise<boolean> {
   try {
     if (!(await isPeopleEnabled(organizationId))) return false
     return (
       isOrgAdminRole(role) ||
-      !(await isOrganizationCapabilityWithheld(organizationId, 'organization.member_directory'))
+      !(await isOrganizationCapabilityWithheld(
+        organizationId,
+        userId,
+        'organization.member_directory'
+      ))
     )
   } catch (error) {
     logger.warn('Could not resolve People navigation access', {

@@ -181,14 +181,14 @@ export function ExpandedCellPopover({
         <>
           <div className='min-h-0 flex-1 overflow-auto px-2.5 py-2'>
             {displayText ? (
-              <pre className='whitespace-pre-wrap break-words font-sans text-[var(--text-primary)] text-small'>
+              <pre className='font-sans text-small break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                 {displayText}
               </pre>
             ) : (
-              <span className='text-[var(--text-tertiary)] text-small'>(empty)</span>
+              <span className='text-small text-[var(--text-tertiary)]'>(empty)</span>
             )}
           </div>
-          <div className='flex items-center justify-end border-[var(--border)] border-t bg-[var(--surface-2)] px-2 py-1.5'>
+          <div className='flex items-center justify-end border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
             <Button variant='ghost' size='sm' onClick={onClose}>
               Close
             </Button>
@@ -275,20 +275,20 @@ function ExpandedCellEditor({
         }}
         onKeyDown={handleTextareaKeyDown}
         readOnly={Boolean(saveBlockedReason)}
-        className='min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 font-sans text-[var(--text-primary)] text-small outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
+        className='min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 font-sans text-small text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
         spellCheck={false}
         autoCorrect='off'
       />
-      <div className='flex items-center justify-between border-[var(--border)] border-t bg-[var(--surface-2)] px-2 py-1.5'>
+      <div className='flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
         {parseError ? (
-          <span className='text-[var(--text-error)] text-caption'>{parseError}</span>
+          <span className='text-caption text-[var(--text-error)]'>{parseError}</span>
         ) : saveBlockedReason ? (
           // Saving is refused, so the ↵ half of the shortcut hint would be a lie.
-          <span className='text-[var(--text-tertiary)] text-caption'>
+          <span className='text-caption text-[var(--text-tertiary)]'>
             <kbd className='font-mono'>esc</kbd> close
           </span>
         ) : (
-          <span className='text-[var(--text-tertiary)] text-caption'>
+          <span className='text-caption text-[var(--text-tertiary)]'>
             <kbd className='font-mono'>↵</kbd> save · <kbd className='font-mono'>esc</kbd> cancel
           </span>
         )}

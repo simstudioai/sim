@@ -6,21 +6,19 @@ import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats
 import { prefetchUserProfile } from '@/lib/users/prefetch-user-profile'
 import { listWorkflowsForUser } from '@/lib/workflows/queries'
 import { getWorkspaceHostContextForViewer } from '@/lib/workspaces/host-context'
-import { getWorkspacePermissionsForAuthorizedViewer } from '@/lib/workspaces/permissions/viewer'
 import { seedWorkspaceList } from '@/lib/workspaces/seed-workspace-list'
 import { prefetchResourceFolders } from '@/app/workspace/[workspaceId]/lib/prefetch-resource-folders'
 import {
   FORK_AVAILABILITY_STALE_TIME,
   forkAvailabilityKeys,
-} from '@/ee/workspace-forking/hooks/use-forking-available'
+} from '@/hooks/queries/fork-availability'
 import {
-  MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mapChat,
+  MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { mapWorkflow, WORKFLOW_LIST_STALE_TIME } from '@/hooks/queries/utils/workflow-list-query'
-import { WORKSPACE_PERMISSIONS_STALE_TIME, workspaceKeys } from '@/hooks/queries/workspace'
 import {
   WORKSPACE_HOST_CONTEXT_STALE_TIME,
   workspaceHostKeys,
@@ -43,19 +41,20 @@ export function prefetchWorkspaceHostContext(
 }
 
 /**
- * Prefetches the sidebar's workflow, chat, folder, workspace-permissions,
- * workspace, and viewer-profile reads for a workspace and stores them under the
+ * Prefetches the sidebar's workflow, chat, folder, workspace, and viewer-profile
+ * reads for a workspace and stores them under the
  * same query keys + mappers the client hooks use, so the persistent sidebar
  * (including the workspace switcher header and the footer's profile row) is
  * populated without a client-side request waterfall on a cold load (e.g. after
  * the browser discards an idle tab). Calls the data layer directly — the same
  * functions the API routes use — with no internal HTTP hop.
  *
- * The host context is the authorization proof for this server-render pass, so
- * permission prefetch can reuse its effective permission without repeating
- * workspace and membership reads. It also proves the viewer has at least one
- * accessible workspace, so this pass skips the route's orphaned-workflow
- * repair, which still runs on client refetches.
+ * The host context is the authorization proof for this server-render pass and
+ * already carries the viewer's effective permission, which is all the
+ * permissions provider reads, so the workspace roster is never loaded here. It
+ * also proves the viewer has at least one accessible workspace, so this pass
+ * skips the route's orphaned-workflow repair, which still runs on client
+ * refetches.
  *
  * All reads run concurrently and are awaited together, so every pane is settled
  * in the cache before `dehydrate` and the sidebar still paints populated rather
@@ -100,16 +99,6 @@ export async function prefetchWorkspaceSidebar(
         ]
       : []),
     prefetchResourceFolders(queryClient, workspaceId, 'workflow', userId),
-    queryClient.prefetchQuery({
-      queryKey: workspaceKeys.permissions(workspaceId),
-      queryFn: () =>
-        getWorkspacePermissionsForAuthorizedViewer(
-          workspaceId,
-          userId,
-          hostContext.viewer.permission
-        ),
-      staleTime: WORKSPACE_PERMISSIONS_STALE_TIME,
-    }),
     /**
      * The sidebar footer renders the viewer's name and avatar, so the profile is
      * sidebar data and joins this batch rather than trailing it as a client
@@ -136,9 +125,8 @@ export async function prefetchWorkspaceForkAvailability(
   await queryClient.prefetchQuery({
     queryKey: forkAvailabilityKeys.detail(workspaceId),
     queryFn: async () => {
-      const { getWorkspaceForkAvailability } = await import(
-        '@/ee/workspace-forking/application/discovery'
-      )
+      const { getWorkspaceForkAvailability } =
+        await import('@/lib/workspace-forking/application/availability')
       return getWorkspaceForkAvailability.execute({ principal, input: { workspaceId } })
     },
     staleTime: FORK_AVAILABILITY_STALE_TIME,

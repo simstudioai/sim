@@ -82,3 +82,23 @@ describe('useKnowledgeUpload admission', () => {
     unmount()
   })
 })
+
+describe('useKnowledgeUpload partial failure', () => {
+  it('names each file that failed and still refreshes the ones that uploaded', async () => {
+    mockUploadKnowledgeDocumentSession.mockImplementation(async ({ file }: { file: File }) => {
+      if (file.name !== 'good.pdf') throw new Error('Storage limit exceeded')
+      return { id: 'doc-1' }
+    })
+    const { result, unmount } = renderKnowledgeUploadHook(vi.fn())
+    const files = ['bad.pdf', 'good.pdf', 'worse.pdf'].map((name) => sizedFile(name, 10))
+
+    await act(async () => {
+      await expect(result().uploadFiles(files, 'kb-1')).rejects.toThrow(
+        'Failed to upload 2 of 3 files: bad.pdf (Storage limit exceeded), worse.pdf (Storage limit exceeded)'
+      )
+    })
+
+    expect(mockInvalidateQueries).toHaveBeenCalled()
+    unmount()
+  })
+})

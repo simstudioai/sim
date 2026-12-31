@@ -78,6 +78,8 @@ export function presentSsoProvider(provider: SsoProviderSettings): V2SsoProvider
     domainVerified: provider.domainVerified,
     isPrimary: provider.isPrimary,
     jitProvisioningEnabled: provider.jitProvisioningEnabled,
+    jitSeatClass: provider.jitSeatClass,
+    ownerApproved: provider.ownerApprovedAt !== null,
     oidcConfig: publicConfig(provider.oidcConfig, OIDC_FIELDS, true),
     samlConfig: publicConfig(provider.samlConfig, SAML_FIELDS, false),
   }

@@ -354,9 +354,7 @@ const v2ToolOutputSchema = z
       .record(
         z.string(),
         // untyped-response: a nested output field has the same open shape as this one
-        z
-          .unknown()
-          .describe('Nested output field, in this same shape.')
+        z.unknown().describe('Nested output field, in this same shape.')
       )
       .optional()
       .describe('Members of an object-typed output, keyed by field name.'),
@@ -368,9 +366,7 @@ const v2ToolOutputSchema = z
           .record(
             z.string(),
             // untyped-response: a nested output field has the same open shape as this one
-            z
-              .unknown()
-              .describe('Nested output field, in this same shape.')
+            z.unknown().describe('Nested output field, in this same shape.')
           )
           .optional()
           .describe('Members of an object-typed element, keyed by field name.'),

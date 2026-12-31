@@ -10,7 +10,7 @@ import {
  * order the workspace switcher uses — narrowed to those the organization owns.
  */
 export function useOrganizationWorkspaces(organizationId: string) {
-  const { data = [], isLoading } = useOrderedWorkspacesQuery()
+  const { data = [], isLoading, isLoadingError, refetch } = useOrderedWorkspacesQuery()
   const { data: pinnedWorkspaceIds = EMPTY_PINNED_WORKSPACE_IDS } = usePinnedWorkspaceIds()
   const workspaces = data.filter((workspace) => workspace.organizationId === organizationId)
 
@@ -18,5 +18,7 @@ export function useOrganizationWorkspaces(organizationId: string) {
     workspaces,
     pinnedWorkspaceIds,
     isLoading,
+    isFailed: isLoadingError,
+    refetch,
   }
 }

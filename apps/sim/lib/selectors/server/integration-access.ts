@@ -7,11 +7,11 @@ import {
 } from '@/lib/integrations/principal-scope.server'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import { resolveAccessControlBlockType } from '@/lib/permission-groups/integration-allowlist'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import type {
   SelectorCredentialPolicy,
   ServerSelectorAttachment,
 } from '@/lib/selectors/server/types'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('SelectorIntegrationAccess')
 
@@ -93,7 +93,7 @@ export async function assertSelectorIntegrationAllowed(input: {
   if (blockTypes.length === 0) return
 
   const allowlist = input.organizationId
-    ? await allowedOrganizationIntegrationTypes(input.organizationId)
+    ? await allowedOrganizationIntegrationTypes(input.principal, input.organizationId)
     : input.workspaceId
       ? await allowedIntegrationTypes(input.principal, input.workspaceId)
       : new Set<string>()

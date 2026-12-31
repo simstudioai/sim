@@ -70,6 +70,7 @@ describe('runWorkflowColumn governed subject', () => {
       ...BASE,
       triggeredByUserId: 'billing-owner',
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     })
     const row = inserted()
     expect(row.triggeredByUserId).toBe('billing-owner')
@@ -81,6 +82,7 @@ describe('runWorkflowColumn governed subject', () => {
       ...BASE,
       triggeredByUserId: 'user-1',
       capabilityGovernedUserId: 'user-1',
+      capabilityGovernedHoldsGrants: true,
     })
     expect(inserted().capabilityGovernedUserId).toBe('user-1')
   })

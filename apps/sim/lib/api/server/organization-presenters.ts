@@ -1,3 +1,4 @@
+import type { MemberSeatClass } from '@sim/db/schema'
 import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 import { v2OrganizationInvitationSchema } from '@/lib/api/contracts/v2/organizations'
 
@@ -24,6 +25,7 @@ export function presentOrganizationMember(member: {
   userName: string
   userEmail: string
   role: string
+  seatClass: MemberSeatClass
   createdAt: Date
 }) {
   return {
@@ -31,6 +33,7 @@ export function presentOrganizationMember(member: {
     name: member.userName,
     email: member.userEmail,
     role: organizationRoleSchema.parse(member.role),
+    seatClass: member.seatClass,
     joinedAt: member.createdAt.toISOString(),
   }
 }
@@ -40,6 +43,7 @@ export function presentOrganizationInvitation(invitation: {
   organizationId: string | null
   email: string
   role: string
+  seatClass: MemberSeatClass
   kind: string
   membershipIntent: string
   status: string
@@ -51,6 +55,7 @@ export function presentOrganizationInvitation(invitation: {
     organizationId: invitation.organizationId,
     email: invitation.email,
     role: invitation.role,
+    seatClass: invitation.seatClass,
     kind: invitation.kind,
     membershipIntent: invitation.membershipIntent,
     status: invitation.status,

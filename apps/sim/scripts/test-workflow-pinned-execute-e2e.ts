@@ -11,8 +11,8 @@ import { truncate } from '@sim/utils/string'
 import postgres from 'postgres'
 import {
   type V2ExecuteWorkflowBody,
-  type V2ResumeWorkflowBody,
   v2ExecuteWorkflowDataSchema,
+  type V2ResumeWorkflowBody,
   v2ResumeWorkflowDataSchema,
   v2WorkflowRunStatusSchema,
 } from '@/lib/api/contracts/v2/workflows'

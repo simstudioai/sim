@@ -74,6 +74,11 @@ export interface PlannerTask {
   }
 }
 
+/** PATCH body for a task: an assignment set to null unassigns that user. */
+export type PlannerTaskPatch = Omit<Partial<PlannerTask>, 'assignments'> & {
+  assignments?: Record<string, PlannerAssignment | null>
+}
+
 export interface PlannerTaskSummary {
   id?: string
   title?: string
@@ -147,6 +152,7 @@ interface MicrosoftPlannerMetadata {
   bucketId?: string
   groupId?: string
   count?: number
+  hasMore?: boolean
 }
 
 export interface MicrosoftPlannerReadResponse extends ToolResponse {
@@ -303,4 +309,9 @@ export interface MicrosoftPlannerToolParams {
   appliedCategories?: string
   categoryDescriptions?: Record<string, any>
   sharedWith?: Record<string, any>
+  removeAssigneeIds?: string | string[]
+  addChecklistItems?: string | string[]
+  checkChecklistItemIds?: string | string[]
+  uncheckChecklistItemIds?: string | string[]
+  removeChecklistItemIds?: string | string[]
 }

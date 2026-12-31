@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListGroupsParams,
   MicrosoftAdListGroupsResponse,
@@ -70,7 +71,7 @@ export const listGroupsTool: ToolConfig<
         )
       }
       if (usesGraphAdvancedQuery(params)) queryParts.push('$count=true')
-      return `https://graph.microsoft.com/v1.0/groups?${queryParts.join('&')}`
+      return microsoftGraphUrl(`/v1.0/groups?${queryParts.join('&')}`)
     },
     method: 'GET',
     headers: (params) => graphCollectionHeaders(params),

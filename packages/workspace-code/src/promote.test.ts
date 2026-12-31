@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceBaseV1 } from './base'
 import {
-  type PromotionRecord,
   parsePromotionRecord,
+  type PromotionRecord,
   promotionRecord,
   promotionSubmission,
 } from './promote'

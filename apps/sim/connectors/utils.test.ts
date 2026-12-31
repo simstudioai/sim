@@ -1,6 +1,8 @@
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { knowledgeDocumentsUtilsMock } from '@sim/testing/mocks/knowledge-documents-utils.mock'
 import { knowledgeSecureFetchMock } from '@sim/testing/mocks/knowledge-secure-fetch.mock'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/knowledge/documents/utils', () => knowledgeDocumentsUtilsMock)
 vi.mock('@/lib/knowledge/documents/secure-fetch.server', () => knowledgeSecureFetchMock)
@@ -16,12 +18,12 @@ import {
   htmlToPlainText,
   isSkippableMicrosoftGraphFolderError,
   looksLikeHtml,
+  memberDocumentId,
   MICROSOFT_GRAPH_MAX_CURSOR_ENCODED_BYTES,
   MICROSOFT_GRAPH_MAX_ITEM_ID_BYTES,
   MICROSOFT_GRAPH_MAX_PENDING_FOLDERS,
-  memberDocumentId,
-  PER_MEMBER_LISTING_CONTEXT,
   parseDefaultedUnlimitedSafeInteger,
+  PER_MEMBER_LISTING_CONTEXT,
   readBodyWithLimit,
   sourceDocumentId,
   takeIndexableWithinCap,
@@ -184,6 +186,22 @@ describe('takeIndexableWithinCap', () => {
   })
 })
 
+describe('unclosed tags', () => {
+  it.each([
+    ['htmlToPlainText', htmlToPlainText, '<'],
+    ['looksLikeHtml', looksLikeHtml, '<p '],
+  ])('%s reads a run of them in linear time', (_name, read, unit) => {
+    expectLinearGrowth((n) => {
+      const text = unit.repeat(n)
+      return () => read(text)
+    }, 1000)
+  })
+
+  it('keeps the text after the last closed tag', () => {
+    expect(htmlToPlainText('<p>a</p> b < c')).toBe('a b < c')
+  })
+})
+
 describe('htmlToPlainText entity decoding', () => {
   it('does not double-decode an escaped entity', () => {
     expect(htmlToPlainText('<p>&amp;#8217;</p>')).toBe('&#8217;')
@@ -314,5 +332,22 @@ describe('looksLikeHtml', () => {
   it('does not mistake an address whose name starts like a tag for markup', () => {
     for (const text of ['Invite <a@acme.com>', 'From <b.smith@acme.com>', '<i.e. later>'])
       expect(looksLikeHtml(text)).toBe(false)
+  })
+})
+
+describe('assertMicrosoftGraphNextLink in a national cloud', () => {
+  afterEach(() => resetEnvMock())
+
+  it('follows links on the configured cloud and refuses the global Graph host', () => {
+    setEnv({ MICROSOFT_CLOUD: 'usgov' })
+    const govLink = 'https://graph.microsoft.us/v1.0/me/drive/root/children?$skiptoken=1'
+
+    expect(assertMicrosoftGraphNextLink(govLink)).toBe(govLink)
+    expect(() =>
+      assertMicrosoftGraphNextLink('https://graph.microsoft.com/v1.0/me/drive/root/children')
+    ).toThrow(/non-Microsoft Graph/)
+    expect(() =>
+      assertMicrosoftGraphNextLink('https://dod-graph.microsoft.us/v1.0/me/drive/root/children')
+    ).toThrow(/non-Microsoft Graph/)
   })
 })

@@ -3,6 +3,7 @@ import Unsubscribe from '@/app/unsubscribe/unsubscribe'
 
 export const metadata: Metadata = {
   title: 'Unsubscribe',
+  referrer: 'no-referrer',
   robots: { index: false },
 }
 

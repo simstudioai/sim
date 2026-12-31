@@ -24,4 +24,4 @@ export const PI_MODEL_IDS_BY_PROVIDER = ${JSON.stringify(catalog, null, 2)} as c
 
 const outputPath = fileURLToPath(OUTPUT_PATH)
 await writeFile(outputPath, source)
-execFileSync('bunx', ['biome', 'format', '--write', outputPath], { stdio: 'inherit' })
+execFileSync(process.execPath, ['fmt', outputPath], { stdio: 'inherit' })

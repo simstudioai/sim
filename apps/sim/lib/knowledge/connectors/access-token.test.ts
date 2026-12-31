@@ -105,7 +105,7 @@ describe('resolveConnectorAccessToken', () => {
   it('refuses an API-key connector that requires a key it does not have', async () => {
     await expect(
       resolveConnectorAccessToken({
-        auth: { mode: 'apiKey' },
+        auth: { mode: 'apiKey', keyDestination: 'fixed' },
         connector: NO_CREDENTIAL,
         userId: 'user-1',
         requestId: 'req-1',

@@ -23,7 +23,7 @@ interface ErrorUIProps {
 
 export function ErrorUI({
   title = 'Something went wrong',
-  message = 'An unexpected error occurred. Please try again or refresh the page.',
+  message = 'Try again or refresh the page.',
   onReset,
 }: ErrorUIProps) {
   return (

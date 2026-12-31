@@ -82,6 +82,8 @@ export interface AuthorizedSelectorCredential {
   fixedToken?: string
   /** Trusted provider id loaded during server-side credential binding. */
   providerId?: string
+  /** What kind of credential an organization's own is, as its use is audited. */
+  credentialType?: 'oauth' | 'service_account'
   /** Cancels only this selector's wait for shared credential resolution. */
   signal?: AbortSignal
 }

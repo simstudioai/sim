@@ -31,7 +31,8 @@ function useChipButtonGroupContext() {
 }
 
 interface ChipButtonGroupProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'>,
+  extends
+    Omit<HTMLAttributes<HTMLDivElement>, 'onChange'>,
     VariantProps<typeof chipButtonGroupVariants> {
   /** Currently selected value */
   value?: string

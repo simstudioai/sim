@@ -3,8 +3,8 @@ import { printLine } from '#sim-cli/output/io'
 import { styles } from '#sim-cli/output/presentation'
 import {
   configPath,
-  OUTPUT_FORMATS,
   oauthIssuerForEndpoint,
+  OUTPUT_FORMATS,
   readConfigProfile,
   readStoredCredential,
   resolveAuthenticationProfileName,

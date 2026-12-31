@@ -18,8 +18,7 @@ const bannerVariants = cva('shrink-0 px-6 py-2.5', {
 })
 
 export interface BannerProps
-  extends HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof bannerVariants> {
+  extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof bannerVariants> {
   actionClassName?: string
   actionDisabled?: boolean
   actionLabel?: ReactNode

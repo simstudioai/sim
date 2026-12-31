@@ -115,9 +115,7 @@ export async function getInstanceOrganizationId(): Promise<string | null> {
  * is recoverable — silently sorting users into two organizations is not.
  */
 type SlugResolution =
-  | { status: 'found'; organizationId: string }
-  | { status: 'none' }
-  | { status: 'ambiguous' }
+  { status: 'found'; organizationId: string } | { status: 'none' } | { status: 'ambiguous' }
 
 async function resolveInstanceOrganizationBySlug(
   executor: DbOrTx,

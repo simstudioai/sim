@@ -1,4 +1,12 @@
-import { prepareConversationGeneration } from '@/providers/conversation-generation'
+import {
+  type Content,
+  FunctionCallingConfigMode,
+  type GenerateContentConfig,
+  type GenerateContentResponse,
+  type GoogleGenAI,
+  type Part,
+  type ToolConfig,
+} from '@google/genai'
 /**
  * Live Gemini streaming tool loop.
  *
@@ -12,21 +20,12 @@ import { prepareConversationGeneration } from '@/providers/conversation-generati
  * requires signatures/ids to round-trip exactly as received, so local ids are
  * used only for agent events and trace segments, never injected into history.
  */
-
-import {
-  type Content,
-  FunctionCallingConfigMode,
-  type GenerateContentConfig,
-  type GenerateContentResponse,
-  type GoogleGenAI,
-  type Part,
-  type ToolConfig,
-} from '@google/genai'
 import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type { IterationToolCall } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
+import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
@@ -43,8 +42,8 @@ import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-events'
 import {
   isAbortError,
-  type StreamingToolLoopComplete,
   settleOpenTools,
+  type StreamingToolLoopComplete,
   terminateToolLoop,
 } from '@/providers/streaming-tool-loop-shared'
 import { ensureToolCallId } from '@/providers/tool-call-id'
@@ -242,6 +241,7 @@ export function createGeminiStreamingToolLoopStream(
   return new ReadableStream<AgentStreamEvent>({
     start(controller) {
       void (async () => {
+        /* eslint-disable oxc/no-accumulating-spread -- the SDK and context keep each turn's array; turns capped by the iteration limit */
         let contents = [...initialContents]
         let currentToolConfig = options.toolConfig
         let usedForcedTools: string[] = []
@@ -473,8 +473,7 @@ export function createGeminiStreamingToolLoopStream(
                         tool: toolName,
                       },
                       result: undefined as
-                        | { success: boolean; output?: unknown; error?: string }
-                        | undefined,
+                        { success: boolean; output?: unknown; error?: string } | undefined,
                       startTime: toolCallStartTime,
                       endTime: Date.now(),
                       duration: Date.now() - toolCallStartTime,
@@ -637,6 +636,7 @@ export function createGeminiStreamingToolLoopStream(
               { role: 'model', parts: drained.modelParts },
               { role: 'user', parts: userParts },
             ]
+            /* eslint-enable oxc/no-accumulating-spread */
 
             for (const r of orderedResults) {
               toolCalls.push({

@@ -879,10 +879,14 @@ export async function executeSelfHostedChatRequest(
       throw error
     }
 
-    throw new ProviderError(errorMessage, {
-      startTime: providerStartTimeISO,
-      endTime: providerEndTimeISO,
-      duration: totalDuration,
-    })
+    throw new ProviderError(
+      errorMessage,
+      {
+        startTime: providerStartTimeISO,
+        endTime: providerEndTimeISO,
+        duration: totalDuration,
+      },
+      { cause: error }
+    )
   }
 }

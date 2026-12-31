@@ -13,7 +13,7 @@
 # Base Stage: Debian (glibc) Bun, matching the Debian sandbox images. Pinned by
 # digest (the multi-arch index), so a retagged base cannot change the binary.
 # ========================================
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS base
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS base
 
 # ========================================
 # Pruner Stage: Emit the monorepo subset @sim/sandbox-agent builds from
@@ -44,9 +44,9 @@ RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
 COPY --from=pruner /app/out/full/ ./
 
 # Compiles for the build container's own platform, which buildx sets to the
-# target platform. Bun inlines NODE_ENV at build time.
+# target platform.
 RUN cd apps/sandbox-agent && \
-    NODE_ENV=production bun build --compile --minify src/main.ts --outfile /out/sim-sandbox-agent && \
+    bun build --compile --minify src/main.ts --outfile /out/sim-sandbox-agent && \
     /out/sim-sandbox-agent install /out/verified-copy && \
     rm /out/verified-copy
 

@@ -5,7 +5,6 @@ import {
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import type { LoopType, ParallelType } from '@/lib/workflows/types'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 
 /**
  * Runtime-injected keys for trigger blocks that should be hidden from logs/display.
@@ -220,7 +219,6 @@ export const HTTP = {
 } as const
 
 export const AGENT = {
-  DEFAULT_MODEL: DEFAULT_BLOCK_MODEL,
   get DEFAULT_FUNCTION_TIMEOUT() {
     return getMaxExecutionTimeout()
   },
@@ -235,13 +233,11 @@ export const MCP = {
 } as const
 
 export const ROUTER = {
-  DEFAULT_MODEL: DEFAULT_BLOCK_MODEL,
   DEFAULT_TEMPERATURE: 0,
   INFERENCE_TEMPERATURE: 0.1,
 } as const
 
 export const EVALUATOR = {
-  DEFAULT_MODEL: DEFAULT_BLOCK_MODEL,
   DEFAULT_TEMPERATURE: 0.1,
   RESPONSE_SCHEMA_NAME: 'evaluation_response',
   JSON_INDENT: 2,
@@ -300,6 +296,21 @@ export function isTriggerBehavior(block: {
     block.metadata?.category === 'triggers' ||
     block.config?.params?.triggerMode === true ||
     block.metadata?.id === BlockType.STARTER
+  )
+}
+
+/**
+ * Whether a block's output keys are chosen outside Sim's handlers: by whoever triggered the run,
+ * submitted a Human block's form, or named a variable or a custom block's outputs. Its log is
+ * marked `outputIsData`.
+ */
+export function returnsOutsideData(block: Parameters<typeof isTriggerBehavior>[0]): boolean {
+  const blockType = block.metadata?.id
+  return (
+    isTriggerBehavior(block) ||
+    isHumanInTheLoopBlock(blockType) ||
+    blockType === BlockType.VARIABLES ||
+    isCustomBlockType(blockType)
   )
 }
 

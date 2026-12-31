@@ -35,7 +35,7 @@ export const intuneGetDeviceConfigurationTool: ToolConfig<
   request: {
     url: (params) =>
       buildIntuneResourceUrl(
-        buildIntuneResourcePath('deviceConfigurations', params.configurationId)
+        buildIntuneResourcePath('deviceManagement/deviceConfigurations', params.configurationId)
       ),
     method: 'GET',
     headers: intuneHeaders,

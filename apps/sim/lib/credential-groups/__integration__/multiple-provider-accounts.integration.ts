@@ -31,8 +31,8 @@ import {
   persistManagedMcpCredential,
 } from '@/lib/credentials/managed-mcp'
 import { decryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
-import { resolveSlackSearchMember } from '@/lib/knowledge/application/slack-search/identity'
 import { mcpService } from '@/lib/mcp/service'
+import { resolveSlackSearchMember } from '@/ee/slack-search/application/identity'
 
 const POLICY = {
   authorizationAppId: 'fixture-app',
@@ -563,7 +563,13 @@ describe('after disconnecting', () => {
 
 describe('resolving a Slack sender for a member with several Slack accounts', () => {
   const resolve = (slackUserId: string) =>
-    resolveSlackSearchMember(organizationId, 'T1', slackUserId, email)
+    resolveSlackSearchMember({
+      appKind: 'shared',
+      organizationId,
+      teamId: 'T1',
+      slackUserId,
+      email,
+    })
 
   it('accepts each linked account and refuses a sender linked to neither', async () => {
     await connect('U1@T1', { kind: 'create' }, SLACK)

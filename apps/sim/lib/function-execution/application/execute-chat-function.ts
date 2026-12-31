@@ -19,6 +19,7 @@ export const executeChatFunction = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'function-executions.execute_chat',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'none',

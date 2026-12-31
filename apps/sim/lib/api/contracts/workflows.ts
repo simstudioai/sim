@@ -3,10 +3,11 @@ import {
   BLOCK_RETRY_MAX_WAIT_MS,
   BLOCK_RETRY_MIN_TRIES,
   BLOCK_RETRY_MIN_WAIT_MS,
+  MAX_WORKFLOW_BLOCKS,
+  MAX_WORKFLOW_EDGES,
 } from '@sim/workflow-types/workflow'
 import { z } from 'zod'
 import {
-  booleanQueryFlagSchema,
   privateSecretProvenanceBundleSchema,
   requiredFieldSchema,
   workflowIdSchema,
@@ -171,10 +172,8 @@ const workflowVariableWriteSchema = z.object({
  * single global store. Without this on the read schema, the field is
  * stripped during `requestJson` Zod parsing and the store filter breaks.
  *
- * Routes stamping this field:
- * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
- * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
- * - `apps/sim/app/api/workflows/[id]/variables/route.ts` (GET) on `data`
+ * Route stamping this field: `apps/sim/app/api/workflows/[id]/route.ts` (GET) on
+ * `data.variables`.
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
@@ -409,15 +408,6 @@ const resumeExecutionParamsSchema = z.object({
   executionId: z.string().min(1),
 })
 
-/**
- * `includeSnapshot=false` leaves out the execution snapshot, which carries every
- * block's output and can run to many megabytes. The resume page asks for that;
- * API callers keep the documented default of receiving it.
- */
-const resumeExecutionQuerySchema = z.object({
-  includeSnapshot: booleanQueryFlagSchema.optional().default(true),
-})
-
 const resumeExecutionContextParamsSchema = z.object({
   workflowId: z.string().min(1),
   executionId: z.string().min(1),
@@ -453,8 +443,13 @@ const workflowAutoLayoutBodySchema = z.object({
     .optional()
     .default({}),
   gridSize: z.number().min(0).max(50).optional(),
-  blocks: z.record(z.string(), z.any()).optional(),
-  edges: z.array(z.any()).optional(),
+  blocks: z
+    .record(z.string(), z.any())
+    .refine((blocks) => Object.keys(blocks).length <= MAX_WORKFLOW_BLOCKS, {
+      error: `A workflow can have at most ${MAX_WORKFLOW_BLOCKS} blocks`,
+    })
+    .optional(),
+  edges: z.array(z.any()).max(MAX_WORKFLOW_EDGES).optional(),
   loops: z.record(z.string(), z.any()).optional(),
   parallels: z.record(z.string(), z.any()).optional(),
 })
@@ -523,8 +518,6 @@ const pausedWorkflowExecutionsResponseSchema = z.object({
 })
 
 const pausedWorkflowExecutionDetailSchema = pausedWorkflowExecutionSummarySchema.extend({
-  /** Present when the read asked for it; see {@link resumeExecutionQuerySchema}. */
-  executionSnapshot: z.unknown().optional(),
   queue: z.array(z.record(z.string(), z.unknown())),
 })
 
@@ -726,21 +719,16 @@ export const getWorkflowStateContract = defineRouteContract({
   },
 })
 
-const workflowStateResponseSchema = z.object({
-  blocks: z.record(z.string(), workflowBlockStateSchema),
-  edges: z.array(workflowEdgeSchema),
-  loops: z.record(z.string(), workflowLoopSchema),
-  parallels: z.record(z.string(), workflowParallelSchema),
-  variables: z.record(z.string(), workflowVariableReadSchema),
-})
-
-export const getWorkflowNormalizedStateContract = defineRouteContract({
+/** A workflow's draft as the app exports it, with secrets and workspace bindings cleared. */
+export const exportWorkflowStateContract = defineRouteContract({
   method: 'GET',
-  path: '/api/workflows/[id]/state',
+  path: '/api/workflows/[id]/export',
   params: workflowIdParamsSchema,
   response: {
     mode: 'json',
-    schema: workflowStateResponseSchema,
+    schema: z.object({
+      data: z.object({ state: workflowStateSchema }),
+    }),
   },
 })
 
@@ -866,18 +854,6 @@ export const workflowVariablesContract = defineRouteContract({
   },
 })
 
-export const getWorkflowVariablesContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/variables',
-  params: workflowIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      data: z.record(z.string(), workflowVariableReadSchema),
-    }),
-  },
-})
-
 export const pausedWorkflowExecutionsContract = defineRouteContract({
   method: 'GET',
   path: '/api/workflows/[id]/paused',
@@ -920,6 +896,16 @@ export const getWorkflowExecutionContract = defineRouteContract({
   },
 })
 
+/** One file a run produced, as a download. */
+export const downloadWorkflowRunFileContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workflows/[id]/executions/[executionId]/files/[fileId]',
+  params: workflowExecutionParamsSchema.extend({
+    fileId: z.string().min(1, 'Invalid file ID'),
+  }),
+  response: { mode: 'binary' },
+})
+
 export const streamWorkflowExecutionContract = defineRouteContract({
   method: 'GET',
   path: '/api/workflows/[id]/executions/[executionId]/stream',
@@ -934,7 +920,6 @@ export const resumeWorkflowExecutionContract = defineRouteContract({
   method: 'GET',
   path: '/api/resume/[workflowId]/[executionId]',
   params: resumeExecutionParamsSchema,
-  query: resumeExecutionQuerySchema,
   response: {
     mode: 'json',
     schema: pausedWorkflowExecutionDetailSchema,

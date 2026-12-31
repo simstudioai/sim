@@ -6,6 +6,7 @@ import SubscriptionOfferClaim from '@/app/offers/claim/[id]/subscription-offer-c
 
 export const metadata: Metadata = {
   title: 'Claim your plan',
+  referrer: 'no-referrer',
   robots: { index: false },
 }
 

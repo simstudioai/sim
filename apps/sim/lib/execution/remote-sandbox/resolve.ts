@@ -426,9 +426,8 @@ async function scheduleImageRepair(
   options?: { missingImageRef?: string }
 ): Promise<void> {
   try {
-    const { ensureSandboxImage, FAILED_BUILD_RETRY_COOLDOWN_MS } = await import(
-      '@/lib/execution/remote-sandbox/image-registry'
-    )
+    const { ensureSandboxImage, FAILED_BUILD_RETRY_COOLDOWN_MS } =
+      await import('@/lib/execution/remote-sandbox/image-registry')
     await ensureSandboxImage(
       {
         language: spec.language,

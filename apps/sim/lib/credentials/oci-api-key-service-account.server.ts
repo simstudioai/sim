@@ -42,9 +42,7 @@ interface OciApiKeyServiceAccountSecret {
 }
 
 export type OciCredentialVerificationCode =
-  | 'invalid_credentials'
-  | 'invalid_response'
-  | 'service_unavailable'
+  'invalid_credentials' | 'invalid_response' | 'service_unavailable'
 
 /** Safe error categories for credential verification callers. */
 export class OciCredentialVerificationError extends Error {

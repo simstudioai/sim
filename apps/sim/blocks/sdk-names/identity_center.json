@@ -4,7 +4,11 @@
     "check_assignment_deletion_status": "checkAssignmentDeletionStatus",
     "check_assignment_status": "checkAssignmentStatus",
     "create_account_assignment": "createAccountAssignment",
+    "create_group_membership": "addUserToGroup",
+    "create_user": "createUser",
     "delete_account_assignment": "deleteAccountAssignment",
+    "delete_group_membership": "removeUserFromGroup",
+    "delete_user": "deleteUser",
     "describe_account": "describeAccount",
     "describe_group": "describeGroup",
     "describe_user": "describeUser",
@@ -14,8 +18,10 @@
     "list_accounts": "listAccounts",
     "list_assignments_for_account": "listAssignmentsForAccount",
     "list_group_memberships": "listGroupMemberships",
+    "list_group_memberships_for_member": "listGroupMembershipsForUser",
     "list_groups": "listGroups",
     "list_instances": "listInstances",
-    "list_permission_sets": "listPermissionSets"
+    "list_permission_sets": "listPermissionSets",
+    "list_users": "listUsers"
   }
 }

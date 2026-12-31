@@ -50,8 +50,8 @@ import {
   diagnostic,
   resourceOf,
   sourceLocator,
-  type WorkspaceDiagnostic,
   wholeFile,
+  type WorkspaceDiagnostic,
 } from '../diagnostics'
 import { KIND_DIRS, type KindCodec } from '../kind'
 import { DECLARATION_EXTENSION } from '../layout'

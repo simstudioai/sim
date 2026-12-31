@@ -4,10 +4,7 @@ import type { ToolHostingConfig } from '@/tools/types'
 export const FIRECRAWL_API_KEY_PREFIX = 'FIRECRAWL_API_KEY'
 
 /**
- * Dollar cost of a single Firecrawl credit on Sim's hosted plan.
- *
- * Firecrawl is subscription-priced rather than pay-as-you-go, so this is the
- * effective per-credit rate of the plan the hosted keys belong to.
+ * Dollar cost of a single Firecrawl credit.
  *
  * Source: https://www.firecrawl.dev/pricing
  */

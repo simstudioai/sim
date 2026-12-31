@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { toArray, toRecord } from '@sim/utils/object'
+import { stripSurroundingSlashes } from '@sim/utils/string'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { DEFAULT_EXECUTION_TIMEOUT_MS } from '@/lib/core/execution-limits'
 import {
@@ -105,7 +106,7 @@ export function higgsfieldHeaders(
 
 /** Validates a model endpoint ID such as `kling-video/v2.5-turbo/pro/text-to-video`. */
 export function normalizeModelEndpoint(value: string): string {
-  const endpoint = value.trim().replace(/^\/+|\/+$/g, '')
+  const endpoint = stripSurroundingSlashes(value.trim())
   if (!MODEL_ENDPOINT_PATTERN.test(endpoint) || endpoint.split('/').some((part) => part === '..')) {
     throw new Error(
       'Model endpoint must be a Higgsfield endpoint ID such as higgsfield-ai/soul/standard'
@@ -191,6 +192,7 @@ export async function waitForHiggsfieldRequest(
 ): Promise<HiggsfieldRequestResponse> {
   if (!result.success || params.waitForCompletion === false) return result
 
+  /* eslint-disable oxc/no-accumulating-spread -- early exits return result.output as-is; keys fixed, polling time-bounded */
   let output = result.output
   try {
     const startedAt = Date.now()
@@ -224,6 +226,7 @@ export async function waitForHiggsfieldRequest(
         }
       }
       output = { ...output, ...polled.output }
+      /* eslint-enable oxc/no-accumulating-spread */
     }
   } catch (error) {
     return {

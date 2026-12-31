@@ -5,8 +5,8 @@ import {
   exchangeOnce,
   listenNetworkGate,
   listenOnEveryAddress,
-  type NetworkGateRequest,
   networkGateProof,
+  type NetworkGateRequest,
   SANDBOX_NETWORK_GATE_PROBE_TIMEOUT_MS,
 } from '@sim/sandbox-agent-protocol'
 

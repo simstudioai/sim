@@ -10,6 +10,7 @@ import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/aut
 import {
   type ActiveWorkflowRunApplicationContext,
   resolveActiveWorkflowRunApplicationContext,
+  resolveArchivedWorkflowApplicationContext,
 } from '@/lib/workflows/application/context'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { getWorkflowRunFiles } from '@/lib/workflows/executor/execution-run-files'
@@ -28,6 +29,8 @@ export interface DownloadWorkflowRunFileInput {
   workflowId: string
   runId: string
   fileId: string
+  /** Also serve a run whose workflow is archived, whose logs the app still shows. */
+  includeArchivedWorkflow?: boolean
 }
 
 interface DownloadWorkflowRunFileResult {
@@ -59,10 +62,15 @@ interface DownloadWorkflowRunFileContext extends ActiveWorkflowRunApplicationCon
 async function resolveDownloadWorkflowRunFileContext(
   input: DownloadWorkflowRunFileInput
 ): Promise<DownloadWorkflowRunFileContext> {
-  const context = await resolveActiveWorkflowRunApplicationContext({
-    runId: input.runId,
-    assertedWorkflowId: input.workflowId,
-  })
+  const context = input.includeArchivedWorkflow
+    ? {
+        ...(await resolveArchivedWorkflowApplicationContext({ workflowId: input.workflowId })),
+        runId: input.runId,
+      }
+    : await resolveActiveWorkflowRunApplicationContext({
+        runId: input.runId,
+        assertedWorkflowId: input.workflowId,
+      })
   const runFiles = await getWorkflowRunFiles({
     workflowId: context.workflowId,
     runId: context.runId,

@@ -27,10 +27,10 @@ export default async function CredentialConnectedPage({
         title={connected ? 'Credential connected' : 'Connection failed'}
         description={
           connected
-            ? 'The credential is ready to use. You can close this tab and return to the app that started the connection.'
+            ? 'You can close this tab and return to the app that started the connection.'
             : error === OAUTH_LINK_UNAVAILABLE_ERROR
               ? 'This connection link has expired or belongs to a different Sim account. Sign in as the account that created the link, or create a new one.'
-              : 'The credential could not be connected. Return to the app that started the connection and try again.'
+              : 'Return to the app that started the connection and try again.'
         }
       >
         <ChipLink variant='primary' href={APP_ENTRY_PATH}>

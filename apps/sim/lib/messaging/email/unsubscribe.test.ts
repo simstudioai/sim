@@ -1,3 +1,4 @@
+import { sha256Hex } from '@sim/security/hash'
 import { databaseMock, resetEnvMock, setEnv } from '@sim/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -21,40 +22,100 @@ describe('unsubscribe utilities', () => {
   const testEmailType = 'marketing'
 
   describe('verifyUnsubscribeToken', () => {
-    it.concurrent('should verify a valid token', () => {
-      const token = generateUnsubscribeToken(testEmail, testEmailType)
-      const result = verifyUnsubscribeToken(testEmail, token)
+    const DAY = 24 * 60 * 60 * 1000
+    const INVALID = { valid: false, reason: 'invalid' }
+    const sentAt = Date.parse('2027-01-10T12:00:00Z')
+    /** Links mailed before issue times existed: `salt:hash` and `salt:hash:type`. */
+    const legacyTwoPart = `abc123:${sha256Hex(`${testEmail}:abc123:test-secret-key`)}`
+    const legacyThreePart = `abc123:${sha256Hex(`${testEmail}:abc123:updates:test-secret-key`)}:updates`
 
-      expect(result.valid).toBe(true)
-      expect(result.emailType).toBe(testEmailType)
+    it('accepts a link for its address and type throughout its 60 days', () => {
+      const token = generateUnsubscribeToken(testEmail, 'updates', sentAt)
+      for (const at of [sentAt, sentAt + 30 * DAY, sentAt + 60 * DAY - 1000]) {
+        expect(verifyUnsubscribeToken(testEmail, token, at)).toEqual({
+          valid: true,
+          emailType: 'updates',
+        })
+      }
     })
 
-    it.concurrent('should reject a token for wrong email', () => {
-      const token = generateUnsubscribeToken(testEmail, testEmailType)
-      const result = verifyUnsubscribeToken('wrong@example.com', token)
-
-      expect(result.valid).toBe(false)
-    })
-
-    it.concurrent('should handle legacy tokens (2 parts) and default to marketing', () => {
-      const salt = 'abc123'
-      const secret = 'test-secret-key'
-      const { createHash } = require('crypto')
-      const hash = createHash('sha256').update(`${testEmail}:${salt}:${secret}`).digest('hex')
-      const legacyToken = `${salt}:${hash}`
-
-      const result = verifyUnsubscribeToken(testEmail, legacyToken)
-      expect(result.valid).toBe(true)
-      expect(result.emailType).toBe('marketing')
-    })
-
-    it.concurrent('should reject malformed tokens', () => {
-      const malformedTokens = ['', 'single-part', 'too:many:parts:here:invalid', ':empty:parts:']
-
-      malformedTokens.forEach((token) => {
-        const result = verifyUnsubscribeToken(testEmail, token)
-        expect(result.valid).toBe(false)
+    it('reports a link older than 60 days as expired', () => {
+      const token = generateUnsubscribeToken(testEmail, testEmailType, sentAt)
+      expect(verifyUnsubscribeToken(testEmail, token, sentAt + 60 * DAY + 1000)).toEqual({
+        valid: false,
+        reason: 'expired',
       })
+    })
+
+    it('rejects a link dated in the future', () => {
+      const token = generateUnsubscribeToken(testEmail, testEmailType, sentAt + DAY)
+      expect(verifyUnsubscribeToken(testEmail, token, sentAt)).toEqual(INVALID)
+    })
+
+    it('rejects a link whose issue time, type or nonce was changed', () => {
+      const token = generateUnsubscribeToken(testEmail, testEmailType, sentAt)
+      const [version, issuedAt, emailType, nonce, mac] = token.split(':')
+      const later = String(Number(issuedAt) + (90 * DAY) / 1000)
+      for (const tampered of [
+        [version, later, emailType, nonce, mac],
+        [version, issuedAt, 'transactional', nonce, mac],
+        [version, issuedAt, emailType, `${nonce}0`, mac],
+      ]) {
+        expect(
+          verifyUnsubscribeToken(testEmail, tampered.join(':'), sentAt + 90 * DAY)
+        ).toMatchObject({ valid: false, reason: 'invalid' })
+      }
+    })
+
+    it('rejects a link for another address', () => {
+      const token = generateUnsubscribeToken(testEmail, testEmailType, sentAt)
+      expect(verifyUnsubscribeToken('wrong@example.com', token, sentAt)).toEqual(INVALID)
+    })
+
+    it('never mints two equal links for the same address, type and second', () => {
+      expect(generateUnsubscribeToken(testEmail, testEmailType, sentAt)).not.toBe(
+        generateUnsubscribeToken(testEmail, testEmailType, sentAt)
+      )
+    })
+
+    it('honors links mailed before issue times existed until March 1, 2027', () => {
+      const beforeCutoff = Date.parse('2027-02-28T23:59:59Z')
+      expect(verifyUnsubscribeToken(testEmail, legacyTwoPart, beforeCutoff)).toEqual({
+        valid: true,
+        emailType: 'marketing',
+      })
+      expect(verifyUnsubscribeToken(testEmail, legacyThreePart, beforeCutoff)).toEqual({
+        valid: true,
+        emailType: 'updates',
+      })
+
+      const afterCutoff = Date.parse('2027-03-01T00:00:00Z')
+      for (const token of [legacyTwoPart, legacyThreePart]) {
+        expect(verifyUnsubscribeToken(testEmail, token, afterCutoff)).toEqual({
+          valid: false,
+          reason: 'expired',
+        })
+      }
+    })
+
+    it('rejects a legacy link for another address', () => {
+      expect(verifyUnsubscribeToken('wrong@example.com', legacyThreePart, sentAt)).toEqual(INVALID)
+    })
+
+    it('rejects malformed tokens', () => {
+      for (const token of [
+        '',
+        'single-part',
+        'too:many:parts:here:invalid:x',
+        ':empty:parts:',
+        'v2:notanumber:marketing:abc:def',
+        'v2::marketing:abc:def',
+      ]) {
+        expect(verifyUnsubscribeToken(testEmail, token, sentAt)).toEqual({
+          valid: false,
+          reason: 'invalid',
+        })
+      }
     })
   })
 

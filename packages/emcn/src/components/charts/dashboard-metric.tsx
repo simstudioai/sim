@@ -50,8 +50,8 @@ export function DashboardMetric({
   const labelClassName = cn(
     'text-left',
     size === 'large'
-      ? 'text-[var(--text-secondary)] text-md leading-6'
-      : 'text-[var(--text-muted)] text-caption'
+      ? 'text-md leading-6 text-[var(--text-secondary)]'
+      : 'text-caption text-[var(--text-muted)]'
   )
   return (
     <div className='@container min-w-0' aria-busy={loading}>
@@ -86,7 +86,7 @@ export function DashboardMetric({
               <span
                 className={cn(
                   'shrink-0',
-                  size === 'large' && 'text-[0.5em] text-[var(--text-tertiary)] tracking-normal'
+                  size === 'large' && 'text-[0.5em] tracking-normal text-[var(--text-tertiary)]'
                 )}
               >
                 {unit}

@@ -67,7 +67,7 @@ export function DocsSearchProvider({ children, navigation, section }: DocsSearch
             <Dialog.Content
               className={cn(
                 docsDialogClass,
-                '-translate-x-1/2 fixed top-[10dvh] left-1/2 z-50 flex max-h-[80dvh] w-[calc(100%_-_32px)] max-w-[680px] flex-col overflow-hidden bg-[var(--docs-search-fill)] outline-none'
+                'fixed top-[10dvh] left-1/2 z-50 flex max-h-[80dvh] w-[calc(100%_-_32px)] max-w-[680px] -translate-x-1/2 flex-col overflow-hidden bg-[var(--docs-search-fill)] outline-none'
               )}
               onCloseAutoFocus={(event) => {
                 event.preventDefault()
@@ -104,7 +104,7 @@ export function DocsSearchTrigger({ compact = false }: DocsSearchTriggerProps) {
       aria-haspopup='dialog'
       onClick={(event) => show?.(event.currentTarget)}
       className={cn(
-        'flex items-center gap-1.5 rounded-lg text-[var(--docs-muted)] text-docs-nav transition-colors hover:bg-[var(--docs-hover)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 active:bg-[var(--docs-pressed)] motion-reduce:transition-none',
+        'flex items-center gap-1.5 rounded-lg text-docs-nav text-[var(--docs-muted)] transition-colors hover:bg-[var(--docs-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] active:bg-[var(--docs-pressed)] motion-reduce:transition-none',
         compact
           ? 'size-11 justify-center'
           : 'h-[30px] w-full border border-[var(--docs-border)] bg-[var(--docs-reading)] px-[7px]'
@@ -114,7 +114,7 @@ export function DocsSearchTrigger({ compact = false }: DocsSearchTriggerProps) {
       {!compact && (
         <>
           <span className='min-w-0 truncate'>Search docs…</span>
-          <kbd className='ml-auto inline-flex h-5 shrink-0 items-center justify-center whitespace-nowrap px-1 font-sans text-docs-keyboard'>
+          <kbd className='ml-auto inline-flex h-5 shrink-0 items-center justify-center px-1 font-sans text-docs-keyboard whitespace-nowrap'>
             ⌘ K
           </kbd>
         </>
@@ -173,7 +173,7 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
 
   return (
     <>
-      <div className='flex shrink-0 items-center gap-3 border-[var(--docs-border)] border-b px-5 py-3'>
+      <div className='flex shrink-0 items-center gap-3 border-b border-[var(--docs-border)] px-5 py-3'>
         <Search className='size-4 shrink-0 text-[var(--docs-muted)]' aria-hidden />
         <input
           ref={inputRef}
@@ -209,7 +209,7 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
           className='min-w-0 flex-1 bg-transparent text-docs-body outline-none placeholder:text-[var(--docs-placeholder)]'
         />
         <Dialog.Close
-          className='before:-inset-1.5 relative flex size-8 shrink-0 items-center justify-center rounded-md before:absolute hover:bg-[var(--docs-hover)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2'
+          className='relative flex size-8 shrink-0 items-center justify-center rounded-md before:absolute before:-inset-1.5 hover:bg-[var(--docs-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)]'
           aria-label='Close search'
         >
           <X className='size-4' aria-hidden />
@@ -222,7 +222,7 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
         )}
       >
         {!hasQuery && (
-          <p className='px-3 py-2 text-[var(--docs-muted)] text-docs-caption'>
+          <p className='px-3 py-2 text-docs-caption text-[var(--docs-muted)]'>
             Quick links · {sectionLabel}
           </p>
         )}
@@ -230,7 +230,7 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
           role='status'
           aria-live='polite'
           className={cn(
-            'p-6 text-center text-[var(--docs-muted)] text-docs-nav',
+            'p-6 text-center text-docs-nav text-[var(--docs-muted)]',
             results.length > 0 && !failed && 'sr-only'
           )}
         >
@@ -273,10 +273,10 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
               )}
             >
               <div className='min-w-0 flex-1'>
-                <div className='truncate text-[var(--docs-heading)] text-docs-nav'>
+                <div className='truncate text-docs-nav text-[var(--docs-heading)]'>
                   {result.content}
                 </div>
-                <div className='mt-1 truncate text-[var(--docs-muted)] text-docs-control'>
+                <div className='mt-1 truncate text-docs-control text-[var(--docs-muted)]'>
                   {result.breadcrumbs.join(' / ')}
                 </div>
               </div>
@@ -285,7 +285,7 @@ function SearchContents({ close, navigation, sectionLabel }: SearchContentsProps
           ))}
         </div>
       </div>
-      <div className='flex shrink-0 gap-4 border-[var(--docs-border)] border-t px-4 py-3 text-[var(--docs-muted)] text-docs-caption'>
+      <div className='flex shrink-0 gap-4 border-t border-[var(--docs-border)] px-4 py-3 text-docs-caption text-[var(--docs-muted)]'>
         <span>↑ ↓ Navigate</span>
         <span>Enter Open</span>
         <span className='ml-auto'>Esc Close</span>

@@ -159,6 +159,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  process.exitCode = undefined
+  rmSync(dir, { recursive: true, force: true })
   // A printed `next.command` is run as printed: a `{…}` placeholder belongs in its reason.
   for (const [line] of vi.mocked(console.log).mock.calls) {
     let printed: { next?: { command?: unknown } } | undefined
@@ -169,11 +171,6 @@ afterEach(() => {
     }
     expect(String(printed?.next?.command ?? '')).not.toContain('…')
   }
-})
-
-afterEach(() => {
-  process.exitCode = undefined
-  rmSync(dir, { recursive: true, force: true })
 })
 
 /** Stderr of an apply in human output, where its plan prints: a machine result carries it. */

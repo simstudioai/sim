@@ -123,8 +123,8 @@ export function useFetchedOptions({
   const surfaceId = `${blockId}:${subBlockId}`
   const hydrate = Boolean(
     valueToHydrate &&
-      !valueToHydrate.startsWith('<') &&
-      !hasLocalOption(localOptions, valueToHydrate)
+    !valueToHydrate.startsWith('<') &&
+    !hasLocalOption(localOptions, valueToHydrate)
   )
   const detailIds = useMemo(
     () =>
@@ -136,9 +136,9 @@ export function useFetchedOptions({
   const listInteractionEnabled = Boolean(selectorKey) && !isPreview && !disabled
   const listHydrationEnabled = Boolean(
     selectorKey &&
-      !listInteractionEnabled &&
-      !manifest.supportsDetail &&
-      (hydrate || detailIds.length > 0)
+    !listInteractionEnabled &&
+    !manifest.supportsDetail &&
+    (hydrate || detailIds.length > 0)
   )
   const list = useSelectorOptions(effectiveKey, {
     context,

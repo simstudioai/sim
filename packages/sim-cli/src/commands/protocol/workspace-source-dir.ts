@@ -447,28 +447,24 @@ function tableRowFindings(key: string, decl: TableDecl, text: string | undefined
   const rows = decl.rows
   if (!rows || text === undefined) return []
   const parsed = parseTableRows(key, text, rows, new Set(Object.keys(decl.columns)))
-  const read = parsed.diagnostics.map(
-    ({ code, severity, message, hint, span }): TableFinding => ({
-      code,
-      severity,
-      message,
-      ...(hint ? { hint } : {}),
-      file,
-      line: span?.line ?? 1,
-      column: span?.column ?? 1,
-    })
-  )
-  const refused = refusedTableRows(decl, parsed.data).map(
-    ({ row, errors }): TableFinding => ({
-      code: 'E_TABLE_ROWS',
-      severity: 'error',
-      message: `Line ${parsed.lines[row] ?? 1} does not fit the declared columns: ${errors.join('; ')}.`,
-      hint: `Write a value each column of ${KIND_LAYOUTS.table.declarationPath(key)} holds (a select cell names one of its options), fill every required column, and keep unique values unique.`,
-      file,
-      line: parsed.lines[row] ?? 1,
-      column: 1,
-    })
-  )
+  const read = parsed.diagnostics.map(({ code, severity, message, hint, span }): TableFinding => ({
+    code,
+    severity,
+    message,
+    ...(hint ? { hint } : {}),
+    file,
+    line: span?.line ?? 1,
+    column: span?.column ?? 1,
+  }))
+  const refused = refusedTableRows(decl, parsed.data).map(({ row, errors }): TableFinding => ({
+    code: 'E_TABLE_ROWS',
+    severity: 'error',
+    message: `Line ${parsed.lines[row] ?? 1} does not fit the declared columns: ${errors.join('; ')}.`,
+    hint: `Write a value each column of ${KIND_LAYOUTS.table.declarationPath(key)} holds (a select cell names one of its options), fill every required column, and keep unique values unique.`,
+    file,
+    line: parsed.lines[row] ?? 1,
+    column: 1,
+  }))
   return [...read, ...refused]
 }
 

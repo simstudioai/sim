@@ -14,7 +14,7 @@ Use [Gong](https://www.gong.io/) to list calls, read call details and transcript
 
 Look up an email address or phone number to find related calls, emails, meetings, CRM records, and engagement events, and inspect the returned data when preparing coaching reports or syncing conversations to another system.
 
-Connect Gong once as a Gong credential: a Gong technical administrator creates an access key and secret on the **API** page of the Gong company settings, then adds both. Sim calls `https://api.gong.io`; an account whose API page shows a different base URL is not supported by the credential yet. Workflows built with the earlier Gong block keep the access key and secret they entered in the block.
+Connect Gong once as a Gong credential: a Gong technical administrator creates an access key and secret on the **API** page of the Gong company settings, then adds both. Sim calls `https://api.gong.io`; an account whose API page shows a different base URL is not supported. Workflows built with the earlier Gong block keep the access key and secret they entered in the block.
 
 **Create Call** uploads metadata and asks Gong to fetch the recording from a media URL. **Assign Flow Prospects** and **Unassign Flow Prospects** change a prospect’s Engage flow assignments. **Purge Email Address** and **Purge Phone Number** request deletion of associated Gong data. [Gong processes these deletions in the background](https://help.gong.io/docs/delete-personal-data); a returned request ID does not confirm completion.
 {/* MANUAL-CONTENT-END */}
@@ -1201,9 +1201,9 @@ Trigger workflow when a call is completed and processed in Gong
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `gongJwtPublicKeyPem` | string | No | Required only when your Gong rule uses **Signed JWT header**. Sim verifies RS256, `webhook_url`, and `body_sha256` per Gong. If empty, only the webhook URL path authenticates the request. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Gong JWT public key \(optional\) | Text | No | Required only when your Gong rule uses **Signed JWT header**. Sim verifies RS256, `webhook_url`, and `body_sha256` per Gong. If empty, only the webhook URL path authenticates the request. |
 
 #### Output
 
@@ -1250,9 +1250,9 @@ Generic webhook trigger for all Gong events
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `gongJwtPublicKeyPem` | string | No | Required only when your Gong rule uses **Signed JWT header**. Sim verifies RS256, `webhook_url`, and `body_sha256` per Gong. If empty, only the webhook URL path authenticates the request. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Gong JWT public key \(optional\) | Text | No | Required only when your Gong rule uses **Signed JWT header**. Sim verifies RS256, `webhook_url`, and `body_sha256` per Gong. If empty, only the webhook URL path authenticates the request. |
 
 #### Output
 

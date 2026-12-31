@@ -27,9 +27,9 @@ import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/applica
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
   loadWorkflowGraph,
+  readWorkflowGraph,
   type ReadWorkflowGraphInput,
   type ReadWorkflowGraphResult,
-  readWorkflowGraph,
 } from '@/lib/workflows/application/read-workflow-graph'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import {

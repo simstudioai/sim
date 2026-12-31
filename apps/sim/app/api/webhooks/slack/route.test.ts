@@ -32,15 +32,17 @@ vi.mock('@/lib/webhooks/providers/slack', () => ({
   resolveSlackEventKey: () => null,
 }))
 
-vi.mock('@/lib/slack-search/app-configuration', () => ({ loadSlackAppConfiguration: mockLoadApp }))
-vi.mock('@/lib/knowledge/application/slack-search/ingress', () => ({
+vi.mock('@/lib/slack-search/app-configuration', () => ({
+  loadSlackAppConfiguration: mockLoadApp,
+}))
+vi.mock('@/lib/slack-search/application/ingress', () => ({
   resolveSlackAppInstallation: { execute: mockResolveInstallation },
 }))
-vi.mock('@/lib/slack-search/dispatcher', () => ({ dispatchSlackSearch: mockSearch }))
-vi.mock('@/lib/knowledge/application/slack-search/commands', () => ({
+vi.mock('@/ee/slack-search/lib/dispatcher', () => ({ dispatchSlackSearch: mockSearch }))
+vi.mock('@/ee/slack-search/application/commands', () => ({
   receiveSlackSearchCommand: { execute: vi.fn() },
 }))
-vi.mock('@/lib/knowledge/application/slack-search/outbox', () => ({
+vi.mock('@/ee/slack-search/application/outbox', () => ({
   dispatchSlackSearchTurn: vi.fn(),
 }))
 vi.mock('@/lib/webhooks/slack-custom-ingress', () => ({

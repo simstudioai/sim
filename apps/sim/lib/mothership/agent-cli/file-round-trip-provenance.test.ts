@@ -386,9 +386,10 @@ describe.each(['download', 'stdout', 'stdout with pending sibling'] as const)(
           mode === 'stdout with pending sibling'
             ? downloadTrace.beginPendingActivation()
             : undefined
-        const download = await (mode === 'download'
-          ? execute(['files', 'get', SOURCE.id, '-o', input], downloadTrace)
-          : execute(['files', 'get', SOURCE.id], downloadTrace, input)
+        const download = await (
+          mode === 'download'
+            ? execute(['files', 'get', SOURCE.id, '-o', input], downloadTrace)
+            : execute(['files', 'get', SOURCE.id], downloadTrace, input)
         ).finally(() => settleSibling?.())
         expect(download, JSON.stringify(download)).toMatchObject({ success: true })
         expect(await readFile(input, 'utf8')).toBe(CONTENT)

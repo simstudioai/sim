@@ -62,7 +62,7 @@ import { CORE_TRIGGER_TYPES } from '@/app/workspace/.../utils'
 
 ## Import Order
 
-Biome's `organizeImports` (`biome.json`) owns import order; `bun run lint` autofixes it.
+`bun fmt` (`[fmt.sortImports]` in `bunfig.toml`) owns import order; `bun run format` autofixes it.
 
 ## Type Imports
 

@@ -87,13 +87,17 @@ export declare const column: {
     const O extends readonly [string, ...string[]],
     const N extends string | undefined = undefined,
     const R extends boolean = false,
-  >(options: SelectOptions<N, R> & { options: O; multiple?: false }): Column<O[number], N, R>
+  >(
+    options: SelectOptions<N, R> & { options: O; multiple?: false }
+  ): Column<O[number], N, R>
   /** Several options per cell. */
   select<
     const O extends readonly [string, ...string[]],
     const N extends string | undefined = undefined,
     const R extends boolean = false,
-  >(options: SelectOptions<N, R> & { options: O; multiple: true }): Column<O[number][], N, R>
+  >(
+    options: SelectOptions<N, R> & { options: O; multiple: true }
+  ): Column<O[number][], N, R>
 }
 
 /** Any column, whatever it holds. */
@@ -123,23 +127,18 @@ export declare function defineTable<const C extends Record<string, AnyColumn>>(
 ): TableDeclaration<C>
 
 /** The stored name of column `K`: its `name` option, else its key. */
-type StoredName<K, C> = C extends Column<unknown, infer N, boolean>
-  ? [N] extends [string]
-    ? N
-    : K
-  : K
+type StoredName<K, C> =
+  C extends Column<unknown, infer N, boolean> ? ([N] extends [string] ? N : K) : K
 
 /** A cell of column `C`: its value, or `null` when the column is not required. */
-type CellOf<C> = C extends Column<infer V, infer _N, infer R>
-  ? R extends true
-    ? V
-    : V | null
-  : never
+type CellOf<C> =
+  C extends Column<infer V, infer _N, infer R> ? (R extends true ? V : V | null) : never
 
 /**
  * A declared table's row, keyed by stored column name: `RowOf<typeof leads>`. A cell of a column
  * that is not required may be `null`.
  */
-export type RowOf<T> = T extends TableDeclaration<infer C>
-  ? { [K in keyof C as StoredName<K, C[K]>]: CellOf<C[K]> }
-  : never
+export type RowOf<T> =
+  T extends TableDeclaration<infer C>
+    ? { [K in keyof C as StoredName<K, C[K]>]: CellOf<C[K]> }
+    : never

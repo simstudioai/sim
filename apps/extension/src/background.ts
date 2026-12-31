@@ -9,6 +9,7 @@ import {
   SIM_ORIGIN,
 } from '@/config'
 import { captureIntentSchema } from '@/intent'
+import { registerMeetSpeakers } from '@/meet/uploads'
 import { registerSimLinkOmnibox } from '@/omnibox'
 import { registerShortHostVisits } from '@/short-hosts'
 import { digestUrl } from '@/utils'
@@ -92,6 +93,7 @@ function open(tab: chrome.tabs.Tab, trigger: 'page' | 'selection' | 'keyboard') 
 
 registerSimLinkOmnibox()
 registerShortHostVisits()
+registerMeetSpeakers()
 chrome.runtime.onInstalled.addListener(() => {
   void configure().catch(() => logger.warn('Could not initialize extension controls'))
 })

@@ -96,6 +96,7 @@ describe('table run dispatcher against real PostgreSQL', () => {
       scope: { groupIds: ['group-1'] },
       isManualRun: true,
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     })
     await runDispatcherToCompletion(dispatchId, 2)
 

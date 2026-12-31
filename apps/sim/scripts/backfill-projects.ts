@@ -384,9 +384,8 @@ The registered migration first commits the durable column-authority switch after
             'Repair requires DATABASE_URL and MIGRATION_DATABASE_URL to identify the same database'
           )
         repairRuntimeLoaded = true
-        const { repairArchivedProjectEnvironment, repairProjectGrouping } = await import(
-          '@/lib/projects/backfill-repair'
-        )
+        const { repairArchivedProjectEnvironment, repairProjectGrouping } =
+          await import('@/lib/projects/backfill-repair')
         for (const repair of manifest.repairs) {
           if (completedRepairs.has(repair.workspaceId)) continue
           if (stop || attempts >= maxBatches || performance.now() - started >= seconds * 1000) break
@@ -439,7 +438,7 @@ The registered migration first commits the durable column-authority switch after
           await sleep(pauseMs)
         }
       } else {
-        for (let position = 0; position < pending.length; ) {
+        for (let position = 0; position < pending.length;) {
           if (stop || attempts >= maxBatches || performance.now() - started >= seconds * 1000) break
           await assertLock()
           const indices = [pending[position++]]

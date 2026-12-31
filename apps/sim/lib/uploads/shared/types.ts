@@ -79,6 +79,8 @@ export type StorageContext =
   | 'logs'
   | 'workspace-logos'
   | 'organization-logos'
+  /** A meeting's audio, kept only until it is transcribed again; never served. */
+  | 'meeting-audio'
 
 /**
  * The contexts stored under the `workspace/` key prefix. They share a bucket and

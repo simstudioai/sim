@@ -78,21 +78,19 @@ const READ_ONLY_STATEMENT = /^(select|with|show|describe|desc|explain|exists)\b/
  * for inserts, is preserved).
  */
 function ensureJsonFormat(query: string): string {
-  const trimmed = query.trim().replace(/;+\s*$/, '')
+  // The lookbehind starts a match only at the first `;` of a run, so a long run is read once.
+  const trimmed = query.trim().replace(/(?<!;);+$/, '')
   if (!READ_ONLY_STATEMENT.test(trimmed)) {
     return trimmed
   }
-  const masked = maskSqlNoise(trimmed)
-  const formatClause = /\bformat\s+[a-z0-9_]+\b/gi
-  const spans: Array<[number, number]> = []
-  for (let match = formatClause.exec(masked); match !== null; match = formatClause.exec(masked)) {
-    spans.push([match.index, match.index + match[0].length])
+  let result = ''
+  let cursor = 0
+  for (const match of maskSqlNoise(trimmed).matchAll(/\bformat\s+[a-z0-9_]+\b/gi)) {
+    result += trimmed.slice(cursor, match.index)
+    cursor = match.index + match[0].length
   }
-  let result = trimmed
-  for (let i = spans.length - 1; i >= 0; i--) {
-    result = result.slice(0, spans[i][0]) + result.slice(spans[i][1])
-  }
-  return `${result.replace(/\s+$/, '')}\nFORMAT JSON`
+  result += trimmed.slice(cursor)
+  return `${result.trimEnd()}\nFORMAT JSON`
 }
 
 /**

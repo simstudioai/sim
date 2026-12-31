@@ -14,6 +14,7 @@ import {
   copyTraceSpansWithoutCosts,
   externalizeExecutionData,
   materializeExecutionData,
+  materializeExecutionDataForDisplay,
   materializeExecutionDataForDisplayWithBlockOutputs,
   projectExecutionDataForDisplay,
   RESOLVED_SECRET_PROVENANCE_KEY,
@@ -842,5 +843,66 @@ describe('copyTraceSpansWithoutCosts', () => {
       tokens: { total: 900 },
     })
     expect(span.providerTiming.duration).toBe(5)
+  })
+})
+
+describe('materializeExecutionDataForDisplay for a span outline', () => {
+  const RUN_PROVENANCE = {
+    version: 1 as const,
+    complete: true,
+    entries: [{ name: 'OPENAI_API_KEY', encryptedValue: 'ciphertext' }],
+    scope: { userId: 'user-1', workspaceId: 'workspace-1' },
+  }
+
+  /** A span whose output is a value stored apart from the row, which the projection withholds. */
+  function rowWithStoredSpanOutput(): Record<string, unknown> {
+    return {
+      finalOutput: { answer: 'done' },
+      traceSpans: [
+        {
+          id: 'span-1',
+          name: 'Function 1',
+          type: 'function',
+          duration: 1,
+          startTime: '2026-07-31T00:00:00.000Z',
+          endTime: '2026-07-31T00:00:00.001Z',
+          input: { code: 'return 12345678' },
+          output: {
+            __simLargeValueRef: true,
+            version: 1,
+            id: 'lv_cccccccccccc',
+            kind: 'object',
+            size: 64,
+          },
+        },
+      ],
+      executionState: { resolvedSecretTraceProvenance: RUN_PROVENANCE },
+    }
+  }
+
+  beforeEach(() => {
+    projectionLogger.warn.mockClear()
+  })
+
+  it('walks the span content for the full detail, withholding the stored output', async () => {
+    await materializeExecutionDataForDisplay(rowWithStoredSpanOutput(), CONTEXT)
+
+    expect(projectionLogger.warn).toHaveBeenCalled()
+  })
+
+  it('drops span content before the projection for an outline, keeping the rest of the run', async () => {
+    const displayData = await materializeExecutionDataForDisplay(
+      rowWithStoredSpanOutput(),
+      CONTEXT,
+      { omitTraceSpanContent: true }
+    )
+
+    // The projection never walked the span content: nothing was withheld or warned about.
+    expect(projectionLogger.warn).not.toHaveBeenCalled()
+    const [span] = displayData.traceSpans as TraceSpan[]
+    expect(span).toMatchObject({ id: 'span-1', name: 'Function 1' })
+    expect(span).not.toHaveProperty('input')
+    expect(span).not.toHaveProperty('output')
+    expect(displayData.finalOutput).toEqual({ answer: 'done' })
   })
 })

@@ -1,4 +1,4 @@
-import { type ParserOptions, parse } from '@babel/parser'
+import { parse, type ParserOptions } from '@babel/parser'
 import type { Expression, MemberExpression, Node } from '@babel/types'
 import {
   findWorkflowReferenceTokens,
@@ -24,13 +24,11 @@ interface CodeFileSyntaxError {
  * the file keeps as written and the run resolves as it does a rewritten `$ref`.
  */
 export type CodeFileRef = { start: number; end: number } & (
-  | { kind: 'ref'; segments: RefSegment[]; tag?: true }
-  | { kind: 'env'; name: string }
+  { kind: 'ref'; segments: RefSegment[]; tag?: true } | { kind: 'env'; name: string }
 )
 
 type FromCodeFileResult =
-  | { ok: true; code: string; refs: CodeFileRef[] }
-  | { ok: false; errors: CodeFileSyntaxError[] }
+  { ok: true; code: string; refs: CodeFileRef[] } | { ok: false; errors: CodeFileSyntaxError[] }
 
 /**
  * Stored function code runs as a module-or-script body with top-level `return`, `await` and

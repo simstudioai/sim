@@ -145,8 +145,7 @@ export const listRunsTool: ToolConfig<DagsterListRunsParams, DagsterListRunsResp
     const data = await parseDagsterGraphqlResponse<{ runsOrError?: unknown }>(response)
 
     const result = data.data?.runsOrError as
-      | { results?: DagsterListRunsGraphqlRow[]; message?: string }
-      | undefined
+      { results?: DagsterListRunsGraphqlRow[]; message?: string } | undefined
     if (!result) throw new Error('Unexpected response from Dagster')
 
     if (!Array.isArray(result.results)) {

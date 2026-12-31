@@ -29,6 +29,10 @@ export const getAllowedProvidersContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
+      /**
+       * Every provider the deployment hides: those `BLACKLISTED_PROVIDERS` names and, when
+       * `ALLOWED_MODEL_PROVIDERS` is set, every provider it leaves out.
+       */
       blacklistedProviders: z.array(z.string()),
     }),
   },

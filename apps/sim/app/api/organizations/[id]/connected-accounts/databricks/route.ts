@@ -14,13 +14,13 @@ import {
 } from '@/lib/credential-groups/application/configure-organization-mcp'
 import {
   getOrganizationDatabricksSetup,
-  getOrganizationDatabricksSetupOperation,
+  getOrganizationMcpSetupOperation,
 } from '@/lib/credential-groups/application/organization-databricks-setup'
 
 export const GET = defineInternalJsonRoute({
   contract: getOrganizationDatabricksSetupContract,
   auth: internalSessionAuth,
-  operation: getOrganizationDatabricksSetupOperation,
+  operation: getOrganizationMcpSetupOperation,
   rateLimit: internalRateLimits.user({ bucketName: 'organization-databricks-setup' }),
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),

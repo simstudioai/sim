@@ -12,8 +12,8 @@ export function SelfHost() {
     <SettingsPanel>
       <div className='flex items-center justify-between px-2'>
         <div className='flex flex-col justify-center gap-[1px]'>
-          <span className='text-[var(--text-body)] text-sm'>Chat keys</span>
-          <span className='text-[var(--text-muted)] text-caption'>
+          <span className='text-sm text-[var(--text-body)]'>Chat keys</span>
+          <span className='text-caption text-[var(--text-muted)]'>
             Model-provider keys that power Chat on this deployment.
           </span>
         </div>

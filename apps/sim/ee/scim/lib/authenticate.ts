@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import type { ScimConnectionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { scimConnection, scimCredential } from '@sim/db/schema'
@@ -7,7 +8,7 @@ import { generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { parseBearerToken } from '@/lib/auth/oauth-access-token'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 import { ScimError } from '@/ee/scim/lib/protocol/errors'
 
 const logger = createLogger('ScimAuthenticate')
@@ -123,9 +124,33 @@ export async function authenticateScimRequest(
     .limit(1)
 
   if (!row) throw unauthorized()
-  if (row.revokedAt) throw unauthorized()
-  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) throw unauthorized()
-  if (row.status !== 'active') throw unauthorized()
+  const rejection = row.revokedAt
+    ? 'credential_revoked'
+    : row.expiresAt && row.expiresAt.getTime() <= Date.now()
+      ? 'credential_expired'
+      : row.status !== 'active'
+        ? 'connection_disabled'
+        : null
+  if (rejection) {
+    recordAccessDenied({
+      key: `${row.credentialId}:${rejection}`,
+      params: {
+        workspaceId: null,
+        actorId: null,
+        action: AuditAction.SCIM_CREDENTIAL_REJECTED,
+        resourceType: AuditResourceType.SCIM_CONNECTION,
+        resourceId: row.connectionId,
+        description: 'Rejected a SCIM credential that is no longer valid',
+        metadata: {
+          organizationId: row.organizationId,
+          credentialId: row.credentialId,
+          reason: rejection,
+        },
+        request,
+      },
+    })
+    throw unauthorized()
+  }
 
   /**
    * The entitlement is checked on every request, not only when the connection is

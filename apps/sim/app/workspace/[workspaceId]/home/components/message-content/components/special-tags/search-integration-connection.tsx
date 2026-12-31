@@ -69,7 +69,7 @@ function SearchIntegrationConnectionControl({
       />
       {connection.pending && <Chip onClick={connection.cancel}>Cancel</Chip>}
       {connection.error && (
-        <div role='alert' className='px-2 py-2 text-[var(--text-error)] text-caption'>
+        <div role='alert' className='px-2 py-2 text-caption text-[var(--text-error)]'>
           {connection.error}{' '}
           <Chip onClick={connection.inventoryError ? () => void connection.retry() : handleConnect}>
             Retry

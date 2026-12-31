@@ -75,7 +75,7 @@ export function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
           </div>
         </div>
         {onViewAll && (
-          <div className='border-[var(--border)] border-t p-1'>
+          <div className='border-t border-[var(--border)] p-1'>
             <Chip
               leftIcon={BookOpen}
               onClick={() => {

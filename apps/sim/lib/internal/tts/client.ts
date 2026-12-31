@@ -32,7 +32,6 @@ export interface TtsAudioResult {
   audioBuffer: Buffer
   format: string
   mimeType: string
-  duration?: number
 }
 
 export type OpenAiTtsOperationInput = Omit<OpenAiTtsParams, 'voice'> & { voice?: string }

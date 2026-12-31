@@ -1,4 +1,6 @@
 import type { AirtableDeleteParams, AirtableDeleteResponse } from '@/tools/airtable/types'
+import { airtableTableUrl } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableDeleteRecordsTool: ToolConfig<AirtableDeleteParams, AirtableDeleteResponse> = {
@@ -7,6 +9,7 @@ export const airtableDeleteRecordsTool: ToolConfig<AirtableDeleteParams, Airtabl
   description: 'Delete one or more records from an Airtable table by ID',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -43,7 +46,7 @@ export const airtableDeleteRecordsTool: ToolConfig<AirtableDeleteParams, Airtabl
 
   request: {
     url: (params) => {
-      const base = `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}`
+      const base = airtableTableUrl(params)
       const ids = (params.recordIds ?? [])
         .map((id) => (id == null ? '' : String(id).trim()))
         .filter(Boolean)

@@ -23,6 +23,16 @@ interface TableViewResourceInput extends TableViewInput {
   viewId: string
 }
 
+interface TableViewWriteInput {
+  /**
+   * Whether a filter, sort, or layout reference naming no live column is refused. Absent means
+   * strict, which is right for a caller that authored the config in this request; the first-party
+   * grid passes `false` because it carries refs forward through autosave rather than authoring
+   * them (see `CreateTableViewData.strictRefs`).
+   */
+  strictRefs?: boolean
+}
+
 function rethrowViewError(error: unknown): never {
   if (error instanceof TableViewValidationError) {
     throw new OrchestrationError('validation', error.message)
@@ -65,7 +75,7 @@ export const readTableViewUseCase = defineAuthorizedTableUseCase({
   },
 })
 
-export interface CreateTableViewInput extends TableViewInput {
+export interface CreateTableViewInput extends TableViewInput, TableViewWriteInput {
   name: string
   config: TableViewConfig
   /** Make the new view the table's default, demoting the previous one in the same transaction. */
@@ -93,7 +103,7 @@ export const createTableViewUseCase = defineAuthorizedTableUseCase({
         isDefault: input.isDefault,
         userId: attribution.attributedUserId,
         columns,
-        strictRefs: true,
+        strictRefs: input.strictRefs ?? true,
       })
       return { view, table: context.table, columns }
     } catch (error) {
@@ -112,7 +122,7 @@ export const createTableViewUseCase = defineAuthorizedTableUseCase({
   },
 })
 
-export interface UpdateTableViewInput extends TableViewResourceInput {
+export interface UpdateTableViewInput extends TableViewResourceInput, TableViewWriteInput {
   name?: string
   config?: TableViewConfig
   configPatch?: TableViewConfig
@@ -149,7 +159,7 @@ export const updateTableViewUseCase = defineAuthorizedTableUseCase({
         configPatch: input.configPatch,
         isDefault: input.isDefault,
         columns,
-        strictRefs: true,
+        strictRefs: input.strictRefs ?? true,
       })
       if (!view)
         throw new OrchestrationError(

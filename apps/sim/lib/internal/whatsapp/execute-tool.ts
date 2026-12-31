@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import type { z } from 'zod'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
@@ -44,6 +45,7 @@ async function executeParsed<S extends z.ZodType>(
     userId,
     requestId: request.requestId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     workflowId: request.context.workflowId,
     executionId: request.context.executionId,
     signal: request.signal,

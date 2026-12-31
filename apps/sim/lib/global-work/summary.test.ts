@@ -18,10 +18,10 @@ function getCapturedQuery(): SQL {
 
 import {
   buildZeroFilledGlobalWorkDailySeries,
-  GLOBAL_WORK_FORMULA,
   getGlobalWorkMonthWindow,
   getGlobalWorkSummary,
   getLatestCompletedGlobalWorkMonth,
+  GLOBAL_WORK_FORMULA,
 } from '@/lib/global-work/summary'
 
 afterAll(resetDbChainMock)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  holdsPlace,
   requeuedFields,
   resendVerdict,
 } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
@@ -23,16 +24,28 @@ describe('requeuedFields', () => {
     expect(fields.heldSurface).toBeUndefined()
   })
 
-  it.each(['stop-failed', 'failed'] as const)(
+  it.each([
+    ['stop-failed', 'user'],
+    ['failed', 'refused'],
+  ] as const)(
     'leaves a %s send for the user, adoptable by its chatless surface',
-    (reason) => {
-      expect(requeuedFields(reason, 4, 'ws-1:home')).toEqual({
-        hold: 'user',
-        heldSurface: 'ws-1:home',
-      })
-      expect(requeuedFields(reason, 4, undefined)).toEqual({ hold: 'user' })
+    (reason, hold) => {
+      expect(requeuedFields(reason, 4, 'ws-1:home')).toEqual({ hold, heldSurface: 'ws-1:home' })
+      expect(requeuedFields(reason, 4, undefined)).toEqual({ hold })
     }
   )
+
+  it('keeps a correction whose Stop did not settle ahead of later messages, but not a refusal', () => {
+    const correction = {
+      id: 'c',
+      content: 'use the second table',
+      ...requeuedFields('stop-failed', 0, undefined),
+    }
+    const refused = { id: 'r', content: 'compare them', ...requeuedFields('failed', 0, undefined) }
+
+    expect(holdsPlace(correction)).toBe(true)
+    expect(holdsPlace(refused)).toBe(false)
+  })
 
   it('sends a withdrawn message again as soon as the queue drains', () => {
     expect(requeuedFields('withdrawn', 1, undefined)).toEqual({})

@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { TERMINAL_TOOL_NAME, type TerminalOperation } from '@sim/terminal-protocol'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { cliCommandToolName } from '@/lib/mothership/agent-cli/approval'
 import type { AsyncCompletionSignal } from '@/lib/mothership/async-runs/lifecycle'
 import { PERMISSION_WAIT_TIMEOUT_MS } from '@/lib/mothership/constants'
@@ -75,11 +75,6 @@ export const TOOL_AWAITING_APPROVAL_STATUS = MothershipStreamV1ToolStatus.awaiti
  *
  * Headless one-shot executions are never gated: nobody is there to answer, and
  * blocking them would hang the run until the permission wait expires.
- *
- * This is the dispatch lane's answer, and it needs a streaming context. A lane
- * that has none — the in-band route — asks `toolRequiresApprovalLane` instead,
- * which lives beside the tool router so a caller needing only the predicate does
- * not pull this module's permission pub/sub in with it.
  */
 export function toolCallNeedsApproval(
   toolName: string,
@@ -183,7 +178,7 @@ async function emitGateResult(
     logger.warn('Failed to emit permission gate tool result', {
       toolCallId,
       toolName,
-      error: getErrorMessage(err),
+      error: getSafeErrorDiagnostics(err),
     })
   }
 }
@@ -218,7 +213,7 @@ async function emitApprovedCall(
     logger.warn('Failed to emit approved tool call frame', {
       toolCallId,
       toolName,
-      error: getErrorMessage(err),
+      error: getSafeErrorDiagnostics(err),
     })
   }
 }

@@ -21,7 +21,6 @@ import {
 } from '@sim/testing/mocks/large-value-metadata.mock'
 import { maskClientMock, maskClientMockFns } from '@sim/testing/mocks/mask-client.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsExecutionMock,
   uploadsExecutionMockFns,
@@ -30,9 +29,11 @@ import {
   uploadsMetadataMock,
   uploadsMetadataMockFns,
 } from '@sim/testing/mocks/uploads-metadata.mock'
+import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as retention from '@/lib/billing/retention'
 import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-deleted'
+import { runWithExecutionMemoryGuard } from '@/lib/core/execution-limits/memory'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import type { LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
@@ -135,7 +136,7 @@ vi.mock('@/executor', () => ({
   Executor: class {
     constructor(args: unknown) {
       executorConstructorMock(args)
-      // biome-ignore lint/correctness/noConstructorReturn: returning the instance overrides `new Executor(...)` so consumers get the mocked methods
+      // eslint-disable-next-line no-constructor-return -- returning the instance overrides `new Executor(...)` so consumers get the mocked methods
       return {
         execute: executorExecuteMock,
         executeFromBlock: executorExecuteMock,
@@ -1034,15 +1035,32 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       clearLargeValueCacheForTests()
     })
 
-    it.each(['source execution', 'trusted key', 'resume', 'input'] as const)(
+    it.each([
+      'source execution',
+      'trusted key',
+      'resume',
+      'child workflow resume',
+      'input',
+    ] as const)(
       'masks cached manifest content with %s access and stores it under the new execution',
       async (mode) => {
-        const manifest = createManifest()
+        const isChildResume = mode === 'child workflow resume'
+        const isResume = mode === 'resume' || isChildResume
+        const manifest = createManifest(
+          'workspace-1',
+          isChildResume ? 'child-workflow' : 'workflow-1'
+        )
         const state = createRestoredState(manifest)
+        if (isChildResume)
+          state.trustedLargeValueAccess = {
+            executionIds: ['source-execution'],
+            largeValueKeys: [],
+            fileKeys: [],
+          }
         if (mode === 'trusted key')
           state.trustedLargeValueAccess!.largeValueKeys = [manifest.chunks[0].ref.key!]
         const snapshot = createPiiSnapshot(
-          mode === 'resume' ? state : undefined,
+          isResume ? state : undefined,
           mode === 'input' ? { result: manifest } : {}
         )
         if (mode === 'input') snapshot.metadata.largeValueExecutionIds = ['source-execution']
@@ -1050,7 +1068,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
           snapshot,
           callbacks: {},
           loggingSession: loggingSession as unknown as LoggingSession,
-          ...(mode === 'resume' || mode === 'input'
+          ...(isResume || mode === 'input'
             ? {}
             : {
                 runFromBlock: {
@@ -1112,13 +1130,12 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     })
 
     it.each([
-      ['another workspace', 'workspace-2', 'workflow-1', 'source-execution'],
-      ['another workflow', 'workspace-1', 'workflow-2', 'source-execution'],
-      ['an unauthorized execution', 'workspace-1', 'workflow-1', 'unrelated-execution'],
+      ['another workspace', 'workspace-2', 'source-execution'],
+      ['an unauthorized execution', 'workspace-1', 'unrelated-execution'],
     ])(
       'refuses cached manifest content from %s before reading storage',
-      async (_, workspaceId, workflowId, executionId) => {
-        const state = createRestoredState(createManifest(workspaceId, workflowId, executionId))
+      async (_, workspaceId, executionId) => {
+        const state = createRestoredState(createManifest(workspaceId, 'workflow-1', executionId))
         await expect(
           executeWorkflowCore({
             snapshot: createPiiSnapshot(),
@@ -1570,6 +1587,43 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     )
     expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
     expect(clearExecutionCancellationMock).toHaveBeenCalledWith('execution-1')
+  })
+
+  it('finalizes a run the memory guard stopped as failed with the memory error', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let rssBytes = 0
+    executorExecuteMock.mockResolvedValue({
+      success: false,
+      status: 'cancelled',
+      output: {},
+      logs: [],
+      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
+    })
+
+    const result = await runWithExecutionMemoryGuard(
+      4 * 1024 ** 3,
+      undefined,
+      async (signal) => {
+        rssBytes = 3.8 * 1024 ** 3
+        vi.advanceTimersByTime(5_000)
+        return executeWorkflowCore({
+          snapshot: createSnapshot() as unknown as ExecutionSnapshot,
+          callbacks: {},
+          loggingSession: loggingSession as unknown as LoggingSession,
+          abortSignal: signal,
+        })
+      },
+      () => ({ rssBytes, heapUsedBytes: 0, heapLimitBytes: 4 * 1024 ** 3 })
+    )
+    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
+
+    expect(result.status).toBe('cancelled')
+    expect(safeCompleteWithErrorMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: { message: 'This run used too much memory and was stopped' },
+      })
+    )
+    expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
   })
 
   /**

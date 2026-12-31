@@ -14,7 +14,7 @@ import {
   listAdminCredentialsInput,
 } from '@/lib/admin/credentials/inputs'
 import { adminCredentialOperations } from '@/lib/admin/credentials/operations'
-import { requireAdmin } from '@/lib/admin/operation'
+import { type AdminUseCaseArgs, defineAdminUseCase, requireAdmin } from '@/lib/admin/operation'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
@@ -37,21 +37,18 @@ function presentCredential(record: CredentialRecord) {
   }
 }
 
-type AdminOperation = (typeof adminCredentialOperations)[keyof typeof adminCredentialOperations]
+type CredentialOperation =
+  (typeof adminCredentialOperations)[keyof typeof adminCredentialOperations]
 /** Credential management is human-only: a service credential is refused whatever its access. */
-function humanAdminUseCase<const O extends AdminOperation, I, R>(
+function humanAdminUseCase<const O extends CredentialOperation, I, R>(
   operation: O,
   execute: (input: I, humanEmail: string) => Promise<R>
 ): OperationUseCase<O, I, R> {
-  return {
-    operation,
-    async execute({ principal, input }) {
-      const admin = requireAdmin(principal, 'read')
-      if (admin.credential.kind !== 'environment' || !admin.credential.humanEmail)
-        throw new OrchestrationError('forbidden', 'Human Admin dashboard access required')
-      return execute(input, admin.credential.humanEmail)
-    },
-  }
+  return defineAdminUseCase(operation, async ({ admin, input }: AdminUseCaseArgs<I>) => {
+    if (admin.credential.kind !== 'environment' || !admin.credential.humanEmail)
+      throw new OrchestrationError('forbidden', 'Human Admin dashboard access required')
+    return execute(input, admin.credential.humanEmail)
+  })
 }
 
 export const issueAdminCredential = humanAdminUseCase(
@@ -176,6 +173,6 @@ export const readCurrentAdminCredential: OperationUseCase<
 > = {
   operation: adminCredentialOperations.current,
   async execute({ principal }: { principal: Principal }) {
-    return { principal: requireAdmin(principal, 'read') }
+    return { principal: requireAdmin(principal, adminCredentialOperations.current.access) }
   },
 }

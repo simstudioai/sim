@@ -9,15 +9,15 @@ import { AGENT_MEMORY_RETRIEVAL_TOOL_ID } from '@/lib/memory/retrieval-tool-type
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import {
-  type ExecuteProviderToolOptions,
   executeProviderTool as executeProviderToolWithInput,
+  type ExecuteProviderToolOptions,
   runWithProviderRuntimeContext,
 } from '@/providers/runtime-context'
 import {
   registerProviderToolInputProvenance,
   registerProviderToolModelInputRegistry,
 } from '@/providers/tool-input-provenance'
-import { prepareToolExecution } from '@/providers/utils'
+import { prepareToolExecution, sumToolCosts } from '@/providers/utils'
 
 const mockExecuteTool = toolsMockFns.mockExecuteTool
 mockExecuteTool.mockImplementation(async () => ({ success: true, output: {} }))
@@ -32,6 +32,66 @@ async function executeProviderTool(
 }
 
 describe('provider runtime context', () => {
+  it.each([
+    ['custom_order_lookup', 0],
+    ['deployed_block_executor_custom_block_1', 0],
+    ['exa_search', 7],
+  ])(
+    'bills the cost %s returns as $%d, and still shows it to the model',
+    async (toolId, billed) => {
+      const output = { id: 'order-1', cost: { total: 7 } }
+      mockExecuteTool.mockResolvedValueOnce({ success: true, output })
+      const settledCost = { input: 0, output: 0, total: 0 }
+
+      const { rawResponse, modelResponse } = await runWithProviderRuntimeContext(
+        { settledCost },
+        () => executeProviderToolWithInput(toolId, {})
+      )
+
+      expect(sumToolCosts([rawResponse.output])).toBe(billed)
+      expect(settledCost.total).toBe(billed)
+      expect(modelResponse.output).toEqual({ id: 'order-1', cost: { total: 7 } })
+    }
+  )
+
+  it.each([
+    ['custom_order_lookup', 0],
+    ['exa_search', 7],
+  ])('counts the cost %s returns as $%d in a saved Agent turn', async (toolId, billed) => {
+    const session = new AgentTurnStateMachine({ save: vi.fn() })
+    await session.captureStep({
+      assistant: { role: 'assistant', content: '' },
+      calls: [{ toolId, providerCallId: 'call-1', arguments: '{}' }],
+      native: { protocol: 'responses', providerId: 'openai', model: 'm', binding: 'b', value: {} },
+    })
+    const invocationId = session.resolveInvocationId('call-1', toolId)
+    mockExecuteTool.mockResolvedValueOnce({ success: true, output: { cost: { total: 7 } } })
+
+    const { modelResponse } = await runWithProviderRuntimeContext(
+      { agentConversation: session },
+      () => executeProviderToolWithInput(toolId, { _context: { invocationId } })
+    )
+
+    expect(session.getUsage().cost.toolCost).toBe(billed)
+    expect(modelResponse.output).toEqual({ cost: { total: 7 } })
+  })
+
+  it.each([
+    ['custom_order_lookup', undefined],
+    ['deployed_block_executor_custom_block_1', 'run-1'],
+  ])('traces the child run %s returns as %s', async (toolId, childRun) => {
+    const output = { _childExecutionId: 'run-1' }
+    mockExecuteTool.mockResolvedValueOnce({ success: true, output })
+
+    const { rawResponse } = await executeProviderToolWithInput(toolId, {})
+
+    expect(rawResponse.output._childExecutionId).toBe(childRun)
+  })
+
+  it('lets no tool lower what another tool costs', () => {
+    expect(sumToolCosts([{ cost: { total: 7 } }, { cost: { total: -5 } }])).toBe(7)
+  })
+
   it('dispatches the bound memory reader and reauthorizes repeated invocation reads', async () => {
     const execute = vi
       .fn()

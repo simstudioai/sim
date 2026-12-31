@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import type { PageSnapshot } from '@sim/browser-extension-protocol'
-import { Chip, DropdownMenuCheckboxItem, DropdownMenuItem, Tooltip, toast } from '@sim/emcn'
+import { Chip, DropdownMenuCheckboxItem, DropdownMenuItem, toast, Tooltip } from '@sim/emcn'
 import { Globe, Highlighter, Settings } from '@sim/emcn/icons'
 import { getPageContextBudgetError } from '@/lib/mothership/chat/page-context'
 import { usePageContext } from '@/app/extension/hooks/use-page-context'
@@ -14,8 +14,6 @@ import {
   type PrepareChatSubmission,
 } from '@/hooks/use-composer-submission'
 import type { ChatContext } from '@/stores/panel'
-
-const MODEL_SELECTOR_OPTIONS = { showModelPicker: false, fastModeDescription: 'Fast mode' } as const
 
 /** Adds ephemeral captures to either shared chat composer at its submission boundary. */
 export function useExtensionComposer(scopeKey: string) {
@@ -154,7 +152,6 @@ export function useExtensionComposer(scopeKey: string) {
     attachments,
     resourceActions,
     toolbarActions,
-    modelSelectorOptions: MODEL_SELECTOR_OPTIONS,
     prepareSubmission,
     onSubmitted: clearSnapshots,
     captureError,

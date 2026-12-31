@@ -3,7 +3,7 @@ title: Actions and configuration
 description: Call connected services, schedule workflows, and manage credentials, secrets, and tools from Chat.
 ---
 
-Ask Sim to take an action through a connected service or configure the resources a workflow needs. Immediate service calls, recurring workflows, and one-time follow-ups have different execution paths.
+Ask Sim to act through a connected service, or to set up what a workflow needs.
 
 ## Take an immediate action [#taking-direct-action]
 
@@ -17,13 +17,9 @@ For a one-off request, name the service, target, account, and contents. Sim can 
 | "Add Acme Corp and ceo@acme.com to HubSpot." | Create the CRM record |
 | "Call the webhook at [URL] with this JSON: [payload]." | Make the HTTP request |
 
-Actions use credentials available to the acting member and remain subject to workspace access and organization policy. If the required account is not connected, complete the connection flow before the action can run.
+Actions use credentials available to you. If the account isn't connected, complete the connection flow first.
 
-Review any tool approval card. Choose **Allow** to run the action or **Skip** to decline it. Reuse choices under **Don't ask again** depend on policy. Check the returned result before assuming the external service changed.
-
-An action can finish while Chat withholds its returned result. Check the connected service or affected resource before repeating an action whose result could not be shown.
-
-Undo behavior depends on the service. Some records can be edited or deleted afterward; deleting a Chat conversation does not undo a sent email or other external action.
+An action can finish while Chat withholds its result; check the service before repeating it. Deleting a chat does not undo a sent email or other external action.
 
 ## Set up recurring work [#scheduled-jobs]
 
@@ -34,9 +30,7 @@ Recurring execution uses a workflow with a Schedule trigger. Describe the work, 
 - "Add an every-six-hours schedule to the data sync workflow and deploy it."
 - "On the first of each month at 9am America/Los_Angeles, export the billing table to CSV and email it to finance@example.com."
 
-A Schedule trigger stores the timing configuration, including its cron expression and timezone. The deployed workflow defines what each run does; it can include Agent blocks for reasoning.
-
-Test the workflow with representative inputs and review its external effects before deployment. Confirm that the intended version is active and its schedule is ready. Scheduled runs use the active deployed version; changing the draft does not change recurring execution until redeployment.
+Scheduled runs use the active deployed version: changes to the draft take effect only after you redeploy. Test the workflow before deploying it.
 
 ### Inspect scheduled runs [#viewing-job-logs]
 
@@ -46,7 +40,7 @@ Ask Sim to read the workflow's logs:
 - "Did the sync workflow's scheduled run succeed this morning?"
 - "What did the Monday digest workflow produce last week?"
 
-Logs identify the execution time, status, block outputs, and errors. If nothing ran, ask Sim to check the deployment and Schedule trigger as well as the logs.
+If nothing ran, ask Sim to check the deployment and the Schedule trigger too.
 
 ### Change or stop recurring work [#managing-jobs]
 
@@ -56,7 +50,7 @@ Name the workflow and trigger you want to change:
 - "Remove the morning summary workflow's Schedule trigger and deploy the change."
 - "List workflows with active Schedule triggers."
 
-To stop all deployed entry points, ask to undeploy the workflow. That affects its other deployment surfaces too; removing one Schedule trigger is more specific. Stopping future scheduled starts does not cancel an execution already running. See [Schedule triggers](/workflows/triggers/schedule) for setup, disabled schedules, and self-hosted scheduler requirements.
+Undeploying stops every deployed entry point, not just the schedule. Neither cancels a run already in progress. See [Schedule triggers](/workflows/triggers/schedule).
 
 ## Follow up later
 
@@ -65,7 +59,7 @@ Chat can watch a background workflow execution and continue when it finishes, or
 - "Run the deployed invoice sync in the background and tell me when it finishes."
 - "Remind me in 45 minutes to check the import results."
 
-Ask about the recorded status or stop a pending follow-up in the same chat. Stopping a watch cancels its notification; it does not cancel the workflow execution. Request workflow cancellation separately when that is what you intend. Timers are one-time follow-ups, not recurring schedules.
+Stopping a watch cancels the notification, not the workflow run; ask separately to cancel the run.
 
 ## Connect an integration [#connecting-integrations]
 
@@ -75,39 +69,37 @@ Ask Sim to start the connection flow for the service you need:
 - "Connect the Slack workspace for our team."
 - "Set up GitHub with my personal access token."
 
-Complete OAuth authorization or enter the credential in the provided secure control. A Google connection for one service does not automatically authorize every Google service.
-
-Select the intended account for each action or workflow block. Available credentials depend on ownership, sharing, and workspace policy. Ask "Which integrations are connected?" or inspect **Integrations** to identify existing connections.
+Complete OAuth sign-in, or enter the credential in the secure input Sim shows. A Google connection for one service does not authorize every Google service. Ask "Which integrations are connected?" or open **Integrations** to see existing connections.
 
 ## Manage secrets [#environment-variables]
 
-Save API keys, connection strings, and configuration under **Secrets**. Choose personal or workspace scope according to the intended execution and access:
+Secrets under **Settings → Secrets** hold API keys, connection strings, and configuration, scoped to you or the workspace:
 
 - "Add an OPENAI_API_KEY secret for this workspace."
 - "Set a personal DATABASE_URL connection string."
-- "List the configured environment variable names."
+- "List the configured secret names."
 
-Provide secret values through the secure input when requested. Workflows reference environment variables with `{{ENV_VAR}}`; resolution depends on scope, grants, and execution context. See [workflow variables and secrets](/workflows/variables#environment-variables) for those rules.
+Enter values in the secure input Sim shows. Workflows reference a secret with `{{KEY}}`; see [workflow variables and secrets](/workflows/variables#environment-variables).
 
 ## Add an MCP server [#mcp-servers]
 
-An MCP (Model Context Protocol) server exposes tools from another service. Ask Sim to add or manage an external server:
+An MCP server exposes tools from another service:
 
 - "Add the internal tools MCP server at [URL] using its API key."
 - "Update that server's endpoint to [URL]."
 - "List the MCP servers connected to this workspace."
 - "Remove the old analytics MCP server."
 
-Available, permitted tools can be selected for Agent blocks in the workflow builder. To use a server's tools directly in Chat, attach the server to the conversation. Server connection, tool discovery, and policy must permit the operation.
+Its tools can then be added to Agent blocks. To use them directly in Chat, attach the server to the conversation.
 
 ## Create a custom tool [#custom-tools]
 
-A custom tool combines a JSON parameter schema with a JavaScript function body. Describe its inputs, service call or calculation, and returned value:
+Describe a [custom tool](/agents/custom-tools)'s inputs, what it calls or calculates, and what it returns:
 
 - "Create a tool that POSTs to our scoring API at [URL] and returns the score field."
 - "Create an enrichment tool that takes a domain and returns company size, industry, and funding stage."
 
-Add the resulting tool to an Agent block's tools and configure the credentials it needs. Verify it with an input appropriate for its external effects.
+Then add it to an Agent block's tools.
 
 ## Related docs
 

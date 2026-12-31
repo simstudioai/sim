@@ -4,6 +4,10 @@
     "sailpoint_approve_access_request": "approveAccessRequest",
     "sailpoint_cancel_access_request": "cancelAccessRequest",
     "sailpoint_decide_certification_review_items": "decideCertificationReviewItems",
+    "sailpoint_disable_account": "disableAccount",
+    "sailpoint_disable_identity": "disableIdentityLogin",
+    "sailpoint_enable_account": "enableAccount",
+    "sailpoint_enable_identity": "enableIdentityLogin",
     "sailpoint_get_access_profile": "getAccessProfile",
     "sailpoint_get_access_profile_entitlements": "getAccessProfileEntitlements",
     "sailpoint_get_access_request_config": "getAccessRequestConfig",
@@ -30,16 +34,21 @@
     "sailpoint_list_entitlements": "listEntitlements",
     "sailpoint_list_identities": "listIdentities",
     "sailpoint_list_identity_entitlements": "listIdentityEntitlements",
+    "sailpoint_list_identity_profiles": "listIdentityProfiles",
+    "sailpoint_list_lifecycle_states": "listLifecycleStates",
     "sailpoint_list_pending_access_request_approvals": "listPendingAccessRequestApprovals",
     "sailpoint_list_roles": "listRoles",
     "sailpoint_list_sources": "listSources",
     "sailpoint_load_accounts": "loadAccountsCsv",
     "sailpoint_load_entitlements": "loadEntitlementsCsv",
     "sailpoint_reject_access_request": "rejectAccessRequest",
+    "sailpoint_remove_account": "removeAccount",
     "sailpoint_request_access": "requestAccess",
     "sailpoint_search": "search",
     "sailpoint_search_aggregate": "searchAggregate",
     "sailpoint_search_count": "searchCount",
-    "sailpoint_sign_off_certification": "signOffCertification"
+    "sailpoint_set_lifecycle_state": "setLifecycleState",
+    "sailpoint_sign_off_certification": "signOffCertification",
+    "sailpoint_unlock_account": "unlockAccount"
   }
 }

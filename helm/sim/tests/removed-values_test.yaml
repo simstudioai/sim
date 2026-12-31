@@ -35,3 +35,36 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: fails on per-job settings from the CronJob era, naming the cron replacement
+    set:
+      cronjobs:
+        jobs:
+          cleanupSessionSandboxes:
+            enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "^cronjobs \\(you set jobs\\) was replaced in chart 1\\.26\\.0 by cron: .*Delete the cronjobs block \\(with helm upgrade --reuse-values.*--reset-then-reuse-values"
+
+  # cronjobs.enabled=false meant no background jobs; ignoring it would start the scheduler.
+  - it: fails on cronjobs.enabled, pointing at cron.enabled
+    set:
+      cronjobs.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "you set enabled\\).*set cron\\.enabled=false"
+
+  - it: fails on a curl image override, since the scheduler runs another image
+    set:
+      cronjobs.image.repository: mirror.example.com/curlimages/curl
+    asserts:
+      - failedTemplate:
+          errorPattern: "you set image\\).*cron\\.image names the simstudioai/cron image"
+
+  # An empty block is still a values file written for the CronJob chart.
+  - it: fails on an empty cronjobs block
+    set:
+      cronjobs: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: "^cronjobs \\(you set an empty block\\) was replaced"

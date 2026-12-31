@@ -90,11 +90,9 @@ interface BulkDeleteKnowledgeItemsResult extends BulkKnowledgeOutcome {
 }
 
 interface BulkMoveKnowledgeItemsExecutionResult
-  extends BulkMoveKnowledgeItemsResult,
-    KnowledgeBatchExecutionResult {}
+  extends BulkMoveKnowledgeItemsResult, KnowledgeBatchExecutionResult {}
 interface BulkDeleteKnowledgeItemsExecutionResult
-  extends BulkDeleteKnowledgeItemsResult,
-    KnowledgeBatchExecutionResult {}
+  extends BulkDeleteKnowledgeItemsResult, KnowledgeBatchExecutionResult {}
 
 async function resolveBulkKnowledgeContext(
   input: { assertedWorkspaceId: string; knowledgeBaseIds: string[]; folderIds: string[] },

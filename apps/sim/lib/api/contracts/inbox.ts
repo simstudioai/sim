@@ -25,6 +25,11 @@ const inboxConfigSchema = z.object({
   secretScope: secretMountScopeSchema,
   mountedSecrets: mountedSecretNamesSchema,
   entitled: z.boolean(),
+  /**
+   * Whether the deployment has every key Sim Mailer needs; without them no plan unlocks it.
+   * Optional for rolling compatibility with servers that predate it; readers treat absent as set.
+   */
+  configured: z.boolean().optional(),
   taskStats: z.object({
     total: z.number(),
     completed: z.number(),

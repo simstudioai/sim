@@ -329,14 +329,23 @@ export const SttBlock: BlockConfig = {
     segments: {
       type: 'array',
       description: 'Timestamped segments with speaker labels',
-      condition: { field: 'timestamps', value: 'none', not: true },
+      condition: {
+        field: 'timestamps',
+        value: 'none',
+        not: true,
+        and: { field: 'provider', value: 'gemini', not: true },
+      },
     },
     language: { type: 'string', description: 'Detected or specified language' },
-    duration: { type: 'number', description: 'Audio duration in seconds' },
+    duration: {
+      type: 'number',
+      description: 'Audio duration in seconds',
+      condition: { field: 'provider', value: 'gemini', not: true },
+    },
     confidence: {
       type: 'number',
       description: 'Overall confidence score',
-      condition: { field: 'provider', value: ['deepgram', 'assemblyai', 'gemini'] },
+      condition: { field: 'provider', value: ['deepgram', 'assemblyai'] },
     },
     sentiment: {
       type: 'array',

@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
-  toPrincipalActor,
+  resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
 import {
   ChatIdentifierInUseError,
@@ -14,12 +14,14 @@ import {
   getLiveChatDeploymentForWorkflow,
 } from '@/lib/chat-deployments/queries'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { validateChatDeployAuth } from '@/lib/permission-groups/permission-check'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
+import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { performChatDeploy } from '@/lib/workflows/orchestration'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
-import { validateChatDeployAuth } from '@/ee/access-control/utils/permission-check'
 
 type ChatAuthType = 'public' | 'password' | 'email' | 'sso'
 type ChatOutputConfig = { workflowId?: string; blockId: string; path: string }
@@ -35,13 +37,6 @@ export interface DeployWorkflowChatInput {
   identifier?: string
   title?: string
   description?: string
-  /**
-   * Optional because only the Copilot surface accepts them: `deploy_as_chat`
-   * requires both and refuses the tool call without them, while neither HTTP
-   * create contract declares a way to send one.
-   */
-  versionDescription?: string
-  versionName?: string
   customizations?: ChatCustomizations
   authType?: ChatAuthType
   password?: string | null
@@ -148,37 +143,43 @@ export const deployWorkflowChat = defineAuthorizedWorkflowUseCase({
 
     const subjectUserId = requirePrincipalSubjectUserId(principal)
     if (authType !== existingDeployment?.authType) {
-      await validateChatDeployAuth(subjectUserId, context.workspaceId, authType)
+      await validateChatDeployAuth(
+        subjectUserId,
+        context.workspaceId,
+        principalHoldsGrants(principal, subjectUserId),
+        authType
+      )
     }
 
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const result = await performChatDeploy({
-      workflowId: context.workflowId,
-      userId: attribution.attributedUserId,
-      actorId: attribution.attributedUserId,
-      actor: toPrincipalActor(principal),
-      identifier,
-      title,
-      description,
-      versionDescription: input.versionDescription,
-      versionName: input.versionName,
-      customizations,
-      authType,
-      password: input.password,
-      allowedEmails,
-      outputConfigs,
-      includeThinking,
-      includeToolCalls,
-      workspaceId: context.workspaceId,
-      requestId: input.requestId,
-      idempotencyKey: input.idempotencyKey,
-      projectLegacyAudit: false,
-      ...(principal.kind === 'delegated'
-        ? { captureDeploymentAnalytics: false as const, captureLegacyTelemetry: false }
-        : {}),
-    }).catch(chatIdentifierUniquenessConflict(identifier))
+    const result = await withDeployAdmission(principal, context, undefined, (admission) =>
+      performChatDeploy({
+        workflowId: context.workflowId,
+        userId: attribution.attributedUserId,
+        actorId: attribution.attributedUserId,
+        auditActor: resolvePrincipalAuditAttribution(principal),
+        identifier,
+        title,
+        description,
+        customizations,
+        authType,
+        password: input.password,
+        allowedEmails,
+        outputConfigs,
+        includeThinking,
+        includeToolCalls,
+        workspaceId: context.workspaceId,
+        requestId: input.requestId,
+        idempotencyKey: input.idempotencyKey,
+        projectLegacyAudit: false,
+        ...(principal.kind === 'delegated'
+          ? { captureDeploymentAnalytics: false as const, captureLegacyTelemetry: false }
+          : {}),
+        ...admission,
+      }).catch(chatIdentifierUniquenessConflict(identifier))
+    )
     if (!result.success) {
       /**
        * Classified by the orchestration rather than flattened to a `400`: an

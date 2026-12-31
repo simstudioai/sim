@@ -1,0 +1,1 @@
+ALTER TABLE "resume_queue" ADD COLUMN "failure_message" text;

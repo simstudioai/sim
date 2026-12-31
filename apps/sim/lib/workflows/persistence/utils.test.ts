@@ -295,7 +295,7 @@ const mockWorkflowState = createWorkflowState({
  * table mechanics, not the permission-group gate, and a `null` subject is how a
  * caller declares the write is not a member's authoring action.
  */
-const UNGOVERNED = { workspaceId: null, subjectUserId: null }
+const UNGOVERNED = { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false }
 
 describe('Database Helpers', () => {
   beforeEach(() => {

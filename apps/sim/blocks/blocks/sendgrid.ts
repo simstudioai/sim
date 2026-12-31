@@ -400,7 +400,7 @@ Output:
 
 Return ONLY the JSON array.`,
         placeholder: 'Describe the contacts to add...',
-        generationType: 'json-object',
+        generationType: 'json-array',
       },
     },
     // List fields

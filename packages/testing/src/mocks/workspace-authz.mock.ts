@@ -71,6 +71,13 @@ export const workspaceAuthzMockFns = {
 export const workspaceAuthzMock = {
   resolveEffectiveWorkspacePermission:
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
+  /** Never retired; the permission comes from `mockResolveEffectiveWorkspacePermission`. */
+  resolveEffectiveWorkspaceAccess: async (
+    ...args: Parameters<typeof workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission>
+  ) => ({
+    permission: await workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission(...args),
+    retired: false,
+  }),
   permissionSatisfies: workspaceAuthzMockFns.mockPermissionSatisfies,
   isPermissionType: workspaceAuthzMockFns.mockIsPermissionType,
   isOrgAdminRole: workspaceAuthzMockFns.mockIsOrgAdminRole,

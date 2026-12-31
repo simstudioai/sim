@@ -53,7 +53,7 @@ vi.mock('@/lib/workflows/references/scan', () => ({
 }))
 
 import type { ForkResourceCandidate } from '@/lib/workflows/references/resources'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import {
   findDuplicateTargetEntry,
   suggestTarget,

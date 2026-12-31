@@ -1,4 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
+import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { CopilotChatDelegationContext } from '@/lib/mothership/auth/application-delegation'
 import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -43,6 +44,8 @@ export interface AgentCliRuntime {
    * matches whole secrets, so an engine that clips or splits text it read redacts it here first.
    */
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
+  /** The admitted payer of the tool call, charged when an engine spends on a hosted key. */
+  billingAttribution?: BillingAttributionSnapshot
   signal?: AbortSignal
 }
 
@@ -55,6 +58,15 @@ export type AgentCliFlags = Readonly<Record<string, string | true>>
 export interface AgentCliEngine {
   /** Singular-resource engines may open their authorized reads; collection discovery never does. */
   openReadResources?: boolean
+  /**
+   * Present when the engine reads nothing of a workspace, so an organization chat may run
+   * it without naming one.
+   */
+  withoutWorkspace?(
+    positionals: string[],
+    flags: AgentCliFlags,
+    caller: { userId: string }
+  ): Promise<AgentCliResult>
   execute(
     positionals: string[],
     runtime: AgentCliRuntime,

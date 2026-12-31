@@ -1928,6 +1928,10 @@ Page through meeting transcript metadata. Read one transcript to get what was ac
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `transcripts` | array | Transcript metadata, without the spoken content |
+|   ↳ `id` | number | The transcript's unique identifier |
+|   ↳ `note` | json | The AI Notetaker note the transcript belongs to |
+|   ↳ `createdAt` | string | When the transcript was created |
+|   ↳ `languageCode` | string | Language the meeting was held in |
 | `count` | number | Number of rows on this page |
 | `nextCursor` | string | Cursor for the next page, or null on the last page |
 | `prevCursor` | string | Cursor for the previous page, or null on the first page |

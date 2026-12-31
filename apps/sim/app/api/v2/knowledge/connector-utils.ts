@@ -1,8 +1,8 @@
 import {
   type V2KnowledgeConnector,
   type V2KnowledgeConnectorDetail,
-  type V2KnowledgeConnectorDocument,
   v2KnowledgeConnectorDetailSchema,
+  type V2KnowledgeConnectorDocument,
   v2KnowledgeConnectorDocumentSchema,
   v2KnowledgeConnectorSchema,
   v2KnowledgeConnectorSyncLogSchema,
@@ -30,6 +30,7 @@ interface KnowledgeConnectorProjection {
   lastSyncDocCount: number | null
   nextSyncAt: Date | string | null
   consecutiveFailures: number
+  restorableUntil?: Date | string | null
   createdAt: Date | string
   updatedAt: Date | string
 }
@@ -77,6 +78,7 @@ export function toV2KnowledgeConnector(
     lastSyncDocCount: connector.lastSyncDocCount,
     nextSyncAt: serializeNullableDate(connector.nextSyncAt),
     consecutiveFailures: connector.consecutiveFailures,
+    restorableUntil: serializeNullableDate(connector.restorableUntil ?? null),
     createdAt: serializeDate(connector.createdAt),
     updatedAt: serializeDate(connector.updatedAt),
   })

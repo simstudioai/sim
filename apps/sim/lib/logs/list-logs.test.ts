@@ -6,7 +6,7 @@ vi.mock('@/lib/logs/folder-expansion', () => ({
   expandFolderIdsWithDescendants: vi.fn(async (_ws: string, ids: string | undefined) => ids),
 }))
 
-import { type ReadLogsParams, readLogs } from '@/lib/logs/list-logs'
+import { readLogs, type ReadLogsParams } from '@/lib/logs/list-logs'
 import { decodeLogSortCursor } from '@/lib/logs/sort-cursor'
 
 afterAll(resetDbChainMock)

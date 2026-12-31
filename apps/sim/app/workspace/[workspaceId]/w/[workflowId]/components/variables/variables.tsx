@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Badge,
   Button,
+  calculateGutterWidth,
+  cn,
   Code,
   Combobox,
   type ComboboxOption,
-  calculateGutterWidth,
-  cn,
   getCodeEditorProps,
   highlight,
   Input,
@@ -117,7 +117,7 @@ function VariableHeader({
       aria-controls={`variable-content-${variable.id}`}
     >
       <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-[var(--text-tertiary)] text-sm'>
+        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
           {variable.name || `Variable ${index + 1}`}
         </span>
         {variable.name && (
@@ -132,12 +132,12 @@ function VariableHeader({
           e.stopPropagation()
           onRemove()
         }}
-        className='h-auto shrink-0 p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] max-md:pointer-coarse:size-11'
+        className='h-auto shrink-0 p-0 text-[var(--text-error)] max-md:pointer-coarse:size-11 hover-hover:text-[var(--text-error)]'
         disabled={readOnly}
         aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
       >
         <Trash style={{ width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` }} />
-        <span className='sr-only'>Delete Variable</span>
+        <span className='sr-only'>Delete variable</span>
       </Button>
     </div>
   )
@@ -169,7 +169,7 @@ function VariableValueInput({ variable, onUpdate, readOnly }: VariableValueInput
           {Array.from({ length: lineCount }, (_, i) => (
             <div
               key={i}
-              className='font-mono text-[var(--text-muted)] text-xs'
+              className='font-mono text-xs text-[var(--text-muted)]'
               style={{ height: `${LINE_HEIGHT}px`, lineHeight: `${LINE_HEIGHT}px` }}
             >
               {i + 1}
@@ -460,7 +460,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
         }}
       >
         <div className='flex items-center'>
-          <span className='shrink-0 text-[var(--text-primary)] text-sm'>Variables</span>
+          <span className='shrink-0 text-sm text-[var(--text-primary)]'>Variables</span>
         </div>
         <div className='flex items-center gap-2'>
           <Button
@@ -472,7 +472,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
               handleAddVariable()
             }}
             disabled={readOnly}
-            aria-label='Add new variable'
+            aria-label='Add variable'
           >
             <Plus style={{ width: `${HEADER_ICON_SIZE}px`, height: `${HEADER_ICON_SIZE}px` }} />
           </Button>
@@ -491,11 +491,11 @@ export function Variables({ readOnly = false }: VariablesProps) {
       {/* Content */}
       <div className='flex flex-1 flex-col overflow-hidden pt-2'>
         {workflowVariables.length === 0 ? (
-          <div className='flex h-full items-center justify-center text-[var(--text-placeholder)] text-small'>
+          <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
             {STRINGS.emptyState}
           </div>
         ) : (
-          <div className='h-full overflow-y-auto overflow-x-hidden'>
+          <div className='h-full overflow-x-hidden overflow-y-auto'>
             <div className='w-full max-w-full space-y-2 overflow-hidden'>
               {workflowVariables.map((variable, index) => (
                 <div
@@ -517,7 +517,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
                   {!(collapsedById[variable.id] ?? false) && (
                     <div
                       id={`variable-content-${variable.id}`}
-                      className='flex flex-col gap-1.5 rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'
+                      className='flex flex-col gap-1.5 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'
                     >
                       <div className='flex flex-col gap-1'>
                         <Label className='text-small'>{STRINGS.labels.name}</Label>
@@ -532,7 +532,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
                           disabled={readOnly}
                         />
                         {nameErrors[variable.id] && (
-                          <p className='text-[var(--text-error)] text-xs' role='alert'>
+                          <p className='text-xs text-[var(--text-error)]' role='alert'>
                             {nameErrors[variable.id]}
                           </p>
                         )}

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, Suspense, startTransition } from 'react'
+import { act, startTransition, Suspense } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

@@ -75,6 +75,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
     enabled: canManageBilling && isPersonalWorkspace,
   })
   const proTrialEligible = isPersonalWorkspace && viewerBilling?.data?.proTrialEligible === true
+  const proTrialSkippable = viewerBilling?.data?.proTrialSkippable === true
 
   const handleBack = useCallback(() => {
     router.replace(origin ?? `/workspace/${workspaceId}`)
@@ -96,11 +97,11 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
   if (!canManageBilling || state.billedThroughMarketplace || state.billingLookupFailed) {
     const description = !canManageBilling
       ? hostContext.hostOrganizationId
-        ? `Plans for ${hostContext.workspace.name} are managed by its organization administrators. Contact an organization admin to change this workspace’s plan.`
-        : `Only the owner of ${hostContext.workspace.name} can change this workspace’s plan.`
+        ? `Ask an organization admin to change the plan for ${hostContext.workspace.name}.`
+        : `Only the owner of ${hostContext.workspace.name} can change its plan.`
       : state.billedThroughMarketplace
         ? 'Your subscription is billed through AWS Marketplace, so plans can’t be changed here.'
-        : 'We couldn’t confirm how this workspace is billed.'
+        : 'Failed to load billing for this workspace.'
     const canRetryLookup = canManageBilling && state.billingLookupFailed
 
     return (
@@ -112,15 +113,15 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
         </div>
         <div className='flex min-h-0 flex-1 items-center justify-center px-6'>
           <div className='flex max-w-md flex-col items-center gap-3 text-center'>
-            <h1 className='text-[var(--text-body)] text-lg'>Workspace plans unavailable</h1>
-            <p className='text-[var(--text-muted)] text-sm'>{description}</p>
+            <h1 className='text-lg text-[var(--text-body)]'>Workspace plans unavailable</h1>
+            <p className='text-sm text-[var(--text-muted)]'>{description}</p>
             {canRetryLookup && (
               <Chip
                 variant='border'
                 disabled={state.isRetryingBillingLookup}
                 onClick={state.retryBillingLookup}
               >
-                {state.isRetryingBillingLookup ? 'Retrying…' : 'Try again'}
+                {state.isRetryingBillingLookup ? 'Retrying...' : 'Try again'}
               </Chip>
             )}
           </div>
@@ -140,7 +141,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
    */
   const resolveCta = (
     card: UpgradeCardId
-  ): PlanCardCta & { onClick: () => void; disabled?: boolean } => {
+  ): PlanCardCta & { onClick: () => void; disabled?: boolean; startsTrial?: boolean } => {
     const cta = getUpgradeCardCta(planTier, card)
 
     if (cta.intent === 'manage') {
@@ -150,11 +151,11 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
       if (state.wantsIntervalSwitch) {
         return {
           ...cta,
-          label: `Switch to ${state.isAnnual ? 'Annual' : 'Monthly'}`,
+          label: `Switch to ${state.isAnnual ? 'annual' : 'monthly'}`,
           onClick: () =>
             state
               .handleSwitchInterval(state.isAnnual ? 'year' : 'month')
-              .catch((e) => toast.error(getErrorMessage(e, 'Failed to switch interval'))),
+              .catch((e) => toast.error(getErrorMessage(e, 'Failed to switch billing period'))),
         }
       }
       return { ...cta, onClick: () => {}, disabled: true }
@@ -181,10 +182,19 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
     // Only a personal Pro checkout starts the trial, so only that card says so.
     const startsTrial =
       card === 'pro' && cta.intent === 'upgrade' && checkoutTarget === 'pro' && proTrialEligible
-    return { ...cta, ...(startsTrial ? { label: 'Start free trial' } : {}), onClick }
+    return { ...cta, ...(startsTrial ? { label: 'Start free trial', startsTrial } : {}), onClick }
   }
 
   const proCta = resolveCta('pro')
+  const proSecondaryAction =
+    proCta.startsTrial && proTrialSkippable
+      ? {
+          label: 'Subscribe without trial',
+          onClick: () => {
+            void state.doUpgrade('pro', state.proTier.credits, { skipTrial: true })
+          },
+        }
+      : undefined
   const maxCta = resolveCta('max')
   const enterpriseCta = resolveCta('enterprise')
 
@@ -210,10 +220,10 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
         </Chip>
       </div>
 
-      <div className='min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]'>
+      <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'>
         <div className='mx-auto flex w-full max-w-[960px] flex-col gap-7 pt-6 pb-3'>
           <div className='flex flex-col items-center gap-4'>
-            <h1 className='text-balance text-center font-season text-[30px] text-[var(--text-primary)]'>
+            <h1 className='text-center font-season text-[30px] text-balance text-[var(--text-primary)]'>
               {header}
             </h1>
             {state.showUpgradePlans && (
@@ -236,6 +246,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
                   buttonText={proCta.label}
                   onButtonClick={proCta.onClick}
                   buttonDisabled={proCta.disabled}
+                  secondaryAction={proSecondaryAction}
                   highlighted={proCta.variant === 'primary'}
                   bannerText={proBanner}
                 />

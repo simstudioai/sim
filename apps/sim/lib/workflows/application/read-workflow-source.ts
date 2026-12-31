@@ -3,12 +3,12 @@ import { db } from '@sim/db'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { compareStrings } from '@sim/utils/string'
 import {
-  type CanonicalWorkflow,
   calledWorkflowKeys,
+  type CanonicalWorkflow,
   type Diagnostic,
   type SourceBase,
-  type SourceFingerprint,
   sourceDepthOverflow,
+  type SourceFingerprint,
   type WorkflowLockV1,
   type WorkflowSourceMetaV1,
 } from '@sim/workflow-code'
@@ -41,16 +41,16 @@ import {
   type ChildResultsMemo,
   loadChildGraphs,
   loadChildResultsFrom,
-  type StoredGraphs,
   storedChildWorkflowIds,
+  type StoredGraphs,
 } from '@/lib/workflows/application/source-child-results'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
 import { buildSourceCatalog, storedCatalogTypes } from '@/lib/workflows/code/catalog/workspace'
 import {
   type PrintedSource,
   printStoredSource,
-  type StoredSource,
   storedCanonicalHash,
+  type StoredSource,
   storedSourceFingerprint,
 } from '@/lib/workflows/code/print-stored'
 import {
@@ -375,8 +375,7 @@ const PRINT_CONCURRENCY = 8
 
 /** One workflow of a batched read: its source, or why it could not be read as source. */
 export type WorkflowSourceRead =
-  | { source: ReadWorkflowSourceResult }
-  | { error: OrchestrationError }
+  { source: ReadWorkflowSourceResult } | { error: OrchestrationError }
 
 /**
  * {@link readWorkflowSource} for many workflows of one workspace (`functionCode: 'files'`), with

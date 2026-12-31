@@ -269,6 +269,7 @@ Example:
         { label: 'Completed', id: 'COMPLETED' },
         { label: 'Errored', id: 'ERRORED' },
         { label: 'Killed', id: 'KILLED' },
+        { label: 'Unable to Allocate Kernel', id: 'UNABLE_TO_ALLOCATE_KERNEL' },
       ],
       value: () => '',
       condition: { field: 'operation', value: 'get_project_runs' },
@@ -499,13 +500,8 @@ Do not include any explanations, markdown formatting, or other text outside the 
     {
       id: 'statusFilter',
       title: 'Status Filter',
-      type: 'dropdown',
-      options: [
-        { label: 'All', id: '' },
-        { label: 'Published', id: 'PUBLISHED' },
-        { label: 'Draft', id: 'DRAFT' },
-      ],
-      value: () => '',
+      type: 'short-input',
+      placeholder: 'Enter a workspace status name',
       condition: { field: 'operation', value: 'list_projects' },
       mode: 'advanced',
     },

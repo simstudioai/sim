@@ -1,7 +1,7 @@
 import {
   type OpenResourceInput,
-  type OpenResourceOutput,
   openResourceInputSchema,
+  type OpenResourceOutput,
   openResourceOutputSchema,
 } from '@/lib/api/contracts/mothership-resource-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'

@@ -16,6 +16,9 @@ import {
   workspaceUploadsMockFns,
 } from '@sim/testing/mocks/workspace-uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import type {
   DeleteSecretInput,
   ListSecretUsageInput,
@@ -167,6 +170,43 @@ describe('secret application use cases', () => {
     expect(result.values).toEqual({ [visibleSecret.envKey]: 'https://staging.example.com' })
   })
 
+  it('lists names without visible values for a run with no caller', async () => {
+    mocks.listCredentials.mockResolvedValue({ data: [visibleSecret], nextCursorKeys: null })
+    environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot.mockResolvedValueOnce({
+      personalEncrypted: {},
+      personalDecrypted: {},
+      personalOwners: {},
+      conflicts: [],
+      decryptionFailures: [],
+      workspaceEncrypted: { [visibleSecret.envKey]: 'encrypted-visible' },
+      workspaceDecrypted: { [visibleSecret.envKey]: 'https://staging.example.com' },
+      workspaceUnredactedKeys: [visibleSecret.envKey],
+    })
+    const list = (userIsActing: boolean) => {
+      const principal = createCopilotChatPrincipal(
+        { userId: 'user-1', workspaceId: workspace.workspaceId, userIsActing },
+        'sim:secrets'
+      )
+      markCopilotWorkspaceInvocation(principal, { ...NO_SECRET_AUTHORITY, userIsActing })
+      return listSecretsUseCase.execute({
+        principal,
+        input: {
+          workspaceId: workspace.workspaceId,
+          sortBy: 'name',
+          sortOrder: 'asc',
+          limit: 50,
+        },
+      })
+    }
+
+    const withheld = await list(false)
+    expect(withheld.secrets).toEqual([visibleSecret])
+    expect(withheld.values).toEqual({})
+    expect((await list(true)).values).toEqual({
+      [visibleSecret.envKey]: 'https://staging.example.com',
+    })
+  })
+
   it('withholds a visible value shared with a protected secret', async () => {
     mocks.listCredentials.mockResolvedValue({ data: [visibleSecret], nextCursorKeys: null })
     environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot.mockResolvedValueOnce({
@@ -285,6 +325,7 @@ describe('secret application use cases', () => {
     expect(mocks.updateWorkspaceMetadata).toHaveBeenCalledWith({
       workspaceId: workspace.workspaceId,
       name: secret.envKey,
+      userId: session.userId,
       description: undefined,
       unredacted: false,
     })
@@ -427,13 +468,15 @@ describe('listSecretReferencesUseCase', () => {
   })
 
   /**
-   * The gate reads the authoritative variables map, not `knownKeys`. A legacy value predating
-   * the credential ACL has no `env_workspace` row yet still wins at run time, so treating an
-   * empty `knownKeys` as "no workspace secret" would hand a non-admin exactly the oldest keys.
+   * The workspace value wins at run time, so holding a personal secret of the same name must not
+   * unlock the workspace secret's reference map.
    */
-  it('denies a personal owner when a legacy workspace value shares the name', async () => {
+  it('denies a personal owner when a workspace value shares the name', async () => {
     mocks.workspaceAccess.mockResolvedValue({ hasAccess: true, canWrite: true, canAdmin: false })
-    mocks.keyAccess.mockResolvedValue({ knownKeys: new Set(), adminKeys: new Set() })
+    mocks.keyAccess.mockResolvedValue({
+      knownKeys: new Set(['STRIPE_API_KEY']),
+      adminKeys: new Set(),
+    })
     mocks.workspaceEnvValue.mockResolvedValue(true)
     mocks.personalMetadata.mockResolvedValue({ id: 'cred-1' })
 

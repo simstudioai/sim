@@ -2,7 +2,6 @@ import { db } from '@sim/db'
 import {
   copilotChats,
   member,
-  mothershipBenchmarks,
   mothershipMemorySelections,
   mothershipMemorySpaces,
   organization,
@@ -16,11 +15,11 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { emptyBenchmarkArtifacts } from '@/lib/benchmarks/types'
 import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { createWorkspaceChat } from '@/lib/mothership/chat/application/create-workspace-chat'
 import { forkChat } from '@/lib/mothership/chat/application/fork'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
@@ -29,7 +28,6 @@ import {
   createOrganizationChat,
   createOrganizationChatRecord,
 } from '@/lib/mothership/chat/organization-chats'
-import { chatPubSub } from '@/lib/mothership/chat-status'
 import {
   MEMORY_SCOPE_AUDIENCE,
   readMemoryScope,
@@ -41,7 +39,7 @@ import {
 } from '@/lib/mothership/memory/application/spaces'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 
-const inheritedBenchmarkEnabled = vi.hoisted(() => {
+const inheritedPlanEnabled = vi.hoisted(() => {
   const previous = process.env.MOTHERSHIP_BENCHMARK_ENABLED
   process.env.MOTHERSHIP_BENCHMARK_ENABLED = 'true'
   return previous
@@ -78,11 +76,11 @@ async function scope(chatId: string, workspaceId?: string, userId = ids.owner) {
   const options = { audience: MEMORY_SCOPE_AUDIENCE, ttlMs: 60_000 }
   const caller = workspaceId
     ? createTrustedCopilotPrincipal(
-        { userId, workspaceId, chatId, delegationId: generateId() },
+        { userIsActing: true, userId, workspaceId, chatId, delegationId: generateId() },
         options
       )
     : createTrustedOrganizationCopilotPrincipal(
-        { userId, organizationId: ids.org, chatId, delegationId: generateId() },
+        { userIsActing: true, userId, organizationId: ids.org, chatId, delegationId: generateId() },
         options
       )
   return readMemoryScope.execute({
@@ -142,9 +140,9 @@ beforeAll(async () => {
   )
 })
 afterAll(async () => {
-  if (inheritedBenchmarkEnabled === undefined)
+  if (inheritedPlanEnabled === undefined)
     Reflect.deleteProperty(process.env, 'MOTHERSHIP_BENCHMARK_ENABLED')
-  else process.env.MOTHERSHIP_BENCHMARK_ENABLED = inheritedBenchmarkEnabled
+  else process.env.MOTHERSHIP_BENCHMARK_ENABLED = inheritedPlanEnabled
   await deleteWorkspaceFixture(db, inArray(workspace.id, [ids.workspace, ids.secondWorkspace]))
   await db.delete(organization).where(inArray(organization.id, [ids.org, ids.secondOrg]))
   await db.delete(user).where(inArray(user.id, [ids.owner, ids.other, ids.outsider, ids.regular]))
@@ -175,35 +173,19 @@ describe('private KG selection through authorized application boundaries', () =>
     })
   })
 
-  it('does not grant an ineligible user access through a benchmark operator', async () => {
-    const benchmarkId = generateId()
-    await db.insert(mothershipBenchmarks).values({
-      id: benchmarkId,
-      organizationId: ids.org,
-      userId: ids.owner,
-      runAsUserId: ids.regular,
-      sourceWorkspaceId: ids.workspace,
-      name: 'Synthetic scope fixture',
-      artifacts: emptyBenchmarkArtifacts(),
-    })
-    const chat = await createOrganizationChatRecord(
-      { userId: ids.regular, organizationId: ids.org },
-      'plan',
-      { id: benchmarkId, operatorUserId: ids.owner }
-    )
-    expect(await scope(chat.id, undefined, ids.regular)).toMatchObject({
-      enabled: false,
-      userId: ids.regular,
-    })
-  })
-
   it('rejects a delegated Plan continuation for an ineligible chat owner', async () => {
     const chat = await createOrganizationChatRecord(
       { userId: ids.regular, organizationId: ids.org },
       'plan'
     )
     const caller = createTrustedOrganizationCopilotPrincipal(
-      { userId: ids.regular, organizationId: ids.org, chatId: chat.id, delegationId: generateId() },
+      {
+        userIsActing: true,
+        userId: ids.regular,
+        organizationId: ids.org,
+        chatId: chat.id,
+        delegationId: generateId(),
+      },
       { audience: 'sim:knowledge', ttlMs: 60_000 }
     )
     await expect(
@@ -498,40 +480,6 @@ describe('private KG selection through authorized application boundaries', () =>
           .set({ organizationId: ids.org })
           .where(eq(workspace.id, ids.workspace))
       })
-    }
-  })
-
-  it('removes private benchmark artifacts when their execution target is deleted', async () => {
-    const targetId = generateId()
-    const benchmarkId = generateId()
-    await db.insert(user).values({
-      id: targetId,
-      name: 'Deleted target',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      email: `${targetId}@fixture.test`,
-      emailVerified: true,
-    })
-    await db.insert(mothershipBenchmarks).values({
-      id: benchmarkId,
-      organizationId: ids.org,
-      userId: ids.owner,
-      runAsUserId: targetId,
-      sourceWorkspaceId: ids.workspace,
-      name: 'Target deletion fixture',
-      artifacts: emptyBenchmarkArtifacts(),
-    })
-    try {
-      await db.delete(user).where(eq(user.id, targetId))
-      expect(
-        await db
-          .select({ id: mothershipBenchmarks.id })
-          .from(mothershipBenchmarks)
-          .where(eq(mothershipBenchmarks.id, benchmarkId))
-      ).toEqual([])
-    } finally {
-      await db.delete(mothershipBenchmarks).where(eq(mothershipBenchmarks.id, benchmarkId))
-      await db.delete(user).where(eq(user.id, targetId))
     }
   })
 

@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { listInvitationsForWorkspaces } from '@/lib/invitations/core'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
+import { accessibleWorkspaceIdsQuery, listAdministeredWorkspaceIds } from '@/lib/workspaces/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,24 +17,19 @@ export const GET = withRouteHandler(async () => {
   }
 
   try {
-    const accessibleRows = await listAccessibleWorkspaceRowsForUser(session.user.id)
-    if (accessibleRows.length === 0) {
-      return NextResponse.json({ invitations: [] })
-    }
+    const rows = await listInvitationsForWorkspaces(accessibleWorkspaceIdsQuery(session.user.id))
 
     /**
      * The token stands in for being the invitee or a workspace admin on
      * `GET /api/invitations/[id]`, which answers with the invitee's address, the organization, and
      * every workspace the invitation grants. Its one use in the product is the admin-only "Copy
      * invite link" — yet every reader received it, for every invitation in every workspace they
-     * could see.
+     * could see. Org admins count as admins of their organization's workspaces here too.
      */
-    /** Org admins arrive already promoted to `admin` by the row reader, so this covers them too. */
-    const manageableWorkspaceIds = new Set(
-      accessibleRows.filter((row) => row.permissionType === 'admin').map((row) => row.workspace.id)
+    const manageableWorkspaceIds = await listAdministeredWorkspaceIds(
+      session.user.id,
+      rows.map((invitation) => invitation.workspaceId)
     )
-
-    const rows = await listInvitationsForWorkspaces(accessibleRows.map((row) => row.workspace.id))
     const invitations = rows.map((invitation) =>
       manageableWorkspaceIds.has(invitation.workspaceId) ? invitation : omit(invitation, ['token'])
     )

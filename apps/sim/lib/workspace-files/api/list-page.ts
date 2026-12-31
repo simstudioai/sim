@@ -1,7 +1,7 @@
 import {
   DEFAULT_WORKSPACE_FILE_PAGE_SIZE,
-  type ListWorkspaceFilesQuery,
   listWorkspaceFilesContract,
+  type ListWorkspaceFilesQuery,
   WORKSPACE_FILE_PAGE_PARAMS,
 } from '@/lib/api/contracts/workspace-files'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'

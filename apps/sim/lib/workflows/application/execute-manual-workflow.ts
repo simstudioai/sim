@@ -16,8 +16,8 @@ import {
 import type { ExecuteWorkflowInput } from '@/lib/workflows/application/execute-workflow'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
-  type ExecuteWorkflowServiceResult,
   executeWorkflowService,
+  type ExecuteWorkflowServiceResult,
 } from '@/lib/workflows/executor/execute-service'
 import { getExecutionStateForWorkflow } from '@/lib/workflows/executor/execution-state'
 import {

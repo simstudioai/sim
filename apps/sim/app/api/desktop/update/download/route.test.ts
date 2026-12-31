@@ -42,20 +42,28 @@ async function getDownload(query = ''): Promise<Response> {
   return GET(new NextRequest(`https://www.sim.ai/api/desktop/update/download${query}`), undefined)
 }
 
-function withWindowsBuild(macRelease: ReturnType<typeof release>) {
+/** Adds release assets next to a macOS release's own, under the same download base. */
+function withAssets(macRelease: ReturnType<typeof release>, names: (version: string) => string[]) {
   const version = macRelease.tag_name.replace(/^v/, '')
   const base = macRelease.assets[0].browser_download_url.replace(/\/[^/]+$/, '')
   return {
     ...macRelease,
     assets: [
       ...macRelease.assets,
-      {
-        name: WINDOWS_MANIFEST_ASSET_NAME,
-        browser_download_url: `${base}/${WINDOWS_MANIFEST_ASSET_NAME}`,
-      },
-      { name: `Sim-${version}-x64.exe`, browser_download_url: `${base}/Sim-${version}-x64.exe` },
+      ...names(version).map((name) => ({ name, browser_download_url: `${base}/${name}` })),
     ],
   }
+}
+
+function withWindowsBuild(macRelease: ReturnType<typeof release>) {
+  return withAssets(macRelease, (version) => [
+    WINDOWS_MANIFEST_ASSET_NAME,
+    `Sim-${version}-x64.exe`,
+  ])
+}
+
+function withPackage(macRelease: ReturnType<typeof release>) {
+  return withAssets(macRelease, (version) => [`Sim-${version}-universal.pkg`])
 }
 
 describe('desktop update download route', () => {
@@ -155,6 +163,46 @@ describe('desktop update download route', () => {
     const response = await getDownload('?platform=windows')
 
     expect(response.status).toBe(404)
+  })
+
+  it('redirects to the pkg of the newest release when asked for the pkg', async () => {
+    mockReleases([
+      withPackage(release('v1.2.0', DESKTOP_STABLE_RELEASE_REPOSITORY)),
+      withPackage(release('v1.3.0', DESKTOP_STABLE_RELEASE_REPOSITORY)),
+    ])
+
+    const response = await getDownload('?format=pkg')
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe(
+      `https://github.com/${DESKTOP_STABLE_RELEASE_REPOSITORY}/releases/download/v1.3.0/Sim-1.3.0-universal.pkg`
+    )
+  })
+
+  it('reports no pkg rather than an older version when the newest release has none', async () => {
+    mockReleases([
+      release('v1.3.0', DESKTOP_STABLE_RELEASE_REPOSITORY),
+      withPackage(release('v1.2.0', DESKTOP_STABLE_RELEASE_REPOSITORY)),
+    ])
+
+    const response = await getDownload('?format=pkg')
+
+    expect(response.status).toBe(404)
+  })
+
+  it('keeps the dmg as the default installer when a release also ships a pkg', async () => {
+    mockReleases([withPackage(release('v1.3.0', DESKTOP_STABLE_RELEASE_REPOSITORY))])
+
+    const response = await getDownload()
+
+    expect(response.headers.get('location')).toContain('Sim-1.3.0-universal.dmg')
+  })
+
+  it('rejects a macOS installer format for Windows', async () => {
+    const response = await getDownload('?platform=windows&format=pkg')
+
+    expect(response.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('rejects an unknown platform', async () => {

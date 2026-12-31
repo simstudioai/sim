@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import type { SecondaryReservationConstraint } from '@/lib/billing/calculations/reservation-constraint'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { BASE_EXECUTION_CHARGE } from '@/lib/billing/constants'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
@@ -52,12 +53,13 @@ const OWNER_KEY_PREFIX = 'usage:owner:'
 const RESERVE_CREATED = 1
 const RESERVE_PAYER_CONCURRENCY_FULL = 2
 const RESERVE_PAYER_HEADROOM_FULL = 3
-const RESERVE_MEMBER_HEADROOM_FULL = 4
+const RESERVE_CONSTRAINT_HEADROOM_FULL = 4
 const RESERVE_DUPLICATE = 5
 
 /**
- * Atomically prunes expired entries, checks the payer ceiling and optional
- * member base-charge headroom, then inserts both constraints. All declared keys
+ * Atomically prunes expired entries, checks the payer ceiling and the optional
+ * secondary constraint's base-charge headroom (KEYS[3]: the actor's member cap
+ * or the workspace's credit budget), then inserts both constraints. All declared keys
  * share the payer hash tag, so Redis Cluster executes the script in one slot.
  *
  * The script performs only constant-size scalar work plus sorted-set operations
@@ -117,7 +119,7 @@ if KEYS[3] then
   local memberBaseChargeSlots = tonumber(ARGV[8])
   if memberBaseChargeSlots > maxConcurrency then memberBaseChargeSlots = maxConcurrency end
   if redis.call('ZCARD', KEYS[3]) >= memberBaseChargeSlots then
-    return ${RESERVE_MEMBER_HEADROOM_FULL}
+    return ${RESERVE_CONSTRAINT_HEADROOM_FULL}
   end
 end
 
@@ -211,26 +213,25 @@ end
 return 0
 `
 
-interface MemberReservationConstraint {
-  organizationId: string
-  actorUserId: string
-  currentUsage: number
-  limit: number
-}
+type DescriptorConstraint =
+  | { kind: 'member'; organizationId: string; actorUserId: string }
+  | { kind: 'workspace'; workspaceId: string }
 
+/**
+ * A reservation's pointer. A member constraint is serialized in the `member` field every version
+ * reads; a workspace constraint as `constraint`, which a pod predating it ignores, releasing only
+ * the payer slot and leaving the workspace entry to its absolute expiry.
+ */
 interface ReservationDescriptor {
   version: typeof POINTER_VERSION
   entityKey: string
-  member?: {
-    organizationId: string
-    actorUserId: string
-  }
+  constraint?: DescriptorConstraint
 }
 
 interface LocalReservationKeys {
   payerKey: string
   ownerKey: string
-  memberKey?: string
+  constraintKey?: string
 }
 
 export class UsageReservationUnavailableError extends Error {
@@ -276,24 +277,44 @@ function requireUsageNumber(value: number, label: string): number {
 
 function buildDescriptor(
   entityKey: string,
-  member: MemberReservationConstraint | undefined
+  constraint: SecondaryReservationConstraint | undefined
 ): ReservationDescriptor {
+  if (!constraint) return { version: POINTER_VERSION, entityKey }
   return {
     version: POINTER_VERSION,
     entityKey,
-    ...(member
-      ? {
-          member: {
-            organizationId: requireBoundedIdentifier(member.organizationId, 'member organization'),
-            actorUserId: requireBoundedIdentifier(member.actorUserId, 'member actor'),
+    constraint:
+      constraint.kind === 'member'
+        ? {
+            kind: 'member',
+            organizationId: requireBoundedIdentifier(
+              constraint.organizationId,
+              'member organization'
+            ),
+            actorUserId: requireBoundedIdentifier(constraint.actorUserId, 'member actor'),
+          }
+        : {
+            kind: 'workspace',
+            workspaceId: requireBoundedIdentifier(constraint.workspaceId, 'budget workspace'),
           },
-        }
-      : {}),
   }
 }
 
 function serializeDescriptor(descriptor: ReservationDescriptor): string {
-  const serialized = JSON.stringify(descriptor)
+  const { constraint, ...rest } = descriptor
+  const wire =
+    constraint?.kind === 'member'
+      ? {
+          ...rest,
+          member: {
+            organizationId: constraint.organizationId,
+            actorUserId: constraint.actorUserId,
+          },
+        }
+      : constraint
+        ? { ...rest, constraint }
+        : rest
+  const serialized = JSON.stringify(wire)
   if (Buffer.byteLength(serialized, 'utf8') > MAX_POINTER_BYTES) {
     throw new UsageReservationUnavailableError('Usage reservation pointer exceeds size limit')
   }
@@ -318,6 +339,25 @@ function parseDescriptor(value: string): ReservationDescriptor | null {
     ) {
       return null
     }
+    if (parsed.member !== undefined && parsed.constraint !== undefined) return null
+    if (parsed.constraint !== undefined) {
+      if (
+        !isRecordLike(parsed.constraint) ||
+        parsed.constraint.kind !== 'workspace' ||
+        typeof parsed.constraint.workspaceId !== 'string' ||
+        entityMatch?.[1] !== 'org'
+      ) {
+        return null
+      }
+      return {
+        version: POINTER_VERSION,
+        entityKey,
+        constraint: {
+          kind: 'workspace',
+          workspaceId: requireBoundedIdentifier(parsed.constraint.workspaceId, 'budget workspace'),
+        },
+      }
+    }
     if (parsed.member === undefined) {
       return { version: POINTER_VERSION, entityKey }
     }
@@ -337,7 +377,7 @@ function parseDescriptor(value: string): ReservationDescriptor | null {
     return {
       version: POINTER_VERSION,
       entityKey,
-      member: { organizationId, actorUserId },
+      constraint: { kind: 'member', organizationId, actorUserId },
     }
   } catch {
     return null
@@ -349,20 +389,23 @@ function buildLocalKeys(
   reservationId: string
 ): LocalReservationKeys {
   const tag = `{${descriptor.entityKey}}`
+  const { constraint } = descriptor
   return {
     payerKey: `${PAYER_KEY_PREFIX}${tag}:payer`,
     ownerKey: `${OWNER_KEY_PREFIX}${tag}:${reservationId}`,
-    ...(descriptor.member
+    ...(constraint?.kind === 'member'
       ? {
-          memberKey: `${PAYER_KEY_PREFIX}${tag}:member:${descriptor.member.organizationId}:${descriptor.member.actorUserId}`,
+          constraintKey: `${PAYER_KEY_PREFIX}${tag}:member:${constraint.organizationId}:${constraint.actorUserId}`,
         }
-      : {}),
+      : constraint?.kind === 'workspace'
+        ? { constraintKey: `${PAYER_KEY_PREFIX}${tag}:workspace:${constraint.workspaceId}` }
+        : {}),
   }
 }
 
 function localKeyArguments(keys: LocalReservationKeys): string[] {
-  return keys.memberKey
-    ? [keys.payerKey, keys.ownerKey, keys.memberKey]
+  return keys.constraintKey
+    ? [keys.payerKey, keys.ownerKey, keys.constraintKey]
     : [keys.payerKey, keys.ownerKey]
 }
 
@@ -402,8 +445,8 @@ interface ReserveExecutionSlotBaseParams {
   currentUsage: number
   /** The entity's usage cap (dollars). */
   limit: number
-  /** Optional exact organization-member cap captured by the attributed usage check. */
-  member?: MemberReservationConstraint
+  /** The actor's member cap or workspace budget captured by the attributed usage check. */
+  constraint?: SecondaryReservationConstraint
 }
 
 export type ReserveExecutionSlotParams = ReserveExecutionSlotBaseParams &
@@ -482,21 +525,21 @@ export async function reserveExecutionSlot(
 
   const redis = getRedisClient()
 
-  const { billingEntity, plan, member } = params
+  const { billingEntity, plan, constraint } = params
   const reservationId = requireBoundedIdentifier(
     params.reservationId ?? params.executionId,
     'reservation id'
   )
   const entityKey = resolveBillingEntityKey(billingEntity)
   if (
-    member &&
-    (billingEntity.type !== 'organization' || member.organizationId !== billingEntity.id)
+    constraint &&
+    (billingEntity.type !== 'organization' || constraint.organizationId !== billingEntity.id)
   ) {
     throw new UsageReservationUnavailableError(
-      'Member usage reservation does not match its organization payer'
+      'Secondary usage reservation does not match its organization payer'
     )
   }
-  const descriptor = buildDescriptor(entityKey, member)
+  const descriptor = buildDescriptor(entityKey, constraint)
   const descriptorValue = serializeDescriptor(descriptor)
   const keys = buildLocalKeys(descriptor, reservationId)
   const keyArgs = localKeyArguments(keys)
@@ -506,12 +549,12 @@ export async function reserveExecutionSlot(
   const limit = requireUsageNumber(params.limit, 'payer limit')
   const payerHeadroom = Math.max(0, limit - currentUsage)
   const payerBaseChargeSlots = Math.floor(payerHeadroom / RESERVED_BASE_EXECUTION_CHARGE)
-  const memberBaseChargeSlots = member
+  const constraintBaseChargeSlots = constraint
     ? Math.floor(
         Math.max(
           0,
-          requireUsageNumber(member.limit, 'member limit') -
-            requireUsageNumber(member.currentUsage, 'member current usage')
+          requireUsageNumber(constraint.limit, `${constraint.kind} limit`) -
+            requireUsageNumber(constraint.currentUsage, `${constraint.kind} current usage`)
         ) / RESERVED_BASE_EXECUTION_CHARGE
       )
     : -1
@@ -538,7 +581,7 @@ export async function reserveExecutionSlot(
       reservationId,
       descriptorValue,
       expiryScore.toString(),
-      memberBaseChargeSlots.toString()
+      constraintBaseChargeSlots.toString()
     )
   } catch (error) {
     logger.error('Atomic usage reservation result unavailable — failing closed', {
@@ -562,10 +605,18 @@ export async function reserveExecutionSlot(
       reason: payerBaseChargeSlots === 0 ? 'payer_limit_reached' : 'payer_headroom',
     }
   }
-  if (localResult === RESERVE_MEMBER_HEADROOM_FULL) {
+  if (localResult === RESERVE_CONSTRAINT_HEADROOM_FULL) {
+    const limitReached = constraintBaseChargeSlots === 0
     return {
       reserved: false,
-      reason: memberBaseChargeSlots === 0 ? 'member_limit_reached' : 'member_headroom',
+      reason:
+        constraint?.kind === 'workspace'
+          ? limitReached
+            ? 'workspace_limit_reached'
+            : 'workspace_headroom'
+          : limitReached
+            ? 'member_limit_reached'
+            : 'member_headroom',
     }
   }
   if (localResult !== RESERVE_CREATED && localResult !== RESERVE_DUPLICATE) {
@@ -703,7 +754,7 @@ export async function refreshExecutionSlotExpiry(
 }
 
 /**
- * Releases payer and member constraints atomically and idempotently. The
+ * Releases payer and secondary constraints atomically and idempotently. The
  * pointer is read and conditionally deleted first so local cleanup cannot leave
  * an orphan pointer outside the payer's concurrency bound. TypeScript then
  * declares every payer-slot key to Lua; no script constructs or accesses an

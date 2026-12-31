@@ -25,6 +25,7 @@ export const GET = defineInternalJsonRoute({
     lookupColumn: 'id' as const,
     lookupValue: params.id,
     signal: request.signal,
+    outlineTraceSpans: query.spans === 'outline',
   }),
   useCase: readLogDetailUseCase,
   present: ({ detail }) => ({ data: detail }),

@@ -80,13 +80,11 @@ export interface OracleFusionFinancialsInvoiceParams extends OracleFusionFinanci
   invoiceUniqId: string
 }
 
-export interface OracleFusionFinancialsInvoiceChildListParams
-  extends OracleFusionFinancialsListParams {
+export interface OracleFusionFinancialsInvoiceChildListParams extends OracleFusionFinancialsListParams {
   invoiceUniqId: string
 }
 
-export interface OracleFusionFinancialsInvoiceLineParams
-  extends OracleFusionFinancialsInvoiceParams {
+export interface OracleFusionFinancialsInvoiceLineParams extends OracleFusionFinancialsInvoiceParams {
   invoiceLineUniqId: string
 }
 
@@ -121,13 +119,11 @@ export type OracleFusionFinancialsDetailResponse<Wrapper extends string> = ToolR
 
 export type OracleFusionFinancialsListReceivablesInvoicesParams = OracleFusionFinancialsListParams
 
-export interface OracleFusionFinancialsGetReceivablesInvoiceParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetReceivablesInvoiceParams extends OracleFusionFinancialsAuthParams {
   receivablesInvoiceId: string
 }
 
-export interface OracleFusionFinancialsCreateReceivablesInvoiceParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsCreateReceivablesInvoiceParams extends OracleFusionFinancialsAuthParams {
   lines?: OracleFusionFinancialsReceivablesInvoiceLineCreateFields[]
   distributions?: OracleFusionFinancialsReceivablesInvoiceDistributionCreateFields[]
   businessUnit?: string | null
@@ -149,38 +145,32 @@ export interface OracleFusionFinancialsCreateReceivablesInvoiceParams
   conversionDate?: string | null
 }
 
-export interface OracleFusionFinancialsUpdateReceivablesInvoiceParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsUpdateReceivablesInvoiceParams extends OracleFusionFinancialsAuthParams {
   receivablesInvoiceId: string
   invoiceStatus?: string | null
   paymentTerms?: string | null
   transactionDate?: string | null
 }
 
-export interface OracleFusionFinancialsApproveReceivablesInvoiceParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsApproveReceivablesInvoiceParams extends OracleFusionFinancialsAuthParams {
   receivablesInvoiceId: string
   comment?: string
 }
 
-export interface OracleFusionFinancialsListReceivablesInvoiceLinesParams
-  extends OracleFusionFinancialsListParams {
+export interface OracleFusionFinancialsListReceivablesInvoiceLinesParams extends OracleFusionFinancialsListParams {
   receivablesInvoiceId: string
 }
 
-export interface OracleFusionFinancialsGetReceivablesInvoiceLineParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetReceivablesInvoiceLineParams extends OracleFusionFinancialsAuthParams {
   receivablesInvoiceId: string
   receivablesInvoiceLineId: string
 }
 
-export interface OracleFusionFinancialsListReceivablesInvoiceInstallmentsParams
-  extends OracleFusionFinancialsListParams {
+export interface OracleFusionFinancialsListReceivablesInvoiceInstallmentsParams extends OracleFusionFinancialsListParams {
   receivablesInvoiceId: string
 }
 
-export interface OracleFusionFinancialsGetReceivablesInvoiceInstallmentParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetReceivablesInvoiceInstallmentParams extends OracleFusionFinancialsAuthParams {
   receivablesInvoiceId: string
   receivablesInvoiceInstallmentId: string
 }
@@ -188,13 +178,11 @@ export interface OracleFusionFinancialsGetReceivablesInvoiceInstallmentParams
 export type OracleFusionFinancialsListReceivablesCreditMemosParams =
   OracleFusionFinancialsListParams
 
-export interface OracleFusionFinancialsGetReceivablesCreditMemoParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetReceivablesCreditMemoParams extends OracleFusionFinancialsAuthParams {
   receivablesCreditMemoId: string
 }
 
-export interface OracleFusionFinancialsCreateReceivablesCreditMemoParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsCreateReceivablesCreditMemoParams extends OracleFusionFinancialsAuthParams {
   lines?: OracleFusionFinancialsReceivablesCreditMemoLineCreateFields[]
   distributions?: OracleFusionFinancialsReceivablesCreditMemoDistributionCreateFields[]
   businessUnit: string
@@ -218,13 +206,11 @@ export interface OracleFusionFinancialsCreateReceivablesCreditMemoParams
 
 export type OracleFusionFinancialsListReceivablesReceiptsParams = OracleFusionFinancialsListParams
 
-export interface OracleFusionFinancialsGetReceivablesReceiptParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetReceivablesReceiptParams extends OracleFusionFinancialsAuthParams {
   receivablesReceiptId: string
 }
 
-export interface OracleFusionFinancialsCreateReceivablesReceiptParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsCreateReceivablesReceiptParams extends OracleFusionFinancialsAuthParams {
   amount: number
   businessUnit: string
   currency: string
@@ -243,8 +229,7 @@ export interface OracleFusionFinancialsCreateReceivablesReceiptParams
   structuredPaymentReference?: string | null
 }
 
-export interface OracleFusionFinancialsApplyReceivablesReceiptParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsApplyReceivablesReceiptParams extends OracleFusionFinancialsAuthParams {
   receivablesReceiptId: string
   appliedPaymentScheduleId: string
   amountApplied?: number
@@ -253,13 +238,11 @@ export interface OracleFusionFinancialsApplyReceivablesReceiptParams
 
 export type OracleFusionFinancialsListExpenseReportsParams = OracleFusionFinancialsListParams
 
-export interface OracleFusionFinancialsGetExpenseReportParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetExpenseReportParams extends OracleFusionFinancialsAuthParams {
   expenseReportUniqId: string
 }
 
-export interface OracleFusionFinancialsCreateExpenseReportParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsCreateExpenseReportParams extends OracleFusionFinancialsAuthParams {
   orgId: string
   personId?: string | null
   assignmentId?: string | null
@@ -275,8 +258,7 @@ export interface OracleFusionFinancialsCreateExpenseReportParams
   unappliedCashAdvReason?: string | null
 }
 
-export interface OracleFusionFinancialsUpdateExpenseReportParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsUpdateExpenseReportParams extends OracleFusionFinancialsAuthParams {
   expenseReportUniqId: string
   orgId?: string
   purpose?: string | null
@@ -289,24 +271,20 @@ export interface OracleFusionFinancialsUpdateExpenseReportParams
   unappliedCashAdvReason?: string | null
 }
 
-export interface OracleFusionFinancialsSubmitExpenseReportParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsSubmitExpenseReportParams extends OracleFusionFinancialsAuthParams {
   expenseReportUniqId: string
 }
 
-export interface OracleFusionFinancialsListExpenseLinesParams
-  extends OracleFusionFinancialsListParams {
+export interface OracleFusionFinancialsListExpenseLinesParams extends OracleFusionFinancialsListParams {
   expenseReportUniqId: string
 }
 
-export interface OracleFusionFinancialsGetExpenseLineParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetExpenseLineParams extends OracleFusionFinancialsAuthParams {
   expenseReportUniqId: string
   expenseLineUniqId: string
 }
 
-export interface OracleFusionFinancialsCreateExpenseLineParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsCreateExpenseLineParams extends OracleFusionFinancialsAuthParams {
   expenseReportUniqId: string
   assignmentId: string
   orgId: string
@@ -338,8 +316,7 @@ export interface OracleFusionFinancialsCreateExpenseLineParams
   ticketNumber?: string | null
 }
 
-export interface OracleFusionFinancialsUpdateExpenseLineParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsUpdateExpenseLineParams extends OracleFusionFinancialsAuthParams {
   expenseReportUniqId: string
   expenseLineUniqId: string
   assignmentId?: string
@@ -380,8 +357,7 @@ export interface OracleFusionFinancialsGetGlLedgerParams extends OracleFusionFin
 
 export type OracleFusionFinancialsListGlJournalBatchesParams = OracleFusionFinancialsListParams
 
-export interface OracleFusionFinancialsGetGlJournalBatchParams
-  extends OracleFusionFinancialsAuthParams {
+export interface OracleFusionFinancialsGetGlJournalBatchParams extends OracleFusionFinancialsAuthParams {
   glJournalBatchId: string
 }
 

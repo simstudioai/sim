@@ -626,6 +626,7 @@ export {
   getRequestContext,
   runWithRequestContext,
   setRequestAuth,
+  setRequestSession,
   setRequestTraceId,
 } from './request-context'
 

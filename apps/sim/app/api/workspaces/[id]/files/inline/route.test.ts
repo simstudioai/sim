@@ -49,6 +49,18 @@ describe('GET /api/workspaces/[id]/files/inline', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable')
   })
 
+  it('types an image stored with a generic MIME type by its name', async () => {
+    mockReadInline.mockResolvedValue({
+      file: { name: 'photo.png', type: 'application/octet-stream', size: PNG.length },
+      stream: new Blob([new Uint8Array(PNG)]).stream(),
+      contentAddressed: false,
+    })
+
+    const res = await GET(req('fileId=wf_1'), params)
+
+    expect(res.headers.get('Content-Type')).toBe('image/png')
+  })
+
   it('returns the concealed 404 response for an unauthorized or missing file', async () => {
     mockReadInline.mockRejectedValue(
       new OrchestrationError('forbidden', 'Insufficient permissions')

@@ -32,6 +32,7 @@ vi.mock('@/lib/secrets/application/use-cases', () => secretsUseCasesMock)
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { workflowLintCommand } from '@/lib/mothership/agent-cli/engines/lint'
 import type { AgentCliRuntime } from '@/lib/mothership/agent-cli/types'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { readWorkflowLint } from '@/lib/workflows/application/read-workflow-lint'
 
 const mocks = {
@@ -213,6 +214,7 @@ describe('Mothership workflow lint scope', () => {
         principal: {
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           workspaceId: 'workflow-workspace',
           subjectUserId: 'authenticated-user',
           delegationId: 'delegation-1',
@@ -234,7 +236,12 @@ describe('Mothership workflow lint scope', () => {
       {
         ...runtime,
         workspaceId: 'workflow-workspace',
-        invocation: { userId: 'chat-actor', workspaceId: 'workflow-workspace', chatId: 'org-chat' },
+        invocation: {
+          userId: 'chat-actor',
+          workspaceId: 'workflow-workspace',
+          chatId: 'org-chat',
+          secretAuthority: NO_SECRET_AUTHORITY,
+        },
       },
       {}
     )
@@ -249,6 +256,7 @@ describe('Mothership workflow lint scope', () => {
         principal: expect.objectContaining({
           kind: 'delegated',
           serviceId: 'copilot',
+          userIsActing: false,
           subjectUserId: 'chat-actor',
           workspaceId: 'workflow-workspace',
           audience: 'sim:secrets',

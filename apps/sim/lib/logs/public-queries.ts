@@ -12,16 +12,16 @@ import { compareStrings } from '@sim/utils/string'
 import { and, type Column, eq, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import {
-  type CursorKey,
   classifyTimestampCursor,
+  type CursorKey,
   decimalKey,
   encodeKeyset,
+  keysetColumns,
   type KeysetKey,
   type KeysetPage,
-  keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   numberKey,
   preciseTimestampText,
   resumableTimestampKey,
@@ -30,8 +30,8 @@ import {
 } from '@/lib/api/list-query'
 import { MATERIALIZE_CONCURRENCY } from '@/lib/core/utils/concurrency'
 import { MAX_DURABLE_LARGE_VALUE_BYTES } from '@/lib/execution/payloads/limits'
-import { executionDataArchiveBytes } from '@/lib/logs/execution/trace-store'
 import { workflowExecutionOriginSql } from '@/lib/logs/execution-origin'
+import { executionDataArchiveBytes } from '@/lib/logs/execution/trace-store'
 import { folderScopeCondition, type LogFolderScope } from '@/lib/logs/folder-scope'
 import { handledErrorSpanCondition } from '@/lib/logs/handled-errors'
 import {
@@ -175,8 +175,7 @@ type PublicJobLogListRow = Awaited<ReturnType<typeof jobLogQuery>>[number]
  * gone" — two different answers.
  */
 export type PublicLogListRow =
-  | ({ kind: 'workflow' } & PublicWorkflowLogListRow)
-  | ({ kind: 'job' } & PublicJobLogListRow)
+  ({ kind: 'workflow' } & PublicWorkflowLogListRow) | ({ kind: 'job' } & PublicJobLogListRow)
 
 /**
  * Merges the two branches into the single `(startedAt, id)` ordering both were
@@ -508,8 +507,7 @@ export async function listPublicWorkflowLogs(
 }
 
 export type PublicWorkflowLogLookup =
-  | { column: 'id'; value: string }
-  | { column: 'executionId'; value: string }
+  { column: 'id'; value: string } | { column: 'executionId'; value: string }
 
 /**
  * Resolves only the canonical resource scope needed to authorize a public run

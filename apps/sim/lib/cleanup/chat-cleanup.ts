@@ -8,8 +8,8 @@ import {
   CHAT_FILE_COLLECT_CHUNK_SIZE,
   type ChatFileRef,
   type ChatFileReferenceScope,
-  type ChatScopedContext,
   chatFileReferenceScope,
+  type ChatScopedContext,
   collectChatFiles,
 } from '@/lib/cleanup/chat-files'
 import { env } from '@/lib/core/config/env'

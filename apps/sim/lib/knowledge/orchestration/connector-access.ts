@@ -403,24 +403,25 @@ export async function performUpdateKnowledgeConnectorAccess(
          */
         const previousOptionId = existing.credentialGroupOptionId
         if (kb.workspaceId)
-          await (previousOptionId
-            ? grantKnowledgeConnectorCredentialAccess(
-                {
-                  workspaceId: kb.workspaceId,
-                  credentialGroupId: target.binding.credentialGroupId,
-                  credentialGroupOptionId: previousOptionId,
-                  connectorId,
-                },
-                params.userId
-              )
-            : revokeKnowledgeConnectorCredentialAccess(
-                {
-                  workspaceId: kb.workspaceId,
-                  credentialGroupId: target.binding.credentialGroupId,
-                  connectorId,
-                },
-                params.userId
-              )
+          await (
+            previousOptionId
+              ? grantKnowledgeConnectorCredentialAccess(
+                  {
+                    workspaceId: kb.workspaceId,
+                    credentialGroupId: target.binding.credentialGroupId,
+                    credentialGroupOptionId: previousOptionId,
+                    connectorId,
+                  },
+                  params.userId
+                )
+              : revokeKnowledgeConnectorCredentialAccess(
+                  {
+                    workspaceId: kb.workspaceId,
+                    credentialGroupId: target.binding.credentialGroupId,
+                    connectorId,
+                  },
+                  params.userId
+                )
           ).catch((undoError) => {
             logger.error('Failed to undo the grant of an abandoned switch', {
               requestId,

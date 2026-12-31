@@ -20,10 +20,10 @@ import {
   newWorkspace,
   owner,
   ownerId,
-  STARTER,
   setUp,
-  tableSnapshot,
+  STARTER,
   tables,
+  tableSnapshot,
   workflows,
 } from '@/lib/workspace-source/application/apply.test-helpers'
 import {

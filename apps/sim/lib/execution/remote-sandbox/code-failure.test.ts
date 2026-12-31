@@ -189,9 +189,14 @@ describe('processCodeFailure', () => {
       'bad thing',
     ],
     ['a stackless multiline error', STACKLESS_MULTILINE_ERROR, 'TypeError', 'first line'],
-    ['a thrown string', THROWN_STRING, 'Error', 'Execution failed'],
-    ['a thrown null-prototype object', THROWN_NULL_PROTOTYPE_OBJECT, 'Error', 'Execution failed'],
-    ['a thrown function', THROWN_FUNCTION, 'Error', 'Execution failed'],
+    ['a thrown string', THROWN_STRING, 'Error', 'Process exited with code 1'],
+    [
+      'a thrown null-prototype object',
+      THROWN_NULL_PROTOTYPE_OBJECT,
+      'Error',
+      'Process exited with code 1',
+    ],
+    ['a thrown function', THROWN_FUNCTION, 'Error', 'Process exited with code 1'],
     ['a Python traceback', PYTHON_TRACEBACK, '__main__.QuotaExceeded', 'over quota'],
   ])('names the error of %s from its headline', (_case, stderr, name, value) => {
     const { error } = processCodeFailure({ stdout: '', stderr, exitCode: 1 })
@@ -214,6 +219,16 @@ describe('processCodeFailure', () => {
       name: 'Warning',
       value: 'You are sending unauthenticated requests to the HF Hub.',
       traceback: warning,
+    })
+  })
+
+  it('names a signal exit code once when the process printed no error', () => {
+    const { error } = processCodeFailure({ stdout: '', stderr: '', exitCode: 137 })
+
+    expect(error).toEqual({
+      name: 'Error',
+      value: 'Process exited with code 137 (the exit code of SIGKILL, usually out of memory)',
+      traceback: '',
     })
   })
 

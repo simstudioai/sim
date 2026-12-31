@@ -592,8 +592,8 @@ Return ONLY the comma-separated asset keys - no explanations, no extra text.`,
 
         if (operation === 'report_asset_materialization') {
           result.eventType =
-            toolCallArg(context, params.eventType) ||
             params.reportEventType ||
+            toolCallArg(context, params.eventType) ||
             'ASSET_MATERIALIZATION'
           result.partitionKeys =
             params.reportPartitionKeys || toolCallArg(context, params.partitionKeys) || undefined

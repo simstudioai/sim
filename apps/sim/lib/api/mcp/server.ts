@@ -1,5 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { type CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import { createLogger } from '@sim/logger'
 import { SIM_DOCS_URL } from '@sim/utils/site'
 import { z } from 'zod'
@@ -195,7 +194,7 @@ export function createSimMcpServer(
         openWorldHint: false,
       },
     },
-    async (input, extra) => call('read', input, extra.signal)
+    async (input, ctx) => call('read', input, ctx.mcpReq.signal)
   )
 
   server.registerTool(
@@ -213,7 +212,7 @@ export function createSimMcpServer(
         openWorldHint: true,
       },
     },
-    async (input, extra) => call('write', input, extra.signal)
+    async (input, ctx) => call('write', input, ctx.mcpReq.signal)
   )
 
   async function runCode(
@@ -246,7 +245,7 @@ export function createSimMcpServer(
         openWorldHint: false,
       },
     },
-    async (input, extra) => runCode('read', input, extra.signal)
+    async (input, ctx) => runCode('read', input, ctx.mcpReq.signal)
   )
 
   server.registerTool(
@@ -264,7 +263,7 @@ export function createSimMcpServer(
         openWorldHint: true,
       },
     },
-    async (input, extra) => runCode('write', input, extra.signal)
+    async (input, ctx) => runCode('write', input, ctx.mcpReq.signal)
   )
 
   return server

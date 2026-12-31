@@ -17,9 +17,11 @@ import { cursorSortKey, decodeOffsetCursor, encodeOffsetCursor } from '@/app/api
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-function connectorCursorScope(knowledgeBaseId: string, workspaceId: string) {
+/** The live list keeps its original scope, so cursors issued before `state` existed stay valid. */
+function connectorCursorScope(knowledgeBaseId: string, workspaceId: string, state: string) {
   return cursorScopeKey(cursorRoute(v2ListKnowledgeConnectorsContract, { knowledgeBaseId }), {
     workspaceId,
+    state: state === 'live' ? undefined : state,
   })
 }
 
@@ -32,13 +34,14 @@ export const GET = defineV2JsonRoute({
   mapInput: ({ params, query }) => ({
     knowledgeBaseId: params.knowledgeBaseId,
     assertedWorkspaceId: query.workspaceId,
+    state: query.state,
     sortBy: query.sortBy,
     sortOrder: query.sortOrder,
     limit: query.limit,
     offset: decodeOffsetCursor(
       query.cursor,
       cursorSortKey(query.sortBy, query.sortOrder),
-      connectorCursorScope(params.knowledgeBaseId, query.workspaceId)
+      connectorCursorScope(params.knowledgeBaseId, query.workspaceId, query.state)
     ),
   }),
   useCase: listKnowledgeConnectors,
@@ -47,7 +50,7 @@ export const GET = defineV2JsonRoute({
     nextCursor: hasMore
       ? encodeOffsetCursor(
           cursorSortKey(query.sortBy, query.sortOrder),
-          connectorCursorScope(params.knowledgeBaseId, query.workspaceId),
+          connectorCursorScope(params.knowledgeBaseId, query.workspaceId, query.state),
           offset + limit
         )
       : null,

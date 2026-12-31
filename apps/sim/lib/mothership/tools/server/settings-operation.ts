@@ -4,7 +4,8 @@ import type { SettingsContext } from '@/lib/mothership/application/settings-cont
 
 export interface SettingsOperation {
   effect: 'read' | 'write'
-  inputSchema: z.ZodType
+  /** The schema `describe` reports; a deferred operation loads it with its handler. */
+  inputSchema(): Promise<z.ZodType>
   execute(context: SettingsContext, input: Record<string, unknown>): Promise<unknown>
 }
 
@@ -15,8 +16,29 @@ export function settingsOperation<S extends z.ZodType>(
 ): SettingsOperation {
   return {
     effect,
-    inputSchema: schema,
+    inputSchema: async () => schema,
     execute: (context, input) => execute(context, parseSettingsArguments(schema, input)),
+  }
+}
+
+/**
+ * An operation whose schema comes from an enterprise feature. Both load only when the operation
+ * is described or run, so listing settings never loads the feature's code under `ee/`.
+ */
+export function deferredSettingsOperation<S extends z.ZodType>(
+  effect: SettingsOperation['effect'],
+  load: () => Promise<{
+    schema: S
+    execute: (context: SettingsContext, input: z.output<S>) => Promise<unknown>
+  }>
+): SettingsOperation {
+  return {
+    effect,
+    inputSchema: async () => (await load()).schema,
+    execute: async (context, input) => {
+      const operation = await load()
+      return operation.execute(context, parseSettingsArguments(operation.schema, input))
+    },
   }
 }
 

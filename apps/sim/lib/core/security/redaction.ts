@@ -8,7 +8,20 @@ import { filterUserFileForDisplay, isUserFile } from '@/lib/core/utils/user-file
 export const REDACTED_MARKER = '[REDACTED]'
 const TRUNCATED_MARKER = '[TRUNCATED]'
 
-const BYPASS_REDACTION_KEYS = new Set(['nextpagetoken'])
+/** Pagination cursors: named like tokens, but they grant nothing. */
+const BYPASS_REDACTION_KEYS = new Set([
+  'pagetoken',
+  'page_token',
+  'previouspagetoken',
+  'nextpagetoken',
+  'prevpagetoken',
+  'previous_page_token',
+  'next_page_token',
+  'nexttoken',
+  'paginationtoken',
+  'continuationtoken',
+  'scroll_token',
+])
 
 /** Keys that contain large binary/encoded data that should be truncated in logs */
 const LARGE_DATA_KEYS = new Set(['base64'])
@@ -127,12 +140,7 @@ interface EncodedFormMarker {
 }
 
 type FormFieldPrefixKind =
-  | 'start'
-  | 'delimiter'
-  | 'encoded-delimiter'
-  | 'encoded-query'
-  | 'whitespace'
-  | 'other'
+  'start' | 'delimiter' | 'encoded-delimiter' | 'encoded-query' | 'whitespace' | 'other'
 
 interface FormFieldToken {
   kind: 'field'
@@ -504,7 +512,7 @@ export function redactApiKeys(obj: any): any {
 }
 
 /**
- * Sanitizes a string for safe logging by truncating and redacting sensitive patterns
+ * Sanitizes a string for safe logging by redacting sensitive patterns, then truncating
  *
  * @param value - The string to sanitize
  * @param maxLength - Maximum length of the output (default: 100)
@@ -512,12 +520,8 @@ export function redactApiKeys(obj: any): any {
  */
 export function sanitizeForLogging(value: string, maxLength = 100): string {
   if (!value) return ''
-
-  let sanitized = value.substring(0, maxLength)
-
-  sanitized = redactSensitiveValues(sanitized)
-
-  return sanitized
+  // Redact before cutting: a credential cut at the boundary no longer matches its pattern.
+  return redactSensitiveValues(value).substring(0, maxLength)
 }
 
 /**
@@ -562,4 +566,41 @@ export function sanitizeEventData(event: any): any {
   }
 
   return sanitized
+}
+
+/**
+ * Identifier shapes, most specific first: a URL or email holds paths and ids of its own. Every
+ * quantifier is bounded, so text from an unauthenticated caller cannot make matching quadratic.
+ */
+const IDENTIFIER_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
+  { pattern: /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s'"<>)]{1,2048}/gi, replacement: '{url}' },
+  {
+    pattern: /[^\s@'"<>(),:/]{1,64}@[^\s@'"<>(),:/]{1,253}\.[a-z]{2,24}/gi,
+    replacement: '{email}',
+  },
+  {
+    pattern: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+    replacement: '{id}',
+  },
+  {
+    pattern: /(?<![\w/])(?:\/[^\s/'"<>?#)]{1,128}){2,32}(?:\?[^\s'"<>)]{0,512})?/g,
+    replacement: '{path}',
+  },
+  // Two or more digits: generated ids have them, names like WebGL2RenderingContext do not.
+  {
+    pattern: /\b(?=[A-Za-z0-9_-]{0,63}\d[A-Za-z0-9_-]{0,63}\d)[A-Za-z0-9_-]{16,}\b/g,
+    replacement: '{id}',
+  },
+]
+
+/**
+ * Replaces URLs, emails, page paths, UUIDs and long id-like tokens in free text, such as an
+ * error message, so it can be reported without naming a user, a workspace or a resource.
+ */
+export function redactIdentifiers(text: string): string {
+  let result = text
+  for (const { pattern, replacement } of IDENTIFIER_PATTERNS) {
+    result = result.replace(pattern, replacement)
+  }
+  return result
 }

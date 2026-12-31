@@ -79,6 +79,7 @@ describe('workspace file folder operations', () => {
     })
     const result = await resolveWorkspaceFileFolderPathOperation.execute({
       principal: createCopilotChatFilePrincipal({
+        userIsActing: true,
         userId: 'user-1',
         workspaceId: 'ws-1',
         chatId: 'chat-1',
@@ -95,7 +96,11 @@ describe('workspace file folder operations', () => {
     mockResolvePermission.mockResolvedValue(null)
     await expect(
       resolveWorkspaceFileFolderPathOperation.execute({
-        principal: createCopilotChatFilePrincipal({ userId: 'user-1', workspaceId: 'ws-1' }),
+        principal: createCopilotChatFilePrincipal({
+          userIsActing: true,
+          userId: 'user-1',
+          workspaceId: 'ws-1',
+        }),
         input: { workspaceId: 'ws-1', folderId: 'folder-1' },
       })
     ).rejects.toThrow()

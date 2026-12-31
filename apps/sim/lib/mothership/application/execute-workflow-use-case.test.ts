@@ -49,6 +49,7 @@ describe('Copilot Workflow application adapter', () => {
       principal: {
         kind: 'delegated',
         serviceId: 'copilot',
+        userIsActing: false,
         subjectUserId: 'trusted-user',
         workspaceId: 'workspace-1',
         delegationId: 'copilot-tool:tool-call-1',

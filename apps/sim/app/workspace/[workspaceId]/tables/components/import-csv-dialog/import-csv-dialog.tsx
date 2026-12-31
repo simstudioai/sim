@@ -81,7 +81,7 @@ function summarizeImportError(message: string): string {
 
   const requiredMatch = message.match(/missing required columns?:\s*(.+)/i)
   if (requiredMatch) {
-    return `Missing required column(s): ${requiredMatch[1].replace(/[.;]+$/, '')}`
+    return `Missing required columns: ${requiredMatch[1].replace(/[.;]+$/, '')}`
   }
 
   const rowLimitMatch = message.match(/row limit[^.;]*/i)
@@ -375,7 +375,6 @@ export function ImportCsvDialog({
             disabled={parsing}
             onChange={handleFilesSelected}
             label={parsing ? 'Parsing...' : 'Drop CSV or TSV here or click to browse'}
-            description='Map columns to append or replace rows in this table'
             error={parseError ?? undefined}
           />
         ) : (
@@ -383,10 +382,10 @@ export function ImportCsvDialog({
             <ChipModalField type='custom' title='File'>
               <div className='flex items-center justify-between gap-3 rounded-sm border border-[var(--border)] p-2'>
                 <div className='flex min-w-0 flex-col'>
-                  <span className='truncate text-[var(--text-primary)] text-caption'>
+                  <span className='truncate text-caption text-[var(--text-primary)]'>
                     {parsed.file.name}
                   </span>
-                  <span className='text-[var(--text-tertiary)] text-xs'>
+                  <span className='text-xs text-[var(--text-tertiary)]'>
                     {parsed.headers.length} columns
                   </span>
                 </div>
@@ -444,7 +443,7 @@ export function ImportCsvDialog({
                                   {header}
                                 </span>
                                 {sample && (
-                                  <span className='truncate text-[var(--text-tertiary)] text-xs'>
+                                  <span className='truncate text-xs text-[var(--text-tertiary)]'>
                                     {sample}
                                   </span>
                                 )}
@@ -469,7 +468,7 @@ export function ImportCsvDialog({
                   </Table>
                 </div>
               </div>
-              <span className='text-[var(--text-tertiary)] text-xs'>
+              <span className='text-xs text-[var(--text-tertiary)]'>
                 {mappedCount} mapped
                 {createCount > 0
                   ? ` · ${createCount} new column${createCount === 1 ? '' : 's'}`
@@ -481,19 +480,19 @@ export function ImportCsvDialog({
 
             {missingRequired.length > 0 && (
               <ChipModalError>
-                Missing required column(s): {missingRequired.join(', ')}
+                Missing required columns: {missingRequired.join(', ')}
               </ChipModalError>
             )}
             {duplicateTargets.length > 0 && (
               <ChipModalError>
-                Multiple CSV columns target: {duplicateTargets.join(', ')} (pick one)
+                Map only one CSV column to: {duplicateTargets.join(', ')}
               </ChipModalError>
             )}
 
             {mode === 'replace' && !hasWarning && (
               <ChipModalError>
-                Replace will permanently delete the {table.rowCount.toLocaleString()} existing
-                row(s) before inserting the new rows.
+                This permanently deletes the {table.rowCount.toLocaleString()} existing{' '}
+                {table.rowCount === 1 ? 'row' : 'rows'}.
               </ChipModalError>
             )}
 

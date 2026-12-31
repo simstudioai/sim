@@ -12,8 +12,8 @@ import {
   Duplicate,
   Eye,
   EyeOff,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { getDesktopBridge } from '@/lib/desktop'
@@ -21,6 +21,7 @@ import {
   RESOURCE_TILE_BASE,
   RESOURCE_TILE_PLAIN,
 } from '@/app/workspace/[workspaceId]/components/resource-tile'
+import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -35,10 +36,6 @@ const MASK_PLACEHOLDER = '\u2022'.repeat(12)
  * away does not leave it visible.
  */
 const REVEAL_TIMEOUT_MS = 30_000
-
-function siteLabel(origin: string): string {
-  return origin.replace(/^https?:\/\//, '')
-}
 
 interface PasswordDetailProps {
   credential: BrowserCredentialMetadata
@@ -130,7 +127,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       <SettingsPanel
         back={{ text: 'Passwords', icon: ArrowLeft, onSelect: onBack }}
         title={site}
-        description='Saved on this device, encrypted. Chat can never read, choose, or type it.'
+        description='Encrypted on this device. Chat can sign in with it but never sees the password.'
         actions={[
           {
             id: 'delete',

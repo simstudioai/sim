@@ -17,13 +17,13 @@ import type {
 } from '@sim/desktop-bridge'
 import { answerShellDialog } from './executor-sim'
 import {
-  test as base,
   bundleSimFixture,
   type DesktopApp,
   type DesktopBridge,
   expect,
   focusFirstWindow,
   serve,
+  test as base,
 } from './harness'
 
 const PNG =
@@ -44,7 +44,7 @@ import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/fe
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header';
 import { SettingsSectionProvider } from '@/components/settings/settings-panel';
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
-const flags = { dashboards: false, 'workflow-tests': false, changelog: false, 'mothership-model-selector': false, 'mothership-plan-mode': false };
+const flags = { dashboards: false, 'workflow-tests': false, changelog: false, 'mothership-plan-mode': false };
 createRoot(document.getElementById('settings')).render(
   <AppRouterContext.Provider value={router}>
     <PathParamsContext.Provider value={{ workspaceId: 'fixture' }}>

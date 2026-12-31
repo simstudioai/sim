@@ -12,7 +12,7 @@ import {
   fetchSapConcurAccessToken,
   invokeSapConcurMultipart,
 } from '@/lib/internal/sap-concur/client'
-import { type SapConcurAuth, sapConcurApiPathSchema } from '@/lib/internal/sap-concur/schema'
+import { sapConcurApiPathSchema, type SapConcurAuth } from '@/lib/internal/sap-concur/schema'
 
 const mockSecureFetch = inputValidationMockFns.mockSecureFetchWithValidation
 

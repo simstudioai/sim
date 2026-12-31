@@ -1,7 +1,8 @@
 /**
  * The fields and filters `search_people` reads from the People directory, against real
- * PostgreSQL: start dates and time zones from the directory source, Slack identities matched by
- * email, the reporting line on each listed person, and the per-field filters.
+ * PostgreSQL: start dates, time zones, cost centers, divisions and employee types from the
+ * directory source, Slack identities matched by email, the reporting line on each listed person,
+ * and the per-field filters.
  */
 import { db } from '@sim/db'
 import {
@@ -72,6 +73,9 @@ beforeAll(async () => {
       location: 'Austin, TX',
       startDate: '2020-01-15',
       timezone: 'America/Chicago',
+      costCenter: 'CC-100 Engineering',
+      division: 'Product Division',
+      employeeType: 'Employee',
     }),
     entry(engineer, {
       name: 'Riley Engineer',
@@ -79,6 +83,8 @@ beforeAll(async () => {
       department: 'Platform Engineering',
       location: 'Remote',
       managerExternalId: lead,
+      costCenter: 'CC-100 Engineering',
+      employeeType: 'Contractor',
     }),
     entry(designer, {
       name: 'Casey Designer',
@@ -134,7 +140,7 @@ it('lists each person with their manager, direct report count, start date, time 
   })
 })
 
-it('narrows by each field, matching anywhere in it and ignoring case', async () => {
+it('narrows by each field ignoring case, matching employee type whole and the rest anywhere', async () => {
   const ids = async (filters: Filters) => {
     const result = await find(filters)
     return 'people' in result ? result.people.map((p) => p.personId) : [result.person.personId]
@@ -146,6 +152,33 @@ it('narrows by each field, matching anywhere in it and ignoring case', async () 
   expect(await ids({ department: 'platform', location: 'remote', query: 'software' })).toEqual([
     engineer,
   ])
+  expect(await ids({ costCenter: 'cc-100' })).toEqual([lead, engineer])
+  expect(await ids({ division: 'PRODUCT' })).toEqual([lead])
+  expect(await ids({ employeeType: 'CONTRACTOR' })).toEqual([engineer])
+  expect(await ids({ employeeType: 'contract' })).toEqual([])
+  expect(await ids({ costCenter: 'engineering', employeeType: 'employee' })).toEqual([lead])
+})
+
+it('returns cost center, division and employee type when recorded, and leaves them out when not', async () => {
+  const result = await find({ managerPersonId: lead })
+  if (!('people' in result)) throw new Error('Expected a list of people')
+  const [design, engineering] = result.people
+  expect(engineering).toMatchObject({
+    personId: engineer,
+    costCenter: 'CC-100 Engineering',
+    employeeType: 'Contractor',
+  })
+  expect(engineering).not.toHaveProperty('division')
+  expect(design.personId).toBe(designer)
+  for (const field of ['costCenter', 'division', 'employeeType'])
+    expect(design).not.toHaveProperty(field)
+  expect(await find({ email: email(lead) })).toMatchObject({
+    person: {
+      costCenter: 'CC-100 Engineering',
+      division: 'Product Division',
+      employeeType: 'Employee',
+    },
+  })
 })
 
 it('finds the one person with an email, taking the Slack time zone when the source has none', async () => {

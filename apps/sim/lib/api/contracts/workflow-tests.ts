@@ -77,6 +77,19 @@ export const listWorkflowTestsContract = defineRouteContract({
   response: { mode: 'json', schema: z.object({ tests: z.array(testRecordSchema) }) },
 })
 
+/** Creates a test with an empty describe; the use case checks the name, title and description. */
+export const createWorkflowTestContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/workspaces/[id]/tests',
+  params: workspaceParams,
+  body: z.object({
+    name: testNameSchema,
+    title: z.string(),
+    description: z.string().optional(),
+  }),
+  response: { mode: 'json', status: 201, schema: z.object({ test: testRecordSchema }) },
+})
+
 export type WorkflowTestRecord = ContractJsonResponse<
   typeof listWorkflowTestsContract
 >['tests'][number]

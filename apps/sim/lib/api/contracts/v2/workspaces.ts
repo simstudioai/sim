@@ -6,6 +6,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -179,11 +180,61 @@ export const v2UpdateWorkspaceMemberContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceMemberSchema) },
 })
 
+const v2WorkspaceMemberRequestContextSchema = v2RequestContextSchema({
+  externalRef:
+    'Your reference for the request this fulfils, such as an approval or ticket identifier. Stored with the audit record.',
+  reason: 'Why the access is changing. Stored with the audit record.',
+  context:
+    'The request this change fulfils, stored with the audit record. Every field is optional.',
+})
+
+const v2SetWorkspaceMemberBodySchema = z
+  .object({
+    role: z
+      .enum(['admin', 'write', 'read'])
+      .describe(
+        'Workspace role to grant. The workspace owner and the workspace billing account keep Admin.'
+      ),
+    context: v2WorkspaceMemberRequestContextSchema.optional(),
+  })
+  .strict()
+
+const v2SetWorkspaceMemberParamsSchema = z
+  .object({
+    workspaceId: workspaceIdSchema.describe('Workspace to grant access to.'),
+    userId: requiredFieldSchema('User ID is required')
+      .max(MAX_ID_LENGTH, 'User ID is too long')
+      .describe(
+        "User identifier of a member of the workspace's organization, as returned by List organization members."
+      ),
+  })
+  .strict()
+
+export const v2SetWorkspaceMemberContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
+  params: v2SetWorkspaceMemberParamsSchema,
+  query: noInputSchema,
+  body: v2SetWorkspaceMemberBodySchema,
+  response: {
+    mode: 'json',
+    status: [201, 200],
+    schema: v2DataResponse(v2WorkspaceMemberSchema),
+  },
+})
+
+const v2RemoveWorkspaceMemberBodySchema = z
+  .object({ context: v2WorkspaceMemberRequestContextSchema.optional() })
+  .strict()
+  .optional()
+  .default({})
+
 export const v2RemoveWorkspaceMemberContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
   params: v2WorkspaceMemberParamsSchema,
   query: noInputSchema,
+  body: v2RemoveWorkspaceMemberBodySchema,
   response: {
     mode: 'json',
     schema: v2DataResponse(

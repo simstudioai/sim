@@ -4,14 +4,9 @@ import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useSocket } from '@/app/workspace/providers/socket-provider'
-import {
-  useWorkspacePermissionsQuery,
-  type WorkspacePermissions,
-  workspaceKeys,
-} from '@/hooks/queries/workspace'
 import { useStableFlag } from '@/hooks/use-stable-flag'
 import { useUserPermissions, type WorkspaceUserPermissions } from '@/hooks/use-user-permissions'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
@@ -84,27 +79,15 @@ function usePersistentErrorToast(message: string | null, options?: PersistentToa
 }
 
 interface WorkspacePermissionsContextType {
-  workspacePermissions: WorkspacePermissions | null
-  permissionsLoading: boolean
-  permissionsError: string | null
-  updatePermissions: (newPermissions: WorkspacePermissions) => void
-  refetchPermissions: () => Promise<void>
   userPermissions: WorkspaceUserPermissions & { isOfflineMode?: boolean }
 }
 
 const WorkspacePermissionsContext = createContext<WorkspacePermissionsContextType>({
-  workspacePermissions: null,
-  permissionsLoading: false,
-  permissionsError: null,
-  updatePermissions: () => {},
-  refetchPermissions: async () => {},
   userPermissions: {
     canRead: false,
     canEdit: false,
     canAdmin: false,
     userPermissions: 'read',
-    isLoading: false,
-    error: null,
   },
 })
 
@@ -116,7 +99,8 @@ interface WorkspacePermissionsProviderProps {
 }
 
 /**
- * Provides workspace permissions and connection-aware user access throughout the app.
+ * Provides the viewer's connection-aware workspace access throughout the app. The permission is
+ * the one the host context already resolved on the server, so this never reads the roster.
  * Enforces read-only mode when offline to prevent data loss.
  */
 export function WorkspacePermissionsProvider({
@@ -126,10 +110,9 @@ export function WorkspacePermissionsProvider({
   isFileViewer: scopedFileViewer,
 }: WorkspacePermissionsProviderProps) {
   const params = useParams()
-  const workspaceId = scopedWorkspaceId ?? (params?.workspaceId as string)
   const urlWorkflowId = scopedWorkspaceId ? workflowId : (params?.workflowId as string | undefined)
   const isFileViewer = scopedFileViewer ?? Boolean(params?.fileId)
-  const queryClient = useQueryClient()
+  const hostContext = useWorkspaceHostContext()
 
   const hasOperationError = useOperationQueueStore((state) => state.hasOperationError)
   const { isReconnecting, isRetryingWorkflowJoin, blockedJoinWorkflowId } = useSocket()
@@ -153,40 +136,15 @@ export function WorkspacePermissionsProvider({
   // Offline mode only recovers via workspace switch or refresh; the join block
   // lifts when the user targets a different workflow or refreshes.
   usePersistentErrorToast(isOfflineMode ? 'Connection unavailable' : null, {
-    description: 'Recent changes may not have been saved. Refresh to resync.',
+    description: 'Recent changes may not have been saved. Refresh to reconnect.',
     action: { label: 'Refresh', onClick: () => window.location.reload() },
   })
-  usePersistentErrorToast(isJoinBlocked ? 'Unable to connect to workflow' : null, {
-    description: 'Changes cannot be saved. Refresh to retry.',
+  usePersistentErrorToast(isJoinBlocked ? 'Failed to connect to workflow' : null, {
+    description: 'Changes cannot be saved. Refresh to try again.',
     action: { label: 'Refresh', onClick: () => window.location.reload() },
   })
 
-  const {
-    data: workspacePermissions,
-    isLoading: permissionsLoading,
-    error: permissionsErrorObj,
-    refetch,
-  } = useWorkspacePermissionsQuery(workspaceId)
-
-  const permissionsError = permissionsErrorObj?.message ?? null
-
-  const updatePermissions = useCallback(
-    (newPermissions: WorkspacePermissions) => {
-      if (!workspaceId) return
-      queryClient.setQueryData(workspaceKeys.permissions(workspaceId), newPermissions)
-    },
-    [workspaceId, queryClient]
-  )
-
-  const refetchPermissions = useCallback(async () => {
-    await refetch()
-  }, [refetch])
-
-  const baseUserPermissions = useUserPermissions(
-    workspacePermissions ?? null,
-    permissionsLoading,
-    permissionsError
-  )
+  const baseUserPermissions = useUserPermissions(hostContext.viewer.permission)
 
   const userPermissions = useMemo((): WorkspaceUserPermissions & { isOfflineMode?: boolean } => {
     if (isOfflineMode || isJoinBlocked) {
@@ -205,24 +163,7 @@ export function WorkspacePermissionsProvider({
     }
   }, [baseUserPermissions, isOfflineMode, isJoinBlocked])
 
-  const contextValue = useMemo(
-    () => ({
-      workspacePermissions: workspacePermissions ?? null,
-      permissionsLoading,
-      permissionsError,
-      updatePermissions,
-      refetchPermissions,
-      userPermissions,
-    }),
-    [
-      workspacePermissions,
-      permissionsLoading,
-      permissionsError,
-      updatePermissions,
-      refetchPermissions,
-      userPermissions,
-    ]
-  )
+  const contextValue = useMemo(() => ({ userPermissions }), [userPermissions])
 
   return (
     <WorkspacePermissionsContext.Provider value={contextValue}>

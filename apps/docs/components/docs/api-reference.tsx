@@ -83,7 +83,7 @@ function MediaContent({ content, document, prefix }: MediaContentProps) {
       {panels}
     </Tabs>
   ) : (
-    <p className='my-3 text-[var(--docs-muted)] text-docs-control'>No response body.</p>
+    <p className='my-3 text-docs-control text-[var(--docs-muted)]'>No response body.</p>
   )
 }
 
@@ -101,7 +101,7 @@ export function ApiReference({ reference }: ApiReferenceProps) {
     <div className='min-w-0 space-y-8'>
       <div className='flex min-w-0 items-center gap-3'>
         <MethodBadge method={reference.method} />
-        <code className='min-w-0 flex-1 break-all font-mono text-docs-control'>
+        <code className='min-w-0 flex-1 font-mono text-docs-control break-all'>
           {reference.path}
         </code>
         <CopyButton text={reference.path} />
@@ -113,13 +113,13 @@ export function ApiReference({ reference }: ApiReferenceProps) {
         )}
       <span id='authorization' className='block' />
       <section id='authentication'>
-        <h2 className='mb-3 font-medium text-[var(--docs-heading)] text-docs-h3'>Authentication</h2>
+        <h2 className='mb-3 text-docs-h3 font-medium text-[var(--docs-heading)]'>Authentication</h2>
         {security.length ? (
           <div className='space-y-3'>
             {security.map((item, index) => (
               <div key={`security-${index}`}>
                 {index > 0 && (
-                  <p className='my-2 text-[var(--docs-muted)] text-docs-caption'>Alternatively</p>
+                  <p className='my-2 text-docs-caption text-[var(--docs-muted)]'>Alternatively</p>
                 )}
                 {Object.entries(toRecord(item)).length ? (
                   Object.entries(toRecord(item)).map(([name, scopes]) => {
@@ -145,7 +145,7 @@ export function ApiReference({ reference }: ApiReferenceProps) {
                         )}
                         {(scheme.type === 'oauth2' || scheme.scheme === 'bearer') && (
                           <p>
-                            <code className='break-all font-mono'>
+                            <code className='font-mono break-all'>
                               Authorization: Bearer YOUR_ACCESS_TOKEN
                             </code>
                           </p>
@@ -184,7 +184,7 @@ export function ApiReference({ reference }: ApiReferenceProps) {
         return fields.length ? (
           <section key={location} id={`${location}-parameters`}>
             <span id={`parameters-${location}`} className='block' />
-            <h2 className='mb-3 font-medium text-[var(--docs-heading)] text-docs-h2'>
+            <h2 className='mb-3 text-docs-h2 font-medium text-[var(--docs-heading)]'>
               {location[0].toUpperCase() + location.slice(1)} parameters
             </h2>
             <div className='divide-y divide-[var(--docs-border)]'>
@@ -218,7 +218,7 @@ export function ApiReference({ reference }: ApiReferenceProps) {
       })}
       {operation.requestBody !== undefined && (
         <section id='request-body'>
-          <h2 className='mb-3 font-medium text-[var(--docs-heading)] text-docs-h2'>Request body</h2>
+          <h2 className='mb-3 text-docs-h2 font-medium text-[var(--docs-heading)]'>Request body</h2>
           {request.required === true && <NeutralBadge>Required</NeutralBadge>}
           {typeof request.description === 'string' && <Markdown>{request.description}</Markdown>}
           <MediaContent content={request.content} document={document} prefix='Request' />
@@ -226,13 +226,13 @@ export function ApiReference({ reference }: ApiReferenceProps) {
       )}
       {typeof operation['x-sim-docs-details'] === 'string' && (
         <section id='behavior'>
-          <h2 className='mb-3 font-medium text-[var(--docs-heading)] text-docs-h2'>Behavior</h2>
+          <h2 className='mb-3 text-docs-h2 font-medium text-[var(--docs-heading)]'>Behavior</h2>
           <Markdown>{operation['x-sim-docs-details']}</Markdown>
         </section>
       )}
       <span id='response-body' className='block' />
       <section id='responses'>
-        <h2 className='mb-3 font-medium text-[var(--docs-heading)] text-docs-h2'>Responses</h2>
+        <h2 className='mb-3 text-docs-h2 font-medium text-[var(--docs-heading)]'>Responses</h2>
         <Tabs items={statuses.map(([status]) => status)} aria-label='Response status'>
           {statuses.map(([status, value]) => {
             const response = resolveReference(value, document)
@@ -249,7 +249,7 @@ export function ApiReference({ reference }: ApiReferenceProps) {
                 />
                 {Object.keys(toRecord(response.headers)).length > 0 && (
                   <section>
-                    <h4 className='font-medium text-docs-control'>Response headers</h4>
+                    <h4 className='text-docs-control font-medium'>Response headers</h4>
                     <div className='divide-y divide-[var(--docs-border)]'>
                       {Object.entries(toRecord(response.headers)).map(([name, raw]) => {
                         const header = resolveReference(raw, document)
@@ -281,7 +281,7 @@ export function ApiReference({ reference }: ApiReferenceProps) {
       </section>
       {operation.callbacks !== undefined && (
         <section id='callbacks'>
-          <h2 className='font-medium text-docs-h2'>Callbacks</h2>
+          <h2 className='text-docs-h2 font-medium'>Callbacks</h2>
           <CodeSample
             code={JSON.stringify(resolveSchema(operation.callbacks, document), null, 2)}
           />
@@ -320,13 +320,13 @@ export function ApiExamples({ reference }: ApiReferenceProps) {
           panel: sample.code ? (
             <CodeSample frameless language={sample.language} code={sample.code} />
           ) : (
-            <p className='text-[var(--docs-muted)] text-docs-control'>No response body.</p>
+            <p className='text-docs-control text-[var(--docs-muted)]'>No response body.</p>
           ),
         }))}
       />
       <a
         href='/openapi.json'
-        className='block text-[var(--docs-muted)] text-docs-control hover:text-[var(--docs-link)]'
+        className='block text-docs-control text-[var(--docs-muted)] hover:text-[var(--docs-link)]'
       >
         OpenAPI document ↗<span className='mt-1 block'>Download the specification</span>
       </a>

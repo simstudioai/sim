@@ -12,7 +12,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-copilot-defaults
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.copilot.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "copilot") | nindent 4 }}
 data:
   {{- if .Values.app.enabled }}
   SIM_ENDPOINT: {{ printf "http://%s-app:%v" (include "sim.fullname" .) .Values.app.service.port | quote }}

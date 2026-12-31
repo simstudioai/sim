@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   execute: vi.fn(),
 }))
-vi.mock('@/lib/knowledge/application/search-sources', () => ({
+vi.mock('@/ee/sim-search/application/search-sources', () => ({
   listSearchSources: { operation: { id: 'knowledge.search.sources.list' }, execute: mocks.execute },
 }))
 vi.mock('@/lib/knowledge/application/search', () => knowledgeSearchUseCaseMock)

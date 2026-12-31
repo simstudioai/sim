@@ -23,8 +23,7 @@ type TelemetryDisabledReason =
   | 'unconfigured'
 
 export type TelemetryStatus =
-  | { enabled: true }
-  | { enabled: false; reason: TelemetryDisabledReason }
+  { enabled: true } | { enabled: false; reason: TelemetryDisabledReason }
 
 export interface TelemetryStatusInput {
   env: NodeJS.ProcessEnv

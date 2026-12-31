@@ -3,8 +3,8 @@ import { inputValidationMock } from '@sim/testing/mocks/input-validation.mock'
 import { describe, expect, it, vi } from 'vitest'
 import {
   defineOracleEpmRouteSpace,
-  type OracleEpmReturnedLinkPolicy,
   oracleEpmLiteral,
+  type OracleEpmReturnedLinkPolicy,
 } from '@/lib/internal/oracle-epm'
 import { getOracleEpmReturnedLinkPolicy } from '@/lib/internal/oracle-epm/links'
 

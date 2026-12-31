@@ -110,15 +110,15 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
           <OverflowText
             label={person.name}
             focusTarget='nearest-interactive'
-            className='font-medium text-[var(--text-primary)] text-base'
+            className='text-base font-medium text-[var(--text-primary)]'
           />
           <OverflowText
             label={person.title || person.email}
-            className='text-[var(--text-secondary)] text-small'
+            className='text-small text-[var(--text-secondary)]'
           />
         </span>
       </span>
-      <span className='relative mx-3 flex h-8 min-w-0 shrink-0 items-center justify-between gap-2 border-[var(--border)] border-t text-[var(--text-secondary)] text-caption'>
+      <span className='relative mx-3 flex h-8 min-w-0 shrink-0 items-center justify-between gap-2 border-t border-[var(--border)] text-caption text-[var(--text-secondary)]'>
         <OverflowText label={label} />
         <span className='flex shrink-0 items-center gap-1 text-[var(--text-body)]'>
           {focused ? (
@@ -175,7 +175,7 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
             <Tooltip.Trigger asChild>
               <Link
                 href={profileUrl}
-                className='nodrag pointer-events-auto absolute top-2 right-2 flex pointer-coarse:size-11 size-6 items-center justify-center rounded-sm text-[var(--text-icon)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                className='nodrag pointer-events-auto absolute top-2 right-2 flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)] pointer-coarse:size-11'
                 prefetch={false}
                 onFocus={reveal}
                 aria-label={`Open ${person.name}’s profile`}
@@ -200,7 +200,7 @@ function TeamFrame({ data }: NodeProps<TeamNode>) {
         position={Position.Top}
         className='pointer-events-none size-0! min-h-0! min-w-0! border-0! opacity-0'
       />
-      <div className='flex h-8 items-center px-4 text-[var(--text-secondary)] text-caption'>
+      <div className='flex h-8 items-center px-4 text-caption text-[var(--text-secondary)]'>
         {data.label}
       </div>
     </div>
@@ -212,7 +212,7 @@ function ReportingLine({ sourceX, sourceY, targetY }: EdgeProps) {
   return (
     <BaseEdge
       path={`M ${sourceX} ${sourceY} V ${targetY}`}
-      className='stroke-[1.5]! stroke-[var(--text-placeholder)]!'
+      className='stroke-[var(--text-placeholder)]! stroke-[1.5]!'
       interactionWidth={0}
     />
   )

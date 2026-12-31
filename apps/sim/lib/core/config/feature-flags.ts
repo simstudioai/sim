@@ -72,16 +72,34 @@ const FEATURE_FLAGS = {
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
   },
-  'mothership-model-selector': {
+  meetings: {
     description:
-      'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
-      'models. Global on/off only; disabled uses Astra with simplified effort labels.',
-    fallback: 'MSHIP_MODEL_SELECTOR',
+      'Enable meeting notes: the Meetings page, recording in Sim Desktop, and meetings in Search. ' +
+      'Supports organization rollout; disabled by default.',
+    fallback: 'MEETINGS',
+  },
+  'meeting-call-notice': {
+    description:
+      'Let organizations choose to have Sim Desktop post the recording notice in the call chat ' +
+      '(Zoom, Teams, Google Meet). Supports organization rollout; disabled by default.',
+    fallback: 'MEETING_CALL_NOTICE',
+  },
+  'meetings-included': {
+    description:
+      'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
+      'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
+    fallback: null,
   },
   'agent-memory-history': {
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
     fallback: 'AGENT_MEMORY_HISTORY',
+  },
+  'assistant-document-memory': {
+    description:
+      "Bind the assistant's crawler to members' connected accounts, unless they opt out: crawling, " +
+      'reader access tokens and document refreshes. Organization targeting only; disabled by default.',
+    fallback: 'ASSISTANT_DOCUMENT_MEMORY',
   },
   'zoom-search': {
     description:
@@ -119,45 +137,6 @@ const FEATURE_FLAGS = {
       'modes use workspaceId; workspace retrieval defaults may additionally use user/admin ' +
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
-  },
-  'isolated-vm-local-workers': {
-    description:
-      'Kill switch: run JavaScript sandbox workers as local child processes even where ' +
-      'IVM_REMOTE_WORKER_URL names a dedicated worker host. Global on/off only; off by default, ' +
-      'so a configured host is used unless this is turned on. AppConfig-only: when AppConfig is ' +
-      'unreachable the host stays in use.',
-    fallback: null,
-  },
-  'organization-activity-rollup-reads': {
-    description:
-      'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
-      'rollup where it covers the window, with identical results. Supports organization rollout; ' +
-      'off by default, which reads the source tables. Off-AppConfig falls back to ' +
-      'ORGANIZATION_ACTIVITY_ROLLUP_READS.',
-    fallback: 'ORGANIZATION_ACTIVITY_ROLLUP_READS',
-  },
-  'activity-rollup-maintenance': {
-    description:
-      'Run the activity rollup pass on its cron: backfill and maintain workflow_activity_hourly. ' +
-      'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
-      'ACTIVITY_ROLLUP_MAINTENANCE.',
-    fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
-  },
-  'mothership-abandoned-run-takeover-disabled': {
-    description:
-      'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +
-      're-running their interrupted tool. Global on/off only; on stops every takeover scan. ' +
-      'Off by default, so takeovers run unless this is turned on.',
-    fallback: null,
-  },
-  'sponsored-subscriptions': {
-    description:
-      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
-      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
-      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
-      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
-      'back to SPONSORED_SUBSCRIPTIONS.',
-    fallback: 'SPONSORED_SUBSCRIPTIONS',
   },
 } satisfies Record<string, FeatureFlagDefinition>
 
@@ -212,9 +191,14 @@ async function evaluate(
  * flag's on/off state from its registered fallback secret ({@link fallbackFlags}).
  */
 export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
+  return (await readFeatureFlags()) ?? fallbackFlags()
+}
+
+/** The flag document, or null where AppConfig is the source of truth and has never been read. */
+async function readFeatureFlags(): Promise<FeatureFlagsConfig | null> {
   if (!isAppConfigEnabled) return fallbackFlags()
 
-  const value = await fetchAppConfigProfile(
+  return await fetchAppConfigProfile(
     {
       application: env.APPCONFIG_APPLICATION as string,
       environment: env.APPCONFIG_ENVIRONMENT as string,
@@ -223,8 +207,6 @@ export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
     parseGateConfig,
     { shareWithTriggerRuns: true }
   )
-
-  return value ?? fallbackFlags()
 }
 
 /** Resolve a single flag for a context. Admin status is resolved internally from `userId`. */
@@ -234,4 +216,16 @@ export async function isFeatureEnabled(
 ): Promise<boolean> {
   const flags = await getFeatureFlags()
   return evaluate(flags[flag], ctx)
+}
+
+/**
+ * A flag for a decision that must not be made on a guess: null when the document could not be
+ * read, where {@link isFeatureEnabled} would answer from the fallback.
+ */
+export async function isFeatureKnownEnabled(
+  flag: FeatureFlagName,
+  ctx: FeatureFlagContext = {}
+): Promise<boolean | null> {
+  const flags = await readFeatureFlags()
+  return flags && evaluate(flags[flag], ctx)
 }

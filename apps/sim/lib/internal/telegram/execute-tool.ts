@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { TelegramOperationError } from '@/lib/internal/telegram/errors'
 import { sendTelegramDocument } from '@/lib/internal/telegram/operations'
 import type {
@@ -37,6 +38,8 @@ export const executeTelegramTool: InternalToolOperationHandler<
   try {
     return await sendTelegramDocument(parsed.data, {
       userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
       requestId: request.requestId,
       signal: request.signal,
     })

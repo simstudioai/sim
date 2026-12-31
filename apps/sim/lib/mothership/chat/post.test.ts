@@ -45,10 +45,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
-const flags = vi.hoisted(() => ({ plan: vi.fn(), models: vi.fn() }))
+const flags = vi.hoisted(() => ({ plan: vi.fn() }))
 vi.mock('@/lib/mothership/feature-flags', () => ({
   isPlanModeEnabled: flags.plan,
-  isMothershipModelSelectorEnabled: flags.models,
 }))
 
 const resolveWorkflowIdForUser = workflowsUtilsMockFns.mockResolveWorkflowIdForUser
@@ -154,6 +153,12 @@ vi.mock('@/lib/credentials/application/personal-credentials', () => ({
   listPersonalCredentials: { execute: listPersonal },
 }))
 
+const { loadChatPolicy } = vi.hoisted(() => ({ loadChatPolicy: vi.fn() }))
+vi.mock('@/lib/mothership/chat/policy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mothership/chat/policy')>()),
+  loadChatPolicy,
+}))
+
 vi.mock('@/lib/mothership/entitlements', () => ({ computeWorkspaceEntitlements }))
 
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
@@ -215,6 +220,7 @@ vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScop
 
 vi.mock('@/lib/mothership/chat-status', () => mothershipChatStatusMock)
 
+import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { handleUnifiedChatPost } from './post'
@@ -253,9 +259,9 @@ describe('handleUnifiedChatPost', () => {
   })
 
   beforeEach(() => {
-    flags.models.mockResolvedValue(true)
     flags.plan.mockResolvedValue(false)
     resetDbChainMock()
+    loadChatPolicy.mockResolvedValue(null)
     atomicallyClaimChatSend.mockResolvedValue({
       claimed: true,
       normalizedKey: 'chat-send:user-message:msg-1:userId=user-1',
@@ -360,6 +366,9 @@ describe('handleUnifiedChatPost', () => {
       expect.objectContaining({ organizationId: 'org-1', mode: 'agent' })
     )
     expect(getEffectiveEnvironmentSnapshot).not.toHaveBeenCalled()
+    expect(loadCopilotSearchIntegrations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', actionAccountScope: 'workspace' })
+    )
   })
 
   it.each([
@@ -367,8 +376,6 @@ describe('handleUnifiedChatPost', () => {
     { mode: 'agent', assistantSearchLevel: 'max' },
     { mode: 'assistant', assistantSearchLevel: 'custom-provider' },
     { mode: 'assistant', assistantSearchLevel: 'adaptive', assistantFast: false },
-    { mode: 'assistant', assistantSearchLevel: 'max', modelSelection: { model: 'gpt-6-astra' } },
-    { mode: 'assistant', assistantFast: true, modelSelection: { model: 'gpt-6-astra' } },
   ])('refuses invalid Fast Search admission before creating a chat: %j', async (options) => {
     const response = await handleUnifiedChatPost(
       new NextRequest('http://localhost/api/mothership/chat', {
@@ -412,6 +419,9 @@ describe('handleUnifiedChatPost', () => {
     expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1', mode: 'assistant', contexts: [] })
     )
+    expect(loadCopilotSearchIntegrations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-1', actionAccountScope: 'organization' })
+    )
     expect(createSSEStream).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: 'org-1',
@@ -428,6 +438,65 @@ describe('handleUnifiedChatPost', () => {
         }),
       })
     )
+  })
+
+  describe('a chat held to a policy', () => {
+    const policy = {
+      tools: ['search_workspace'],
+      guidance: [],
+      references: [{ type: 'meeting', id: 'meeting-1' }],
+    }
+    const send = (body: object) =>
+      handleUnifiedChatPost(
+        new NextRequest('http://localhost/api/mothership/chat', {
+          method: 'POST',
+          body: JSON.stringify({
+            message: 'What was decided?',
+            organizationId: 'org-1',
+            chatId: 'chat-1',
+            mode: 'assistant',
+            ...body,
+          }),
+        })
+      )
+    beforeEach(() => {
+      loadChatPolicy.mockResolvedValue(policy)
+      resolveOrCreateChat.mockResolvedValue({
+        chatId: 'chat-1',
+        chat: { id: 'chat-1', type: 'meeting' },
+        isNew: false,
+      })
+    })
+
+    it.each([
+      ['agent mode', { mode: 'agent' }],
+      [
+        'a file',
+        {
+          fileAttachments: [
+            { id: 'f', key: 'k', filename: 'a.png', media_type: 'image/png', size: 1 },
+          ],
+        },
+      ],
+      ['context', { contexts: [{ kind: 'docs', label: 'Docs' }] }],
+      ['an open tab', { resourceAttachments: [{ type: 'file', id: 'f', title: 'a' }] }],
+    ])('refuses a turn with %s', async (_name, widened) => {
+      expect((await send(widened)).status).toBe(400)
+      expect(admitTurn).not.toHaveBeenCalled()
+      expect(createSSEStream).not.toHaveBeenCalled()
+    })
+
+    it('admits a question restricted, so a recovered turn is too', async () => {
+      buildCopilotRequestPayload.mockResolvedValue({
+        message: 'What was decided?',
+        mode: 'assistant',
+        integrationCatalog: { mcpServerIds: [] },
+      })
+      expect((await send({})).status).toBe(200)
+      const request = admitTurn.mock.calls[0]?.[0].input.recovery.request
+      expect(request).toMatchObject({ mode: 'assistant', chatPolicy: policy })
+      expect(request).not.toHaveProperty('integrationCatalog')
+    })
   })
 
   it.each([
@@ -779,7 +848,6 @@ describe('handleUnifiedChatPost', () => {
   ])(
     'leaves the model to the worker and enforces the effort range on submitted %s effort',
     async (effort, expected) => {
-      flags.models.mockResolvedValue(false)
       const response = await handleUnifiedChatPost(
         new NextRequest('http://localhost/api/mothership/chat', {
           method: 'POST',
@@ -798,19 +866,37 @@ describe('handleUnifiedChatPost', () => {
     }
   )
 
-  const solSelection = { model: 'gpt-6-sol', fastMode: false } as const
+  it('runs an allowed Plan send on Opus at its effort, whatever model an older tab names', async () => {
+    flags.plan.mockResolvedValue(true)
+    const response = await handleUnifiedChatPost(
+      new NextRequest('http://localhost/api/mothership/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: 'Plan it',
+          workspaceId: 'ws-1',
+          mode: 'plan',
+          effort: 'max',
+          modelSelection: { model: 'gpt-6-sol', fastMode: true },
+        }),
+      })
+    )
+    expect(response.status).toBe(200)
+    const { requestPayload } = createSSEStream.mock.lastCall?.[0] ?? {}
+    expect(requestPayload?.effort).toBe('max')
+    expect(requestPayload?.modelSelection).toEqual({ model: 'claude-opus-5-5', fastMode: false })
+  })
+
   it.each([
-    { stored: null, sent: undefined, runs: 'high', modelSelection: undefined },
-    { stored: 'medium', sent: undefined, runs: 'medium', modelSelection: undefined },
-    { stored: 'low', sent: undefined, runs: 'low', modelSelection: undefined },
-    { stored: 'high', sent: 'low', runs: 'low', modelSelection: undefined },
-    { stored: 'high', sent: 'max', runs: 'xhigh', modelSelection: undefined },
-    { stored: 'none', sent: undefined, runs: 'low', modelSelection: solSelection },
-    { stored: 'high', sent: 'none', runs: 'low', modelSelection: solSelection },
+    { stored: null, sent: undefined, runs: 'medium' },
+    { stored: 'medium', sent: undefined, runs: 'medium' },
+    { stored: 'low', sent: undefined, runs: 'low' },
+    { stored: 'high', sent: 'low', runs: 'low' },
+    { stored: 'high', sent: 'max', runs: 'xhigh' },
+    { stored: 'none', sent: undefined, runs: 'low' },
+    { stored: 'high', sent: 'none', runs: 'low' },
   ] as const)(
-    'runs a chat whose stored effort choice is $stored at $runs when the send names $sent with $modelSelection',
-    async ({ stored, sent, runs, modelSelection }) => {
-      flags.models.mockResolvedValue(Boolean(modelSelection))
+    'runs a chat whose stored effort choice is $stored at $runs when the send names $sent',
+    async ({ stored, sent, runs }) => {
       resolveOrCreateChat.mockResolvedValue({
         chatId: 'chat-1',
         chat: { id: 'chat-1', effort: stored },
@@ -823,7 +909,6 @@ describe('handleUnifiedChatPost', () => {
             message: 'Continue',
             workspaceId: 'ws-1',
             chatId: 'chat-1',
-            ...(modelSelection ? { modelSelection } : {}),
             ...(sent ? { effort: sent } : {}),
           }),
         })
@@ -831,7 +916,6 @@ describe('handleUnifiedChatPost', () => {
       expect(response.status).toBe(200)
       const { requestPayload } = createSSEStream.mock.lastCall?.[0] ?? {}
       expect(requestPayload?.effort).toBe(runs)
-      expect(requestPayload?.modelSelection).toEqual(modelSelection)
       expect(admitTurn.mock.calls[0][0].input.effortChoice).toBe(sent && runs)
     }
   )
@@ -843,7 +927,6 @@ describe('handleUnifiedChatPost', () => {
         body: JSON.stringify({
           message: 'Hello',
           effort: 'xhigh',
-          modelSelection: { model: 'gpt-6-astra', fastMode: true },
           workflowId: 'wf-1',
           workspaceId: 'ws-1',
         }),
@@ -857,7 +940,6 @@ describe('handleUnifiedChatPost', () => {
       expect.objectContaining({
         message: 'Hello',
         effort: 'xhigh',
-        modelSelection: { model: 'gpt-6-astra', fastMode: true },
         userId: 'user-1',
         workflowId: 'wf-1',
         workspaceId: 'ws-1',
@@ -915,7 +997,6 @@ describe('handleUnifiedChatPost', () => {
         body: JSON.stringify({
           message: 'Hello',
           effort: 'xhigh',
-          modelSelection: { model: 'gpt-6-astra', fastMode: true },
           workspaceId: 'ws-1',
           createNewChat: true,
         }),
@@ -927,7 +1008,6 @@ describe('handleUnifiedChatPost', () => {
       expect.objectContaining({
         message: 'Hello',
         effort: 'xhigh',
-        modelSelection: { model: 'gpt-6-astra', fastMode: true },
         userId: 'user-1',
         workspaceId: 'ws-1',
       })
@@ -1032,6 +1112,7 @@ describe('handleUnifiedChatPost', () => {
       'table-1',
       'ws-1',
       'user-1',
+      true,
       'chat-1',
       'qualified-view',
       currentView
@@ -1102,12 +1183,14 @@ describe('handleUnifiedChatPost', () => {
         },
       ],
       'user-1',
+      true,
       'Explain these selections',
       'ws-1',
       'chat-1',
       expect.any(ResolvedSecretTraceRegistry),
       undefined,
-      'agent'
+      'agent',
+      false
     )
   })
 
@@ -1730,7 +1813,9 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
 
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual(REFUSAL_BODY)
-    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined)
+    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined, {
+      grants: true,
+    })
     expect(createSSEStream).not.toHaveBeenCalled()
   })
 
@@ -1763,27 +1848,16 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
 
     expect(response.status).toBe(200)
     expect(createSSEStream).toHaveBeenCalledTimes(1)
-    expect(startCopilotOtelRoot.mock.results.at(-1)?.value.setRequestShape).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gpt-6-astra' })
-    )
   })
 
   /** A personal workspace, or any non-enterprise organization, is governed by no group. */
   it('streams the send when no permission group governs the user', async () => {
     resolvePermissionGroupConfig.mockResolvedValue(null)
 
-    const response = await handleUnifiedChatPost(
-      chatRequest({
-        createNewChat: true,
-        modelSelection: { model: 'gpt-6-astra', fastMode: false },
-      })
-    )
+    const response = await handleUnifiedChatPost(chatRequest({ createNewChat: true }))
 
     expect(response.status).toBe(200)
     expect(createSSEStream).toHaveBeenCalledTimes(1)
-    expect(startCopilotOtelRoot.mock.results.at(-1)?.value.setRequestShape).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gpt-6-astra' })
-    )
   })
 
   /**

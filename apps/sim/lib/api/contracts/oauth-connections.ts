@@ -227,6 +227,43 @@ export const quickBooksCallbackContract = defineRouteContract({
   response: { mode: 'redirect' },
 })
 
+const bambooHRAuthorizeQuerySchema = z.object({
+  /** Raw user input; the route reduces it to a company domain or asks again. */
+  companyDomain: z.string().max(2048, 'Company domain is too long').optional(),
+  draftId: oauthCredentialDraftIdSchema,
+  returnUrl: z
+    .string()
+    .min(1, 'Return URL cannot be empty')
+    .max(MAX_OAUTH_RETURN_URL_LENGTH, 'Return URL is too long')
+    .optional(),
+})
+
+export const authorizeBambooHRContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/auth/bamboohr/authorize',
+  query: bambooHRAuthorizeQuerySchema,
+  response: { mode: 'redirect' },
+})
+
+const bambooHRCallbackQuerySchema = z
+  .object({
+    code: z
+      .string()
+      .min(1, 'Authorization code cannot be empty')
+      .max(MAX_OAUTH_CODE_LENGTH, 'Authorization code is too long')
+      .optional(),
+    state: z.string().min(1, 'OAuth state cannot be empty').max(4096, 'OAuth state is too long'),
+    error: z.string().min(1).max(MAX_OAUTH_ERROR_LENGTH).optional(),
+  })
+  .strip()
+
+export const bambooHRCallbackContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/auth/oauth2/callback/bamboohr',
+  query: bambooHRCallbackQuerySchema,
+  response: { mode: 'redirect' },
+})
+
 const authorizeOAuth2QuerySchema = z
   .object({
     draftId: oauthCredentialDraftIdSchema.optional(),

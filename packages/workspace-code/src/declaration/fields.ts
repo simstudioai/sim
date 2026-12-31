@@ -11,8 +11,8 @@ import {
 } from '@sim/workflow-code'
 import {
   diagnostic,
-  type FindingResource,
   findingLimitReached,
+  type FindingResource,
   MAX_FINDINGS_PER_FILE,
   sourceLocator,
   type WorkspaceDiagnostic,

@@ -1,8 +1,8 @@
 import type {
   ScopedTerminalCommandEvent,
   ScopedTerminalTabsState,
-  TerminalTabState,
   TerminalTabsState,
+  TerminalTabState,
 } from '@sim/terminal-protocol'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'

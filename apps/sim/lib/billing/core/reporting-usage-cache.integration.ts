@@ -16,9 +16,11 @@ import Redis from 'ioredis'
 import postgres from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { transaction, summedPeriods } = vi.hoisted(() => ({
+const { transaction, summedPeriods, summedMemberPeriods, summedMemberUsers } = vi.hoisted(() => ({
   transaction: vi.fn(),
   summedPeriods: [] as UsageQueryPeriod[],
+  summedMemberPeriods: [] as UsageQueryPeriod[],
+  summedMemberUsers: [] as (readonly string[] | undefined)[],
 }))
 const databaseUrl = readTestDatabaseUrl()
 const redisUrl = readTestRedisUrl()
@@ -41,18 +43,26 @@ vi.mock('@/lib/billing/core/usage-log', async (importOriginal) => {
       summedPeriods.push(args[1])
       return actual.getBillingPeriodUsageCost(...args)
     },
+    getBillingPeriodUsageCostByUser: (
+      ...args: Parameters<typeof actual.getBillingPeriodUsageCostByUser>
+    ) => {
+      summedMemberPeriods.push(args[1])
+      summedMemberUsers.push(args[4])
+      return actual.getBillingPeriodUsageCostByUser(...args)
+    },
   }
 })
 
 import {
-  REPORTING_USAGE_CACHE_TTL_MS,
   readSoftGateUsageCost,
+  readSoftMemberUsage,
+  REPORTING_USAGE_CACHE_TTL_MS,
 } from '@/lib/billing/core/reporting-usage-cache'
 import { invalidateReportingUsagePrefixes } from '@/lib/billing/core/reporting-usage-epoch'
 import {
   type BillingEntity,
-  type RecordCumulativeUsageParams,
   recordCumulativeUsage,
+  type RecordCumulativeUsageParams,
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
 
@@ -88,12 +98,21 @@ function sharedKey(payer: BillingEntity, period: UsageQueryPeriod = REPORTING): 
   return `usage:reporting:v1:${windowKey(payer, period)}`
 }
 
-function prefixKey(payer: BillingEntity, period: UsageQueryPeriod): string {
-  return `usage:reporting:v1:prefix:${windowKey(payer, period)}`
+/** `keyPrefix` names the prefix's shape: empty for the total, `member-` for per-member usage. */
+function prefixKey(payer: BillingEntity, period: UsageQueryPeriod, keyPrefix = ''): string {
+  return `usage:reporting:v1:${keyPrefix}prefix:${windowKey(payer, period)}`
 }
 
-function prefixLeaseKey(payer: BillingEntity, period: UsageQueryPeriod): string {
-  return `usage:reporting:v1:prefix-lease:${windowKey(payer, period)}`
+function prefixLeaseKey(payer: BillingEntity, period: UsageQueryPeriod, keyPrefix = ''): string {
+  return `usage:reporting:v1:${keyPrefix}prefix-lease:${windowKey(payer, period)}`
+}
+
+function prefixRefreshedKey(
+  payer: BillingEntity,
+  period: UsageQueryPeriod,
+  keyPrefix = ''
+): string {
+  return `usage:reporting:v1:${keyPrefix}prefix-refreshed:${windowKey(payer, period)}`
 }
 
 function payerEpochKey(payer: BillingEntity): string {
@@ -118,14 +137,22 @@ async function readInNewProcess(payer: BillingEntity, period: UsageQueryPeriod):
 }
 
 /** Sums that start at the window's start: a whole-window sum or a prefix, never a tail. */
-function windowStartSums(period: UsageQueryPeriod): UsageQueryPeriod[] {
-  return summedPeriods.filter((summed) => summed.start.getTime() === period.start.getTime())
+function windowStartSums(
+  period: UsageQueryPeriod,
+  sums: UsageQueryPeriod[] = summedPeriods
+): UsageQueryPeriod[] {
+  return sums.filter((summed) => summed.start.getTime() === period.start.getTime())
 }
 
-async function insertUsage(payer: BillingEntity, cost: number, createdAt: Date): Promise<string> {
+async function insertUsage(
+  payer: BillingEntity,
+  cost: number,
+  createdAt: Date,
+  userId: string | null = null
+): Promise<string> {
   const id = generateId()
-  await connection`INSERT INTO usage_log (id, cost, billing_entity_type, billing_entity_id, created_at)
-    VALUES (${id}, ${cost}, ${payer.type}, ${payer.id}, ${createdAt.toISOString()})`
+  await connection`INSERT INTO usage_log (id, user_id, cost, billing_entity_type, billing_entity_id, created_at)
+    VALUES (${id}, ${userId}, ${cost}, ${payer.type}, ${payer.id}, ${createdAt.toISOString()})`
   return id
 }
 
@@ -159,6 +186,29 @@ async function startCumulativeCharge(
   return eventKey
 }
 
+/** Stops `Date`, so a slow run cannot age a prefix into its refresh while a test reads it. */
+function freezeClock(): void {
+  const now = Date.now()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(now)
+}
+
+/** Moves the clock past the age at which a topped-up prefix is summed again. */
+function passToppedUpRefreshInterval(): void {
+  const now = Date.now()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(now + REPORTING_USAGE_CACHE_TTL_MS)
+}
+
+/** Waits for a top-up's fire-and-forget bump to replace the payer's epoch `previous`. */
+async function payerEpochReplaced(payer: BillingEntity, previous: string | null): Promise<void> {
+  await vi.waitFor(async () => {
+    const epoch = await redis.get(payerEpochKey(payer))
+    expect(epoch).not.toBeNull()
+    expect(epoch).not.toBe(previous)
+  })
+}
+
 async function exactSum(payer: BillingEntity, period: UsageQueryPeriod): Promise<number> {
   const [row] = await connection<{ cost: string }[]>`SELECT COALESCE(SUM(cost), 0) AS cost
     FROM usage_log WHERE billing_entity_type = ${payer.type} AND billing_entity_id = ${payer.id}
@@ -166,38 +216,53 @@ async function exactSum(payer: BillingEntity, period: UsageQueryPeriod): Promise
   return Number(row?.cost ?? 0)
 }
 
+const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 0 })
+
+beforeAll(async () => {
+  await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
+  await connection.unsafe(`CREATE TABLE usage_log (
+    id text PRIMARY KEY, user_id text, category text, source text, description text,
+    metadata jsonb, cost numeric NOT NULL, event_key text, billing_entity_type text,
+    billing_entity_id text, billing_period_start timestamp, billing_period_end timestamp,
+    workspace_id text, workflow_id text, execution_id text, budget_workspace_id text,
+    created_at timestamp NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
+  WHERE event_key IS NOT NULL;
+  CREATE TABLE usage_log_cost_rollup_state (id text PRIMARY KEY, backfill_completed_at timestamptz, reads_enabled boolean NOT NULL DEFAULT false);
+  CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
+  CREATE TABLE workspace_usage_budget (
+    workspace_id text PRIMARY KEY, organization_id text NOT NULL, usage_limit numeric NOT NULL
+  )`)
+  transaction.mockImplementation((callback) => database.transaction(callback))
+  await redis.connect()
+})
+
+afterAll(async () => {
+  await redis.quit()
+  await connection.unsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`)
+  await connection.end()
+})
+
+beforeEach(() => {
+  redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
+  redisConfigMockFns.mockReleaseLock.mockImplementation(async (key: string, value: string) => {
+    if ((await redis.get(key)) !== value) return false
+    return (await redis.del(key)) === 1
+  })
+})
+
 describe('shared reporting usage read', () => {
-  let redis: Redis
   let payer: BillingEntity
 
   async function prefixStored(payer: BillingEntity, period: UsageQueryPeriod): Promise<void> {
     await vi.waitFor(async () => expect(await redis.exists(prefixKey(payer, period))).toBe(1))
+    await vi.waitFor(async () => expect(await redis.exists(prefixLeaseKey(payer, period))).toBe(0))
   }
-
-  beforeAll(async () => {
-    redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 0 })
-    await redis.connect()
-    await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
-    await connection.unsafe(`CREATE TABLE usage_log (
-      id text PRIMARY KEY, user_id text, category text, source text, description text,
-      metadata jsonb, cost numeric NOT NULL, event_key text, billing_entity_type text,
-      billing_entity_id text, billing_period_start timestamp, billing_period_end timestamp,
-      workspace_id text, workflow_id text, execution_id text,
-      created_at timestamp NOT NULL DEFAULT now()
-    );
-    CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
-    WHERE event_key IS NOT NULL`)
-    transaction.mockImplementation((callback) => database.transaction(callback))
-  })
 
   beforeEach(async () => {
     transaction.mockClear()
     summedPeriods.length = 0
-    redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
-    redisConfigMockFns.mockReleaseLock.mockImplementation(async (key: string, value: string) => {
-      if ((await redis.get(key)) !== value) return false
-      return (await redis.del(key)) === 1
-    })
     payer = { type: 'organization', id: generateId() }
     await connection`INSERT INTO usage_log (id, cost, billing_entity_type, billing_entity_id, created_at)
       VALUES (${generateId()}, 4.25, 'organization', ${payer.id}, '2026-03-01'),
@@ -212,16 +277,11 @@ describe('shared reporting usage read', () => {
         sharedKey(payer, period),
         prefixKey(payer, period),
         prefixLeaseKey(payer, period),
+        prefixRefreshedKey(payer, period),
       ]),
       payerEpochKey(payer),
       'usage:reporting:v1:prefix-epoch'
     )
-  })
-
-  afterAll(async () => {
-    await redis?.quit()
-    await connection.unsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`)
-    await connection.end()
   })
 
   it('serves a sum another process stored instead of the ledger', async () => {
@@ -289,16 +349,20 @@ describe('shared reporting usage read', () => {
     expect(await redis.get(sharedKey(payer))).toBe('9.99')
   })
 
-  it('leases a due refresh to one of the processes missing together', async () => {
+  it('leases one refresh to the processes missing together after an idle gap', async () => {
     const period = openReportingWindow()
     await insertUsage(payer, 2, new Date(period.start.getTime() + DAY_MS))
     await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
     await expect(readInNewProcess(payer, period)).resolves.toBe(5)
+    await prefixStored(payer, period)
     await insertUsage(payer, 4, new Date(period.start.getTime() + 2 * DAY_MS))
 
+    const idleMs = 60 * MINUTE_MS
     const now = Date.now()
+    const key = prefixKey(payer, period)
+    await redis.pexpire(key, (await redis.pttl(key)) - idleMs)
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(now + 4 * MINUTE_MS)
+    vi.setSystemTime(now + idleMs)
     await redis.del(sharedKey(payer, period), prefixLeaseKey(payer, period))
     const processes = await newProcesses(5)
     const costs = await Promise.all(
@@ -373,7 +437,7 @@ describe('shared reporting usage read', () => {
     await expect(readInNewProcess(payer, period)).resolves.toBe(await exactSum(payer, period))
   })
 
-  it('sees a top-up to a row inside the stored prefix on the next read', async () => {
+  it('serves a topped-up prefix as a lower bound, then shows the top-up once it is a TTL old', async () => {
     const period = openReportingWindow()
     await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
     const eventKey = await startCumulativeCharge(
@@ -383,36 +447,42 @@ describe('shared reporting usage read', () => {
     )
     await expect(readInNewProcess(payer, period)).resolves.toBe(5)
     await prefixStored(payer, period)
+    freezeClock()
 
     await recordCumulativeUsage(cumulativeCharge(payer, eventKey, 6))
-    await vi.waitFor(async () => expect(await redis.exists(payerEpochKey(payer))).toBe(1))
+    await payerEpochReplaced(payer, null)
     await redis.del(sharedKey(payer, period))
-
-    await expect(readInNewProcess(payer, period)).resolves.toBe(9)
-    expect(await exactSum(payer, period)).toBe(9)
-  })
-
-  it('refreshes a prefix discarded by a top-up once, instead of summing the window on every read', async () => {
-    const period = openReportingWindow()
-    await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
-    const eventKey = await startCumulativeCharge(
-      payer,
-      2,
-      new Date(period.start.getTime() + DAY_MS)
-    )
     await expect(readInNewProcess(payer, period)).resolves.toBe(5)
-    await prefixStored(payer, period)
-    await vi.waitFor(async () => expect(await redis.exists(prefixLeaseKey(payer, period))).toBe(0))
+    expect(windowStartSums(period)).toHaveLength(1)
 
-    await recordCumulativeUsage(cumulativeCharge(payer, eventKey, 6))
-    await vi.waitFor(async () => expect(await redis.exists(payerEpochKey(payer))).toBe(1))
+    passToppedUpRefreshInterval()
     await redis.del(sharedKey(payer, period))
     await expect(readInNewProcess(payer, period)).resolves.toBe(9)
-    await redis.del(sharedKey(payer, period))
-    await expect(readInNewProcess(payer, period)).resolves.toBe(9)
-
     expect(await exactSum(payer, period)).toBe(9)
     expect(windowStartSums(period)).toHaveLength(2)
+  })
+
+  it('serves the stored prefix through a stream of top-ups instead of summing the window on every read', async () => {
+    const period = openReportingWindow()
+    await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
+    const eventKey = await startCumulativeCharge(
+      payer,
+      2,
+      new Date(period.start.getTime() + DAY_MS)
+    )
+    await expect(readInNewProcess(payer, period)).resolves.toBe(5)
+    await prefixStored(payer, period)
+    freezeClock()
+
+    for (let flush = 1; flush <= 10; flush++) {
+      const epoch = await redis.get(payerEpochKey(payer))
+      await recordCumulativeUsage(cumulativeCharge(payer, eventKey, 2 + flush))
+      await payerEpochReplaced(payer, epoch)
+      await redis.del(sharedKey(payer, period))
+      await expect(readInNewProcess(payer, period)).resolves.toBe(5)
+    }
+
+    expect(windowStartSums(period)).toHaveLength(1)
   })
 
   it('leaves the prefix in place for a top-up to a row still in the tail, and reads it exactly', async () => {
@@ -448,10 +518,47 @@ describe('shared reporting usage read', () => {
     const served = await refreshing.readSoftGateUsageCost(payer, period)
     expect(served).toBeLessThanOrEqual(await exactSum(payer, period))
     await prefixStored(payer, period)
-    await vi.waitFor(async () => expect(await redis.exists(payerEpochKey(payer))).toBe(1))
+    freezeClock()
+    await payerEpochReplaced(payer, null)
     await redis.del(sharedKey(payer, period))
 
+    // The refresh stored under the epoch the top-up replaced: served, not summed again at once.
+    await expect(readInNewProcess(payer, period)).resolves.toBe(served)
+    expect(windowStartSums(period)).toHaveLength(1)
+
+    passToppedUpRefreshInterval()
+    await redis.del(sharedKey(payer, period))
     await expect(readInNewProcess(payer, period)).resolves.toBe(await exactSum(payer, period))
+  })
+
+  it('waits out the topped-up interval from when a slow refresh finished, not from when it began', async () => {
+    const period = openReportingWindow()
+    await insertUsage(payer, 3, new Date(Date.now() - MINUTE_MS))
+    const eventKey = await startCumulativeCharge(
+      payer,
+      2,
+      new Date(period.start.getTime() + DAY_MS)
+    )
+    freezeClock()
+    const [refreshing] = await newProcesses(1)
+    transaction.mockImplementationOnce(async (callback) => {
+      const result = await database.transaction(callback)
+      await recordCumulativeUsage(cumulativeCharge(payer, eventKey, 6))
+      vi.setSystemTime(Date.now() + REPORTING_USAGE_CACHE_TTL_MS + 5_000)
+      return result
+    })
+
+    await expect(refreshing.readSoftGateUsageCost(payer, period)).resolves.toBe(5)
+    await prefixStored(payer, period)
+    await payerEpochReplaced(payer, null)
+    await redis.del(sharedKey(payer, period))
+    await expect(readInNewProcess(payer, period)).resolves.toBe(5)
+    expect(windowStartSums(period)).toHaveLength(1)
+
+    passToppedUpRefreshInterval()
+    await redis.del(sharedKey(payer, period))
+    await expect(readInNewProcess(payer, period)).resolves.toBe(9)
+    expect(windowStartSums(period)).toHaveLength(2)
   })
 
   it('serves a stale prefix while another process holds the refresh lease', async () => {
@@ -514,5 +621,198 @@ describe('shared reporting usage read', () => {
       for (const socket of sockets) socket.destroy()
       silent.close()
     }
+  })
+})
+
+describe('shared reporting member usage read', () => {
+  let payer: BillingEntity
+  let period: UsageQueryPeriod
+
+  function memberPrefixKey(): string {
+    return prefixKey(payer, period, 'member-')
+  }
+
+  function memberPrefixLeaseKey(): string {
+    return prefixLeaseKey(payer, period, 'member-')
+  }
+
+  function insertMemberUsage(userId: string, cost: number, createdAt: Date): Promise<string> {
+    return insertUsage(payer, cost, createdAt, userId)
+  }
+
+  async function exactByUser(): Promise<Map<string, number>> {
+    const rows = await connection<{ user_id: string; cost: string }[]>`
+      SELECT user_id, SUM(cost) AS cost FROM usage_log
+      WHERE billing_entity_type = ${payer.type} AND billing_entity_id = ${payer.id}
+      AND created_at >= ${period.start.toISOString()} AND created_at < ${period.end.toISOString()}
+      GROUP BY user_id`
+    return new Map(rows.map((row) => [row.user_id, Number(row.cost)]))
+  }
+
+  async function memberPrefixStored(): Promise<void> {
+    await vi.waitFor(async () => expect(await redis.exists(memberPrefixKey())).toBe(1))
+    await vi.waitFor(async () => expect(await redis.exists(memberPrefixLeaseKey())).toBe(0))
+  }
+
+  beforeEach(async () => {
+    summedMemberPeriods.length = 0
+    summedMemberUsers.length = 0
+    payer = { type: 'organization', id: generateId() }
+    period = openReportingWindow()
+    await insertMemberUsage('heavy', 40, new Date(period.start.getTime() + DAY_MS))
+    await insertMemberUsage('heavy', 2.5, new Date(Date.now() - MINUTE_MS))
+    await insertMemberUsage('light', 1.25, new Date(period.start.getTime() + 2 * DAY_MS))
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    await redis.del(
+      memberPrefixKey(),
+      memberPrefixLeaseKey(),
+      prefixRefreshedKey(payer, period, 'member-'),
+      payerEpochKey(payer),
+      'usage:reporting:v1:prefix-epoch'
+    )
+  })
+
+  it('sums each member exactly on a miss and keeps their prefix for a day', async () => {
+    await expect(readSoftMemberUsage(payer, period)).resolves.toEqual(await exactByUser())
+
+    await memberPrefixStored()
+    expect(await redis.pttl(memberPrefixKey())).toBeGreaterThan(23 * 60 * MINUTE_MS)
+  })
+
+  it('answers a read of some members exactly while their prefix is first summed in the background', async () => {
+    await expect(readSoftMemberUsage(payer, period, ['heavy'])).resolves.toEqual(
+      new Map([['heavy', 42.5]])
+    )
+
+    const windowStarts = summedMemberPeriods.flatMap((summed, index) =>
+      summed.start.getTime() === period.start.getTime() ? [summedMemberUsers[index]] : []
+    )
+    expect(windowStarts).toEqual(expect.arrayContaining([['heavy'], undefined]))
+    await memberPrefixStored()
+  })
+
+  it('serves a member page from the stored prefix and the rows since its cutoff, without scanning the window', async () => {
+    await readSoftMemberUsage(payer, period)
+    await memberPrefixStored()
+    summedMemberPeriods.length = 0
+    await insertMemberUsage('heavy', 3, new Date(Date.now() - MINUTE_MS))
+
+    await expect(readSoftMemberUsage(payer, period, ['heavy'])).resolves.toEqual(
+      new Map([['heavy', 45.5]])
+    )
+    expect(windowStartSums(period, summedMemberPeriods)).toHaveLength(0)
+  })
+
+  it('serves a stale prefix at once and refreshes it in the background', async () => {
+    const staleCutoff = Date.now() - 20 * MINUTE_MS
+    await redis.set(
+      memberPrefixKey(),
+      `::${staleCutoff}:${JSON.stringify({ heavy: 30, light: 1.25 })}`,
+      'PX',
+      60 * MINUTE_MS
+    )
+
+    await expect(readSoftMemberUsage(payer, period, ['heavy'])).resolves.toEqual(
+      new Map([['heavy', 32.5]])
+    )
+    await vi.waitFor(async () => {
+      const stored = await redis.get(memberPrefixKey())
+      expect(Number(stored?.split(':')[2])).toBeGreaterThan(staleCutoff)
+    })
+    await memberPrefixStored()
+    await expect(readSoftMemberUsage(payer, period)).resolves.toEqual(await exactByUser())
+  })
+
+  it('serves a capped member from the stored prefix through a stream of top-ups, then shows them once it is a TTL old', async () => {
+    const eventKey = await startCumulativeCharge(
+      payer,
+      2,
+      new Date(period.start.getTime() + 3 * DAY_MS)
+    )
+    await readSoftMemberUsage(payer, period)
+    await memberPrefixStored()
+    freezeClock()
+    summedMemberPeriods.length = 0
+    summedMemberUsers.length = 0
+
+    for (let flush = 1; flush <= 10; flush++) {
+      const epoch = await redis.get(payerEpochKey(payer))
+      await recordCumulativeUsage(cumulativeCharge(payer, eventKey, 2 + flush))
+      await payerEpochReplaced(payer, epoch)
+      await expect(readSoftMemberUsage(payer, period, ['actor'])).resolves.toEqual(
+        new Map([['actor', 2]])
+      )
+    }
+    expect(windowStartSums(period, summedMemberPeriods)).toHaveLength(0)
+
+    passToppedUpRefreshInterval()
+    await readSoftMemberUsage(payer, period, ['actor'])
+    await vi.waitFor(async () => expect(summedMemberUsers).toContain(undefined))
+    await memberPrefixStored()
+    await expect(readSoftMemberUsage(payer, period, ['actor'])).resolves.toEqual(
+      new Map([['actor', 12]])
+    )
+    expect(windowStartSums(period, summedMemberPeriods)).toHaveLength(1)
+  })
+
+  it('joins a whole-window sum running in the same process when a top-up marks the payer meanwhile', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    transaction.mockImplementationOnce(async (callback) => {
+      await held
+      return database.transaction(callback)
+    })
+    const first = readSoftMemberUsage(payer, period)
+    await vi.waitFor(() => expect(summedMemberUsers).toContain(undefined))
+    await redis.set(payerEpochKey(payer), 'topped-up')
+
+    // The held transaction is the whole-window sum's, so `second` must resolve its prefix,
+    // and call its own sum, before the release lets that sum settle and leave `pending`.
+    const second = readSoftMemberUsage(payer, period)
+    await vi.waitFor(() => expect(summedMemberPeriods).toHaveLength(3))
+    release()
+    const exact = await exactByUser()
+    await expect(first).resolves.toEqual(exact)
+    await expect(second).resolves.toEqual(exact)
+    expect(windowStartSums(period, summedMemberPeriods)).toHaveLength(1)
+    await memberPrefixStored()
+  })
+
+  it('reads each member exactly once a deletion invalidates the stored prefixes', async () => {
+    const departed = await insertMemberUsage('light', 5, new Date(period.start.getTime() + DAY_MS))
+    await readSoftMemberUsage(payer, period)
+    await memberPrefixStored()
+
+    await connection`DELETE FROM usage_log WHERE id = ${departed}`
+    await invalidateReportingUsagePrefixes()
+
+    await expect(readSoftMemberUsage(payer, period)).resolves.toEqual(await exactByUser())
+  })
+
+  it('keeps a bumped epoch for longer than any member prefix lives, so none is revived', async () => {
+    await readSoftMemberUsage(payer, period)
+    await memberPrefixStored()
+
+    await invalidateReportingUsagePrefixes()
+
+    expect(await redis.pttl('usage:reporting:v1:prefix-epoch')).toBeGreaterThan(
+      await redis.pttl(memberPrefixKey())
+    )
+  })
+
+  it('treats an unreadable stored member prefix as missing', async () => {
+    await redis.set(
+      memberPrefixKey(),
+      `::${Date.now() - MINUTE_MS * 6}:${JSON.stringify({ heavy: -4 })}`,
+      'PX',
+      MINUTE_MS
+    )
+
+    await expect(readSoftMemberUsage(payer, period)).resolves.toEqual(await exactByUser())
   })
 })

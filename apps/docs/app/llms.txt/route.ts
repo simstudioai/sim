@@ -31,9 +31,9 @@ export async function GET() {
 
     const manifest = `# Sim Documentation
 
-> The open-source AI workspace where teams build, deploy, and manage AI agents.
+> Sim translates company workflows into background agents. It automates the business processes best suited for AI agents.
 
-Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_REACH} and every major LLM to create agents that automate real work — visually, conversationally, or with code. Trusted by over 100,000 builders.
+Sim is your team's autonomous AI engineer. It learns company processes and stores them in a work map, then builds agents to automate them. Agents are maintained and improved automatically. Bugs are remediated and model improvements are rolled out after testing. Sim connects ${INTEGRATION_REACH} and every major LLM, and teams can also build agents visually, conversationally, or with code. Trusted by over 100,000 builders.
 
 ## Calling the Sim API
 

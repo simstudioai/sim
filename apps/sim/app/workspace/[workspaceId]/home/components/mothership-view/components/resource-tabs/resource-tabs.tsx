@@ -15,10 +15,10 @@ import {
   TabStripAction,
   type TabStripDragContext,
   type TabStripItem,
-  type TabStripSelectionSource,
-  Tooltip,
   tabStripItemSelector,
+  type TabStripSelectionSource,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { Columns3, Eye, Pencil } from '@sim/emcn/icons'
 import type { TerminalTabState } from '@sim/terminal-protocol'
@@ -74,6 +74,10 @@ const ADD_RESOURCE_EXCLUDED_TYPES: readonly MothershipResourceType[] = [
 ] as const
 
 const EMPTY_TERMINAL_TABS: TerminalTabState[] = []
+
+function idsOf(resources: readonly MothershipResource[]): Set<string> {
+  return new Set(resources.map(getChatResourceSelectionId))
+}
 
 /**
  * Returns the id of the nearest resource to `idx` that is in `filter`
@@ -356,7 +360,7 @@ export function ResourceTabs({
             requestBrowserOmniboxFocus(state.activeTabId, state.scopeId)
             selectResource(state.activeTabId)
           })
-          .catch(() => toast.error('Could not open a new browser tab. Please try again.'))
+          .catch(() => toast.error('Failed to open a browser tab. Try again.'))
         return
       }
       if (resource.type === 'terminal') {
@@ -366,7 +370,7 @@ export function ResourceTabs({
             selectResource(terminalResourceId(state.activeTerminalId))
             requestTerminalFocus(state.activeTerminalId)
           })
-          .catch(() => toast.error('Could not open a new terminal. Please try again.'))
+          .catch(() => toast.error('Failed to open a terminal. Try again.'))
         return
       }
       // The chat owner handles optimistic state and its single ordered persistence queue.
@@ -446,26 +450,31 @@ export function ResourceTabs({
         .filter((target) => target.type === 'terminal')
         .map((target) => terminalIdFromResourceId(target.id))
       if (!(await confirmTerminalClose(terminalIds))) return
-      // Closing the shown tab moves to its neighbour, right then left, so the
-      // strip does not fall back to its last tab and jump. For a desktop tab
-      // this is also the neighbour the desktop app itself picks.
-      if (!isMulti && activeId === getChatResourceSelectionId(resource)) {
-        const sameKind = new Set(
-          resources.filter((r) => r.type === resource.type).map(getChatResourceSelectionId)
-        )
+      // Closing the shown tab moves to its nearest open neighbour, right then
+      // left, so the strip does not fall back to its last tab and jump. For a
+      // desktop tab this is also the neighbour the desktop app itself picks.
+      const closingIds = idsOf(targets)
+      const active = targets.find((r) => getChatResourceSelectionId(r) === activeId)
+      if (active) {
+        const remaining = resources.filter((r) => !closingIds.has(getChatResourceSelectionId(r)))
+        const sameKind = remaining.filter((r) => r.type === active.type)
+        const activeIndex = resources.indexOf(active)
         const nextId =
-          findNearestId(resources, index, sameKind) ?? findNearestId(resources, index, null)
+          findNearestId(resources, activeIndex, idsOf(sameKind)) ??
+          findNearestId(resources, activeIndex, idsOf(remaining))
         if (nextId) selectResource(nextId)
       }
       // A browser tab's page is closed natively and its resource dropped at
       // once; the tab list then confirms the removal. A shell's close answers
       // with the tab list, so its resource follows that list instead — a
       // close the desktop app refuses must not leave a running shell with no
-      // tab.
-      for (const r of targets) {
+      // tab. The shown tab closes last, or the desktop app would move to another
+      // tab on its way out and that would read as the user's switch.
+      const closingOrder = active ? [...targets.filter((r) => r !== active), active] : targets
+      for (const r of closingOrder) {
         if (r.type === 'terminal') {
           void closeTerminal(terminalIdFromResourceId(r.id), desktopScopeId).catch(() =>
-            toast.error('Could not close that terminal. Please try again.')
+            toast.error('Failed to close the terminal. Try again.')
           )
           continue
         }
@@ -475,13 +484,12 @@ export function ResourceTabs({
         }
       }
       // Clear stale selection and anchor for all removed targets
-      const removedIds = new Set(targets.map(getChatResourceSelectionId))
       setSelectedIds((prev) => {
         const next = new Set(prev)
-        for (const removedId of removedIds) next.delete(removedId)
+        for (const removedId of closingIds) next.delete(removedId)
         return next
       })
-      if (anchorIdRef.current && removedIds.has(anchorIdRef.current)) {
+      if (anchorIdRef.current && closingIds.has(anchorIdRef.current)) {
         anchorIdRef.current = null
       }
     },
@@ -578,7 +586,7 @@ export function ResourceTabs({
           terminalIdFromResourceId(moved.id),
           nativeIndex(),
           desktopScopeId
-        ).catch(() => toast.error('Could not reorder that terminal. Please try again.'))
+        ).catch(() => toast.error('Failed to move the terminal. Try again.'))
       }
     },
     [chatId, desktopScopeId, resources, onReorderResources]

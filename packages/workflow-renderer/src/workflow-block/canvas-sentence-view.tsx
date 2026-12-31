@@ -42,7 +42,7 @@ export interface CanvasSentenceViewProps {
  */
 export function CanvasSentenceView({ segments, renderChip }: CanvasSentenceViewProps) {
   return (
-    <p className='min-w-0 break-words text-[var(--text-muted)] text-sm leading-6'>
+    <p className='min-w-0 text-sm leading-6 break-words text-[var(--text-muted)]'>
       {segments.map((segment, index) => {
         if (typeof segment === 'string') {
           const hugsPrevious = segment.startsWith(',') || segment.startsWith('.')

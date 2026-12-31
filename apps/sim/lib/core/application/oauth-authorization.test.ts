@@ -126,7 +126,12 @@ describe('semantic OAuth policy', () => {
         return false
       }
     })
-    expect(credentialApiScopes(credential)).toEqual(reachable)
+    expect(credentialApiScopes(credential)).toEqual(
+      credential.kind === 'personal_api_key'
+        ? /** A key's General API scopes cover an OAuth search:read operation without granting Search. */
+          reachable.filter((scope) => scope !== 'search:read')
+        : reachable
+    )
   })
 
   it('rejects expiry before considering scope', () => {

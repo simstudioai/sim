@@ -5,10 +5,10 @@ import {
   MAINTENANCE_WINDOW_OUTPUT_PROPERTIES,
   mapMaintenanceWindow,
   UPTIMEROBOT_API_BASE,
-  type UptimeRobotMaintenanceWindowResponse,
-  type UptimeRobotUpdateMaintenanceWindowParams,
   uptimeRobotError,
   uptimeRobotHeaders,
+  type UptimeRobotMaintenanceWindowResponse,
+  type UptimeRobotUpdateMaintenanceWindowParams,
 } from '@/tools/uptimerobot/types'
 
 export const uptimeRobotUpdateMaintenanceWindowTool: ToolConfig<

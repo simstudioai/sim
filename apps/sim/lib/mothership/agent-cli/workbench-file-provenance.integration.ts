@@ -11,7 +11,6 @@ import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildOrgScopeCondition } from '@/lib/audit-logs/query'
 import { initializeSessionFileProvenance } from '@/lib/execution/remote-sandbox/session-file-provenance'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import type { WorkspaceFileSecretProvenance } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -465,12 +464,7 @@ describe('trusted workbench byte receipts with real Redis', () => {
           .where(
             and(
               eq(auditLog.action, AuditAction.SECRET_PROVENANCE_UNRECORDED),
-              buildOrgScopeCondition({
-                organizationId: owner,
-                orgWorkspaceIds: [],
-                orgMemberIds: [userId],
-                includeDeparted: false,
-              })
+              eq(auditLog.organizationId, owner)
             )
           )
       await expect.poll(() => query(organizationId)).toHaveLength(1)

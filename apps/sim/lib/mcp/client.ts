@@ -8,17 +8,19 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { captureOutboundScopeFallback } from '@/lib/core/network/context.server'
-import { getMcpSafeErrorDiagnostics } from '@/lib/mcp/error-diagnostics'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
 import {
   createCoordinatedMcpOauthFetch,
   createMcpEndpointFetch,
 } from '@/lib/mcp/oauth/coordinated-fetch'
+import { guardPinnedTokenResponses } from '@/lib/mcp/oauth/origin-pin'
 import { readMcpToolOutputSchema } from '@/lib/mcp/output-schema'
 import { createGuardedMcpFetch, createPinnedPrivateMcpFetch } from '@/lib/mcp/pinned-fetch'
 import {
@@ -102,6 +104,7 @@ export class McpClient {
   private onToolsChanged?: McpToolsChangedCallback
   private authProvider?: McpClientOptions['authProvider']
   private isConnected = false
+  private closing = false
   private closeGuardedTransport?: () => Promise<void>
   private readonly resolvedSecretTraceProvenance?: McpClientOptions['resolvedSecretTraceProvenance']
 
@@ -121,6 +124,10 @@ export class McpClient {
 
     if (!this.config.url) {
       throw new McpError('URL required for Streamable HTTP transport')
+    }
+    // A header still sealed did not open under this deployment's key; never send it upstream.
+    if (Object.values(this.config.headers ?? {}).some(isSealed)) {
+      throw new McpError('An MCP server header could not be decrypted')
     }
 
     if (
@@ -156,7 +163,7 @@ export class McpClient {
             serverUrl: this.config.url,
             fetch: oauthFetch,
           })
-        : (oauthFetch ?? guarded.fetch)
+        : guardPinnedTokenResponses(this.authProvider, oauthFetch ?? guarded.fetch)
     // The SDK sends some requests (e.g. `notifications/cancelled` from an abort listener)
     // from whatever context fired the callback, which may carry no outbound scope.
     const runInOutboundScope = captureOutboundScopeFallback()
@@ -180,12 +187,23 @@ export class McpClient {
     )
 
     this.client.onerror = (error) => {
-      logger.warn(`MCP transport error for ${this.config.name}`, {
+      const fields = {
         serverId: this.config.id,
         phase: 'transport',
         sessionIdPresent: Boolean(this.transport.sessionId),
-        error: getMcpSafeErrorDiagnostics(error),
-      })
+        error: getSafeErrorDiagnostics(error),
+      }
+      // Closing the session ends its streams; that is not a fault.
+      if (this.closing) {
+        logger.debug('MCP transport closed', fields)
+      } else {
+        logger.warn(`MCP transport error for ${this.config.name}`, fields)
+      }
+    }
+    // The SDK also closes the transport itself, as when a connect fails or is cancelled; the
+    // requests that close aborts then fail as teardown, not as transport faults.
+    this.client.onclose = () => {
+      this.closing = true
     }
   }
 
@@ -233,8 +251,12 @@ export class McpClient {
         signal: options.signal,
       })
       if (options.signal?.aborted || options.isCancelled?.()) {
+        this.closing = true
         await this.client.close().catch((error) => {
-          logger.warn(`Error closing cancelled connection to ${this.config.name}:`, error)
+          logger.warn('Error closing cancelled MCP connection', {
+            serverName: this.config.name,
+            error: getSafeErrorDiagnostics(error),
+          })
         })
         // The Agent is released by the shared catch below, which this throw enters.
         throw new McpConnectionError('Connection attempt cancelled', this.config.name)
@@ -267,12 +289,19 @@ export class McpClient {
       await this.closeTransportAgent()
       const errorMessage = getErrorMessage(error, 'Unknown error')
       const outcome = classifyConnectionOutcome(error, this.config.authType)
-      logger.warn(`Failed to connect to MCP server ${this.config.name}`, {
+      const aborted = options.signal?.aborted === true
+      const fields = {
         ...diagnostics,
         durationMs: Date.now() - startedAt,
-        error: getMcpSafeErrorDiagnostics(error),
-        outcome,
-      })
+        error: getSafeErrorDiagnostics(error),
+        outcome: (aborted ? 'cancelled' : outcome) satisfies ConnectionOutcome,
+      }
+      // A caller-aborted connect is not a server fault.
+      if (aborted) {
+        logger.info(`Failed to connect to MCP server ${this.config.name}`, fields)
+      } else {
+        logger.warn(`Failed to connect to MCP server ${this.config.name}`, fields)
+      }
       if (outcome === 'authorization_required') {
         this.connectionStatus.lastError = undefined
         throw error
@@ -288,11 +317,15 @@ export class McpClient {
 
   async disconnect(): Promise<void> {
     logger.info(`Disconnecting from MCP server: ${this.config.name}`)
+    this.closing = true
 
     try {
       await this.client.close()
     } catch (error) {
-      logger.warn(`Error during disconnect from ${this.config.name}:`, error)
+      logger.warn('Error during MCP disconnect', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
     }
 
     await this.closeTransportAgent()
@@ -316,7 +349,10 @@ export class McpClient {
     try {
       await close()
     } catch (error) {
-      logger.warn(`Error closing pinned transport for ${this.config.name}:`, error)
+      logger.warn('Error closing pinned MCP transport', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
     }
   }
 
@@ -385,7 +421,7 @@ export class McpClient {
         pagesFetched++
 
         if (!result.tools || !Array.isArray(result.tools)) {
-          logger.warn(`Invalid tools response from server ${this.config.name}:`, result)
+          logger.warn('Invalid MCP tools response', { serverName: this.config.name })
           reachedEnd = true
           break
         }
@@ -457,7 +493,7 @@ export class McpClient {
         pagesFetched,
         toolsCollected: tools.length,
         sessionIdPresent: Boolean(this.transport.sessionId),
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
       })
       if (options.requireComplete) throw error
 
@@ -513,7 +549,20 @@ export class McpClient {
 
       return sdkResult as McpToolResult
     } catch (error) {
-      logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+      // A caller-aborted call is not a server fault.
+      if (options.signal?.aborted) {
+        logger.debug('MCP tool call aborted by caller', {
+          serverId: this.config.id,
+          toolName: toolCall.name,
+          error: getSafeErrorDiagnostics(error),
+        })
+      } else {
+        logger.error('MCP tool call failed', {
+          serverId: this.config.id,
+          toolName: toolCall.name,
+          error: getSafeErrorDiagnostics(error),
+        })
+      }
       throw error
     }
   }
@@ -533,7 +582,10 @@ export class McpClient {
       logger.info('Ping successful', { serverName: this.config.name })
       return response
     } catch (error) {
-      logger.warn('Ping failed:', error, { serverName: this.config.name })
+      logger.warn('Ping failed', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
       throw error
     }
   }

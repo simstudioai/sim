@@ -2,13 +2,14 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { dispatchSlackSearch } from '@/lib/slack-search/dispatcher'
+import { findSlackSearchInstallation } from '@/lib/credentials/slack-search-installation'
 import { parseWebhookBody } from '@/lib/webhooks/processor'
 import { handleSlackChallenge } from '@/lib/webhooks/providers/slack'
 import {
   authenticateSlackCustomBotRequest,
   dispatchSlackCustomBotCredential,
   handleSlackAgentSessionStopped,
+  recordRejectedSlackCustomBotRequest,
 } from '@/lib/webhooks/slack-custom-ingress'
 import { getSlackDispatchResponse } from '@/lib/webhooks/slack-dispatch'
 
@@ -66,8 +67,11 @@ async function handleSlackCustomBotWebhook(
     rawBody,
     requestId,
   })
-  if (authentication instanceof Response) {
-    return authentication
+  if ('error' in authentication) {
+    if (authentication.workspaceId) {
+      recordRejectedSlackCustomBotRequest(credentialId, authentication.workspaceId, request)
+    }
+    return authentication.error
   }
 
   const [, dispatchResults] = await Promise.all([
@@ -79,11 +83,15 @@ async function handleSlackCustomBotWebhook(
       requestId,
       receivedAt,
     }),
-    dispatchSlackSearch({
-      credentialId,
-      credentialVersion: authentication.credentialVersion,
-      body,
-      receivedAt,
+    findSlackSearchInstallation(credentialId).then(async (installation) => {
+      if (!installation) return installation
+      const { dispatchSlackSearch } = await import('@/ee/slack-search/lib/dispatcher')
+      return dispatchSlackSearch({
+        credentialId,
+        credentialVersion: authentication.credentialVersion,
+        body,
+        receivedAt,
+      })
     }),
   ])
   return getSlackDispatchResponse(dispatchResults)

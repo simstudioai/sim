@@ -32,23 +32,36 @@ export function SnapshotModalFallback({ isOpen, onClose }: SnapshotModalFallback
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      srTitle='Workflow State'
+      srTitle='Workflow state'
       aria-describedby={descriptionId}
       size='full'
       className='h-[90vh] [&>div]:h-full'
     >
-      <ChipModalHeader onClose={onClose}>Workflow State</ChipModalHeader>
+      <ChipModalHeader onClose={onClose}>Workflow state</ChipModalHeader>
       <ChipModalBody fullBleed className='items-center justify-center'>
         <p id={descriptionId} className='sr-only'>
-          Loading the workflow state snapshot for this execution
+          Loading the workflow for this run
         </p>
         <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
           <Loader className='size-[16px]' animate />
-          <span className='text-small'>Loading run snapshot…</span>
+          <span className='text-small'>Loading run snapshot...</span>
         </div>
       </ChipModalBody>
     </ChipModal>
   )
+}
+
+interface SnapshotLoadFailureProps {
+  error: Error
+}
+
+/**
+ * Hands a failed read the snapshot depends on to the {@link SnapshotBoundary} above it, which
+ * logs that read's own error and closes the open snapshot with the same toast as any other
+ * snapshot load failure.
+ */
+export function SnapshotLoadFailure({ error }: SnapshotLoadFailureProps): never {
+  throw error
 }
 
 /**
@@ -86,7 +99,7 @@ export class SnapshotBoundary extends Component<SnapshotBoundaryProps, SnapshotB
     }
 
     if (this.props.isOpen) {
-      toast.error('Could not load the workflow snapshot. Refresh and try again.')
+      toast.error('Failed to load run snapshot. Refresh and try again.')
       this.props.onLoadError()
     }
   }

@@ -83,6 +83,7 @@ describe('Chat admits the file revision used by a sandbox', () => {
           fileName: 'fixture.pdf',
           workspaceId: ids.workspaceId,
           filePrincipal: createCopilotChatFilePrincipal({
+            userIsActing: true,
             userId: ids.aliceId,
             workspaceId: ids.workspaceId,
             chatId,
@@ -182,6 +183,7 @@ describe('Chat admits the file revision used by a sandbox', () => {
 
   it('admits broker inputs during legacy document-write validation before returning compiler errors', async () => {
     const principal = createCopilotChatFilePrincipal({
+      userIsActing: true,
       userId: ids.aliceId,
       workspaceId: ids.workspaceId,
       chatId,

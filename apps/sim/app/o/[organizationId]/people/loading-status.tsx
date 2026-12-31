@@ -8,7 +8,7 @@ export function LoadingStatus({ children }: LoadingStatusProps) {
   return (
     <div
       role='status'
-      className='m-auto flex items-center gap-2 text-[var(--text-muted)] text-small'
+      className='m-auto flex items-center gap-2 text-small text-[var(--text-muted)]'
     >
       <Loader animate />
       {children}

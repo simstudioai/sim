@@ -17,7 +17,7 @@ import {
   type OrganizationAdoptionMember,
   type OrganizationAdoptionSummary,
 } from '@/lib/api/contracts/organization-adoption'
-import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
+import { countedSearchMcpCall } from '@/ee/sim-search/lib/mcp/activity'
 
 const DAY_MS = 86_400_000
 /** Groups per breakdown; past this the response says it is truncated. */
@@ -209,6 +209,7 @@ export async function readAdoptionMembers(
       search_mcp: row.search_mcp,
       slack: row.slack,
       workflows: row.workflows,
+      api: row.api,
     },
     lastActiveAt: row.last_active_at ? new Date(row.last_active_at).toISOString() : null,
   }))

@@ -30,6 +30,7 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     signOut: vi.fn(),
     checkForUpdates: vi.fn(),
     openDiagnostics: vi.fn(),
+    meetingsMenu: vi.fn(() => null),
     platform,
   }
 }
@@ -51,18 +52,36 @@ function accelerators(template: MenuItemConstructorOptions[]): Set<string> {
 }
 
 describe('buildMenuTemplate', () => {
+  it('puts the Meetings submenu in the app menu, only where meetings give one', () => {
+    const deps = makeDeps()
+    const appMenuLabels = () =>
+      (buildMenuTemplate(deps)[0].submenu as MenuItemConstructorOptions[]).map(({ label }) => label)
+    expect(appMenuLabels()).not.toContain('Meetings')
+    deps.meetingsMenu = () => ({ label: 'Meetings', submenu: [] })
+    expect(appMenuLabels()).toContain('Meetings')
+  })
+
   it.each(['darwin', 'win32'] as const)('never exposes developer tools on %s', (platform) => {
     const items = flatten(buildMenuTemplate(makeDeps(platform)))
     expect(items.some((item) => item.role === 'toggleDevTools')).toBe(false)
   })
 
-  it('keeps every macOS shortcut working on Windows', () => {
+  it('keeps every macOS shortcut but the history keys working on Windows', () => {
     const windows = accelerators(buildMenuTemplate(makeDeps('win32')))
+    const historyKeys = new Set(['CmdOrCtrl+[', 'CmdOrCtrl+]'])
     for (const accelerator of accelerators(buildMenuTemplate(makeDeps('darwin')))) {
-      expect(windows).toContain(accelerator)
+      if (!historyKeys.has(accelerator)) expect(windows).toContain(accelerator)
     }
     expect(windows).toContain('Alt+Left')
     expect(windows).toContain('Alt+Right')
+  })
+
+  // Ctrl+[ / Ctrl+] are no Chrome keys on Windows; a menu binding would take indent and outdent
+  // from editors such as Google Docs.
+  it('leaves Ctrl+[ and Ctrl+] to the page on Windows', () => {
+    const windows = accelerators(buildMenuTemplate(makeDeps('win32')))
+    expect(windows).not.toContain('CmdOrCtrl+[')
+    expect(windows).not.toContain('CmdOrCtrl+]')
   })
 
   it('leaves out windowMenu on Windows, whose Close item would steal Ctrl+W from Close Tab', () => {

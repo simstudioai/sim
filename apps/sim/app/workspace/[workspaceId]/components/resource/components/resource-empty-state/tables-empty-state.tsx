@@ -58,12 +58,12 @@ function TablesGraphic() {
       aria-hidden='true'
       className={cn('relative h-[148px] w-[320px] overflow-hidden', CORNER_FADE, MASK_NO_REPEAT)}
     >
-      <div className='absolute top-[14px] left-[54px] rounded-tl-[6px] border-[var(--border)] border-t border-l'>
+      <div className='absolute top-[14px] left-[54px] rounded-tl-[6px] border-t border-l border-[var(--border)]'>
         <div className='grid' style={{ gridTemplateColumns: COLUMN_TEMPLATE }}>
           {HEADER_WIDTHS.map((width, column) => (
             <div
               key={`header-${column}`}
-              className='flex h-[26px] items-center border-[var(--border)] border-r border-b px-3'
+              className='flex h-[26px] items-center border-r border-b border-[var(--border)] px-3'
             >
               <span
                 className='block h-[5px] rounded-full'
@@ -82,7 +82,7 @@ function TablesGraphic() {
             {row.map((width, column) => (
               <div
                 key={`cell-${rowIndex}-${column}`}
-                className='relative flex h-[24px] items-center border-[var(--border)] border-r border-b px-3'
+                className='relative flex h-[24px] items-center border-r border-b border-[var(--border)] px-3'
               >
                 <span
                   className='block h-[5px] rounded-full'
@@ -106,8 +106,8 @@ function TablesGraphic() {
 const TABLES_DOCS_URL = 'https://docs.sim.ai/tables'
 
 interface CreateTableEmptyStateProps {
-  /** Creates a table — the same action the header's primary chip runs. */
-  onCreate: () => void
+  /** Creates a table, as the header's primary chip does. Omit when creating is not allowed. */
+  onCreate?: () => void
   /** Mirrors the header chip's disabled state: no edit rights, or a create already in flight. */
   createDisabled?: boolean
 }
@@ -120,14 +120,11 @@ export function TablesEmptyState(props: TablesEmptyStateProps) {
   return (
     <EmptyState
       graphic={<TablesGraphic />}
-      title={content?.title ?? 'Tables'}
-      description={
-        content?.description ??
-        'Create a table to store structured data your agents can read and write.'
-      }
+      title={content?.title ?? 'No tables yet'}
+      description={content?.description ?? 'Store data your agents can read and write.'}
       action={
         <>
-          {'onCreate' in props ? (
+          {'onCreate' in props && props.onCreate && (
             <Chip
               variant='primary'
               onClick={props.onCreate}
@@ -136,9 +133,8 @@ export function TablesEmptyState(props: TablesEmptyStateProps) {
             >
               New table
             </Chip>
-          ) : (
-            content?.action
           )}
+          {content?.action}
           <EmptyStateDocsLink href={TABLES_DOCS_URL} />
         </>
       }

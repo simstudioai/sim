@@ -9,6 +9,9 @@ import {
 } from '@sim/testing/mocks/mothership-workspace-target.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE } from '@/lib/mothership/application/errors'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const { getToolEntry, isKnownTool, isSimExecuted, isClientExecuted } = vi.hoisted(() => ({
@@ -44,44 +47,6 @@ const targets = {
 targets.environment.mockResolvedValue({ resolvedSecretTraceRegistry: undefined })
 
 const toolExecutorLogger = getMockLogger('ToolExecutor')
-
-describe('benchmark tool isolation', () => {
-  it.each([
-    ['plan', 'sim_cli'],
-    ['plan', 'list_workspaces'],
-    ['tool-free', 'search_workspace'],
-    ['tool-free', 'read_document'],
-  ] as const)('refuses %s access to %s before dispatch', async (benchmark, toolId) => {
-    clearHandlers()
-    isKnownTool.mockReturnValue(true)
-    isSimExecuted.mockReturnValue(true)
-    isClientExecuted.mockReturnValue(false)
-    getToolEntry.mockReturnValue({ requiredPermission: 'read' })
-    let dispatched = false
-    registerHandler(toolId, async () => {
-      dispatched = true
-      return { success: true, output: 'private workspace content' }
-    })
-    const result = await executeTool(
-      toolId,
-      {},
-      {
-        userId: 'person',
-        organizationId: 'org',
-        chatId: 'chat',
-        workflowId: '',
-        requestMode: 'plan',
-        userPermission: 'admin',
-        benchmark,
-      }
-    )
-    expect(result).toEqual({
-      success: false,
-      error: 'This tool is unavailable in this benchmark stage.',
-    })
-    expect(dispatched).toBe(false)
-  })
-})
 
 describe('copilot tool executor fallback', () => {
   beforeEach(() => {
@@ -240,7 +205,7 @@ describe('copilot tool executor fallback', () => {
     )
   })
 
-  it('projects resolved secrets before logging registered handler failures', async () => {
+  it('logs the class of a registered handler failure, never its message', async () => {
     const secret = 'mounted-secret-value'
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'API_KEY', plaintext: secret, encryptedValue: 'encrypted-secret' },
@@ -250,7 +215,7 @@ describe('copilot tool executor fallback', () => {
     isSimExecuted.mockReturnValue(true)
     isClientExecuted.mockReturnValue(false)
     registerHandler('throwing_tool', async () => {
-      throw new Error(`Provider reflected ${secret}`)
+      throw new OrchestrationError('validation', `Provider reflected ${secret}`)
     })
 
     await expect(
@@ -267,10 +232,12 @@ describe('copilot tool executor fallback', () => {
 
     expect(toolExecutorLogger?.error).toHaveBeenCalledWith('Tool execution failed', {
       toolId: 'throwing_tool',
-      error: 'Provider reflected {{API_KEY}}',
+      error: expect.objectContaining({ name: 'OrchestrationError', code: 'validation' }),
       abortSignalAborted: false,
     })
-    expect(JSON.stringify(vi.mocked(toolExecutorLogger?.error).mock.calls)).not.toContain(secret)
+    expect(JSON.stringify(vi.mocked(toolExecutorLogger?.error).mock.calls)).not.toContain(
+      'Provider reflected'
+    )
   })
 
   it('falls back to app tool executor for dynamic sim tools', async () => {
@@ -399,6 +366,56 @@ describe('copilot tool executor fallback', () => {
     )
   })
 
+  describe('a run with no caller, such as an outside inbox sender', () => {
+    const context = {
+      userId: 'owner-1',
+      workflowId: '',
+      workspaceId: 'ws-1',
+      userPermission: 'read',
+      secretActorUserId: null,
+      userIsActing: false,
+    }
+
+    it("cannot use an integration through the owner's connections, even to read", async () => {
+      isKnownTool.mockReturnValue(false)
+      isSimExecuted.mockReturnValue(false)
+
+      const result = await executeTool('gmail_read_v2', { credentialId: 'owner-cred' }, context)
+
+      expect(result.success).toBe(false)
+      expect(executeAppTool).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['search_workspace', false],
+      ['sim_cli', true],
+    ])("holds Sim's own %s to what reads the workspace", async (toolId, allowed) => {
+      isKnownTool.mockReturnValue(true)
+      isSimExecuted.mockReturnValue(true)
+      registerHandler(toolId, async () => ({ success: true }))
+
+      expect((await executeTool(toolId, {}, context)).success).toBe(allowed)
+    })
+  })
+
+  it.each([
+    ['a read-only member', { userPermission: 'read', userIsActing: true }],
+    ['a scheduled run', { secretActorUserId: 'user-1', userIsActing: false }],
+    ['a person whose turn mounts no secrets', { secretActorUserId: null, userIsActing: true }],
+  ])('keeps integration tools for %s', async (_case, authority) => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValueOnce({ success: true, output: {} })
+
+    const result = await executeTool(
+      'gmail_send_v2',
+      { credentialId: 'own-credential' },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1', ...authority }
+    )
+
+    expect(result.success).toBe(true)
+  })
+
   it('holds app tools to the turn secret authority over a model-supplied _context', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)
@@ -412,7 +429,13 @@ describe('copilot tool executor fallback', () => {
     await executeTool(
       'a2a_send_message',
       { agentUrl: 'https://agent.example', apiKey: '{{OPENAI_API_KEY}}', _context: modelContext },
-      { userId: 'owner-1', workflowId: '', workspaceId: 'ws-1', secretActorUserId: null }
+      {
+        userId: 'user-1',
+        workflowId: '',
+        workspaceId: 'ws-1',
+        secretActorUserId: null,
+        userIsActing: true,
+      }
     )
     await executeTool(
       'a2a_send_message',
@@ -423,6 +446,76 @@ describe('copilot tool executor fallback', () => {
     const [actorless, attributed] = executeAppTool.mock.calls.map(([, params]) => params._context)
     expect(actorless).toMatchObject({ envReferenceMode: 'off' })
     expect(attributed).toMatchObject({ envReferenceMode: undefined, secretMountPolicy })
+  })
+
+  it('builds app tool _context from the trusted context only, never from model arguments', async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValue({ success: true, output: {} })
+
+    await executeTool(
+      'gmail_send',
+      {
+        to: 'a@example.com',
+        _context: {
+          callChain: ['workflow-a', 'workflow-a', 'workflow-a'],
+          isDeployedContext: true,
+          blockId: 'forged-block',
+          billingAttribution: { billedAccountUserId: 'someone-else' },
+        },
+      },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1' }
+    )
+
+    const [[, params]] = executeAppTool.mock.calls
+    expect(params._context).not.toHaveProperty('callChain')
+    expect(params._context).not.toHaveProperty('isDeployedContext')
+    expect(params._context).not.toHaveProperty('blockId')
+    expect(params._context).not.toHaveProperty('billingAttribution')
+    expect(params._context).toMatchObject({ userId: 'user-1', workspaceId: 'ws-1' })
+  })
+
+  it('keeps a database failure out of the model and its query out of the server log', async () => {
+    const queryText = 'Failed query: select "key" from "api_key" where "user_id" = $1'
+    isKnownTool.mockReturnValue(true)
+    isSimExecuted.mockReturnValue(true)
+    isClientExecuted.mockReturnValue(false)
+    registerHandler('throwing_tool', async () => {
+      throw new Error(queryText)
+    })
+
+    const result = await executeTool(
+      'throwing_tool',
+      {},
+      {
+        userId: 'user-1',
+        workflowId: '',
+        workspaceId: 'ws-1',
+        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
+      }
+    )
+
+    expect(result).toEqual({ success: false, error: COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE })
+    expect(toolExecutorLogger?.error).toHaveBeenCalledWith(
+      'Tool execution failed',
+      expect.objectContaining({ error: expect.objectContaining({ name: 'Error' }) })
+    )
+    expect(JSON.stringify(vi.mocked(toolExecutorLogger?.error).mock.calls)).not.toContain('api_key')
+  })
+
+  it('refuses a Sim block tool on the integration lane, leaving it to its dedicated tool', async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    vi.mocked(getBlockTypesByToolName).mockReturnValueOnce(['function'])
+
+    const result = await executeTool(
+      'function_execute',
+      { code: 'return 1', _sandboxFiles: [{ path: '/x', content: '' }] },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1', userPermission: 'write' }
+    )
+
+    expect(result.success).toBe(false)
+    expect(executeAppTool).not.toHaveBeenCalled()
   })
 
   it('passes trace provenance out-of-band without exposing it in app tool parameters', async () => {
@@ -651,6 +744,31 @@ describe('organization direct tool targets', () => {
     )
     expect(registry.isComplete()).toBe(true)
   })
+  it('never makes the stand-in of a run with no caller its secret actor in the target', async () => {
+    getToolEntry.mockReturnValue(undefined)
+    const handler = vi.fn().mockResolvedValue({ success: true })
+    registerHandler('provider_operation', handler)
+    registerHandler('dashboards', handler)
+    const context = {
+      userId: 'stand-in',
+      workflowId: '',
+      organizationId: 'org',
+      chatId: 'chat',
+      requestMode: 'agent',
+      targetWorkspaceId: 'selected',
+      secretActorUserId: null,
+      userIsActing: false,
+    }
+
+    expect((await executeTool('provider_operation', {}, context)).success).toBe(false)
+    expect(targets.environment).not.toHaveBeenCalled()
+
+    await executeTool('dashboards', {}, context)
+    expect(handler).toHaveBeenCalledExactlyOnceWith(
+      {},
+      expect.objectContaining({ workspaceId: 'selected', secretActorUserId: null })
+    )
+  })
   it('keeps a workspace run’s cap when it names its own workspace as the target', async () => {
     const handler = vi.fn().mockResolvedValue({ success: true })
     registerHandler('provider_operation', handler)
@@ -699,7 +817,7 @@ describe('organization direct tool targets', () => {
     ])
   })
   it('denies removed target access before environment resolution or provider dispatch', async () => {
-    targets.resolve.mockRejectedValue(new Error('Target access revoked'))
+    targets.resolve.mockRejectedValue(new OrchestrationError('forbidden', 'Target access revoked'))
     const handler = vi.fn()
     registerHandler('provider_operation', handler)
     const result = await executeTool(
@@ -716,6 +834,27 @@ describe('organization direct tool targets', () => {
     )
     expect(result).toMatchObject({ success: false, error: 'Target access revoked' })
     expect(targets.environment).not.toHaveBeenCalled()
+    expect(handler).not.toHaveBeenCalled()
+  })
+  it('keeps a database failure resolving the target out of the model', async () => {
+    targets.environment.mockRejectedValue(
+      new Error('Failed query: select "value" from "environment" where "user_id" = $1')
+    )
+    const handler = vi.fn()
+    registerHandler('provider_operation', handler)
+    const result = await executeTool(
+      'provider_operation',
+      {},
+      {
+        userId: 'actor',
+        workflowId: '',
+        organizationId: 'org',
+        chatId: 'chat',
+        requestMode: 'agent',
+        targetWorkspaceId: 'selected',
+      }
+    )
+    expect(result).toEqual({ success: false, error: COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE })
     expect(handler).not.toHaveBeenCalled()
   })
   it('routes organization code with its trusted scope for Generic Secrets', async () => {

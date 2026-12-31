@@ -42,7 +42,7 @@ function hasAvailableDesktopUpdate(state: DesktopUpdateState): boolean {
 function desktopUpdateActionLabel(state: DesktopUpdateState): string {
   if (state.status === 'downloading') {
     return state.percent === undefined
-      ? 'Downloading update…'
+      ? 'Downloading update...'
       : `Downloading update ${state.percent}%`
   }
   return state.status === 'ready' ? 'Restart to update' : 'Update'
@@ -156,7 +156,7 @@ export function SidebarFooter({
     />
   ) : (
     <div
-      className='flex size-[16px] shrink-0 items-center justify-center rounded-full text-[9px] text-white leading-none'
+      className='flex size-[16px] shrink-0 items-center justify-center rounded-full text-[9px] leading-none text-white'
       style={{ backgroundColor: getUserColor(profile.id) }}
     >
       {name.charAt(0).toUpperCase()}
@@ -271,7 +271,7 @@ export function SidebarFooter({
   const helpMenu = (
     <DropdownMenu>
       <SidebarTooltip
-        label={updateAvailable ? 'Help — update available' : 'Help'}
+        label={updateAvailable ? 'Help, update available' : 'Help'}
         enabled={showCollapsedTooltips}
       >
         <DropdownMenuTrigger asChild>

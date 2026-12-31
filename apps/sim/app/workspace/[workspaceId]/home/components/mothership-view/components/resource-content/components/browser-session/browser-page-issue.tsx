@@ -48,12 +48,56 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     }
   }
 
+  if (issue.refusal === 'private-network') {
+    return {
+      headline: 'Sim blocked this page',
+      detail: `${hostname} is on a private or internal network, which Sim's browser can't open.`,
+      suggestions: ['Checking the address'],
+      code: 'PRIVATE_NETWORK_BLOCKED',
+    }
+  }
+  if (issue.refusal === 'password-in-address') {
+    return {
+      headline: 'Sim blocked this page',
+      detail: `A page tried to send a password the agent filled in to ${hostname} inside a web address.`,
+      suggestions: ['Going back to the sign-in page'],
+      code: 'PASSWORD_IN_ADDRESS_BLOCKED',
+    }
+  }
+  if (issue.refusal === 'cross-session-form') {
+    return {
+      headline: 'Sim blocked this page',
+      detail: `A form can't be sent between Sim and another site, so it didn't reach ${hostname}.`,
+      suggestions: ['Going back to the previous page'],
+      code: 'CROSS_SESSION_FORM_BLOCKED',
+    }
+  }
+
   const code = normalizedNetworkError(issue.description)
-  if (code.startsWith('ERR_CERT_') || code === 'ERR_SSL_PROTOCOL_ERROR') {
+  if (code.startsWith('ERR_CERT_') || code === 'ERR_SSL_PINNED_KEY_NOT_IN_CERT_CHAIN') {
     return {
       headline: "Your connection isn't private",
       detail: `The security certificate for ${hostname} could not be verified.`,
       suggestions: ['Checking your device clock', 'Contacting the site administrator'],
+      code,
+    }
+  }
+  if (code === 'ERR_BAD_SSL_CLIENT_AUTH_CERT' || code.startsWith('ERR_SSL_CLIENT_AUTH_')) {
+    return {
+      headline: "This site can't provide a secure connection",
+      detail: `${hostname} didn't accept your login certificate, or none was provided.`,
+      suggestions: ['Contacting the site administrator'],
+      code,
+    }
+  }
+  if (code.startsWith('ERR_SSL_')) {
+    return {
+      headline: "This site can't provide a secure connection",
+      detail:
+        code === 'ERR_SSL_VERSION_OR_CIPHER_MISMATCH' || code === 'ERR_SSL_OBSOLETE_CIPHER'
+          ? `${hostname} uses an unsupported security protocol.`
+          : `${hostname} sent an invalid response.`,
+      suggestions: ['Checking the address', 'Contacting the site administrator'],
       code,
     }
   }
@@ -85,6 +129,23 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   }
 
   switch (code) {
+    case 'ERR_TOO_MANY_REDIRECTS':
+      return {
+        headline: "This page isn't working",
+        detail: `${hostname} redirected you too many times.`,
+        suggestions: ['Deleting cookies in Browser settings', 'Reloading the page'],
+        code,
+      }
+    case 'ERR_CACHE_MISS':
+      return {
+        headline: 'This page needs the form sent again',
+        detail: `${hostname} showed the result of a form, and Sim doesn't resend a form on its own.`,
+        suggestions: [
+          'Going back and sending the form again',
+          'Reloading to open it without the form',
+        ],
+        code,
+      }
     case 'ERR_CONNECTION_REFUSED':
       return {
         headline: "This site can't be reached",
@@ -155,24 +216,24 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
       aria-live='polite'
       aria-labelledby='browser-page-issue-heading'
     >
-      <div className='-translate-y-8 w-full max-w-[360px]'>
+      <div className='w-full max-w-[360px] -translate-y-8'>
         <Icon className='mb-7 size-8 text-[var(--text-icon)]' />
         <h2
           ref={headingRef}
           id='browser-page-issue-heading'
-          className='rounded-[4px] font-medium text-[var(--text-primary)] text-base outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--border-1)]'
+          className='rounded-[4px] text-base font-medium text-[var(--text-primary)] outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--border-1)]'
           tabIndex={-1}
         >
           {copy.headline}
         </h2>
-        <p className='mt-2 text-[var(--text-secondary)] text-small'>{copy.detail}</p>
-        <p className='mt-6 text-[var(--text-secondary)] text-small'>Try:</p>
-        <ul className='mt-2 list-disc space-y-1 pl-5 text-[var(--text-secondary)] text-small'>
+        <p className='mt-2 text-small text-[var(--text-secondary)]'>{copy.detail}</p>
+        <p className='mt-6 text-small text-[var(--text-secondary)]'>Try:</p>
+        <ul className='mt-2 list-disc space-y-1 pl-5 text-small text-[var(--text-secondary)]'>
           {copy.suggestions.map((suggestion) => (
             <li key={suggestion}>{suggestion}</li>
           ))}
         </ul>
-        <p className='mt-6 break-all font-mono text-[var(--text-muted)] text-xs'>{copy.code}</p>
+        <p className='mt-6 font-mono text-xs break-all text-[var(--text-muted)]'>{copy.code}</p>
         <div className='mt-8'>
           <Chip leftIcon={RefreshCw} onClick={onReload}>
             Reload

@@ -455,7 +455,7 @@ function TerminalLogListRow({
   if (row.rowType === 'separator') {
     return (
       <div className={LOG_ROW_GUTTER_CLASS}>
-        <div className='mt-[6px] border-[var(--border)] border-t' />
+        <div className='mt-[6px] border-t border-[var(--border)]' />
       </div>
     )
   }
@@ -1178,7 +1178,7 @@ export const Terminal = memo(function Terminal() {
       <aside
         ref={terminalRef}
         className={cn(
-          'terminal-container relative shrink-0 overflow-hidden border-[var(--border)] border-t bg-[var(--bg)] motion-reduce:transition-none max-md:motion-safe:transition-[height] max-md:motion-safe:duration-150',
+          'terminal-container relative shrink-0 overflow-hidden border-t border-[var(--border)] bg-[var(--bg)] motion-reduce:transition-none max-md:motion-safe:transition-[height] max-md:motion-safe:duration-150',
           isToggling && 'transition-[height] duration-100 ease-out',
           isMobileExpanded ? 'max-md:h-[min(40dvh,20rem)]!' : 'max-md:h-11!'
         )}
@@ -1336,7 +1336,7 @@ export const Terminal = memo(function Terminal() {
             {/* Execution list */}
             <div className='flex-1 overflow-hidden'>
               {executionGroups.length === 0 ? (
-                <div className='flex h-full items-center justify-center text-[var(--text-placeholder)] text-small'>
+                <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
                   No logs yet
                 </div>
               ) : (

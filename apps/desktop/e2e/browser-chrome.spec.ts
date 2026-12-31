@@ -6,8 +6,8 @@ import {
   type DesktopBridge,
   expect,
   focusFirstWindow,
-  SIM_DIR,
   serve,
+  SIM_DIR,
   test,
 } from './harness'
 
@@ -243,11 +243,32 @@ mountBrowserChromeFixture(useBrowserPanelOcclusion);`,
       await page.keyboard.press('Escape')
       await expect.poll(nativeVisible).toBe(true)
     })
+    await test.step('Snapshots arrive as PNG bytes on request and as a data URL otherwise', async () => {
+      const frames = await page.evaluate(async (scope) => {
+        const api = (globalThis as DesktopBridge).simDesktop.browserAgent
+        const [legacy, bytes] = [
+          await api.capturePanelSnapshot(scope),
+          await api.capturePanelSnapshot(scope, 'png'),
+        ]
+        return {
+          legacy: { dataUrl: legacy?.dataUrl?.slice(0, 22), png: legacy?.png },
+          bytes: {
+            dataUrl: bytes?.dataUrl,
+            signature: bytes?.png ? Array.from(bytes.png.subarray(0, 4)) : null,
+          },
+        }
+      }, SCOPE)
+      expect(frames).toEqual({
+        legacy: { dataUrl: 'data:image/png;base64,', png: undefined },
+        bytes: { dataUrl: undefined, signature: [0x89, 0x50, 0x4e, 0x47] },
+      })
+    })
     await test.step('Tooltip appears above the real native browser', async () => {
       await page.locator('#reference').hover()
       await expect(page.getByRole('tooltip')).toBeVisible()
       await expect.poll(nativeVisible).toBe(false)
       await expect(page.locator('#snapshot')).toBeVisible()
+      await expect(page.locator('#snapshot')).toHaveAttribute('src', /^blob:/)
     })
     await test.step('Leaving the tooltip restores the native browser', async () => {
       await page.mouse.move(200, 180)

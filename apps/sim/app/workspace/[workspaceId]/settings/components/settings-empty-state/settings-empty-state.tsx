@@ -29,7 +29,7 @@ export function SettingsEmptyState({ children, variant = 'fill' }: SettingsEmpty
   return (
     <div
       className={cn(
-        'text-center text-[var(--text-muted)] text-sm',
+        'text-center text-sm text-[var(--text-muted)]',
         variant === 'fill' ? 'flex h-full items-center justify-center' : 'py-4'
       )}
     >

@@ -12,10 +12,11 @@
  * sites refuse to render at all.
  *
  * Reporting stock Chrome is accurate rather than a disguise — the engine is the
- * Chromium build the token already names, and Electron's user-agent client
- * hints (`Sec-CH-UA`, `navigator.userAgentData`) only ever carried a Chromium
- * brand, so dropping the token makes the header and the hints agree instead of
- * contradicting each other.
+ * Chromium build the token already names, and its user-agent client hints
+ * (`navigator.userAgentData`, and the `Sec-CH-UA` headers `@/main/client-hints`
+ * adds where Electron leaves them off) carry only a Chromium brand, so dropping
+ * the token makes the header and the hints agree instead of contradicting each
+ * other.
  */
 import { app } from 'electron'
 

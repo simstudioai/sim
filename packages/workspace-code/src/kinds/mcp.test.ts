@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { type McpHeaderDecl, type McpServerDecl, mcpCodec } from './mcp'
+import { mcpCodec, type McpHeaderDecl, type McpServerDecl } from './mcp'
 
 const text = fc
   .string({ maxLength: 20 })

@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { privateSecretProvenanceBundleSchema } from '@/lib/api/contracts/primitives'
+import {
+  isCanonicalBase64,
+  privateSecretProvenanceBundleSchema,
+} from '@/lib/api/contracts/primitives'
 import { shareAuthTypeSchema } from '@/lib/api/contracts/public-shares'
 import { toolJsonResponseSchema } from '@/lib/api/contracts/tools/media/shared'
 import { defineRouteContract } from '@/lib/api/contracts/types'
@@ -58,6 +61,12 @@ export const fileManageWriteBodySchema = z
     folderPath: v2FolderPathInputSchema.optional(),
     content: z.string().optional(),
     /**
+     * How `content` is encoded. `base64` carries bytes that are not text, such as a .docx built
+     * in a function block, and must be canonical: the storage decoder skips characters it does
+     * not recognize, so a malformed payload would otherwise be stored as different bytes.
+     */
+    encoding: z.enum(['utf-8', 'base64']).optional(),
+    /**
      * An existing file object to store as-is, for content that is not text —
      * a rendered PDF, a transcoded video, an image from an earlier tool.
      */
@@ -69,6 +78,18 @@ export const fileManageWriteBodySchema = z
     [PRIVATE_SECRET_PROVENANCE_FIELD]: privateSecretProvenanceBundleSchema.optional(),
   })
   .superRefine((body, context) => {
+    if (
+      body.encoding === 'base64' &&
+      body.content !== undefined &&
+      !isCanonicalBase64(body.content)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['content'],
+        message:
+          'content must be valid base64 when encoding is base64: standard alphabet, padded, with no whitespace or data: prefix.',
+      })
+    }
     /*
      * A precondition asserts something about an existing file, and only the overwrite branch
      * writes into one. Refused here so the request fails before it uploads bytes or creates
@@ -88,16 +109,16 @@ export const fileManageWriteBodySchema = z
         code: z.ZodIssueCode.custom,
         path: ['content'],
         message:
-          'Provide exactly one of content (text to write) or fileInput (an existing file to store).',
+          'Provide exactly one of content (text or base64 to write) or fileInput (an existing file to store).',
       })
     }
     // A file object carries its own name, so fileName is the optional override
-    // there but the only source of a name when writing text.
+    // there but the only source of a name when writing content.
     if (hasContent && !body.fileName?.trim()) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['fileName'],
-        message: 'fileName is required when writing text content.',
+        message: 'fileName is required when writing content.',
       })
     }
   })

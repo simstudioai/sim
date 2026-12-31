@@ -1,5 +1,6 @@
 import type { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
+import { validateModelProvider } from '@/lib/permission-groups/permission-check'
 import {
   type FallbackModelCandidate,
   fallbackRowNeedsApiKey,
@@ -7,7 +8,6 @@ import {
   normalizeFallbackModels,
 } from '@/lib/workflows/blocks/fallback-models'
 import { providerRequiresFamilyCredentials } from '@/blocks/utils'
-import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
 import { isRetryableBlockError } from '@/executor/execution/block-retry'
 import type { BlockRetryAttempt, ExecutionContext } from '@/executor/types'
 import {

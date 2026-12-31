@@ -56,7 +56,7 @@ const mocks = {
   ...hoisted,
   loadWorkspace: workspaceUploadsMockFns.mockLoadActiveWorkspaceContext,
   resolvePermission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
-  listWorkspaceMembers: permissionsMockFns.mockGetUsersWithPermissions,
+  listWorkspaceMembers: permissionsMockFns.mockFindWorkspaceMembers,
   recordAudit: auditMockFns.mockRecordAudit,
 }
 

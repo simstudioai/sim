@@ -177,7 +177,7 @@ const TagInputTag = React.memo(function TagInputTag({
     <ChipTag
       variant='invite'
       invalid={!item.isValid}
-      className='min-w-0 max-w-full bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
+      className='max-w-full min-w-0 bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
       rightIcon={disabled ? undefined : X}
       onRightIconClick={disabled ? undefined : handleRemove}
       rightIconLabel={`Remove ${item.value}`}
@@ -384,7 +384,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
           effectiveMaxHeight,
           'relative',
           fileInputEnabled && 'pr-7',
-          isDragging && 'border-[var(--border)] border-dashed bg-[var(--surface-5)]',
+          isDragging && 'border-dashed border-[var(--border)] bg-[var(--surface-5)]',
           className
         )}
         onClick={handleContainerClick}
@@ -407,7 +407,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
         )}
         {isDragging && (
           <div className='absolute inset-0 flex items-center justify-center rounded-sm bg-[color-mix(in_srgb,var(--surface-5)_90%,transparent)]'>
-            <span className='text-[var(--text-tertiary)] text-small'>Drop file here</span>
+            <span className='text-small text-[var(--text-tertiary)]'>Drop file here</span>
           </div>
         )}
         {items.map((item, index) => (
@@ -422,18 +422,18 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
         ))}
         <div
           className={cn(
-            'flex h-5 min-w-0 max-w-full items-center',
+            'flex h-5 max-w-full min-w-0 items-center',
             inputValue.trim() &&
               cn(
                 chipTagVariants({ variant: 'invite' }),
-                'min-w-0 max-w-full bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
+                'max-w-full min-w-0 bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
               )
           )}
         >
-          <div className='relative inline-flex h-5 min-w-0 max-w-full items-center overflow-hidden'>
+          <div className='relative inline-flex h-5 max-w-full min-w-0 items-center overflow-hidden'>
             {inputValue.trim() && (
               <span
-                className='invisible whitespace-pre font-sans text-sm leading-5'
+                className='invisible font-sans text-sm leading-5 whitespace-pre'
                 aria-hidden='true'
               >
                 {inputValue}
@@ -457,8 +457,8 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
               className={cn(
                 'appearance-none border-none bg-transparent align-middle font-sans outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50',
                 inputValue.trim()
-                  ? 'absolute top-0 left-0 size-full p-0 text-inherit text-sm leading-5'
-                  : 'h-5 w-auto min-w-0 p-0 text-[var(--text-body)] text-sm leading-5',
+                  ? 'absolute top-0 left-0 size-full p-0 text-sm leading-5 text-inherit'
+                  : 'h-5 w-auto min-w-0 p-0 text-sm leading-5 text-[var(--text-body)]',
                 inputClassName
               )}
               disabled={disabled}
@@ -482,7 +482,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                   inputRef.current?.focus()
                 }
               }}
-              className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-10px] before:content-[""] hover-hover:opacity-100 focus:outline-hidden'
+              className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-10px] before:content-[""] focus:outline-hidden hover-hover:opacity-100'
               disabled={disabled}
               aria-label='Add tag'
             >
@@ -499,7 +499,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                   e.stopPropagation()
                   fileInputRef.current?.click()
                 }}
-                className='-m-1.5 absolute right-2 bottom-[9px] p-1.5 text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-secondary)]'
+                className='absolute right-2 bottom-[9px] -m-1.5 p-1.5 text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-secondary)]'
                 aria-label={fileInputOptions?.tooltip ?? 'Upload file'}
               >
                 <FileIcon className='size-3.5' />

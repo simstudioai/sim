@@ -1,5 +1,5 @@
 import { findParentNode, InputRule } from '@tiptap/core'
-import type { NodeType, Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { Node as ProseMirrorNode, NodeType } from '@tiptap/pm/model'
 import { canJoin } from '@tiptap/pm/transform'
 
 interface ListJoinOptions {

@@ -6,25 +6,27 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles, type RawFileInput } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 
 type JupyterLogger = ReturnType<typeof createLogger>
 
 export type JupyterUploadFileResolution =
-  | { success: true; buffer: Buffer; fileName: string }
-  | { success: false; response: Response }
+  { success: true; buffer: Buffer; fileName: string } | { success: false; response: Response }
 
 /** Resolves either a protected Sim file or legacy inline base64 content for upload. */
 export async function resolveJupyterUploadFile(
   input: JupyterUploadBody,
   context: {
     userId: string
+    workspaceId: string | undefined
+    fileReader: FileReader
     requestId: string
     logger: JupyterLogger
     signal?: AbortSignal
   }
 ): Promise<JupyterUploadFileResolution> {
-  const { userId, requestId, logger, signal } = context
+  const { requestId, logger, signal } = context
   signal?.throwIfAborted()
 
   if (input.file) {
@@ -37,13 +39,14 @@ export async function resolveJupyterUploadFile(
     }
     const userFile = userFiles[0]
 
-    const denied = await assertToolFileAccess(userFile.key, userId, requestId, logger)
+    const denied = await assertToolFileAccess(userFile.key, context, requestId, logger)
     signal?.throwIfAborted()
     if (denied) return { success: false, response: denied }
 
     try {
       signal?.throwIfAborted()
       const result = await downloadServableFileFromStorage(userFile, requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
         signal,
       })

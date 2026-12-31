@@ -14,6 +14,7 @@ export interface FirecrawlEnrichResponse extends ToolResponse {
   output: {
     email: string | null
     emailVerified: boolean
+    emailDomainMatch: boolean | null
     phone: string | null
     linkedinUrl: string | null
     domain: string | null

@@ -5,7 +5,12 @@ import {
   searchWorkspaceInputSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { logFailureOnce, markFailureKind } from '@/lib/core/errors/failure-log'
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
+import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { parseDocumentLinks } from '@/lib/knowledge/live/links'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import { SearchDeadlineError } from '@/lib/knowledge/search/budget'
 import { liveCitationId } from '@/lib/knowledge/search/citation'
 import { withSearchDiagnostics } from '@/lib/knowledge/search/diagnostics'
@@ -17,10 +22,7 @@ import {
   requireCopilotKnowledgeScope,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
-import { connectorDisplayName } from '@/lib/sim-search/connectors'
-import { readLiveDocument, searchLiveKnowledge } from '@/lib/sim-search/live/application'
-import { parseDocumentLinks } from '@/lib/sim-search/live/links'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('WorkspaceSearchTool')
@@ -28,6 +30,13 @@ const logger = createLogger('WorkspaceSearchTool')
 const CITATION_INSTRUCTION =
   'Cite the evidence you use as <source>{"id":"<citationId>"}</source>. Use only IDs returned by these tools with a non-null citationUrl.' +
   ' When referring to a Slack conversation, link the returned sourceContainerName to its sourceContainerUrl when available.'
+
+/** Parses the tool's arguments as the asker's; stored data failing to parse further down stays Sim's. */
+function parseToolInput<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) throw markFailureKind(parsed.error, 'user')
+  return parsed.data
+}
 
 export const searchWorkspaceServerTool: BaseServerTool = {
   name: 'search_workspace',
@@ -43,8 +52,10 @@ export const searchWorkspaceServerTool: BaseServerTool = {
       async () => {
         try {
           const scope = requireCopilotKnowledgeScope(context)
-          const { query, topK, nativeQueries, involving, ...requestedFilters } =
-            searchWorkspaceInputSchema.parse(raw)
+          const { query, topK, nativeQueries, involving, ...requestedFilters } = parseToolInput(
+            searchWorkspaceInputSchema,
+            raw
+          )
           const registry = context?.resolvedSecretTraceRegistry
           if (!registry) throw new Error('Knowledge result provenance is unavailable')
           const projected = projectResolvedSecretModelContent(query, registry)
@@ -89,7 +100,10 @@ export const searchWorkspaceServerTool: BaseServerTool = {
                   workspaceId: scope.workspaceId,
                 })
           /** Every searched account reports a status, so none means no account could serve it. */
-          const nothingSearched = data.live?.accounts.length === 0
+          const nothingSearched =
+            data.live?.accounts.length === 0 &&
+            data.results.length === 0 &&
+            data.retrieval.status === 'partial'
           return {
             success: true,
             message: nothingSearched
@@ -106,7 +120,9 @@ export const searchWorkspaceServerTool: BaseServerTool = {
             },
           }
         } catch (error) {
-          logger.error('Workspace search failed', { error })
+          logFailureOnce(logger, 'Workspace search failed', attributeKnowledgeFailure(error), {
+            metadata: { error },
+          })
           return {
             success: false,
             retryable: error instanceof SearchDeadlineError,
@@ -140,7 +156,7 @@ export const readDocumentServerTool: BaseServerTool = {
       async () => {
         try {
           const scope = requireCopilotKnowledgeScope(context)
-          const input = readDocumentInputSchema.parse(raw)
+          const input = parseToolInput(readDocumentInputSchema, raw)
           const registry = context?.resolvedSecretTraceRegistry
           if (!registry) throw new Error('Knowledge result provenance is unavailable')
           /** A pasted link names no document ID until it resolves, so only the selected scope filters it. */
@@ -173,7 +189,9 @@ export const readDocumentServerTool: BaseServerTool = {
             },
           }
         } catch (error) {
-          logger.error('Document read failed', { error })
+          logFailureOnce(logger, 'Document read failed', attributeKnowledgeFailure(error), {
+            metadata: { error },
+          })
           if (error instanceof LiveReadError)
             return {
               success: false,

@@ -6,6 +6,7 @@ describe('formatV2AuditLogEntry', () => {
     const formatted = formatV2AuditLogEntry({
       id: 'audit-1',
       workspaceId: 'workspace-1',
+      actorId: 'user-1',
       actorName: 'Teddy',
       actorEmail: 'teddy@example.com',
       action: 'folder.moved',
@@ -18,11 +19,13 @@ describe('formatV2AuditLogEntry', () => {
         targetFolderId: 'internal-target-id',
         nested: { tableImportFolderId: 'internal-import-id', path: '/Reports' },
       },
+      ipAddress: '203.0.113.10',
+      userAgent: 'Mozilla/5.0',
+      surface: 'web',
       createdAt: new Date('2024-01-01T00:00:00Z'),
     })
 
     expect(formatted.resourceId).toBeNull()
-    expect(formatted).not.toHaveProperty('actorId')
     expect(formatted.actorEmail).toBe('teddy@example.com')
     expect(formatted.metadata).toEqual({ nested: { path: '/Reports' } })
   })

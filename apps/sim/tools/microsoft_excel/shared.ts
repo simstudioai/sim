@@ -4,11 +4,17 @@ import type {
   ExcelCellValue,
   ExcelRow,
   ExcelTable,
+  ExcelTableColumn,
   ExcelWorkbookParams,
   ExcelWorksheet,
 } from '@/tools/microsoft_excel/types'
-import { getItemBasePath, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
-import type { OutputProperty, ToolConfig, ToolParameterItemSchema } from '@/tools/types'
+import { formatExcelGraphError, getItemBasePath } from '@/tools/microsoft_excel/utils'
+import type {
+  OutputProperty,
+  ToolConfig,
+  ToolParameterItemSchema,
+  ToolRetryConfig,
+} from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const EXCEL_ROW_INPUT = {
@@ -49,9 +55,23 @@ export const EXCEL_WORKBOOK_PARAMS = {
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Workbook session ID from Create Session. Omit for a sessionless request that saves changes.',
+      'Workbook session ID from Create Session. Omit for a sessionless request that saves changes. A session expires after about 5 minutes without requests (about 7 minutes when changes are not saved), and a request with an expired session fails; create a new session or omit this.',
   },
 } satisfies Record<string, ToolConfig['params'][string]>
+
+/**
+ * Retries 429 and 5xx responses, honoring Retry-After. Applies only to GET tools and to DELETE
+ * tools that address an item by name, which are safe to resend. POST and PATCH tools leave it off,
+ * because a lost response may hide a change that was already applied; the range-value PATCH in
+ * write.ts keeps its own retry, since rewriting the same values is idempotent.
+ */
+export const EXCEL_RETRY_CONFIG = {
+  enabled: true,
+  maxRetries: 3,
+  initialDelayMs: 500,
+  maxDelayMs: 30000,
+  retryIdempotentOnly: true,
+} as const satisfies ToolRetryConfig
 export const EXCEL_LIST_PARAMS = {
   top: {
     type: 'number',
@@ -78,6 +98,12 @@ export const EXCEL_SHEET_PARAM = {
   required: true,
   visibility: 'user-or-llm',
   description: 'Worksheet ID or name within the workbook.',
+} satisfies ToolConfig['params'][string]
+export const EXCEL_COLUMN_PARAM = {
+  type: 'string',
+  required: true,
+  visibility: 'user-or-llm',
+  description: 'Table column ID or name, as returned by List Table Columns.',
 } satisfies ToolConfig['params'][string]
 export const EXCEL_INDEX_PARAM = {
   type: 'number',
@@ -153,6 +179,19 @@ export const EXCEL_VALUES_OUTPUT = {
   description: 'Two-dimensional cell values; cells contain strings, numbers, booleans, or null.',
   items: { type: 'array', description: 'Row of scalar cell values.' },
 } satisfies OutputProperty
+export const EXCEL_TABLE_COLUMN_OUTPUT = {
+  type: 'object',
+  description: 'Table column.',
+  properties: {
+    id: { type: 'string', description: 'Column identifier within the table.', nullable: true },
+    name: { type: 'string', description: 'Column name.', nullable: true },
+    index: { type: 'number', description: 'Zero-based column position.', nullable: true },
+    values: {
+      ...EXCEL_VALUES_OUTPUT,
+      description: 'Column cell values from the header row down, one single-cell row each.',
+    },
+  },
+} satisfies OutputProperty
 export const EXCEL_ROW_OUTPUT = {
   type: 'object',
   description: 'Table row.',
@@ -216,12 +255,13 @@ export function excelPageUrl(url: string, params: { top?: number; skip?: number 
   })
   return `${url}?${query}`
 }
-/** Reject unsuccessful Graph responses with the provider error message or HTTP status. */
+/** Reject unsuccessful Graph responses with the explained provider error or HTTP status. */
 export async function assertExcelSuccess(response: Response): Promise<void> {
   if (!response.ok) {
     const data: unknown = await response.json().catch(() => null)
     throw new Error(
-      parseGraphErrorFromData(data) ?? `Microsoft Graph request failed (${response.status})`
+      formatExcelGraphError(data, response.status) ??
+        `Microsoft Graph request failed (${response.status})`
     )
   }
 }
@@ -263,6 +303,16 @@ export function mapExcelTable(value: unknown): ExcelTable {
 export function mapExcelRow(value: unknown): ExcelRow {
   const data = toRecord(value)
   return {
+    index: toNumberOrNull(data.index),
+    values: Array.isArray(data.values) ? (data.values as ExcelCellValue[][]) : [],
+  }
+}
+/** Project a table column, defaulting missing values to an empty matrix. */
+export function mapExcelTableColumn(value: unknown): ExcelTableColumn {
+  const data = toRecord(value)
+  return {
+    id: toStringOrNull(data.id),
+    name: toStringOrNull(data.name),
     index: toNumberOrNull(data.index),
     values: Array.isArray(data.values) ? (data.values as ExcelCellValue[][]) : [],
   }

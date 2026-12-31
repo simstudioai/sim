@@ -298,12 +298,13 @@ describe('connector sync scheduler stale-lock reaper', () => {
      * — keeps `status = 'syncing'` and its token forever, so its row is spared
      * forever.
      */
-    const bound = sweepLivenessFragment().values
-    expectLeaseExpression(bound[6])
+    const live = asFragment(sweepLivenessFragment().values[6])
+    expect(live.toSQL().sql).toBe('? > ?')
+    expectLeaseExpression(live.values[0])
 
     // Compared by value: `toBeDefined()` passed even for `new Date()`, which
     // spares nothing and closes rows started a second ago.
-    expect((bound[7] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
+    expect((live.values[1] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
   })
 
   it('recovers connectors whose queued sync was never started', async () => {
@@ -331,9 +332,10 @@ describe('connector sync scheduler stale-lock reaper', () => {
     const pendingCutoff = flattenMockConditions(whereForUpdate(pendingIndex)).find(
       (node: MockCondition) => typeof node.toSQL === 'function'
     ) as unknown as MockSqlFragment | undefined
-    expect(pendingCutoff?.toSQL().sql).toBe('? <= ?')
-    expectLeaseExpression(pendingCutoff?.values[0])
-    expect((pendingCutoff?.values[1] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
+    if (!pendingCutoff) throw new Error('pending recovery has no stale cutoff clause')
+    expect(pendingCutoff.toSQL().sql).toBe('? <= ?')
+    expectLeaseExpression(pendingCutoff.values[0])
+    expect((pendingCutoff.values[1] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
 
     /** Re-enters the shared failure ladder rather than re-queueing every tick. */
     const payload = setPayloadForUpdate(pendingIndex)
@@ -406,10 +408,10 @@ describe('connector sync scheduler reclaim predicate', () => {
     const cutoff = flattenMockConditions(where).find(
       (node: MockCondition) => typeof node.toSQL === 'function'
     ) as unknown as MockSqlFragment | undefined
-    expect(cutoff).toBeDefined()
-    expect(cutoff?.toSQL().sql).toBe('? <= ?')
-    expectLeaseExpression(cutoff?.values[0])
-    expect((cutoff?.values[1] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
+    if (!cutoff) throw new Error('syncing recovery has no stale cutoff clause')
+    expect(cutoff.toSQL().sql).toBe('? <= ?')
+    expectLeaseExpression(cutoff.values[0])
+    expect((cutoff.values[1] as { value: Date }).value).toEqual(EXPECTED_STALE_CUTOFF)
 
     for (const column of [
       schemaMock.knowledgeConnector.archivedAt,

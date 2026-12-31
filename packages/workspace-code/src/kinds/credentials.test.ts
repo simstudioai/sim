@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { flattenDiagnostic } from '../diagnostics'
-import { type CredentialsDecl, credentialCodec } from './credentials'
+import { credentialCodec, type CredentialsDecl } from './credentials'
 
 const text = fc
   .string({ minLength: 1, maxLength: 30 })

@@ -117,6 +117,216 @@ describe('installTray', () => {
     }
   })
 
+  it('stops refreshing once Sim says signed out, until a sign-in resumes it', async () => {
+    let signedIn = false
+    const fetchMock = vi.fn(async () =>
+      signedIn
+        ? {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              chats: [{ id: 'c1', title: 'Welcome back', workspaceId: 'ws1' }],
+            }),
+          }
+        : { ok: false, status: 401, json: async () => ({}) }
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      signedIn = true
+      handle?.resumeRecentChats()
+      await vi.advanceTimersByTimeAsync(0)
+      const tray = Tray.instances[0]
+      expect(JSON.stringify(tray.setContextMenu.mock.calls.at(-1)?.[0])).toContain('Welcome back')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops refreshing at sign-out even while Sim is unreachable, until a sign-in', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      // Past the launch warm-up's retries.
+      await vi.advanceTimersByTimeAsync(60_000)
+      handle?.clearRecentChats()
+      const callsAtSignOut = fetchMock.mock.calls.length
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(callsAtSignOut)
+
+      handle?.resumeRecentChats()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(callsAtSignOut + 2)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels the launch retries at sign-out while Sim is unreachable, until a sign-in', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      // The launch read and its first retry have failed; three retries are still to come.
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      handle?.clearRecentChats()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      handle?.resumeRecentChats()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('schedules no launch retry for a read that fails after sign-out', async () => {
+    let failLaunchRead: () => void = () => {}
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          failLaunchRead = () => reject(new TypeError('fetch failed'))
+        })
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.clearRecentChats()
+      failLaunchRead()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops the re-read a sign-in queued when a sign-out follows before it runs', async () => {
+    let answerLaunchRead: () => void = () => {}
+    const secretChats = {
+      ok: true,
+      status: 200,
+      json: async () => ({ chats: [{ id: 'c1', title: 'Secret', workspaceId: 'ws1' }] }),
+    }
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerLaunchRead = () => resolve(secretChats)
+          })
+      )
+      .mockImplementation(async () => secretChats)
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.resumeRecentChats()
+      handle?.clearRecentChats()
+      answerLaunchRead()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const tray = Tray.instances[0]
+      expect(JSON.stringify(tray.setContextMenu.mock.calls.at(-1)?.[0])).not.toContain('Secret')
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('neither retries nor re-reads after the tray is destroyed', async () => {
+    let failLaunchRead: () => void = () => {}
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          failLaunchRead = () => reject(new TypeError('fetch failed'))
+        })
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.resumeRecentChats()
+      handle?.destroy()
+      failLaunchRead()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps refreshing through a refusal that is not a sign-out', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }))
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps refreshing after a sign-in when a request from before it answers signed out', async () => {
+    let answerSignedOut: () => void = () => {}
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerSignedOut = () => resolve({ ok: false, status: 401, json: async () => ({}) })
+          })
+      )
+      .mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ chats: [] }),
+      }))
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+    vi.useFakeTimers()
+
+    const handle = installTray(makeDeps())
+    try {
+      handle?.resumeRecentChats()
+      answerSignedOut()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      handle?.destroy()
+      vi.useRealTimers()
+    }
+  })
+
   it('clearRecentChats empties the menu immediately and voids an in-flight fetch', async () => {
     // Sign-out teardown calls this so the attached native menu cannot retain
     // the previous user's titles while an older request is still in flight.

@@ -50,6 +50,7 @@ Search Downdetector for monitored companies by name, slug, country, or category.
 |   ↳ `url` | string | Company status page URL |
 |   ↳ `countryIso` | string | ISO-2 country code |
 |   ↳ `categoryId` | number | Category id |
+| `nextPage` | string | Cursor to pass back as the next page \(X-Page-Next\); null when on the last page |
 
 </ReferenceDetails>
 
@@ -231,6 +232,17 @@ Get the list of incidents (outages) for a Downdetector company. Defaults to the 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `incidents` | array | List of incidents for the company |
+|   ↳ `id` | number | Incident id |
+|   ↳ `createdAt` | string | ISO 8601 timestamp when the incident was created |
+|   ↳ `resolvedAt` | string | ISO 8601 timestamp when the incident was resolved \(null if active\) |
+|   ↳ `isActive` | boolean | Whether the incident is currently active |
+|   ↳ `peakAttribution` | number | Peak attribution enum \(0 N/A, 1 undetermined, 2 external, 3 internal\) |
+|   ↳ `peakUserImpact` | number | Peak user impact enum \(0 low, 1 medium, 2 high, 3 very high\) |
+|   ↳ `total` | number | Total reports during the incident |
+|   ↳ `indicators` | number | Number of indicator reports during the incident |
+|   ↳ `other` | number | Number of other reports during the incident |
+|   ↳ `updatedAt` | string | ISO 8601 timestamp when the incident was updated |
+| `nextPage` | string | Cursor to pass back as the next page \(X-Page-Next\); null when on the last page |
 
 </ReferenceDetails>
 
@@ -297,6 +309,7 @@ Get the published events (such as detected outages) for a Downdetector company, 
 |     ↳ `endedOn` | string | Measurement window end \(ISO 8601\) |
 |     ↳ `expected` | number | Expected reports based on historic data |
 |     ↳ `actual` | number | Actual reports in the window |
+| `nextPage` | string | Cursor to pass back as the next page \(X-Page-Next\); null when on the last page |
 
 </ReferenceDetails>
 
@@ -328,6 +341,7 @@ List the companies monitored on a Downdetector site, including each company’s 
 |   ↳ `status` | string | Cached current status \(success, warning, or danger\) |
 |   ↳ `countryIso` | string | ISO-2 country code |
 |   ↳ `categoryId` | number | Category id |
+| `nextPage` | string | Cursor to pass back as the next page \(X-Page-Next\); null when on the last page |
 
 </ReferenceDetails>
 
@@ -377,6 +391,17 @@ List all incidents (outages) across every company that were active in the chosen
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `incidents` | array | List of incidents across all companies |
+|   ↳ `id` | number | Incident id |
+|   ↳ `createdAt` | string | ISO 8601 timestamp when the incident was created |
+|   ↳ `resolvedAt` | string | ISO 8601 timestamp when the incident was resolved \(null if active\) |
+|   ↳ `isActive` | boolean | Whether the incident is currently active |
+|   ↳ `peakAttribution` | number | Peak attribution enum \(0 N/A, 1 undetermined, 2 external, 3 internal\) |
+|   ↳ `peakUserImpact` | number | Peak user impact enum \(0 low, 1 medium, 2 high, 3 very high\) |
+|   ↳ `total` | number | Total reports during the incident |
+|   ↳ `indicators` | number | Number of indicator reports during the incident |
+|   ↳ `other` | number | Number of other reports during the incident |
+|   ↳ `updatedAt` | string | ISO 8601 timestamp when the incident was updated |
+| `nextPage` | string | Cursor to pass back as the next page \(X-Page-Next\); null when on the last page |
 
 </ReferenceDetails>
 

@@ -22,10 +22,10 @@ vi.unmock('@/tools/registry')
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
 import {
-  type CanonicalWorkflow,
-  type CompileResult,
   canonicalEquals,
   canonicalize,
+  type CanonicalWorkflow,
+  type CompileResult,
   compileWorkflow,
   diffCanonical,
   executableView,
@@ -40,8 +40,8 @@ import {
   generateStoredUploadCorpus,
 } from '@/lib/workflows/code/corpus'
 import {
-  CORPUS_RESOURCES,
   caseSubject,
+  CORPUS_RESOURCES,
   corpusBudgetMs,
   corpusSubjects,
   type ProofSubject,

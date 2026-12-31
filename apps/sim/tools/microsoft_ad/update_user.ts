@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdUpdateUserParams,
   MicrosoftAdUpdateUserResponse,
@@ -85,7 +86,7 @@ export const updateUserTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`
+      return microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`)
     },
     method: 'PATCH',
     headers: (params) => ({

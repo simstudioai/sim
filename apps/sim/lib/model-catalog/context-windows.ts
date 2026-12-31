@@ -67,7 +67,7 @@ export function buildContextWindowFaqs(): CatalogFaq[] {
     ).length
     faqs.push({
       question: 'Which LLM has the largest context window?',
-      answer: `The largest context window tracked in Sim is ${formatTokenCount(largest.contextWindow)} tokens, on ${largest.displayName} by ${largest.providerName}${tiedCount > 1 ? ` and ${tiedCount - 1} other model${tiedCount === 2 ? '' : 's'}` : ''}. Sim tracks context windows for ${CONTEXT_WINDOW_MODELS.length} models across ${CONTEXT_WINDOW_PROVIDER_COUNT} providers.`,
+      answer: `The largest context window in Sim is ${formatTokenCount(largest.contextWindow)} tokens, on ${largest.displayName} by ${largest.providerName}${tiedCount > 1 ? ` and ${tiedCount - 1} other model${tiedCount === 2 ? '' : 's'}` : ''}. Sim lists context windows for ${CONTEXT_WINDOW_MODELS.length} models across ${CONTEXT_WINDOW_PROVIDER_COUNT} providers.`,
     })
   }
 
@@ -85,8 +85,8 @@ export function buildContextWindowFaqs(): CatalogFaq[] {
       .slice(0, 3)
     const range =
       top.contextWindow === smallest.contextWindow
-        ? `Every ${name} model tracked in Sim has a ${formatTokenCount(top.contextWindow)} token context window.`
-        : `${name} context windows tracked in Sim range from ${formatTokenCount(smallest.contextWindow)} to ${formatTokenCount(top.contextWindow)} tokens.`
+        ? `Every ${name} model in Sim has a ${formatTokenCount(top.contextWindow)} token context window.`
+        : `${name} context windows in Sim range from ${formatTokenCount(smallest.contextWindow)} to ${formatTokenCount(top.contextWindow)} tokens.`
 
     faqs.push({
       question: `What is the ${name} context window?`,

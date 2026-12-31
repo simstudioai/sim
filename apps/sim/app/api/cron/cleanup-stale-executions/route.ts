@@ -26,9 +26,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         concurrencyKey: 'cleanup:stale-executions',
         concurrencyLimit: 1,
         runner: async () => {
-          const { runCleanupStaleExecutions } = await import(
-            '@/background/cleanup-stale-executions'
-          )
+          const { runCleanupStaleExecutions } =
+            await import('@/background/cleanup-stale-executions')
           return runCleanupStaleExecutions()
         },
       }

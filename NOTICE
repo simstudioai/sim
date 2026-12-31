@@ -2,3 +2,10 @@ Sim Studio
 Copyright 2026 Sim Studio
 
 This product includes software developed for the Sim project.
+
+----------------------------------------------------------------------
+
+This product includes software ported from pptx-renderer
+(https://github.com/aiden0z/pptx-renderer), by aiden0z, licensed under the
+Apache License, Version 2.0. The ported files live in
+apps/sim/lib/pptx-renderer and have been modified for Sim.

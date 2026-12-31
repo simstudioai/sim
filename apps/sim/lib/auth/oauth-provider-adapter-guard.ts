@@ -6,6 +6,7 @@ import type { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError } from 'better-auth/api'
 import { inArray } from 'drizzle-orm'
 import { getAuthPool } from '@/lib/auth/database-context'
+import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import { getOAuthIssuedResource } from '@/lib/auth/oauth-resource'
 import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
 import {
@@ -32,7 +33,11 @@ async function deleteTrackedFamilies(
   familyIds: Set<string>
 ): Promise<void> {
   if (familyIds.size === 0) return
-  await database.delete(oauthTokenFamily).where(inArray(oauthTokenFamily.id, [...familyIds]))
+  const deleted = await database
+    .delete(oauthTokenFamily)
+    .where(inArray(oauthTokenFamily.id, [...familyIds]))
+    .returning({ id: oauthTokenFamily.id })
+  logOAuthLoginsEnded('issuance_failed', deleted.length)
 }
 
 /**
@@ -108,7 +113,7 @@ export function guardOAuthProviderWrites(
             error_description: 'OAuth tokens require a user.',
           })
         }
-        if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use')) {
+        if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
           throw new APIError('BAD_REQUEST', {
             error: 'invalid_grant',
             error_description: capabilityRefusal('oauth_apps.use'),

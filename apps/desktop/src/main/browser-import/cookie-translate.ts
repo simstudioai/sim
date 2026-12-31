@@ -60,8 +60,7 @@ function buildCookieUrl(hostKey: string, path: string, secure: boolean): string 
 }
 
 export type TranslationOutcome =
-  | { ok: true; cookie: ImportableCookie }
-  | { ok: false; reason: CookieSkipReason }
+  { ok: true; cookie: ImportableCookie } | { ok: false; reason: CookieSkipReason }
 
 /**
  * Converts one decrypted row, or explains why it was dropped.

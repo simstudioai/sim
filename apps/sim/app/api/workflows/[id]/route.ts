@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
@@ -12,8 +13,8 @@ import { parseRequest } from '@/lib/api/server'
 import {
   concealCrossTenantResourceError,
   defineInternalJsonRoute,
-  InternalUnauthenticatedError,
   internalRateLimits,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -42,6 +43,12 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalWorkflowErrorPolicies.concealWorkflowAuthorization,
   mapInput: ({ params }) => ({ workflowId: params.id, state: 'draft' as const }),
   useCase: readWorkflowDefinition,
+  /**
+   * Digests the whole read (row and draft), from which the body is presented, so the browser's
+   * revalidation of an unchanged workflow is a bodiless `304`. The presented `lastSaved` is the
+   * read time, not workflow data, so it is left out and a `304` keeps the cached one.
+   */
+  entityTag: (result) => sha256Hex(JSON.stringify(result)),
   present: ({ workflow: workflowData, state }) => {
     const persistedVariables =
       (workflowData.variables as Record<string, Record<string, unknown>>) || {}

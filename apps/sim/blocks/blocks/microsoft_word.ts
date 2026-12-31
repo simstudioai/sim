@@ -11,7 +11,14 @@ const LIST_FOLDER_FIELD = ['listFolderSelector', 'listManualFolderId'] as const
 
 const TEMPLATE_FIELD = ['templateSelector', 'manualTemplateId'] as const
 
-const DOCUMENT_OPERATIONS = ['read', 'update', 'append', 'replace_text', 'export_pdf'] as const
+const DOCUMENT_OPERATIONS = [
+  'read',
+  'update',
+  'append',
+  'replace_text',
+  'export_pdf',
+  'download',
+] as const
 
 /** Normalizes an empty/whitespace input value to `undefined`, otherwise a trimmed string. */
 function optionalString(value: unknown): string | undefined {
@@ -79,9 +86,9 @@ function requireString(value: unknown, label: string): string {
 export const MicrosoftWordBlock: BlockConfig = {
   type: 'microsoft_word',
   name: 'Microsoft Word',
-  description: 'Create, fill, read, edit, and export Word documents',
+  description: 'Create, fill, read, edit, export, and download Word documents',
   longDescription:
-    'Create .docx documents from text, fill a formatted template by substituting its placeholders, read a document back as text, replace or append content, find and replace text across the body plus headers and footers, list and search documents in OneDrive or SharePoint, and export a document as PDF.',
+    'Create .docx documents from text, fill a formatted template by substituting its placeholders, read a document back as text, replace or append content, find and replace text across the body plus headers and footers, list and search documents in OneDrive or SharePoint, export a document as PDF (Microsoft documents a 2 MB conversion limit), and download the original .docx as a file.',
   docsLink: 'https://docs.sim.ai/integrations/microsoft_word',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -116,6 +123,7 @@ export const MicrosoftWordBlock: BlockConfig = {
           { text: 'Export', field: DOCUMENT_FIELD, core: true },
           { text: 'as PDF named', field: 'fileName' },
         ],
+        download: [{ text: 'Download', field: DOCUMENT_FIELD, core: true }],
       },
     },
   },
@@ -133,6 +141,7 @@ export const MicrosoftWordBlock: BlockConfig = {
         { label: 'Find and Replace Text', id: 'replace_text' },
         { label: 'List Documents', id: 'list' },
         { label: 'Export as PDF', id: 'export_pdf' },
+        { label: 'Download Document', id: 'download' },
       ],
       value: () => 'read',
     },
@@ -376,6 +385,7 @@ export const MicrosoftWordBlock: BlockConfig = {
       'microsoft_word_replace_text',
       'microsoft_word_list',
       'microsoft_word_export_pdf',
+      'microsoft_word_download',
     ],
     config: {
       tool: (params) => {
@@ -396,6 +406,8 @@ export const MicrosoftWordBlock: BlockConfig = {
             return 'microsoft_word_list'
           case 'export_pdf':
             return 'microsoft_word_export_pdf'
+          case 'download':
+            return 'microsoft_word_download'
           default:
             throw new Error(`Invalid Microsoft Word operation: ${params.operation}`)
         }
@@ -481,6 +493,8 @@ export const MicrosoftWordBlock: BlockConfig = {
               documentId: requireString(documentId, 'Document'),
               fileName: optionalString(fileName),
             }
+          case 'download':
+            return { ...base, documentId: requireString(documentId, 'Document') }
           default:
             throw new Error(`Invalid Microsoft Word operation: ${operation}`)
         }
@@ -540,7 +554,10 @@ export const MicrosoftWordBlock: BlockConfig = {
       description:
         'How many occurrences were replaced (find-and-replace and create-from-template operations)',
     },
-    file: { type: 'file', description: 'The exported PDF file (export operation)' },
+    file: {
+      type: 'file',
+      description: 'The exported PDF (export operation) or the original .docx (download operation)',
+    },
   },
 }
 

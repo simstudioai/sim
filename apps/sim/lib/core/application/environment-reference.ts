@@ -1,8 +1,9 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
-import { isCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
+import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseExactEnvironmentReference } from '@/lib/environment/reference'
 import { resolveEffectiveEnvironmentVariables } from '@/lib/environment/utils'
+import { filterSecretNamesByMountPolicy } from '@/lib/mothership/secret-mount-policy'
 
 /**
  * Resolves one environment variable for the principal's subject user through a
@@ -37,9 +38,11 @@ export async function resolvePrincipalEnvironmentVariable(
  * semantics, since a public API caller already holds the value it means.
  *
  * Returns the resolved value, or `value` unchanged when it is not a reference or
- * the caller is not a Copilot workspace invocation. An unset or empty variable is
- * a `validation` error naming it, so the agent learns the actual fix instead of
- * silently storing the placeholder.
+ * the caller is not a Copilot workspace invocation. The run's secret authority
+ * bounds the reference: a run with no secret actor, or a name outside its mount
+ * policy, is `forbidden`. An unset or empty variable is a `validation` error
+ * naming it, so the agent learns the actual fix instead of silently storing the
+ * placeholder.
  */
 export async function resolveCopilotSecretReference(
   principal: Principal,
@@ -47,9 +50,19 @@ export async function resolveCopilotSecretReference(
   value: string | undefined,
   argName: string
 ): Promise<string | undefined> {
-  if (principal.kind !== 'delegated' || !isCopilotWorkspaceInvocation(principal)) return value
+  const authority = copilotInvocationSecretAuthority(principal)
+  if (!authority) return value
   const name = parseExactEnvironmentReference(value)
   if (!name) return value
+  if (
+    authority.secretActorUserId === null ||
+    filterSecretNamesByMountPolicy([name], authority.secretMountPolicy).length === 0
+  ) {
+    throw new OrchestrationError(
+      'forbidden',
+      `This chat cannot use the secret "${name}" referenced by ${argName}.`
+    )
+  }
   const resolved = await resolvePrincipalEnvironmentVariable(principal, workspaceId, name)
   if (resolved === undefined) {
     throw new OrchestrationError(

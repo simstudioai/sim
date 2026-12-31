@@ -40,14 +40,10 @@ export const sendGridCreateTemplateTool: ToolConfig<CreateTemplateParams, Templa
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => {
-      return {
-        body: JSON.stringify({
-          name: params.name,
-          generation: params.generation || 'dynamic',
-        }),
-      }
-    },
+    body: (params) => ({
+      name: params.name,
+      generation: params.generation || 'dynamic',
+    }),
   },
 
   transformResponse: async (response): Promise<TemplateResult> => {

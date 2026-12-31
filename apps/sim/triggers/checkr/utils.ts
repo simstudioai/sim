@@ -7,12 +7,7 @@ export const CHECKR_ALL_EVENTS_TRIGGER_ID = 'checkr_webhook'
 
 /** Which resource a Checkr event carries in `data.object`, keyed by trigger output name. */
 type CheckrResource =
-  | 'report'
-  | 'invitation'
-  | 'candidate'
-  | 'adverseAction'
-  | 'verification'
-  | 'continuousCheck'
+  'report' | 'invitation' | 'candidate' | 'adverseAction' | 'verification' | 'continuousCheck'
 
 interface CheckrEventDefinition {
   triggerId: string

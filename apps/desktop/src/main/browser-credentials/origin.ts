@@ -1,12 +1,14 @@
+import { parse } from 'tldts'
+
 /**
- * Exact-origin normalization for credential matching.
+ * Origin normalization for credential matching.
  *
- * Version one matches on `scheme + host + effective port` and nothing looser:
- * `https://accounts.google.com` is not `https://google.com`, `https://x.com` is
- * not `http://x.com`, and a subdomain is a different site. Broader affiliation
- * is a deliberate non-goal — it is the kind of rule that is easy to widen by
- * accident and hard to explain to a user, and getting it wrong means a
- * password typed into the wrong site.
+ * A credential belongs to `scheme + host + effective port`: `https://x.com` is
+ * not `http://x.com`. The default choice is always that exact origin. A login
+ * saved on another subdomain of the same registrable domain is offered only as
+ * a labeled, secondary choice, and only under the narrow rule in
+ * {@link isSameSiteOrigin} — widening is easy to get wrong, and getting it
+ * wrong means a password typed into the wrong site.
  */
 
 /** Ports that are implied by the scheme and must not change identity. */
@@ -35,4 +37,30 @@ export function normalizeOrigin(value: string): string | null {
 /** Usernames compare case-sensitively but ignore surrounding whitespace. */
 export function normalizeUsername(username: string): string {
   return username.trim()
+}
+
+/**
+ * Whether `credentialOrigin` is another host on the same registrable domain
+ * (eTLD+1, from the Public Suffix List with private suffixes counted, so
+ * `alice.github.io` and `bob.github.io` are different sites) as `pageOrigin`.
+ *
+ * Both must be HTTPS on the default port, under a suffix the list actually
+ * names. IPs, single-label hosts, bare suffixes, and names under an unlisted
+ * suffix (`*.localhost`, `*.corp`) never widen. The exact origin is not
+ * "same-site" here; callers match it separately.
+ */
+export function isSameSiteOrigin(pageOrigin: string, credentialOrigin: string): boolean {
+  if (pageOrigin === credentialOrigin) return false
+  const page = registrableDomain(pageOrigin)
+  return page !== null && page === registrableDomain(credentialOrigin)
+}
+
+/** The eTLD+1 an origin may share logins across, or null when it never widens. */
+export function registrableDomain(origin: string): string | null {
+  if (normalizeOrigin(origin) !== origin) return null
+  const url = new URL(origin)
+  if (url.protocol !== 'https:' || url.port) return null
+  const parsed = parse(url.hostname, { allowPrivateDomains: true })
+  if (parsed.isIp || !(parsed.isIcann || parsed.isPrivate)) return null
+  return parsed.domain
 }

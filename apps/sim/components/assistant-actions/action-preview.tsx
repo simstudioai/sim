@@ -1,17 +1,11 @@
-import { useId, useRef, useState } from 'react'
-import {
-  Chip,
-  cn,
-  overflowFadeSizeClass,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  useScrollEdges,
-} from '@sim/emcn'
+import { useId, useState } from 'react'
+import { Chip, cn } from '@sim/emcn'
 import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
 import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
+import { ScrollableValue } from '@/components/ui/scrollable-value'
 import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
 
 type ReviewField = AssistantActionsResponse['actions'][number]['fields'][number]
@@ -33,7 +27,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
         <div className='flex flex-col gap-1'>
           {account && (
             <dl className='grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] items-baseline gap-x-3 text-small'>
-              <dt className='text-[var(--text-muted)] text-caption'>Account</dt>
+              <dt className='text-caption text-[var(--text-muted)]'>Account</dt>
               <dd className='min-w-0 break-all text-[var(--text-body)]'>{account}</dd>
             </dl>
           )}
@@ -43,7 +37,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
         </div>
       )}
       {primary.length > 0 && (
-        <div className='flex min-w-0 flex-col gap-1 border-[var(--border)] border-t pt-2'>
+        <div className='flex min-w-0 flex-col gap-1 border-t border-[var(--border)] pt-2'>
           {primary.map((field, index) => (
             <PreviewField
               key={field.name}
@@ -88,8 +82,6 @@ interface PreviewFieldProps {
 }
 
 function PreviewField({ field, compact = false, prominent = false }: PreviewFieldProps) {
-  const scroll = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scroll)
   const display = assistantActionFieldPresentation(field)
   let value = display.value
   if (field.format === 'json') {
@@ -106,23 +98,14 @@ function PreviewField({ field, compact = false, prominent = false }: PreviewFiel
           : 'flex flex-col gap-1'
       )}
     >
-      <dt className='break-words text-[var(--text-muted)] text-caption'>{display.label}</dt>
+      <dt className='text-caption break-words text-[var(--text-muted)]'>{display.label}</dt>
       <dd className='min-w-0'>
-        <div
-          ref={scroll}
-          tabIndex={edges.top || edges.bottom ? 0 : undefined}
-          role='region'
-          aria-label={`${display.label} preview`}
-          className={cn(
-            'max-h-32 overflow-auto whitespace-pre-wrap break-words text-[var(--text-body)] text-small',
-            scrollFadeClass,
-            overflowFadeSizeClass,
-            prominent && 'font-medium'
-          )}
-          {...scrollFadeAttributes(edges)}
+        <ScrollableValue
+          label={`${display.label} preview`}
+          className={cn('text-small break-words', prominent && 'font-medium')}
         >
-          <span className='block'>{value}</span>
-        </div>
+          {value}
+        </ScrollableValue>
       </dd>
     </dl>
   )

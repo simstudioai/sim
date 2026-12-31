@@ -8,17 +8,17 @@ import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
 import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
-  type CopilotRouteUseCase,
   copilotRequestPrincipal,
+  type CopilotRouteUseCase,
   isCopilotRequest,
 } from '@/lib/api/server/routes/copilot-request'
 import {
   entityTagMatches,
   methodMatchesContract,
   notModifiedResponse,
-  REVALIDATE_CACHE_CONTROL,
   requireHeadAuthorizableUseCase,
   requireJsonRouteDefinition,
+  REVALIDATE_CACHE_CONTROL,
 } from '@/lib/api/server/routes/definition'
 import type {
   BodyReservation,
@@ -28,7 +28,7 @@ import type {
   JsonRouteDefinition,
 } from '@/lib/api/server/routes/types'
 import {
-  authenticateV2ApiKey,
+  authenticateV2Credential,
   type V2ApiKeyAuthContext,
   V2ApiKeyUnauthenticatedError,
   type V2CredentialType,
@@ -39,18 +39,20 @@ import {
 } from '@/lib/api/server/routes/v2-credential-headers'
 import {
   type ParsedRequest,
-  type ParseRequestOptions,
   parseRequest,
+  type ParseRequestOptions,
 } from '@/lib/api/server/validation'
 import { getOAuthAccessTokenAudience } from '@/lib/auth/oauth-access-token'
 import {
   type ApplicationOperation,
-  InsufficientScopeError,
-  OAuthAccessTokenExpiredError,
   type OperationUseCase,
-  ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application'
+import {
+  admitsOrganizationApiKey,
+  OrganizationApiKeyNotPermittedError,
+} from '@/lib/core/application/organization-api-key-authorization'
+import { recordOperationRefusal } from '@/lib/core/application/refusal-audit'
 import {
   getRateLimit,
   RateLimiter,
@@ -82,18 +84,26 @@ export class V2RouteInfrastructureError extends Error {
   }
 }
 
+type RouteParams = Record<string, string | string[] | undefined>
+
 /**
  * The v2 credential policy: an API key in `x-api-key`, or a Sim OAuth access
  * token as `Authorization: Bearer`.
  */
 export const v2ApiKeyAuth = {
-  authenticate(request: NextRequest) {
-    return authenticateV2ApiKey(
+  authenticate(request: NextRequest, { organizationId }: RouteParams = {}) {
+    return authenticateV2Credential(
       readV2CredentialHeaders(request.headers),
-      getOAuthAccessTokenAudience()
+      getOAuthAccessTokenAudience(),
+      typeof organizationId === 'string' ? organizationId : undefined
     )
   },
 } as const
+
+/** How a v2 JSON route authenticates; {@link v2ApiKeyAuth} unless the credential depends on the path. */
+interface V2AuthPolicy {
+  authenticate(request: NextRequest, params: RouteParams): Promise<V2ApiKeyAuthContext>
+}
 
 export interface V2RateLimitPolicy {
   /**
@@ -154,7 +164,6 @@ async function enforceV2Buckets(
     remaining: rateLimit.remaining,
     resetAt: rateLimit.resetAt,
     retryAfterMs: rateLimit.retryAfterMs,
-    keyType: auth.keyType,
   }
   recordRateLimitSnapshot(request, snapshot)
   return rateLimit.allowed ? null : v2RateLimitError(snapshot)
@@ -460,14 +469,15 @@ async function enforceV2PreAuthIpLimit(request: NextRequest): Promise<NextRespon
 async function admitAuthenticatedV2Request(
   request: NextRequest,
   operation: ApplicationOperation,
-  authPolicy: typeof v2ApiKeyAuth,
-  rateLimitPolicy: V2RateLimitPolicy
+  authPolicy: V2AuthPolicy,
+  rateLimitPolicy: V2RateLimitPolicy,
+  params: RouteParams = {}
 ): Promise<
   { success: true; auth: V2ApiKeyAuthContext } | { success: false; response: NextResponse }
 > {
   let auth: V2ApiKeyAuthContext
   try {
-    auth = await authPolicy.authenticate(request)
+    auth = await authPolicy.authenticate(request, params)
   } catch (error) {
     if (error instanceof V2ApiKeyUnauthenticatedError) {
       return {
@@ -484,19 +494,28 @@ async function admitAuthenticatedV2Request(
   try {
     requireOAuthOperationScope(auth.principal, operation)
   } catch (error) {
-    if (
-      error instanceof InsufficientScopeError ||
-      error instanceof ReadOnlyApiKeyError ||
-      error instanceof OAuthAccessTokenExpiredError
-    ) {
-      const response = v2CaughtOrchestrationError(error)
-      if (response) return { success: false, response }
-    }
-    throw error
+    recordOperationRefusal({ error, principal: auth.principal, operation })
+    const response = v2CaughtOrchestrationError(error)
+    if (!response) throw error
+    return { success: false, response }
   }
 
   const limited = await rateLimitPolicy.enforce(request, auth, operation)
-  return limited ? { success: false, response: limited } : { success: true, auth }
+  if (limited) return { success: false, response: limited }
+  /**
+   * After rate limiting, so a refused call still counts against the key, and
+   * ahead of every route-specific branch: an organization key reaches only
+   * operations that opted in.
+   */
+  if (auth.principal.kind === 'organization_api_key' && !admitsOrganizationApiKey(operation)) {
+    recordOperationRefusal({
+      error: new OrganizationApiKeyNotPermittedError(),
+      principal: auth.principal,
+      operation,
+    })
+    return { success: false, response: v2Error('NOT_FOUND', 'Not found') }
+  }
+  return { success: true, auth }
 }
 
 type V2AdmissionAuth =
@@ -510,9 +529,10 @@ type V2AdmissionAuth =
 async function admitRateLimitedV2Request(
   request: NextRequest,
   operation: ApplicationOperation,
-  authPolicy: typeof v2ApiKeyAuth,
+  authPolicy: V2AuthPolicy,
   rateLimitPolicy: V2RateLimitPolicy,
-  useCase?: CopilotRouteUseCase
+  useCase?: CopilotRouteUseCase,
+  params?: RouteParams
 ): Promise<{ success: true; auth: V2AdmissionAuth } | { success: false; response: NextResponse }> {
   if (isCopilotRequest(request)) {
     const principal = copilotRequestPrincipal(request, operation, useCase)
@@ -526,7 +546,7 @@ async function admitRateLimitedV2Request(
   }
   const preAuthResponse = await enforceV2PreAuthIpLimit(request)
   if (preAuthResponse) return { success: false, response: preAuthResponse }
-  return admitAuthenticatedV2Request(request, operation, authPolicy, rateLimitPolicy)
+  return admitAuthenticatedV2Request(request, operation, authPolicy, rateLimitPolicy, params)
 }
 
 /** Admission for a v2 route the builders do not cover, such as the resume leg. */
@@ -585,10 +605,14 @@ interface V2CredentialFacts {
   readonly keyExpiresAt: Date | null | undefined
 }
 
-interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends ApplicationOperation, I, R>
-  extends Omit<JsonRouteDefinition<C, O, I, R>, 'mapInput'> {
+interface V2JsonRouteOptions<
+  C extends JsonApiRouteContract,
+  O extends ApplicationOperation,
+  I,
+  R,
+> extends Omit<JsonRouteDefinition<C, O, I, R>, 'mapInput'> {
   mapInput(input: ParsedRequest<C>, credential: V2CredentialFacts): I
-  auth: typeof v2ApiKeyAuth
+  auth: V2AuthPolicy
   rateLimit: V2RateLimitPolicy
   errorPolicy: V2ErrorPolicy
   /**
@@ -698,18 +722,19 @@ export function defineV2JsonRoute<
       // it here, before admitting the caller or reserving room for a body.
       if (isOffAppHost(request)) return v2Error('NOT_FOUND', 'Not found')
 
+      const rawParams = context?.params ? await context.params : {}
       const admission = await admitRateLimitedV2Request(
         request,
         options.operation,
         options.auth,
         options.rateLimit,
-        options.useCase
+        options.useCase,
+        rawParams
       )
       if (!admission.success) return admission.response
       const { auth } = admission
 
       if (options.beforeParse) {
-        const rawParams = context?.params ? await context.params : {}
         try {
           await options.beforeParse({
             request,

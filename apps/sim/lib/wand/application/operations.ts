@@ -13,6 +13,7 @@ export const wandOperations = {
   generateInWorkspace: defineWorkspaceOperation({
     id: 'wand.generate_in_workspace',
     minimumRole: 'read',
+    mutates: true,
     capability: 'none',
     workspaceApiKey: 'deny',
     principalKinds: ['session'],

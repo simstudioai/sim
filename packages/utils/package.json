@@ -92,18 +92,13 @@
     }
   },
   "scripts": {
-    "type-check": "tsc --noEmit",
-    "lint": "biome check --write --unsafe .",
-    "lint:check": "biome check .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
+    "type-check": "bun check",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {},
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
-    "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   }
 }

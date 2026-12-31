@@ -9,7 +9,7 @@ import { env } from '@/lib/core/config/env'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import { TOKEN_SERVICE_ACCOUNT_SECRET_TYPE } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   WORKLOAD_IDENTITY_SERVICE_ACCOUNT_PROVIDER_ID_LIST,
@@ -289,8 +289,7 @@ const keyedSecretSchema = z.object({
 /** The subject a stored secret holds, `undefined` for a keyed mode, or `null` when unreadable. */
 async function readStoredSubject(encrypted: string): Promise<string | undefined | null> {
   try {
-    const { decrypted } = await decryptSecret(encrypted)
-    const blob: unknown = JSON.parse(decrypted)
+    const blob = await decryptSecretJson(encrypted)
     if (keyedSecretSchema.safeParse(blob).success) return undefined
     const parsed = storedSubjectSchema.safeParse(blob)
     return parsed.success ? parsed.data.config.subject : null

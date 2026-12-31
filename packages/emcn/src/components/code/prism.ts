@@ -1,6 +1,6 @@
 /// <reference path="./prism-core.d.ts" />
 import type { Grammar } from 'prismjs'
-import { languages, highlight as prismHighlight } from 'prismjs/components/prism-core'
+import { highlight as prismHighlight, languages } from 'prismjs/components/prism-core'
 import 'prismjs/components/prism-markup'
 import 'prismjs/components/prism-css'
 import 'prismjs/components/prism-clike'

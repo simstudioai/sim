@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CanvasLayout,
   SharepointToolParams,
@@ -32,7 +33,8 @@ export const updatePageTool: ToolConfig<SharepointToolParams, SharepointUpdatePa
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     siteSelector: {
       type: 'string',
@@ -67,7 +69,9 @@ export const updatePageTool: ToolConfig<SharepointToolParams, SharepointUpdatePa
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector) || 'root'
       const pageId = optionalTrim(params.pageId)
       if (!pageId) throw new Error('pageId must be provided')
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages/${graphPathSegment(pageId, 'pageId')}/microsoft.graph.sitePage`
+      return microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages/${graphPathSegment(pageId, 'pageId')}/microsoft.graph.sitePage`
+      )
     },
     method: 'PATCH',
     headers: (params) => ({

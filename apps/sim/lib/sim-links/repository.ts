@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { simLink, user } from '@sim/db/schema'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { escapeLikePattern } from '@sim/utils/string'
 import { and, asc, desc, eq, gt, ilike, like, lt, or, type SQL, sql } from 'drizzle-orm'
@@ -28,12 +29,8 @@ export interface SimLinkRecord {
   updatedAt: Date
 }
 
-export interface SimLinkAccess {
-  name: string
-  createdBy: string | null
-  unlisted: boolean
-  restrictEdit: boolean
-}
+/** A link as whoever may change it finds it, and its creator. */
+export type LockedSimLink = SimLinkFields & { createdBy: string | null }
 
 export interface SimLinkViewer {
   userId: string
@@ -171,9 +168,10 @@ export async function suggestSimLinks(
 /** The destination a typed name leads to, matched case- and punctuation-insensitively. */
 export async function findSimLinkDestination(
   organizationId: string,
-  name: string
+  name: string,
+  executor: DbOrTx = db
 ): Promise<{ id: string; name: string; url: string; defaultUrl: string | null } | null> {
-  const [row] = await db
+  const [row] = await executor
     .select({
       id: simLink.id,
       name: simLink.name,
@@ -199,24 +197,50 @@ export async function recordSimLinkVisit(organizationId: string, id: string): Pr
     .where(and(eq(simLink.organizationId, organizationId), eq(simLink.id, id)))
 }
 
-/** Locks a link's access fields for the rest of `tx`, so an edit is judged against current access. */
-export async function lockSimLinkAccess(
+/** Locks a link for the rest of `tx`, so a change is judged against what it is now. */
+export async function lockSimLink(
   tx: DbTransaction,
   organizationId: string,
   id: string
-): Promise<SimLinkAccess | null> {
+): Promise<LockedSimLink | null> {
   const [row] = await tx
     .select({
       name: simLink.name,
-      createdBy: simLink.createdBy,
+      url: simLink.url,
+      defaultUrl: simLink.defaultUrl,
+      description: simLink.description,
       unlisted: simLink.unlisted,
       restrictEdit: simLink.restrictEdit,
+      createdBy: simLink.createdBy,
     })
     .from(simLink)
     .where(and(eq(simLink.organizationId, organizationId), eq(simLink.id, id)))
     .for('update')
-    .limit(1)
   return row ?? null
+}
+
+const newSimLink = (organizationId: string, createdBy: string, fields: SimLinkFields) => ({
+  id: generateId(),
+  organizationId,
+  createdBy,
+  normalizedName: normalizeSimLinkName(fields.name),
+  ...fields,
+})
+
+/** Adds a link unless its name is taken, which is answered with null and leaves `tx` usable. */
+export async function insertSimLinkIfFree(
+  tx: DbTransaction,
+  organizationId: string,
+  createdBy: string,
+  fields: SimLinkFields,
+  createdAt?: Date
+): Promise<string | null> {
+  const [row] = await tx
+    .insert(simLink)
+    .values({ ...newSimLink(organizationId, createdBy, fields), createdAt })
+    .onConflictDoNothing({ target: [simLink.organizationId, simLink.normalizedName] })
+    .returning({ id: simLink.id })
+  return row?.id ?? null
 }
 
 export async function insertSimLink(
@@ -225,15 +249,9 @@ export async function insertSimLink(
   createdBy: string,
   fields: SimLinkFields
 ): Promise<string> {
-  const id = generateId()
-  await tx.insert(simLink).values({
-    id,
-    organizationId,
-    createdBy,
-    normalizedName: normalizeSimLinkName(fields.name),
-    ...fields,
-  })
-  return id
+  const values = newSimLink(organizationId, createdBy, fields)
+  await tx.insert(simLink).values(values)
+  return values.id
 }
 
 export async function updateSimLink(
@@ -246,6 +264,22 @@ export async function updateSimLink(
     .update(simLink)
     .set({ ...fields, normalizedName: normalizeSimLinkName(fields.name), updatedAt: new Date() })
     .where(and(eq(simLink.organizationId, organizationId), eq(simLink.id, id)))
+}
+
+/** Changes a link unless its new name is taken, which is answered with false and changes nothing. */
+export async function updateSimLinkIfFree(
+  tx: DbTransaction,
+  organizationId: string,
+  id: string,
+  fields: SimLinkFields
+): Promise<boolean> {
+  try {
+    await tx.transaction((savepoint) => updateSimLink(savepoint, organizationId, id, fields))
+    return true
+  } catch (error) {
+    if (getPostgresErrorCode(error) === '23505') return false
+    throw error
+  }
 }
 
 export async function deleteSimLink(

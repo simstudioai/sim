@@ -1,4 +1,5 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -52,8 +53,8 @@ export function buildGraphCollectionUrl(
   if (options.orderby) queryParts.push(`$orderby=${encodeURIComponent(options.orderby)}`)
   if (options.count) queryParts.push('$count=true')
   return queryParts.length > 0
-    ? `https://graph.microsoft.com/v1.0/${path}?${queryParts.join('&')}`
-    : `https://graph.microsoft.com/v1.0/${path}`
+    ? microsoftGraphUrl(`/v1.0/${path}?${queryParts.join('&')}`)
+    : microsoftGraphUrl(`/v1.0/${path}`)
 }
 
 /**
@@ -167,7 +168,7 @@ export async function resolveGraphUserObjectId(
   if (isGraphObjectId(identifier)) return identifier
 
   const response = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(identifier, 'userId')}?$select=id`,
+    microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(identifier, 'userId')}?$select=id`),
     { headers: { Authorization: `Bearer ${accessToken}` }, signal }
   )
   const body = await response.json().catch(() => ({}))
@@ -261,6 +262,39 @@ export function mapUser(user: Record<string, unknown>): Record<string, unknown> 
   }
 }
 
+/** The `directoryObject` properties {@link mapDirectoryObjectMember} projects. */
+export const DIRECTORY_OBJECT_MEMBER_SELECT = 'id,displayName,mail,userPrincipalName'
+
+/** The `@odata.id` body Graph's `$ref` endpoints take to link a directory object. */
+export function directoryObjectRef(objectId: string, paramName: string): { '@odata.id': string } {
+  return {
+    '@odata.id': microsoftGraphUrl(
+      `/v1.0/directoryObjects/${safeUrlPathSegment(objectId, paramName)}`
+    ),
+  }
+}
+
+/**
+ * Builds the `assignLicense` body shared by users and groups from comma-separated SKU and
+ * service plan IDs.
+ */
+export function buildAssignLicenseBody(params: {
+  addSkuIds?: string
+  removeSkuIds?: string
+  disabledPlanIds?: string
+}): { addLicenses: Array<{ skuId: string; disabledPlans: string[] }>; removeLicenses: string[] } {
+  const addSkuIds = parseIdList(params.addSkuIds)
+  const removeLicenses = parseIdList(params.removeSkuIds)
+  if (addSkuIds.length === 0 && removeLicenses.length === 0) {
+    throw new Error('Provide at least one SKU ID to add or remove')
+  }
+  const disabledPlans = parseIdList(params.disabledPlanIds)
+  return {
+    addLicenses: addSkuIds.map((skuId) => ({ skuId, disabledPlans })),
+    removeLicenses,
+  }
+}
+
 /** Maps a `directoryObject` member (user, group, device, service principal, or contact). */
 export function mapDirectoryObjectMember(member: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -275,4 +309,14 @@ export function mapDirectoryObjectMember(member: Record<string, unknown>): Recor
 /** True only for a real `true` or the string `"true"`, so `"false"` from an agent or stored value stays off. */
 export function isTrueFlag(value: unknown): boolean {
   return value === true || value === 'true'
+}
+
+/** Maps a Microsoft Graph `unifiedRoleAssignment` resource to the documented subset of fields. */
+export function mapRoleAssignment(assignment: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: assignment.id ?? null,
+    principalId: assignment.principalId ?? null,
+    roleDefinitionId: assignment.roleDefinitionId ?? null,
+    directoryScopeId: assignment.directoryScopeId ?? null,
+  }
 }

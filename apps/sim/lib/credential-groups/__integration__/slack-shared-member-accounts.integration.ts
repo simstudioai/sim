@@ -45,17 +45,20 @@ import { slackCredentialGroupProviderAdapter } from '@/lib/credential-groups/sla
 import { createOrganizationAccountsGroup } from '@/lib/credential-groups/workspace-accounts'
 import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { approveSearchIntegration } from '@/lib/knowledge/application/search-integrations'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
+import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
+import { revokeSlackSearchAccess } from '@/lib/slack-search/application/lifecycle'
+import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
+import { approveSearchIntegration } from '@/ee/sim-search/application/search-integrations'
 import {
   configureSlackSearchInstallation,
   listSlackSearchInstallations,
   removeSlackSearchInstallation,
-} from '@/lib/knowledge/application/slack-search/installations'
-import { revokeSlackSearchAccess } from '@/lib/knowledge/application/slack-search/lifecycle'
-import { SLACK_CUSTOM_BOT_PROVIDER_ID, SLACK_CUSTOM_BOT_SECRET_TYPE } from '@/lib/oauth/types'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
-import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/lib/slack-search/constants'
-import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
+} from '@/ee/slack-search/application/installations'
+import {
+  SLACK_CUSTOM_SEARCH_BOT_SCOPES,
+  SLACK_SHARED_SEARCH_BOT_SCOPES,
+} from '@/ee/slack-search/lib/constants'
 
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -291,7 +294,14 @@ describe('Slack member accounts on the shared app without a Search bot', () => {
         case 'https://slack.com/api/auth.test':
           return Response.json(
             { ok: true, team_id: teamId, team: 'Fixture team', user_id: 'UBOT', bot_id: 'BBOT' },
-            { headers: { 'x-oauth-scopes': SLACK_SHARED_SEARCH_BOT_SCOPES.join(',') } }
+            {
+              headers: {
+                'x-oauth-scopes': [
+                  ...SLACK_SHARED_SEARCH_BOT_SCOPES,
+                  ...(appId === SHARED_APP_ID ? [] : SLACK_CUSTOM_SEARCH_BOT_SCOPES),
+                ].join(','),
+              },
+            }
           )
         case 'https://slack.com/api/bots.info':
           return Response.json({ ok: true, bot: { id: 'BBOT', app_id: appId } })

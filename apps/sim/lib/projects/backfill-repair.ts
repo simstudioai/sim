@@ -3,8 +3,8 @@ import {
   ProjectBackfillBusy,
   ProjectBackfillConflict,
   type ProjectBackfillWorkspace,
-  type ProjectGroupingReview,
   projectGroupingEvidence,
+  type ProjectGroupingReview,
 } from '@sim/db/maintenance/project-backfill'
 import {
   completeProjectArchiveRepair,
@@ -171,7 +171,7 @@ export async function repairProjectGrouping(
   if (!root || root.parentId !== null)
     throw new ProjectBackfillConflict('Reviewed detached root is not independent')
   const targetIds = new Set([rootId])
-  for (let size = 0; size !== targetIds.size; ) {
+  for (let size = 0; size !== targetIds.size;) {
     size = targetIds.size
     for (const row of review.members)
       if (row.parentId && targetIds.has(row.parentId)) targetIds.add(row.id)

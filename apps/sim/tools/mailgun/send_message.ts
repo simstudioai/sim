@@ -89,9 +89,10 @@ export const mailgunSendMessageTool: ToolConfig<SendMessageParams, SendMessageRe
     method: 'POST',
     headers: (params) => ({
       Authorization: `Basic ${Buffer.from(`api:${params.apiKey}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
     }),
     body: (params) => {
-      const formData = new FormData()
+      const formData = new URLSearchParams()
       formData.append('from', params.from)
       formData.append('to', params.to)
       formData.append('subject', params.subject)
@@ -109,11 +110,14 @@ export const mailgunSendMessageTool: ToolConfig<SendMessageParams, SendMessageRe
         formData.append('bcc', params.bcc)
       }
       if (params.tags) {
-        const tagArray = params.tags.split(',').map((t) => t.trim())
+        const tagArray = params.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
         tagArray.forEach((tag) => formData.append('o:tag', tag))
       }
 
-      return { body: formData }
+      return { body: formData.toString() }
     },
   },
 

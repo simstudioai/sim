@@ -56,6 +56,7 @@ export const outboxServiceMockFns = {
   mockEnqueueOutboxEvent: vi.fn(),
   mockEnqueueOutboxEvents: vi.fn(),
   mockEnqueueOrReschedulePendingOutboxEvent: vi.fn(),
+  mockHasOtherPendingOutboxEvent: vi.fn(),
   mockPatchOutboxEventPayload: vi.fn(),
   mockAddOutboxEventSourceOperationId: vi.fn(),
   mockOutboxEventHasSourceOperationId: vi.fn(),
@@ -105,6 +106,7 @@ export const outboxServiceMock = {
   enqueueOutboxEvents: outboxServiceMockFns.mockEnqueueOutboxEvents,
   enqueueOrReschedulePendingOutboxEvent:
     outboxServiceMockFns.mockEnqueueOrReschedulePendingOutboxEvent,
+  hasOtherPendingOutboxEvent: outboxServiceMockFns.mockHasOtherPendingOutboxEvent,
   patchOutboxEventPayload: outboxServiceMockFns.mockPatchOutboxEventPayload,
   addOutboxEventSourceOperationId: outboxServiceMockFns.mockAddOutboxEventSourceOperationId,
   outboxEventHasSourceOperationId: outboxServiceMockFns.mockOutboxEventHasSourceOperationId,

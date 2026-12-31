@@ -248,7 +248,7 @@ export function ResizableImageView({ node, selected, editor, getPos }: ReactNode
         'block h-auto max-w-full rounded-lg border border-[var(--border)]',
         editable && 'cursor-grab',
         failed &&
-          'min-h-[72px] min-w-[140px] bg-[var(--surface-5)] p-3 text-[var(--text-muted)] text-caption'
+          'min-h-[72px] min-w-[140px] bg-[var(--surface-5)] p-3 text-caption text-[var(--text-muted)]'
       )}
     />
   )

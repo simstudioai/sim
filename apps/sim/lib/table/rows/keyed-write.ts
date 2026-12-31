@@ -16,6 +16,7 @@ import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { TableRowLimitError, wouldExceedRowLimit } from '@/lib/table/billing'
 import type { DbTransaction } from '@/lib/table/planner'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { createExactEmptyTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import {
   batchInsertRowsWithTx,
@@ -88,7 +89,11 @@ export async function writeKeyedRowsWithTx(
   trx: DbTransaction,
   table: TableDefinition,
   declared: KeyedRows,
-  actor: { userId: string; capabilityGovernedUserId: string | null },
+  actor: {
+    userId: string
+    capabilityGovernedUserId: string | null
+    capabilityGovernedHoldsGrants: boolean
+  },
   requestId: string
 ): Promise<KeyedWriteResult> {
   const { keyColumnId, columnIds } = declared
@@ -96,9 +101,7 @@ export async function writeKeyedRowsWithTx(
   const stored = await trx
     .select({ id: userTableRows.id, data: userTableRows.data })
     .from(userTableRows)
-    .where(
-      and(eq(userTableRows.tableId, table.id), eq(userTableRows.workspaceId, table.workspaceId))
-    )
+    .where(and(eq(userTableRows.tableId, table.id), tableInWorkspace(table.id, table.workspaceId)))
   const storedByKey = new Map<string, { id: string; data: RowData }>()
   // A stored row with no key value is no declared row's (the grid's "add row" makes one): it is
   // never matched, and kept.
@@ -158,6 +161,7 @@ export async function writeKeyedRowsWithTx(
       updates,
       actorUserId: actor.userId,
       capabilityGovernedUserId: actor.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: actor.capabilityGovernedHoldsGrants,
     },
     table,
     requestId,
@@ -173,6 +177,7 @@ export async function writeKeyedRowsWithTx(
             rows: inserts,
             userId: actor.userId,
             capabilityGovernedUserId: actor.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: actor.capabilityGovernedHoldsGrants,
             secretProvenance: inserts.map(createExactEmptyTableRowSecretProvenance),
           },
           table,
@@ -193,7 +198,8 @@ export async function writeKeyedRowsWithTx(
           insertion.rows,
           requestId,
           actor.userId,
-          actor.capabilityGovernedUserId
+          actor.capabilityGovernedUserId,
+          actor.capabilityGovernedHoldsGrants
         )
       }
     },

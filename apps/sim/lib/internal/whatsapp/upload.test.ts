@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -57,13 +57,15 @@ describe('WhatsApp media upload', () => {
       accessToken: 'token',
       phoneNumberId: 'phone-id',
       userId: 'user-1',
+      workspaceId: 'workspace-1',
+      fileReader: () => null,
       requestId: 'request-1',
     })
 
     expect(result).toEqual({ ok: false, response: denied })
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       'workspace/file',
-      'user-1',
+      { userId: 'user-1', workspaceId: 'workspace-1' },
       'request-1',
       expect.anything()
     )
@@ -79,6 +81,8 @@ describe('WhatsApp media upload', () => {
       accessToken: 'token',
       phoneNumberId: 'phone-id',
       userId: 'user-1',
+      workspaceId: 'workspace-1',
+      fileReader: () => null,
       requestId: 'request-1',
     })
 

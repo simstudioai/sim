@@ -5,8 +5,9 @@ import {
   openRouterUpstreamResponseSchema,
   providerModelsResponseSchema,
 } from '@/lib/api/contracts/providers'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { filterBlacklistedModels, isProviderBlacklisted } from '@/providers/utils'
+import { filterBlacklistedModels } from '@/providers/utils'
 
 const logger = createLogger('OpenRouterModelsAPI')
 
@@ -36,7 +37,7 @@ export interface OpenRouterModelInfo {
 }
 
 export const GET = withRouteHandler(async (_request: NextRequest) => {
-  if (isProviderBlacklisted('openrouter')) {
+  if (isModelProviderHidden('openrouter')) {
     logger.info('OpenRouter provider is blacklisted, returning empty models')
     return NextResponse.json({ models: [], modelInfo: {} })
   }

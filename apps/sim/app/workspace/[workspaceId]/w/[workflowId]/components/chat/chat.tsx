@@ -3,8 +3,8 @@
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  ComposerActionButton,
   cn,
+  ComposerActionButton,
   Input,
   Popover,
   PopoverContent,
@@ -123,21 +123,21 @@ function ChatFilePreview({ file, onRemove }: ChatFilePreviewProps) {
   return (
     <div
       className={cn(
-        'group relative pointer-coarse:flex shrink-0 pointer-coarse:items-center overflow-hidden rounded-md bg-[var(--surface-2)]',
+        'group relative shrink-0 overflow-hidden rounded-md bg-[var(--surface-2)] pointer-coarse:flex pointer-coarse:items-center',
         previewUrl
           ? 'size-[40px] pointer-coarse:h-12 pointer-coarse:w-auto'
-          : 'flex pointer-coarse:min-h-12 min-w-[80px] max-w-[120px] items-center justify-center px-2 py-0.5'
+          : 'flex max-w-[120px] min-w-[80px] items-center justify-center px-2 py-0.5 pointer-coarse:min-h-12'
       )}
     >
       {previewUrl ? (
         <img
           src={previewUrl}
           alt={file.name}
-          className='pointer-coarse:size-12 size-full pointer-coarse:shrink-0 object-cover'
+          className='size-full object-cover pointer-coarse:size-12 pointer-coarse:shrink-0'
         />
       ) : (
         <div className='min-w-0 flex-1'>
-          <div className='truncate font-medium text-[var(--text-body)] text-micro'>{file.name}</div>
+          <div className='truncate text-micro font-medium text-[var(--text-body)]'>{file.name}</div>
           <div className='text-[9px] text-[var(--text-tertiary)]'>{formatFileSize(file.size)}</div>
         </div>
       )}
@@ -150,7 +150,7 @@ function ChatFilePreview({ file, onRemove }: ChatFilePreviewProps) {
           event.stopPropagation()
           onRemove(file.id)
         }}
-        className='pointer-coarse:static absolute top-0.5 right-0.5 pointer-coarse:size-11 pointer-coarse:shrink-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 md:pointer-fine:opacity-0'
+        className='absolute top-0.5 right-0.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:static pointer-coarse:size-11 pointer-coarse:shrink-0 md:pointer-fine:opacity-0'
       >
         <span
           className={cn(
@@ -928,7 +928,7 @@ export function Chat() {
           if (isFloatingLayout()) handleMouseDown(event)
         }}
       >
-        <span className='shrink-0 pr-0.5 text-[var(--text-primary)] text-sm'>Chat</span>
+        <span className='shrink-0 pr-0.5 text-sm text-[var(--text-primary)]'>Chat</span>
 
         {/* Start inputs button and output selector - with max-width to prevent overflow */}
         <div
@@ -938,7 +938,7 @@ export function Chat() {
           {shouldShowConfigureStartInputsButton && (
             <button
               type='button'
-              className='flex flex-none cursor-pointer items-center whitespace-nowrap rounded-md border border-[var(--border-1)] bg-[var(--surface-5)] px-2.5 py-0.5 font-sans text-[var(--text-primary)] text-caption hover-hover:bg-[var(--surface-active)] max-md:pointer-coarse:min-h-11'
+              className='flex flex-none cursor-pointer items-center rounded-md border border-[var(--border-1)] bg-[var(--surface-5)] px-2.5 py-0.5 font-sans text-caption whitespace-nowrap text-[var(--text-primary)] max-md:pointer-coarse:min-h-11 hover-hover:bg-[var(--surface-active)]'
               title='Add chat inputs to Start block'
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
@@ -1026,11 +1026,11 @@ export function Chat() {
         {/* Messages */}
         <div className='flex-1 overflow-hidden'>
           {workflowMessages.length === 0 ? (
-            <div className='flex h-full items-center justify-center text-[var(--text-placeholder)] text-small'>
+            <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
               No messages yet
             </div>
           ) : (
-            <div ref={scrollAreaRef} className='h-full overflow-y-auto overflow-x-hidden'>
+            <div ref={scrollAreaRef} className='h-full overflow-x-hidden overflow-y-auto'>
               <div className='w-full max-w-full space-y-2 overflow-hidden py-2'>
                 {workflowMessages.map((message) => (
                   <ChatMessage key={message.id} message={message} />
@@ -1055,12 +1055,12 @@ export function Chat() {
                 <div className='flex items-start gap-2'>
                   <CircleAlert className='mt-0.5 size-3 shrink-0 text-[var(--text-error)]' />
                   <div className='flex-1'>
-                    <div className='mb-1 text-[var(--text-error)] text-caption'>
+                    <div className='mb-1 text-caption text-[var(--text-error)]'>
                       File upload error
                     </div>
                     <div className='space-y-1'>
                       {uploadErrors.map((err, idx) => (
-                        <div key={idx} className='text-[var(--text-error)] text-micro'>
+                        <div key={idx} className='text-micro text-[var(--text-error)]'>
                           {err}
                         </div>
                       ))}
@@ -1111,7 +1111,7 @@ export function Chat() {
               />
 
               {/* Buttons positioned absolutely on the right */}
-              <div className='-translate-y-1/2 absolute top-1/2 right-[2px] flex items-center gap-2.5 max-md:static max-md:translate-y-0 max-md:gap-1'>
+              <div className='absolute top-1/2 right-[2px] flex -translate-y-1/2 items-center gap-2.5 max-md:static max-md:translate-y-0 max-md:gap-1'>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
                     <Button

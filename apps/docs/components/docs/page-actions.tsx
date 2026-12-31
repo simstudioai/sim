@@ -90,7 +90,7 @@ export function PageActions({ url }: PageActionsProps) {
         className={
           showCopied
             ? 'sr-only'
-            : 'absolute top-full right-0 z-10 whitespace-nowrap text-[var(--docs-muted)] text-docs-caption'
+            : 'absolute top-full right-0 z-10 text-docs-caption whitespace-nowrap text-[var(--docs-muted)]'
         }
       >
         {status === 'error'

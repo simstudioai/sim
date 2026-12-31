@@ -21,36 +21,28 @@ import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { listOrganizationWorkspaces } from '@/lib/workspaces/application/list-organization-workspaces'
 
 const mocks = {
-  rows: workspacesUtilsMockFns.mockListAccessibleWorkspaceRowsForUser,
+  rows: workspacesUtilsMockFns.mockListOrganizationWorkspacePageForUser,
   authorize: organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
   config: permissionGroupScopeMockFns.mockResolvePermissionGroupConfig,
 }
 
 const principal = createSessionPrincipal({ userId: 'user', sessionId: 'session' })
-const row = (id: string, organizationId = 'org', role: 'read' | 'write' | 'admin' = 'read') => ({
-  workspace: { id, name: `Workspace ${id}`, organizationId, allowPersonalApiKeys: true },
+const row = (id: string, role: 'read' | 'write' | 'admin' = 'read') => ({
+  workspace: { id, name: `Workspace ${id}`, allowPersonalApiKeys: true },
   permissionType: role,
 })
 beforeEach(() => {
-  mocks.authorize.mockResolvedValue({ userId: 'user', organizationId: 'org' })
+  mocks.authorize.mockResolvedValue({ userId: 'user', organizationId: 'org', role: 'member' })
   mocks.config.mockResolvedValue(DEFAULT_PERMISSION_GROUP_CONFIG)
-  mocks.rows.mockResolvedValue([row('b', 'org', 'write'), row('a'), row('outside', 'other')])
+  mocks.rows.mockResolvedValue([row('a'), row('b', 'write')])
 })
 describe('organization workspace inventory', () => {
-  it('exact filtering cannot expose a foreign organization and rechecks membership on every request', async () => {
-    expect(
-      (
-        await listOrganizationWorkspaces.execute({
-          principal,
-          input: { organizationId: 'org', workspaceId: 'outside', limit: 1 },
-        })
-      ).workspaces
-    ).toEqual([])
+  it('rechecks membership on every request', async () => {
     mocks.authorize.mockRejectedValue(new Error('Membership revoked'))
     await expect(
       listOrganizationWorkspaces.execute({ principal, input: { organizationId: 'org', limit: 1 } })
     ).rejects.toThrow('Membership revoked')
-    expect(mocks.rows).toHaveBeenCalledTimes(1)
+    expect(mocks.rows).not.toHaveBeenCalled()
   })
   it('reports workspace personal-key disablement even when permission-group config allows it', async () => {
     mocks.rows.mockResolvedValue([

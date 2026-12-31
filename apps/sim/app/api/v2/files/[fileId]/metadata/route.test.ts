@@ -146,6 +146,7 @@ describe('GET /api/v2/files/[fileId]/metadata', () => {
         uploadedByEmail: 'ada@example.com',
         uploadedAt: '2024-01-01T00:00:00.000Z',
         updatedAt: '2024-01-02T00:00:00.000Z',
+        lastUsedAt: null,
         deletedAt: '2024-01-03T00:00:00.000Z',
         share: SHARE,
         currentVersion: 3,

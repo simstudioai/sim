@@ -5,10 +5,10 @@ import {
   ArrowRight,
   Button,
   Check,
-  ChevronLeft,
-  ChevronRight,
   checkboxIconVariants,
   checkboxVariants,
+  ChevronLeft,
+  ChevronRight,
   cn,
   X,
 } from '@sim/emcn'
@@ -275,7 +275,7 @@ export function QuestionDisplay({
                 <ChevronLeft className='size-[14px] text-[var(--text-icon)]' />
                 <span className='sr-only'>Previous question</span>
               </Button>
-              <span className='whitespace-nowrap text-[var(--text-muted)] text-sm tabular-nums'>
+              <span className='text-sm whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
                 {step + 1} of {data.length}
               </span>
               <Button
@@ -336,7 +336,7 @@ export function QuestionDisplay({
               )}
             >
               {isMulti ? <RowCheckbox checked={isSelected} disabled={disabled} /> : null}
-              <span className='min-w-0 flex-1 whitespace-normal break-words text-[var(--text-body)] text-sm'>
+              <span className='min-w-0 flex-1 text-sm break-words whitespace-normal text-[var(--text-body)]'>
                 {option.label}
               </span>
               {!isMulti && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}

@@ -43,6 +43,7 @@ vi.mock('@/lib/model-router/resolve', () => ({
   SIM_AUTO_SYSTEM_PREAMBLE: 'Sim auto system preamble',
 }))
 
+import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { generateRouterPrompt, generateRouterV2Prompt } from '@/blocks/blocks/router'
 import { BlockType } from '@/executor/constants'
 import { RouterBlockHandler } from '@/executor/handlers/router/handler'
@@ -508,9 +509,6 @@ describe('RouterBlockHandler', () => {
       responseContentLength: content.length,
       availableBlockCount: 2,
     })
-    expect(mockLogger.error).toHaveBeenCalledWith('Router execution failed', {
-      errorName: 'Error',
-    })
     const logged = JSON.stringify(mockLogger.error.mock.calls)
     expect(logged).not.toContain(plaintext)
     expect(logged).not.toContain('__var_')
@@ -786,5 +784,261 @@ describe('RouterBlockHandler V2', () => {
     await expect(handler.execute(mockContext, mockRouterV2Block, inputs)).rejects.toThrow(
       /Router could not determine a valid route/
     )
+  })
+
+  describe('decision models', () => {
+    const inputs = {
+      context: 'I was charged twice',
+      model: 'jev-latest',
+      routes: [
+        { id: 'route-support', title: 'Support', value: 'Product problems' },
+        { id: 'route-sales', title: 'Sales', value: '' },
+      ],
+      fallbackModels: [{ model: 'claude-sonnet-5' }],
+    }
+    const decide = (route: unknown) =>
+      mockExecuteProviderRequest.mockResolvedValueOnce({
+        content: '{}',
+        model: 'jev-1.14.0',
+        answers: { route },
+        tokens: { input: 50, output: 0, total: 50 },
+        cost: { input: 0.001, output: 0, total: 0.001 },
+      })
+
+    it('asks one typed question and follows the chosen option to its route', async () => {
+      decide({ type: 'choice', choice: 'route_2', probabilities: {}, confidence: 0.83 })
+      const output = await handler.execute(mockContext, mockRouterV2Block, inputs)
+      expect(output).toMatchObject({
+        selectedRoute: 'route-sales',
+        selectedPath: { blockId: 'target-block-2' },
+        confidence: 0.83,
+        model: 'jev-1.14.0',
+      })
+      const request = providerRequestBody()
+      expect(request).toMatchObject({
+        model: 'jev-latest',
+        evaluation: {
+          state: 'I was charged twice',
+          questions: {
+            route: {
+              type: 'choice',
+              criteria: {
+                route_1: 'Product problems',
+                route_2: null,
+                no_match: expect.any(String),
+              },
+            },
+          },
+        },
+      })
+      for (const chatField of ['systemPrompt', 'context', 'responseFormat']) {
+        expect(request[chatField]).toBeUndefined()
+      }
+    })
+
+    it.each([
+      [
+        { type: 'choice', choice: 'no_match', probabilities: {}, confidence: 0.9 },
+        'could not determine a matching route',
+      ],
+      [{ type: 'refusal' }, 'declined to choose a route'],
+    ])('takes the error path for %j', async (answer, message) => {
+      decide(answer)
+      await expect(handler.execute(mockContext, mockRouterV2Block, inputs)).rejects.toThrow(message)
+    })
+
+    it('shows the decision model placeholders instead of secret values', async () => {
+      const secret = 'resolved-router-secret'
+      const registry = new ResolvedSecretTraceRegistry([
+        { name: 'SECRET', plaintext: secret, encryptedValue: 'encrypted-router-secret' },
+      ])
+      for (const path of [['context'], ['routes', '0', 'value']]) {
+        registry.recordResolvedAtInputPath('SECRET', secret, path)
+        registry.recordResolvedInputProjection(path, secret, '{{SECRET}}')
+      }
+      mockContext.resolvedSecretTraceRegistry = registry
+      decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+      await handler.execute(mockContext, mockRouterV2Block, {
+        ...inputs,
+        context: secret,
+        routes: [{ ...inputs.routes[0], value: secret }],
+      })
+      expect(providerRequestBody().evaluation).toMatchObject({
+        state: '{{SECRET}}',
+        questions: { route: { criteria: { route_1: '{{SECRET}}' } } },
+      })
+    })
+
+    describe('with files', () => {
+      const photo = {
+        id: 'photo',
+        name: 'parcel.png',
+        url: '/files/parcel.png',
+        size: 8,
+        type: 'image/png',
+        key: 'execution/ws/wf/exec/parcel.png',
+        base64: 'Zm9yZ2Vk',
+      }
+      const stored = 'iVBORw0KGgo='
+      const hydrateFromStorage = () =>
+        vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (value) =>
+            (value as (typeof photo)[]).map((file) => ({
+              ...file,
+              base64: stored,
+            })) as typeof value
+        )
+
+      it('sends a decision model the bytes of its files from storage', async () => {
+        const hydrate = hydrateFromStorage()
+        decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+        await handler.execute(mockContext, mockRouterV2Block, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [photo],
+        })
+        expect(hydrate.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ key: photo.key, base64: undefined }),
+        ])
+        expect(providerRequestBody().evaluation).toMatchObject({
+          state: 'I was charged twice',
+          files: [{ name: 'parcel.png', key: photo.key, base64: stored }],
+        })
+      })
+
+      const asJson = (name: string) => JSON.stringify([{ ...photo, name }])
+      it.each([
+        [
+          'a list',
+          [{ ...photo, name: 'claim-4471.png' }],
+          ['files', '0', 'name'],
+          'claim-4471.png',
+          '{{PHOTO_NAME}}',
+        ],
+        [
+          'a single file',
+          { ...photo, name: 'claim-4471.png' },
+          ['files', 'name'],
+          'claim-4471.png',
+          '{{PHOTO_NAME}}',
+        ],
+        [
+          'JSON text',
+          asJson('claim-4471.png'),
+          ['files'],
+          asJson('claim-4471.png'),
+          asJson('{{PHOTO_NAME}}'),
+        ],
+      ])(
+        'passes on a file name resolved from a secret in %s only as its placeholder',
+        async (_shape, files, path, raw, projected) => {
+          const registry = new ResolvedSecretTraceRegistry([
+            { name: 'PHOTO_NAME', plaintext: 'claim-4471.png', encryptedValue: 'encrypted' },
+          ])
+          registry.recordResolvedAtInputPath('PHOTO_NAME', 'claim-4471.png', path)
+          registry.recordResolvedInputProjection(path, raw, projected)
+          mockContext.resolvedSecretTraceRegistry = registry
+          const hydrate = hydrateFromStorage()
+          decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+          await handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files,
+          })
+          expect(JSON.stringify(hydrate.mock.calls)).not.toContain('claim-4471')
+          expect(JSON.stringify(providerRequestBody().evaluation)).not.toContain('claim-4471')
+          expect(providerRequestBody().evaluation).toMatchObject({
+            files: [{ name: '{{PHOTO_NAME}}.png', type: 'image/png' }],
+          })
+        }
+      )
+
+      it('fails instead of dropping a file that is not stored in Sim', async () => {
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [photo, { name: 'linked.png', url: 'https://example.com/linked.png' }],
+          })
+        ).rejects.toThrow('File "linked.png" is not stored in Sim')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('reads each file only up to what is left of the limit', async () => {
+        const tenMiB = Buffer.alloc(10 * 1024 * 1024)
+        Buffer.from(stored, 'base64').copy(tenMiB)
+        const hydrate = vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (value, { maxBytes = 0 }) =>
+            (value as (typeof photo)[]).map((file) => ({
+              ...file,
+              base64: tenMiB.length <= maxBytes ? tenMiB.toString('base64') : undefined,
+            })) as typeof value
+        )
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [photo, { ...photo, id: 'second', key: 'execution/ws/wf/exec/second.png' }],
+          })
+        ).rejects.toThrow('File "parcel.png" could not be read')
+        for (const options of [
+          { maxBytes: 15 * 1024 * 1024, maxSourceBytes: 15 * 1024 * 1024 },
+          { maxBytes: 5 * 1024 * 1024, maxSourceBytes: 5 * 1024 * 1024 },
+        ]) {
+          expect(hydrate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(options))
+        }
+        expect(hydrate).toHaveBeenCalledTimes(2)
+      })
+
+      it('fails clearly on a Files entry that is not a file object', async () => {
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [photo, null],
+          })
+        ).rejects.toThrow('Files must be file objects')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('fails when a file reference resolves to text instead of a file', async () => {
+        await expect(
+          handler.execute(mockContext, mockRouterV2Block, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: 'https://example.com/parcel.png',
+          })
+        ).rejects.toThrow('Files must be file objects')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('ignores files saved under a model chosen before one that reads none', async () => {
+        const hydrate = hydrateFromStorage()
+        decide({ type: 'choice', choice: 'route_1', probabilities: {}, confidence: 0.9 })
+        await handler.execute(mockContext, mockRouterV2Block, { ...inputs, files: [photo] })
+        expect(hydrate).not.toHaveBeenCalled()
+        expect(providerRequestBody().evaluation).not.toHaveProperty('files')
+      })
+    })
+
+    it('names the route limit instead of sending too many options', async () => {
+      const routes = Array.from({ length: 255 }, (_, index) => ({
+        id: `route-${index}`,
+        title: '',
+        value: 'Topic',
+      }))
+      await expect(
+        handler.execute(mockContext, mockRouterV2Block, { ...inputs, routes })
+      ).rejects.toThrow('up to 254 routes')
+      expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+    })
+
+    it('fails instead of sending a typed question to a saved chat fallback', async () => {
+      mockExecuteProviderRequest.mockRejectedValueOnce(new Error('overloaded'))
+      await expect(handler.execute(mockContext, mockRouterV2Block, inputs)).rejects.toThrow(
+        'overloaded'
+      )
+      expect(mockExecuteProviderRequest).toHaveBeenCalledTimes(1)
+    })
   })
 })

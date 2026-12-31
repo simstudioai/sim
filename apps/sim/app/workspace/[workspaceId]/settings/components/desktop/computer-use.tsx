@@ -100,7 +100,7 @@ function ComputerUseSettingsControls() {
             }
           />
         </div>
-        <p className='text-[var(--text-muted)] text-sm'>
+        <p className='text-sm text-[var(--text-muted)]'>
           {askForApps === undefined
             ? 'Each app needs your approval before Sim can use it.'
             : askForApps
@@ -123,7 +123,7 @@ function ComputerUseSettingsControls() {
                 <div className='flex items-center justify-between' key={permission}>
                   <Label>{label}</Label>
                   {status.permissions[permission] ? (
-                    <span className='text-[var(--text-muted)] text-sm'>Allowed</span>
+                    <span className='text-sm text-[var(--text-muted)]'>Allowed</span>
                   ) : (
                     <Chip
                       aria-label={`Allow ${label} in System Settings`}

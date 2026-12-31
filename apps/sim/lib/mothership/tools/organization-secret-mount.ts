@@ -2,8 +2,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { executeOrganizationSecretUseCase } from '@/lib/mothership/application/execute-organization-secret-use-case'
 import type { ToolExecutionContext } from '@/lib/mothership/tool-executor/types'
 import {
-  type MaterializedCopilotCodeSecrets,
   materializeCopilotCodeSecrets,
+  type MaterializedCopilotCodeSecrets,
 } from '@/lib/mothership/tools/secret-mount-materializer.server'
 import {
   listOrganizationSecretNames,

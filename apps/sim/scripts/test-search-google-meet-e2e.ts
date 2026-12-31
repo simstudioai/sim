@@ -6,8 +6,8 @@ import { dirname } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isHosted } from '@/lib/core/config/env-flags'
-import { readGoogleMeet, searchGoogleMeet } from '@/lib/sim-search/live/google-meet'
-import { createNativeClient, NativeSearchError } from '@/lib/sim-search/live/http'
+import { readGoogleMeet, searchGoogleMeet } from '@/lib/knowledge/live/google-meet'
+import { createNativeClient, NativeSearchError } from '@/lib/knowledge/live/http'
 
 /** Synthetic real-HTTP acceptance. Requires SEARCH_GOOGLE_MEET_REPORT_PATH and a local self-hosted app URL. */
 const logger = createLogger('SearchGoogleMeetE2E')

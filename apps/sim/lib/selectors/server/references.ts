@@ -33,16 +33,16 @@ export async function resolveSelectorReferences(input: {
   const contextEntries = Object.entries(input.context).filter(
     (entry): entry is [string, string] => entry[1] !== undefined
   )
-  const resolvableValues = [
-    ...contextEntries.map(([, value]) => value),
-    ...(input.request.kind === 'detail' ? [input.request.id] : []),
+  const resolvableFields: [string, string][] = [
+    ...contextEntries,
+    ...(input.request.kind === 'detail' ? [['id', input.request.id] as [string, string]] : []),
   ]
-  if (
-    resolvableValues.some(
-      (value) => rejectsEmbeddedReference(value) || containsRuntimeReference(value)
-    )
-  ) {
-    throw new SelectorContextUnavailableError()
+  const resolvableValues = resolvableFields.map(([, value]) => value)
+  const unresolvableFields = resolvableFields
+    .filter(([, value]) => rejectsEmbeddedReference(value) || containsRuntimeReference(value))
+    .map(([field]) => field)
+  if (unresolvableFields.length > 0) {
+    throw new SelectorContextUnavailableError('unresolvable_reference', unresolvableFields)
   }
 
   const manifest = getSelectorManifestEntry(input.selectorKey)

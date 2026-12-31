@@ -61,21 +61,25 @@ const checks: { name: string; status: string; durationMs: number; error?: string
 const stats = { jsonCorpusWritten: 0, jsonCorpusRefused: [] as string[] }
 
 function check(name: string, run: () => Promise<void>) {
-  it(name, async () => {
-    const started = performance.now()
-    try {
-      await run()
-      checks.push({ name, status: 'passed', durationMs: performance.now() - started })
-    } catch (error) {
-      checks.push({
-        name,
-        status: 'failed',
-        durationMs: performance.now() - started,
-        error: getErrorMessage(error),
-      })
-      throw error
-    }
-  }, 120_000)
+  it(
+    name,
+    async () => {
+      const started = performance.now()
+      try {
+        await run()
+        checks.push({ name, status: 'passed', durationMs: performance.now() - started })
+      } catch (error) {
+        checks.push({
+          name,
+          status: 'failed',
+          durationMs: performance.now() - started,
+          error: getErrorMessage(error),
+        })
+        throw error
+      }
+    },
+    120_000
+  )
 }
 
 const scoped = <T>(run: () => Promise<T>) => withPermissionGroupScope(run)

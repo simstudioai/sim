@@ -327,7 +327,7 @@ export function ChipSelect({
             </React.Fragment>
           ))
         ) : (
-          <div className='px-2 py-4 text-center text-[var(--text-muted)] text-small'>
+          <div className='px-2 py-4 text-center text-small text-[var(--text-muted)]'>
             No results
           </div>
         )}

@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
-import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
+import { findWorkspaceMembers } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('WorkflowNotificationRecipients')
 
@@ -50,11 +50,8 @@ export async function resolveOwnerAndAdminRecipients(
 
   if (workspaceId) {
     try {
-      const members = await getUsersWithPermissions(workspaceId)
-      for (const member of members) {
-        if (member.permissionType !== 'admin') continue
-        add(member.email, member.name)
-      }
+      const admins = await findWorkspaceMembers(workspaceId, { permissionTypes: ['admin'] })
+      for (const admin of admins) add(admin.email, admin.name)
     } catch (error) {
       logger.error('Failed to resolve workspace admins for notification', error, { workspaceId })
     }

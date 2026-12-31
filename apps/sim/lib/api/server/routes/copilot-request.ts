@@ -81,8 +81,11 @@ export function copilotRequestPrincipal(
     if (principal) noteContentDeliveryOperation(operation, principal)
     return principal
   }
-  const principal = createCopilotChatPrincipal(invocation.context, audience)
-  markCopilotWorkspaceInvocation(principal)
+  const principal = createCopilotChatPrincipal(
+    { ...invocation.context, userIsActing: invocation.context.secretAuthority.userIsActing },
+    audience
+  )
+  markCopilotWorkspaceInvocation(principal, invocation.context.secretAuthority)
   noteContentDeliveryOperation(operation, principal)
   return principal
 }

@@ -27,7 +27,7 @@ const avatarVariants = cva('relative flex shrink-0 overflow-hidden rounded-full'
  * Variant styles for the status indicator.
  */
 const avatarStatusVariants = cva(
-  'absolute bottom-0 right-0 rounded-full border-2 border-[var(--bg)]',
+  'absolute right-0 bottom-0 rounded-full border-2 border-[var(--bg)]',
   {
     variants: {
       status: {
@@ -80,7 +80,8 @@ const AvatarSizeContext = React.createContext<AvatarSize>(undefined)
 type AvatarStatus = 'online' | 'offline' | 'busy' | 'away'
 
 interface AvatarBaseProps
-  extends Omit<React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>, 'children'>,
+  extends
+    Omit<React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>, 'children'>,
     VariantProps<typeof avatarVariants> {
   /** Shows a status indicator badge on the avatar */
   status?: AvatarStatus
@@ -181,7 +182,7 @@ const AvatarImage = React.forwardRef<
   <AvatarPrimitive.Image
     ref={ref}
     className={cn(
-      '-outline-offset-1 aspect-square size-full object-cover object-center outline outline-1 outline-black/5',
+      'aspect-square size-full object-cover object-center outline outline-1 -outline-offset-1 outline-black/5',
       className
     )}
     {...props}

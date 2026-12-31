@@ -62,8 +62,7 @@ export class WorkflowResolver implements Resolver {
       const normalizedVarName = v.name ? normalizeName(v.name) : ''
       if (normalizedVarName === normalizedRefName || v.id === variableName) {
         const normalizedType = (v.type === 'string' ? 'plain' : v.type) || 'plain'
-        let value: any
-        value = this.resolveVariableValue(v.value, normalizedType, variableName)
+        const value: any = this.resolveVariableValue(v.value, normalizedType, variableName)
         if (v[RUNTIME_ASSIGNED_VARIABLE_KEY] !== true) context.onAuthoredWorkflowVariable?.()
 
         if (pathParts.length > 0) {
@@ -104,8 +103,7 @@ export class WorkflowResolver implements Resolver {
       const normalizedVarName = v.name ? normalizeName(v.name) : ''
       if (normalizedVarName === normalizedRefName || v.id === variableName) {
         const normalizedType = (v.type === 'string' ? 'plain' : v.type) || 'plain'
-        let value: any
-        value = this.resolveVariableValue(v.value, normalizedType, variableName)
+        const value: any = this.resolveVariableValue(v.value, normalizedType, variableName)
         if (v[RUNTIME_ASSIGNED_VARIABLE_KEY] !== true) context.onAuthoredWorkflowVariable?.()
 
         if (pathParts.length > 0) {

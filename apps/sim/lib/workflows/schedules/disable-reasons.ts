@@ -25,7 +25,7 @@ export const SCHEDULE_DISABLE_REASON_COPY: Record<ScheduleDisableReason, string>
   workflow_not_found: 'The workflow could not be found.',
   invalid_schedule: 'The schedule is no longer valid.',
   paid_plan_required:
-    "It uses Sim's hosted models or tools, which need a paid plan. Upgrade, or add your own API key under Settings > BYOK where the block supports one, then turn the schedule back on.",
+    "It uses Sim's hosted models or tools, which need a paid plan (Fal.ai image, video and audio also need the trial to have ended). Upgrade or start your paid plan under Settings > Billing, or add your own API key under Settings > BYOK where the block supports one, then turn the schedule back on.",
 }
 
 /** Full sentence shown wherever a schedule Sim turned off is displayed. */

@@ -9,6 +9,7 @@ function createKnowledgePrincipal(overrides: Partial<DelegatedPrincipal> = {}): 
   return {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'user-1',
     workspaceId: 'workspace-1',
     delegationId: 'tool-call-1',

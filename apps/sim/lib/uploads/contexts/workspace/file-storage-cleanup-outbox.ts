@@ -1,8 +1,10 @@
 import type { db } from '@sim/db'
+import { outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
+import { and, eq, gt } from 'drizzle-orm'
 import {
   enqueueOutboxEvents,
   MAX_BULK_ENQUEUE_EVENTS,
@@ -10,6 +12,7 @@ import {
   type OutboxHandlerRegistry,
   processOutboxEventById,
 } from '@/lib/core/outbox/service'
+import type { DbTransaction } from '@/lib/db/types'
 import { WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT } from '@/lib/uploads/contexts/workspace/file-outbox-events'
 import { deleteFile } from '@/lib/uploads/core/storage-service'
 
@@ -69,14 +72,39 @@ export async function enqueueWorkspaceFileStorageCleanups(
       ...(await enqueueOutboxEvents(
         executor,
         WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
-        chunk.map(
-          (key): WorkspaceFileStorageCleanupPayload => ({ key, ...(context ? { context } : {}) })
-        ),
+        chunk.map((key): WorkspaceFileStorageCleanupPayload => ({
+          key,
+          ...(context ? { context } : {}),
+        })),
         options
       ))
     )
   }
   return eventIds
+}
+
+/**
+ * Takes back a cleanup scheduled for later, in the transaction that keeps its object after all.
+ *
+ * @returns Whether it could: once the cleanup has begun, the object may be gone.
+ */
+export async function cancelWorkspaceFileStorageCleanupInTx(
+  tx: DbTransaction,
+  eventId: string
+): Promise<boolean> {
+  const canceled = await tx
+    .delete(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.id, eventId),
+        eq(outboxEvent.status, 'pending'),
+        // One that was begun and put back is pending again, with its object perhaps deleted.
+        eq(outboxEvent.attempts, 0),
+        gt(outboxEvent.availableAt, new Date())
+      )
+    )
+    .returning({ id: outboxEvent.id })
+  return canceled.length > 0
 }
 
 /**

@@ -4,6 +4,7 @@ import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm'
 import { inspectConfiguredOAuthClient } from '@/lib/core/config/env-capabilities.server'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import {
+  isCatalogManagedMcpConnector,
   MANAGED_MCP_CONNECTOR_IDS,
   MANAGED_MCP_CONNECTORS,
 } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -13,7 +14,7 @@ import {
   getCredentialGroupProviderId,
   isCredentialGroupStandardOAuthProvider,
 } from '@/lib/credential-groups/providers'
-import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
+import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 
 /**
  * The providers this deployment can actually enroll.
@@ -66,6 +67,9 @@ export async function listConfiguredManagedMcpConnectors(
     inspectConfiguredOAuthClient('zoom-mcp').state === 'ready' &&
     (await isSearchProviderEnabled('zoom', scope))
   return MANAGED_MCP_CONNECTOR_IDS.filter(
-    (id) => (id !== 'hubspot' || hubspotReady) && (id !== 'zoom' || zoomReady)
+    (id) =>
+      isCatalogManagedMcpConnector(id) &&
+      (id !== 'hubspot' || hubspotReady) &&
+      (id !== 'zoom' || zoomReady)
   )
 }

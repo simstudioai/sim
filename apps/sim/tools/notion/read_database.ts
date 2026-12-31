@@ -1,13 +1,114 @@
-import type { NotionResponse } from '@/tools/notion/types'
+import { isPlainRecord, toRecord } from '@sim/utils/object'
+import {
+  DATA_SOURCE_ID_PARAM,
+  databaseLookupResponse,
+  isDataSourceCall,
+  type NotionDatabaseLookupResponse,
+  notionDatabaseUrl,
+  notionDataSourceHeaders,
+  notionDataSourceUrl,
+  runOnDataSource,
+} from '@/tools/notion/data-source'
+import type { NotionDataSourceParams, NotionResponse } from '@/tools/notion/types'
 import { DATABASE_OUTPUT_PROPERTIES } from '@/tools/notion/types'
-import type { ToolConfig } from '@/tools/types'
+import type { ToolConfig, ToolResponse } from '@/tools/types'
 
-export interface NotionReadDatabaseParams {
-  databaseId: string
-  accessToken: string
+/**
+ * What both versions report. The schema comes from the data source; the rest describes the
+ * database, as it did before databases held data sources.
+ */
+interface DatabaseDescription {
+  id: string
+  title: string
+  url: string
+  created_time: string
+  last_edited_time: string
+  properties: Record<string, unknown>
 }
 
-export const notionReadDatabaseTool: ToolConfig<NotionReadDatabaseParams, NotionResponse> = {
+function plainTitle(value: unknown): string {
+  if (!Array.isArray(value)) return ''
+  return value
+    .map((part) =>
+      isPlainRecord(part) && typeof part.plain_text === 'string' ? part.plain_text : ''
+    )
+    .join('')
+}
+
+/** `fields` (a database, or a data source standing in for one) over the `properties` schema. */
+function describe(
+  fields: Record<string, unknown>,
+  id: unknown,
+  properties: unknown
+): DatabaseDescription {
+  return {
+    id: String(id ?? ''),
+    title: plainTitle(fields.title) || 'Untitled Database',
+    url: String(fields.url ?? ''),
+    created_time: String(fields.created_time ?? ''),
+    last_edited_time: String(fields.last_edited_time ?? ''),
+    properties: toRecord(properties),
+  }
+}
+
+/** The data source read; `runOnDataSource` lays the database's own fields over it. */
+function describeDataSource(dataSource: Record<string, unknown>): DatabaseDescription {
+  return describe(
+    dataSource,
+    toRecord(dataSource.parent).database_id ?? dataSource.id,
+    dataSource.properties
+  )
+}
+
+/** The database's own fields over the schema its data source reported. */
+function describeDatabase(database: unknown, properties: unknown): DatabaseDescription {
+  const fields = toRecord(database)
+  return describe(fields, fields.id, properties)
+}
+
+function v1Output(description: DatabaseDescription): NotionResponse['output'] {
+  const propertyList = Object.entries(description.properties)
+    .map(([name, prop]) => `  ${name}: ${isPlainRecord(prop) ? String(prop.type ?? '') : ''}`)
+    .join('\n')
+
+  const content = [
+    `Database: ${description.title}`,
+    '',
+    'Properties:',
+    propertyList,
+    '',
+    `Database ID: ${description.id}`,
+    `URL: ${description.url}`,
+    `Created: ${description.created_time ? new Date(description.created_time).toLocaleDateString() : 'Unknown'}`,
+    `Last edited: ${description.last_edited_time ? new Date(description.last_edited_time).toLocaleDateString() : 'Unknown'}`,
+  ].join('\n')
+
+  return {
+    content,
+    metadata: {
+      title: description.title,
+      url: description.url,
+      id: description.id,
+      createdTime: description.created_time,
+      lastEditedTime: description.last_edited_time,
+      properties: description.properties,
+    },
+  }
+}
+
+const request: ToolConfig<NotionDataSourceParams>['request'] = {
+  url: (params) =>
+    isDataSourceCall(params)
+      ? notionDataSourceUrl(params.resolvedDataSourceId)
+      : notionDatabaseUrl(params.databaseId),
+  method: 'GET',
+  headers: notionDataSourceHeaders,
+}
+
+export const notionReadDatabaseTool: ToolConfig<
+  NotionDataSourceParams,
+  NotionResponse | NotionDatabaseLookupResponse
+> = {
   id: 'notion_read_database',
   name: 'Read Notion Database',
   description: 'Read database information and structure from Notion',
@@ -32,65 +133,20 @@ export const notionReadDatabaseTool: ToolConfig<NotionReadDatabaseParams, Notion
       visibility: 'user-or-llm',
       description: 'The UUID of the Notion database to read',
     },
+    dataSourceId: DATA_SOURCE_ID_PARAM,
   },
 
-  request: {
-    url: (params: NotionReadDatabaseParams) => {
-      return `https://api.notion.com/v1/databases/${params.databaseId.trim()}`
-    },
-    method: 'GET',
-    headers: (params: NotionReadDatabaseParams) => {
-      if (!params.accessToken) {
-        throw new Error('Access token is required')
-      }
+  request,
 
-      return {
-        Authorization: `Bearer ${params.accessToken}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      }
-    },
-  },
-
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params) => {
     const data = await response.json()
-
-    // Extract database title
-    const title = data.title?.map((t: any) => t.plain_text || '').join('') || 'Untitled Database'
-
-    // Extract properties for display
-    const properties = data.properties || {}
-    const propertyList = Object.entries(properties)
-      .map(([name, prop]: [string, any]) => `  ${name}: ${prop.type}`)
-      .join('\n')
-
-    const content = [
-      `Database: ${title}`,
-      '',
-      'Properties:',
-      propertyList,
-      '',
-      `Database ID: ${data.id}`,
-      `URL: ${data.url}`,
-      `Created: ${data.created_time ? new Date(data.created_time).toLocaleDateString() : 'Unknown'}`,
-      `Last edited: ${data.last_edited_time ? new Date(data.last_edited_time).toLocaleDateString() : 'Unknown'}`,
-    ].join('\n')
-
-    return {
-      success: true,
-      output: {
-        content,
-        metadata: {
-          title,
-          url: data.url,
-          id: data.id,
-          createdTime: data.created_time,
-          lastEditedTime: data.last_edited_time,
-          properties: data.properties,
-        },
-      },
-    }
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
+    return { success: true, output: v1Output(describeDataSource(data)) }
   },
+
+  postProcess: runOnDataSource('notion_read_database', (database, output) =>
+    v1Output(describeDatabase(database, toRecord(output.metadata).properties))
+  ),
 
   outputs: {
     content: {
@@ -112,21 +168,13 @@ export const notionReadDatabaseTool: ToolConfig<NotionReadDatabaseParams, Notion
   },
 }
 
-interface NotionReadDatabaseV2Response {
-  success: boolean
-  output: {
-    id: string
-    title: string
-    url: string
-    created_time: string
-    last_edited_time: string
-    properties: Record<string, any>
-  }
+interface NotionReadDatabaseV2Response extends ToolResponse {
+  output: DatabaseDescription
 }
 
 export const notionReadDatabaseV2Tool: ToolConfig<
-  NotionReadDatabaseParams,
-  NotionReadDatabaseV2Response
+  NotionDataSourceParams,
+  NotionReadDatabaseV2Response | NotionDatabaseLookupResponse
 > = {
   id: 'notion_read_database_v2',
   name: 'Read Notion Database',
@@ -135,24 +183,17 @@ export const notionReadDatabaseV2Tool: ToolConfig<
   effect: 'read',
   oauth: notionReadDatabaseTool.oauth,
   params: notionReadDatabaseTool.params,
-  request: notionReadDatabaseTool.request,
+  request,
 
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params) => {
     const data = await response.json()
-    const title = data.title?.map((t: any) => t.plain_text || '').join('') || 'Untitled Database'
-
-    return {
-      success: true,
-      output: {
-        id: data.id,
-        title,
-        url: data.url,
-        created_time: data.created_time,
-        last_edited_time: data.last_edited_time,
-        properties: data.properties || {},
-      },
-    }
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
+    return { success: true, output: describeDataSource(data) }
   },
+
+  postProcess: runOnDataSource('notion_read_database_v2', (database, output) =>
+    describeDatabase(database, output.properties)
+  ),
 
   outputs: {
     id: DATABASE_OUTPUT_PROPERTIES.id,

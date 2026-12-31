@@ -27,10 +27,7 @@ export const jiraIssueCreatedTrigger: TriggerConfig = {
     triggerOptions: jiraTriggerOptions,
     includeDropdown: true,
     setupInstructions: jiraSetupInstructions('jira:issue_created'),
-    extraFields: buildJiraExtraFields(
-      'jira_issue_created',
-      'Filter which issues trigger this workflow using JQL (Jira Query Language)'
-    ),
+    extraFields: buildJiraExtraFields('jira_issue_created', true),
   }),
 
   outputs: buildIssueOutputs(),

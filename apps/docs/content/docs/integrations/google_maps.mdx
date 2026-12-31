@@ -46,6 +46,9 @@ Get current air quality data for a location
 |   ↳ `aqi` | number | Air quality index value |
 |   ↳ `aqiDisplay` | string | Formatted AQI display string |
 |   ↳ `color` | object | RGB color for the AQI level |
+|     ↳ `red` | number |  |
+|     ↳ `green` | number |  |
+|     ↳ `blue` | number |  |
 |   ↳ `category` | string | Category description \(e.g., "Good", "Moderate"\) |
 |   ↳ `dominantPollutant` | string | The dominant pollutant |
 | `pollutants` | array | Array of pollutant concentrations |
@@ -387,6 +390,9 @@ Get a daily pollen forecast (grass, tree, weed) for a location
 | `regionCode` | string | Region code \(ISO 3166-1 alpha-2\) for the location |
 | `dailyInfo` | array | Daily pollen forecast entries |
 |   ↳ `date` | object | Calendar date of the forecast entry |
+|     ↳ `year` | number |  |
+|     ↳ `month` | number |  |
+|     ↳ `day` | number |  |
 |   ↳ `pollenTypeInfo` | array | Pollen type indices \(grass, tree, weed\) |
 |     ↳ `code` | string | Pollen type code \(GRASS, TREE, WEED\) |
 |     ↳ `displayName` | string | Display name |

@@ -10,6 +10,7 @@ export const chatOperations = {
   continue: defineWorkspaceOperation({
     id: 'chat.continue',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'none',

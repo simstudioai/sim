@@ -60,7 +60,7 @@ export function IdentityTile({
       data-slot={slot}
       aria-hidden='true'
       className={cn(
-        'flex shrink-0 items-center justify-center bg-[var(--surface-6)] text-[var(--text-icon)] leading-none dark:text-[var(--text-secondary)]',
+        'flex shrink-0 items-center justify-center bg-[var(--surface-6)] leading-none text-[var(--text-icon)] dark:text-[var(--text-secondary)]',
         SIZE_CLASS[size],
         className
       )}

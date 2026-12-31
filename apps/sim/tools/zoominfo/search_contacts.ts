@@ -1,8 +1,12 @@
-import {
-  savedCredentialTokenParam,
-  ZOOMINFO_CREDENTIAL_OAUTH,
-} from '@/tools/shared/saved-credentials'
+import { ZOOMINFO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig } from '@/tools/types'
+import { CONTACT_SEARCH_OUTPUT } from '@/tools/zoominfo/outputs'
+import {
+  zoominfoAdditionalFiltersParam,
+  zoominfoAuthParams,
+  zoominfoFirmographicParams,
+  zoominfoPageParams,
+} from '@/tools/zoominfo/params'
 import type {
   ZoomInfoSearchContactsParams,
   ZoomInfoSearchContactsResponse,
@@ -27,19 +31,7 @@ export const zoominfoSearchContactsTool: InternalToolConfig<
   oauth: ZOOMINFO_CREDENTIAL_OAUTH,
 
   params: {
-    clientId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client ID',
-    },
-    clientSecret: {
-      type: 'string',
-      required: true,
-      visibility: 'user-only',
-      description: 'ZoomInfo OAuth client secret',
-    },
-    accessToken: savedCredentialTokenParam('ZoomInfo'),
+    ...zoominfoAuthParams,
     firstName: {
       type: 'string',
       required: false,
@@ -58,37 +50,49 @@ export const zoominfoSearchContactsTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Full name',
     },
+    personId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'ZoomInfo contact ID (comma-separated for up to 500)',
+    },
     emailAddress: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Email address',
+      description: 'Email address (comma-separated for multiple)',
     },
     jobTitle: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Job title',
+      description: 'Job title; join several with OR',
     },
     managementLevel: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Management level — JSON array or comma-separated list. Sent to the API as a comma-separated string.',
+        'Management level — JSON array or comma-separated list. Sent to the API as a comma-separated string. Values: Board Member, C Level Exec, VP Level Exec, Director, Manager, Non Manager',
     },
     department: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Department — JSON array or comma-separated list. Sent to the API as a comma-separated string.',
+        'Department — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values.',
+    },
+    jobFunction: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Job function. Use Lookup Data for accepted values.',
     },
     companyId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'ZoomInfo company ID',
+      description: 'ZoomInfo company ID (comma-separated for multiple)',
     },
     companyName: {
       type: 'string',
@@ -96,18 +100,38 @@ export const zoominfoSearchContactsTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Company name',
     },
+    companyWebsite: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Company website in http://www.example.com format (comma-separated for multiple)',
+    },
+    ...zoominfoFirmographicParams,
     contactAccuracyScoreMin: {
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
       description: 'Minimum accuracy score (70-99)',
     },
+    contactAccuracyScoreMax: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Maximum accuracy score (70-99)',
+    },
+    lastUpdatedDateAfter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only contacts updated after this date (YYYY-MM-DD)',
+    },
     requiredFields: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Fields that must exist in results — JSON array or comma-separated list. Sent to the API as a comma-separated string.',
+        'Fields that must exist in results — JSON array or comma-separated list, e.g. ["email","phone"]',
     },
     excludePartialProfiles: {
       type: 'boolean',
@@ -115,23 +139,13 @@ export const zoominfoSearchContactsTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Exclude partial profiles',
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number (1-based)',
-    },
-    rpp: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page (1-100, default 25)',
-    },
+    ...zoominfoAdditionalFiltersParam,
     sortBy: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Field to sort by',
+      description:
+        'Field to sort by: contactAccuracyScore, lastName, companyName, hierarchy, sourceCount, lastMentioned, or relevance',
     },
     sortOrder: {
       type: 'string',
@@ -139,6 +153,7 @@ export const zoominfoSearchContactsTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Sort order (asc or desc)',
     },
+    ...zoominfoPageParams,
   },
 
   operation: {
@@ -147,23 +162,14 @@ export const zoominfoSearchContactsTool: InternalToolConfig<
 
   transformResponse: async (response: Response) => {
     const { data } = await transformZoomInfoResponse(response)
-    const contacts = extractDataArray(data)
-    const pagination = extractPagination(data)
     return {
       success: true,
-      output: {
-        contacts,
-        ...pagination,
-      },
+      output: { contacts: extractDataArray(data), ...extractPagination(data) },
     }
   },
 
   outputs: {
-    contacts: {
-      type: 'array',
-      description: 'Matching contacts (without emails or phone numbers)',
-      items: { type: 'json' },
-    },
+    contacts: CONTACT_SEARCH_OUTPUT,
     ...paginationOutputProperties,
   },
 }

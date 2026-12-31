@@ -117,7 +117,6 @@ export function useResumeExecutionDetail(workflowId: string, executionId: string
     queryFn: async ({ signal }): Promise<PausedExecutionDetail> => {
       const raw = await requestJson(resumeWorkflowExecutionContract, {
         params: { workflowId, executionId },
-        query: { includeSnapshot: false },
         signal,
       })
       // double-cast-allowed: contract models pause points as z.record; the resume UI uses the richer PausedExecutionDetail interface

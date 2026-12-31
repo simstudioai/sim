@@ -75,6 +75,7 @@ function importParams(overrides: Record<string, unknown> = {}) {
     timezone: 'UTC',
     requestId: 'req-1',
     capabilityGovernedUserId: 'user-1' as string | null,
+    capabilityGovernedHoldsGrants: true,
     ...overrides,
   }
 }
@@ -104,14 +105,17 @@ describe('performTableCsvImport', () => {
    * `null` means on this field.
    */
   it('dispatches the auto-fired cells under the importing person', async () => {
-    await performTableCsvImport(importParams({ capabilityGovernedUserId: 'user-9' }))
+    await performTableCsvImport(
+      importParams({ capabilityGovernedUserId: 'user-9', capabilityGovernedHoldsGrants: true })
+    )
 
     expect(mockDispatchAfterBatchInsert).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
       'req-1',
       'user-1',
-      'user-9'
+      'user-9',
+      true
     )
     expect(mockImportAppendRows).toHaveBeenCalledWith(
       expect.anything(),
@@ -339,6 +343,7 @@ describe('performCreateTableFromCsv', () => {
       timezone: 'UTC',
       requestId: 'req-1',
       capabilityGovernedUserId: 'user-1',
+      capabilityGovernedHoldsGrants: true,
     }
   }
 

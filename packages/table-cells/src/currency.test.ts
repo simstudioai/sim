@@ -60,6 +60,20 @@ describe('parseCurrencyInput', () => {
     expect(parseCurrencyInput('$1e5')).toBe(100000)
   })
 
+  it('does not manufacture exponents from prose or identifiers', () => {
+    expect(parseCurrencyInput('1 item 2')).toBeNull()
+    expect(parseCurrencyInput('10 per 2')).toBeNull()
+    expect(parseCurrencyInput('SKU123E4')).toBeNull()
+    expect(parseCurrencyInput('USD1e5')).toBeNull()
+    expect(parseCurrencyInput('1 e 5')).toBeNull()
+  })
+
+  it('recognizes exponents next to valid currency markers', () => {
+    expect(parseCurrencyInput('EUR 1.5e-3')).toBe(0.0015)
+    expect(parseCurrencyInput('1e5 USD')).toBe(100000)
+    expect(parseCurrencyInput('($1E+3)')).toBe(-1000)
+  })
+
   it('does not mistake an ISO code for an exponent', () => {
     // `EUR` survives the symbol strip with its `E` intact; it must still parse
     // through the ordinary separator path.

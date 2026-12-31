@@ -97,10 +97,18 @@ describe('OAuth token families in PostgreSQL', () => {
         { generation: 1, scopes: fullScopes },
       ])
       const [familyAAfter] = await db
-        .select({ expiresAt: schema.oauthTokenFamily.expiresAt })
+        .select({
+          createdAt: schema.oauthTokenFamily.createdAt,
+          expiresAt: schema.oauthTokenFamily.expiresAt,
+        })
         .from(schema.oauthTokenFamily)
         .where(eq(schema.oauthTokenFamily.id, familyAId))
-      expect(familyAAfter?.expiresAt).toEqual(familyABefore?.expiresAt)
+      /** A rotation slides the login 30 days past now, never past 90 days from its start. */
+      const day = 86_400_000
+      const slid = familyAAfter?.expiresAt.getTime() ?? 0
+      expect(slid).toBeGreaterThan(familyABefore?.expiresAt.getTime() ?? 0)
+      expect(slid).toBeGreaterThan(Date.now() + 29 * day)
+      expect(slid).toBeLessThanOrEqual((familyAAfter?.createdAt.getTime() ?? 0) + 90 * day)
 
       const familyBToken = await createInitialFamily('b')
       const familyBId = `oauth-family-test-refresh-${testId}-b`

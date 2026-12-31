@@ -39,6 +39,7 @@ import { COLUMN_TYPES, getMaxRowSizeBytes, NAME_PATTERN, TABLE_LIMITS } from '@/
 import { assertColumnDestructive, assertSchemaMutable } from '@/lib/table/mutation-locks'
 import type { DbExecutor, DbTransaction } from '@/lib/table/planner'
 import { stripGroupExecutions } from '@/lib/table/rows/executions'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import { updateTableRowsWithDerivedSecretProvenance } from '@/lib/table/rows/secret-provenance'
 import { assertValidSchema } from '@/lib/table/schema-invariants'
 import { selectValueToNames } from '@/lib/table/select-values'
@@ -112,7 +113,7 @@ export async function readColumnRetypePage(
     .where(
       and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         afterId ? gt(userTableRows.id, afterId) : undefined,
         sql`${userTableRows.data} ? ${columnKey}`,
         sql`${userTableRows.data}->>${columnKey}::text IS NOT NULL`
@@ -366,7 +367,7 @@ async function stripColumnData(
   columnIds: string[]
 ): Promise<void> {
   await updateTableRowsWithDerivedSecretProvenance(trx, {
-    rowWhere: sql`${userTableRows.tableId} = ${tableId} and ${userTableRows.workspaceId} = ${workspaceId}`,
+    rowWhere: sql`${userTableRows.tableId} = ${tableId} and ${tableInWorkspace(tableId, workspaceId)}`,
     transformation: { mode: 'remove-columns', columnIds },
   })
 }
@@ -639,7 +640,7 @@ export async function hasDuplicateValues(
   const storedValue = sql`${userTableRows.data}->>${columnKey}::text`
   const comparableValue = columnTextForEquality(storedValue, column)
   const duplicates = (await trx.execute(
-    sql`SELECT ${comparableValue} AS val, count(*) AS cnt FROM ${userTableRows} WHERE table_id = ${tableId} AND workspace_id = ${workspaceId} AND ${userTableRows.data} ? ${columnKey} AND ${comparableValue} IS NOT NULL GROUP BY val HAVING count(*) > 1 LIMIT 1`
+    sql`SELECT ${comparableValue} AS val, count(*) AS cnt FROM ${userTableRows} WHERE table_id = ${tableId} AND ${tableInWorkspace(tableId, workspaceId)} AND ${userTableRows.data} ? ${columnKey} AND ${comparableValue} IS NOT NULL GROUP BY val HAVING count(*) > 1 LIMIT 1`
   )) as { val: string; cnt: number }[]
   return duplicates.length > 0
 }
@@ -1406,7 +1407,7 @@ export async function countEmptyCells(
     .where(
       and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         sql`(NOT (${userTableRows.data} ? ${columnKey})
              OR ${userTableRows.data}->>${columnKey}::text IS NULL
              OR ${userTableRows.data}->${columnKey}::text = '[]'::jsonb)`
@@ -1435,7 +1436,7 @@ export async function countFilledCellsByColumn(
       Object.fromEntries(columnKeys.map((columnKey, index) => [`c${index}`, filled(columnKey)]))
     )
     .from(userTableRows)
-    .where(and(eq(userTableRows.tableId, tableId), eq(userTableRows.workspaceId, workspaceId)))
+    .where(and(eq(userTableRows.tableId, tableId), tableInWorkspace(tableId, workspaceId)))
   return new Map(columnKeys.map((columnKey, index) => [columnKey, row?.[`c${index}`] ?? 0]))
 }
 
@@ -1461,7 +1462,7 @@ export async function countCellsLosingTheirOptions(
       .where(
         and(
           eq(userTableRows.tableId, tableId),
-          eq(userTableRows.workspaceId, workspaceId),
+          tableInWorkspace(tableId, workspaceId),
           sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) = 'array'`,
           sql`${userTableRows.data}->${columnKey}::text <> '[]'::jsonb`,
           // The type guard above is not ordered against this predicate, so the
@@ -1486,7 +1487,7 @@ export async function countCellsLosingTheirOptions(
     .where(
       and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         sql`jsonb_typeof(${userTableRows.data}->${columnKey}::text) = 'string'`,
         sql`${userTableRows.data}->>${columnKey}::text <> ''`,
         sql`NOT (${keptIds}::jsonb @> jsonb_build_array(${userTableRows.data}->${columnKey}::text))`
@@ -1512,7 +1513,7 @@ function rowsHoldingRemovedOptions(
   const cell = sql`${userTableRows.data}->${columnKey}::text`
   return and(
     eq(userTableRows.tableId, tableId),
-    eq(userTableRows.workspaceId, workspaceId),
+    tableInWorkspace(tableId, workspaceId),
     ...(multiple
       ? [sql`jsonb_typeof(${cell}) = 'array'`, sql`NOT (${keptIds}::jsonb @> (${cell}))`]
       : [
@@ -1565,7 +1566,7 @@ export async function countMultiValuedCells(
     .where(
       and(
         eq(userTableRows.tableId, tableId),
-        eq(userTableRows.workspaceId, workspaceId),
+        tableInWorkspace(tableId, workspaceId),
         sql`CASE WHEN jsonb_typeof(${cell}) = 'array' THEN ${selected} > 1 ELSE false END`
       )
     )

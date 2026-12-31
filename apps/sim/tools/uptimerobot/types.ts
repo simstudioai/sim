@@ -852,8 +852,7 @@ export interface UptimeRobotCreateMaintenanceWindowParams extends UptimeRobotBas
   monitorIds?: string
 }
 
-export interface UptimeRobotUpdateMaintenanceWindowParams
-  extends Partial<UptimeRobotCreateMaintenanceWindowParams> {
+export interface UptimeRobotUpdateMaintenanceWindowParams extends Partial<UptimeRobotCreateMaintenanceWindowParams> {
   apiKey: string
   maintenanceWindowId: number
   status?: string

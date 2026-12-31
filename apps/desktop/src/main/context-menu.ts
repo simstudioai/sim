@@ -29,12 +29,10 @@ export function spellingItems(
   const suggestions = params.dictionarySuggestions.slice(0, MAX_SUGGESTIONS)
   return [
     ...(suggestions.length > 0
-      ? suggestions.map(
-          (suggestion): MenuItemConstructorOptions => ({
-            label: suggestion,
-            click: () => handlers.replaceMisspelling(suggestion),
-          })
-        )
+      ? suggestions.map((suggestion): MenuItemConstructorOptions => ({
+          label: suggestion,
+          click: () => handlers.replaceMisspelling(suggestion),
+        }))
       : [{ label: 'No Guesses Found', enabled: false }]),
     { label: 'Add to Dictionary', click: () => handlers.addToDictionary(params.misspelledWord) },
   ]

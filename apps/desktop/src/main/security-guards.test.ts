@@ -135,9 +135,9 @@ describe('installGlobalGuards', () => {
       [string, (...args: unknown[]) => void]
     >
     const created = registrations.find(([event]) => event === 'web-contents-created')
-    expect(created).toBeDefined()
+    if (!created) throw new Error('web-contents-created handler was not registered')
     const contents = makeContents(`${APP}/workspace`)
-    ;(created?.[1] as (event: unknown, contents: unknown) => void)(undefined, contents)
+    created[1](undefined, contents)
 
     expect(contents.setWindowOpenHandler).toHaveBeenCalled()
     const defaultHandler = contents.setWindowOpenHandler.mock.calls[0][0] as () => {
@@ -155,10 +155,10 @@ describe('installGlobalGuards', () => {
     expect(contents.handlers.has('devtools-opened')).toBe(true)
 
     const certHandler = registrations.find(([event]) => event === 'certificate-error')
-    expect(certHandler).toBeDefined()
+    if (!certHandler) throw new Error('certificate-error handler was not registered')
     const certPreventDefault = vi.fn()
     const callback = vi.fn()
-    ;(certHandler?.[1] as (...args: unknown[]) => void)(
+    certHandler[1](
       { preventDefault: certPreventDefault },
       contents,
       'https://bad-cert.example',

@@ -14,6 +14,7 @@ interface WorkdayWorker {
   employmentData?: unknown
   compensationData?: unknown
   organizationData?: unknown
+  managementChainData?: unknown
   [key: string]: unknown
 }
 
@@ -29,6 +30,8 @@ interface WorkdayOrganization {
 /** Get Worker */
 export interface WorkdayGetWorkerParams extends WorkdayBaseParams {
   workerId: string
+  workerIdType?: 'Employee_ID' | 'Contingent_Worker_ID' | 'WID'
+  includeManagementChain?: boolean
 }
 
 export interface WorkdayGetWorkerResponse extends ToolResponse {
@@ -41,12 +44,22 @@ export interface WorkdayGetWorkerResponse extends ToolResponse {
 export interface WorkdayListWorkersParams extends WorkdayBaseParams {
   limit?: number
   offset?: number
+  activeOnly?: boolean
+  workerType?: 'all' | 'employees' | 'contingent'
+  changedSince?: string
+  changedThrough?: string
+  effectiveSince?: string
+  effectiveThrough?: string
+  transactionTypes?: string
+  includeManagementChain?: boolean
 }
 
 export interface WorkdayListWorkersResponse extends ToolResponse {
   output: {
     workers: WorkdayWorker[]
     total: number
+    changedThrough?: string
+    effectiveThrough?: string
   }
 }
 

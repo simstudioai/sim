@@ -15,10 +15,10 @@ import { workspaceSourceOperations } from '@/lib/workspace-source/application/op
 import {
   assertStagingFits,
   findStagedBlobs,
-  STAGED_BLOB_RESTAGE_MARGIN_MS,
-  type StagingScope,
   stageBlobs,
+  STAGED_BLOB_RESTAGE_MARGIN_MS,
   stagedUsage,
+  type StagingScope,
 } from '@/lib/workspace-source/staging/store'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 

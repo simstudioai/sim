@@ -1,5 +1,5 @@
-import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -27,7 +27,6 @@ await vi.hoisted(async () => {
  * it always evaluates fresh with the mocks above.
  */
 declare module '@/lib/core/execution-limits/types?execution-limits-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/execution-limits/types'
 }
 

@@ -1,5 +1,5 @@
 /** `applyWorkflowSource` against real PostgreSQL: identity and row-lock edges, iteration scope, variables and dropped edges. */
-import { db, runOutsideTransactionContext } from '@sim/db'
+import { db } from '@sim/db'
 import {
   chat,
   webhook,
@@ -19,12 +19,12 @@ import { isRecordLike } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import type { BlockState } from '@sim/workflow-types/workflow'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { describe, expect, vi } from 'vitest'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import {
-  type ApplyWorkflowSourceInput,
   applyWorkflowSource,
+  type ApplyWorkflowSourceInput,
   createWorkflowFromSource,
 } from '@/lib/workflows/application/apply-workflow-source'
 import type { ReadWorkflowSourceResult } from '@/lib/workflows/application/apply-workflow-source.test-helpers'
@@ -38,12 +38,12 @@ import {
   notifiedFor,
   ownerId,
   principal,
+  queueBehind,
   registerSourceApplyFixture,
   SCORE_CODE,
   seedWorkflow,
   settledAuditRows,
   snapshot,
-  waitForBlocked,
   workspaceId,
 } from '@/lib/workflows/application/apply-workflow-source.test-helpers'
 import { workflowSourceUpdate } from '@/lib/workflows/application/source-pipeline'
@@ -120,26 +120,20 @@ describe('apply edges: identity, row lock, live triggers', () => {
   check('a workflow locked while the apply waits on the row lock refuses it with 423', async () => {
     const seeded = await seedWorkflow()
     const source = await getSource(seeded.workflowId)
-    let outcome: Promise<unknown> = Promise.resolve()
-    let settled = false
-
-    await db.transaction(async (tx) => {
-      const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+    const pending = await db.transaction(async (tx) => {
       await tx
         .select({ id: workflow.id })
         .from(workflow)
         .where(eq(workflow.id, seeded.workflowId))
         .for('update')
-      outcome = runOutsideTransactionContext(() =>
-        apply(source, edit(source.files, SCORE_CODE, 'return 21')).finally(() => {
-          settled = true
-        })
+      const queued = await queueBehind(tx, () =>
+        apply(source, edit(source.files, SCORE_CODE, 'return 21'))
       )
-      await waitForBlocked(Number(self?.pid), () => settled)
       await tx.update(workflow).set({ locked: true }).where(eq(workflow.id, seeded.workflowId))
+      return queued
     })
 
-    await expect(outcome).rejects.toMatchObject({ code: 'locked' })
+    await expect(pending.outcome).rejects.toMatchObject({ code: 'locked' })
     const after = await snapshot(seeded.workflowId)
     expect(after.state?.blocks[seeded.scoreId]?.subBlocks.code?.value).toBe(SCORE_CODE)
   })
@@ -150,26 +144,18 @@ describe('apply edges: identity, row lock, live triggers', () => {
       const seeded = await seedWorkflow()
       const source = await getSource(seeded.workflowId)
       const metaBefore = await storedSourceMeta(seeded.workflowId)
-      let outcome: Promise<unknown> = Promise.resolve()
-      let settled = false
-
-      await db.transaction(async (tx) => {
-        const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      const pending = await db.transaction(async (tx) => {
         await tx
           .select({ id: workflow.id })
           .from(workflow)
           .where(eq(workflow.id, seeded.workflowId))
           .for('update')
-        outcome = runOutsideTransactionContext(() =>
-          apply(source, renameScoreIdent(source)).finally(() => {
-            settled = true
-          })
-        )
-        await waitForBlocked(Number(self?.pid), () => settled)
+        const queued = await queueBehind(tx, () => apply(source, renameScoreIdent(source)))
         await canvasSubBlockWrite(tx, seeded.scoreId, 'return 22')
+        return queued
       })
 
-      await expect(outcome).rejects.toMatchObject({ code: 'conflict' })
+      await expect(pending.outcome).rejects.toMatchObject({ code: 'conflict' })
       expect(await storedSourceMeta(seeded.workflowId)).toEqual(metaBefore)
     }
   )

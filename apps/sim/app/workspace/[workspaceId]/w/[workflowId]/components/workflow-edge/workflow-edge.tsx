@@ -55,7 +55,7 @@ const WorkflowEdgeComponent = (props: WorkflowEdgeProps) => {
   )
   const isConnectedToSelection = Boolean(
     isEndpointSelected ||
-      (data as { isConnectedToSelection?: boolean } | undefined)?.isConnectedToSelection
+    (data as { isConnectedToSelection?: boolean } | undefined)?.isConnectedToSelection
   )
   const isConnectedToEditor = isEdgeConnectedToEditor(
     activeTab === 'editor' ? currentBlockId : null,

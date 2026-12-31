@@ -57,18 +57,18 @@ function ActivityLogRow({
 
   const cells = (
     <>
-      <span className='w-[160px] shrink-0 text-[var(--text-secondary)] text-small'>
+      <span className='w-[160px] shrink-0 text-small text-[var(--text-secondary)]'>
         {entry.timestamp}
       </span>
       <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>{entry.event}</span>
-      <span className='min-w-0 flex-1 text-[var(--text-primary)] text-small'>
+      <span className='min-w-0 flex-1 text-small text-[var(--text-primary)]'>
         {typeof entry.description === 'string' ? (
           <FloatingOverflowText label={entry.description} className='block' />
         ) : (
           entry.description
         )}
       </span>
-      <span className='flex w-[160px] shrink-0 items-center justify-end gap-1.5 text-[var(--text-secondary)] text-small'>
+      <span className='flex w-[160px] shrink-0 items-center justify-end gap-1.5 text-small text-[var(--text-secondary)]'>
         {typeof entry.actor === 'string' ? (
           <FloatingOverflowText label={entry.actor} className='block' />
         ) : (
@@ -182,7 +182,7 @@ export function ActivityLog({
             hasTrailingColumn ? 'min-w-[800px]' : 'min-w-[700px]'
           )}
         >
-          <div className='flex items-center gap-3 px-3 pb-1 text-[var(--text-tertiary)] text-caption'>
+          <div className='flex items-center gap-3 px-3 pb-1 text-caption text-[var(--text-tertiary)]'>
             <span className='w-[160px] shrink-0'>Timestamp</span>
             <span className={cn(EVENT_COLUMN_WIDTH_CLASS[eventColumn], 'shrink-0')}>
               {eventLabel}

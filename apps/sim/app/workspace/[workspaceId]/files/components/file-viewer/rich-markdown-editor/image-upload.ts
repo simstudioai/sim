@@ -36,7 +36,7 @@ function uploadDecoration({ id, from, label, side }: PendingImageUpload): Decora
         placeholder.className =
           'mx-1 rounded border border-[var(--border)] px-2 py-1 text-[var(--text-muted)] text-small'
         placeholder.setAttribute('role', 'status')
-        placeholder.textContent = `Uploading ${label}…`
+        placeholder.textContent = `Uploading ${label}...`
         const cancel = document.createElement('button')
         cancel.type = 'button'
         cancel.className =
@@ -69,8 +69,7 @@ export const ImageUploadPlaceholders = Extension.create({
           init: () => ({ uploads: new Map(), decorations: DecorationSet.empty }),
           apply(transaction, previous) {
             const action = transaction.getMeta(uploadPlaceholderKey) as
-              | UploadPlaceholderAction
-              | undefined
+              UploadPlaceholderAction | undefined
             const completed = action?.complete ? previous.uploads.get(action.complete) : undefined
             const uploads = new Map<string, PendingImageUpload>()
             for (const [id, upload] of previous.uploads) {

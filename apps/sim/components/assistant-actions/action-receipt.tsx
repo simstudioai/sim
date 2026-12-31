@@ -59,16 +59,16 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
           {!expanded && presentation.primary[0] && (
             <OverflowText
               label={presentation.primary[0].value}
-              className='text-[var(--text-muted)] text-small'
+              className='text-small text-[var(--text-muted)]'
             />
           )}
           {receipt.state === 'uncertain' && (
-            <p className='text-[var(--text-error)] text-small'>Check the app before retrying.</p>
+            <p className='text-small text-[var(--text-error)]'>Check the app before retrying.</p>
           )}
           {receipt.warning && (
             <p
               className={cn(
-                'whitespace-pre-wrap break-words text-[var(--text-muted)] text-small',
+                'text-small break-words whitespace-pre-wrap text-[var(--text-muted)]',
                 !expanded && 'line-clamp-2'
               )}
             >
@@ -84,7 +84,7 @@ export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps)
                   full
                 />
               ) : (
-                <div className='flex flex-col gap-1 break-words text-[var(--text-muted)] text-small'>
+                <div className='flex flex-col gap-1 text-small break-words text-[var(--text-muted)]'>
                   <p>{receipt.account?.displayName ?? 'Account unavailable'}</p>
                   <p>Details are no longer available for this action.</p>
                 </div>

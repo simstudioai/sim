@@ -4,11 +4,12 @@ import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
+  GitLabSearchKind,
   LiveSearchProvider,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { nativeDateBounds } from '@/lib/sim-search/live/dates'
+import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 
 const logger = createLogger('KnowledgeSearchDiagnostics', { logLevel: 'INFO' })
 const PROGRESS_INTERVAL_MS = 5000
@@ -70,6 +71,9 @@ export interface SearchDiagnosticMetadata {
   surface?: 'dashboard' | 'mcp' | 'copilot' | 'workflow' | 'api' | 'slack' | 'other'
   toolCallId?: string
   executionId?: string
+  organizationId?: string
+  workspaceId?: string
+  workflowId?: string
   scopeKind?: 'workspace' | 'organization'
   accessScopeKind?: 'workspace' | 'user'
   principalKind?: string
@@ -104,6 +108,8 @@ export interface SearchDiagnosticMetadata {
   passageBytes?: number
   originalPassageBytes?: number
   retrievalStatus?: 'complete' | 'partial'
+  /** Why a live search reached no account; its summary's outcome is then `nothing_searched`. */
+  retrievalReason?: 'no_connected_sources'
   timedOutLegs?: RetrievalLeg[]
   maxPassageBytes?: number
   uniqueDocumentCount?: number
@@ -119,6 +125,8 @@ export interface SearchDiagnosticMetadata {
   nativeQueryCount?: number
   /** Words in the plain query; the words themselves are never logged. */
   queryTermCount?: number
+  /** Words across the native queries' text, which `queryTermCount` does not count. */
+  nativeQueryTermCount?: number
   sortBy?: WorkspaceSearchFilters['sortBy']
   /** Days between a date filter's bounds, when it has both. */
   dateWindowDays?: number
@@ -162,8 +170,9 @@ export function describeSearchRequest(input: {
   involving?: string
 }): SearchDiagnosticMetadata {
   const { start, end } = nativeDateBounds({ filters: input.filters })
+  const termCount = (text = '') => text.split(/\s+/).filter(Boolean).length
   return {
-    queryTermCount: input.query.split(/\s+/).filter(Boolean).length,
+    queryTermCount: termCount(input.query),
     sortBy: input.filters?.sortBy,
     ...(input.involving ? { involving: input.involving === 'me' ? 'me' : 'person' } : {}),
     ...(start && end
@@ -171,6 +180,10 @@ export function describeSearchRequest(input: {
       : {}),
     ...(input.nativeQueries?.length
       ? {
+          nativeQueryTermCount: input.nativeQueries.reduce(
+            (count, query) => count + termCount(query.query),
+            0
+          ),
           nativeQueries: input.nativeQueries.map((query) => ({
             provider: query.provider,
             kind: query.kind,
@@ -223,12 +236,17 @@ interface SearchTrace {
 }
 
 const traces = new AsyncLocalStorage<SearchTrace>()
+const scopes = new AsyncLocalStorage<SearchDiagnosticMetadata>()
 const providers = new AsyncLocalStorage<ProviderTrace>()
 const currentStages = new AsyncLocalStorage<SearchStage>()
 const currentQueries = new AsyncLocalStorage<number | undefined>()
 const roundMs = (value: number) => Math.round(value * 100) / 100
 
 const MAX_PROVIDER_REQUEST_DIAGNOSTICS = 128
+
+/** Zoom row keys that may mark a recurring meeting, counted by presence only. */
+export type ZoomRecurrenceHintKey =
+  'occurrence_id' | 'occurrences' | 'recurrence' | 'recurring' | 'type'
 
 /**
  * Events a provider adapter reports while it searches, counted on its provider summary. Each is
@@ -237,9 +255,9 @@ const MAX_PROVIDER_REQUEST_DIAGNOSTICS = 128
 type SearchProviderSignal =
   /** Channels a Slack search with text listed alongside its messages. */
   | 'slack.channels_listed'
-  /** An empty search filtered with `in:#name` named a channel that exists. */
+  /** An empty search filtered to a channel the account can see. */
   | 'slack.channel_filter_exists'
-  /** An empty search filtered with `in:#name` named no searchable channel. */
+  /** An empty search filtered to a channel the lookup did not return or the account cannot see. */
   | 'slack.channel_filter_missing'
   /** The channel lookup had another page and no exact match, so it ruled nothing out. */
   | 'slack.channel_filter_unresolved'
@@ -247,11 +265,63 @@ type SearchProviderSignal =
   | 'slack.channel_lookup_failed'
   /** A Slack file read returned the preview instead of the file's text. */
   | 'slack.file_preview'
+  /** The collection a GitLab search named, or `default` for the source's usual collections. */
+  | `gitlab.kind.${GitLabSearchKind | 'default'}`
+  /** A GitLab search named one project. */
+  | 'gitlab.project_scoped'
+  /** A GitLab project named by URL or in another case was matched to the one project it names. */
+  | 'gitlab.project_normalized'
+  /** Rows GitLab returned for the query as written, before Sim's permission checks. Group searches only. */
+  | 'gitlab.rows_returned'
+  /** Of those, rows in projects the viewer is granted, through a group that still matches. Group searches only. */
+  | 'gitlab.rows_granted'
+  /** Of those, rows the viewer may see: no confidential or source-filtered issues. Group searches only. */
+  | 'gitlab.rows_visible'
+  /** Rows a GitLab page took beyond a collection's share, from rows its search already fetched and checked. */
+  | 'gitlab.rows_filled'
+  /** Rows a GitLab session's page returned, before the search verifies them. */
+  | 'gitlab.rows_page'
+  /** Group sources a combined GitLab search covered. */
+  | 'gitlab.combined_members'
+  /** A GitLab search named a project no searched group holds or the viewer is not granted. */
+  | 'gitlab.skipped_project_not_covered'
+  /** A GitLab search named a collection the source does not serve. */
+  | 'gitlab.skipped_kind_not_served'
+  /** Groups a GitLab page left out: moved, not imported, or not checkable. */
+  | 'gitlab.groups_left_out'
+  /** GitLab searched an empty page again for any of the query's words. */
+  | 'gitlab.any_term_ran'
+  /** Rows GitLab returned for any of the words, before Sim's permission checks. */
+  | 'gitlab.any_term_rows_returned'
+  /** Of those, rows in projects the viewer is granted, through a group that still matches. */
+  | 'gitlab.any_term_rows_granted'
+  /** Results holding some of the words that the page gained. */
+  | 'gitlab.any_term_matches'
+  /** An empty page could have been searched for any of the words, but the caller allows no second look. */
+  | 'gitlab.any_term_not_allowed'
+  /** Too little of the account's deadline was left to search for any of the words. */
+  | 'gitlab.any_term_skipped_no_time'
+  /** Zoom search rows whose start is over a day outside the requested dates; their assets are still read. */
+  | 'zoom.rows_would_skip'
+  /** Of those, meetings whose assets place them inside the dates: reads a skip would have lost. */
+  | 'zoom.would_skip_in_window'
+  /** A Zoom meeting whose assets report a start more than a day from its search row's start. */
+  | 'zoom.row_start_mismatch'
+  /** Zoom rows the date-skip shadow could judge: a start with an explicit offset, under a date filter. */
+  | 'zoom.row_start_zoned'
+  /** Rows it would skip whose assets were read, so `would_skip_in_window` judged them. */
+  | 'zoom.would_skip_checked'
+  /** Zoom search rows carrying a key that may mark a recurring meeting; the key's presence only. */
+  | `zoom.row_has_${ZoomRecurrenceHintKey}`
 
 const FAILURE_REASONS = [
   'outbound_admission',
   'provider_validation',
   'provider_access_denied',
+  /** The file's owner or admin restricts downloading it; reconnecting will not help. */
+  'provider_policy',
+  /** The connected account reaches no site or workspace the provider can search. */
+  'no_accessible_site',
   'provider_rate_limited',
   'provider_http_error',
   'request_budget_exceeded',
@@ -294,6 +364,13 @@ const ERROR_CODES = new Set([
   'MANAGED_CREDENTIAL_CONFIGURATION_UNAVAILABLE',
   'MANAGED_CREDENTIAL_IDENTITY_UNAVAILABLE',
   'MANAGED_CREDENTIAL_REFRESH_FAILED',
+  'CONFIGURATION_UNAVAILABLE',
+  'INVALID_CONFIGURATION',
+  'MISSING_SCOPE',
+  'ROUTE_BLOCKED',
+  'UNSUPPORTED_TRANSPORT',
+  'GATEWAY_UNAVAILABLE',
+  'GATEWAY_CERTIFICATE_INVALID',
 ])
 
 interface ProviderMetadata {
@@ -314,7 +391,6 @@ interface ProviderResult {
     undatedExcluded: boolean
     undatedUnsorted: boolean
     moreUnsorted: boolean
-    moreUnreachable: boolean
     emptyContinuable: boolean
   }
 }
@@ -355,20 +431,76 @@ interface ProviderTrace {
   signals: Partial<Record<SearchProviderSignal, number>>
 }
 
-/** Failure classes recognized by error name when no diagnostic code or domain class applies. */
+/**
+ * Failure classes recognized by error name, on the error or its cause, when no diagnostic code or
+ * domain class applies. `ResponseAborted` is the reason Next.js gives a request's signal when its
+ * caller disconnects; `AbortError` is a cancellation of Sim's own.
+ */
 const NAMED_FAILURES: Record<string, string> = {
   AbortError: 'aborted',
+  OutboundRoutingError: 'outbound_routing',
   PayloadSizeLimitError: 'response_size_limit',
+  ResponseAborted: 'cancelled',
   SyntaxError: 'invalid_json',
   TimeoutError: 'timeout',
 }
 
+const namedFailure = (name: unknown) =>
+  typeof name === 'string' && Object.hasOwn(NAMED_FAILURES, name) ? NAMED_FAILURES[name] : undefined
+
+/**
+ * The MCP SDK rejects a request it timed out with RequestTimeout (-32001) and the timeout in
+ * `data`, and a request cancelled through its signal with the same code and the abort reason's
+ * text after this prefix: `<name>: <message>` for an error, the string itself for a stop.
+ */
+const MCP_CANCELLED = /^MCP error -32001: (.*)$/s
+
+/**
+ * A Sim stop's abort reason, such as `user_stop:abortActiveStream` or `redis_abort_marker:poller`.
+ * A signal aborted with it rejects with the bare string. Matched by prefix, since stops outside
+ * `AbortReason` (`user_stop:stopRunToolExecutions`) are stops too.
+ */
+const SIM_STOP = /^(?:user_stop|redis_abort_marker):/
+
+function mcpRequestTimeoutReason(record: Record<string, unknown>): string | undefined {
+  if (record.name !== 'McpError' || record.code !== -32001) return undefined
+  if (typeof toRecord(record.data).timeout === 'number') return 'timeout'
+  const reason = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')?.[1]
+  if (reason === undefined) return undefined
+  return SIM_STOP.test(reason) ? 'cancelled' : namedFailure(/^\w+/.exec(reason)?.[0])
+}
+
+/** Codes the HTTP clients give a request that outlasted its own timeout. */
+const TIMEOUT_CODES = new Set([
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+])
+
 function failureReason(error: unknown, record: Record<string, unknown>): string {
+  /** A provider timeout keeps an explicit code such as `not_started`, but not the default one. */
+  if (record.status === 'timeout' && record.diagnosticCode === 'provider_validation')
+    return 'timeout'
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code
-  return (typeof record.name === 'string' && NAMED_FAILURES[record.name]) || 'unexpected_error'
+  if (typeof error === 'string' && SIM_STOP.test(error)) return 'cancelled'
+  return (
+    namedFailure(record.name) ??
+    mcpRequestTimeoutReason(record) ??
+    namedFailure(toRecord(record.cause).name) ??
+    ([record.code, toRecord(record.cause).code].some(
+      (code) => typeof code === 'string' && TIMEOUT_CODES.has(code)
+    )
+      ? 'timeout'
+      : 'unexpected_error')
+  )
 }
+
+/** A refusal's static code, such as `group_moved`; anything else is left out. */
+const refusalCode = (value: unknown) =>
+  typeof value === 'string' && /^[a-z]+(?:_[a-z]+){0,5}$/.test(value) ? value : undefined
 
 /** Error messages, stacks, response bodies, and arbitrary provider codes never enter logs. */
 function describeFailure(error: unknown) {
@@ -390,11 +522,20 @@ function describeFailure(error: unknown) {
       : undefined
   const errorCode = code(record.code)
   const causeCode = code(toRecord(record.cause).code)
+  const refusal = refusalCode(record.refusal)
+  const retryAfterSeconds =
+    typeof record.retryAfterSeconds === 'number' &&
+    Number.isFinite(record.retryAfterSeconds) &&
+    record.retryAfterSeconds > 0
+      ? Math.ceil(record.retryAfterSeconds)
+      : undefined
   return {
     reason,
     ...(httpStatus === undefined ? {} : { httpStatus }),
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(errorCode === undefined ? {} : { code: errorCode }),
     ...(causeCode === undefined ? {} : { causeCode }),
+    ...(refusal === undefined ? {} : { refusal }),
   }
 }
 
@@ -564,6 +705,17 @@ export async function measureSearchStage<T>(
   }
 }
 
+/**
+ * Metadata every search trace started inside `run` carries, such as the IDs of the workflow run a
+ * tool call serves, without starting a trace of its own.
+ */
+export function withSearchDiagnosticScope<T>(
+  metadata: SearchDiagnosticMetadata,
+  run: () => Promise<T>
+): Promise<T> {
+  return scopes.run(metadata, run)
+}
+
 /** One correlated summary per invocation, plus active stages every five seconds while stalled. */
 export async function withSearchDiagnostics<T>(
   metadata: SearchDiagnosticMetadata,
@@ -582,7 +734,7 @@ export async function withSearchDiagnostics<T>(
   const trace: SearchTrace = {
     searchId: generateId(),
     startedAt: performance.now(),
-    metadata: { ...metadata },
+    metadata: { ...scopes.getStore(), ...metadata },
     stages: {},
     active: new Map(),
   }
@@ -607,9 +759,11 @@ export async function withSearchDiagnostics<T>(
       outcome =
         result && typeof result === 'object' && 'success' in result && result.success === false
           ? 'error'
-          : trace.metadata.retrievalStatus === 'partial'
-            ? 'partial'
-            : 'success'
+          : trace.metadata.retrievalReason
+            ? 'nothing_searched'
+            : trace.metadata.retrievalStatus === 'partial'
+              ? 'partial'
+              : 'success'
       return result
     } catch (error) {
       trace.failure ??= describeFailure(error)

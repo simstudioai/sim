@@ -1,8 +1,8 @@
 'use client'
 
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { memo } from 'react'
-import { OverflowText } from '@sim/emcn'
+import { cn, OverflowText } from '@sim/emcn'
 import { File, Workflow } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
@@ -20,7 +20,7 @@ interface ItemMetaProps {
 }
 
 function ItemMeta({ meta }: ItemMetaProps) {
-  return <span className='ml-auto shrink-0 pl-2 text-[var(--text-subtle)] text-small'>{meta}</span>
+  return <span className='ml-auto shrink-0 pl-2 text-small text-[var(--text-subtle)]'>{meta}</span>
 }
 
 interface ItemFolderPathProps {
@@ -30,7 +30,7 @@ interface ItemFolderPathProps {
 /** Trailing folder-path receipt whose head segments yield space to the leaf. */
 function ItemFolderPath({ folderPath }: ItemFolderPathProps) {
   return (
-    <span className='ml-auto flex min-w-0 pl-2 text-[var(--text-subtle)] text-small'>
+    <span className='ml-auto flex min-w-0 pl-2 text-small text-[var(--text-subtle)]'>
       {folderPath.length > 1 && (
         <>
           <OverflowText
@@ -67,7 +67,7 @@ function ShortcutHint({ shortcut }: ShortcutHintProps) {
   return (
     <span
       aria-label={`Keyboard shortcut ${shortcut}`}
-      className='ml-auto grid w-10 shrink-0 grid-cols-3 text-center text-[var(--text-subtle)] text-small'
+      className='ml-auto grid w-10 shrink-0 grid-cols-3 text-center text-small text-[var(--text-subtle)]'
     >
       {slots.map((slot, index) => (
         <span key={`${index}-${slot}`} aria-hidden='true'>
@@ -164,7 +164,7 @@ export const MemoizedWorkflowItem = memo(
         <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
           <Workflow className='size-[14px] text-[var(--text-icon)]' />
         </div>
-        <span className='flex min-w-0 max-w-[75%] shrink-0 text-[var(--text-body)]'>
+        <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
           <OverflowText label={name} />
           {isCurrent && <span className='shrink-0 whitespace-pre'> (current)</span>}
         </span>
@@ -202,7 +202,7 @@ export const MemoizedFileItem = memo(
         <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
           <File className='size-[14px] text-[var(--text-icon)]' />
         </div>
-        <span className='flex min-w-0 max-w-[75%] shrink-0 text-[var(--text-body)]'>
+        <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
           <OverflowText label={name} />
         </span>
         {meta ? (
@@ -226,19 +226,33 @@ export const MemoizedTaskItem = memo(
     onSelect,
     name,
     meta,
+    children,
   }: {
     value: string
     onSelect: () => void
     name: string
+    children?: ReactNode
   } & ResultMetaProps) {
     return (
-      <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
+      <Command.Item
+        value={value}
+        onSelect={onSelect}
+        className={cn(
+          COMMAND_ITEM_CLASSNAME,
+          children && 'h-auto flex-col items-stretch gap-0.5 py-1.5'
+        )}
+      >
         <OverflowText label={name} className='text-[var(--text-body)]' />
+        {children}
         {meta && <ItemMeta meta={meta} />}
       </Command.Item>
     )
   },
-  (prev, next) => prev.value === next.value && prev.name === next.name && prev.meta === next.meta
+  (prev, next) =>
+    prev.value === next.value &&
+    prev.name === next.name &&
+    prev.meta === next.meta &&
+    prev.children === next.children
 )
 
 export const MemoizedWorkspaceItem = memo(
@@ -324,7 +338,7 @@ export const MemoizedIconItem = memo(
     return (
       <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
         <Icon className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-        <span className='flex min-w-0 max-w-[75%] shrink-0 text-[var(--text-body)]'>
+        <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-body)]'>
           <OverflowText label={name} />
         </span>
         {meta ? (

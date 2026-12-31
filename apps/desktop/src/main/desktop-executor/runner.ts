@@ -49,8 +49,8 @@ import { DeviceRequestError } from '@/main/desktop-executor/client'
 import type { DesktopToolRunner } from '@/main/desktop-executor/executor'
 import type {
   ClaimedDesktopCall,
-  DesktopImportEntryRequest,
   DesktopImportedEntry,
+  DesktopImportEntryRequest,
 } from '@/main/desktop-executor/protocol'
 
 const logger = createLogger('DesktopExecutorRunner')
@@ -92,6 +92,8 @@ export interface DesktopToolRunnerDeps {
     cancelTool(scopeId: string, toolCallId: string): boolean
     hasSession(scopeId: string): boolean
     restoreScope(scopeId: string): void
+    /** Whether the browser's profile may be used; see `BrowserProfileGate`. */
+    profileReady(): true | Promise<boolean>
   }
   terminal: {
     executeTool(
@@ -165,6 +167,13 @@ export function createDesktopToolRunner(deps: DesktopToolRunnerDeps): DesktopToo
     call: ClaimedDesktopCall,
     tool: BrowserToolName
   ): Promise<DesktopToolCompletion> {
+    if (!deps.preferences().browserEnabled) return surfaceOff('the built-in browser')
+    if (!(await deps.browser.profileReady())) {
+      return browserToolFailure(
+        'The built-in browser is unavailable until this account is confirmed.'
+      )
+    }
+    // Switched off while the account check ran.
     if (!deps.preferences().browserEnabled) return surfaceOff('the built-in browser')
     if (browserToolNeedsLivePage(tool) && !deps.browser.hasSession(call.chatId)) {
       try {

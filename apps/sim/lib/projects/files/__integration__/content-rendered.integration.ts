@@ -15,8 +15,8 @@ import {
   subscription,
   user,
   workspace,
-  workspaceFileSearchRevision,
   workspaceFiles,
+  workspaceFileSearchRevision,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -207,6 +207,7 @@ describe('Project delivery admission', () => {
         const principal: ResourceDelegatedPrincipal = {
           kind: 'resource_delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: f.editorId,
           delegationId: generateId(),
           audience: 'sim:project-files',
@@ -559,9 +560,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
     check(
       `a render with ${failure} preserves shared published objects without scheduling deletion`,
       async () => {
-        const { readProjectFileArtifact } = await import(
-          '@/lib/projects/files/application/artifacts'
-        )
+        const { readProjectFileArtifact } =
+          await import('@/lib/projects/files/application/artifacts')
         const f = await fixture()
         const asset = await createProjectFile.execute({
           principal: f.principal,

@@ -5,9 +5,9 @@ import type {
 } from '@sim/auth/principal'
 import {
   type AuthorizingUseCase,
+  defineWorkspaceOperation,
   DelegatedServiceAuthorizationError,
   DelegatedWorkspaceAuthorizationError,
-  defineWorkspaceOperation,
   PrincipalKindAuthorizationError,
 } from '@/lib/core/application'
 import { OrganizationDelegationAuthorizationError } from '@/lib/core/application/organization-authorization'

@@ -92,13 +92,13 @@ export function SandboxEditor({
             spellCheck={false}
             autoComplete='off'
           />
-          <p className='text-[var(--text-muted)] text-caption'>
+          <p className='text-caption text-[var(--text-muted)]'>
             One per line. Version pins are optional.
           </p>
           {dependencyIssues.length > 0 && (
             <ul className='flex flex-col gap-1'>
               {[...dependencyIssuesByLine.values()].map((issue) => (
-                <li key={issue.line} className='text-[var(--text-error)] text-caption'>
+                <li key={issue.line} className='text-caption text-[var(--text-error)]'>
                   Line {issue.line}: {issue.reason}
                 </li>
               ))}
@@ -128,13 +128,13 @@ export function SandboxEditor({
             spellCheck={false}
             autoComplete='off'
           />
-          <p className='text-[var(--text-muted)] text-caption'>
+          <p className='text-caption text-[var(--text-muted)]'>
             One Debian/APT package per line. Version pins are optional.
           </p>
           {systemPackageIssues.length > 0 && (
             <ul className='flex flex-col gap-1'>
               {[...systemPackageIssuesByLine.values()].map((issue) => (
-                <li key={issue.line} className='text-[var(--text-error)] text-caption'>
+                <li key={issue.line} className='text-caption text-[var(--text-error)]'>
                   Line {issue.line}: {issue.reason}
                 </li>
               ))}
@@ -175,9 +175,8 @@ export function SandboxStatus({
 
   if (strategy === 'runtime') {
     return (
-      <p className='text-[var(--text-muted)] text-caption'>
-        Dependencies, system packages, and managed CLI tools install at run time on this deployment,
-        adding startup time per execution. Prebuilt sandboxes require E2B.
+      <p className='text-caption text-[var(--text-muted)]'>
+        Anything you add here installs on every run, which slows startup.
       </p>
     )
   }
@@ -188,7 +187,7 @@ export function SandboxStatus({
 
   if (dependencyCount === 0 && systemPackageCount === 0 && cliToolCount === 0) {
     return (
-      <p className='text-[var(--text-muted)] text-caption'>
+      <p className='text-caption text-[var(--text-muted)]'>
         No dependencies, system packages, or managed CLI tools yet. Add one above to build this
         sandbox; until then it runs on the Function base.
       </p>
@@ -208,7 +207,7 @@ export function SandboxStatus({
         >
           {STATUS_LABEL[status]}
         </span>
-        <span className='text-[var(--text-muted)] text-caption'>
+        <span className='text-caption text-[var(--text-muted)]'>
           · {dependencyCount} {dependencyCount === 1 ? 'dependency' : 'dependencies'} ·{' '}
           {systemPackageCount} {systemPackageCount === 1 ? 'system package' : 'system packages'} ·{' '}
           {cliToolCount} {cliToolCount === 1 ? 'managed CLI' : 'managed CLIs'}
@@ -231,14 +230,14 @@ export function SandboxStatus({
 
       {status === 'failed' && sandbox.errorMessage && (
         <div className='flex flex-col gap-2'>
-          <p className='text-[var(--text-error)] text-caption'>{sandbox.errorMessage}</p>
+          <p className='text-caption text-[var(--text-error)]'>{sandbox.errorMessage}</p>
           {sandbox.errorDetail && (
             <>
               <Chip onClick={() => setShowLog((open) => !open)}>
                 {showLog ? 'Hide log' : 'Show log'}
               </Chip>
               {showLog && (
-                <pre className='max-h-64 overflow-auto whitespace-pre-wrap rounded-[8px] bg-[var(--surface-3)] p-3 text-[var(--text-muted)] text-caption'>
+                <pre className='max-h-64 overflow-auto rounded-[8px] bg-[var(--surface-3)] p-3 text-caption whitespace-pre-wrap text-[var(--text-muted)]'>
                   {sandbox.errorDetail}
                 </pre>
               )}

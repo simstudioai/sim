@@ -124,7 +124,7 @@ function ForkFileFolderRow({
 
   return (
     <div className='flex flex-col gap-1'>
-      <div className='flex items-center gap-2 text-[var(--text-body)] text-sm'>
+      <div className='flex items-center gap-2 text-sm text-[var(--text-body)]'>
         <Checkbox
           size='sm'
           aria-label={`Copy all in ${folder.name}`}
@@ -179,7 +179,7 @@ function ForkFileRow({ file, checked, onToggle, disabled }: ForkFileRowProps) {
     <label
       htmlFor={itemId}
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-md py-0.5 text-[var(--text-body)] text-sm',
+        'flex min-w-0 items-center gap-2 rounded-md py-0.5 text-sm text-[var(--text-body)]',
         disabled
           ? 'cursor-not-allowed opacity-60'
           : 'cursor-pointer hover:text-[var(--text-primary)]'

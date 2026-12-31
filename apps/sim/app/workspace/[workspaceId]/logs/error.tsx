@@ -8,7 +8,7 @@ export default function LogsError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Failed to load logs'
-      description='Something went wrong while loading the logs. Please try again.'
+      description='Try again or refresh the page.'
       loggerName='LogsError'
     />
   )

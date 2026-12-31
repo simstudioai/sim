@@ -6,8 +6,8 @@ import {
 } from '@/lib/api/contracts/organization-activity'
 import type { ActivityDimension, ActivitySort } from '@/lib/billing/core/organization-activity'
 import {
-  type OrganizationUsageWindowKey,
   organizationUsageKeys,
+  type OrganizationUsageWindowKey,
 } from '@/hooks/queries/utils/organization-usage-keys'
 
 const ORGANIZATION_ACTIVITY_STALE_TIME = 60 * 1000

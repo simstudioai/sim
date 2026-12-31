@@ -13,9 +13,9 @@ import {
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
 } from '@/lib/credential-groups/rate-limit'
 import {
-  type CredentialGroupEnrollmentStartRefusal,
   createCredentialGroupEnrollmentRedirect,
   createNoStoreRedirect,
+  type CredentialGroupEnrollmentStartRefusal,
 } from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'

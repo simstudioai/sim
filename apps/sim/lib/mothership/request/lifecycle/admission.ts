@@ -13,6 +13,7 @@ import {
   authorizeCopilotChatCallback,
   checkCopilotContinuationBilling,
 } from '@/lib/mothership/application/authorize-chat-callback'
+import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { BillingAdmissionSchema } from '@/lib/mothership/request/lifecycle/recovery-config'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { BillingLimitError } from '@/lib/mothership/request/worker/stream'
@@ -55,10 +56,13 @@ export async function authorizeLifecycleContinuation(
     | 'messageId'
     | 'requestMode'
     | 'billingAttribution'
+    | 'secretActorUserId'
+    | 'userIsActing'
   >
 ) {
   await authorizeCopilotChatCallback({
     userId: context.userId,
+    userIsActing: runHoldsGrants(context),
     workspaceId: context.workspaceId,
     organizationId: context.organizationId,
     chatId: context.chatId,

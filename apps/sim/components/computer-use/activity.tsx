@@ -49,7 +49,7 @@ export function ComputerUseActivity() {
           event.stopPropagation()
           void getDesktopBridge()
             ?.computerUse?.cancel()
-            .catch(() => toast.error('Could not stop computer use'))
+            .catch(() => toast.error('Failed to stop computer use'))
         }}
       >
         Stop

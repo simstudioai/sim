@@ -4,18 +4,18 @@ import { NextResponse } from 'next/server'
 import { slackSearchOAuthCallbackContract } from '@/lib/api/contracts/knowledge/slack'
 import { parseRequest } from '@/lib/api/server'
 import {
-  InternalUnauthenticatedError,
   internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
+  InternalUnauthenticatedError,
 } from '@/lib/api/server/routes'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { completeSlackSearchSetup } from '@/lib/knowledge/application/slack-search/setup'
-import { slackSearchInstallPath } from '@/lib/slack-search/install-link'
-import { authenticateSlackPublicInstallation } from '@/lib/slack-search/public-install-auth'
+import { completeSlackSearchSetup } from '@/ee/slack-search/application/setup'
+import { slackSearchInstallPath } from '@/ee/slack-search/lib/install-link'
+import { authenticateSlackPublicInstallation } from '@/ee/slack-search/lib/public-install-auth'
 
 const logger = createLogger('SlackSearchOAuthCallback')
 

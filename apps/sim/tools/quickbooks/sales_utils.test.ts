@@ -405,7 +405,6 @@ describe('QuickBooks void request shapes', () => {
     quickBooksEnvironment: 'sandbox' as const,
     transactionId: 'txn-1',
     syncToken: '4',
-    confirmVoid: true,
   }
 
   it('voids an invoice through operation=void with no sparse flag', () => {
@@ -432,11 +431,5 @@ describe('QuickBooks void request shapes', () => {
       SyncToken: '4',
       sparse: true,
     })
-  })
-
-  it('refuses to void a sales receipt without explicit confirmation', () => {
-    expect(() =>
-      quickbooksVoidSalesReceiptTool.request.body?.({ ...params, confirmVoid: false })
-    ).toThrow('Confirm void before voiding the sales receipt')
   })
 })

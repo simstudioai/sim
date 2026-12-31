@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { validateAlphanumericId } from '@/lib/core/security/input-validation'
 import { getOAuthToken } from '@/lib/oauth/credential-service'
@@ -21,6 +21,31 @@ import type {
 
 const logger = createLogger('WebhookProvider:Webflow')
 
+/**
+ * The site and collection a Webflow trigger watches, from the trigger's field ids. Webhooks deployed
+ * before those fields were renamed store them under `siteId` and `collectionId`. A config that has
+ * the current site field is read only by the current names, because one deployed again may still
+ * carry an older collection the user has since cleared.
+ */
+function getWebflowTarget(config: Record<string, unknown>): {
+  siteId?: string
+  collectionId?: string
+} {
+  const [siteId, collectionId] = config.triggerSiteId
+    ? [config.triggerSiteId, config.triggerCollectionId]
+    : [config.siteId, config.collectionId]
+  return {
+    siteId: siteId as string | undefined,
+    collectionId: collectionId as string | undefined,
+  }
+}
+
+/** The event's data. API v2 nests it under `payload`; older webhooks sent it at the top level. */
+function getEventData(body: unknown): Record<string, unknown> {
+  const event = toRecord(body)
+  return isRecordLike(event.payload) ? event.payload : event
+}
+
 export const webflowHandler: WebhookProviderHandler = {
   async createSubscription({
     webhook: webhookRecord,
@@ -29,8 +54,8 @@ export const webflowHandler: WebhookProviderHandler = {
   }: SubscriptionContext): Promise<SubscriptionResult | undefined> {
     try {
       const config = getProviderConfig(webhookRecord)
-      const { siteId, triggerId, formName, credentialId } = config as {
-        siteId?: string
+      const { siteId } = getWebflowTarget(config)
+      const { triggerId, formName, credentialId } = config as {
         triggerId?: string
         formName?: string
         credentialId?: string
@@ -152,17 +177,7 @@ export const webflowHandler: WebhookProviderHandler = {
   }: DeleteSubscriptionContext): Promise<void> {
     try {
       const config = getProviderConfig(webhookRecord)
-      const siteId = config.siteId as string | undefined
       const externalId = config.externalId as string | undefined
-
-      if (!siteId) {
-        logger.warn(
-          `Missing siteId for Webflow webhook deletion ${webhookRecord.id}, skipping cleanup`,
-          { requestId }
-        )
-        if (strict) throw new Error('Missing Webflow siteId for webhook deletion')
-        return
-      }
 
       if (!externalId) {
         logger.warn(
@@ -170,17 +185,6 @@ export const webflowHandler: WebhookProviderHandler = {
           { requestId }
         )
         if (strict) throw new Error('Missing Webflow externalId for webhook deletion')
-        return
-      }
-
-      const siteIdValidation = validateAlphanumericId(siteId, 'siteId', 100)
-      if (!siteIdValidation.isValid) {
-        logger.warn('Invalid Webflow site ID format, skipping deletion', {
-          requestId,
-          webhookId: webhookRecord.id,
-          siteId: siteId.substring(0, 30),
-        })
-        if (strict) throw new Error('Invalid Webflow siteId for webhook deletion')
         return
       }
 
@@ -212,7 +216,7 @@ export const webflowHandler: WebhookProviderHandler = {
         return
       }
 
-      const webflowApiUrl = `https://api.webflow.com/v2/sites/${siteId}/webhooks/${externalId}`
+      const webflowApiUrl = `https://api.webflow.com/v2/webhooks/${externalId}`
 
       const webflowResponse = await outboundFetch(webflowApiUrl, {
         method: 'DELETE',
@@ -241,64 +245,45 @@ export const webflowHandler: WebhookProviderHandler = {
   },
 
   async formatInput({ body, webhook }: FormatInputContext): Promise<FormatInputResult> {
-    const b = body as Record<string, unknown>
-    const providerConfig = toRecord(webhook.providerConfig)
-    const triggerId = providerConfig.triggerId as string | undefined
+    const data = getEventData(body)
+    const { triggerId } = toRecord(webhook.providerConfig)
     if (triggerId === 'webflow_form_submission') {
       return {
         input: {
-          siteId: b?.siteId || '',
-          formId: b?.formId || '',
-          name: b?.name || '',
-          id: b?.id || '',
-          submittedAt: b?.submittedAt || '',
-          data: b?.data || {},
-          schema: b?.schema || {},
-          formElementId: b?.formElementId || '',
+          siteId: data.siteId || '',
+          formId: data.formId || '',
+          name: data.name || '',
+          id: data.id || '',
+          submittedAt: data.submittedAt || '',
+          data: data.data || {},
+          schema: data.schema || [],
+          formElementId: data.formElementId || '',
         },
       }
     }
-    const { _cid, _id, ...itemFields } = b || ({} as Record<string, unknown>)
+    const { _cid, _id, ...itemFields } = data
     return {
       input: {
-        siteId: b?.siteId || '',
-        collectionId: (_cid || b?.collectionId || '') as string,
+        siteId: data.siteId || '',
+        collectionId: data.collectionId || _cid || '',
         payload: {
-          id: (_id || '') as string,
-          cmsLocaleId: (itemFields as Record<string, unknown>)?.cmsLocaleId || '',
-          lastPublished:
-            (itemFields as Record<string, unknown>)?.lastPublished ||
-            (itemFields as Record<string, unknown>)?.['last-published'] ||
-            '',
-          lastUpdated:
-            (itemFields as Record<string, unknown>)?.lastUpdated ||
-            (itemFields as Record<string, unknown>)?.['last-updated'] ||
-            '',
-          createdOn:
-            (itemFields as Record<string, unknown>)?.createdOn ||
-            (itemFields as Record<string, unknown>)?.['created-on'] ||
-            '',
-          isArchived:
-            (itemFields as Record<string, unknown>)?.isArchived ||
-            (itemFields as Record<string, unknown>)?._archived ||
-            false,
-          isDraft:
-            (itemFields as Record<string, unknown>)?.isDraft ||
-            (itemFields as Record<string, unknown>)?._draft ||
-            false,
-          fieldData: itemFields,
+          id: data.id || _id || '',
+          cmsLocaleId: data.cmsLocaleId || '',
+          lastPublished: data.lastPublished || data['last-published'] || '',
+          lastUpdated: data.lastUpdated || data['last-updated'] || '',
+          createdOn: data.createdOn || data['created-on'] || '',
+          isArchived: data.isArchived || data._archived || false,
+          isDraft: data.isDraft || data._draft || false,
+          fieldData: data.fieldData || itemFields,
         },
       },
     }
   },
 
   shouldSkipEvent({ webhook, body, requestId, providerConfig }: EventFilterContext) {
-    const configuredCollectionId = providerConfig.collectionId as string | undefined
+    const { collectionId: configuredCollectionId } = getWebflowTarget(providerConfig)
     if (configuredCollectionId) {
-      const obj = body as Record<string, unknown>
-      const payload = obj.payload as Record<string, unknown> | undefined
-      const payloadCollectionId = (payload?.collectionId ?? obj.collectionId) as string | undefined
-
+      const { collectionId: payloadCollectionId } = getEventData(body)
       if (payloadCollectionId && payloadCollectionId !== configuredCollectionId) {
         logger.info(
           `Webflow collection '${payloadCollectionId}' doesn't match configured collection '${configuredCollectionId}' for webhook ${webhook.id as string}, skipping`,

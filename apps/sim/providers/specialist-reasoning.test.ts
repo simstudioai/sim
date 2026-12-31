@@ -1,7 +1,7 @@
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderRequest } from '@/providers/types'
 

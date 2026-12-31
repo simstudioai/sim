@@ -3,8 +3,8 @@ import { useMutation } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type ApproveCliAuthBody,
-  type ApproveCliAuthResult,
   approveCliAuthContract,
+  type ApproveCliAuthResult,
 } from '@/lib/api/contracts'
 
 const logger = createLogger('CliAuthQuery')

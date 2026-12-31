@@ -110,7 +110,6 @@ beforeAll(async () => {
     createdBy: ownerId,
     name: 'Files fixture',
     config: {},
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),

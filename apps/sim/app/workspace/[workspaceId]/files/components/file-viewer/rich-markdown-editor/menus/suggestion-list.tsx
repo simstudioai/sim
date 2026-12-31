@@ -91,7 +91,7 @@ export function SuggestionList<T>({
   if (!hasOptions) {
     return (
       <div className={SUGGESTION_SURFACE_CLASS}>
-        <p role='status' className='px-2 py-1.5 text-[var(--text-tertiary)] text-caption'>
+        <p role='status' className='px-2 py-1.5 text-caption text-[var(--text-tertiary)]'>
           {emptyLabel}
         </p>
       </div>

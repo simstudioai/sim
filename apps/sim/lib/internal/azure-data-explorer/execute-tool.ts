@@ -46,8 +46,7 @@ function exceedsInputCap(input: unknown): boolean {
 }
 
 type PreparedOperation =
-  | { ok: true; run: () => Promise<AzureDataExplorerTable> }
-  | { ok: false; error: string }
+  { ok: true; run: () => Promise<AzureDataExplorerTable> } | { ok: false; error: string }
 
 /**
  * Parses the input for the identity the request runs as. The executor sets

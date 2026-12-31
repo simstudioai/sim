@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { permissionGroup, permissionGroupMember } from '@sim/db/schema'
+import { permissionGroup, permissionGroupWorkspace } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
@@ -16,8 +16,6 @@ const hoisted = vi.hoisted(() => ({
   group: vi.fn(),
   workspaces: vi.fn(),
   invalidWorkspaces: vi.fn(),
-  allConflict: vi.fn(),
-  scopeConflicts: vi.fn(),
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
@@ -26,10 +24,6 @@ vi.mock('@/lib/permission-groups/repository', () => ({
   loadGroupInOrganization: hoisted.group,
   getGroupWorkspaces: hoisted.workspaces,
   findWorkspacesNotInOrganization: hoisted.invalidWorkspaces,
-}))
-vi.mock('@/lib/permission-groups/application/group-membership', () => ({
-  findAllMembersWorkspaceConflict: hoisted.allConflict,
-  findScopeConflicts: hoisted.scopeConflicts,
 }))
 
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
@@ -55,7 +49,6 @@ const group = {
   createdAt: new Date(),
   updatedAt: new Date(),
   isDefault: false,
-  membershipMode: 'inherit',
   config: DEFAULT_PERMISSION_GROUP_CONFIG,
 }
 
@@ -64,15 +57,13 @@ beforeEach(() => {
   mocks.group.mockResolvedValue(group)
   mocks.workspaces.mockResolvedValue([{ id: 'workspace-1', name: 'Engineering' }])
   mocks.invalidWorkspaces.mockResolvedValue([])
-  mocks.allConflict.mockResolvedValue(null)
-  mocks.scopeConflicts.mockResolvedValue([])
   dbChainMockFns.returning.mockResolvedValue([{ ...group }])
 })
 
 describe('permission group mutation consistency', () => {
   it('accepts an explicitly empty workspace scope when promoting the default', async () => {
     dbChainMockFns.returning.mockResolvedValueOnce([{ ...group, isDefault: true }])
-    const result = await updatePermissionGroupRecord('org-1', 'group-1', {
+    const { group: result } = await updatePermissionGroupRecord('org-1', 'group-1', {
       isDefault: true,
       workspaceIds: [],
     })
@@ -100,40 +91,22 @@ describe('permission group mutation consistency', () => {
 
   it('demotes a default to an inactive scope when no workspace list is supplied', async () => {
     mocks.group.mockResolvedValueOnce({ ...group, isDefault: true })
-    const result = await updatePermissionGroupRecord('org-1', 'group-1', { isDefault: false })
+    const { group: result } = await updatePermissionGroupRecord('org-1', 'group-1', {
+      isDefault: false,
+    })
     expect(result.workspaceIds).toEqual([])
     expect(mocks.workspaces).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).toHaveBeenCalledOnce()
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
 
-  it('does not classify an empty explicit group as an all-member group', async () => {
-    mocks.group.mockResolvedValueOnce({ ...group, membershipMode: 'explicit' })
-    await updatePermissionGroupRecord('org-1', 'group-1', { workspaceIds: ['workspace-2'] })
-    expect(mocks.allConflict).not.toHaveBeenCalled()
-  })
-
-  it('rejects overlapping members before changing scope', async () => {
-    queueTableRows(permissionGroupMember, [{ userId: 'member-1' }])
-    mocks.scopeConflicts.mockResolvedValueOnce([
-      { userName: 'Member', conflictingGroupName: 'Other group' },
-    ])
+  it('rejects a workspace another group already lists, naming that group, without mutation', async () => {
+    queueTableRows(permissionGroupWorkspace, [{ groupName: 'Other', workspaceName: 'Engineering' }])
     await expect(
       updatePermissionGroupRecord('org-1', 'group-1', { workspaceIds: ['workspace-2'] })
-    ).rejects.toMatchObject({ code: 'conflict' })
+    ).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('"Other"') })
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).not.toHaveBeenCalled()
-  })
-
-  it('rejects a conflicting inherited scope without mutation', async () => {
-    mocks.allConflict.mockResolvedValueOnce({
-      conflictingGroupName: 'Other',
-      workspaceName: 'Engineering',
-    })
-    await expect(
-      updatePermissionGroupRecord('org-1', 'group-1', { workspaceIds: ['workspace-2'] })
-    ).rejects.toMatchObject({ code: 'conflict' })
-    expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
 
   it('rejects a duplicate name without demoting the current default', async () => {

@@ -55,7 +55,7 @@ function LogsGraphic() {
               style={{ width: row.detail, background: INK.detail }}
             />
           </span>
-          <span className='shrink-0 text-[var(--text-muted)] text-micro leading-none'>
+          <span className='shrink-0 text-micro leading-none text-[var(--text-muted)]'>
             {row.stamp}
           </span>
         </div>
@@ -69,8 +69,8 @@ export function LogsEmptyState() {
   return (
     <EmptyState
       graphic={<LogsGraphic />}
-      title='Logs'
-      description='Every workflow execution lands here, traced block by block.'
+      title='No logs yet'
+      description='Workflow runs appear here.'
       action={<EmptyStateDocsLink href={LOGS_DOCS_URL} />}
     />
   )

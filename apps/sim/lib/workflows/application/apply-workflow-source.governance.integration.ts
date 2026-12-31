@@ -11,7 +11,6 @@ import {
   member,
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -219,12 +218,6 @@ beforeAll(async () => {
     permissionGroupId: restrictedGroupId,
     workspaceId: governedWorkspaceId,
     organizationId,
-  })
-  await db.insert(permissionGroupMember).values({
-    id: generateId(),
-    permissionGroupId: restrictedGroupId,
-    organizationId,
-    userId: restrictedId,
   })
 })
 

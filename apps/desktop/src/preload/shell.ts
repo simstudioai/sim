@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { exposeCardWindow } from '@/preload/card-window'
 import { exposeShellTheme } from '@/preload/shell-theme'
 import type { ShellWindowApi } from '@/shared/shell'
 
@@ -14,3 +15,4 @@ const api: ShellWindowApi = {
 
 contextBridge.exposeInMainWorld('simShell', api)
 exposeShellTheme()
+exposeCardWindow()

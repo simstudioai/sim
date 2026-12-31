@@ -27,7 +27,7 @@ import type {
   VarKey,
 } from '../model'
 import { setOwn } from '../records'
-import { type LiftedBranches, liftBranches } from './branches'
+import { liftBranches, type LiftedBranches } from './branches'
 import type { CanonContext } from './context'
 import { canonicalEdges } from './edges'
 import { assignBlockKeys, assignVariableKeys } from './keys'

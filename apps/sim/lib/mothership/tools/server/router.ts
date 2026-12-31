@@ -40,7 +40,6 @@ import { listProjectsServerTool } from '@/lib/mothership/tools/server/project-li
 import { organizationSearchSourcesServerTool } from '@/lib/mothership/tools/server/search-sources'
 import { settingsServerTool } from '@/lib/mothership/tools/server/settings'
 import { testsServerTool } from '@/lib/mothership/tools/server/tests'
-import { getCredentialsServerTool } from '@/lib/mothership/tools/server/user/get-credentials'
 import { listWorkspacesServerTool } from '@/lib/mothership/tools/server/workspace-list'
 import { workspacesServerTool } from '@/lib/mothership/tools/server/workspaces'
 
@@ -87,8 +86,6 @@ const baseServerToolRegistry: Record<string, BaseServerTool> = {
   [generateVideoServerTool.name]: generateVideoServerTool,
   [generateAudioServerTool.name]: generateAudioServerTool,
   [ffmpegServerTool.name]: ffmpegServerTool,
-  // Not agent-reachable: the internal credentials route dispatches this directly.
-  [getCredentialsServerTool.name]: getCredentialsServerTool,
 }
 
 function getServerToolRegistry(): Record<string, BaseServerTool> {

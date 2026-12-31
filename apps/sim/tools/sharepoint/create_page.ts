@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointCreatePageResponse,
   SharepointPage,
@@ -32,7 +33,8 @@ export const createPageTool: ToolConfig<SharepointToolParams, SharepointCreatePa
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     siteSelector: {
       type: 'string',
@@ -63,7 +65,7 @@ export const createPageTool: ToolConfig<SharepointToolParams, SharepointCreatePa
   request: {
     url: (params) => {
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector) || 'root'
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages`
+      return microsoftGraphUrl(`/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages`)
     },
     method: 'POST',
     headers: (params) => ({

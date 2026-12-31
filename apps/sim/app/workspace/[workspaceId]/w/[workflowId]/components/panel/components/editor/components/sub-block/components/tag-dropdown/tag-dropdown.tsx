@@ -470,7 +470,7 @@ const FolderContents: React.FC<NestedTagRendererProps> = ({
           >
             <OverflowText label={child.display} className='flex-1' />
             {childType && childType !== 'any' && (
-              <span className='ml-auto text-[var(--text-muted-inverse)] text-micro'>
+              <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
                 {childType}
               </span>
             )}
@@ -505,7 +505,7 @@ const FolderContents: React.FC<NestedTagRendererProps> = ({
             }}
           >
             <OverflowText label={nestedChild.display} className='flex-1' />
-            <span className='ml-auto text-[var(--text-muted-inverse)] text-micro'>{'>'}</span>
+            <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>{'>'}</span>
           </PopoverItem>
         )
       })}
@@ -627,7 +627,7 @@ const NestedTagRenderer: React.FC<NestedTagRendererProps> = ({
     >
       <OverflowText label={nestedTag.display} className='flex-1' />
       {tagDescription && tagDescription !== 'any' && (
-        <span className='ml-auto text-[var(--text-muted-inverse)] text-micro'>
+        <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
           {tagDescription}
         </span>
       )}
@@ -700,7 +700,7 @@ const VariableTagItem: React.FC<{
         className='flex-1'
       />
       {variableInfo && (
-        <span className='ml-auto text-[var(--text-muted-inverse)] text-micro'>
+        <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
           {variableInfo.type}
         </span>
       )}
@@ -1520,8 +1520,8 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
           <PopoverScrollArea ref={scrollAreaRef}>
             <TagDropdownBackButton setSelectedIndex={setSelectedIndex} />
             {flatTagList.length === 0 ? (
-              <div className='px-1.5 py-2 text-[color-mix(in_srgb,var(--white)_60%,transparent)] text-caption'>
-                No matching tags found
+              <div className='px-1.5 py-2 text-caption text-[color-mix(in_srgb,var(--white)_60%,transparent)]'>
+                No tags found
               </div>
             ) : (
               <>

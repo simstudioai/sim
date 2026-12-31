@@ -98,11 +98,12 @@ describe('replaceWorkflowNormalizedState block locks against PostgreSQL', () => 
       const created = await createWorkflowWithState({
         id: workflowId,
         userId,
+        ownerIsStandIn: false,
         workspaceId,
         folderId: null,
         name: 'Locked blocks',
         state: seeded,
-        governance: { workspaceId: null, subjectUserId: null },
+        governance: { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
       })
       expect(created).toMatchObject({ success: true })
 
@@ -111,6 +112,7 @@ describe('replaceWorkflowNormalizedState block locks against PostgreSQL', () => 
         workspaceId: null,
         attributedUserId: userId,
         subjectUserId: null,
+        subjectHoldsGrants: false,
         state: {
           blocks: {
             // A record key that differs from the block's id must not slip past the lock.

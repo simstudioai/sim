@@ -1,0 +1,14 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 4ede9ac55159ede6d7a1c2c35f26a8be05d3404f..2b0717062df87a5a1db676e7217a1d107714ca59 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1663,7 +1663,8 @@ const subscriptions = { subscription: { fields: {
+ } } };
+ const user = { user: { fields: { stripeCustomerId: {
+ 	type: "string",
+-	required: false
++	required: false,
++	input: false
+ } } } };
+ const organization = { organization: { fields: { stripeCustomerId: {
+ 	type: "string",

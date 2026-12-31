@@ -15,7 +15,7 @@ vi.mock('@/lib/invitations/locks', () => ({
   acquireInvitationMutationLocks: vi.fn(),
 }))
 
-import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/core'
+import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revocation'
 
 describe('revokeInvitationWorkspaceGrantTx', () => {
   beforeEach(() => {

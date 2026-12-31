@@ -24,10 +24,7 @@ export const jiraCommentDeletedTrigger: TriggerConfig = {
     triggerId: 'jira_comment_deleted',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('comment_deleted'),
-    extraFields: buildJiraExtraFields(
-      'jira_comment_deleted',
-      'Filter which comment deletions trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_comment_deleted', true),
   }),
 
   outputs: buildCommentOutputs(),

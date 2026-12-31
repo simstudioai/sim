@@ -10,8 +10,8 @@ import {
   fetchProvider,
   isTransientProviderStatus,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 
 const SCOPES = VANTA_PERMISSION_OPTIONS.map((option) => option.value)

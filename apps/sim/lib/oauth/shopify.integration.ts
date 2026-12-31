@@ -182,6 +182,7 @@ beforeEach(async () => {
       providerId: 'shopify',
       accountId: index === 2 ? '999' : shopId,
       idToken: index === 2 ? 'unrelated.myshopify.com' : shopDomain,
+      tenantDomain: index === 2 ? 'unrelated.myshopify.com' : shopDomain,
       accessToken: 'fixture-access-0',
       refreshToken: 'fixture-refresh-0',
       accessTokenExpiresAt: new Date(Date.now() - 1000),
@@ -303,6 +304,7 @@ describe('Shopify offline installation tokens against PostgreSQL and HTTP', () =
     expect(saved).toHaveLength(2)
     expect(saved.every((row) => row.refreshToken === currentRefresh)).toBe(true)
     expect(saved.every((row) => row.idToken === shopDomain)).toBe(true)
+    expect(saved.every((row) => row.tenantDomain === shopDomain)).toBe(true)
     await db
       .update(account)
       .set({ accessTokenExpiresAt: new Date(0) })
@@ -330,13 +332,24 @@ describe('Shopify offline installation tokens against PostgreSQL and HTTP', () =
     identityRejectionStatus = 429
     await db
       .update(account)
-      .set({ idToken: 'different.myshopify.com' })
+      .set({ idToken: 'different.myshopify.com', tenantDomain: 'different.myshopify.com' })
       .where(eq(account.accountId, shopId))
     const before = await rows()
 
     await expect(connect()).rejects.toThrow(/Shopify shop response/)
 
     expect(await rows()).toEqual(before)
+  })
+
+  it('reconnects an install an older release saved without its tenant domain, and records it', async () => {
+    await db.update(account).set({ tenantDomain: null }).where(eq(account.accountId, shopId))
+
+    await connect()
+
+    const saved = (await rows()).filter((row) => row.accountId === shopId)
+    expect(saved).toHaveLength(2)
+    expect(saved.every((row) => row.refreshToken === currentRefresh)).toBe(true)
+    expect(saved.every((row) => row.tenantDomain === shopDomain)).toBe(true)
   })
 
   it('completes a reconnect draft without breaking saved credential links or sibling users', async () => {

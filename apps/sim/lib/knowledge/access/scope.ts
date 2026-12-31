@@ -33,8 +33,8 @@ import {
 import { loadConnectorPermissionGroupTokens } from '@/lib/knowledge/access/connector-permissions'
 import {
   domainMemberWildcard,
-  EXTERNAL_GROUP_STALE_AFTER_MS,
   emailDomain,
+  EXTERNAL_GROUP_STALE_AFTER_MS,
 } from '@/lib/knowledge/access/external-groups'
 import {
   type GitHubReaderCredential,
@@ -65,6 +65,7 @@ import {
   WORKSPACE_ACCESS_TOKENS,
   type WorkspaceAccessScope,
 } from '@/lib/knowledge/access/types'
+import { principalHasNoCaller } from '@/lib/mothership/auth/run-authority'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('KnowledgeAccessScope')
@@ -332,7 +333,8 @@ async function loadUserAccess(
  * that person's tokens; everything actorless — workspace API keys, scheduled,
  * webhook, chat, and MCP runs — gets the workspace pair, by policy. Never
  * consults a compatibility actor: a scheduled run must not inherit its
- * deployer's private documents.
+ * deployer's private documents, nor an outside inbox sender's run the
+ * workspace owner's.
  */
 export async function resolveKnowledgeAccessScope(
   principal: Principal,
@@ -357,7 +359,7 @@ async function resolveKnowledgeIdentity(
   }
   resourceScopeFromOwner(context)
   const subject = resolvePrincipalSubject(principal)
-  if (subject?.kind !== 'sim_user') {
+  if (subject?.kind !== 'sim_user' || principalHasNoCaller(principal)) {
     if (context.organizationId)
       throw new OrchestrationError('forbidden', 'Organization search requires a user subject')
     return { access: WORKSPACE_ACCESS_SCOPE, githubReaders: [], confluenceReaders: [] }

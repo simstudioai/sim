@@ -27,9 +27,9 @@ import { numberColumnType } from '@/lib/table/column-types/number'
 import {
   MULTI_SELECT_OPERATORS,
   MULTI_SELECT_OPS,
+  selectColumnType,
   SINGLE_SELECT_OPERATORS,
   SINGLE_SELECT_OPS,
-  selectColumnType,
 } from '@/lib/table/column-types/select'
 import { stringColumnType } from '@/lib/table/column-types/string'
 import { ttlColumnType } from '@/lib/table/column-types/ttl'

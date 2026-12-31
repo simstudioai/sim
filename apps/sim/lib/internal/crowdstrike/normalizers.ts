@@ -9,6 +9,7 @@ import type {
   CrowdStrikeAffectedEntity,
   CrowdStrikeAlert,
   CrowdStrikeCase,
+  CrowdStrikeDevice,
   CrowdStrikeFalconUser,
   CrowdStrikeHostGroup,
   CrowdStrikeIndicator,
@@ -92,6 +93,39 @@ export function normalizeHostGroup(resource: JsonRecord): CrowdStrikeHostGroup {
     createdBy: toStringOrNull(resource.created_by),
     createdTimestamp: toStringOrNull(resource.created_timestamp),
     modifiedBy: toStringOrNull(resource.modified_by),
+    modifiedTimestamp: toStringOrNull(resource.modified_timestamp),
+  }
+}
+
+export function normalizeDevice(resource: JsonRecord): CrowdStrikeDevice {
+  return {
+    deviceId: toStringOrNull(resource.device_id),
+    cid: toStringOrNull(resource.cid),
+    hostname: toStringOrNull(resource.hostname),
+    status: toStringOrNull(resource.status),
+    platformName: toStringOrNull(resource.platform_name),
+    osVersion: toStringOrNull(resource.os_version),
+    osProductName: toStringOrNull(resource.os_product_name),
+    productTypeDesc: toStringOrNull(resource.product_type_desc),
+    agentVersion: toStringOrNull(resource.agent_version),
+    localIp: toStringOrNull(resource.local_ip),
+    externalIp: toStringOrNull(resource.external_ip),
+    connectionIp: toStringOrNull(resource.connection_ip),
+    macAddress: toStringOrNull(resource.mac_address),
+    machineDomain: toStringOrNull(resource.machine_domain),
+    ou: getStringArray(resource.ou),
+    siteName: toStringOrNull(resource.site_name),
+    serialNumber: toStringOrNull(resource.serial_number),
+    systemManufacturer: toStringOrNull(resource.system_manufacturer),
+    systemProductName: toStringOrNull(resource.system_product_name),
+    lastLoginUser: toStringOrNull(resource.last_login_user),
+    email: toStringOrNull(resource.email),
+    hostHiddenStatus: toStringOrNull(resource.host_hidden_status),
+    reducedFunctionalityMode: toStringOrNull(resource.reduced_functionality_mode),
+    groups: getStringArray(resource.groups),
+    tags: getStringArray(resource.tags),
+    firstSeen: toStringOrNull(resource.first_seen),
+    lastSeen: toStringOrNull(resource.last_seen),
     modifiedTimestamp: toStringOrNull(resource.modified_timestamp),
   }
 }

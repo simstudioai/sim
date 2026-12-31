@@ -10,7 +10,11 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
+import {
+  exportFolderToZip,
+  extractWorkflowsFromZip,
+  parseWorkflowJson,
+} from '@/lib/workflows/operations/import-export'
 import { sanitizeForExport } from '@/lib/workflows/sanitization/json-sanitizer'
 
 /**
@@ -229,5 +233,24 @@ describe('workflow export -> import round trip', () => {
 
     expect(data).not.toBeNull()
     expect(elapsed).toBeLessThan(2000)
+  })
+})
+
+describe('folder export -> import round trip', () => {
+  it('numbers same-named folders within the length a folder name may have', async () => {
+    const name = 'n'.repeat(255)
+    const blob = await exportFolderToZip(
+      'Export',
+      [],
+      [
+        { id: 'a', name, parentId: null },
+        { id: 'b', name, parentId: null },
+      ]
+    )
+    const { metadata } = await extractWorkflowsFromZip(new File([blob], 'export.zip'))
+
+    const names = metadata?.folders?.map((folder) => folder.name) ?? []
+    expect(new Set(names).size).toBe(2)
+    expect(names.every((candidate) => candidate.length <= 255)).toBe(true)
   })
 })

@@ -26,28 +26,28 @@ function LinkWithPreview({ href, children }: { href: string; children: React.Rea
 
 const COMPONENTS = {
   p: ({ children }: React.HTMLAttributes<HTMLParagraphElement>) => (
-    <p className='mb-1 font-sans text-[var(--text-primary)] text-base leading-relaxed last:mb-0'>
+    <p className='mb-1 font-sans text-base leading-relaxed text-[var(--text-primary)] last:mb-0'>
       {children}
     </p>
   ),
 
   h1: ({ children }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h1 className='mt-10 mb-5 font-sans font-semibold text-2xl text-[var(--text-primary)]'>
+    <h1 className='mt-10 mb-5 font-sans text-2xl font-semibold text-[var(--text-primary)]'>
       {children}
     </h1>
   ),
   h2: ({ children }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h2 className='mt-8 mb-4 font-sans font-semibold text-[var(--text-primary)] text-xl'>
+    <h2 className='mt-8 mb-4 font-sans text-xl font-semibold text-[var(--text-primary)]'>
       {children}
     </h2>
   ),
   h3: ({ children }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h3 className='mt-7 mb-3 font-sans font-semibold text-[var(--text-primary)] text-lg'>
+    <h3 className='mt-7 mb-3 font-sans text-lg font-semibold text-[var(--text-primary)]'>
       {children}
     </h3>
   ),
   h4: ({ children }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h4 className='mt-5 mb-2 font-sans font-semibold text-[var(--text-primary)] text-base'>
+    <h4 className='mt-5 mb-2 font-sans text-base font-semibold text-[var(--text-primary)]'>
       {children}
     </h4>
   ),
@@ -84,8 +84,8 @@ const COMPONENTS = {
 
     return (
       <div className='my-6 overflow-hidden rounded-lg border border-[var(--border)] text-sm'>
-        <div className='flex items-center justify-between border-[var(--border)] border-b bg-[var(--surface-4)] px-4 py-1.5'>
-          <span className='font-sans text-[var(--text-tertiary)] text-xs'>
+        <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-4)] px-4 py-1.5'>
+          <span className='font-sans text-xs text-[var(--text-tertiary)]'>
             {codeProps.className?.replace('language-', '') || 'code'}
           </span>
           <CopyCodeButton
@@ -107,12 +107,12 @@ const COMPONENTS = {
   ),
 
   blockquote: ({ children }: React.HTMLAttributes<HTMLQuoteElement>) => (
-    <blockquote className='my-4 break-words border-[var(--border)] border-l-2 pl-4 font-sans text-[var(--text-primary)] italic [&>p:first-child]:mt-0 [&>p:last-child]:mb-0 [&>p]:my-2'>
+    <blockquote className='my-4 border-l-2 border-[var(--border)] pl-4 font-sans break-words text-[var(--text-primary)] italic [&>p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0'>
       {children}
     </blockquote>
   ),
 
-  hr: () => <hr className='my-8 border-[var(--border)] border-t' />,
+  hr: () => <hr className='my-8 border-t border-[var(--border)]' />,
 
   a: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <LinkWithPreview href={href || '#'} {...props}>
@@ -134,17 +134,17 @@ const COMPONENTS = {
     <tbody className='divide-y divide-[var(--border)] bg-[var(--surface-2)]'>{children}</tbody>
   ),
   tr: ({ children }: React.HTMLAttributes<HTMLTableRowElement>) => (
-    <tr className='border-[var(--border)] border-b transition-colors hover-hover:bg-[var(--surface-hover)]'>
+    <tr className='border-b border-[var(--border)] transition-colors hover-hover:bg-[var(--surface-hover)]'>
       {children}
     </tr>
   ),
   th: ({ children }: React.ThHTMLAttributes<HTMLTableCellElement>) => (
-    <th className='border-[var(--border)] border-r px-4 py-2 font-medium text-[var(--text-secondary)] last:border-r-0'>
+    <th className='border-r border-[var(--border)] px-4 py-2 font-medium text-[var(--text-secondary)] last:border-r-0'>
       {children}
     </th>
   ),
   td: ({ children }: React.TdHTMLAttributes<HTMLTableCellElement>) => (
-    <td className='break-words border-[var(--border)] border-r px-4 py-2 text-[var(--text-body)] last:border-r-0'>
+    <td className='border-r border-[var(--border)] px-4 py-2 break-words text-[var(--text-body)] last:border-r-0'>
       {children}
     </td>
   ),
@@ -156,7 +156,7 @@ const COMPONENTS = {
 
 const MarkdownRenderer = memo(function MarkdownRenderer({ content }: { content: string }) {
   return (
-    <div className='space-y-4 break-words font-sans text-[var(--text-primary)] text-base leading-relaxed'>
+    <div className='space-y-4 font-sans text-base leading-relaxed break-words text-[var(--text-primary)]'>
       <Streamdown mode='static' components={COMPONENTS}>
         {content.trim()}
       </Streamdown>

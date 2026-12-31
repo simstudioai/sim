@@ -1,3 +1,4 @@
+import { isSimHostedHostname } from '@sim/utils/site'
 import type { Command } from 'commander'
 import { cliVersion } from '#sim-cli/version'
 import { profileFrom } from '../context'
@@ -157,7 +158,7 @@ function typedFlags(command: Command): string[] {
 function endpointKind(command: Command): CommandEventProperties['endpoint_kind'] | undefined {
   try {
     const hostname = new URL(profileFrom(command).endpoint).hostname
-    return hostname === 'sim.ai' || hostname.endsWith('.sim.ai') ? 'hosted' : 'self_hosted'
+    return isSimHostedHostname(hostname) ? 'hosted' : 'self_hosted'
   } catch {
     return undefined
   }

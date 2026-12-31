@@ -30,6 +30,7 @@ import {
   v2ListKnowledgeTagsContract,
   v2RelocateKnowledgeFolderContract,
   v2RestoreKnowledgeBaseContract,
+  v2RestoreKnowledgeConnectorContract,
   v2SearchKnowledgeContract,
   v2SyncKnowledgeConnectorContract,
   v2UpdateKnowledgeBaseContract,
@@ -56,10 +57,10 @@ import {
   V2_BINARY_DOWNLOAD_HEADERS,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_API_KEY_DENIED,
-  WORKSPACE_ERRORS,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_API_KEY_DENIED,
+  WORKSPACE_ERRORS,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   defineOpenApiDocument,
@@ -89,6 +90,7 @@ const KNOWLEDGE_CONNECTOR_EXAMPLE = {
   lastSyncDocCount: 42,
   nextSyncAt: '2026-06-21T14:02:11.000Z',
   consecutiveFailures: 0,
+  restorableUntil: null,
   createdAt: '2026-06-01T09:14:00.000Z',
   updatedAt: '2026-06-20T14:02:11.000Z',
 } as const
@@ -661,7 +663,7 @@ const declaredRoutes = [
       applicationOperation: knowledgeOperations.deleteConnector,
       operationId: 'deleteKnowledgeConnector',
       summary: 'Delete knowledge connector',
-      description: `Delete a connector and optionally its synchronized documents. Documents are retained by default. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Delete a connector and optionally its synchronized documents. Documents are retained by default: when the organization's retention policy holds them, they are hidden until \`restorableUntil\` and can be brought back with the restore operation, and otherwise they remain as standalone documents. ${WORKSPACE_API_KEY_DENIED}`,
       errors: RESOURCE_ERRORS,
       success: {
         description: 'Connector deletion acknowledgement and document counts.',
@@ -692,9 +694,44 @@ const declaredRoutes = [
               deleted: true,
               documentsDeleted: 0,
               documentsKept: 42,
+              restorableUntil: '2026-07-20T14:03:00.000Z',
             },
           },
         ]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2RestoreKnowledgeConnectorContract,
+    knowledgeOperation({
+      applicationOperation: knowledgeOperations.restoreConnector,
+      operationId: 'restoreKnowledgeConnector',
+      summary: 'Restore knowledge connector',
+      description: `Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing on the next scheduler pass. Restoring a connector that is already connected succeeds without changing it. Fails with 409 once \`restorableUntil\` has passed. ${WORKSPACE_API_KEY_DENIED}`,
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'The connector and its documents were restored.' },
+    }),
+    {
+      query: v2RestoreKnowledgeConnectorContract.query,
+      params: documentedSchema(
+        v2RestoreKnowledgeConnectorContract.params,
+        'RestoreKnowledgeConnectorParams',
+        'Restore knowledge connector path parameters',
+        'Deleted knowledge connector selected for restore.'
+      ),
+      body: documentedSchema(
+        v2RestoreKnowledgeConnectorContract.body,
+        'RestoreKnowledgeConnectorRequest',
+        'Restore knowledge connector request',
+        'Workspace scope.',
+        [{ workspaceId: WORKSPACE_ID }]
+      ),
+      response: documentedSchema(
+        v2RestoreKnowledgeConnectorContract.response.schema,
+        'V2KnowledgeConnectorRestoreResponse',
+        'Knowledge connector restore response',
+        'Acknowledgement that the connector was restored.',
+        [{ data: { id: KNOWLEDGE_CONNECTOR_ID, restored: true, status: 'active' } }]
       ),
     }
   ),

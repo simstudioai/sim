@@ -213,6 +213,7 @@ function SidePanel({ origin }: SidePanelProps) {
         clearBlockedSelection()
     }
     let consumingIntent = false
+    let consumeAgain = false
     const currentIntent = (intent: CaptureIntent, windowId: number | undefined) => {
       const age = Date.now() - intent.createdAt
       return (
@@ -223,8 +224,14 @@ function SidePanel({ origin }: SidePanelProps) {
       )
     }
     const consumeIntent = async () => {
-      if (disposed || consumingIntent || reference.busy() || busyRef.current || pendingRef.current)
+      if (disposed) return
+      // A trigger during a pass, capture included, gets a pass of its own instead of waiting for
+      // the sweep: that pass returns at the guard below if the capture left a pending snapshot.
+      if (consumingIntent) {
+        consumeAgain = true
         return
+      }
+      if (reference.busy() || busyRef.current || pendingRef.current) return
       consumingIntent = true
       try {
         const window = await currentWindow
@@ -267,6 +274,10 @@ function SidePanel({ origin }: SidePanelProps) {
       } finally {
         processingManual = false
         consumingIntent = false
+        if (consumeAgain) {
+          consumeAgain = false
+          void consumeIntent()
+        }
       }
     }
     const storageChanged = (
@@ -300,9 +311,12 @@ function SidePanel({ origin }: SidePanelProps) {
     let handshake = 0
     const connect = async (sessionId: string) => {
       const current = ++handshake
-      if (sessionRef.current && sessionRef.current !== sessionId) invalidateSession()
+      const replaced = Boolean(sessionRef.current) && sessionRef.current !== sessionId
+      if (replaced) invalidateSession()
       sessionRef.current = sessionId
       connectedRef.current = false
+      // Intents queued behind the previous chat's capture expire now, not at the next sweep.
+      if (replaced) void consumeIntent()
       if (!(await reference.refreshPreference(sessionId))) return
       if (disposed || handshake !== current || sessionRef.current !== sessionId) return
       connectedRef.current = true
@@ -331,6 +345,7 @@ function SidePanel({ origin }: SidePanelProps) {
         return
       } else if (parsed.data.type === 'unavailable') {
         invalidateSession()
+        void consumeIntent()
       } else if (!connectedRef.current) {
         return
       } else if (parsed.data.type === 'composer-focused') {
@@ -391,7 +406,7 @@ function SidePanel({ origin }: SidePanelProps) {
     <main className='flex h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]'>
       <div
         className={
-          status ? 'shrink-0 px-3 py-2 text-[var(--text-secondary)] text-caption' : 'sr-only'
+          status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-secondary)]' : 'sr-only'
         }
         role='status'
       >

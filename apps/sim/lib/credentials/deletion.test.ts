@@ -123,8 +123,9 @@ describe('clearCredentialRefs', () => {
       const query = reads.find((query) => query.sql.includes(`FROM "${table}"`))
       expect(query).toBeDefined()
       const statement = normalizeSql(query!.sql)
+      const type = table === 'workflow_blocks' ? '"workflow_blocks"."type"' : 'NULL::text'
       expect(statement).toContain(
-        `WITH workspace_credential_refs AS MATERIALIZED ( SELECT "${table}"."id" AS id, "${table}"."${column}" AS value FROM "${table}" INNER JOIN "workflow" ON "workflow"."id" = "${table}"."workflow_id" WHERE "workflow"."workspace_id" = $1 ) SELECT id, value FROM workspace_credential_refs WHERE value::text LIKE $2`
+        `WITH workspace_credential_refs AS MATERIALIZED ( SELECT "${table}"."id" AS id, "${table}"."${column}" AS value, ${type} AS type FROM "${table}" INNER JOIN "workflow" ON "workflow"."id" = "${table}"."workflow_id" WHERE "workflow"."workspace_id" = $1 ) SELECT id, value, type FROM workspace_credential_refs WHERE value::text LIKE $2`
       )
       expect(statement).not.toContain('deleted_at')
       expect(query!.params).toEqual(['workspace-target', '%credential-target%'])

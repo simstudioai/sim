@@ -1,4 +1,4 @@
-import { prepareConversationGeneration } from '@/providers/conversation-generation'
+import type { Logger } from '@sim/logger'
 /**
  * Shared OpenAI Chat Completions streaming tool loop.
  *
@@ -11,13 +11,12 @@ import { prepareConversationGeneration } from '@/providers/conversation-generati
  * answer channel only for final turns. Tool args are assembled from streamed
  * `tool_calls` deltas (no blocking hybrid).
  */
-
-import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type OpenAI from 'openai'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
+import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
@@ -34,8 +33,8 @@ import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-eve
 import {
   isAbortError,
   parseToolArguments,
-  type StreamingToolLoopComplete,
   settleOpenTools,
+  type StreamingToolLoopComplete,
   terminateToolLoop,
 } from '@/providers/streaming-tool-loop-shared'
 import { enrichLastModelSegmentFromChatCompletions } from '@/providers/trace-enrichment'

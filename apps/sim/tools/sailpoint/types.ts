@@ -80,13 +80,7 @@ export interface SailPointListReviewItemsParams extends SailPointListParams {
 }
 
 type SailPointSearchIndex =
-  | 'accessprofiles'
-  | 'accountactivities'
-  | 'entitlements'
-  | 'events'
-  | 'identities'
-  | 'roles'
-  | '*'
+  'accessprofiles' | 'accountactivities' | 'entitlements' | 'events' | 'identities' | 'roles' | '*'
 
 interface SailPointSearchQuery {
   query?: string
@@ -144,14 +138,12 @@ export interface SailPointSearchBodyParams extends SailPointCredentials {
 }
 
 export interface SailPointSearchParams
-  extends SailPointSearchBodyParams,
-    SailPointPaginationParams {}
+  extends SailPointSearchBodyParams, SailPointPaginationParams {}
 
 export interface SailPointSearchCountParams extends SailPointSearchBodyParams {}
 
 export interface SailPointSearchAggregateParams
-  extends SailPointSearchBodyParams,
-    SailPointPaginationParams {}
+  extends SailPointSearchBodyParams, SailPointPaginationParams {}
 
 type SailPointAccessRequestType = 'GRANT_ACCESS' | 'REVOKE_ACCESS' | 'MODIFY_ACCESS'
 type SailPointRequestedItemType = 'ACCESS_PROFILE' | 'ROLE' | 'ENTITLEMENT'
@@ -207,6 +199,25 @@ export interface SailPointAccessRequestStatusParams extends SailPointListParams 
   regardingIdentity?: string
   assignedTo?: string
   requestState?: 'EXECUTING'
+}
+
+export interface SailPointAccountStateParams extends SailPointGetByIdParams {
+  forceProvisioning?: boolean
+}
+
+export interface SailPointUnlockAccountParams extends SailPointAccountStateParams {
+  unlockIdnAccount?: boolean
+}
+
+export interface SailPointListLifecycleStatesParams
+  extends SailPointCredentials, SailPointPaginationParams {
+  identityProfileId: string
+  sorters?: string
+}
+
+export interface SailPointSetLifecycleStateParams extends SailPointCredentials {
+  identityId: string
+  lifecycleStateId: string
 }
 
 export interface SailPointLoadAccountsParams extends SailPointCredentials {

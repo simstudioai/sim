@@ -38,11 +38,12 @@ import {
 describe('workspace file search dispatch PostgreSQL deadlines', () => {
   useDispatchSchema(database, mocks)
 
+  /** Each index, its table, and the migration whose recovery name a failed build is moved to. */
   const ownerIndexes = [
-    ['file_search_chunk_owner_content_idx', 'workspace_file_search_chunk'],
-    ['file_search_revision_owner_pending_idx', 'workspace_file_search_revision'],
-    ['file_search_revision_owner_status_idx', 'workspace_file_search_revision'],
-    ['workspace_files_search_owner_keyset_idx', 'workspace_files'],
+    ['file_search_chunk_owner_content_idx', 'workspace_file_search_chunk', '0403'],
+    ['file_search_revision_owner_pending_idx', 'workspace_file_search_revision', '0403'],
+    ['file_search_revision_owner_status_idx', 'workspace_file_search_revision', '0403'],
+    ['workspace_files_search_owner_cover_idx', 'workspace_files', '0529'],
   ] as const
 
   async function readOwnerIndexes() {
@@ -65,13 +66,13 @@ describe('workspace file search dispatch PostgreSQL deadlines', () => {
         SELECT id, workspace_id, 'searchable', 0 FROM workspace_file_search_build`
       const expected = (await readOwnerIndexes()).map(({ oid: _oid, ...index }) => index)
 
-      for (const [name, table] of ownerIndexes) {
+      for (const [name, table, recovery] of ownerIndexes) {
         await connection`DROP INDEX CONCURRENTLY ${connection(name)}`
         await expect(
           connection`CREATE UNIQUE INDEX CONCURRENTLY ${connection(name)} ON ${connection(table)} ((1))`
         ).rejects.toMatchObject({ code: '23505' })
         if (location === 'recovery')
-          await connection`ALTER INDEX ${connection(name)} RENAME TO ${connection(`${name}_failed_0403`)}`
+          await connection`ALTER INDEX ${connection(name)} RENAME TO ${connection(`${name}_failed_${recovery}`)}`
       }
       const invalid = await connection`SELECT count(*)::int AS count FROM pg_index i
         JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -484,7 +485,7 @@ describe('workspace file search dispatch PostgreSQL deadlines', () => {
       return rows.map((row: Record<string, unknown>) => row['QUERY PLAN']).join('\n')
     })
 
-    expect(plan).toContain('workspace_files_search_owner_keyset_idx')
+    expect(plan).toMatch(/Index Only Scan using workspace_files_search_owner_cover_idx/)
     expect(plan).toMatch(/Index Cond:.*ROW\(/)
   }, 30_000)
 

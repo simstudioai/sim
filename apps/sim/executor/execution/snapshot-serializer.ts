@@ -1,5 +1,9 @@
 import { unboxJsonPrimitive } from '@/lib/core/utils/boxed-primitives'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
+import {
+  legacyRunPersonFields,
+  readRunPersonClaim,
+} from '@/lib/internal/principals/run-person-claim'
 import type { DAG } from '@/executor/dag/builder'
 import type { EdgeManager } from '@/executor/execution/edge-manager'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
@@ -191,6 +195,7 @@ function buildExecutionSnapshot(
   edgeManager?: EdgeManager
 ): { snapshot: ExecutionSnapshot; state: SerializableExecutionState } {
   const metadataFromContext = context.metadata as ExecutionMetadata | undefined
+  const personClaim = metadataFromContext && readRunPersonClaim(metadataFromContext)
   let useDraftState: boolean
   if (metadataFromContext?.useDraftState !== undefined) {
     useDraftState = metadataFromContext.useDraftState
@@ -281,6 +286,7 @@ function buildExecutionSnapshot(
      * `null` is the actorless run and must survive as `null`, not as absence.
      */
     capabilityGovernedUserId: metadataFromContext?.capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants: metadataFromContext?.capabilityGovernedHoldsGrants,
     principal,
     billingAttribution: metadataFromContext?.billingAttribution,
     sessionUserId: metadataFromContext?.sessionUserId,
@@ -310,6 +316,8 @@ function buildExecutionSnapshot(
     stopAfterBlockId: metadataFromContext?.stopAfterBlockId,
     /** A resume by someone other than the run's person stays on the run for every later segment. */
     resumedBy: metadataFromContext?.resumedBy,
+    personClaim,
+    ...legacyRunPersonFields(personClaim),
   }
 
   const snapshot = new ExecutionSnapshot(

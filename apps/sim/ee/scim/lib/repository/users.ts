@@ -1,8 +1,9 @@
-import { type ScimUserAttributes, scimGroup, scimGroupMember, scimUser, user } from '@sim/db/schema'
+import { scimGroup, scimGroupMember, scimUser, type ScimUserAttributes, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { addressClaimed } from '@/ee/scim/lib/identity/address-claim'
 import { uniqueness } from '@/ee/scim/lib/protocol/errors'
 import type { ScimFilterTerm, ScimUserFilterField } from '@/ee/scim/lib/protocol/filter'
 import type { UserResourceRow } from '@/ee/scim/lib/protocol/resources'
@@ -92,6 +93,12 @@ export interface ScimUserRecord {
   userSuspendedAt: Date | null
 }
 
+/** One directory user, with what deciding a write to them needs. */
+export interface ScimUserForUpdate extends ScimUserRecord {
+  /** The account's address is its holder's, so the directory can't move it. */
+  addressClaimed: boolean
+}
+
 /** Group memberships for a set of provisioned users, for the `groups` attribute. */
 export async function loadGroupsForScimUsers(
   tx: DbOrTx,
@@ -146,9 +153,9 @@ export async function findScimUserById(
   tx: DbOrTx,
   connectionId: string,
   scimUserId: string
-): Promise<ScimUserRecord | null> {
+): Promise<ScimUserForUpdate | null> {
   const [row] = await tx
-    .select(USER_SELECTION)
+    .select({ ...USER_SELECTION, addressClaimed })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
     .where(and(eq(scimUser.connectionId, connectionId), eq(scimUser.id, scimUserId)))

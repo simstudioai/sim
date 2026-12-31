@@ -172,10 +172,18 @@ jobs:
       e2e_provider: ${{ steps.plan.outputs.e2e_provider }}
       e2e_app: ${{ steps.plan.outputs.e2e_app }}
     steps:
+      # Time limit and second attempt: see the changes job in checks.yml.
       - name: Checkout code
+        id: checkout
+        timeout-minutes: 2 # slowest healthy run in any job 45 s
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
+        with: &checkout-source-only
           persist-credentials: false
+      - name: Checkout code (second attempt)
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with: *checkout-source-only
 
       # e2e_provider is the trigger's list without the app image's inputs. An
       # exclusion is final under some-with-excludes, unlike in the `paths` trigger.
@@ -488,6 +496,9 @@ jobs:
   # leaves a published digest unsigned. The only job holding registry-write and
   # signing permissions besides `publish`, and it never runs for a pull request:
   # only for a push to, or a dispatch on, main or staging.
+  #
+  # GitHub-hosted with no shared build cache, whatever CI_PROVIDER says: a signed image
+  # is built only from this commit and its pinned inputs.
   image-publish:
     name: image-publish (${{ matrix.kind }}, ${{ matrix.arch }})
     needs: [plan]
@@ -496,7 +507,7 @@ jobs:
       needs.plan.outputs.publish == 'true' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.arch == 'arm64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404') || (matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -532,7 +543,7 @@ jobs:
       - name: Build and verify image
         uses: ./.github/actions/sandbox-image
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           kind: ${{ matrix.kind }}
           arch: ${{ matrix.arch }}
           tag: ${{ env.ARCH_REF }}
@@ -1091,7 +1102,7 @@ jobs:
       - name: Generate app secrets
         run: |
           set -euo pipefail
-          for name in AUTH ENCRYPTION INTERNAL CRON DB; do
+          for name in AUTH ENCRYPTION API_ENCRYPTION INTERNAL CRON DB; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::${value}"
             echo "E2E_${name}_SECRET=${value}" >> "$GITHUB_ENV"
@@ -1109,6 +1120,7 @@ jobs:
             --values .github/sandbox-kubernetes-e2e/app-values.yaml \
             --set "app.env.BETTER_AUTH_SECRET=${E2E_AUTH_SECRET}" \
             --set "app.env.ENCRYPTION_KEY=${E2E_ENCRYPTION_SECRET}" \
+            --set "app.env.API_ENCRYPTION_KEY=${E2E_API_ENCRYPTION_SECRET}" \
             --set "app.env.INTERNAL_API_SECRET=${E2E_INTERNAL_SECRET}" \
             --set "app.env.CRON_SECRET=${E2E_CRON_SECRET}" \
             --set "postgresql.auth.password=${E2E_DB_SECRET}" \

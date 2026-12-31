@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
-import { type WorkflowQueryScope, workflowKeys } from '@/hooks/queries/utils/workflow-keys'
+import { workflowKeys, type WorkflowQueryScope } from '@/hooks/queries/utils/workflow-keys'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const EMPTY_WORKFLOWS: WorkflowMetadata[] = []

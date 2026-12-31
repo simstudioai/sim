@@ -1,7 +1,11 @@
 import type { AwsIdentityCenterCheckAssignmentDeletionStatusBody } from '@/lib/api/contracts/tools/aws/identity-center-check-assignment-deletion-status'
 import type { AwsIdentityCenterCheckAssignmentStatusBody } from '@/lib/api/contracts/tools/aws/identity-center-check-assignment-status'
 import type { AwsIdentityCenterCreateAccountAssignmentBody } from '@/lib/api/contracts/tools/aws/identity-center-create-account-assignment'
+import type { AwsIdentityCenterCreateGroupMembershipBody } from '@/lib/api/contracts/tools/aws/identity-center-create-group-membership'
+import type { AwsIdentityCenterCreateUserBody } from '@/lib/api/contracts/tools/aws/identity-center-create-user'
 import type { AwsIdentityCenterDeleteAccountAssignmentBody } from '@/lib/api/contracts/tools/aws/identity-center-delete-account-assignment'
+import type { AwsIdentityCenterDeleteGroupMembershipBody } from '@/lib/api/contracts/tools/aws/identity-center-delete-group-membership'
+import type { AwsIdentityCenterDeleteUserBody } from '@/lib/api/contracts/tools/aws/identity-center-delete-user'
 import type { AwsIdentityCenterDescribeAccountBody } from '@/lib/api/contracts/tools/aws/identity-center-describe-account'
 import type { AwsIdentityCenterDescribeGroupBody } from '@/lib/api/contracts/tools/aws/identity-center-describe-group'
 import type { AwsIdentityCenterDescribeUserBody } from '@/lib/api/contracts/tools/aws/identity-center-describe-user'
@@ -11,17 +15,23 @@ import type { AwsIdentityCenterListAccountAssignmentsBody } from '@/lib/api/cont
 import type { AwsIdentityCenterListAccountsBody } from '@/lib/api/contracts/tools/aws/identity-center-list-accounts'
 import type { AwsIdentityCenterListAssignmentsForAccountBody } from '@/lib/api/contracts/tools/aws/identity-center-list-assignments-for-account'
 import type { AwsIdentityCenterListGroupMembershipsBody } from '@/lib/api/contracts/tools/aws/identity-center-list-group-memberships'
+import type { AwsIdentityCenterListGroupMembershipsForMemberBody } from '@/lib/api/contracts/tools/aws/identity-center-list-group-memberships-for-member'
 import type { AwsIdentityCenterListGroupsBody } from '@/lib/api/contracts/tools/aws/identity-center-list-groups'
 import type { AwsIdentityCenterListInstancesBody } from '@/lib/api/contracts/tools/aws/identity-center-list-instances'
 import type { AwsIdentityCenterListPermissionSetsBody } from '@/lib/api/contracts/tools/aws/identity-center-list-permission-sets'
+import type { AwsIdentityCenterListUsersBody } from '@/lib/api/contracts/tools/aws/identity-center-list-users'
 import {
   checkAssignmentCreationStatus,
   checkAssignmentDeletionStatus,
   createAccountAssignment,
+  createGroupMembership,
   createIdentityStoreClient,
   createOrganizationsClient,
   createSSOAdminClient,
+  createUser,
   deleteAccountAssignment,
+  deleteGroupMembership,
+  deleteUser,
   describeAccount,
   describeGroupById,
   describeUserById,
@@ -31,9 +41,11 @@ import {
   listAccountAssignmentsForPrincipal,
   listAccounts,
   listGroupMemberships,
+  listGroupMembershipsForMember,
   listGroups,
   listInstances,
   listPermissionSets,
+  listUsers,
 } from '@/lib/internal/identity-center/client'
 
 export async function executeIdentityCenterListInstances(
@@ -275,6 +287,95 @@ export async function executeIdentityCenterListGroupMemberships(
       client,
       input.identityStoreId,
       input.groupId,
+      input.maxResults,
+      input.nextToken,
+      signal
+    )
+  } finally {
+    client.destroy()
+  }
+}
+
+export async function executeIdentityCenterListUsers(
+  input: AwsIdentityCenterListUsersBody,
+  signal?: AbortSignal
+) {
+  const client = createIdentityStoreClient(input)
+  try {
+    return await listUsers(client, input.identityStoreId, input.maxResults, input.nextToken, signal)
+  } finally {
+    client.destroy()
+  }
+}
+
+export async function executeIdentityCenterCreateUser(
+  input: AwsIdentityCenterCreateUserBody,
+  signal?: AbortSignal
+) {
+  const client = createIdentityStoreClient(input)
+  try {
+    const result = await createUser(client, input, signal)
+    return { message: `User "${input.userName}" created`, ...result }
+  } finally {
+    client.destroy()
+  }
+}
+
+export async function executeIdentityCenterDeleteUser(
+  input: AwsIdentityCenterDeleteUserBody,
+  signal?: AbortSignal
+) {
+  const client = createIdentityStoreClient(input)
+  try {
+    await deleteUser(client, input.identityStoreId, input.userId, signal)
+    return { message: `User "${input.userId}" deleted` }
+  } finally {
+    client.destroy()
+  }
+}
+
+export async function executeIdentityCenterCreateGroupMembership(
+  input: AwsIdentityCenterCreateGroupMembershipBody,
+  signal?: AbortSignal
+) {
+  const client = createIdentityStoreClient(input)
+  try {
+    const result = await createGroupMembership(
+      client,
+      input.identityStoreId,
+      input.groupId,
+      input.userId,
+      signal
+    )
+    return { message: `User "${input.userId}" added to group "${input.groupId}"`, ...result }
+  } finally {
+    client.destroy()
+  }
+}
+
+export async function executeIdentityCenterDeleteGroupMembership(
+  input: AwsIdentityCenterDeleteGroupMembershipBody,
+  signal?: AbortSignal
+) {
+  const client = createIdentityStoreClient(input)
+  try {
+    await deleteGroupMembership(client, input.identityStoreId, input.membershipId, signal)
+    return { message: `Group membership "${input.membershipId}" deleted` }
+  } finally {
+    client.destroy()
+  }
+}
+
+export async function executeIdentityCenterListGroupMembershipsForMember(
+  input: AwsIdentityCenterListGroupMembershipsForMemberBody,
+  signal?: AbortSignal
+) {
+  const client = createIdentityStoreClient(input)
+  try {
+    return await listGroupMembershipsForMember(
+      client,
+      input.identityStoreId,
+      input.userId,
       input.maxResults,
       input.nextToken,
       signal

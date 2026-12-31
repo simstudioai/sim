@@ -54,9 +54,9 @@ import {
   seedKnowledgeMemberFixture,
 } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
-import { prepareSearchSource, readSearchIndex } from '@/lib/knowledge/application/sim-search'
 import { performCreateKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { createWorkspaceInTransaction } from '@/lib/workspaces/create'
+import { prepareSearchSource, readSearchIndex } from '@/ee/sim-search/application/sim-search'
 
 describe('Search source identity and concurrent creation', () => {
   const ids = createKnowledgeAclFixtureIds()
@@ -136,6 +136,7 @@ describe('Search source identity and concurrent creation', () => {
     const created = await db.transaction((tx) =>
       createWorkspaceInTransaction(tx, {
         userId: ids.aliceId,
+        grants: true,
         observedOrganizationId: null,
         governingPermissionGroupOrganizationId: null,
         name: 'Workspace atomic fixture',
@@ -200,6 +201,7 @@ describe('Search source identity and concurrent creation', () => {
       db.transaction(async (tx) => {
         const created = await createWorkspaceInTransaction(tx, {
           userId: ids.aliceId,
+          grants: true,
           observedOrganizationId: null,
           governingPermissionGroupOrganizationId: null,
           name: 'Workspace rollback fixture',

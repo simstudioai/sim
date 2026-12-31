@@ -16,8 +16,8 @@ import {
 } from '@sim/testing/mocks/billing-usage-reservation.mock'
 import { executionLimitsMock } from '@sim/testing/mocks/execution-limits.mock'
 import { loggingSessionMockFns } from '@sim/testing/mocks/logging-session.mock'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns, resetRedisConfigMock } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { utilsHelpersMock } from '@sim/testing/mocks/utils-helpers.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
@@ -39,7 +39,7 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/core/execution-limits', () => executionLimitsMock)
 vi.mock('@/lib/core/rate-limiter/rate-limiter', () => ({
-  RateLimiter: vi.fn(function (this: unknown) {
+  RateLimiter: vi.fn(function RateLimiter(this: unknown) {
     return { checkRateLimitWithSubscription: mockCheckRateLimit }
   }),
 }))
@@ -361,7 +361,7 @@ describe('preprocessExecution ban gate', () => {
     })
   })
 
-  it('reports a serialized attribution for another workspace before any gate result', async () => {
+  it('refuses a run queued for another workspace before any gate result', async () => {
     mockGetActivelyBannedUserIds.mockResolvedValue(['actor-1'])
 
     const result = await preprocessExecution({
@@ -371,7 +371,7 @@ describe('preprocessExecution ban gate', () => {
 
     expect(result).toMatchObject({
       success: false,
-      error: { statusCode: 500, message: 'Error resolving billing account' },
+      error: { statusCode: 409, code: 'WORKFLOW_MOVED', workflowState: 'moved' },
     })
   })
 
@@ -771,7 +771,8 @@ describe('preprocessExecution billing attribution', () => {
       plan: 'team_25000',
       currentUsage: 1,
       limit: 10,
-      member: {
+      constraint: {
+        kind: 'member',
         organizationId: 'org-1',
         actorUserId: 'actor-1',
         currentUsage: 2,

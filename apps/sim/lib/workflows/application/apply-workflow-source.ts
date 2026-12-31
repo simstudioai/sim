@@ -22,12 +22,12 @@ import {
   previewSource,
   refusalError,
   refusedOutcome,
-  type SourceOutcome,
-  type SourceProvenance,
-  type SourceTarget,
   sourceAnalyticsFacts,
   sourceApplyAudit,
   sourceCreateAudit,
+  type SourceOutcome,
+  type SourceProvenance,
+  type SourceTarget,
 } from '@/lib/workflows/application/source-pipeline'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 

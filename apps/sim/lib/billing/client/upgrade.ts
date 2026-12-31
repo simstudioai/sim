@@ -8,6 +8,7 @@ import { requestJson } from '@/lib/api/client/request'
 import { listCreatorOrganizationsContract } from '@/lib/api/contracts/organizations'
 import { subscriptionTransferContract } from '@/lib/api/contracts/user'
 import { client, useSession, useSubscription } from '@/lib/auth/client'
+import { SKIP_PRO_TRIAL_METADATA_KEY } from '@/lib/billing/constants'
 import { buildPlanName, getDisplayPlanName, isPaid } from '@/lib/billing/plan-helpers'
 import { hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { organizationKeys } from '@/hooks/queries/organization'
@@ -25,6 +26,8 @@ interface UpgradeOptions {
   creditTier?: number
   annual?: boolean
   organizationId?: string
+  /** Check out a paid plan without the free trial; the server honors it only where allowed. */
+  skipTrial?: boolean
 }
 
 export function useSubscriptionUpgrade() {
@@ -161,6 +164,7 @@ export function useSubscriptionUpgrade() {
           cancelUrl: currentUrl,
           ...(targetPlan === 'team' && { seats: CONSTANTS.INITIAL_TEAM_SEATS }),
           ...(annual && { annual: true }),
+          ...(options?.skipTrial && { metadata: { [SKIP_PRO_TRIAL_METADATA_KEY]: 'true' } }),
         } as const
 
         const finalParams = currentStripeSubscriptionId

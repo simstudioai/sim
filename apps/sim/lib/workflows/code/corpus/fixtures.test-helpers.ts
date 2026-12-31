@@ -21,9 +21,9 @@ import { isRecordLike, omit } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import {
   type BlockCatalog,
-  type CatalogSubBlock,
   canonicalize,
   catalogBlock,
+  type CatalogSubBlock,
   type ResourceKeyResolver,
 } from '@sim/workflow-code'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'

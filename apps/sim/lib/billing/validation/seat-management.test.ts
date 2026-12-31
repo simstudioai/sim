@@ -74,7 +74,7 @@ describe('validateSeatAvailability', () => {
   })
 
   it('uses the internal pending invitation count when checking seats', async () => {
-    queueSelectResponses([[{ count: 2 }], [{ count: 1 }]])
+    queueSelectResponses([[{ value: 2 }], [{ count: 1 }]])
 
     const result = await validateSeatAvailability('org-1', 1)
 

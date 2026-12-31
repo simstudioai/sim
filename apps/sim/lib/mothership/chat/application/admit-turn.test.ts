@@ -151,7 +151,7 @@ describe('organization turn admission through current private-chat authorization
   it.each(['agent', 'assistant', 'plan'] as const)(
     'switches the same chat to %s atomically with turn admission',
     async (mode) => {
-      setEnvFlags({ isMothershipBenchmarkEnabled: true })
+      setEnvFlags({ isMothershipPlanEnabled: true })
       queueTableRows(user, [{ role: 'admin' }])
       queueTableRows(settings, [{ superUserModeEnabled: true }])
       queueTableRows(copilotChats, [{ ...chat, mode: mode === 'agent' ? 'assistant' : 'agent' }])

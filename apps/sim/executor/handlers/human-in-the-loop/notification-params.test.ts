@@ -47,6 +47,7 @@ vi.mock('@/tools', () => toolsMock)
 import { getBlock } from '@/blocks/registry'
 import { PAUSE_RESUME } from '@/executor/constants'
 import { HumanInTheLoopBlockHandler } from '@/executor/handlers/human-in-the-loop/handler'
+import type { ExecutionContext } from '@/executor/types'
 import { ToolCallParamsError } from '@/providers/tool-params-error'
 
 toolsUtilsMockFns.mockGetTool.mockReturnValue({
@@ -71,7 +72,8 @@ toolsMockFns.mockExecuteTool.mockImplementation(
 /** Runs one notification whose channel was configured in ADVANCED mode. */
 async function runNotification(
   blockTypeId: string,
-  notifierType = 'notifier'
+  notifierType = 'notifier',
+  context: Partial<ExecutionContext> = {}
 ): Promise<Record<string, unknown>> {
   executed.length = 0
 
@@ -87,7 +89,7 @@ async function runNotification(
   } as never
 
   await new HumanInTheLoopBlockHandler().execute(
-    { workflowId: 'w', executionId: 'e', blockStates: new Map() } as never,
+    { workflowId: 'w', executionId: 'e', blockStates: new Map(), ...context } as never,
     block,
     {
       operation: PAUSE_RESUME.OPERATION.HUMAN,
@@ -124,6 +126,13 @@ describe('Human block notification params', () => {
 
   it('v2 skips a notification whose mapper rejects its params instead of sending raw ones', async () => {
     await runNotification('human_in_the_loop_v2', 'rejecting_notifier')
+    expect(executed).toEqual([])
+  })
+
+  it('sends nothing from a called workflow, whose approval link could never work', async () => {
+    await expect(
+      runNotification('human_in_the_loop_v2', 'notifier', { isChildExecution: true })
+    ).rejects.toThrow('inside a called workflow')
     expect(executed).toEqual([])
   })
 

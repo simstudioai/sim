@@ -170,9 +170,10 @@ describe('check-test-types command', () => {
   beforeEach(() => {
     fixture = mkdtempSync(path.join(REPO, 'node_modules/.test-types-'))
     mkdirSync(path.join(fixture, 'scripts'))
-    for (const file of ['scripts/check-test-types.ts', 'scripts/local-bin.ts']) {
-      copyFileSync(path.join(REPO, file), path.join(fixture, file))
-    }
+    copyFileSync(
+      path.join(REPO, 'scripts/check-test-types.ts'),
+      path.join(fixture, 'scripts/check-test-types.ts')
+    )
     writeFileSync(baselineFile(), `${JSON.stringify(BASELINE, null, 2)}\n`)
   })
 
@@ -295,13 +296,13 @@ describe('check-test-types command', () => {
       name: 'empty diagnostics from a compile that exited with errors',
       lines: [],
       status: { exitCode: 2, errorCount: 3 },
-      message: 'tsc exited with 2 but 0 errors were parsed',
+      message: 'bun check exited with 2 but 0 errors were parsed',
     },
     {
       name: 'errors from a compile that exited clean',
       lines: UNCHANGED,
       status: { exitCode: 0, errorCount: 3 },
-      message: 'tsc exited with 0 but 3 errors were parsed',
+      message: 'bun check exited with 0 but 3 errors were parsed',
     },
     {
       name: 'truncated diagnostics',
@@ -332,6 +333,6 @@ describe('check-test-types command', () => {
   it('fails when the summary disagrees with the parsed errors', () => {
     const result = run([...UNCHANGED, 'Found 4 errors in 2 files.'])
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain('tsc reported 4 errors but 3 were parsed')
+    expect(result.stderr).toContain('bun check reported 4 errors but 3 were parsed')
   })
 })

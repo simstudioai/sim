@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { getBrowserTimezone, isValidTimezone } from '@sim/utils/timezone'
-import type { QueryClient } from '@tanstack/react-query'
+import type { QueryClient, UseQueryOptions } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { getUserSettingsContract, updateUserSettingsContract } from '@/lib/api/contracts/user'
@@ -40,12 +40,18 @@ export async function refreshGeneralSettings(queryClient: QueryClient): Promise<
   }
 }
 
+/** Polling for a consumer that must notice changes made elsewhere while it stays mounted. */
+type GeneralSettingsOptions = Pick<
+  UseQueryOptions<GeneralSettings>,
+  'refetchInterval' | 'refetchIntervalInBackground'
+>
+
 /**
  * Hook to fetch general settings.
  * TanStack Query is now the single source of truth for general settings.
  */
-export function useGeneralSettings() {
-  const query = useQuery(generalSettingsQuery)
+export function useGeneralSettings(options: GeneralSettingsOptions = {}) {
+  const query = useQuery({ ...generalSettingsQuery, ...options })
 
   useEffect(() => {
     if (query.data?.theme) syncThemeToNextThemes(query.data.theme)
@@ -142,15 +148,14 @@ export function useTimezoneState(): TimezoneState {
   }
 }
 
-/**
- * Update general settings mutation
- */
+type EditableGeneralSettings = Omit<GeneralSettings, 'telemetryManagedByOrganization'>
+
 type UpdateSettingParams = {
-  [K in keyof GeneralSettings]: {
+  [K in keyof EditableGeneralSettings]: {
     key: K
-    value: GeneralSettings[K]
+    value: EditableGeneralSettings[K]
   }
-}[keyof GeneralSettings]
+}[keyof EditableGeneralSettings]
 
 export function useUpdateGeneralSetting() {
   const queryClient = useQueryClient()

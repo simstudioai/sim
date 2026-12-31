@@ -167,8 +167,10 @@ describe('memory message provenance', () => {
       status: 'exact',
       entries: [{ ...ENTRY, sourceValueHash: hashDurableSecretProvenanceValue(wire.data) }],
     })
+    /** The memory lock precedes the first read of the memory table, whatever authorization read. */
+    const firstMemoryRead = dbChainMockFns.from.mock.calls.findIndex(([table]) => table === memory)
     expect(dbChainMockFns.execute.mock.invocationCallOrder[0]).toBeLessThan(
-      dbChainMockFns.select.mock.invocationCallOrder[0]
+      dbChainMockFns.from.mock.invocationCallOrder[firstMemoryRead]
     )
     assert.isDefined(sidecar)
     queueStoredMemory(data, toArray<DurableSecretProvenanceEntry>(sidecar.entries))

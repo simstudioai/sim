@@ -17,4 +17,25 @@ describe('PowerBIBlock tool-call params', () => {
 
     expect(params).toMatchObject({ top: 25, skip: 5, filter: "contains(name,'Sales')" })
   })
+
+  it('carries the model export arguments, splitting comma-separated page names', () => {
+    const params = runToolCall(
+      {
+        format: 'PPTX',
+        pageNames: 'ReportSection1, ReportSection2',
+        reportLevelFilter: "Store/Territory eq 'NC'",
+        includeHiddenPages: 'true',
+        timeoutSeconds: '120',
+      },
+      'powerbi_export_report'
+    )
+
+    expect(params).toMatchObject({
+      format: 'PPTX',
+      pageNames: ['ReportSection1', 'ReportSection2'],
+      reportLevelFilter: "Store/Territory eq 'NC'",
+      includeHiddenPages: true,
+      timeoutSeconds: 120,
+    })
+  })
 })

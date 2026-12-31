@@ -195,7 +195,7 @@ export function CommandList() {
               {/* Left side: Icon and Label */}
               <div className='flex items-center gap-2'>
                 <Icon className='size-[14px] text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]' />
-                <span className='text-[var(--text-tertiary)] text-sm group-hover:text-[var(--text-primary)]'>
+                <span className='text-sm text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'>
                   {command.label}
                 </span>
               </div>
@@ -203,7 +203,7 @@ export function CommandList() {
               {/* Right side: Keyboard Shortcut */}
               <div className='flex items-center gap-1'>
                 <Button
-                  className='group-hover:-translate-y-0.5 w-[26px] py-[3px] text-caption hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm group-hover:text-[var(--text-primary)] group-hover:shadow-kbd'
+                  className='w-[26px] py-[3px] text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
                   variant='3d'
                 >
                   <span>⌘</span>
@@ -211,7 +211,7 @@ export function CommandList() {
                 {shortcuts.map((shortcut) => (
                   <Button
                     key={shortcut}
-                    className='group-hover:-translate-y-0.5 w-[26px] py-[3px] text-caption hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm group-hover:text-[var(--text-primary)] group-hover:shadow-kbd'
+                    className='w-[26px] py-[3px] text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
                     variant='3d'
                   >
                     {shortcut}

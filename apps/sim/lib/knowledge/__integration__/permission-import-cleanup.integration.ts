@@ -1,12 +1,12 @@
 import { db } from '@sim/db'
 import {
-  knowledgeConnectorPermissionImportGrant as grants,
-  knowledgeConnectorPermissionImport as imports,
   knowledgeBase,
   knowledgeConnector,
+  knowledgeConnectorPermissionImport as imports,
+  knowledgeConnectorPermissionImportGrant as grants,
+  knowledgeConnectorPermissionSnapshot as snapshots,
   organization,
   outboxEvent,
-  knowledgeConnectorPermissionSnapshot as snapshots,
   user,
   workspace,
 } from '@sim/db/schema'

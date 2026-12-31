@@ -11,10 +11,10 @@ import {
   type WorkspaceSearchFilters,
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/knowledge'
-import { exceedsGitHubTextLimit, readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
-import { array, object, string } from '@/lib/sim-search/live/http'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
-import type { NativeClient, NativePage } from '@/lib/sim-search/live/types'
+import { exceedsGitHubTextLimit, readGitHub, searchGitHub } from '@/lib/knowledge/live/github'
+import { array, object, string } from '@/lib/knowledge/live/http'
+import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
+import type { NativeClient, NativePage } from '@/lib/knowledge/live/types'
 
 /**
  * Read-only acceptance against GitHub's real API with the current gh login; no token is printed.

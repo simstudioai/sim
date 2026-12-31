@@ -7,12 +7,17 @@ import {
 import { billingSubscriptionMock } from '@sim/testing/mocks/billing-subscription.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetCreditBalanceForEntity, mockIsProTrialEligible } = vi.hoisted(() => ({
-  mockGetCreditBalanceForEntity: vi.fn(),
-  mockIsProTrialEligible: vi.fn(),
-}))
+const { mockGetCreditBalanceForEntity, mockIsProTrialEligible, mockHasPrepaidTrialRefusal } =
+  vi.hoisted(() => ({
+    mockHasPrepaidTrialRefusal: vi.fn(),
+    mockGetCreditBalanceForEntity: vi.fn(),
+    mockIsProTrialEligible: vi.fn(),
+  }))
 
-vi.mock('@/lib/billing/trial', () => ({ isProTrialEligible: mockIsProTrialEligible }))
+vi.mock('@/lib/billing/trial', () => ({
+  hasPrepaidTrialRefusal: mockHasPrepaidTrialRefusal,
+  isProTrialEligible: mockIsProTrialEligible,
+}))
 
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 
@@ -146,6 +151,7 @@ describe('GET /api/billing', () => {
     mockGetOrganizationSubscription.mockResolvedValue(ACTIVE_ORG_SUBSCRIPTION)
     mockGetCreditBalanceForEntity.mockResolvedValue(17)
     mockIsProTrialEligible.mockResolvedValue(false)
+    mockHasPrepaidTrialRefusal.mockResolvedValue(false)
   })
 
   it('keeps account billing personal even when an organization ID is supplied', async () => {

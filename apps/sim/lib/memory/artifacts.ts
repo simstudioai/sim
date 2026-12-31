@@ -1,10 +1,10 @@
 import { dbFor } from '@sim/db'
 import { executionLargeValues, memory, memoryArtifact } from '@sim/db/schema'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 import { stringifyBoundedJson } from '@/lib/core/utils/bounded-json'
 import {
-  collectLargeValueReferenceKeys,
+  collectLargeValueReferenceKeysInWorkspace,
   registerLargeValueOwner,
 } from '@/lib/execution/payloads/large-value-metadata'
 import { isLargeValueRef, type LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
@@ -81,7 +81,10 @@ export async function storeMemoryArtifact(
     .limit(1)
   if (!conversation) return undefined
 
-  const referencedKeys = collectLargeValueReferenceKeys(input.value, input.workspaceId)
+  const referencedKeys = await collectLargeValueReferenceKeysInWorkspace(
+    input.value,
+    input.workspaceId
+  )
   const envelope = { version: 1, encrypted: (await encryptSecret(json)).encrypted }
   const encoded = JSON.stringify(envelope)
   const size = Buffer.byteLength(encoded, 'utf8')
@@ -182,7 +185,7 @@ export async function readMemoryArtifact(input: ReadMemoryArtifactInput): Promis
   try {
     const { decrypted } = await decryptSecret(envelope.encrypted, { logFailure: false })
     if (Buffer.byteLength(decrypted, 'utf8') > MAX_MEMORY_ARTIFACT_BYTES) return undefined
-    const value: unknown = JSON.parse(decrypted)
+    const value = parseSecretJson(decrypted, { logFailure: false })
     return stringifyBoundedJson(value, MAX_MEMORY_ARTIFACT_BYTES) === undefined ? undefined : value
   } catch {
     return undefined

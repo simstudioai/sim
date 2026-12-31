@@ -17,13 +17,13 @@ export function UsageCalendar({ organizationId, timezone, workspaceId }: UsageCa
   return (
     <SettingsSection
       label='Usage heatmap'
-      action={<span className='text-[var(--text-muted)] text-small'>Last 365 days</span>}
+      action={<span className='text-small text-[var(--text-muted)]'>Last 365 days</span>}
     >
       {calendar.isError || !calendar.data ? (
         <ChartFrame
           height={172}
           loading={calendar.isPending}
-          error={calendar.isError ? 'Could not load daily usage' : undefined}
+          error={calendar.isError ? 'Failed to load daily usage' : undefined}
           onRetry={() => void calendar.refetch()}
         >
           {null}

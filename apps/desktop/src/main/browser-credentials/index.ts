@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import type {
+  BrowserAgentSignIn,
   BrowserCredentialConflictPolicy,
   BrowserCredentialMetadata,
 } from '@sim/desktop-bridge'
 import { app, clipboard } from 'electron'
 import { FillCoordinator, type FillCoordinatorDeps } from '@/main/browser-credentials/fill'
 import { authorizeForSecret, revokeSecretAuthorization } from '@/main/browser-credentials/os-auth'
-import { CredentialVault } from '@/main/browser-credentials/vault'
+import { type AgentSignInGrant, CredentialVault } from '@/main/browser-credentials/vault'
 import { clearSites } from '@/main/browser-sites'
 
 /** How long a copied password may sit on the clipboard before Sim clears it. */
@@ -47,9 +48,34 @@ export function listCredentials(): Promise<BrowserCredentialMetadata[]> {
   return credentialVault().list()
 }
 
+/** Sites the user chose never to save a password for. */
+export function listNeverSaved(): Promise<string[]> {
+  return credentialVault().listNeverSave()
+}
+
+/** Lets Sim offer to save passwords on a site again; resolves the remaining list. */
+export async function allowSaving(origin: string): Promise<string[]> {
+  const vault = credentialVault()
+  await vault.setNeverSave(origin, false)
+  return vault.listNeverSave()
+}
+
+/** Saved logins the agent may sign in with, without passwords. */
+export function listAgentSignIns(): Promise<BrowserAgentSignIn[]> {
+  return credentialVault().listAgentSignIns()
+}
+
+/** Stops the agent signing in with one saved login; resolves the remaining list. */
+export async function revokeAgentSignIn(grant: AgentSignInGrant): Promise<BrowserAgentSignIn[]> {
+  const vault = credentialVault()
+  await vault.setAgentSignIn(grant, false)
+  return vault.listAgentSignIns()
+}
+
 export async function forgetCredential(id: string): Promise<BrowserCredentialMetadata[]> {
   const vault = credentialVault()
   await vault.delete(id)
+  await vault.dropAgentSignIns(id)
   revokeSecretAuthorization(id)
   // A forgotten credential can remove the last match for the open page.
   await coordinatorInstance?.refreshAvailability()
@@ -136,6 +162,7 @@ export async function clearCredentials(): Promise<void> {
   // still reported success, leaving the previous user's OS-auth grant live
   // for whoever signs in next. Dropping the grant early only ever fails safe.
   revokeSecretAuthorization()
+  coordinatorInstance?.forgetTypedLogins()
   try {
     // Both attempted regardless of each other. Sequencing them in one `try`
     // made the second conditional on the first, so a vault file the OS would

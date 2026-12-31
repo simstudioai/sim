@@ -3,33 +3,39 @@ title: Zoom
 description: Find past meetings and read available transcripts, notes, and summaries
 ---
 
-When Zoom Search is enabled for your organization, connect your own account to find past meetings and read available artifacts. It uses **Member accounts** and the official Zoom Meetings MCP server, separately from workflow OAuth connections.
+Zoom Search finds past meetings and reads their transcripts, notes, and summaries. It uses **Member accounts** and only reads your meetings. The Search connection is separate from Zoom credentials used in workflows.
 
 ## Connect
 
-Zoom Search requires deployment enablement and organization access before setup or retrieval is available. Ask your admin about availability if Zoom is missing.
+Zoom Search must be enabled for your deployment and organization. If Zoom is missing, ask your admin.
 
 1. An admin adds **Zoom → Member accounts** in **Settings → Sources**.
-2. Each person opens **Integrations → Zoom**, selects **Connect**, and authorizes the read permissions. Your Zoom admin may need to approve the app.
-3. Return to Sim, confirm the account appears, and search a known meeting. Read the result and follow its source link.
+2. Open [Zoom in Sim Cloud](https://www.sim.ai/marketplace/zoom) or go to **Integrations → Zoom** on your deployment. Select **Connect Zoom** and authorize the read permissions. Your Zoom admin may need to approve the app.
+3. Search a known meeting.
 
-A workflow Zoom connection does not authorize Search. Its dedicated app registration prevents Search reauthorization from replacing or narrowing a workflow app's grant.
+### What Zoom needs
+
+- **A licensed Zoom user on Workplace Pro or higher**, which Zoom lists as a requirement. Smaller plans may still return results, but Zoom allows them fewer requests.
+- **Meeting summary or Smart Recording** must be on for the meetings you want to search. Zoom searches what these features produce, so a meeting without them may not be found by what was said in it.
+- **Access to the meeting.** You can read summaries and recordings of meetings you hosted, or that the host shared with you. Attending a meeting isn't always enough. See [Zoom's access rules](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0085220).
+
+A workflow Zoom connection does not authorize Search, and connecting or reconnecting Zoom for Search doesn't change a workflow's Zoom credential.
 
 ## Search and read meetings
 
 Open **Search → Assistant** and ask Sim: “Search Zoom for deployment rollback decisions last week and cite the transcript.” Use short plain keywords such as `deployment rollback`. Zoom matches topics, agendas, and available meeting content.
 
-Results identify past occurrences by UUID rather than recurring meeting number. Use native kind `meeting` when sending multiple queries to one account. `startDate` and `endDate` use actual start time, with an exclusive end. Continue `nextCursor` with the same account, query, and filters; rerun an expired continuation. [Zoom's Meetings API](https://developers.zoom.us/docs/api/meetings/) documents a 15-minute page-token lifetime; restart Search if the MCP continuation expires.
+Results identify past occurrences by UUID rather than recurring meeting number. Use native kind `meeting` when sending multiple queries to one account. `startDate` and `endDate` use actual start time, with an exclusive end. Continue `nextCursor` with the same account, query, and filters. A continuation expires after 15 minutes; search again if it has expired.
 
-Each page verifies at most ten candidates. Sorting that page does not establish the globally newest or oldest match. Boolean/field operators, project selection, ownership, and modification-date filters are unsupported.
+Each page returns at most ten meetings, and date sorting orders only that page, not every meeting in your account. Narrow the topic or dates to find the newest or oldest match. Boolean/field operators, project selection, ownership, and modification-date filters are unsupported.
 
-Reads return available timestamped transcripts, personal notes, and separately labeled AI summaries. Notes and summaries are not verbatim speech. Sim does not download recordings or transcribe audio. Recording, transcription, AI Companion settings, licenses, processing state, and sharing permissions determine which artifacts exist.
+Reads return available timestamped transcripts, with speaker names when Zoom provides them, personal notes, and separately labeled AI summaries. Notes and summaries are not verbatim speech. Sim does not download recordings or transcribe audio. Recording, transcription, AI Companion settings, licenses, processing state, and sharing permissions determine which artifacts exist.
 
-Missing artifacts do not prove a discussion never happened. Oversized or malformed reads fail explicitly; provider failures do not appear as complete searches with no matches.
+Oversized or malformed reads fail, and provider failures are reported, not shown as empty results.
 
 ## Self-hosted operator setup
 
-Zoom Search is disabled by default. Enable it with `ZOOM_SEARCH=true` for otherwise eligible organization scopes on a self-hosted deployment. Organization-targeted deployments can use the `zoom-search` AppConfig feature flag instead. Availability does not grant membership or provider access. Disabling the rollout blocks later Search setup and retrieval while retaining saved grants and conversations; members can still disconnect.
+Zoom Search is disabled by default. Enable it on a self-hosted deployment with `ZOOM_SEARCH=true`. Enabling it does not grant membership or provider access. Disabling it blocks later Search setup and retrieval but keeps saved grants and conversations; members can still disconnect.
 
 Configure a separate General, User-managed Search app with `ZOOM_MCP_CLIENT_ID` and `ZOOM_MCP_CLIENT_SECRET`. Enable `meeting:read:search` and `meeting:read:assets`. Register this exact callback in both the redirect field and OAuth allow list:
 
@@ -39,23 +45,25 @@ https://<your-sim-domain>/api/mcp/oauth/callback
 
 An internal app supports only its Zoom account. Other accounts require approved external distribution, including unlisted production apps; beta sharing has a separate approval process. Follow [Zoom's MCP app setup](https://developers.zoom.us/docs/mcp/servers/connect-to-zoom-mcp-servers/), [production distribution](https://developers.zoom.us/docs/build-flow/before-you-build/), and [beta sharing guidance](https://developers.zoom.us/docs/distribute/sharing-private-and-beta-apps/).
 
-The connection uses PKCE and `client_secret_basic`. Sim requests only those two read scopes and permits `search_meetings` and `get_meeting_assets`, even if discovery includes writes. Its fixed endpoint is `https://mcp.zoom.us/mcp/meeting/streamable`.
+Sim requests only those two read scopes and never creates, changes, or deletes Zoom data.
 
 ## Disconnect and troubleshoot
 
-Open **Integrations → Zoom**, select **Disconnect**, and confirm. Workflows that use this managed connection lose access too. Workflow blocks that use a separate Zoom OAuth connection keep their access.
+Disconnecting Zoom in **Integrations** also removes access for workflows using this managed connection; blocks with a separate Zoom OAuth connection keep theirs. Disconnecting doesn't delete meetings, recordings, or Sim conversations.
 
-To remove Zoom authorization too, open **Zoom App Marketplace → My Library**, find the Search app, and select **More → Remove**. Account admins may control removal. Disconnecting does not delete meetings/recordings or existing Sim conversations. [Zoom removal instructions](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0062865).
+To remove the app's authorization in Zoom too, open **Zoom App Marketplace → My Library**, find the Search app, and select **More → Remove**. Account admins may control removal. [Zoom removal instructions](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0062865).
 
 | Problem | Check |
 | --- | --- |
 | Connect unavailable | Check organization enablement, source setup, dedicated OAuth app, and Zoom app approval. |
 | **Reconnect** needed | Authorize the same account again. |
-| Meeting or text missing | Check Zoom access, topic/dates, recording/transcript/summary settings, and processing state. |
+| Meeting or text missing | Check that [Meeting summary or Smart Recording was on](#what-zoom-needs), that you hosted the meeting or were given access, the topic and dates, and whether Zoom is still processing it. |
+| Only some meetings listed, or a request limit message | Zoom limits requests per second for your whole Zoom account, across every app that uses it. Wait a moment and search again, or narrow the dates. |
 | Expired cursor or changed content | Search again before continuing. |
 
 ## Related docs
 
+- [Zoom's requirements for searching meetings](https://developers.zoom.us/docs/mcp/plug-ins-and-connectors/)
 - [Zoom Meetings MCP server](https://developers.zoom.us/docs/mcp/zoom-meetings-mcp-server/)
 - [Sim Privacy Policy](https://www.sim.ai/privacy) — data handling and deletion requests
 - [Contact support](mailto:help@sim.ai)

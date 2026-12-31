@@ -10,11 +10,12 @@ import type { ToolConfig } from '@/tools/types'
 export const refreshSessionTool: ToolConfig<ExcelSessionParams, ExcelRefreshSessionResponse> = {
   id: 'microsoft_excel_refresh_session',
   name: 'Microsoft Excel Refresh Session',
-  description: 'Refresh Session in a Microsoft Excel workbook.',
+  description:
+    'Keep a Microsoft Excel workbook session alive. Refresh before it has been idle about 5 minutes (about 7 minutes when changes are not saved); an expired session cannot be refreshed, so create a new one.',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: {
     ...EXCEL_WORKBOOK_PARAMS,
     sessionId: { ...EXCEL_WORKBOOK_PARAMS.sessionId, required: true },

@@ -50,7 +50,7 @@ vi.mock('@/lib/chat-deployments/queries', () => ({
   getChatDeploymentIdOwningIdentifier: mocks.getIdentifierOwner,
 }))
 vi.mock('@/lib/workflows/orchestration', () => workflowsOrchestrationMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 import { POST } from '@/app/api/chat/route'
 

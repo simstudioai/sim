@@ -4,6 +4,7 @@ import {
   isPayloadSizeLimitError,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { isMicrosoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { MAX_FILE_SIZE as KB_DOCUMENT_MAX_BYTES } from '@/lib/uploads/utils/validation'
 import type { ExternalDocument } from '@/connectors/types'
@@ -73,8 +74,6 @@ export function parseDefaultedUnlimitedSafeInteger(
   return parseOptionalUnlimitedSafeInteger(value, errorMessage)
 }
 
-const MICROSOFT_GRAPH_ORIGIN = 'https://graph.microsoft.com'
-
 export interface MicrosoftGraphTraversalState {
   nextLink?: string
   currentFolder?: string
@@ -139,7 +138,7 @@ function assertBoundedGraphString(
 export function assertMicrosoftGraphNextLink(value: unknown): string {
   assertBoundedGraphString(value, MICROSOFT_GRAPH_MAX_NEXT_LINK_BYTES, 'nextLink')
   const url = new URL(value.trim())
-  if (url.origin !== MICROSOFT_GRAPH_ORIGIN) {
+  if (!isMicrosoftGraphUrl(url)) {
     throw new Error('Refusing to follow a non-Microsoft Graph @odata.nextLink')
   }
   return url.toString()
@@ -343,7 +342,16 @@ function decodeCharacterReference(raw: string, code: number): string {
  * (`<https://acme.com>`), or a placeholder (`<redacted>`).
  */
 const HTML_TAG_PATTERN =
-  /<\/?(?:p|div|br|hr|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th|span|strong|em|b|i|u|a|code|pre|blockquote|img|figure)(?=[\s/>])[^>]*>/i
+  /<\/?(?:p|div|br|hr|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th|span|strong|em|b|i|u|a|code|pre|blockquote|img|figure)(?=[\s/>])/i
+
+/**
+ * The part of `value` a tag can lie in: up to its last `>`. A `<` past that point would scan to the
+ * end for a `>` that is not there, so matching tags in the whole text costs the square of its length
+ * when it repeats an unclosed `<`.
+ */
+function taggedPart(value: string): string {
+  return value.slice(0, value.lastIndexOf('>') + 1)
+}
 
 /**
  * Reports whether a value carries real HTML markup and is therefore worth routing
@@ -351,7 +359,7 @@ const HTML_TAG_PATTERN =
  * connectors cannot drift apart on what counts as markup.
  */
 export function looksLikeHtml(value: string): boolean {
-  return HTML_TAG_PATTERN.test(value)
+  return HTML_TAG_PATTERN.test(taggedPart(value))
 }
 
 /**
@@ -362,9 +370,9 @@ export function looksLikeHtml(value: string): boolean {
  * punctuation as numeric references, which previously reached the index verbatim.
  */
 export function htmlToPlainText(html: string): string {
-  return decodeHtmlEntities(html.replace(/<[^>]*>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim()
+  const tagged = taggedPart(html)
+  const text = tagged.replace(/<[^>]*>/g, ' ') + html.slice(tagged.length)
+  return decodeHtmlEntities(text).replace(/\s+/g, ' ').trim()
 }
 
 /**

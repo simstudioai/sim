@@ -23,6 +23,33 @@ function page(image = IMAGE) {
 describe('public link preview images', () => {
   beforeEach(() => fetchMock.mockReset())
 
+  it('uses the HTTP charset before a conflicting HTML declaration', async () => {
+    const html = Buffer.from('<meta charset="utf-8"><title>Café</title>', 'latin1')
+    fetchMock.mockResolvedValueOnce(
+      new Response(html, { headers: { 'content-type': 'text/html; Charset="windows-1252"' } })
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: 'Café' })
+  })
+
+  it('detects a legacy encoding from the HTML when the header omits it', async () => {
+    const html = Buffer.concat([
+      Buffer.from('<meta charset="shift_jis"><meta property="og:title" content="'),
+      Buffer.from('93fa967b8cea', 'hex'),
+      Buffer.from('">'),
+    ])
+    fetchMock.mockResolvedValueOnce(
+      new Response(html, { headers: { 'content-type': 'text/html' } })
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: '日本語' })
+  })
+
+  it('preserves UTF-8 when no charset is supplied', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('<title>Résumé</title>', { headers: { 'content-type': 'text/html' } })
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: 'Résumé' })
+  })
+
   it('normalizes a raster to a bounded thumbnail and guards both requests and redirects', async () => {
     const input = await sharp({
       create: { width: 1200, height: 630, channels: 3, background: '#5577aa' },
@@ -162,7 +189,7 @@ describe('public link preview images', () => {
       status,
       headers: { 'content-type': contentType },
     })
-    const read = vi.spyOn(response, 'text')
+    const read = vi.spyOn(response, 'arrayBuffer')
     fetchMock.mockResolvedValueOnce(response)
     expect(await fetchLinkPreview(PAGE)).toBeNull()
     expect(cancel).toHaveBeenCalledOnce()

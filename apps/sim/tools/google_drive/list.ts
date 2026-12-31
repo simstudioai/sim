@@ -31,7 +31,8 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the folder to list files from (internal use)',
+      description:
+        'ID of the folder to list files from. Takes precedence over the selected folder.',
     },
     query: {
       type: 'string',
@@ -39,6 +40,18 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
       visibility: 'user-or-llm',
       description:
         'Search term to filter files by name (e.g. "budget" finds files with "budget" in the name). Do NOT use Google Drive query syntax here - just provide a plain search term.',
+    },
+    fields: {
+      type: 'string',
+      required: false,
+      visibility: 'hidden',
+      description: 'Comma-separated Drive file fields to return (default: all)',
+    },
+    mimeType: {
+      type: 'string',
+      required: false,
+      visibility: 'hidden',
+      description: 'Only files of this MIME type, such as folders',
     },
     pageSize: {
       type: 'number',
@@ -71,7 +84,10 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
   request: {
     url: (params) => {
       const url = new URL('https://www.googleapis.com/drive/v3/files')
-      url.searchParams.append('fields', `files(${ALL_FILE_FIELDS}),nextPageToken,incompleteSearch`)
+      url.searchParams.append(
+        'fields',
+        `files(${params.fields || ALL_FILE_FIELDS}),nextPageToken,incompleteSearch`
+      )
       const driveId = params.driveId?.trim()
       if (driveId) {
         url.searchParams.append('corpora', 'drive')
@@ -100,6 +116,8 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
         const escapedFolderId = escapeQueryValue(folderId)
         conditions.push(`'${escapedFolderId}' in parents`)
       }
+      const mimeType = params.mimeType?.trim()
+      if (mimeType) conditions.push(`mimeType = '${escapeQueryValue(mimeType)}'`)
 
       // Combine all conditions with AND
       url.searchParams.append('q', conditions.join(' and '))

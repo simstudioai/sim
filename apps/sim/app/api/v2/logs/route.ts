@@ -1,7 +1,7 @@
 import { traceSpansSchema } from '@/lib/api/contracts/logs'
 import {
-  type V2LogListItem,
   v2ListLogsContract,
+  type V2LogListItem,
   v2LogStatusSchema,
 } from '@/lib/api/contracts/v2/logs'
 import {

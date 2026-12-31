@@ -1,296 +1,94 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import { db } from '@sim/db'
-import { customTools } from '@sim/db/schema'
-import { createLogger } from '@sim/logger'
-import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
-import { and, desc, eq, isNull, or } from 'drizzle-orm'
-import { type NextRequest, NextResponse } from 'next/server'
 import {
   deleteCustomToolContract,
   listCustomToolsContract,
   upsertCustomToolsContract,
 } from '@/lib/api/contracts/tools/custom'
-import { parseRequest } from '@/lib/api/server'
-import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
-import { generateRequestId } from '@/lib/core/utils/request'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { captureServerEvent } from '@/lib/posthog/server'
 import {
-  CustomToolTitleConflictError,
-  upsertCustomTools,
-} from '@/lib/workflows/custom-tools/operations'
-import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
+  defineInternalJsonRoute,
+  internalOrchestrationErrorPolicy,
+  internalRateLimits,
+  internalSessionAuth,
+} from '@/lib/api/server/routes'
+import { customToolOperations } from '@/lib/custom-tools/application/operations'
+import {
+  deleteAvailableCustomToolUseCase,
+  listAvailableCustomToolsUseCase,
+  upsertAvailableCustomToolsUseCase,
+} from '@/lib/custom-tools/application/use-cases'
+import { captureServerEvent } from '@/lib/posthog/server'
 
-const logger = createLogger('CustomToolsAPI')
-
-export const GET = withRouteHandler(async (request: NextRequest) => {
-  try {
-    const authResult = await checkSessionOrInternalAuth(request, { requireWorkflowId: false })
-    if (!authResult.success || !authResult.userId) {
-      logger.warn('Unauthorized custom tools access attempt')
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const parsed = await parseRequest(listCustomToolsContract, request, {})
-    if (!parsed.success) return parsed.response
-
-    const userId = authResult.userId
-    const { workspaceId, workflowId } = parsed.data.query
-
-    let resolvedWorkspaceId: string | null = workspaceId ?? null
-    let resolvedFromWorkflowAuthorization = false
-
-    if (!resolvedWorkspaceId && workflowId) {
-      const workflowAuthorization = await authorizeWorkflowByWorkspacePermission({
-        workflowId,
-        userId,
-        action: 'read',
-      })
-      if (!workflowAuthorization.allowed) {
-        logger.warn('Workflow authorization failed for custom tools', {
-          workflowId,
-          userId,
-          status: workflowAuthorization.status,
-        })
-        return NextResponse.json(
-          { error: workflowAuthorization.message || 'Access denied' },
-          { status: workflowAuthorization.status }
-        )
-      }
-
-      resolvedWorkspaceId = workflowAuthorization.workflow?.workspaceId ?? null
-      resolvedFromWorkflowAuthorization = true
-    }
-
-    if (resolvedWorkspaceId && !resolvedFromWorkflowAuthorization) {
-      const userPermission = await getUserEntityPermissions(
-        userId,
-        'workspace',
-        resolvedWorkspaceId
-      )
-      if (!userPermission) {
-        logger.warn(`User ${userId} does not have access to workspace ${resolvedWorkspaceId}`)
-        return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-      }
-    }
-
-    const conditions = []
-
-    if (resolvedWorkspaceId) {
-      conditions.push(eq(customTools.workspaceId, resolvedWorkspaceId))
-    }
-
-    conditions.push(and(isNull(customTools.workspaceId), eq(customTools.userId, userId)))
-
-    const result = await db
-      .select()
-      .from(customTools)
-      .where(or(...conditions))
-      .orderBy(desc(customTools.createdAt))
-
-    return NextResponse.json({ data: result }, { status: 200 })
-  } catch (error) {
-    logger.error('Error fetching custom tools:', error)
-    return NextResponse.json({ error: 'Failed to fetch custom tools' }, { status: 500 })
-  }
+/**
+ * The workspace editor's custom-tool surface: session authentication, the
+ * editor's wire shapes, and product analytics. Authorization (workspace role and
+ * the `custom_tools.use` permission-group capability) and semantic audit belong
+ * to the custom-tool use cases the v2 API and the Assistant call as well.
+ */
+export const GET = defineInternalJsonRoute({
+  contract: listCustomToolsContract,
+  auth: internalSessionAuth,
+  operation: customToolOperations.listAvailable,
+  rateLimit: internalRateLimits.none({
+    reason: 'Authenticated workspace UI custom tool reads retain their existing admission policy.',
+  }),
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ query }) => ({ workspaceId: query.workspaceId }),
+  useCase: listAvailableCustomToolsUseCase,
+  present: ({ tools }) => ({ data: tools }),
 })
 
-export const POST = withRouteHandler(async (req: NextRequest) => {
-  const requestId = generateRequestId()
-
-  try {
-    const authResult = await checkSessionOrInternalAuth(req, { requireWorkflowId: false })
-    if (!authResult.success || !authResult.userId) {
-      logger.warn('Unauthorized custom tools update attempt')
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const parsed = await parseRequest(
-      upsertCustomToolsContract,
-      req,
-      {},
-      {
-        invalidJson: 'throw',
-        validationErrorResponse: (error) => {
-          logger.warn('Invalid custom tools data', { errors: error.issues })
-          return NextResponse.json(
-            {
-              error: 'Invalid request data',
-              details: error.issues,
-            },
-            { status: 400 }
-          )
-        },
-      }
-    )
-    if (!parsed.success) return parsed.response
-
-    const userId = authResult.userId
-    const { tools, workspaceId, source } = parsed.data.body
-
-    if (!workspaceId) {
-      logger.warn('Missing workspaceId in request body')
-      return NextResponse.json({ error: 'workspaceId is required' }, { status: 400 })
-    }
-
-    const userPermission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
-    if (!userPermission) {
-      logger.warn(`User ${userId} does not have access to workspace ${workspaceId}`)
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-    }
-
-    if (userPermission !== 'admin' && userPermission !== 'write') {
-      logger.warn(`User ${userId} does not have write permission for workspace ${workspaceId}`)
-      return NextResponse.json({ error: 'Write permission required' }, { status: 403 })
-    }
-
-    const resultTools = await upsertCustomTools({
-      tools,
-      workspaceId,
-      userId,
-      requestId,
-    })
-
-    for (const tool of resultTools) {
+export const POST = defineInternalJsonRoute({
+  contract: upsertCustomToolsContract,
+  auth: internalSessionAuth,
+  operation: customToolOperations.upsert,
+  rateLimit: internalRateLimits.none({
+    reason: 'Authenticated workspace UI custom tool saves retain their existing admission policy.',
+  }),
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ body }) => body,
+  useCase: upsertAvailableCustomToolsUseCase,
+  onSuccess: ({ principal, input, result }) => {
+    for (const tool of result.saved) {
       captureServerEvent(
-        userId,
+        principal.userId,
         'custom_tool_saved',
-        { tool_id: tool.id, workspace_id: workspaceId, tool_name: tool.title, source },
         {
-          groups: { workspace: workspaceId },
+          tool_id: tool.id,
+          workspace_id: input.workspaceId,
+          tool_name: tool.title,
+          source: input.source,
+        },
+        {
+          groups: { workspace: input.workspaceId },
           setOnce: { first_custom_tool_saved_at: new Date().toISOString() },
         }
       )
-
-      recordAudit({
-        workspaceId,
-        actorId: userId,
-        actorName: authResult.userName ?? undefined,
-        actorEmail: authResult.userEmail ?? undefined,
-        action: AuditAction.CUSTOM_TOOL_CREATED,
-        resourceType: AuditResourceType.CUSTOM_TOOL,
-        resourceId: tool.id,
-        resourceName: tool.title,
-        description: `Created/updated custom tool "${tool.title}"`,
-        metadata: { source },
-      })
     }
-
-    return NextResponse.json({ success: true, data: resultTools })
-  } catch (error) {
-    if (error instanceof CustomToolTitleConflictError) {
-      return NextResponse.json({ error: error.message }, { status: 409 })
-    }
-    if (getPostgresErrorCode(error) === '23505') {
-      return NextResponse.json(
-        { error: 'A custom tool with that title already exists in this workspace' },
-        { status: 409 }
-      )
-    }
-    logger.error('Error updating custom tools', error)
-    const errorMessage = getErrorMessage(error, 'Failed to update custom tools')
-    return NextResponse.json({ error: errorMessage }, { status: 500 })
-  }
+  },
+  present: ({ tools }) => ({ success: true as const, data: tools }),
 })
 
-export const DELETE = withRouteHandler(async (request: NextRequest) => {
-  const parsed = await parseRequest(
-    deleteCustomToolContract,
-    request,
-    {},
-    {
-      validationErrorResponse: (error) => {
-        logger.warn('Missing tool ID for deletion')
-        return NextResponse.json(
-          {
-            error: 'Tool ID is required',
-            details: error.issues,
-          },
-          { status: 400 }
-        )
-      },
-    }
-  )
-  if (!parsed.success) return parsed.response
-
-  const { id: toolId, workspaceId, source } = parsed.data.query
-
-  try {
-    const authResult = await checkSessionOrInternalAuth(request, { requireWorkflowId: false })
-    if (!authResult.success || !authResult.userId) {
-      logger.warn('Unauthorized custom tool deletion attempt')
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const userId = authResult.userId
-
-    const existingTool = await db
-      .select()
-      .from(customTools)
-      .where(eq(customTools.id, toolId))
-      .limit(1)
-
-    if (existingTool.length === 0) {
-      logger.warn(`Tool not found: ${toolId}`)
-      return NextResponse.json({ error: 'Tool not found' }, { status: 404 })
-    }
-
-    const tool = existingTool[0]
-
-    if (tool.workspaceId) {
-      if (!workspaceId) {
-        logger.warn('Missing workspaceId for workspace-scoped tool')
-        return NextResponse.json({ error: 'workspaceId is required' }, { status: 400 })
-      }
-
-      const userPermission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
-      if (!userPermission) {
-        logger.warn(`User ${userId} does not have access to workspace ${workspaceId}`)
-        return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-      }
-
-      if (userPermission !== 'admin' && userPermission !== 'write') {
-        logger.warn(`User ${userId} does not have write permission for workspace ${workspaceId}`)
-        return NextResponse.json({ error: 'Write permission required' }, { status: 403 })
-      }
-
-      if (tool.workspaceId !== workspaceId) {
-        logger.warn(`Tool ${toolId} does not belong to workspace ${workspaceId}`)
-        return NextResponse.json({ error: 'Tool not found' }, { status: 404 })
-      }
-    } else if (tool.userId !== userId) {
-      logger.warn(`User ${userId} attempted to delete tool they don't own: ${toolId}`)
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-    }
-
-    await db.delete(customTools).where(eq(customTools.id, toolId))
-
-    const toolWorkspaceId = tool.workspaceId ?? workspaceId ?? ''
+export const DELETE = defineInternalJsonRoute({
+  contract: deleteCustomToolContract,
+  auth: internalSessionAuth,
+  operation: customToolOperations.deleteAvailable,
+  rateLimit: internalRateLimits.none({
+    reason:
+      'Authenticated workspace UI custom tool deletions retain their existing admission policy.',
+  }),
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ query }) => ({
+    workspaceId: query.workspaceId,
+    toolId: query.id,
+    source: query.source,
+  }),
+  useCase: deleteAvailableCustomToolUseCase,
+  onSuccess: ({ principal, input, result }) => {
     captureServerEvent(
-      userId,
+      principal.userId,
       'custom_tool_deleted',
-      { tool_id: toolId, workspace_id: toolWorkspaceId, source },
-      toolWorkspaceId ? { groups: { workspace: toolWorkspaceId } } : undefined
+      { tool_id: result.tool.id, workspace_id: input.workspaceId, source: input.source },
+      { groups: { workspace: input.workspaceId } }
     )
-
-    recordAudit({
-      workspaceId: tool.workspaceId || undefined,
-      actorId: userId,
-      actorName: authResult.userName ?? undefined,
-      actorEmail: authResult.userEmail ?? undefined,
-      action: AuditAction.CUSTOM_TOOL_DELETED,
-      resourceType: AuditResourceType.CUSTOM_TOOL,
-      resourceId: toolId,
-      resourceName: tool.title,
-      description: `Deleted custom tool "${tool.title}"`,
-      metadata: { source },
-    })
-
-    logger.info(`Deleted tool: ${toolId}`)
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    logger.error('Error deleting custom tool:', error)
-    return NextResponse.json({ error: 'Failed to delete custom tool' }, { status: 500 })
-  }
+  },
+  present: () => ({ success: true as const }),
 })

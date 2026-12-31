@@ -47,7 +47,7 @@ describe('/api/desktop/tool/file', () => {
   beforeEach(() => {
     mockGetSession.mockResolvedValue(session)
     mockAdmit.mockResolvedValue(undefined)
-    mockRead.mockResolvedValue({ file: { name: 'Q3 plan.pdf' }, content: Buffer.from('%PDF') })
+    mockRead.mockResolvedValue({ name: 'Q3 plan.pdf', content: Buffer.from('%PDF') })
     mockSave.mockResolvedValue({
       file: { name: 'report.csv', size: 3, folderPath: null, vfsNamespace: 'files' },
     })

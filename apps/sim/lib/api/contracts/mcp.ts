@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 import { v2TimestampSchema } from '@/lib/api/contracts/v2/shared'
 import { MANAGED_MCP_CONNECTOR_IDS } from '@/lib/credential-groups/managed-mcp-connectors'
+import { MCP_OAUTH_CALLBACK_PATH } from '@/lib/mcp/oauth/redirect-url'
 import type { McpToolSchema, McpToolSchemaProperty } from '@/lib/mcp/types'
 
 const MAX_MCP_REFRESH_SERVER_IDS = 100
@@ -30,10 +31,7 @@ const optionalConnectionStatusFromNullableSchema = z.preprocess(
   (value) => (value === null ? undefined : value),
   // `connection_status` is a free-text column; tolerate an off-enum value as undefined
   // rather than failing the whole list's validation.
-  z
-    .enum(['connected', 'disconnected', 'error'])
-    .optional()
-    .catch(undefined)
+  z.enum(['connected', 'disconnected', 'error']).optional().catch(undefined)
 )
 
 const optionalHeadersFromNullableSchema = z.preprocess(
@@ -465,7 +463,7 @@ export const startMcpOauthContract = defineRouteContract({
 
 /**
  * Provider can return any subset depending on the outcome:
- * - success: `state` + `code`
+ * - success: `state` + `code` + `iss` from servers that say who issued the code (RFC 9207)
  * - provider error: `error` + optional `error_description` + optional `state`
  * - malformed callback: nothing
  * All fields are optional so the route can render an HTML error page itself.
@@ -473,13 +471,14 @@ export const startMcpOauthContract = defineRouteContract({
 const mcpOauthCallbackQuerySchema = z.object({
   state: z.string().optional(),
   code: z.string().optional(),
+  iss: z.string().optional(),
   error: z.string().optional(),
   error_description: z.string().optional(),
 })
 
 export const mcpOauthCallbackContract = defineRouteContract({
   method: 'GET',
-  path: '/api/mcp/oauth/callback',
+  path: MCP_OAUTH_CALLBACK_PATH,
   query: mcpOauthCallbackQuerySchema,
   response: { mode: 'text' },
 })

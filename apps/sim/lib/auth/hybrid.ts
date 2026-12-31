@@ -1,10 +1,10 @@
 import type { WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { NextRequest } from 'next/server'
-import { API_KEY_HEADER, BEARER_PREFIX } from '@/lib/api/server/credential-headers'
-import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
+import { actionableApiKeyError } from '@/lib/api-key/policy-messages'
 import { apiKeyPrincipal } from '@/lib/api-key/principal'
 import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-key/service'
+import { API_KEY_HEADER, BEARER_PREFIX } from '@/lib/api/server/credential-headers'
 import { getSession } from '@/lib/auth'
 import { type InternalSandboxProfile, verifyInternalToken } from '@/lib/auth/internal'
 
@@ -230,7 +230,7 @@ export async function checkHybridAuth(
 
       return {
         success: false,
-        error: result.expired ? API_KEY_EXPIRED : 'Invalid API key',
+        error: actionableApiKeyError(result.error) ?? 'Invalid API key',
       }
     }
 

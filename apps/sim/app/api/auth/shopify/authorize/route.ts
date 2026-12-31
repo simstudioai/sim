@@ -189,14 +189,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       clientSecret,
     })
 
-    const oauthUrl =
-      `https://${cleanShop}/admin/oauth/authorize?` +
-      new URLSearchParams({
-        client_id: clientId,
-        scope: SHOPIFY_SCOPES,
-        redirect_uri: redirectUri,
-        state: state,
-      }).toString()
+    const oauthUrl = `https://${cleanShop}/admin/oauth/authorize?${new URLSearchParams({
+      client_id: clientId,
+      scope: SHOPIFY_SCOPES,
+      redirect_uri: redirectUri,
+      state: state,
+    }).toString()}`
 
     logger.info('Initiating Shopify OAuth:', {
       shop: cleanShop,

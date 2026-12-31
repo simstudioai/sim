@@ -5,24 +5,25 @@ import { toError } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import {
-  updateWorkflowMcpServerBodySchema,
+  deleteWorkflowMcpServerContract,
+  updateWorkflowMcpServerContract,
   workflowMcpServerParamsSchema,
 } from '@/lib/api/contracts/workflow-mcp-servers'
+import {
+  defineInternalJsonRoute,
+  internalOrchestrationErrorPolicy,
+  internalRateLimits,
+  internalSessionAuth,
+} from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import {
-  mcpBodyReadErrorResponse,
-  readMcpJsonBodyWithLimit,
-  withMcpAuth,
-} from '@/lib/mcp/middleware'
-import {
-  performDeleteWorkflowMcpServer,
-  performUpdateWorkflowMcpServer,
-} from '@/lib/mcp/orchestration'
-import {
-  createMcpErrorResponse,
-  createMcpSuccessResponse,
-  mcpOrchestrationStatus,
-} from '@/lib/mcp/utils'
+  deleteWorkflowMcpDeploymentServer,
+  updateWorkflowMcpDeploymentServer,
+} from '@/lib/mcp/application/workflow-deployments'
+import { withMcpAuth } from '@/lib/mcp/middleware'
+import { createMcpErrorResponse, createMcpSuccessResponse } from '@/lib/mcp/utils'
+import { toWorkflowMcpServerResponse } from '@/app/api/mcp/workflow-servers/presenters'
 
 const logger = createLogger('WorkflowMcpServerAPI')
 
@@ -87,106 +88,51 @@ export const GET = withRouteHandler(
   })
 )
 
+const rateLimit = internalRateLimits.none({
+  reason: 'Authenticated workspace UI MCP server management retains its existing admission policy.',
+})
+
 /**
- * PATCH - Update a workflow MCP server
+ * PATCH - Update a workflow MCP server. Authorization (workspace admin and the
+ * `deploy.mcp` capability) and audit belong to the use case the v2 API and the
+ * Assistant call as well.
  */
-export const PATCH = withRouteHandler(
-  withMcpAuth<RouteParams>(
-    'write',
-    'deploy.mcp'
-  )(
-    async (
-      request: NextRequest,
-      { userId, userName, userEmail, workspaceId, requestId, permission },
-      { params }
-    ) => {
-      try {
-        const { id: serverId } = workflowMcpServerParamsSchema.parse(await params)
-        const rawBody = await readMcpJsonBodyWithLimit(request)
-        const parsedBody = updateWorkflowMcpServerBodySchema.safeParse(rawBody)
-
-        if (!parsedBody.success) {
-          return createMcpErrorResponse(parsedBody.error, 'Invalid request format', 400)
-        }
-
-        const body = parsedBody.data
-
-        logger.info(`Updating workflow MCP server: ${serverId}`, { requestId })
-
-        const result = await performUpdateWorkflowMcpServer({
-          serverId,
-          workspaceId,
-          userId,
-          actorName: userName,
-          actorEmail: userEmail,
-          name: body.name,
-          description: body.description,
-          isPublic: body.isPublic,
-          allowVisibilityChange: permission === 'admin',
-        })
-        if (!result.success || !result.server) {
-          const status = mcpOrchestrationStatus(result.errorCode)
-          return createMcpErrorResponse(
-            new Error(result.error || 'Failed to update workflow MCP server'),
-            result.error || 'Failed to update workflow MCP server',
-            status
-          )
-        }
-
-        const updatedServer = result.server
-
-        logger.info(`Successfully updated workflow MCP server: ${serverId}`, { requestId })
-
-        return createMcpSuccessResponse({ server: updatedServer })
-      } catch (error) {
-        const bodyErrorResponse = mcpBodyReadErrorResponse(error, request)
-        if (bodyErrorResponse) return bodyErrorResponse
-        logger.error('Error updating workflow MCP server:', error, { requestId })
-        return createMcpErrorResponse(toError(error), 'Failed to update workflow MCP server', 500)
-      }
-    }
-  )
-)
+export const PATCH = defineInternalJsonRoute({
+  contract: updateWorkflowMcpServerContract,
+  auth: internalSessionAuth,
+  operation: mcpServerOperations.updateWorkflowDeploymentServer,
+  rateLimit,
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ params, query, body }) => ({
+    serverId: params.id,
+    assertedWorkspaceId: query.workspaceId,
+    name: body.name,
+    description: body.description,
+    isPublic: body.isPublic,
+  }),
+  useCase: updateWorkflowMcpDeploymentServer,
+  present: ({ server }) => ({
+    success: true as const,
+    data: { server: toWorkflowMcpServerResponse(server) },
+  }),
+})
 
 /**
  * DELETE - Delete a workflow MCP server and all its tools
  */
-export const DELETE = withRouteHandler(
-  withMcpAuth<RouteParams>(
-    'write',
-    'deploy.mcp'
-  )(
-    async (
-      _request: NextRequest,
-      { userId, userName, userEmail, workspaceId, requestId },
-      { params }
-    ) => {
-      try {
-        const { id: serverId } = workflowMcpServerParamsSchema.parse(await params)
-
-        logger.info(`Deleting workflow MCP server: ${serverId}`, { requestId })
-
-        const result = await performDeleteWorkflowMcpServer({
-          serverId,
-          workspaceId,
-          userId,
-          actorName: userName,
-          actorEmail: userEmail,
-        })
-        if (!result.success || !result.server) {
-          return createMcpErrorResponse(
-            new Error(result.error || 'Server not found'),
-            result.error || 'Server not found',
-            mcpOrchestrationStatus(result.errorCode)
-          )
-        }
-        logger.info(`Successfully deleted workflow MCP server: ${serverId}`, { requestId })
-
-        return createMcpSuccessResponse({ message: `Server ${serverId} deleted successfully` })
-      } catch (error) {
-        logger.error('Error deleting workflow MCP server:', error, { requestId })
-        return createMcpErrorResponse(toError(error), 'Failed to delete workflow MCP server', 500)
-      }
-    }
-  )
-)
+export const DELETE = defineInternalJsonRoute({
+  contract: deleteWorkflowMcpServerContract,
+  auth: internalSessionAuth,
+  operation: mcpServerOperations.deleteWorkflowDeploymentServer,
+  rateLimit,
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ params, query }) => ({
+    serverId: params.id,
+    assertedWorkspaceId: query.workspaceId,
+  }),
+  useCase: deleteWorkflowMcpDeploymentServer,
+  present: ({ server }) => ({
+    success: true as const,
+    data: { message: `Server ${server.id} deleted successfully` },
+  }),
+})

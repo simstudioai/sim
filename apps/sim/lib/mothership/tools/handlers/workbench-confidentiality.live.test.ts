@@ -7,8 +7,8 @@ import { Readable } from 'node:stream'
 import { promisify } from 'node:util'
 import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { createDeferred } from '@sim/testing/helpers/deferred'
-import { setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { setEnv } from '@sim/testing/mocks/env.mock'
 import {
   mothershipAgentUrlMock,
   mothershipAgentUrlMockFns,
@@ -86,6 +86,7 @@ import type { SandboxHandle } from '@/lib/execution/remote-sandbox/types'
 import { executeFunctionRequest } from '@/lib/function-execution/execute-request'
 import { readCliInputFile } from '@/lib/mothership/agent-cli/run-cli'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { inspectToolResultForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import type { ToolExecutionContext } from '@/lib/mothership/tool-executor/types'
 import { executeFunctionExecute } from '@/lib/mothership/tools/handlers/function-execute'
@@ -333,6 +334,7 @@ function inResourceScope<T>(action: () => Promise<T>) {
       runId: 'fixture-run',
       toolCallId: 'fixture-call',
       ownerToken: 'fixture-owner',
+      authority: runSecretAuthority({ userId: scope.userId }),
     },
     AbortSignal.timeout(15_000),
     undefined,
@@ -840,7 +842,7 @@ describe('persistent workbench output confidentiality', () => {
     const current = context()
     const raw = await executeRunCode(
       {
-        code: 'printf \"%s\" \"$TOKEN\"',
+        code: 'printf "%s" "$TOKEN"',
         language: 'shell',
         secrets: ['TOKEN'],
         unredactedSecretNames: ['TOKEN'],

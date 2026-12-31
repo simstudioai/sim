@@ -16,9 +16,47 @@ function lockTag(tag: string): SQL {
   return sql.raw(`/*lock='${tag}'*/`)
 }
 
+/** The transaction-local ceiling {@link capLockTimeout} sets, read by {@link setLockTimeout}. */
+const LOCK_TIMEOUT_CAP_SETTING = 'sim.lock_timeout_cap_ms'
+
 /**
- * Bounds lock waits in `acquire` by `timeoutMs` (SQLSTATE 55P03 past it), then restores the
- * caller's own `lock_timeout` so the bound never reaches the work done under the locks.
+ * Sets the transaction's `lock_timeout` to `timeoutMs`, never above a ceiling an outer caller set
+ * with {@link capLockTimeout}; `0`, PostgreSQL's "no limit", becomes the ceiling. With no ceiling,
+ * exactly `set_config('lock_timeout', …, true)`.
+ */
+export async function setLockTimeout(tx: DbTransaction, timeoutMs: number): Promise<void> {
+  await tx.execute(sql`SELECT set_config(
+    'lock_timeout',
+    (
+      SELECT CASE
+        WHEN cap IS NULL THEN ${timeoutMs}::int
+        WHEN ${timeoutMs}::int = 0 THEN cap
+        ELSE least(${timeoutMs}::int, cap)
+      END
+      FROM (
+        SELECT nullif(current_setting(${LOCK_TIMEOUT_CAP_SETTING}, true), '')::int AS cap
+      ) ceiling
+    ) || 'ms',
+    true
+  )`)
+}
+
+/**
+ * Bounds every lock wait for the rest of the transaction by `timeoutMs`: sets it as
+ * `lock_timeout` and as a ceiling that helpers taking their own locks through
+ * {@link setLockTimeout} or {@link withLockTimeout} cannot raise. For a transaction that holds a
+ * lock others queue on and must not hold it long waiting on anything. Like `SET LOCAL`, it ends
+ * with the transaction and is undone by rolling back a savepoint taken before it.
+ */
+export async function capLockTimeout(tx: DbTransaction, timeoutMs: number): Promise<void> {
+  await tx.execute(sql`SELECT set_config(${LOCK_TIMEOUT_CAP_SETTING}, ${String(timeoutMs)}, true)`)
+  await setLockTimeout(tx, timeoutMs)
+}
+
+/**
+ * Bounds lock waits in `acquire` by `timeoutMs` (SQLSTATE 55P03 past it), never above a
+ * {@link capLockTimeout} ceiling, then restores the caller's own `lock_timeout` so the bound
+ * never reaches the work done under the locks.
  */
 export async function withLockTimeout<T>(
   tx: DbTransaction,
@@ -28,7 +66,7 @@ export async function withLockTimeout<T>(
   const [setting] = await tx.execute<{ previous: string }>(
     sql`SELECT current_setting('lock_timeout') AS previous`
   )
-  await tx.execute(sql`SELECT set_config('lock_timeout', ${`${timeoutMs}ms`}, true)`)
+  await setLockTimeout(tx, timeoutMs)
   const result = await acquire()
   await tx.execute(sql`SELECT set_config('lock_timeout', ${setting?.previous ?? '0'}, true)`)
   return result

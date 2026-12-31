@@ -4,10 +4,20 @@
  * after its invoice, and spend after the payer's terminal settlement, or past the request's period
  * row limit, is refused for reconciliation. A free payer's callback that takes it past its limit
  * pauses the run even while an earlier admission is cached, and a paid payer keeps the cached
- * admission. Only the internal-key check is stubbed.
+ * admission. A run admitted under a reporting period keeps recording after its contract moves to
+ * self-serve. Only the internal-key check is stubbed.
  */
 import { db } from '@sim/db'
-import { project, subscription, usageLog, user, userStats, workspace } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  project,
+  subscription,
+  usageLog,
+  user,
+  userStats,
+  workspace,
+} from '@sim/db/schema'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
@@ -37,13 +47,19 @@ import { POST } from '@/app/api/billing/update-cost/route'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const userIds: string[] = []
+const organizationIds: string[] = []
 
 afterAll(async () => {
   if (userIds.length === 0) return
   await db.delete(usageLog).where(inArray(usageLog.userId, userIds))
   await db.delete(workspace).where(inArray(workspace.ownerId, userIds))
   await db.delete(project).where(inArray(project.ownerId, userIds))
-  await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
+  await db
+    .delete(subscription)
+    .where(inArray(subscription.referenceId, [...userIds, ...organizationIds]))
+  if (organizationIds.length > 0) {
+    await db.delete(organization).where(inArray(organization.id, organizationIds))
+  }
   await db.delete(userStats).where(inArray(userStats.userId, userIds))
   await db.delete(user).where(inArray(user.id, userIds))
 })
@@ -314,5 +330,67 @@ describe('usage standing after a charge that crosses the limit', () => {
 
     expect(await usageExceeded(POST(callback(payer, generateId(), 1), {}))).toBe(false)
     expect(await usageExceeded(POST(callback(payer, generateId(), 5), {}))).toBe(false)
+  })
+})
+
+describe('a run admitted under a reporting period whose contract moved to self-serve', () => {
+  it("keeps recording its spend against the contract's current period", async () => {
+    const now = Date.now()
+    const userId = await createUser()
+    const organizationId = `update-cost-org-${generateId()}`
+    organizationIds.push(organizationId)
+    await db
+      .insert(organization)
+      .values({ id: organizationId, name: 'Update Cost Org', slug: organizationId })
+    await db
+      .insert(member)
+      .values({ id: generateId(), userId, organizationId, role: 'owner', createdAt: new Date() })
+    const period = { start: new Date(now - 10 * DAY_MS), end: new Date(now + 20 * DAY_MS) }
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      stripeCustomerId: `cus_${generateId()}`,
+      stripeSubscriptionId: `sub_${generateId()}`,
+      periodStart: period.start,
+      periodEnd: period.end,
+      lastClosedPeriodStart: period.start,
+      billingInterval: 'month',
+      metadata: {
+        plan: 'enterprise',
+        referenceId: organizationId,
+        seats: '5',
+        invoiceAmountCents: '100000',
+        usageLimitCredits: '200000',
+        selfServe: 'true',
+        seatPriceCents: '1000',
+      },
+    })
+    const reportingStart = new Date(period.start)
+    reportingStart.setUTCHours(0, 0, 0, 0)
+    const decision = serializeAccountBillingDecisionHeader({
+      userId,
+      billingEntity: { type: 'organization', id: organizationId },
+      billingPeriod: {
+        start: reportingStart.toISOString(),
+        end: new Date(reportingStart.getTime() + 30 * DAY_MS).toISOString(),
+        source: 'reporting',
+      },
+    })
+    const payer = { userId, subscriptionId: '', decision }
+    const requestKey = generateId()
+
+    expect((await POST(callback(payer, requestKey, 0.5), {})).status).toBe(200)
+    await db
+      .update(usageLog)
+      .set({ billingPeriodStart: period.start, billingPeriodEnd: period.end })
+      .where(eq(usageLog.eventKey, `update-cost:${requestKey}`))
+    expect((await POST(callback(payer, requestKey, 0.8), {})).status).toBe(200)
+
+    const rows = await requestRows(requestKey)
+    expect(rows.map((row) => [Number(row.cost), row.billingPeriodStart?.getTime()])).toEqual([
+      [0.8, period.start.getTime()],
+    ])
   })
 })

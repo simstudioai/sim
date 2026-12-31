@@ -9,6 +9,7 @@ import {
   workflowEdges,
   workflowSubflows,
 } from '@sim/db'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { withUtcTimestamps } from '@sim/db/timestamps'
 import { createLogger } from '@sim/logger'
 import { getActiveWorkflowContext } from '@sim/platform-authz/workflow'
@@ -29,8 +30,10 @@ import { pruneWorkflowSourceMeta } from '@sim/workflow-persistence/source-meta'
 import { mergeSubBlockValues } from '@sim/workflow-persistence/subblocks'
 import type { DbOrTx } from '@sim/workflow-persistence/types'
 import {
+  type BlockData,
   filterAcyclicEdges,
   filterUniqueWorkflowEdges,
+  findBlocksOnParentCycles,
   getWorkflowBlockNameConflict,
   getWorkflowEdgeDropKind,
   isKnownWorkflowTriggerBlock,
@@ -41,11 +44,13 @@ import {
   normalizeWorkflowEdgeTargetHandle,
   preserveProtectedWorkflowBlocks,
   type WorkflowEdgeDropKind,
+  type WorkflowLockBlock,
 } from '@sim/workflow-types/workflow'
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { PgInsertValue } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { recordWorkflowEdit, type WorkflowEditCounts } from '@/database/edit-audit'
 import { env } from '@/env'
 
 const logger = createLogger('SocketDatabase')
@@ -149,13 +154,7 @@ async function filterEdgesForPersist<T extends EdgeAddCandidate>(
   workflowId: string,
   candidates: T[]
 ): Promise<FilterEdgesForPersistResult<T>> {
-  const connectedBlockIds = new Set<string>()
-  for (const edge of candidates) {
-    connectedBlockIds.add(edge.source)
-    connectedBlockIds.add(edge.target)
-  }
-
-  const connectedBlocks = await tx
+  const workflowBlockRows = await tx
     .select({
       id: workflowBlocks.id,
       type: workflowBlocks.type,
@@ -164,45 +163,28 @@ async function filterEdgesForPersist<T extends EdgeAddCandidate>(
       data: workflowBlocks.data,
     })
     .from(workflowBlocks)
-    .where(
-      and(
-        eq(workflowBlocks.workflowId, workflowId),
-        inArray(workflowBlocks.id, Array.from(connectedBlockIds))
-      )
-    )
-
-  type EdgeBlockRecord = (typeof connectedBlocks)[number]
+    .where(eq(workflowBlocks.workflowId, workflowId))
+  type EdgeBlockRecord = (typeof workflowBlockRows)[number]
   const blocksById: Record<string, EdgeBlockRecord> = Object.fromEntries(
-    connectedBlocks.map((b: EdgeBlockRecord) => [b.id, b])
+    workflowBlockRows.map((b: EdgeBlockRecord) => [b.id, b])
   )
 
-  const parentIds = new Set<string>()
-  for (const block of connectedBlocks) {
-    const parentId = (block.data as Record<string, unknown> | null)?.parentId as string | undefined
-    if (parentId && !blocksById[parentId]) {
-      parentIds.add(parentId)
-    }
-  }
-
-  if (parentIds.size > 0) {
-    const parentBlocks = await tx
-      .select({
-        id: workflowBlocks.id,
-        type: workflowBlocks.type,
-        locked: workflowBlocks.locked,
-        data: workflowBlocks.data,
-      })
-      .from(workflowBlocks)
-      .where(
-        and(
-          eq(workflowBlocks.workflowId, workflowId),
-          inArray(workflowBlocks.id, Array.from(parentIds))
-        )
-      )
-    for (const b of parentBlocks) {
-      blocksById[b.id] = b
-    }
-  }
+  const existingEdges: (PersistedEdgeRecord & { id: string })[] = await tx
+    .select({
+      id: workflowEdges.id,
+      sourceBlockId: workflowEdges.sourceBlockId,
+      targetBlockId: workflowEdges.targetBlockId,
+      sourceHandle: workflowEdges.sourceHandle,
+      targetHandle: workflowEdges.targetHandle,
+    })
+    .from(workflowEdges)
+    .where(eq(workflowEdges.workflowId, workflowId))
+  // Batch adds upsert by id, so reusing the id of an edge into a protected block would move it away.
+  const protectedEdgeIds = new Set(
+    existingEdges
+      .filter((edge) => isWorkflowBlockProtected(edge.targetBlockId, blocksById))
+      .map((edge) => edge.id)
+  )
 
   const droppedCounts: Record<string, number> = {}
   const countDrop = (reason: string) => {
@@ -213,7 +195,10 @@ async function filterEdgesForPersist<T extends EdgeAddCandidate>(
   // after its missing-block rule.
   const structurallyValidEdges = candidates.filter((edge) => {
     const drop = getWorkflowEdgeDropKind(edge, blocksById, isKnownWorkflowTriggerBlock)
-    if (drop !== 'missing_block' && isWorkflowBlockProtected(edge.target, blocksById)) {
+    if (
+      protectedEdgeIds.has(edge.id) ||
+      (drop !== 'missing_block' && isWorkflowBlockProtected(edge.target, blocksById))
+    ) {
       countDrop('protected target block')
       return false
     }
@@ -228,16 +213,7 @@ async function filterEdgesForPersist<T extends EdgeAddCandidate>(
     return { safeEdges: [], droppedCounts, droppedDuplicates: 0, droppedCyclic: 0 }
   }
 
-  const existingEdgesForCycleCheck: PersistedEdgeRecord[] = await tx
-    .select({
-      sourceBlockId: workflowEdges.sourceBlockId,
-      targetBlockId: workflowEdges.targetBlockId,
-      sourceHandle: workflowEdges.sourceHandle,
-      targetHandle: workflowEdges.targetHandle,
-    })
-    .from(workflowEdges)
-    .where(eq(workflowEdges.workflowId, workflowId))
-  const existingEdgeEndpoints = existingEdgesForCycleCheck.map(toEdgeHandles)
+  const existingEdgeEndpoints = existingEdges.map(toEdgeHandles)
 
   const uniqueEdges = filterUniqueWorkflowEdges(structurallyValidEdges, existingEdgeEndpoints)
   const safeEdges = filterAcyclicEdges(uniqueEdges, existingEdgeEndpoints)
@@ -319,6 +295,18 @@ function findDbDescendants(containerId: string, allBlocks: DbBlockRef[]): string
     }
   }
   return descendants
+}
+
+/**
+ * Whether storing `blocks` would leave one of the blocks this write sets inside itself. Only the
+ * written ids count, so a cycle stored before this check never refuses an unrelated edit.
+ */
+function nestsWrittenBlockInItself(
+  blocks: Record<string, WorkflowLockBlock>,
+  writtenIds: Iterable<string>
+): boolean {
+  const cyclic = findBlocksOnParentCycles(blocks)
+  return Array.from(writtenIds).some((id) => cyclic.has(id))
 }
 
 enum SubflowType {
@@ -416,8 +404,9 @@ export async function getWorkflowState(workflowId: string) {
 /** What a persisted operation means for the clients that applied its payload optimistically. */
 export interface PersistedWorkflowOperation {
   /**
-   * True when the stored graph kept lock-protected state the payload tried to change, so the
-   * payload no longer describes what was saved and every client must re-sync from the server.
+   * True when the stored graph kept state the payload tried to change (a lock, a name conflict,
+   * a block placed inside itself, the block cap), so the payload no longer describes what was
+   * saved and every client must re-sync from the server.
    */
   reconcile: boolean
 }
@@ -428,6 +417,7 @@ export async function persistWorkflowOperation(
 ): Promise<PersistedWorkflowOperation> {
   const startTime = Date.now()
   let reconcile = false
+  const applied: WorkflowEditCounts = {}
   try {
     const { operation: op, target, payload, timestamp, userId } = operation
 
@@ -461,28 +451,28 @@ export async function persistWorkflowOperation(
 
       switch (target) {
         case OPERATION_TARGETS.BLOCK:
-          await handleBlockOperationTx(tx, workflowId, op, payload)
+          reconcile = await handleBlockOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.BLOCKS:
-          reconcile = (await handleBlocksOperationTx(tx, workflowId, op, payload)) === true
+          reconcile = (await handleBlocksOperationTx(tx, workflowId, op, payload, applied)) === true
           break
         case OPERATION_TARGETS.EDGE:
-          await handleEdgeOperationTx(tx, workflowId, op, payload)
+          reconcile = await handleEdgeOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.EDGES:
-          await handleEdgesOperationTx(tx, workflowId, op, payload)
+          reconcile = await handleEdgesOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.SUBFLOW:
-          reconcile = await handleSubflowOperationTx(tx, workflowId, op, payload)
+          reconcile = await handleSubflowOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.SUBBLOCK:
-          await handleSubblockOperationTx(tx, workflowId, op, payload)
+          await handleSubblockOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.VARIABLE:
-          await handleVariableOperationTx(tx, workflowId, op, payload)
+          await handleVariableOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.WORKFLOW:
-          reconcile = await handleWorkflowOperationTx(tx, workflowId, op, payload)
+          reconcile = await handleWorkflowOperationTx(tx, workflowId, op, payload, applied)
           break
         default:
           throw new Error(`Unknown operation target: ${target}`)
@@ -496,6 +486,16 @@ export async function persistWorkflowOperation(
     ) {
       auditWorkflowLockToggle(workflowId, userId).catch((error) => {
         logger.error('Failed to audit workflow lock toggle', { error, workflowId })
+      })
+    }
+
+    if (userId) {
+      recordWorkflowEdit({
+        workflowId,
+        workflowName: activeWorkflow.workflow.name,
+        workspaceId: activeWorkflow.workspaceId,
+        actorId: userId,
+        counts: applied,
       })
     }
 
@@ -556,12 +556,32 @@ async function auditWorkflowLockToggle(workflowId: string, actorId: string): Pro
   })
 }
 
+/**
+ * Persists a single-block operation. Returns true when it was refused, so clients re-sync.
+ *
+ * The lock check runs ahead of the dispatch so an operation added later is covered by default.
+ * Only positions are exempt, as in `batch-update-positions`: a lock protects what a block does,
+ * not where it sits on the canvas.
+ */
 async function handleBlockOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
-) {
+  payload: any,
+  applied: WorkflowEditCounts
+): Promise<boolean> {
+  const lockBlocks =
+    operation === BLOCK_OPERATIONS.UPDATE_POSITION ? {} : await loadLockBlocks(tx, workflowId)
+  const touchedIds =
+    operation === BLOCK_OPERATIONS.UPDATE_PARENT ? [payload.id, payload.parentId] : [payload.id]
+  if (touchedIds.some((id) => isWorkflowBlockProtected(id, lockBlocks))) {
+    logger.info('Skipping block operation on a locked block or container', {
+      operation,
+      blockId: payload.id,
+    })
+    return true
+  }
+
   switch (operation) {
     case BLOCK_OPERATIONS.UPDATE_POSITION: {
       if (!payload.id || !payload.position) {
@@ -569,7 +589,7 @@ async function handleBlockOperationTx(
       }
 
       if (payload.commit !== true) {
-        return
+        return false
       }
 
       const updateResult = await tx
@@ -593,43 +613,6 @@ async function handleBlockOperationTx(
         throw new Error('Missing required fields for update name operation')
       }
 
-      const blockToRename = await tx
-        .select({
-          id: workflowBlocks.id,
-          locked: workflowBlocks.locked,
-          data: workflowBlocks.data,
-        })
-        .from(workflowBlocks)
-        .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
-        .limit(1)
-
-      if (blockToRename.length === 0) {
-        throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
-      }
-
-      const block = blockToRename[0]
-      const parentId = (block.data as Record<string, unknown> | null)?.parentId as
-        | string
-        | undefined
-
-      if (block.locked) {
-        logger.info(`Skipping rename of locked block ${payload.id}`)
-        break
-      }
-
-      if (parentId) {
-        const parentBlock = await tx
-          .select({ locked: workflowBlocks.locked })
-          .from(workflowBlocks)
-          .where(and(eq(workflowBlocks.id, parentId), eq(workflowBlocks.workflowId, workflowId)))
-          .limit(1)
-
-        if (parentBlock.length > 0 && parentBlock[0].locked) {
-          logger.info(`Skipping rename of block ${payload.id} - parent ${parentId} is locked`)
-          break
-        }
-      }
-
       const siblingBlocks = await tx
         .select({ id: workflowBlocks.id, name: workflowBlocks.name })
         .from(workflowBlocks)
@@ -638,12 +621,16 @@ async function handleBlockOperationTx(
         siblingBlocks.map((b: { id: string; name: string }) => [b.id, b.name])
       )
 
+      if (!Object.hasOwn(siblingNamesById, payload.id)) {
+        throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
+      }
+
       const nameConflict = getWorkflowBlockNameConflict(payload.id, payload.name, siblingNamesById)
       if (nameConflict) {
         logger.info(
           `Skipping rename of block ${payload.id} - name conflict: ${nameConflict.reason}`
         )
-        break
+        return true
       }
 
       await tx
@@ -654,6 +641,7 @@ async function handleBlockOperationTx(
         })
         .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
 
+      applied.blocksUpdated = 1
       logger.debug(`Updated block name: ${payload.id} -> "${payload.name}"`)
       break
     }
@@ -683,6 +671,7 @@ async function handleBlockOperationTx(
         })
         .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
 
+      applied.blocksUpdated = 1
       logger.debug(`Toggled block enabled: ${payload.id} -> ${newEnabledState}`)
       break
     }
@@ -692,25 +681,16 @@ async function handleBlockOperationTx(
         throw new Error('Missing block ID for update parent operation')
       }
 
-      // Fetch current parent to update subflow node list when detaching or reparenting
-      const [existing] = await tx
-        .select({
-          id: workflowBlocks.id,
-          parentId: sql<string | null>`${workflowBlocks.data}->>'parentId'`,
-        })
-        .from(workflowBlocks)
-        .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
-        .limit(1)
-
       const isRemovingFromParent = !payload.parentId
 
-      const [currentBlock] = await tx
-        .select({ data: workflowBlocks.data })
-        .from(workflowBlocks)
-        .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
-        .limit(1)
+      const landed = { ...lockBlocks, [payload.id]: { data: { parentId: payload.parentId } } }
+      if (nestsWrittenBlockInItself(landed, [payload.id])) {
+        logger.warn('Refusing to place a block inside itself', { blockId: payload.id })
+        return true
+      }
 
-      const currentData = currentBlock?.data || {}
+      const currentData = (lockBlocks[payload.id]?.data ?? {}) as BlockData
+      const existingParentId = currentData.parentId
 
       const { parentId: _removedParentId, extent: _removedExtent, ...restData } = currentData
       const updatedData = isRemovingFromParent
@@ -737,10 +717,11 @@ async function handleBlockOperationTx(
       if (payload.parentId) {
         await updateSubflowNodeList(tx, workflowId, payload.parentId)
       }
-      if (existing?.parentId && existing.parentId !== payload.parentId) {
-        await updateSubflowNodeList(tx, workflowId, existing.parentId)
+      if (existingParentId && existingParentId !== payload.parentId) {
+        await updateSubflowNodeList(tx, workflowId, existingParentId)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(
         `Updated block parent: ${payload.id} -> parent: ${payload.parentId || 'null'}, extent: ${payload.extent || 'null'}${
           isRemovingFromParent ? ' (cleared data JSON)' : ''
@@ -767,6 +748,7 @@ async function handleBlockOperationTx(
         throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(`Updated block advanced mode: ${payload.id} -> ${payload.advancedMode}`)
       break
     }
@@ -789,6 +771,7 @@ async function handleBlockOperationTx(
         throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(`Updated block error output: ${payload.id} -> ${payload.errorEnabled}`)
       break
     }
@@ -818,6 +801,7 @@ async function handleBlockOperationTx(
         throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(`Updated block retry: ${payload.id} -> ${payload.retry.enabled}`)
       break
     }
@@ -856,6 +840,7 @@ async function handleBlockOperationTx(
         throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(
         `Updated block canonical mode: ${payload.id} -> ${payload.canonicalId}: ${payload.canonicalMode}`
       )
@@ -891,6 +876,7 @@ async function handleBlockOperationTx(
         throw new Error(`Block ${payload.id} not found in workflow ${workflowId}`)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(`Replaced block canonical modes: ${payload.id}`)
       break
     }
@@ -923,13 +909,16 @@ async function handleBlockOperationTx(
       logger.warn(`Unknown block operation: ${operation}`)
       throw new Error(`Unsupported block operation: ${operation}`)
   }
+
+  return false
 }
 
 async function handleBlocksOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
+  payload: any,
+  applied: WorkflowEditCounts
 ) {
   switch (operation) {
     case BLOCKS_OPERATIONS.BATCH_UPDATE_POSITIONS: {
@@ -999,6 +988,16 @@ async function handleBlocksOperationTx(
           return reconcile
         }
 
+        if (
+          nestsWrittenBlockInItself(
+            landed,
+            allowedBlocks.map((block) => block.id as string)
+          )
+        ) {
+          logger.warn('Refusing batch add that places a block inside itself')
+          return true
+        }
+
         // The workflow row lock taken in persistWorkflowOperation serializes this count with
         // every other write, so repeated batches cannot grow a workflow past the shared cap.
         const existingBlockCount = Object.keys(lockBlocks).length
@@ -1029,7 +1028,7 @@ async function handleBlocksOperationTx(
             positionX: String((block.position as { x: number; y: number }).x),
             positionY: String((block.position as { x: number; y: number }).y),
             data: (block.data as Record<string, unknown> | undefined) || {},
-            subBlocks: mergedSubBlocks,
+            subBlocks: sealBlockSubBlocks(block.type as string, mergedSubBlocks),
             outputs: (block.outputs as Record<string, unknown>) || {},
             enabled: (block.enabled as boolean) ?? true,
             horizontalHandles: (block.horizontalHandles as boolean) ?? true,
@@ -1058,6 +1057,8 @@ async function handleBlocksOperationTx(
           data: sql`excluded.data`,
           updatedAt: sql`now()`,
         })
+
+        applied.blocksAdded = allowedBlocks.length
 
         // Create subflow entries for loop/parallel blocks (skip if already in payload)
         const loopIds = new Set(loops ? Object.keys(loops) : [])
@@ -1146,6 +1147,7 @@ async function handleBlocksOperationTx(
           }))
 
           await upsertWorkflowRows(tx, workflowEdges, workflowId, edgeValues, EDGE_UPSERT_SET)
+          applied.connectionsAdded = safeEdges.length
         }
       }
 
@@ -1215,7 +1217,7 @@ async function handleBlocksOperationTx(
       const deletableIds = ids.filter((id) => !isWorkflowBlockProtected(id, blocksById))
       if (deletableIds.length === 0) {
         logger.info('All requested blocks are protected, skipping deletion')
-        return
+        return true
       }
 
       if (deletableIds.length < ids.length) {
@@ -1242,8 +1244,7 @@ async function handleBlocksOperationTx(
       for (const id of deletableIds) {
         const block = blocksById[id]
         const parentId = (block?.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
+          string | undefined
         if (parentId) {
           parentIds.add(parentId)
         }
@@ -1251,7 +1252,7 @@ async function handleBlocksOperationTx(
 
       // Webhook rows are only created at deploy time (saveTriggerWebhooksForDeploy in
       // lib/webhooks/deploy.ts) with deploymentVersionId set; their external-subscription
-      // lifecycle is managed by deploy.ts, lifecycle.ts, and the /api/webhooks/[id] route.
+      // lifecycle is managed by deploy.ts and lifecycle.ts.
       // Removing a trigger block from the draft canvas does not touch any webhook rows.
 
       await tx
@@ -1289,10 +1290,13 @@ async function handleBlocksOperationTx(
         blocks: (id) => !allBlocksToDelete.has(id),
       })
 
+      applied.blocksRemoved = blockIdsArray.filter((id) => blocksById[id]).length
+
       logger.info(
         `Successfully batch removed ${blockIdsArray.length} blocks from workflow ${workflowId}`
       )
-      break
+      // A locked block that went with its unlocked container was removed as asked, not refused.
+      return ids.some((id) => blocksById[id] && !allBlocksToDelete.has(id))
     }
 
     case BLOCKS_OPERATIONS.BATCH_TOGGLE_ENABLED: {
@@ -1320,6 +1324,10 @@ async function handleBlocksOperationTx(
       const blocksById: Record<string, BlockRecord> = Object.fromEntries(
         allBlocks.map((b: BlockRecord) => [b.id, b])
       )
+      // `previousStates` also names the contained blocks the sender saw as unlocked and changed.
+      const refused = [...blockIds, ...Object.keys(payload.previousStates ?? {})].some((id) =>
+        isWorkflowBlockProtected(id, blocksById)
+      )
       const blocksToToggle = new Set<string>()
 
       for (const id of blockIds) {
@@ -1338,10 +1346,10 @@ async function handleBlocksOperationTx(
       }
 
       // Determine target enabled state based on first toggleable block
-      if (blocksToToggle.size === 0) break
+      if (blocksToToggle.size === 0) return refused
       const firstToggleableId = Array.from(blocksToToggle)[0]
       const firstBlock = blocksById[firstToggleableId]
-      if (!firstBlock) break
+      if (!firstBlock) return refused
       const targetEnabled = !firstBlock.enabled
 
       for (const blockId of blocksToToggle) {
@@ -1354,8 +1362,9 @@ async function handleBlocksOperationTx(
           .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
       }
 
+      applied.blocksUpdated = blocksToToggle.size
       logger.debug(`Batch toggled enabled state for ${blocksToToggle.size} blocks`)
-      break
+      return refused
     }
 
     case BLOCKS_OPERATIONS.BATCH_TOGGLE_HANDLES: {
@@ -1381,12 +1390,13 @@ async function handleBlocksOperationTx(
         allBlocks.map((b: HandleBlockRecord) => [b.id, b])
       )
 
+      const refused = blockIds.some((id) => isWorkflowBlockProtected(id, blocksById))
       const blocksToToggle = blockIds.filter(
         (id) => blocksById[id] && !isWorkflowBlockProtected(id, blocksById)
       )
       if (blocksToToggle.length === 0) {
         logger.info('All requested blocks are protected, skipping handles toggle')
-        break
+        return refused
       }
 
       for (const blockId of blocksToToggle) {
@@ -1401,7 +1411,7 @@ async function handleBlocksOperationTx(
       }
 
       logger.debug(`Batch toggled handles for ${blocksToToggle.length} blocks`)
-      break
+      return refused
     }
 
     case BLOCKS_OPERATIONS.BATCH_TOGGLE_LOCKED: {
@@ -1458,6 +1468,7 @@ async function handleBlocksOperationTx(
           .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
       }
 
+      applied.blocksUpdated = blocksToToggle.size
       logger.debug(`Batch toggled locked for ${blocksToToggle.size} blocks`)
       break
     }
@@ -1484,31 +1495,41 @@ async function handleBlocksOperationTx(
         allBlocks.map((b: ParentBlockRecord) => [b.id, b])
       )
 
-      for (const update of updates) {
-        const { id, parentId, position } = update
-        if (!id) continue
+      const landed: Record<string, WorkflowLockBlock> = { ...blocksById }
+      const allowedUpdates = updates.filter(({ id, parentId }) => {
+        if (!id) return false
 
         if (isWorkflowBlockProtected(id, blocksById)) {
           logger.info(`Skipping block ${id} parent update - block is protected`)
-          continue
+          return false
         }
 
         // Skip if trying to move into a locked container (or any of its ancestors)
         if (parentId && isWorkflowBlockProtected(parentId, blocksById)) {
           logger.info(`Skipping block ${id} parent update - target parent ${parentId} is protected`)
-          continue
+          return false
         }
 
-        // Fetch current parent to update subflow node lists
-        const existing = blocksById[id]
-        const existingParentId = (existing?.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
-
-        if (!existing) {
+        if (!blocksById[id]) {
           logger.warn(`Block ${id} not found for batch-update-parent`)
-          continue
+          return false
         }
+
+        landed[id] = { data: { parentId } }
+        return true
+      })
+
+      // Judged on where the whole batch lands: one that swaps two containers is fine in the end.
+      const updatedIds = new Set<string>(allowedUpdates.map(({ id }) => id))
+      if (nestsWrittenBlockInItself(landed, updatedIds)) {
+        logger.warn('Refusing batch parent update that places a block inside itself')
+        return true
+      }
+
+      for (const { id, parentId, position } of allowedUpdates) {
+        // Fetch current parent to update subflow node lists
+        const existingParentId = (blocksById[id].data as Record<string, unknown> | null)
+          ?.parentId as string | undefined
 
         const isRemovingFromParent = !parentId
 
@@ -1550,8 +1571,9 @@ async function handleBlocksOperationTx(
         }
       }
 
+      applied.blocksUpdated = updatedIds.size
       logger.debug(`Batch updated parent for ${updates.length} blocks`)
-      break
+      return allowedUpdates.length < updates.length
     }
 
     default:
@@ -1559,7 +1581,13 @@ async function handleBlocksOperationTx(
   }
 }
 
-async function handleEdgeOperationTx(tx: any, workflowId: string, operation: string, payload: any) {
+async function handleEdgeOperationTx(
+  tx: any,
+  workflowId: string,
+  operation: string,
+  payload: any,
+  applied: WorkflowEditCounts
+): Promise<boolean> {
   switch (operation) {
     case EDGE_OPERATIONS.ADD: {
       if (!payload.id || !payload.source || !payload.target) {
@@ -1587,7 +1615,7 @@ async function handleEdgeOperationTx(tx: any, workflowId: string, operation: str
             ? 'duplicate edge already exists'
             : `would create a cycle: ${payload.source} -> ${payload.target}`
         logger.info(`Skipping edge add - ${reason}`)
-        break
+        return Boolean(droppedCounts['protected target block'])
       }
 
       const [safeEdge] = safeEdges
@@ -1600,6 +1628,7 @@ async function handleEdgeOperationTx(tx: any, workflowId: string, operation: str
         targetHandle: normalizeWorkflowEdgeTargetHandle(safeEdge.targetHandle),
       })
 
+      applied.connectionsAdded = 1
       logger.debug(`Added edge ${payload.id}: ${payload.source} -> ${payload.target}`)
       break
     }
@@ -1611,7 +1640,6 @@ async function handleEdgeOperationTx(tx: any, workflowId: string, operation: str
 
       const [edgeToRemove] = await tx
         .select({
-          sourceBlockId: workflowEdges.sourceBlockId,
           targetBlockId: workflowEdges.targetBlockId,
         })
         .from(workflowEdges)
@@ -1622,63 +1650,18 @@ async function handleEdgeOperationTx(tx: any, workflowId: string, operation: str
         throw new Error(`Edge ${payload.id} not found in workflow ${workflowId}`)
       }
 
-      const connectedBlocks = await tx
-        .select({
-          id: workflowBlocks.id,
-          locked: workflowBlocks.locked,
-          data: workflowBlocks.data,
-        })
-        .from(workflowBlocks)
-        .where(
-          and(
-            eq(workflowBlocks.workflowId, workflowId),
-            inArray(workflowBlocks.id, [edgeToRemove.sourceBlockId, edgeToRemove.targetBlockId])
-          )
-        )
-
-      type RemoveEdgeBlockRecord = (typeof connectedBlocks)[number]
-      const blocksById: Record<string, RemoveEdgeBlockRecord> = Object.fromEntries(
-        connectedBlocks.map((b: RemoveEdgeBlockRecord) => [b.id, b])
-      )
-
-      const parentIds = new Set<string>()
-      for (const block of connectedBlocks) {
-        const parentId = (block.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
-        if (parentId && !blocksById[parentId]) {
-          parentIds.add(parentId)
-        }
-      }
-
-      if (parentIds.size > 0) {
-        const parentBlocks = await tx
-          .select({
-            id: workflowBlocks.id,
-            locked: workflowBlocks.locked,
-            data: workflowBlocks.data,
-          })
-          .from(workflowBlocks)
-          .where(
-            and(
-              eq(workflowBlocks.workflowId, workflowId),
-              inArray(workflowBlocks.id, Array.from(parentIds))
-            )
-          )
-        for (const b of parentBlocks) {
-          blocksById[b.id] = b
-        }
-      }
-
-      if (isWorkflowBlockProtected(edgeToRemove.targetBlockId, blocksById)) {
+      if (
+        isWorkflowBlockProtected(edgeToRemove.targetBlockId, await loadLockBlocks(tx, workflowId))
+      ) {
         logger.info(`Skipping edge remove - target block is protected`)
-        break
+        return true
       }
 
       await tx
         .delete(workflowEdges)
         .where(and(eq(workflowEdges.id, payload.id), eq(workflowEdges.workflowId, workflowId)))
 
+      applied.connectionsRemoved = 1
       logger.debug(`Removed edge ${payload.id} from workflow ${workflowId}`)
       break
     }
@@ -1687,20 +1670,23 @@ async function handleEdgeOperationTx(tx: any, workflowId: string, operation: str
       logger.warn(`Unknown edge operation: ${operation}`)
       throw new Error(`Unsupported edge operation: ${operation}`)
   }
+
+  return false
 }
 
 async function handleEdgesOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
-) {
+  payload: any,
+  applied: WorkflowEditCounts
+): Promise<boolean> {
   switch (operation) {
     case EDGES_OPERATIONS.BATCH_REMOVE_EDGES: {
       const { ids } = payload
       if (!Array.isArray(ids) || ids.length === 0) {
         logger.debug('No edge IDs provided for batch remove')
-        return
+        return false
       }
 
       logger.info(`Batch removing ${ids.length} edges from workflow ${workflowId}`)
@@ -1708,7 +1694,6 @@ async function handleEdgesOperationTx(
       const edgesToRemove = await tx
         .select({
           id: workflowEdges.id,
-          sourceBlockId: workflowEdges.sourceBlockId,
           targetBlockId: workflowEdges.targetBlockId,
         })
         .from(workflowEdges)
@@ -1716,72 +1701,19 @@ async function handleEdgesOperationTx(
 
       if (edgesToRemove.length === 0) {
         logger.debug('No edges found to remove')
-        return
+        return false
       }
 
       type EdgeToRemove = (typeof edgesToRemove)[number]
 
-      const connectedBlockIds = new Set<string>()
-      edgesToRemove.forEach((e: EdgeToRemove) => {
-        connectedBlockIds.add(e.sourceBlockId)
-        connectedBlockIds.add(e.targetBlockId)
-      })
-
-      const connectedBlocks = await tx
-        .select({
-          id: workflowBlocks.id,
-          locked: workflowBlocks.locked,
-          data: workflowBlocks.data,
-        })
-        .from(workflowBlocks)
-        .where(
-          and(
-            eq(workflowBlocks.workflowId, workflowId),
-            inArray(workflowBlocks.id, Array.from(connectedBlockIds))
-          )
-        )
-
-      type EdgeBlockRecord = (typeof connectedBlocks)[number]
-      const blocksById: Record<string, EdgeBlockRecord> = Object.fromEntries(
-        connectedBlocks.map((b: EdgeBlockRecord) => [b.id, b])
-      )
-
-      const parentIds = new Set<string>()
-      for (const block of connectedBlocks) {
-        const parentId = (block.data as Record<string, unknown> | null)?.parentId as
-          | string
-          | undefined
-        if (parentId && !blocksById[parentId]) {
-          parentIds.add(parentId)
-        }
-      }
-
-      if (parentIds.size > 0) {
-        const parentBlocks = await tx
-          .select({
-            id: workflowBlocks.id,
-            locked: workflowBlocks.locked,
-            data: workflowBlocks.data,
-          })
-          .from(workflowBlocks)
-          .where(
-            and(
-              eq(workflowBlocks.workflowId, workflowId),
-              inArray(workflowBlocks.id, Array.from(parentIds))
-            )
-          )
-        for (const b of parentBlocks) {
-          blocksById[b.id] = b
-        }
-      }
-
+      const blocksById = await loadLockBlocks(tx, workflowId)
       const safeEdgeIds = edgesToRemove
         .filter((e: EdgeToRemove) => !isWorkflowBlockProtected(e.targetBlockId, blocksById))
         .map((e: EdgeToRemove) => e.id)
 
       if (safeEdgeIds.length === 0) {
         logger.info('All edges target protected blocks, skipping removal')
-        return
+        return true
       }
 
       await tx
@@ -1790,15 +1722,16 @@ async function handleEdgesOperationTx(
           and(eq(workflowEdges.workflowId, workflowId), inArray(workflowEdges.id, safeEdgeIds))
         )
 
+      applied.connectionsRemoved = safeEdgeIds.length
       logger.debug(`Batch removed ${safeEdgeIds.length} edges from workflow ${workflowId}`)
-      break
+      return safeEdgeIds.length < edgesToRemove.length
     }
 
     case EDGES_OPERATIONS.BATCH_ADD_EDGES: {
       const { edges } = payload
       if (!Array.isArray(edges) || edges.length === 0) {
         logger.debug('No edges provided for batch add')
-        return
+        return false
       }
 
       logger.info(`Batch adding ${edges.length} edges to workflow ${workflowId}`)
@@ -1824,9 +1757,11 @@ async function handleEdgesOperationTx(
         })
       }
 
+      const reconcile = Boolean(droppedCounts['protected target block'])
+
       if (safeEdges.length === 0) {
         logger.info('All edges were invalid, duplicate, or would create a cycle, skipping add')
-        return
+        return reconcile
       }
 
       const edgeValues = safeEdges.map((edge) => ({
@@ -1840,8 +1775,9 @@ async function handleEdgesOperationTx(
 
       await upsertWorkflowRows(tx, workflowEdges, workflowId, edgeValues, EDGE_UPSERT_SET)
 
+      applied.connectionsAdded = safeEdges.length
       logger.debug(`Batch added ${safeEdges.length} edges to workflow ${workflowId}`)
-      break
+      return reconcile
     }
 
     default:
@@ -1854,7 +1790,8 @@ async function handleSubflowOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
+  payload: any,
+  applied: WorkflowEditCounts
 ): Promise<boolean> {
   switch (operation) {
     case SUBFLOW_OPERATIONS.UPDATE: {
@@ -1899,6 +1836,7 @@ async function handleSubflowOperationTx(
         throw new Error(`Subflow ${payload.id} not found in workflow ${workflowId}`)
       }
 
+      applied.blocksUpdated = 1
       logger.debug(`Successfully updated subflow ${payload.id} in database`)
 
       // Also update the corresponding block's data to keep UI in sync
@@ -1994,6 +1932,7 @@ async function loadSubblockUpdateBlocks(tx: DbOrTx, workflowId: string) {
   const allBlocks = await tx
     .select({
       id: workflowBlocks.id,
+      type: workflowBlocks.type,
       subBlocks: workflowBlocks.subBlocks,
       locked: workflowBlocks.locked,
       data: workflowBlocks.data,
@@ -2026,7 +1965,8 @@ async function handleSubblockOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
+  payload: any,
+  applied: WorkflowEditCounts
 ) {
   switch (operation) {
     case SUBBLOCK_OPERATIONS.BATCH_UPDATE: {
@@ -2066,12 +2006,13 @@ async function handleSubblockOperationTx(
         await tx
           .update(workflowBlocks)
           .set({
-            subBlocks: blocksById[blockId].subBlocks,
+            subBlocks: sealBlockSubBlocks(blocksById[blockId].type, blocksById[blockId].subBlocks),
             updatedAt: new Date(),
           })
           .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
       }
 
+      applied.fieldsUpdated = updates.length
       logger.debug(`Batch updated ${updates.length} subblocks for workflow ${workflowId}`)
       break
     }
@@ -2096,12 +2037,13 @@ async function handleSubblockOperationTx(
       await tx
         .update(workflowBlocks)
         .set({
-          subBlocks,
+          subBlocks: sealBlockSubBlocks(block.type, subBlocks),
           data: { ...((block.data as Record<string, unknown>) || {}), canonicalModes },
           updatedAt: new Date(),
         })
         .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
 
+      applied.fieldsUpdated = 1
       logger.debug(`Updated subblock ${blockId}.${subblockId} with canonical modes`)
       break
     }
@@ -2117,7 +2059,8 @@ async function handleVariableOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
+  payload: any,
+  applied: WorkflowEditCounts
 ) {
   const workflowData = await tx
     .select({ variables: workflow.variables })
@@ -2156,6 +2099,7 @@ async function handleVariableOperationTx(
         })
         .where(eq(workflow.id, workflowId))
 
+      applied.variablesAdded = 1
       logger.debug(`Added variable ${payload.id} (${payload.name}) to workflow ${workflowId}`)
       break
     }
@@ -2178,6 +2122,7 @@ async function handleVariableOperationTx(
         variables: (id) => id !== payload.variableId,
       })
 
+      if (Object.hasOwn(currentVariables, payload.variableId)) applied.variablesRemoved = 1
       logger.debug(`Removed variable ${payload.variableId} from workflow ${workflowId}`)
       break
     }
@@ -2193,7 +2138,8 @@ async function handleWorkflowOperationTx(
   tx: any,
   workflowId: string,
   operation: string,
-  payload: any
+  payload: any,
+  applied: WorkflowEditCounts
 ): Promise<boolean> {
   switch (operation) {
     case WORKFLOW_OPERATIONS.REPLACE_STATE: {
@@ -2260,11 +2206,25 @@ async function handleWorkflowOperationTx(
         }
       )
 
+      if (
+        nestsWrittenBlockInItself(
+          merged.blocks,
+          Object.keys(merged.blocks).filter((id) => !merged.keptBlockIds.has(id))
+        )
+      ) {
+        logger.warn('Refusing state replacement that places a block inside itself')
+        return true
+      }
+
       await tx.delete(workflowBlocks).where(eq(workflowBlocks.workflowId, workflowId))
 
       await tx.delete(workflowSubflows).where(eq(workflowSubflows.workflowId, workflowId))
 
-      const blockValues = Object.values(merged.blocks)
+      /** Protected blocks are carried over as read (plaintext), so every row is sealed here. */
+      const blockValues = Object.values(merged.blocks).map((row) => ({
+        ...row,
+        subBlocks: sealBlockSubBlocks(row.type, row.subBlocks),
+      }))
       if (blockValues.length > 0) {
         await tx.insert(workflowBlocks).values(blockValues)
       }
@@ -2321,6 +2281,7 @@ async function handleWorkflowOperationTx(
         await tx.insert(workflowSubflows).values(subflowValues)
       }
 
+      applied.graphReplacements = 1
       logger.info(`Successfully replaced workflow state for ${workflowId}`)
       // A graph holding locked blocks may have been kept over the payload; comparing the
       // stored rows against it field by field is not worth the precision, so re-sync.

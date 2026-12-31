@@ -23,6 +23,7 @@ import {
 } from '@/lib/api/contracts'
 import { useLeaveWorkspace } from '@/hooks/queries/invitations'
 import {
+  useAdminWorkspaces,
   useOrderedWorkspacesQuery,
   useRecordWorkspaceVisit,
   useToggleWorkspacePin,
@@ -257,6 +258,55 @@ describe('leaving a workspace', () => {
     await flush()
     expect(getResult().leave.isError).toBe(true)
     expect(getResult().listed?.map((ws) => ws.id)).toEqual(['ws-a', 'ws-b'])
+  })
+})
+
+describe('useAdminWorkspaces', () => {
+  beforeEach(() => {
+    mockRequestJson.mockReset()
+  })
+
+  it("selects the organization's admin workspaces from the switcher's list request", async () => {
+    mockRequestJson.mockResolvedValue({
+      workspaces: [
+        {
+          id: 'org-admin',
+          organizationId: 'org-1',
+          workspaceMode: 'organization',
+          permissions: 'admin',
+        },
+        {
+          id: 'org-write',
+          organizationId: 'org-1',
+          workspaceMode: 'organization',
+          permissions: 'write',
+        },
+        {
+          id: 'other-org',
+          organizationId: 'org-2',
+          workspaceMode: 'organization',
+          permissions: 'admin',
+        },
+        {
+          id: 'personal',
+          organizationId: 'org-1',
+          workspaceMode: 'personal',
+          permissions: 'admin',
+        },
+      ],
+      lastActiveWorkspaceId: null,
+      pinnedWorkspaceIds: [],
+      creationPolicy: null,
+    })
+    const { getResult } = renderHookWithClient(() => ({
+      switcher: useOrderedWorkspacesQuery().data,
+      admin: useAdminWorkspaces('org-1').data,
+    }))
+    await flush()
+
+    expect(getResult().switcher).toHaveLength(4)
+    expect(getResult().admin?.map((ws) => ws.id)).toEqual(['org-admin'])
+    expect(mockRequestJson).toHaveBeenCalledTimes(1)
   })
 })
 

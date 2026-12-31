@@ -3,6 +3,7 @@
 import { Chip, StatusPageContent } from '@sim/emcn'
 import { LogoShell } from '@/components/logo-shell'
 import { season } from '@/app/_styles/fonts/season/season'
+import { useReportBoundaryError } from '@/hooks/use-report-boundary-error'
 import '@/app/_styles/globals.css'
 
 interface GlobalErrorProps {
@@ -10,14 +11,16 @@ interface GlobalErrorProps {
   reset: () => void
 }
 
-export default function GlobalError({ reset }: GlobalErrorProps) {
+export default function GlobalError({ error, reset }: GlobalErrorProps) {
+  useReportBoundaryError({ error, boundary: 'GlobalError' })
+
   return (
     <html lang='en' className='light'>
       <body className={`${season.variable} font-season`}>
         <LogoShell center>
           <StatusPageContent
             title='Something went wrong'
-            description='An unexpected error occurred. Please try again.'
+            description='An unexpected error occurred.'
           >
             <Chip variant='primary' onClick={reset}>
               Try again

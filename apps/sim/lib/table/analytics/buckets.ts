@@ -29,8 +29,7 @@ export function resolveAnalyticsBucket(query: AnalyticsQuery): AnalyticsBucket |
   }
   return (
     (Object.entries(BUCKET_SECONDS).find(([, size]) => seconds / size <= 90)?.[0] as
-      | AnalyticsBucket
-      | undefined) ?? 'year'
+      AnalyticsBucket | undefined) ?? 'year'
   )
 }
 

@@ -66,7 +66,7 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
         align='end'
         modal={false}
         searchable
-        className='min-w-0 max-w-full'
+        className='max-w-full min-w-0'
       />
     </nav>
   )

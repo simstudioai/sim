@@ -1,3 +1,4 @@
+import { notionDataSourceHeaders } from '@/tools/notion/data-source'
 import type { NotionResponse, NotionUpdatePageParams } from '@/tools/notion/types'
 import { PAGE_OUTPUT_PROPERTIES } from '@/tools/notion/types'
 import { extractTitle } from '@/tools/notion/utils'
@@ -41,17 +42,7 @@ export const notionUpdatePageTool: ToolConfig<NotionUpdatePageParams, NotionResp
       return `https://api.notion.com/v1/pages/${params.pageId.trim()}`
     },
     method: 'PATCH',
-    headers: (params: NotionUpdatePageParams) => {
-      if (!params.accessToken) {
-        throw new Error('Access token is required')
-      }
-
-      return {
-        Authorization: `Bearer ${params.accessToken}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      }
-    },
+    headers: notionDataSourceHeaders,
     body: (params: NotionUpdatePageParams) => ({
       properties: params.properties,
     }),

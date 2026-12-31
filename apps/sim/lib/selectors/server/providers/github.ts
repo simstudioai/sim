@@ -1,4 +1,4 @@
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 import { authorizeOrganizationCredentialUse } from '@/lib/credentials/application/organization-credentials'
 import {
   GitHubInstallationError,
@@ -58,7 +58,7 @@ export const githubSelectorAttachments = {
         throw new SelectorConnectionUnavailableError()
       const { decrypted } = await decryptSecret(credential.encryptedServiceAccountKey)
       args.protectedValues.add(decrypted)
-      const binding = parseGitHubInstallationBinding(JSON.parse(decrypted))
+      const binding = parseGitHubInstallationBinding(parseSecretJson(decrypted))
       if (
         binding.installationId !== credential.providerSubjectId ||
         binding.accountId !== credential.providerTenantId

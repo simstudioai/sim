@@ -197,9 +197,19 @@ describe('GET /api/v1/logs?details=full', () => {
     expect(body.limits.usage).toMatchObject({ limit: 50, plan: 'pro', isExceeded: false })
   })
 
-  it('withholds nothing from a workspace API key, whose creator has no say', async () => {
+  it("withholds from a workspace API key what its workspace's group withholds", async () => {
     mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
     governedBy({ hideTraceSpans: true, hideCostInfo: true })
+
+    const body = await (await listFull()).json()
+    const [log] = body.data
+
+    expect(log.cost).toBeNull()
+    expect(log.traceSpans).toBeUndefined()
+  })
+
+  it('withholds nothing from a workspace API key when no group withholds it', async () => {
+    mockAuthenticateV1Request.mockResolvedValue(v1WorkspaceKeyCredential(WORKSPACE_ID))
 
     const body = await (await listFull()).json()
     const [log] = body.data

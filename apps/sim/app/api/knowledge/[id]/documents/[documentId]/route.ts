@@ -67,12 +67,11 @@ export const PUT = defineInternalJsonRoute({
   }),
   errorPolicy: internalKnowledgeErrorPolicies.documents,
   mapInput: ({ params, body }, { principal, request }) => {
-    const { markFailedDueToTimeout, retryProcessing, ...updates } = body
+    const { retryProcessing, ...updates } = body
     return {
       knowledgeBaseId: params.id,
       documentId: params.documentId,
       updates,
-      markFailedDueToTimeout,
       retryProcessing,
       resolveBillingAttribution: (workspaceId: string) =>
         resolveInternalKnowledgeBillingAttribution(request, principal, workspaceId),

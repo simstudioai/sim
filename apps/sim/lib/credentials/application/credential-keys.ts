@@ -16,8 +16,8 @@ import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/applicat
 import {
   claimResourceKey,
   lockKeyHolder,
-  type ResourceKeyClaim,
   releaseResourceKey,
+  type ResourceKeyClaim,
 } from '@/lib/workspaces/resource-keys'
 
 interface BindCredentialKeyInput {

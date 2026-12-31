@@ -19,7 +19,7 @@ const SUBTITLE_FONT_SIZE = 30
  * average-glyph-width estimate and a shared helper agrees with it, so a title
  * that really does run off the canvas still passes.
  */
-const fontFile = readFileSync(join(process.cwd(), 'public', 'brand', 'fonts', 'Soehne-Kraftig.ttf'))
+const fontFile = readFileSync(join(process.cwd(), 'public', 'brand', 'fonts', 'Geist-Medium.ttf'))
 const coverFont = parseFont(
   fontFile.buffer.slice(
     fontFile.byteOffset,
@@ -91,7 +91,7 @@ describe('cover OG image', () => {
     expect(Array.from(bytes.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
   }
 
-  it('renders a PNG using the bundled Söhne font', async () => {
+  it('renders a PNG using the bundled Geist font', async () => {
     await expectPng(
       await createCoverOgImage({
         title: 'quarterly-planning-notes.pdf',

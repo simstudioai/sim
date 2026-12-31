@@ -4,8 +4,8 @@ import type {
 } from '@/tools/new_relic/types'
 import {
   getNerdGraphEndpoint,
-  type NewRelicRawEntity,
   newRelicHeaders,
+  type NewRelicRawEntity,
   normalizeNewRelicEntity,
   parseNerdGraphResponse,
 } from '@/tools/new_relic/utils'

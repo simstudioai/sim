@@ -161,10 +161,10 @@ function SourceHeading({ heading, side }: SourceHeadingProps) {
       <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         {side && heading.title !== side && (
-          <span className='text-[var(--text-muted)] text-caption'>{side}</span>
+          <span className='text-caption text-[var(--text-muted)]'>{side}</span>
         )}
         <div className='flex min-w-0 items-center gap-1'>
-          <OverflowText label={heading.title} className='text-[var(--text-primary)] text-small' />
+          <OverflowText label={heading.title} className='text-small text-[var(--text-primary)]' />
           {heading.href && (
             <Link href={heading.href} aria-label={`Open ${heading.title}`} className='shrink-0'>
               <ArrowUpRight className='size-[14px] text-[var(--text-icon)]' />
@@ -172,7 +172,7 @@ function SourceHeading({ heading, side }: SourceHeadingProps) {
           )}
         </div>
         {heading.meta && (
-          <OverflowText label={heading.meta} className='text-[var(--text-muted)] text-caption' />
+          <OverflowText label={heading.meta} className='text-caption text-[var(--text-muted)]' />
         )}
       </div>
     </div>
@@ -182,11 +182,11 @@ function SourceHeading({ heading, side }: SourceHeadingProps) {
 function DocumentComparison({ diff, oldHeading, newHeading, wrapLines }: DocumentComparisonProps) {
   return (
     <div className='@container/diff overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)] font-season'>
-      <div className='grid grid-cols-2 border-[var(--border)] border-b @min-[480px]/diff:pt-0 pt-[56px]'>
+      <div className='grid grid-cols-2 border-b border-[var(--border)] pt-[56px] @min-[480px]/diff:pt-0'>
         <header className='flex min-w-0 items-center px-4 py-3'>
           <SourceHeading heading={oldHeading} side='Before' />
         </header>
-        <header className='flex min-w-0 items-center border-[var(--border)] border-l px-4 py-3 @min-[480px]/diff:pr-[140px] sm:@min-[480px]/diff:pr-[120px]'>
+        <header className='flex min-w-0 items-center border-l border-[var(--border)] px-4 py-3 @min-[480px]/diff:pr-[140px] sm:@min-[480px]/diff:pr-[120px]'>
           <SourceHeading heading={newHeading} side='After' />
         </header>
       </div>
@@ -198,7 +198,7 @@ function DocumentComparison({ diff, oldHeading, newHeading, wrapLines }: Documen
 function CodeDiff({ diff, heading, wrapLines }: CodeDiffProps) {
   return (
     <div className='@container/diff overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)] font-season'>
-      <header className='flex min-h-[56px] items-center gap-4 border-[var(--border)] border-b px-4 @min-[480px]/diff:pt-3 pt-[56px] @min-[480px]/diff:pr-[140px] pb-3 sm:@min-[480px]/diff:pr-[120px]'>
+      <header className='flex min-h-[56px] items-center gap-4 border-b border-[var(--border)] px-4 pt-[56px] pb-3 @min-[480px]/diff:pt-3 @min-[480px]/diff:pr-[140px] sm:@min-[480px]/diff:pr-[120px]'>
         <SourceHeading heading={heading} />
         <ChangeCounts diff={diff} />
       </header>

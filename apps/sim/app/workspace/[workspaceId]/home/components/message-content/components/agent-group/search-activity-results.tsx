@@ -4,8 +4,8 @@ import {
   chipIconSlotClass,
   chipRadiusClass,
   cn,
-  OverflowText,
   overflowFadeSizeClass,
+  OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
   useScrollEdges,
@@ -74,7 +74,7 @@ function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
       onClick={navigate}
       onAuxClick={navigate}
       className={cn(
-        'not-prose flex h-8 min-w-0 items-center gap-2 px-2 text-[var(--text-body)] text-small no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
+        'not-prose flex h-8 min-w-0 items-center gap-2 px-2 text-small text-[var(--text-body)] no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
         chipHoverSurfaceClass,
         chipRadiusClass
       )}
@@ -89,7 +89,7 @@ function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
       />
       <OverflowText
         label={hostname?.replace(/^www\./, '') ?? sourceSiteName(source)}
-        className='max-w-[35%] text-[var(--text-muted)] text-caption'
+        className='max-w-[35%] text-caption text-[var(--text-muted)]'
       />
     </a>
   )

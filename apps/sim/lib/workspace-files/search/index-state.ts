@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
   fileSearchDependency,
+  workspaceFiles,
   workspaceFileSearchBuild,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -27,10 +27,10 @@ import { exceedsFileSearchBatchBudget } from '@/lib/workspace-files/search/index
 import { estimateTrigramKeys, type FileSearchChunk } from '@/lib/workspace-files/search/index-plan'
 import { lockFileSearchOwners } from '@/lib/workspace-files/search/owner-policy'
 import {
-  type FileSearchOwnerScope,
   fileSearchInputCondition,
   fileSearchOwnerCondition,
   fileSearchOwnerFields,
+  type FileSearchOwnerScope,
   resolveFileSearchOwner,
   searchableFileCondition,
 } from '@/lib/workspace-files/search/scope'
@@ -104,19 +104,19 @@ export async function lockFileSearchInputs(
   const file = byId.get(revision.fileId)
   return Boolean(
     file &&
-      file.context === owner.entityType &&
-      file.deletedAt === null &&
-      (sourceKey === undefined || file.key === sourceKey) &&
-      file.contentUpdatedAt.getTime() === revision.sourceContentUpdatedAt.getTime() &&
-      dependencies.every((entry) => {
-        const current = byId.get(entry.fileId)
-        return (
-          current &&
-          current.deletedAt === null &&
-          current.key === entry.key &&
-          current.contentUpdatedAt.getTime() === entry.sourceContentUpdatedAt.getTime()
-        )
-      })
+    file.context === owner.entityType &&
+    file.deletedAt === null &&
+    (sourceKey === undefined || file.key === sourceKey) &&
+    file.contentUpdatedAt.getTime() === revision.sourceContentUpdatedAt.getTime() &&
+    dependencies.every((entry) => {
+      const current = byId.get(entry.fileId)
+      return (
+        current &&
+        current.deletedAt === null &&
+        current.key === entry.key &&
+        current.contentUpdatedAt.getTime() === entry.sourceContentUpdatedAt.getTime()
+      )
+    })
   )
 }
 

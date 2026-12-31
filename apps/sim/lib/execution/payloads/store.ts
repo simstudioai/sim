@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
+import { getExecutionKeyParts } from '@/lib/execution/payloads/access-keys'
 import { cacheLargeValue, materializeLargeValueRefSync } from '@/lib/execution/payloads/cache'
 import { collectLargeValueKeys } from '@/lib/execution/payloads/large-execution-value'
 import {
@@ -18,7 +19,7 @@ import {
   assertInlineMaterializationSize,
   assertLargeValueRefAccess,
   isValidLargeValueKey,
-  readLargeValueRefFromStorage,
+  readAdmittedLargeValueRef,
 } from '@/lib/execution/payloads/materialization.server'
 import { generateLargeValuePayloadKey } from '@/lib/uploads/contexts/execution/utils'
 
@@ -247,7 +248,7 @@ export async function materializeLargeValueRef(
     return undefined
   }
 
-  assertLargeValueRefAccess(ref, context)
+  await assertLargeValueRefAccess(ref, context)
   assertInlineMaterializationSize(ref.size, context.maxBytes)
 
   if (!ref.key || !isValidLargeValueKey(ref)) {
@@ -277,14 +278,7 @@ export async function materializeLargeValueRef(
       return cached
     }
 
-    const stored = await readLargeValueRefFromStorage(ref, {
-      workspaceId: context.workspaceId,
-      workflowId: context.workflowId,
-      executionId: context.executionId,
-      largeValueExecutionIds: context.largeValueExecutionIds,
-      largeValueKeys: context.largeValueKeys,
-      allowLargeValueWorkflowScope: context.allowLargeValueWorkflowScope,
-      userId: context.userId,
+    const stored = await readAdmittedLargeValueRef(ref, {
       maxBytes: context.maxBytes ?? ref.size,
     })
     if (stored === undefined) {
@@ -296,6 +290,8 @@ export async function materializeLargeValueRef(
       stored.bytes,
       {
         ...context,
+        // The workflow that stored the value, so reading it never widens the reader's workflow scope.
+        workflowId: getExecutionKeyParts(ref.key)?.workflowId,
         executionId: ref.executionId ?? context.executionId,
       },
       { recoverable: true }

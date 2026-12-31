@@ -81,6 +81,8 @@ interface ContextMenuProps {
   disableMarkAsUnread?: boolean
   disableRename?: boolean
   disableDuplicate?: boolean
+  /** Why Duplicate is disabled, when a locked folder is the reason. */
+  duplicateLockReason?: string
   disableDelete?: boolean
   disableCreate?: boolean
   disableCreateFolder?: boolean
@@ -151,6 +153,7 @@ export function ContextMenu({
   disableMarkAsUnread = false,
   disableRename = false,
   disableDuplicate = false,
+  duplicateLockReason,
   disableDelete = false,
   disableCreate = false,
   disableCreateFolder = false,
@@ -357,6 +360,8 @@ export function ContextMenu({
         {showDuplicate && onDuplicate && (
           <DropdownMenuItem
             disabled={disableDuplicate}
+            title={duplicateLockReason}
+            className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-default'
             onSelect={() => {
               onDuplicate()
               onClose()
@@ -435,7 +440,7 @@ export function ContextMenu({
             }}
           >
             <X />
-            Close Others
+            Close others
           </DropdownMenuItem>
         )}
         {onCloseTabsToRight && (
@@ -447,7 +452,7 @@ export function ContextMenu({
             }}
           >
             <X />
-            Close Tabs to the Right
+            Close tabs to the right
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

@@ -75,16 +75,16 @@ export function CreateWorkflowMcpServerModal({
   const showWorkflows = workflowOptions !== undefined
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Add New MCP Server'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Add New MCP Server</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Add MCP server'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Add MCP server</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='input'
-          title='Server Name'
+          title='Server name'
           value={formData.name}
           onChange={(value) => setFormData({ ...formData, name: value })}
           required
-          placeholder='e.g., My MCP Server'
+          placeholder='e.g., My MCP server'
         />
         <ChipModalField
           type='textarea'
@@ -126,7 +126,7 @@ export function CreateWorkflowMcpServerModal({
               <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
             </ChipButtonGroup>
             {formData.isPublic && (
-              <span className='text-[var(--text-muted)] text-caption'>
+              <span className='text-caption text-[var(--text-muted)]'>
                 No authentication required
               </span>
             )}
@@ -137,7 +137,7 @@ export function CreateWorkflowMcpServerModal({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: createServerMutation.isPending ? 'Adding...' : 'Add Server',
+          label: createServerMutation.isPending ? 'Adding...' : 'Add server',
           onClick: handleCreateServer,
           disabled: !isFormValid || createServerMutation.isPending,
         }}

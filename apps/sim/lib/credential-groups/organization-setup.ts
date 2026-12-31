@@ -2,8 +2,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { organizationAccountAccessPolicyCodec } from '@/lib/credential-groups/application/workspace-access-policy'
 import type { DbOrTx } from '@/lib/db/types'
 import {
-  ResourcePolicyNotFoundError,
   requireResourcePolicy,
+  ResourcePolicyNotFoundError,
 } from '@/lib/resource-policies/repository'
 
 /** An existing account container lacks its explicit workspace-sharing policy. */

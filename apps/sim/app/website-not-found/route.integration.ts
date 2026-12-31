@@ -5,8 +5,8 @@
  */
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { envMock, resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { envMock, resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { getMockLogger, loggerMock } from '@sim/testing/mocks/logger.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'

@@ -74,12 +74,7 @@ export type CatalogValueKind =
 
 /** Structured subBlock types whose stored JSON canonicalize decodes. */
 export type CatalogStructuredKind =
-  | 'tools'
-  | 'branches'
-  | 'tableRows'
-  | 'inputFormat'
-  | 'variables'
-  | 'skills'
+  'tools' | 'branches' | 'tableRows' | 'inputFormat' | 'variables' | 'skills'
 
 /** A static dropdown option of a subBlock, as the expanded catalog serves it. */
 export interface CatalogOption {
@@ -384,8 +379,10 @@ interface CatalogConditionClauseEntry {
 export type CatalogConditionEntry = CatalogConditionClauseEntry | OpaqueMarker
 
 /** A subBlock as the core shard stores it. */
-export interface CatalogSubBlockEntry
-  extends Omit<CatalogSubBlock, 'condition' | 'required' | 'options'> {
+export interface CatalogSubBlockEntry extends Omit<
+  CatalogSubBlock,
+  'condition' | 'required' | 'options'
+> {
   condition?: CatalogConditionEntry
   required?: boolean | CatalogConditionEntry
   options?: CatalogOptionEntry[] | { dynamic: true } | OpaqueMarker
@@ -425,15 +422,13 @@ interface CatalogOutputsEntry {
 
 /** A block type as the core shard stores it; expands to a {@link CatalogBlock}. */
 export interface CatalogBlockEntry
-  extends Omit<CatalogBlock, 'subBlocks' | 'outputs'>,
-    CatalogOutputsEntry {
+  extends Omit<CatalogBlock, 'subBlocks' | 'outputs'>, CatalogOutputsEntry {
   subBlocks: Array<CatalogSubBlockEntry | CatalogSharedSubBlockRef | CatalogTriggerSubBlocksRef>
 }
 
 /** A shared trigger as the core shard stores it; expands to a {@link CatalogTrigger}. */
 export interface CatalogTriggerEntry
-  extends Omit<CatalogTrigger, 'subBlocks' | 'outputs'>,
-    CatalogOutputsEntry {
+  extends Omit<CatalogTrigger, 'subBlocks' | 'outputs'>, CatalogOutputsEntry {
   subBlocks: Array<CatalogSubBlockEntry | CatalogSharedSubBlockRef>
 }
 
@@ -470,8 +465,10 @@ export interface BlockCatalog {
  * A catalog with every block and trigger expanded: the shape the projection builds and every
  * consumer reads (through `catalog/view.ts`). The core shard is its compact encoding.
  */
-export interface ExpandedBlockCatalog
-  extends Omit<BlockCatalog, 'blocks' | 'triggers' | 'subBlocks' | 'lists' | 'outputs'> {
+export interface ExpandedBlockCatalog extends Omit<
+  BlockCatalog,
+  'blocks' | 'triggers' | 'subBlocks' | 'lists' | 'outputs'
+> {
   blocks: Record<string, CatalogBlock>
   triggers: Record<string, CatalogTrigger>
 }

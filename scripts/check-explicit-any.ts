@@ -2,26 +2,17 @@
 /**
  * Ratchets explicit `any` and non-null assertions (`value!`) down, file by file.
  *
- * CLAUDE.md forbids `any` ("use precise types or `unknown` with guards"), but Biome's
- * `suspicious/noExplicitAny` and `style/noNonNullAssertion` are off repo-wide because thousands of
- * existing hits predate the rule. With the rules off nothing stops a new one, and an agent copying
- * a nearby `as any` has no signal it is wrong. This check counts every `any` type and every `value!`
- * per file with oxlint's `typescript/no-explicit-any` and `typescript/no-non-null-assertion`, and
- * compares the counts with `scripts/check-explicit-any.baseline.json`. It skips every path
- * `biome.json` ignores.
- *
- * oxlint counts instead of Biome because Biome spends about 25 times the CPU to give the same
- * per-file counts, and in CI that starves the audits running beside this one. The two differ only
- * where oxlint is stricter: it also counts an `any` constraint (`<T extends any>`) and each `!` of a
- * doubled `x!!`.
+ * CLAUDE.md forbids `any` ("use precise types or `unknown` with guards"), but the lint config
+ * leaves `no-explicit-any` and `no-non-null-assertion` off because thousands of existing hits
+ * predate the rule. This check counts both per file with `bun lint` and compares the counts with
+ * `scripts/check-explicit-any.baseline.json`, over the files `bunfig.toml` `[lint]` covers.
  *
  * - A file whose count rises, or a file that gains its first hit, fails.
  * - A file whose count drops fails until the baseline is rewritten, so the baseline only shrinks
  *   and a fix cannot be silently spent on a new `any` elsewhere in the same file.
- * - A suppression comment that could cover either rule fails outright: an `oxlint-disable` or
- *   `eslint-disable` directive would hide a hit from the count, and a `biome-ignore` names the rule
- *   this check stands in for.
- * - A file oxlint cannot parse fails, since it would be undercounted.
+ * - An `eslint-disable` or `oxlint-disable` directive that could cover either rule fails outright,
+ *   since bun lint honors both and either would hide a hit from the count.
+ * - A file bun lint cannot parse fails, since it would be undercounted.
  *
  * Regenerate after removing hits: `bun run scripts/check-explicit-any.ts --update`.
  *
@@ -31,7 +22,6 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse } from '@babel/parser'
 import { getErrorMessage } from '@sim/utils/errors'
-import { localBin } from './local-bin'
 
 const ROOT = path.resolve(import.meta.dir, '..')
 const BASELINE = path.join(ROOT, 'scripts/check-explicit-any.baseline.json')
@@ -53,37 +43,23 @@ const HOW_TO_FIX: Record<Metric, string> = {
     'Replace `value!` with a real check (early return, `??` default, or a guard that throws a named error).',
 }
 
-/** `biome.json` ignore globs, so this check covers the same files the linter does. */
-function biomeIgnores(): string[] {
-  const config = JSON.parse(readFileSync(path.join(ROOT, 'biome.json'), 'utf8')) as {
-    files: { includes: string[] }
-  }
-  // Biome globs are relative to the root; an ignore pattern without a slash (`uploads`) would
-  // match that name in every folder, so anchor each one that does not start with `**/`.
-  return config.files.includes
-    .filter((pattern) => pattern.startsWith('!'))
-    .map((pattern) => pattern.slice(1))
-    .map((pattern) => `--ignore-pattern=${pattern.startsWith('**/') ? pattern : `/${pattern}`}`)
-}
-
-/** oxlint's JSON report names a rule `typescript(no-explicit-any)`; parse errors carry no code. */
-interface OxlintDiagnostic {
+/** A diagnostic of the JSON report, which names a rule `typescript(no-explicit-any)`. */
+interface LintDiagnostic {
+  /** Absent on a parse error. */
   code?: string
   message: string
   filename: string
   labels?: { span: { line: number } }[]
 }
 
-/** Runs the two oxlint rules once and counts their diagnostics per file. */
+/** Runs the two rules once and counts their diagnostics per file. */
 function collect(): Baseline {
   const result = Bun.spawnSync(
     [
-      localBin('oxlint'),
-      '--disable-nested-config',
-      '-A',
-      'all',
-      ...Object.values(METRICS).flatMap((rule) => ['-D', rule]),
-      ...biomeIgnores(),
+      process.execPath,
+      'lint',
+      '--no-script',
+      ...Object.values(METRICS).flatMap((rule) => ['--rule', `${rule}: error`]),
       '--format=json',
       'apps',
       'packages',
@@ -94,62 +70,50 @@ function collect(): Baseline {
   const stdout = result.stdout.toString()
   // Hits exit 1 like any other finding, so only a run without a JSON report is a crash.
   if (!stdout.trimStart().startsWith('{')) {
-    console.error(`oxlint failed (exit ${result.exitCode}):\n${result.stderr.toString()}${stdout}`)
+    console.error(
+      `bun lint failed (exit ${result.exitCode}):\n${result.stderr.toString()}${stdout}`
+    )
     process.exit(1)
   }
-  const diagnostics = (JSON.parse(stdout) as { diagnostics: OxlintDiagnostic[] }).diagnostics
   const counts: Baseline = { explicitAny: {}, nonNullAssertion: {} }
-  const ruleToMetric = new Map<string, Metric>(
+  const ruleToMetric = new Map(
     Object.entries(METRICS).map(([metric, rule]) => [
       rule.replace(/^(\w+)\/(.+)$/, '$1($2)'),
       metric as Metric,
     ])
   )
-  // A file oxlint cannot parse yields an undercount, so a parse error fails the audit outright.
-  const unparsable = diagnostics.filter((diagnostic) => !diagnostic.code)
+  const unparsable: string[] = []
+  const { diagnostics } = JSON.parse(stdout) as { diagnostics: LintDiagnostic[] }
+  for (const { code, message, filename, labels } of diagnostics) {
+    if (!code) unparsable.push(`  ${filename}:${labels?.[0]?.span.line ?? '?'} ${message}`)
+    const metric = code && ruleToMetric.get(code)
+    if (metric) counts[metric][filename] = (counts[metric][filename] ?? 0) + 1
+  }
+  // A file bun lint cannot parse yields an undercount, so a parse error fails the audit outright.
   if (unparsable.length) {
     console.error(
-      `✗ oxlint could not parse ${unparsable.length} location(s); fix the syntax first:`
+      `✗ bun lint could not parse ${unparsable.length} location(s); fix the syntax first:`
     )
-    for (const diagnostic of unparsable) {
-      console.error(
-        `  ${diagnostic.filename}:${diagnostic.labels?.[0]?.span.line ?? '?'} ${diagnostic.message}`
-      )
-    }
+    console.error(unparsable.join('\n'))
     process.exit(1)
-  }
-  for (const diagnostic of diagnostics) {
-    const metric = diagnostic.code && ruleToMetric.get(diagnostic.code)
-    if (!metric) continue
-    counts[metric][diagnostic.filename] = (counts[metric][diagnostic.filename] ?? 0) + 1
   }
   return counts
 }
 
-/** The Biome rules this check stands in for; a `biome-ignore` naming one is refused. */
-const BIOME_RULES = ['lint/suspicious/noExplicitAny', 'lint/style/noNonNullAssertion']
-
-/** Files oxlint lints, so the only ones where a disable directive can hide a hit. */
+/** Files bun lint lints, so the only ones where a disable directive can hide a hit. */
 const LINTED_FILE = /\.[cm]?[jt]sx?$/
 
 /**
- * Suppression comments that cover either rule: an `oxlint-disable` / `eslint-disable` directive
- * that is bare or names one of the rules (oxlint honors both spellings, so either would hide a hit
- * from the count), and a `biome-ignore` for either Biome rule, its group (`lint/suspicious`), or
- * bare `lint`. Comments are read from the parser, so a directive trailing code counts and the
- * same text inside a string literal (a test fixture) does not.
+ * `eslint-disable` / `oxlint-disable` directives that are bare or name one of the rules. Comments
+ * are read from the parser, so a directive trailing code counts and the same text inside a string
+ * literal (a test fixture) does not.
  */
 function suppressions(): string[] {
-  const biomeCovering = BIOME_RULES.map((rule) => {
-    const [, group, name] = rule.split('/')
-    return `/${group}(/${name})?`
-  }).join('|')
-  const oxlintRules = Object.values(METRICS)
+  const ruleNames = Object.values(METRICS)
     .map((rule) => rule.split('/')[1])
     .join('|')
   const directive = new RegExp(
-    String.raw`^(biome-ignore(-all|-start)?\s+lint(${biomeCovering})?([\s:(]|$)` +
-      String.raw`|(eslint|oxlint)-disable(-next-line|-line)?(\s*(--|$)|\s.*(${oxlintRules})))`
+    String.raw`^(eslint|oxlint)-disable(-next-line|-line)?(\s*(--|$)|\s.*(${ruleNames}))`
   )
   // A fixed-string pass finds the few files worth parsing.
   const result = Bun.spawnSync(
@@ -158,7 +122,7 @@ function suppressions(): string[] {
       'grep',
       '-lzF',
       '--untracked',
-      ...['biome-ignore', 'eslint-disable', 'oxlint-disable'].flatMap((needle) => ['-e', needle]),
+      ...['eslint-disable', 'oxlint-disable'].flatMap((needle) => ['-e', needle]),
       '--',
       'apps',
       'packages',
@@ -289,7 +253,7 @@ for (const metric of Object.keys(METRICS) as Metric[]) {
     console.error(`✗ ${metric}: ${regressions.length} file(s) gained ${METRICS[metric]} hits`)
     console.error(regressions.sort().join('\n'))
     console.error(`  ${HOW_TO_FIX[metric]}`)
-    console.error(`  List them: bunx oxlint -A all -D ${METRICS[metric]} <file>\n`)
+    console.error(`  List them: bun lint --no-script --rule '${METRICS[metric]}: error' <file>\n`)
   }
   if (shrunk.length) {
     console.error(`✗ ${metric}: ${shrunk.length} file(s) dropped below the baseline`)

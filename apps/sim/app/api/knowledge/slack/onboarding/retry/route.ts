@@ -8,7 +8,7 @@ import {
 import {
   retrySlackSearchOnboarding,
   slackSearchOnboardingOperations,
-} from '@/lib/knowledge/application/slack-search/onboarding'
+} from '@/ee/slack-search/application/onboarding'
 
 export const POST = defineInternalJsonRoute({
   contract: retrySlackSearchOnboardingContract,

@@ -1,4 +1,4 @@
-import { serializePrincipal, type WorkflowExecutionPrincipal } from '@sim/auth/principal'
+import { serializePrincipalFields, type WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
@@ -106,7 +106,7 @@ export async function enqueueWorkflowExecution(
 
   const payload: WorkflowExecutionPayload = {
     workflowId,
-    principal: serializePrincipal(principal),
+    ...serializePrincipalFields(principal),
     userId,
     billingAttribution,
     workspaceId,

@@ -1035,7 +1035,7 @@ API request and response schemas: [createTableDispatch](/api-reference/tables/cr
 
 ### Cancel a running dispatch
 
-This stops the dispatch. Cells already handed to the queue keep running — use `tables cancel-runs` to stop those.
+This stops the dispatch. Cells already scheduled to run still run — use `tables cancel-runs` to stop those.
 
 ```bash
 sim tables dispatches cancel <tableId> <dispatchId> [options]

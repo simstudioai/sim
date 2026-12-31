@@ -14,8 +14,8 @@ import {
 } from '@/lib/workflows/application/source-pipeline/load'
 import {
   printWritten,
-  type SourceOutcome,
   shapeOutcome,
+  type SourceOutcome,
 } from '@/lib/workflows/application/source-pipeline/outcome'
 import {
   assertPlannedBy,

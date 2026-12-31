@@ -11,7 +11,6 @@ import { useVariablesStore } from '@/stores/variables/store'
 import type { Variable } from '@/stores/variables/types'
 import { useWorkflowRegistry } from '../workflows/registry/store'
 import { useSubBlockStore } from '../workflows/subblock/store'
-import { mergeSubblockState } from '../workflows/utils'
 import { useWorkflowStore } from '../workflows/workflow/store'
 import type { WorkflowState } from '../workflows/workflow/types'
 import type { WorkflowDiffState } from './types'
@@ -98,17 +97,6 @@ export function applyWorkflowVariablesToStore(
   }))
 }
 
-export function captureBaselineSnapshot(workflowId: string): WorkflowState {
-  const workflowStore = useWorkflowStore.getState()
-  const currentState = workflowStore.getWorkflowState()
-  const mergedBlocks = mergeSubblockState(currentState.blocks, workflowId)
-
-  return {
-    ...cloneWorkflowState(currentState),
-    blocks: structuredClone(mergedBlocks),
-  }
-}
-
 export async function persistWorkflowStateToServer(
   workflowId: string,
   workflowState: WorkflowState
@@ -165,10 +153,6 @@ export async function persistWorkflowStateToServer(
     }
     return false
   }
-}
-
-export async function getLatestUserMessageId(): Promise<string | null> {
-  return null
 }
 
 export function createBatchedUpdater(set: (updates: Partial<WorkflowDiffState>) => void) {

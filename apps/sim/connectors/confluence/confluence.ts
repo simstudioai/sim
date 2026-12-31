@@ -8,8 +8,8 @@ import {
   AtlassianSiteNotMatchedError,
 } from '@/lib/atlassian/discovery'
 import {
-  type ConfluenceRestriction,
   confluencePageAcl,
+  type ConfluenceRestriction,
 } from '@/lib/knowledge/access/confluence-permissions'
 import type { MirroredDocumentAcl } from '@/lib/knowledge/access/types'
 import { isImageExtractionEnabled } from '@/lib/knowledge/documents/image-extraction-policy'

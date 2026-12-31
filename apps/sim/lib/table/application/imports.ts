@@ -1,8 +1,10 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { type Principal, resolvePrincipalAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import {
   authorizeWorkspaceOperation,
-  capabilityGovernedPrincipalUserId,
+  workspaceCapabilitySubject,
+  type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
@@ -22,16 +24,16 @@ import {
 import { tableOperations } from '@/lib/table/application/operations'
 import {
   abortAuthorizedTableImportUpload,
-  type CreateTableImportRequest,
-  type CreateTableImportResult as CreateTableImportResourceResult,
   cancelTableImportResource,
   createAuthorizedTableImportResource,
+  type CreateTableImportRequest,
+  type CreateTableImportResult as CreateTableImportResourceResult,
   findTableImportResource,
   getPrincipalTableImportUpload,
   getTableImportResource,
   startUploadedTableImport,
-  type TableImportResource,
   tableImportBodyFromUpload,
+  type TableImportResource,
   tableImportResourceFromUpload,
 } from '@/lib/table/orchestration/import-resource'
 import {
@@ -167,6 +169,44 @@ async function loadAuthorizedTableImportWorkspaceFile(
   return file
 }
 
+/**
+ * The one entry an import records, when its job starts: the job runs apart from the request, and a
+ * replace deletes rows even when it later fails. Completing an upload again reports the same
+ * import, so the entry is keyed to it.
+ */
+function tableImportAudit(started: TableImportResource): WorkspaceUseCaseAuditEntry[] {
+  if (!started.tableId) return []
+  const { target } = started
+  const shared = {
+    resourceType: AuditResourceType.TABLE,
+    resourceId: started.tableId,
+    idempotencyKey: `table-import:${started.id}`,
+  }
+  const metadata = { importId: started.id, sourceType: started.source.type }
+  if (target.type === 'new') {
+    return [
+      {
+        ...shared,
+        action: AuditAction.TABLE_CREATED,
+        resourceName: target.name,
+        description: `Created table "${target.name}" from a CSV`,
+        metadata: { op: 'csv_create', ...metadata },
+      },
+    ]
+  }
+  return [
+    {
+      ...shared,
+      action: AuditAction.TABLE_UPDATED,
+      description:
+        target.mode === 'replace'
+          ? 'Started replacing the rows of a table from a CSV'
+          : 'Started importing rows from a CSV into a table',
+      metadata: { op: `csv_${target.mode}`, ...metadata },
+    },
+  ]
+}
+
 export const createTableImportUseCase = defineAuthorizedTableUseCase({
   operation: tableOperations.createImport,
   resolveContext: ({ input }: { input: CreateTableImportInput }) =>
@@ -176,15 +216,16 @@ export const createTableImportUseCase = defineAuthorizedTableUseCase({
      * permission-group-enforced: tables.create — an import targeting `new`
      * creates a table, but one targeting `existing` only fills one, and the
      * operation cannot tell them apart: the target is request input the
-     * authorization funnel never sees. Keyed to the governed subject, which
-     * names nobody for an actorless run and nobody for an executor delegation —
-     * the funnel exempts a run from capabilities even when it carries the
-     * subject of whoever triggered it. A copilot delegation stays governed.
+     * authorization funnel never sees. Asserted against the subject the funnel
+     * would judge: an API key is held to the workspace's group, and an executor
+     * delegation is exempt even when it carries whoever triggered it.
      */
     if (input.body.target.type === 'new') {
-      const actingUserId = capabilityGovernedPrincipalUserId(principal)
-      if (actingUserId) {
-        await assertWorkspaceCapability(actingUserId, context.workspaceId, 'tables.create')
+      const subject = workspaceCapabilitySubject(principal)
+      if (subject) {
+        await assertWorkspaceCapability(subject.userId, context.workspaceId, 'tables.create', {
+          grants: subject.grants,
+        })
       }
     }
     const attribution = resolvePrincipalAttribution(principal, {
@@ -218,6 +259,9 @@ export const createTableImportUseCase = defineAuthorizedTableUseCase({
     })
     return { import: created }
   },
+  /** An upload has not started its job yet; completing it records the import. */
+  projectAudit: ({ result }) =>
+    result.import.upload ? [] : tableImportAudit(result.import.record),
 })
 
 /**
@@ -298,14 +342,14 @@ export const completeTableImportUseCase = defineAuthorizedTableUseCase({
          * separate requests: an upload started before the group withheld
          * creation would otherwise still land a table when it completed. Read
          * from the claimed session so the target is the one the upload was
-         * created for, and keyed to the governed subject for the reason the
-         * create path is: an actorless run and an executor delegation are both
-         * ungoverned, a copilot delegation is not.
+         * created for, and judged as the create path judges it.
          */
         if (tableImportBodyFromUpload(claimed).target.type === 'new') {
-          const actingUserId = capabilityGovernedPrincipalUserId(principal)
-          if (actingUserId) {
-            await assertWorkspaceCapability(actingUserId, context.workspaceId, 'tables.create')
+          const subject = workspaceCapabilitySubject(principal)
+          if (subject) {
+            await assertWorkspaceCapability(subject.userId, context.workspaceId, 'tables.create', {
+              grants: subject.grants,
+            })
           }
         }
         return { value: null }
@@ -320,6 +364,7 @@ export const completeTableImportUseCase = defineAuthorizedTableUseCase({
     })
     return { import: started }
   },
+  projectAudit: ({ result }) => tableImportAudit(result.import),
 })
 
 export const cancelTableImportUseCase = defineAuthorizedTableUseCase({

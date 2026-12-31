@@ -1,0 +1,7 @@
+{
+  "unlicensedFonts": [
+    "apps/sim/app/_styles/fonts/season/SeasonSansUprightsVF.woff2",
+    "apps/sim/public/brand/fonts/SeasonSansUprightsVF.woff2"
+  ],
+  "privateInfrastructure": ["apps/sim/lib/admin/member-operation.ts: internal.simstudio.ai"]
+}

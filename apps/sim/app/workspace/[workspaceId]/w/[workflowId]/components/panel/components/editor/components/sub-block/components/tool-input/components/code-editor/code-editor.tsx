@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import {
-  CODE_LINE_HEIGHT_PX,
-  Code,
   calculateGutterWidth,
   chipFieldSurfaceClass,
   cn,
+  Code,
+  CODE_LINE_HEIGHT_PX,
   getCodeEditorProps,
   highlight,
   languages,

@@ -24,7 +24,10 @@ interface ReadWorkspaceFileRecordResult {
  * Record reads by id admit chat uploads. Listings never surface chat uploads and writes never
  * resolve them.
  */
-function createReadWorkspaceFileRecord<const O extends WorkspaceOperation>(operation: O) {
+function createReadWorkspaceFileRecord<const O extends WorkspaceOperation>(
+  operation: O,
+  options: { includeLastUsed: boolean }
+) {
   return defineAuthorizedWorkspaceFileUseCase({
     operation,
     resolveContext: ({
@@ -51,6 +54,7 @@ function createReadWorkspaceFileRecord<const O extends WorkspaceOperation>(opera
         throwOnError: true,
         includeChatUploads: true,
         includeOwnedFiles: true,
+        ...(options.includeLastUsed ? { includeLastUsed: true } : {}),
       })
       if (!file) throw new OrchestrationError('not_found', 'File not found')
       /** Callers read and hand on the record's raw bytes, which no redaction reaches. */
@@ -60,8 +64,12 @@ function createReadWorkspaceFileRecord<const O extends WorkspaceOperation>(opera
   })
 }
 
+/** The file read the internal file route presents, with when its content was last used. */
 export const readWorkspaceFileContentRecord = createReadWorkspaceFileRecord(
-  fileOperations.readContent
+  fileOperations.readContent,
+  { includeLastUsed: true }
 )
 
-export const downloadWorkspaceFileRecord = createReadWorkspaceFileRecord(fileOperations.download)
+export const downloadWorkspaceFileRecord = createReadWorkspaceFileRecord(fileOperations.download, {
+  includeLastUsed: false,
+})

@@ -1,4 +1,9 @@
-import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
+import {
+  dbChainMockFns,
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+  resetPermissionGroupScopeMock,
+} from '@sim/testing'
 /**
  * `logs.cost` is a PROJECTION, not a gate — `logOperations.readExecutionSnapshot`
  * correctly declares `capability: 'none'`, and the run stays readable while its
@@ -11,25 +16,15 @@ import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-stor
  * Projecting in the use case is what makes both doors inherit it, which is why
  * these exercise the use case against the real `resolveLogFieldProjection`.
  */
-
-import {
-  dbChainMockFns,
-  permissionGroupScopeMock,
-  permissionGroupScopeMockFns,
-  resetPermissionGroupScopeMock,
-} from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const hoisted = vi.hoisted(() => ({
-  hydrateChildTraces: vi.fn(),
-}))
 
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 
@@ -41,17 +36,12 @@ vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 
 vi.mock('@/lib/logs/execution/trace-store', () => traceStoreMock)
 
-vi.mock('@/lib/logs/execution/hydrate-child-traces', () => ({
-  hydrateChildTraces: hoisted.hydrateChildTraces,
-}))
-
 import { readExecutionSnapshotUseCase } from '@/lib/logs/application/read-execution-snapshot'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
 const mocks = {
   resolveWorkspace: workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext,
   resolvePermission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
-  ...hoisted,
   materialize: traceStoreMockFns.mockMaterializeExecutionData,
   select: dbChainMockFns.select,
   recordAudit: auditMockFns.mockRecordAudit,
@@ -95,7 +85,7 @@ function queueSelects(...results: unknown[][]): void {
   for (const rows of results) {
     mocks.select.mockReturnValueOnce({
       from: () => ({
-        where: () => Object.assign(Promise.resolve(rows), { limit: () => Promise.resolve(rows) }),
+        where: () => ({ limit: () => Promise.resolve(rows) }),
       }),
     })
   }
@@ -144,11 +134,7 @@ describe('readExecutionSnapshot spend projection', () => {
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
       hideCostInfo: true,
     })
-    queueSelects(
-      [workflowRecord],
-      [{ id: 'snapshot-1', stateData: { blocks: {} } }],
-      [completedRun]
-    )
+    queueSelects([workflowRecord], [{ stateData: { blocks: {} } }], [completedRun])
 
     const result = await read(principal, 'run-1')
 
@@ -166,11 +152,7 @@ describe('readExecutionSnapshot spend projection', () => {
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
       hideCostInfo: true,
     })
-    queueSelects(
-      [workflowRecord],
-      [{ id: 'snapshot-1', stateData: { blocks: {} } }],
-      [completedRun]
-    )
+    queueSelects([workflowRecord], [{ stateData: { blocks: {} } }], [completedRun])
 
     const result = await read(executorPrincipal, 'run-1')
 
@@ -181,7 +163,7 @@ describe('readExecutionSnapshot spend projection', () => {
   it('reports the timing and cost read with the execution data, not the earlier context', async () => {
     queueSelects(
       [{ ...workflowRecord, endedAt: null, totalDurationMs: null, costTotal: null }],
-      [{ id: 'snapshot-1', stateData: { blocks: {} } }],
+      [{ stateData: { blocks: {} } }],
       [completedRun]
     )
 

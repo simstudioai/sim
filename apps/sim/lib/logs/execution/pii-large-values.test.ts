@@ -28,6 +28,7 @@ vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
+import { maskPIIBatchViaHttp } from '@/lib/guardrails/mask-client'
 import {
   redactLargeValueRefs,
   redactLargeValueRefsInValue,
@@ -321,6 +322,26 @@ describe('encoded file bodies inside large values', () => {
   })
 })
 
+describe('mask priority', () => {
+  it('masks large values in the execution log as background work and live ones as interactive work', async () => {
+    chunkData.set(REF.id, { note: 'contact bob' })
+
+    await redactLargeValueRefs(
+      { finalOutput: REF },
+      { entityTypes: [], language: 'en', store: STORE }
+    )
+    await redactLargeValueRefsInValue(
+      { 'block-1': { output: REF } },
+      { entityTypes: [], language: 'en', store: STORE, onFailure: 'throw' }
+    )
+
+    expect(vi.mocked(maskPIIBatchViaHttp).mock.calls.map((call) => call[4]?.priority)).toEqual([
+      'background',
+      'interactive',
+    ])
+  })
+})
+
 describe('redactLargeValueRefsInValue (arbitrary blockStates)', () => {
   it('hydrates + re-stores a ref nested in a non-RedactablePayload shape', async () => {
     chunkData.set(REF.id, { note: 'contact bob' })
@@ -357,9 +378,8 @@ describe('redactLargeValueRefs with PII_REF_CONCURRENCY set', () => {
   it('masks refs when the deployment sets the ref concurrency (env values arrive as strings)', async () => {
     setEnv({ PII_REF_CONCURRENCY: '2' })
     vi.resetModules()
-    const { redactLargeValueRefs: redactWithConfiguredConcurrency } = await import(
-      '@/lib/logs/execution/pii-large-values'
-    )
+    const { redactLargeValueRefs: redactWithConfiguredConcurrency } =
+      await import('@/lib/logs/execution/pii-large-values')
     chunkData.set(REF.id, { note: 'contact bob', id: 42 })
 
     const result = await redactWithConfiguredConcurrency(

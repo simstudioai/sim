@@ -1,4 +1,6 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { htmlToText } from 'html-to-text'
+import { contentDispositionFileName } from '@/tools/shared/headers'
 import { DEFAULT_ZOHO_DESK_BASE, safeZohoDeskBase } from '@/tools/zoho_desk/host-allowlist'
 import type { ZohoDeskBaseParams } from '@/tools/zoho_desk/types'
 
@@ -131,7 +133,7 @@ export function getZohoDeskApiBase(params: Pick<ZohoDeskBaseParams, 'apiDomain'>
 export function resolveZohoAttachmentUrl(href: string, apiBase: string): URL {
   if (/^https?:\/\//i.test(href)) return new URL(href)
   const path = href.replace(/^\/+/, '').replace(/^api\/v1\//i, '')
-  return new URL(`${apiBase.replace(/\/+$/, '')}/${path}`)
+  return new URL(`${stripTrailingSlashes(apiBase)}/${path}`)
 }
 
 /**
@@ -188,16 +190,8 @@ export function deriveAttachmentName(
   const trimmedExplicit = explicit?.trim()
   if (trimmedExplicit) return trimmedExplicit
 
-  const dispositionMatch = contentDisposition
-    ? /filename\*?=(?:UTF-8'')?["']?([^"';]+)/i.exec(contentDisposition)?.[1]
-    : undefined
-  if (dispositionMatch) {
-    try {
-      return decodeURIComponent(dispositionMatch)
-    } catch {
-      return dispositionMatch
-    }
-  }
+  const dispositionName = contentDispositionFileName(contentDisposition)
+  if (dispositionName) return dispositionName
 
   let lastSegment = ''
   try {

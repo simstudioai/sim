@@ -11,13 +11,14 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  Notification,
   net,
+  Notification,
   powerSaveBlocker,
   session,
   shell,
 } from 'electron'
 import {
+  accountDataTeardownKeepsBrowserProfile,
   beginAccountDataTeardown,
   captureAccountDataGeneration,
   completeDeploymentScopedTeardown,
@@ -30,12 +31,18 @@ import {
   retryAccountDataTeardown,
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
-import { newChatRoute, quickChatRoute, settingsRoute } from '@/main/app-routes'
+import {
+  newChatRoute,
+  organizationIdFromRoute,
+  quickChatRoute,
+  settingsRoute,
+  workspaceIdFromRoute,
+} from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
-  type ClearBrowserProfileOptions,
   cancelTool as cancelAgentBrowserTool,
   clearBrowserProfile as clearAgentBrowserProfile,
+  type ClearBrowserProfileOptions,
   closeBrowserSession as closeAgentBrowserSession,
   executeTool as executeAgentBrowserTool,
   hasBrowserScopeSession,
@@ -46,6 +53,7 @@ import {
 import {
   canReportPanelBounds,
   capturePanelSnapshot as captureBrowserAgentPanelSnapshot,
+  isPanelHeld as isBrowserPanelHeld,
   setPanelBounds as setBrowserAgentPanelBounds,
   setPanelOccluded as setBrowserAgentPanelOccluded,
 } from '@/main/browser-agent/panel'
@@ -54,11 +62,17 @@ import {
   handleFocusedShortcut as handleFocusedBrowserShortcut,
   isBrowserScopeSuspended,
   quiesceBrowserSessions,
-  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setBrowserAppearanceTheme as setAgentBrowserTheme,
+  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setPanelFocused as setBrowserAgentPanelFocused,
 } from '@/main/browser-agent/session'
 import { clearSignIns } from '@/main/browser-import'
+import {
+  browserProfileHasOwner,
+  createBrowserProfileGate,
+  disownBrowserProfile,
+  holdBrowserProfileForOwner,
+} from '@/main/browser-profile-owner'
 import { attachClientInfo } from '@/main/client-info'
 import { NativeComputerUseClient } from '@/main/computer-use/native-client'
 import { ComputerUseService } from '@/main/computer-use/service'
@@ -83,6 +97,7 @@ import {
   installDocumentationHelpSearch,
   uninstallDocumentationHelpSearch,
 } from '@/main/help-search'
+import type { HostedPanelHost } from '@/main/hosted-panel'
 import {
   countWindowsWithUnsavedChanges,
   createQuitGuard,
@@ -100,6 +115,8 @@ import {
   localPageUrl,
   registerLocalPageScheme,
 } from '@/main/local-pages'
+import { createMeetings, type Meetings } from '@/main/meetings/feature'
+import { readOrganizations, readWorkspaceOrganizationId } from '@/main/meetings/organizations'
 import { installApplicationMenu } from '@/main/menu'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import { createEventLog, installMainProcessFailureObservers } from '@/main/observability'
@@ -112,7 +129,9 @@ import {
   createSessionLifecycleCoordinator,
   decideStartRoute,
   handleConnectIntercept,
-  isSessionCookieName,
+  onSessionTokenChanged,
+  probeSession,
+  readSessionOrganizationId,
   readSessionUserId,
   resolveStartRoute,
 } from '@/main/session-lifecycle'
@@ -327,6 +346,8 @@ function main(): void {
   let quitPromptOpen = false
   let reopeningWindowAfterQuitCancel = false
   let committedRelaunchPending = false
+  /** The quit under way has already asked, and waited for a meeting to end. */
+  let quittingAfterMeeting = false
   let tray: TrayHandle | null = null
   let updater: UpdaterHandle | null = null
   let startupReady: Promise<void> | null = null
@@ -435,6 +456,39 @@ function main(): void {
     return ses
   }
 
+  /**
+   * Holds the browser profile for its owner after their session ended. False when that could not
+   * be persisted: unheld, the next account could open it, so the caller wipes it instead.
+   */
+  const holdBrowserProfile = (): boolean => {
+    try {
+      holdBrowserProfileForOwner(config)
+      return true
+    } catch (error) {
+      logger.warn('Could not hold the built-in browser for its owner; clearing it', {
+        error: getErrorMessage(error),
+      })
+      return false
+    }
+  }
+
+  /** Keeps the built-in browser shut until the account signed in owns its profile. */
+  const browserProfileGate = createBrowserProfileGate({
+    config,
+    readUser: async () => {
+      const ses = ensureAppSession()
+      const userId = await readSessionUserId(ses, appOrigin())
+      if (userId) return userId
+      return (await probeSession(ses, appOrigin())) === 'invalid' ? undefined : null
+    },
+    signingOut: () => sessionLifecycle?.isTeardownActive() === true,
+    clearProfile: async () => {
+      await clearAgentBrowserProfile()
+      desktopChatSessions.clearComponent('browser')
+    },
+    closeBrowser: closeAgentBrowserSession,
+  })
+
   function ensureAppSession(): Session {
     if (appSession && sessionLifecycle) return appSession
     const ses = configureSessionForOrigin(appOrigin())
@@ -474,16 +528,22 @@ function main(): void {
               await desktopExecutor.signOut()
             },
           },
+          { label: 'meeting recording', clear: () => meetings?.sessionEnded() },
           {
             label: 'terminal sessions',
             // Agent commands are stopped by their own process groups first: closing a shell only
             // hangs up its foreground, and a tmux run outlives the Sim terminal entirely.
             clear: async () => {
-              await terminal.stopAgentCommands()
-              terminal.dispose()
+              try {
+                await terminal.stopAgentCommands()
+                terminal.dispose()
+              } finally {
+                // After dispose, which saves each shell it closes. The browser tabs go with the
+                // browser profile, which an expiry keeps for its owner.
+                desktopChatSessions.clearComponent('terminal')
+              }
             },
           },
-          { label: 'task resource state', clear: clearDesktopChatSessions },
           // The quick chat page belongs to the signed-out account and holds its chat.
           { label: 'quick chat', clear: () => quickChat.close() },
           { label: 'local filesystem grants', clear: () => clearLocalFileAccess() },
@@ -504,6 +564,13 @@ function main(): void {
           throw new AggregateError(failures, 'Local account state survived teardown.')
         }
       },
+      deleteUnsent: () => meetings?.signOut(),
+      keepBrowserProfile: () => {
+        if (!browserProfileHasOwner(config) || !holdBrowserProfile()) return false
+        closeAgentBrowserSession()
+        return true
+      },
+      disownBrowserProfile: () => disownBrowserProfile(config),
       clearBrowserProfile: async () => {
         // Browser profile teardown emits empty tab snapshots while closing its
         // live views. Clear task descriptors afterward so those snapshots
@@ -626,6 +693,12 @@ function main(): void {
       if (command === 'browser-backward') handleFocusedBrowserShortcut('back', win)
       else if (command === 'browser-forward') handleFocusedBrowserShortcut('forward', win)
     })
+    // macOS reports a trackpad page swipe here only when "Swipe between pages"
+    // allows three fingers. Electron's `left` is the swipe Safari treats as Back.
+    win.on('swipe', (_event, direction) => {
+      if (direction === 'left') handleFocusedBrowserShortcut('back', win)
+      else if (direction === 'right') handleFocusedBrowserShortcut('forward', win)
+    })
     // A fresh document (reload, origin change, crash recovery) has no browser
     // panel mounted yet — hide the embedded agent-browser view immediately
     // rather than letting it linger over the loading page.
@@ -709,18 +782,22 @@ function main(): void {
     showMainWindow(win)
   }
 
-  const quickChat = createQuickChat({
-    isAvailable: accountDataAvailable,
+  const panelHost: HostedPanelHost = {
     partition: () => {
       // Configures the partition's permission and header handlers on first use, as a full window does.
       ensureAppSession()
       return appPartition()
     },
-    startUrl: () => `${appOrigin()}${quickChatRoute(config.get('lastRoute'))}`,
     themeBackground: () => config.get('themeBackground'),
     isPackaged: app.isPackaged,
     windowPolicy: appWindowPolicy({ activate: true }),
     contextMenu: appContextMenuDeps(),
+  }
+
+  const quickChat = createQuickChat({
+    ...panelHost,
+    isAvailable: accountDataAvailable,
+    startUrl: () => `${appOrigin()}${quickChatRoute(config.get('lastRoute'))}`,
   })
 
   /** Installs or removes the menu-bar status item; safe to call repeatedly. */
@@ -728,6 +805,7 @@ function main(): void {
     if (!enabled) {
       tray?.destroy()
       tray = null
+      meetings?.trayChanged()
       return
     }
     if (!tray) {
@@ -737,7 +815,9 @@ function main(): void {
         lastRoute: () => config.get('lastRoute'),
         openMainWindow: (route) => void openMainWindowAt(route),
         openQuickChat: quickChat.toggle,
+        meeting: meetings,
       })
+      meetings?.trayChanged()
     }
   }
 
@@ -763,7 +843,7 @@ function main(): void {
       if (!enabled) {
         void terminal.stopAgentCommands().then(() => {
           // Switched back on while the commands stopped: the shells opened since are the user's.
-          if (!desktopSettings.getPreferences().terminalEnabled) terminal.dispose()
+          if (!desktopSettings.getStoredPreferences().terminalEnabled) terminal.dispose()
         })
       }
       desktopExecutor.refreshRegistration()
@@ -771,6 +851,10 @@ function main(): void {
     setPreventSleepWhileRunning: () => sleepBlocker.refresh(),
     setQuickChatShortcut: quickChat.bindShortcut,
     isQuickChatShortcutAvailable: quickChat.isShortcutAvailable,
+    bindMeetingShortcuts: () => meetings?.bindShortcuts(),
+    getMeetingShortcuts: () => meetings?.shortcuts(),
+    getMeetingSpeakerNames: () => meetings?.speakerNames() ?? null,
+    setMeetingSpeakerNames: (enabled) => meetings?.setSpeakerNames(enabled),
     setBrowserTheme: setAgentBrowserTheme,
     setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
     setTerminalDefaultZoom: (zoom) => {
@@ -798,12 +882,12 @@ function main(): void {
   })
 
   const sleepBlocker = createSleepBlocker({
-    enabled: () => desktopSettings.getPreferences().preventSleepWhileRunning ?? true,
+    enabled: () => desktopSettings.getStoredPreferences().preventSleepWhileRunning ?? true,
     powerSaveBlocker,
   })
 
   const approvalNotifier = createApprovalNotifier({
-    preferences: () => desktopSettings.getPreferences(),
+    preferences: () => desktopSettings.getStoredPreferences(),
     focusedChatId: () => {
       const win = focusedAppWindow()
       if (!win) return null
@@ -820,7 +904,7 @@ function main(): void {
     userDataPath,
     origin: appOrigin,
     appSession: ensureAppSession,
-    preferences: () => desktopSettings.getPreferences(),
+    preferences: () => desktopSettings.getStoredPreferences(),
     accountDataAvailable,
     onApprovals: (items) => approvalNotifier.update(items),
     onBusyChange: (busy) => {
@@ -834,16 +918,14 @@ function main(): void {
     // stopped, as the launch sweep stops a previous process's.
     onResultNotDelivered: (toolCallId) => void terminal.stopUndeliveredRun(toolCallId),
     runner: createDesktopToolRunner({
-      preferences: () => desktopSettings.getPreferences(),
+      preferences: () => desktopSettings.getStoredPreferences(),
       accountDataAvailable,
       browser: {
-        executeTool: (scopeId, tool, params, toolCallId) =>
-          executeAgentBrowserTool(scopeId, tool, params, toolCallId, undefined, {
-            background: true,
-          }),
+        executeTool: executeAgentBrowserTool,
         cancelTool: cancelAgentBrowserTool,
         hasSession: hasBrowserScopeSession,
         restoreScope: restoreAgentBrowserScope,
+        profileReady: () => browserProfileGate.ready(),
       },
       terminal,
       localFiles: {
@@ -878,6 +960,47 @@ function main(): void {
       },
     }),
   })
+
+  /** The organization of what is on screen, or else the one the person is in. */
+  async function meetingOrganizationId(
+    sessionOrganizationId?: string | null
+  ): Promise<string | null> {
+    const ses = ensureAppSession()
+    const url = getMainWindow()?.webContents.getURL()
+    const route = (url && routeFromAppUrl(url)) || undefined
+    const organizationId = organizationIdFromRoute(route)
+    if (organizationId) return organizationId
+    const workspaceId = workspaceIdFromRoute(route)
+    const workspaceOrganizationId = workspaceId
+      ? await readWorkspaceOrganizationId(ses, appOrigin(), workspaceId)
+      : null
+    if (workspaceOrganizationId) return workspaceOrganizationId
+    return sessionOrganizationId !== undefined
+      ? sessionOrganizationId
+      : readSessionOrganizationId(ses, appOrigin())
+  }
+
+  /** Builds the app menu again; nothing until it is first installed. */
+  let refreshApplicationMenu = () => {}
+  /** Meetings, where this Mac can record them. */
+  const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
+    ? createMeetings({
+        userDataPath,
+        config,
+        origin: appOrigin,
+        appSession: ensureAppSession,
+        accountDataAvailable,
+        readOrganizationId: meetingOrganizationId,
+        readOrganizations: () => readOrganizations(ensureAppSession(), appOrigin()),
+        isTrayShown: () => tray !== null,
+        appPages: () => getWindows().map((win) => win.webContents),
+        openMainWindow: (route) => void openMainWindowAt(route),
+        onTrayChanged: () => tray?.refreshMeeting(),
+        onMenuChanged: () => refreshApplicationMenu(),
+        preferences: () => desktopSettings.getStoredPreferences(),
+        panelHost,
+      })
+    : undefined
 
   const serverWindow = createServerWindow({
     config,
@@ -941,10 +1064,10 @@ function main(): void {
   /** Names the work a quit or restart would interrupt; empty when there is none. */
   async function describeWorkInProgress(): Promise<string[]> {
     // Native activity is read after the window probes so work started meanwhile still counts.
-    const quickChatPage = quickChat.webContents()
+    const panels = [quickChat.webContents(), meetings?.webContents()]
     const windows = await countWindowsWithUnsavedChanges([
       ...getWindows().map((win) => win.webContents),
-      ...(quickChatPage ? [quickChatPage] : []),
+      ...panels.filter((page) => page !== null && page !== undefined),
     ])
     const terminalWork = await terminal.runningWork()
     const computerUseActivity = computerUse.getActivity()
@@ -954,6 +1077,7 @@ function main(): void {
       computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
       browserToolRunning: isBrowserToolRunning(),
       agentWorkRunning,
+      meetingRecording: meetings?.isRecording() ?? false,
       downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
       ...windows,
     })
@@ -1047,8 +1171,19 @@ function main(): void {
     resumingQuitAfterTeardown = false
     // A committed relaunch has already asked about, or deliberately skipped, the work it
     // interrupts. Every other quit, including one resuming after teardown, is checked here.
-    if (quitGuard.holdQuit({ bypass: committedRelaunchPending })) {
+    const afterMeeting = quittingAfterMeeting
+    quittingAfterMeeting = false
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || afterMeeting })) {
       event.preventDefault()
+      return
+    }
+    // What was just said is kept, as a restart has already seen to.
+    if (meetings?.hasUnfinished() && !committedRelaunchPending && !afterMeeting) {
+      event.preventDefault()
+      void meetings.end().finally(() => {
+        quittingAfterMeeting = true
+        app.quit()
+      })
       return
     }
     // A committed relaunch is requested only after its prerequisite teardown has
@@ -1070,6 +1205,7 @@ function main(): void {
     computerUse.cancel()
     if (computerStopShortcutRegistered) globalShortcut.unregister(computerStopShortcut)
     quickChat.bindShortcut(null)
+    meetings?.quit()
     localFilesystem.close()
     quiesceBrowserSessions()
     terminal.dispose()
@@ -1107,13 +1243,23 @@ function main(): void {
       if (!origin) {
         logger.error('Account-data recovery marker does not contain a trusted origin')
       }
+      // Only a session that ended by itself, as its marker says, keeps the browser for its owner.
+      const keepsBrowser =
+        kind === 'account' &&
+        accountDataTeardownKeepsBrowserProfile() &&
+        browserProfileHasOwner(config) &&
+        holdBrowserProfile()
       const stores = [
-        { label: 'built-in browser sessions', clear: () => clearAgentBrowserProfile() },
+        {
+          label: 'built-in browser sessions',
+          clear: () => (keepsBrowser ? undefined : clearAgentBrowserProfile()),
+        },
         { label: 'local filesystem grants', clear: () => clearLocalFileAccess() },
         { label: 'computer use', clear: () => computerUse.reset() },
         {
           label: 'browser site history',
           clear: () => {
+            if (keepsBrowser) return
             config.set('browserKnownSites', undefined)
             if (!config.flush()) throw new Error('Browser site history could not be erased')
           },
@@ -1123,6 +1269,7 @@ function main(): void {
               { label: 'sign-in handoff state', clear: () => handoff.clear() },
               { label: 'browser sign-in handoffs', clear: clearSignIns },
               { label: 'background executor', clear: () => desktopExecutor.signOut() },
+              { label: 'meeting recording', clear: () => meetings?.signOut() },
               {
                 label: 'terminal sessions',
                 clear: async () => {
@@ -1130,7 +1277,13 @@ function main(): void {
                   terminal.dispose()
                 },
               },
-              { label: 'task resource state', clear: clearDesktopChatSessions },
+              {
+                label: 'task resource state',
+                clear: () =>
+                  keepsBrowser
+                    ? desktopChatSessions.clearComponent('terminal')
+                    : clearDesktopChatSessions(),
+              },
               {
                 label: 'app session storage',
                 clear: async () => {
@@ -1203,7 +1356,7 @@ function main(): void {
         },
       },
       {
-        getDirectory: () => desktopSettings.getPreferences().browserDownloadDirectory,
+        getDirectory: () => desktopSettings.getStoredPreferences().browserDownloadDirectory,
       },
       { origin: processOrigin, session: ensureAppSession() },
       localFilesystem
@@ -1220,12 +1373,14 @@ function main(): void {
         scopeEvents.sendTerminal(scopeId, 'terminal:command', { ...event, scopeId }),
     })
     registerIpcHandlers({
+      browserProfileReady: () => browserProfileGate.ready(),
       computerUse,
       appOrigin,
       allowHttpLocalhost,
       accountDataAvailable,
       isLocalPageUrl,
       scopeEvents,
+      expectSignOut: () => sessionLifecycle?.expectSignOut(),
       retryLoad: (sender) => {
         const win = windowForContents(sender)
         if (win) loadHealthByWindow.get(win)?.retry()
@@ -1247,30 +1402,40 @@ function main(): void {
         },
         setBounds: (sender, bounds, anchor, scopeId) => {
           const win = windowForContents(sender)
-          if (!win) return
+          if (!win) return false
           // A second window can keep reporting its old panel rect after this
           // task was soft-deleted elsewhere. Bounds are a heartbeat, not a
           // task-open signal, so they must never clear the suspension
           // tombstone and recreate the closed WebContents.
-          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return
+          if (bounds !== null && isBrowserScopeSuspended(scopeId)) return false
           // A window may have become focused without its chat changing, so no
           // renderer activation effect reran. Its live bounds lease is the
-          // authoritative signal to move the singleton compositor now.
-          if (bounds !== null && focusedAppWindow() === win) {
+          // authoritative signal to move the singleton compositor now. A
+          // background window may take it too while no window holds it, so a
+          // second window that opened a chat without a browser does not leave
+          // this one blank. Once one window holds it the others are refused,
+          // so background windows cannot pass it back and forth.
+          const focused = focusedAppWindow() === win
+          if (bounds !== null && (focused || !isBrowserPanelHeld())) {
             activateAgentBrowserScope(scopeId)
           }
           if (bounds !== null && !canReportPanelBounds(win, focusedAppWindow(), scopeId)) {
-            return
+            // Another window holds the browser. A focused window always takes
+            // it, so only a background one is told it is displaced.
+            return !focused
           }
           setBrowserAgentPanelBounds(bounds, win, anchor, scopeId)
+          return false
         },
         setFocused: (sender, focused, scopeId) => {
           const win = windowForContents(sender)
           if (win) setBrowserAgentPanelFocused(focused, win, scopeId)
         },
-        captureSnapshot: (sender, scopeId) => {
+        captureSnapshot: (sender, scopeId, encoding) => {
           const win = windowForContents(sender)
-          return win ? captureBrowserAgentPanelSnapshot(win, scopeId) : Promise.resolve(null)
+          return win
+            ? captureBrowserAgentPanelSnapshot(win, scopeId, encoding)
+            : Promise.resolve(null)
         },
         setOccluded: (sender, occluded, scopeId, force) => {
           const win = windowForContents(sender)
@@ -1305,13 +1470,19 @@ function main(): void {
         setOrigin: (origin) => serverWindow.setOrigin(origin),
       },
       getExecutorDevice: () => desktopExecutor.getDevice(),
+      meetings,
     })
     if (accountDataAvailable()) {
       // A sign-in, or a session rotation, binds the device to the new session.
-      ensureAppSession().cookies.on('changed', (_event, cookie, _cause, removed) => {
-        if (!removed && isSessionCookieName(cookie.name)) desktopExecutor.refreshRegistration()
+      void browserProfileGate.follow({ shut: false })
+      onSessionTokenChanged(ensureAppSession(), () => {
+        void browserProfileGate.follow()
+        desktopExecutor.refreshRegistration()
+        void meetings?.refreshAccount()
+        tray?.resumeRecentChats()
       })
       desktopExecutor.start()
+      meetings?.start()
     }
     // Opened by the OS at login: start in the background rather than in front of whatever the
     // user opened first, hidden in the menu bar when the tray is on.
@@ -1332,7 +1503,7 @@ function main(): void {
         error: getErrorMessage(error),
       })
     })
-    installApplicationMenu({
+    refreshApplicationMenu = installApplicationMenu({
       config,
       getMainWindow,
       isMainWindow: (win) => windows.has(win) && !win.isDestroyed(),
@@ -1354,10 +1525,11 @@ function main(): void {
       checkForUpdates: () =>
         checkForUpdatesInteractive({ getWindow: getMainWindow, events, handle: updater }),
       openDiagnostics: () => shell.showItemInFolder(events.filePath),
+      meetingsMenu: () => meetings?.meetingsMenu() ?? null,
     })
     installDocumentationHelpSearch()
     setTrayEnabled(config.get('trayEnabled') ?? true)
-    quickChat.bindShortcut(desktopSettings.getPreferences().quickChatShortcut ?? null)
+    quickChat.bindShortcut(desktopSettings.getStoredPreferences().quickChatShortcut ?? null)
     updater = initUpdater({
       getWindow: getMainWindow,
       events,
@@ -1377,6 +1549,7 @@ function main(): void {
       },
       describeInFlightWork: describeWorkInProgress,
       beforeInstall: async () => {
+        await meetings?.end()
         if (!prepareAccountDataTeardownForQuit()) {
           throw new Error(
             'Account-data recovery could not be persisted before update installation.'

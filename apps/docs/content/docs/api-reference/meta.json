@@ -8,6 +8,7 @@
     "---API guides---",
     "build-and-run-workflows",
     "workflow-sync",
+    "organization-webhooks",
     "---Endpoints---",
     "(generated)/workflows",
     "(generated)/workflow-runs",

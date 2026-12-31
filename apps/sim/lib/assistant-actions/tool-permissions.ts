@@ -8,8 +8,8 @@ import {
 } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import type {
-  AssistantToolPermissionScope,
   AssistantToolPermissions,
+  AssistantToolPermissionScope,
 } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { isManagedCredentialGroupBindingLive } from '@/lib/credential-groups/credentials'

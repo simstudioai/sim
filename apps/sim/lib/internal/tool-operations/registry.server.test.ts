@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DATABASE_CONNECTION_DESCRIPTORS } from '@/lib/credentials/database-connections/descriptors'
+import { EMBEDDINGS_TOOL_PROVIDERS } from '@/lib/internal/embeddings/execute-tool'
 import {
   AWS_CREDENTIAL_OPERATION_TOOL_IDS,
   getInternalToolOperationHandler,
@@ -17,6 +18,13 @@ import { getToolIds } from '@/tools/tool-ids'
 vi.unmock('@/tools/metadata')
 
 describe('internal tool operation registry', () => {
+  /** An embeddings tool its handler maps but the registry omits fails every run with no handler. */
+  it('registers every embeddings tool the embeddings handler serves', () => {
+    for (const toolId of Object.keys(EMBEDDINGS_TOOL_PROVIDERS)) {
+      expect(isInternalToolOperationRegistered(toolId), toolId).toBe(true)
+    }
+  })
+
   it('loads dynamic MCP operations without an HTTP route', async () => {
     expect(isInternalToolOperationRegistered('mcp-server-id-tool-name')).toBe(true)
     expect(await getInternalToolOperationHandler('mcp-server-id-tool-name')).toBeTypeOf('function')

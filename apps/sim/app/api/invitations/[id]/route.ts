@@ -68,14 +68,17 @@ export const GET = withRouteHandler(
         }
       }
 
+      // Decided here so the invite page never judges expiry by the browser's clock.
+      const status = inv.status === 'pending' && isInvitationExpired(inv) ? 'expired' : inv.status
+
       /**
        * Supplies the disclosure token acceptance is checked against, so a preview
        * failure must never block viewing or accepting the invitation itself — the
-       * accept path simply runs without the guard. Expired-but-still-pending rows
-       * get no preview; acceptance deterministically rejects them.
+       * accept path simply runs without the guard. Expired rows get no preview;
+       * acceptance deterministically rejects them.
        */
       let joinPreview = null
-      if (isInvitee && inv.status === 'pending' && !isInvitationExpired(inv)) {
+      if (isInvitee && status === 'pending') {
         try {
           joinPreview = await getInvitationJoinPreview(session.user.id, inv)
         } catch (previewError) {
@@ -96,7 +99,7 @@ export const GET = withRouteHandler(
           organizationName: inv.organizationName,
           membershipIntent: inv.membershipIntent,
           role: inv.role,
-          status: inv.status,
+          status,
           expiresAt: inv.expiresAt,
           createdAt: inv.createdAt,
           inviterName: inv.inviterName,
@@ -146,6 +149,10 @@ export const PATCH = withRouteHandler(
             'Role updates are only valid on organization-scoped invitations',
             400,
           ],
+          'search-only-role': [
+            'A Search-only invitation can’t offer the Admin role. Send a new invitation with Platform access.',
+            409,
+          ],
           'organization-forbidden': [
             'Only an organization owner or admin can change invitation roles',
             403,
@@ -160,6 +167,10 @@ export const PATCH = withRouteHandler(
           ],
           'workspace-forbidden': [
             'Workspace admin access required to change grant permissions',
+            403,
+          ],
+          'approval-required': [
+            'Your permission group needs an organization admin to approve raising this invitation’s permission.',
             403,
           ],
         } as const

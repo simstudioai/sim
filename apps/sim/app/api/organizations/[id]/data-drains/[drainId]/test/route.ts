@@ -5,9 +5,9 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { dataDrainOperations } from '@/lib/data-drains/application/operations'
-import { authorizeDataDrainOperation, testDataDrain } from '@/lib/data-drains/application/use-cases'
-import { dataDrainRouteErrorPolicy } from '@/lib/data-drains/route-policy'
+import { authorizeDataDrainOperation, testDataDrain } from '@/ee/data-drains/application/drains'
+import { dataDrainOperations } from '@/ee/data-drains/application/operations'
+import { dataDrainRouteErrorPolicy } from '@/ee/data-drains/lib/route-policy'
 
 export const POST = defineInternalJsonRoute({
   contract: testDataDrainContract,

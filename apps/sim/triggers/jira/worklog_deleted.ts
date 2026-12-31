@@ -24,10 +24,7 @@ export const jiraWorklogDeletedTrigger: TriggerConfig = {
     triggerId: 'jira_worklog_deleted',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('worklog_deleted'),
-    extraFields: buildJiraExtraFields(
-      'jira_worklog_deleted',
-      'Filter which worklog deletions trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_worklog_deleted', true),
   }),
 
   outputs: buildWorklogOutputs(),

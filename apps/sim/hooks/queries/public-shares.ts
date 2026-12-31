@@ -2,15 +2,15 @@ import { toast } from '@sim/emcn'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type AuthenticatePublicFileResponse,
   authenticatePublicFileContract,
+  type AuthenticatePublicFileResponse,
   getFileShareContract,
   requestPublicFileOtpContract,
   type ShareRecord,
   type UpsertFileShareBody,
   upsertFileShareContract,
-  type VerifyPublicFileOtpResponse,
   verifyPublicFileOtpContract,
+  type VerifyPublicFileOtpResponse,
 } from '@/lib/api/contracts/public-shares'
 import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
 
@@ -44,6 +44,7 @@ export function useFileShare(workspaceId: string, fileId: string, options?: { en
     queryFn: ({ signal }) => fetchFileShare(workspaceId, fileId, signal),
     enabled: Boolean(workspaceId) && Boolean(fileId) && (options?.enabled ?? true),
     staleTime: FILE_SHARE_STALE_TIME,
+    // rq-lint-allow: another member may have changed or revoked the link since the dialog last opened
     refetchOnMount: 'always',
   })
 }

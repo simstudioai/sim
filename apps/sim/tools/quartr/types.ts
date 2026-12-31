@@ -290,9 +290,7 @@ export interface QuartrCompanyFilterParams {
 }
 
 export interface QuartrListCompaniesParams
-  extends QuartrCompanyFilterParams,
-    QuartrPaginationParams,
-    QuartrUpdatedRangeParams {
+  extends QuartrCompanyFilterParams, QuartrPaginationParams, QuartrUpdatedRangeParams {
   apiKey: string
   companyIds?: string
   openfigis?: string
@@ -304,9 +302,7 @@ export interface QuartrGetCompanyParams {
 }
 
 export interface QuartrListEventsParams
-  extends QuartrCompanyFilterParams,
-    QuartrPaginationParams,
-    QuartrUpdatedRangeParams {
+  extends QuartrCompanyFilterParams, QuartrPaginationParams, QuartrUpdatedRangeParams {
   apiKey: string
   companyIds?: string
   eventTypeIds?: string
@@ -337,9 +333,7 @@ export interface QuartrListDocumentTypesParams extends QuartrPaginationParams {
 
 /** Filters shared by the documents, reports, slide decks, and transcripts list tools. */
 export interface QuartrListDocumentsParams
-  extends QuartrCompanyFilterParams,
-    QuartrPaginationParams,
-    QuartrUpdatedRangeParams {
+  extends QuartrCompanyFilterParams, QuartrPaginationParams, QuartrUpdatedRangeParams {
   apiKey: string
   companyIds?: string
   eventIds?: string
@@ -366,9 +360,7 @@ export interface QuartrGetTranscriptParams {
 }
 
 export interface QuartrListAudioParams
-  extends QuartrCompanyFilterParams,
-    QuartrPaginationParams,
-    QuartrUpdatedRangeParams {
+  extends QuartrCompanyFilterParams, QuartrPaginationParams, QuartrUpdatedRangeParams {
   apiKey: string
   companyIds?: string
   eventIds?: string
@@ -383,9 +375,7 @@ export interface QuartrGetAudioParams {
 }
 
 export interface QuartrListLiveEventsParams
-  extends QuartrCompanyFilterParams,
-    QuartrPaginationParams,
-    QuartrUpdatedRangeParams {
+  extends QuartrCompanyFilterParams, QuartrPaginationParams, QuartrUpdatedRangeParams {
   apiKey: string
   companyIds?: string
   eventIds?: string

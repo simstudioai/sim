@@ -49,6 +49,8 @@ const cancelWorkspaceChat = defineAuthorizedWorkspaceUseCase({
 
 interface CopilotChatCallbackContext {
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   workspaceId?: string
   organizationId?: string
   chatId?: string

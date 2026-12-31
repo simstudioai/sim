@@ -16,14 +16,16 @@ import {
   createTrustedCopilotPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { chatPubSub } from '@/lib/mothership/chat-status'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import {
   buildPersistedAssistantMessage,
   buildPersistedUserMessage,
 } from '@/lib/mothership/chat/persisted-message'
-import { chatPubSub } from '@/lib/mothership/chat-status'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import type { TaskWakeRequest as WakeRequest } from '@/lib/mothership/generated/tasks'
+import { resolveChatTurnModel } from '@/lib/mothership/model-options'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
 import { releasePendingChatStream } from '@/lib/mothership/request/session/abort'
 import { TASK_DELEGATION_AUDIENCE } from '@/lib/mothership/tasks/application/context'
@@ -44,14 +46,22 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
     streamId: userMessageId,
   })
   try {
-    const mode = await authorizeTaskWake({
+    /** A wake in a chat a stand-in turn ran in gets that turn's reach, not its owner's. */
+    const userIsActing = !(await isStandInChat(chatId))
+    const { mode, effort } = await authorizeTaskWake({
       principal: organizationId
         ? createTrustedOrganizationCopilotPrincipal(
-            { userId, organizationId, chatId, delegationId: `wake:${runId}` },
+            { userId, userIsActing, organizationId, chatId, delegationId: `wake:${runId}` },
             { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
           )
         : createTrustedCopilotPrincipal(
-            { userId, workspaceId: workspaceId!, chatId, delegationId: `wake:${runId}` },
+            {
+              userId,
+              userIsActing,
+              workspaceId: workspaceId!,
+              chatId,
+              delegationId: `wake:${runId}`,
+            },
             { audience: TASK_DELEGATION_AUDIENCE, ttlMs: 60_000 }
           ),
       input,
@@ -69,6 +79,8 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
       userId,
       protocolVersion: PROTOCOL_VERSION,
       mode,
+      // A typed turn's effort and model, so the wake reuses the chat's prompt cache.
+      ...resolveChatTurnModel(mode, effort),
       ...(organizationId ? { organizationId } : { workspaceId }),
       chatId,
       messageId: userMessageId,
@@ -82,7 +94,11 @@ export async function runWakeTurn(input: WakeRequest): Promise<void> {
       autoExecuteTools: true,
       interactive: false,
       billingAttribution,
-      ...(access.permission ? { userPermission: access.permission } : {}),
+      ...(access.permission
+        ? { userPermission: userIsActing ? access.permission : ('read' as const) }
+        : {}),
+      ...(userIsActing ? {} : { secretActorUserId: null }),
+      userIsActing,
     })
     if (result.success && !result.content && result.contentBlocks.length === 0) return
     const userMessage = buildPersistedUserMessage({

@@ -1,7 +1,7 @@
 export { getProviderHandler } from '@/lib/webhooks/providers/registry'
 
 import { toRecord } from '@sim/utils/object'
-import { getProviderHandler } from '@/lib/webhooks/providers/registry'
+import { getProviderHandler, listProviderHandlers } from '@/lib/webhooks/providers/registry'
 import { isProviderConfigFlagEnabled } from '@/lib/webhooks/providers/utils'
 import { isInternalTriggerProvider, isPollingWebhookProvider } from '@/triggers/constants'
 
@@ -15,6 +15,13 @@ export function extractProviderIdentifierFromBody(provider: string, body: unknow
 
   const handler = getProviderHandler(provider)
   return handler.extractIdempotencyId?.(body) ?? null
+}
+
+/** Providers whose handler renews expiring subscriptions from the renewal cron. */
+export function listRenewableProviders(): string[] {
+  return listProviderHandlers()
+    .filter(([, handler]) => handler.renewal)
+    .map(([provider]) => provider)
 }
 
 /** Whether a delivery without a header or body identifier is expected for this provider. */

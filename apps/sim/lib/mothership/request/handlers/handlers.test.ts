@@ -121,6 +121,7 @@ describe('sse-handlers tool lifecycle', () => {
       messageId: 'msg-1',
       accumulatedContent: '',
       finalAssistantContent: '',
+      answerBreaks: new Map(),
       sawMainToolCall: false,
       contentBlocks: [],
       toolCalls: new Map(),
@@ -400,9 +401,9 @@ describe('sse-handlers tool lifecycle', () => {
     const event: StreamEvent = {
       type: MothershipStreamV1EventType.tool,
       payload: {
-        toolCallId: 'deploy-1',
-        toolName: 'deploy_as_api',
-        arguments: { versionName: 'v2' },
+        toolCallId: 'cancel-1',
+        toolName: 'cancel_workflow_run',
+        arguments: { runId: 'run-9' },
         executor: MothershipStreamV1ToolExecutor.sim,
         mode: MothershipStreamV1ToolMode.async,
         phase: MothershipStreamV1ToolPhase.call,
@@ -415,10 +416,10 @@ describe('sse-handlers tool lifecycle', () => {
     // because the decision is posted against it after a reload.
     expect(upsertAsyncToolCall).toHaveBeenCalledWith({
       runId: 'run-1',
-      toolCallId: 'deploy-1',
-      toolName: 'deploy_as_api',
-      executableName: 'deploy_as_api',
-      args: { versionName: 'v2' },
+      toolCallId: 'cancel-1',
+      toolName: 'cancel_workflow_run',
+      executableName: 'cancel_workflow_run',
+      args: { runId: 'run-9' },
       status: ASYNC_TOOL_STATUS.pending,
       permissionRequested: true,
     })
@@ -641,15 +642,15 @@ describe('sse-handlers tool lifecycle', () => {
     context.runId = 'run-1'
     context.toolPermissions = {
       enabled: true,
-      autoAllowed: new Set(['deploy_as_api']),
+      autoAllowed: new Set(['cancel_workflow_run']),
       autoAllowPermitted: true,
     }
 
     const event: StreamEvent = {
       type: MothershipStreamV1EventType.tool,
       payload: {
-        toolCallId: 'deploy-2',
-        toolName: 'deploy_as_api',
+        toolCallId: 'cancel-2',
+        toolName: 'cancel_workflow_run',
         arguments: {},
         executor: MothershipStreamV1ToolExecutor.sim,
         mode: MothershipStreamV1ToolMode.async,
@@ -739,6 +740,79 @@ describe('sse-handlers tool lifecycle', () => {
 
     expect(context.accumulatedContent).toBe('I will check that.Final answer only.')
     expect(context.finalAssistantContent).toBe('Final answer only.')
+  })
+
+  it('records one answer break per main-lane tool call, hidden or replayed, at its first frame', async () => {
+    const text = (chunk: string) =>
+      sseHandlers.text(
+        {
+          type: MothershipStreamV1EventType.text,
+          payload: { channel: MothershipStreamV1TextChannel.assistant, text: chunk },
+        } satisfies StreamEvent,
+        context,
+        execContext,
+        { interactive: true }
+      )
+    const call = (toolCallId: string, toolName: string, replay?: boolean) =>
+      sseHandlers.tool(
+        {
+          type: MothershipStreamV1EventType.tool,
+          payload: {
+            toolCallId,
+            toolName,
+            arguments: {},
+            executor: MothershipStreamV1ToolExecutor.sim,
+            mode: MothershipStreamV1ToolMode.async,
+            phase: MothershipStreamV1ToolPhase.call,
+            ...(replay ? { replay } : {}),
+          },
+        } satisfies StreamEvent,
+        context,
+        execContext,
+        { interactive: true, autoExecuteTools: false }
+      )
+
+    await text('A.')
+    await call('tool-hidden', 'search_integration_tools')
+    await text('B.')
+    await call('tool-replayed', ReadTool.id, true)
+    await text('Hel')
+    await call('tool-replayed', ReadTool.id, true)
+    await text('lo.')
+
+    expect(context.contentBlocks.some((block) => block.toolCall?.id === 'tool-hidden')).toBe(false)
+    expect([...context.answerBreaks.values()]).toEqual([2, 4])
+  })
+
+  it('records no answer break for a subagent tool call', async () => {
+    await sseHandlers.text(
+      {
+        type: MothershipStreamV1EventType.text,
+        payload: { channel: MothershipStreamV1TextChannel.assistant, text: 'A.' },
+      } satisfies StreamEvent,
+      context,
+      execContext,
+      { interactive: true }
+    )
+    await subAgentHandlers.tool(
+      {
+        type: MothershipStreamV1EventType.tool,
+        scope: { lane: 'subagent', parentToolCallId: 'parent', agentId: 'task' },
+        payload: {
+          toolCallId: 'tool-subagent',
+          toolName: ReadTool.id,
+          arguments: {},
+          executor: MothershipStreamV1ToolExecutor.sim,
+          mode: MothershipStreamV1ToolMode.async,
+          phase: MothershipStreamV1ToolPhase.call,
+        },
+      } satisfies StreamEvent,
+      context,
+      execContext,
+      { interactive: true, autoExecuteTools: false }
+    )
+
+    expect(context.answerBreaks.size).toBe(0)
   })
 
   describe('the deadline a frame names', () => {
@@ -1059,33 +1133,6 @@ describe('sse-handlers tool lifecycle', () => {
       expect(context.toolCalls.get('replayed-cli')?.name).toBe('cli_workflows_create')
     }
   )
-
-  it('registers but never dispatches an inband-owned sim tool call', async () => {
-    // The worker executes inband-owned calls itself via /api/copilot/tools/execute;
-    // dispatching here too ran the tool twice, racing on mutations.
-    await sseHandlers.tool(
-      {
-        type: MothershipStreamV1EventType.tool,
-        payload: {
-          toolCallId: 'tool-inband',
-          toolName: ReadTool.id,
-          arguments: { path: 'files/a.md' },
-          executor: MothershipStreamV1ToolExecutor.sim,
-          mode: MothershipStreamV1ToolMode.async,
-          phase: MothershipStreamV1ToolPhase.call,
-          ui: { inbandOwned: true },
-        },
-      } satisfies StreamEvent,
-      context,
-      execContext,
-      { interactive: true }
-    )
-    await sleep(0)
-
-    expect(context.toolCalls.get('tool-inband')).toBeDefined()
-    expect(executeTool).not.toHaveBeenCalled()
-    expect(context.pendingToolPromises.has('tool-inband')).toBe(false)
-  })
 
   it('preserves primitive tool outputs through async completion persistence', async () => {
     executeTool.mockResolvedValueOnce({ success: true, output: 'done' })

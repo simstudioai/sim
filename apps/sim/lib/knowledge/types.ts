@@ -151,11 +151,14 @@ export interface DocumentData {
   characterCount: number
   processingStatus: DocumentProcessingStatus
   processingOutcome?: DocumentProcessingOutcome
+  /** See `processingStalled` in the document contract: indexing stopped without finishing. */
+  processingStalled?: boolean
   processingStartedAt?: string | null
   processingCompletedAt?: string | null
   processingError?: string | null
   enabled: boolean
   uploadedAt: string
+  lastUsedAt?: string | null
   tag1?: string | null
   tag2?: string | null
   tag3?: string | null

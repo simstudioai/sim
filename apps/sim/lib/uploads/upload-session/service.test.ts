@@ -567,7 +567,7 @@ describe('upload sessions', () => {
     'binds %s Copilot uploads to the actual subject/chat/workspace across refreshed calls',
     (purpose, audience) => {
       const caller = createCopilotChatPrincipal(
-        { userId: 'actor', workspaceId: WORKSPACE_ID, chatId: 'chat' },
+        { userIsActing: true, userId: 'actor', workspaceId: WORKSPACE_ID, chatId: 'chat' },
         audience
       )
       const session = sessionRecord({

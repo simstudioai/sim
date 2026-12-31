@@ -1,0 +1,27 @@
+suite: NOTES — a source checkout is told its images move
+release:
+  name: t
+  namespace: sim
+set:
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+tests:
+  - it: warns that a source checkout runs the moving latest images
+    template: NOTES.txt
+    chart:
+      appVersion: latest
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: this chart comes from a source checkout"
+
+  - it: does not warn for a published chart
+    template: NOTES.txt
+    chart:
+      appVersion: v1.2.3
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "source checkout"

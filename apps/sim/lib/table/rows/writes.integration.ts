@@ -4,7 +4,8 @@
  * everywhere; the `rows_version` cases also need the deferred trigger and skip without it.
  */
 import { db } from '@sim/db'
-import { userTableDefinitions, userTableRowSecretProvenance, userTableRows } from '@sim/db/schema'
+import { userTableDefinitions, userTableRows, userTableRowSecretProvenance } from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { tableBillingMock, tableBillingMockFns } from '@sim/testing/mocks/table-billing.mock'
@@ -29,6 +30,7 @@ import { selectExportRowPage } from '@/lib/table/jobs/service'
 import type { DbTransaction } from '@/lib/table/planner'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
 import { decodeCursor } from '@/lib/table/rows/cursor'
+import { writeExecutionsPatches } from '@/lib/table/rows/executions'
 import { writeKeyedRowsWithTx } from '@/lib/table/rows/keyed-write'
 import { lockLiveTableSchema } from '@/lib/table/rows/live-schema'
 import { loadTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
@@ -46,8 +48,15 @@ import {
 import { lockUniqueColumns, lockUniqueValues } from '@/lib/table/rows/unique-locks'
 import { getTableById, withTableWriteTx } from '@/lib/table/service'
 import { getOrCreateTableSnapshot } from '@/lib/table/snapshot-cache'
+import { buildFilterClause, buildPredicateClause } from '@/lib/table/sql'
 import { setTableTxTimeouts } from '@/lib/table/tx'
-import type { ColumnDefinition, JsonValue, RowData, TableDefinition } from '@/lib/table/types'
+import type {
+  ColumnDefinition,
+  JsonValue,
+  RowData,
+  TableDefinition,
+  TablePredicate,
+} from '@/lib/table/types'
 import { checkBatchUniqueConstraintsDb } from '@/lib/table/validation'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -287,6 +296,7 @@ describe('table row writes against real PostgreSQL', () => {
           tableId: table.id,
           workspaceId,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           secretProvenance: undefined,
         }
         const write = async (note: string) => {
@@ -306,6 +316,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { note },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               'noop-provenance'
             )
@@ -362,7 +373,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows: [{ key: 'kept', note: 'new' }],
           allowDelete: true,
         },
-        { userId, capabilityGovernedUserId: null },
+        { userId, capabilityGovernedUserId: null, capabilityGovernedHoldsGrants: false },
         'keyed-timeout'
       )
       expect(written).toMatchObject({ inserted: 0, updated: 1, deleted: 1 })
@@ -406,6 +417,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: { email },
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         'unique-race'
@@ -446,6 +458,7 @@ describe('table row writes against real PostgreSQL', () => {
             data: { score },
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-race'
@@ -490,6 +503,7 @@ describe('table row writes against real PostgreSQL', () => {
                 rows: [{ email: 'x@example.test' }, { email: 'dup@example.test' }],
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -529,6 +543,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { email: 'dup@example.test' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -632,6 +647,7 @@ describe('table row writes against real PostgreSQL', () => {
                 rows,
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -658,6 +674,7 @@ describe('table row writes against real PostgreSQL', () => {
             ],
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-race'
@@ -723,12 +740,119 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { email: 'dup@example.test' } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-update'
         )
       ).rejects.toThrow(/must be unique/)
       expect(await storedCount(table.id, { email: 'dup@example.test' })).toBe(0)
+    })
+
+    it('updates 20 rows with the same statements as 2, writing and clearing their run state', async () => {
+      const completed = {
+        status: 'completed' as const,
+        executionId: null,
+        jobId: null,
+        workflowId: 'workflow-1',
+        error: null,
+      }
+      async function updateStatementCount(count: number) {
+        const table = await createTable(uniqueColumns)
+        const ids = Array.from({ length: count }, (_, index) => `${table.id}-${index}`)
+        await seedRows(
+          table.id,
+          ids.map((id, index) => ({
+            id,
+            data: { email: `${index}@before.test`, score: index },
+            orderKey: `a${index}`,
+          }))
+        )
+        await control`INSERT INTO table_row_executions (table_id, row_id, group_id, status, workflow_id)
+          SELECT ${table.id}, id, 'cleared', 'completed', 'workflow-1' FROM unnest(${ids}::text[]) AS id`
+
+        const statements = await captureStatements(db, () =>
+          batchUpdateRows(
+            {
+              tableId: table.id,
+              workspaceId,
+              updates: ids.map((rowId, index) => ({
+                rowId,
+                data: { email: `${index}@after.test` },
+                executionsPatch: { written: completed, cleared: null },
+              })),
+              capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
+            },
+            table,
+            'batch-update-statements'
+          )
+        )
+
+        const rows = await control<{ email: string; score: number }[]>`
+          SELECT data->>'email' AS email, (data->>'score')::int AS score FROM user_table_rows
+          WHERE table_id = ${table.id} ORDER BY (data->>'score')::int`
+        expect(rows).toEqual(
+          ids.map((_, index) => ({ email: `${index}@after.test`, score: index }))
+        )
+        const runState = await control<{ group_id: string; count: number }[]>`
+          SELECT group_id, count(*)::int AS count FROM table_row_executions
+          WHERE table_id = ${table.id} GROUP BY group_id`
+        expect(runState).toEqual([{ group_id: 'written', count }])
+        return statements.length
+      }
+
+      expect(await updateStatementCount(20)).toBe(await updateStatementCount(2))
+    })
+
+    it('folds repeated run-state writes to one cell as consecutive writes leave it', async () => {
+      const table = await createTable(uniqueColumns)
+      const [clearedRow, stickyRow] = [`${table.id}-cleared`, `${table.id}-sticky`]
+      await seedRows(table.id, [
+        { id: clearedRow, data: {}, orderKey: 'a0' },
+        { id: stickyRow, data: {}, orderKey: 'a1' },
+      ])
+      const details = (matchedProvider: string) => ({
+        startedAt: '2026-12-01T00:00:00.000Z',
+        completedAt: '2026-12-01T00:00:01.000Z',
+        durationMs: 1000,
+        totalCost: 0,
+        matchedProvider,
+        aborted: false,
+        providers: [],
+      })
+      await control`INSERT INTO table_row_executions
+        (table_id, row_id, group_id, status, workflow_id, enrichment_details)
+        VALUES (${table.id}, ${clearedRow}, 'group', 'completed', 'workflow-1',
+          ${control.json(details('stored'))})`
+      const run = {
+        status: 'completed' as const,
+        executionId: null,
+        jobId: null,
+        workflowId: 'workflow-1',
+        error: null,
+      }
+
+      // Batch updates refuse a repeated row, so this drives the writer directly, as a future
+      // caller with repeated cells would.
+      await db.transaction((trx) =>
+        writeExecutionsPatches(trx, table.id, [
+          // Cleared, then rewritten without details: the stored details must not survive.
+          { rowId: clearedRow, patch: { group: null } },
+          { rowId: clearedRow, patch: { group: run } },
+          // Written with details, then without: the earlier details stick.
+          { rowId: stickyRow, patch: { group: { ...run, enrichmentDetails: details('first') } } },
+          { rowId: stickyRow, patch: { group: run } },
+        ])
+      )
+
+      const stored = await control<{ row_id: string; provider: string | null }[]>`
+        SELECT row_id, enrichment_details->>'matchedProvider' AS provider
+        FROM table_row_executions WHERE table_id = ${table.id} ORDER BY row_id`
+      expect(stored).toEqual([
+        { row_id: clearedRow, provider: null },
+        { row_id: stickyRow, provider: 'first' },
+      ])
     })
 
     it("swaps two rows' values in one batch update", async () => {
@@ -747,6 +871,7 @@ describe('table row writes against real PostgreSQL', () => {
             { rowId: `${table.id}-b`, data: { email: 'a@example.test' } },
           ],
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         'unique-batch-swap'
@@ -779,6 +904,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { email: 'c@example.test' } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-outside'
@@ -804,6 +930,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { score: 2 } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-kept'
@@ -831,6 +958,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { email: 'dup@example.test' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -849,6 +977,7 @@ describe('table row writes against real PostgreSQL', () => {
                   { rowId: `${table.id}-b`, data: { email: 'dup@example.test' } },
                 ],
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'unique-race'
@@ -879,6 +1008,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { meta: { y: 2, x: 1 } } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'unique-batch-update'
@@ -900,6 +1030,7 @@ describe('table row writes against real PostgreSQL', () => {
             data: { meta },
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'json-unique'
@@ -934,6 +1065,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows,
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         })
 
         await expect(insertMeta(table, { b: 2, a: 1 })).rejects.toThrow(/must be unique/)
@@ -964,6 +1096,7 @@ describe('table row writes against real PostgreSQL', () => {
             conflictTarget: 'meta',
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'json-unique'
@@ -990,6 +1123,7 @@ describe('table row writes against real PostgreSQL', () => {
               { rowId: `${table.id}-b`, data: { meta: { a: 1, b: 2 } } },
             ],
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'json-unique'
@@ -1211,6 +1345,7 @@ describe('table row writes against real PostgreSQL', () => {
       rows: data,
       secretProvenance: undefined,
       capabilityGovernedUserId: null,
+      capabilityGovernedHoldsGrants: false,
     })
 
     /**
@@ -1228,6 +1363,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', ...row },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1270,6 +1406,7 @@ describe('table row writes against real PostgreSQL', () => {
               conflictTarget: 'key',
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1286,6 +1423,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: row,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1300,6 +1438,7 @@ describe('table row writes against real PostgreSQL', () => {
               workspaceId,
               updates: [{ rowId: `${table.id}-2`, data: row }],
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1315,6 +1454,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: row,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             'stale-schema'
           ),
@@ -1330,6 +1470,7 @@ describe('table row writes against real PostgreSQL', () => {
               limit: 1,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             'stale-schema'
           ),
@@ -1405,6 +1546,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { out: null },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1419,6 +1561,7 @@ describe('table row writes against real PostgreSQL', () => {
               workspaceId,
               updates: [{ rowId, data: { out: null } }],
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1488,6 +1631,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', ...row },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1504,6 +1648,7 @@ describe('table row writes against real PostgreSQL', () => {
               conflictTarget: 'key',
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1529,6 +1674,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: row,
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1543,6 +1689,7 @@ describe('table row writes against real PostgreSQL', () => {
               workspaceId,
               updates: [{ rowId: `${table.id}-2`, data: row }],
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'retype'
@@ -1601,6 +1748,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows: [{ key: 'k3', note: 'n' }],
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         stale,
         'stale-schema'
@@ -1630,6 +1778,7 @@ describe('table row writes against real PostgreSQL', () => {
           limit: 10,
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         'prototype-key'
       )
@@ -1654,6 +1803,7 @@ describe('table row writes against real PostgreSQL', () => {
           limit: 10,
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         'prototype-key'
       )
@@ -1698,6 +1848,7 @@ describe('table row writes against real PostgreSQL', () => {
             conflictTarget: 'constructor',
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'prototype-key'
@@ -1720,6 +1871,7 @@ describe('table row writes against real PostgreSQL', () => {
             data: { email: 'same@example.test' },
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           'stale-schema'
         )
@@ -1743,6 +1895,7 @@ describe('table row writes against real PostgreSQL', () => {
             conflictTarget: 'key',
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
           },
           table,
           'stale-schema'
@@ -1822,6 +1975,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', email: 'c@example.test' },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'long-schema-change'
@@ -1838,6 +1992,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { email: 'c@example.test' },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'long-schema-change'
@@ -1889,6 +2044,7 @@ describe('table row writes against real PostgreSQL', () => {
               data: { key: 'k3', email: 'dup@example.test' },
               secretProvenance: undefined,
               capabilityGovernedUserId: null,
+              capabilityGovernedHoldsGrants: false,
             },
             table,
             'stale-schema'
@@ -1922,6 +2078,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { key: 'a', name: 'a' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-insert'
@@ -1940,6 +2097,7 @@ describe('table row writes against real PostgreSQL', () => {
                 ],
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-batch-insert'
@@ -1956,6 +2114,7 @@ describe('table row writes against real PostgreSQL', () => {
                 conflictTarget: 'key',
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-upsert'
@@ -1972,6 +2131,7 @@ describe('table row writes against real PostgreSQL', () => {
                 conflictTarget: 'key',
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-upsert-existing'
@@ -1988,6 +2148,7 @@ describe('table row writes against real PostgreSQL', () => {
                 data: { name: 'a2' },
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'held-update'
@@ -2004,6 +2165,7 @@ describe('table row writes against real PostgreSQL', () => {
                 limit: 10,
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               'held-update-by-filter'
             ),
@@ -2062,6 +2224,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: { name },
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           ...placement,
         },
         table,
@@ -2075,6 +2238,7 @@ describe('table row writes against real PostgreSQL', () => {
           rows: names.map((name) => ({ name })),
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
         },
         table,
         'lockless-batch'
@@ -2119,6 +2283,7 @@ describe('table row writes against real PostgreSQL', () => {
                 conflictTarget: 'key',
                 secretProvenance: undefined,
                 capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
               },
               table,
               'lockless-upsert'
@@ -2131,7 +2296,12 @@ describe('table row writes against real PostgreSQL', () => {
               table,
               [{ name: 'extra', type: 'string' }],
               [{ name: 'h', extra: 'x' }],
-              { workspaceId, requestId: 'lockless-import', capabilityGovernedUserId: null }
+              {
+                workspaceId,
+                requestId: 'lockless-import',
+                capabilityGovernedUserId: null,
+                capabilityGovernedHoldsGrants: false,
+              }
             ),
         ],
       ]
@@ -2315,6 +2485,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: { name: 'edited' },
           secretProvenance: { complete: true, columns: {} },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: {
             'group-1': {
               status: 'completed',
@@ -2348,6 +2519,7 @@ describe('table row writes against real PostgreSQL', () => {
           data: {},
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: {
             'group-1': {
               status: 'running',
@@ -2481,6 +2653,142 @@ describe('table row writes against real PostgreSQL', () => {
         }
         expect(exported).toEqual(expected)
       }
+    })
+  })
+
+  describe('filters that match one column against many values', () => {
+    const cells: RowData[] = [
+      { v: 'a' },
+      { v: 'A' },
+      { v: 'q"uo\\te' },
+      { v: '{x,y}' },
+      { v: "it's\nü" },
+      { v: 'NULL' },
+      { v: '' },
+      { v: '1' },
+      { v: 1 },
+      { v: 1.5 },
+      { v: true },
+      { v: null },
+      { v: ['a'] },
+      { v: { a: 'a' } },
+      { other: 'a' },
+    ]
+    const operands = cells.flatMap(({ v }) => (v === undefined || typeof v === 'object' ? [] : [v]))
+
+    it('returns exactly the rows whose cell equals a listed value, for every grammar', async () => {
+      const table = await createTable(textColumns('other'))
+      await seedRows(
+        table.id,
+        cells.map((data, i) => ({
+          id: `${table.id}-${String(i).padStart(2, '0')}`,
+          data,
+          orderKey: `a${String(i).padStart(2, '0')}`,
+        }))
+      )
+      const idsWhere = async (clause: ReturnType<typeof buildFilterClause>) => {
+        const rows = await db.execute<{ id: string }>(
+          sql`SELECT id FROM user_table_rows WHERE table_id = ${table.id} AND ${clause} ORDER BY id`
+        )
+        return rows.map((row) => Number(row.id.slice(-2)))
+      }
+      const absent = Array.from({ length: 10 }, (_, i) => `absent ${i}`)
+      const lists: JsonValue[][] = [
+        operands,
+        [...operands, null],
+        ['a', 'absent'],
+        [1, '1', ...absent],
+        [null, true, ...absent],
+        absent,
+      ]
+      for (const list of lists) {
+        const matching = cells.flatMap(({ v }, i) =>
+          v !== undefined && list.some((value) => value === v) ? [i] : []
+        )
+        const eq = list.map((value) => ({ field: 'v', op: 'eq' as const, value }))
+        const others = cells.map((_, i) => i).filter((i) => !matching.includes(i))
+        const excluding: TablePredicate = { all: [{ field: 'v', op: 'nin', value: list }] }
+        expect(await idsWhere(buildPredicateClause(excluding, 'user_table_rows', []))).toEqual(
+          others
+        )
+        const predicates: TablePredicate[] = [
+          { all: [{ field: 'v', op: 'in', value: list }] },
+          { any: eq },
+          { any: [{ field: 'v', op: 'in', value: list.slice(1) }, { any: eq.slice(0, 2) }] },
+        ]
+        for (const predicate of predicates) {
+          const clause = buildPredicateClause(predicate, 'user_table_rows', [])
+          expect(await idsWhere(clause)).toEqual(matching)
+          expect(await idsWhere(sql`NOT (${clause})`)).toEqual(others)
+        }
+        expect(
+          await idsWhere(
+            buildFilterClause(
+              { $or: list.map((v) => ({ v: { $eq: v } })) } as never,
+              'user_table_rows',
+              []
+            )
+          )
+        ).toEqual(matching)
+      }
+      const mixed: TablePredicate = {
+        any: [
+          { field: 'v', op: 'in', value: ['a', 1, ...absent] },
+          { field: 'other', op: 'eq', value: 'a' },
+        ],
+      }
+      expect(await idsWhere(buildPredicateClause(mixed, 'user_table_rows', []))).toEqual([0, 8, 14])
+    })
+
+    it.each(['in', 'nin'] as const)('reads a row once however many values %s lists', async (op) => {
+      const table = await createTable(textColumns('v'))
+      await control`
+        INSERT INTO user_table_rows (id, table_id, workspace_id, data, order_key)
+        SELECT ${table.id} || '-' || n, ${table.id}, ${workspaceId}, jsonb_build_object('v', 'row' || n,
+          'body', (SELECT string_agg(md5(n || '-' || g), '') FROM generate_series(1, 400) g)), 'a' || n
+        FROM generate_series(1, 50) n`
+      const buffersFor = (count: number) =>
+        db.transaction(async (trx) => {
+          await trx.execute(sql`SET LOCAL enable_bitmapscan = off`)
+          const clause = buildPredicateClause(
+            {
+              all: [{ field: 'v', op, value: Array.from({ length: count }, (_, i) => `x${i}`) }],
+            },
+            'user_table_rows',
+            table.schema.columns
+          )
+          const [row] = await trx.execute<{ 'QUERY PLAN': [{ Plan: Record<string, number> }] }>(sql`
+            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT count(*) FROM user_table_rows
+            WHERE table_id = ${table.id} AND ${clause}`)
+          const plan = row['QUERY PLAN'][0].Plan
+          return plan['Shared Hit Blocks'] + plan['Shared Read Blocks']
+        })
+      const few = await buffersFor(10)
+      expect(few).toBeGreaterThan(100)
+      expect(await buffersFor(150)).toBeLessThan(few * 1.5)
+    })
+
+    it('stops at the limit when several long lists each match every row', async () => {
+      const columns = textColumns('a', 'b', 'c')
+      const table = await createTable(columns)
+      await control`
+        INSERT INTO user_table_rows (id, table_id, workspace_id, data, order_key)
+        SELECT ${table.id} || '-' || n, ${table.id}, ${workspaceId},
+          jsonb_build_object('a', 'x' || n % 10, 'b', 'x' || n % 10, 'c', 'x' || n % 10),
+          lpad(n::text, 6, '0')
+        FROM generate_series(1, 5000) n`
+      await control`ANALYZE user_table_rows`
+      const value = Array.from({ length: 10 }, (_, i) => `x${i}`)
+      const clause = buildPredicateClause(
+        { all: columns.map(({ name }) => ({ field: name, op: 'in', value })) },
+        'user_table_rows',
+        columns
+      )
+      const [row] = await db.execute<{ 'QUERY PLAN': [{ Plan: Record<string, number> }] }>(sql`
+        EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM user_table_rows
+        WHERE table_id = ${table.id} AND ${clause} ORDER BY order_key, id LIMIT 50`)
+      const plan = row['QUERY PLAN'][0].Plan
+      expect(plan['Shared Hit Blocks'] + plan['Shared Read Blocks']).toBeLessThan(50)
     })
   })
 

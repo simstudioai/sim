@@ -22,7 +22,7 @@ vi.mock('@/blocks/visibility/context', () => ({
   overlayVisibility: () => null,
   isHiddenUnder: () => false,
 }))
-vi.mock('@/ee/access-control/hooks/permission-groups', () => ({
+vi.mock('@/hooks/queries/permission-groups', () => ({
   useUserPermissionConfig: mockUseUserPermissionConfig,
 }))
 vi.mock('@/app/workspace/[workspaceId]/providers/workspace-host-provider', () => ({
@@ -103,6 +103,26 @@ describe('usePermissionConfig deployment readiness', () => {
     expect(current!.isBlockRequestable('gmail')).toBe(true)
     expect(current!.isBlockRequestable('slack')).toBe(false)
     expect(current!.isBlockRequestable('credential_group')).toBe(false)
+  })
+
+  it('leaves the Generic Webhook trigger out of the blocks to add when the group withholds webhook triggers', () => {
+    const blocks = [{ type: 'generic_webhook' }, { type: 'slack_v2' }]
+    queryClient.setQueryData(integrationAvailabilityKeys.environments(), AVAILABILITY)
+    mockUseUserPermissionConfig.mockReturnValue({
+      data: { config: DEFAULT_PERMISSION_GROUP_CONFIG },
+      isLoading: false,
+      isSuccess: true,
+    })
+    render()
+    expect(current.filterBlocks(blocks)).toEqual(blocks)
+
+    mockUseUserPermissionConfig.mockReturnValue({
+      data: { config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableWebhookTriggers: true } },
+      isLoading: false,
+      isSuccess: true,
+    })
+    render()
+    expect(current.filterBlocks(blocks)).toEqual([{ type: 'slack_v2' }])
   })
 
   it('withholds an access verdict until the permission group loads, while the legacy gate fails open', () => {

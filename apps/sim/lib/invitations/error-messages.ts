@@ -15,8 +15,11 @@ const INVITATION_ERROR_MESSAGES: Record<string, string> = {
   expired: 'This invitation has expired. Ask for a new one.',
   'already-processed': 'This invitation has already been accepted or declined.',
   'email-mismatch': 'This invitation was sent to a different email address.',
+  'email-not-verified': 'Verify your email address to respond to this invitation.',
   'already-in-organization':
     'You are already in an organization. Leave it before accepting a new invitation.',
+  'search-only-member':
+    'You have Search-only access in this organization, so you can’t join its workspaces. Ask an organization admin for Platform access, then accept again.',
   'no-seats-available':
     'This organization has reached its seat limit. Ask an admin to add seats, then try again.',
   'upgrade-required':

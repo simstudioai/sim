@@ -38,8 +38,8 @@ import {
 } from '@/lib/knowledge/github-setup-state'
 import { githubSetupCompletionUrl, githubSetupPageUrl } from '@/lib/knowledge/github-setup-urls'
 import {
-  GitHubInstallationError,
   getGitHubInstallationConfiguration,
+  GitHubInstallationError,
 } from '@/lib/oauth/github-installation'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 

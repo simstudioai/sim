@@ -40,7 +40,11 @@ vi.mock('@/lib/table/application/folder-paths', () => ({
 
 vi.mock('@/lib/table/events', () => tableEventsMock)
 
-import { listTablesUseCase, restoreTableUseCase } from '@/lib/table/application/tables'
+import {
+  listTablesUseCase,
+  restoreTableUseCase,
+  updateTableSettingsUseCase,
+} from '@/lib/table/application/tables'
 
 const mocks = {
   loadFolderIndex: folderQueriesMockFns.mockLoadActiveFolderPathIndex,
@@ -56,6 +60,8 @@ const mocks = {
   resolvePermission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
   restoreTable: tableServiceMockFns.mockRestoreTable,
   signal: tableEventsMockFns.mockSignalTableSchemaChanged,
+  findActiveFolder: folderQueriesMockFns.mockFindActiveFolder,
+  writeTx: tableServiceMockFns.mockWithTableWriteTx,
 }
 
 const WORKSPACE = {
@@ -212,5 +218,50 @@ describe('restoreTableUseCase', () => {
 
     expect(mocks.audit).not.toHaveBeenCalled()
     expect(mocks.signal).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateTableSettingsUseCase', () => {
+  const ACTIVE = { ...ARCHIVED, name: 'People', archivedAt: null }
+
+  beforeEach(() => {
+    mocks.resolvePermission.mockResolvedValue('write')
+    mocks.resolveActiveContext.mockResolvedValue({
+      ...WORKSPACE,
+      tableId: ACTIVE.id,
+      table: ACTIVE,
+    })
+    mocks.findActiveFolder.mockResolvedValue({ id: 'folder-1' })
+  })
+
+  it('refuses a lock change from a member without admin before writing anything', async () => {
+    await expect(
+      updateTableSettingsUseCase.execute({
+        principal: PRINCIPAL,
+        input: {
+          tableId: ACTIVE.id,
+          workspaceId: 'workspace-1',
+          name: 'Renamed',
+          locks: { schemaLocked: true },
+        },
+      })
+    ).rejects.toMatchObject({ message: 'Admin access required to change table locks' })
+
+    expect(mocks.writeTx).not.toHaveBeenCalled()
+    expect(mocks.audit).not.toHaveBeenCalled()
+  })
+
+  it('refuses a folder outside the workspace table tree without writing', async () => {
+    mocks.findActiveFolder.mockResolvedValue(null)
+
+    await expect(
+      updateTableSettingsUseCase.execute({
+        principal: PRINCIPAL,
+        input: { tableId: ACTIVE.id, workspaceId: 'workspace-1', folderId: 'kb-folder' },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+
+    expect(mocks.findActiveFolder).toHaveBeenCalledWith('kb-folder', 'workspace-1', 'table')
+    expect(mocks.writeTx).not.toHaveBeenCalled()
   })
 })

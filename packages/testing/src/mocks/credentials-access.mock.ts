@@ -19,9 +19,14 @@ function isSharedCredentialType(type: string): boolean {
 }
 
 interface MockCredentialUseAccess {
+  credential?: { type: string } | null
   hasWorkspaceAccess: boolean
   member: unknown
   isAdmin: boolean
+}
+
+function canUseCredential(access: MockCredentialUseAccess): boolean {
+  return access.hasWorkspaceAccess && (Boolean(access.member) || access.isAdmin)
 }
 
 /**
@@ -29,9 +34,11 @@ interface MockCredentialUseAccess {
  *
  * The pure helpers port the real logic: `mockIsManagedCredentialType`,
  * `mockRequireOrdinaryCredentialType` (throws for managed types, else returns the type),
- * `mockIsSharedCredentialType`, `mockDeriveCredentialAdmin` and `mockCanUseCredential`
- * (`hasWorkspaceAccess && (member || isAdmin)`). The loaders `mockGetCredentialActorContext`,
- * `mockResolveCredentialTokenIdentity` and `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
+ * `mockIsSharedCredentialType`, `mockDeriveCredentialAdmin`, `mockCanUseCredential`
+ * (`hasWorkspaceAccess && (member || isAdmin)`) and `mockCanUseCredentialDirectly` (an OAuth
+ * credential needs `member`). The loaders `mockGetCredentialActorContext`,
+ * `mockResolveCredentialTokenIdentity`, `mockLockCredentialForAdminWrite` and
+ * `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
  *
  * @example
  * ```ts
@@ -61,11 +68,14 @@ export const credentialsAccessMockFns = {
       params.memberRole === 'admin' ||
       (isSharedCredentialType(params.credentialType) && params.workspaceCanAdmin)
   ),
-  mockCanUseCredential: vi.fn(
-    (access: MockCredentialUseAccess): boolean =>
-      access.hasWorkspaceAccess && (Boolean(access.member) || access.isAdmin)
+  mockCanUseCredential: vi.fn(canUseCredential),
+  mockCanUseCredentialDirectly: vi.fn((access: MockCredentialUseAccess): boolean =>
+    access.credential?.type === 'oauth'
+      ? access.hasWorkspaceAccess && Boolean(access.member)
+      : canUseCredential(access)
   ),
   mockGetCredentialActorContext: vi.fn(),
+  mockLockCredentialForAdminWrite: vi.fn(),
   mockRevokeWorkspaceCredentialMembershipsTx: vi.fn(),
 }
 
@@ -88,7 +98,9 @@ export const credentialsAccessMock = {
   isSharedCredentialType: credentialsAccessMockFns.mockIsSharedCredentialType,
   deriveCredentialAdmin: credentialsAccessMockFns.mockDeriveCredentialAdmin,
   canUseCredential: credentialsAccessMockFns.mockCanUseCredential,
+  canUseCredentialDirectly: credentialsAccessMockFns.mockCanUseCredentialDirectly,
   getCredentialActorContext: credentialsAccessMockFns.mockGetCredentialActorContext,
+  lockCredentialForAdminWrite: credentialsAccessMockFns.mockLockCredentialForAdminWrite,
   revokeWorkspaceCredentialMembershipsTx:
     credentialsAccessMockFns.mockRevokeWorkspaceCredentialMembershipsTx,
 }

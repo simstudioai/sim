@@ -23,7 +23,7 @@ import { GET } from '@/app/api/providers/vercel-ai-gateway/models/route'
 const { mockGetBYOKKey } = apiKeyByokMockFns
 
 const mockGetSession = authMockFns.mockGetSession
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 const { mockResolveEffectiveWorkspacePermission } = workspaceAuthzMockFns
 
 const requestWithWorkspace = (workspaceId?: string) => {
@@ -49,7 +49,6 @@ describe('GET /api/providers/vercel-ai-gateway/models', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mockFetch)
 
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)

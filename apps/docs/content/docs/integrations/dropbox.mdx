@@ -116,6 +116,7 @@ List the contents of a folder in Dropbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `entries` | array | List of files and folders in the directory |
+|   ↳ `.tag` | string | Type: file, folder, or deleted |
 |   ↳ `id` | string | Unique identifier |
 |   ↳ `name` | string | Name of the file/folder |
 |   ↳ `path_display` | string | Display path |
@@ -167,6 +168,7 @@ Delete a file or folder in Dropbox (moves to trash)
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `metadata` | object | Metadata of the deleted item |
+|   ↳ `.tag` | string | Type: file, folder, or deleted |
 |   ↳ `name` | string | Name of the deleted item |
 |   ↳ `path_display` | string | Display path |
 | `deleted` | boolean | Whether the deletion was successful |
@@ -192,6 +194,7 @@ Copy a file or folder in Dropbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `metadata` | object | Metadata of the copied item |
+|   ↳ `.tag` | string | Type: file or folder |
 |   ↳ `id` | string | Unique identifier |
 |   ↳ `name` | string | Name of the copied item |
 |   ↳ `path_display` | string | Display path |
@@ -218,6 +221,7 @@ Move or rename a file or folder in Dropbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `metadata` | object | Metadata of the moved item |
+|   ↳ `.tag` | string | Type: file or folder |
 |   ↳ `id` | string | Unique identifier |
 |   ↳ `name` | string | Name of the moved item |
 |   ↳ `path_display` | string | Display path |
@@ -244,6 +248,7 @@ Get metadata for a file or folder in Dropbox
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `metadata` | object | Metadata for the file or folder |
+|   ↳ `.tag` | string | Type: file, folder, or deleted |
 |   ↳ `id` | string | Unique identifier |
 |   ↳ `name` | string | Name of the item |
 |   ↳ `path_display` | string | Display path |
@@ -303,6 +308,7 @@ List shared links for a path, or for the entire account if no path is given
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `links` | array | Shared links applicable to the path argument |
+|   ↳ `.tag` | string | Type: file or folder |
 |   ↳ `url` | string | The shared link URL |
 |   ↳ `name` | string | Name of the shared item |
 |   ↳ `path_lower` | string | Lowercase path of the shared item |

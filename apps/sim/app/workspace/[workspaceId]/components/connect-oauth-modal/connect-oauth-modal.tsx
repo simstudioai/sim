@@ -163,8 +163,7 @@ interface ConnectOAuthModalReauthorizeProps extends ConnectOAuthModalBaseProps {
 }
 
 export type ConnectOAuthModalProps =
-  | ConnectOAuthModalConnectProps
-  | ConnectOAuthModalReauthorizeProps
+  ConnectOAuthModalConnectProps | ConnectOAuthModalReauthorizeProps
 
 /**
  * Unified connect/reauthorize OAuth credential modal (ChipModal UI). Mounted by
@@ -347,7 +346,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
           : undefined
 
       if (clientConfiguration?.fields.some((field) => !oauthClientFields[field.id]?.trim())) {
-        setSubmitError('Complete every OAuth app configuration field.')
+        setSubmitError('Fill in every required field.')
         return
       }
 
@@ -479,7 +478,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       handleClose()
     } catch (err: unknown) {
       if (returnContextWritten) clearOAuthReturnContext()
-      const message = getErrorMessage(err, 'Failed to start OAuth connection')
+      const message = getErrorMessage(err, 'Failed to connect')
       setSubmitError(message)
       logger.error('Failed to connect OAuth service', err)
     }
@@ -527,7 +526,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       </ChipModalHeader>
       <ChipModalBody>
         {!isConnect && (
-          <p className='text-[var(--text-tertiary)] text-caption'>
+          <p className='text-caption text-[var(--text-tertiary)]'>
             {isConnectorReconnect
               ? newScopes.length > 0
                 ? 'Approve the requested permissions to continue syncing.'

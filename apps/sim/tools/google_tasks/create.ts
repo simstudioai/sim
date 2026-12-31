@@ -2,8 +2,8 @@ import type { GoogleTasksCreateParams, GoogleTasksResponse } from '@/tools/googl
 import {
   mapTaskOutput,
   TASK_EXTRA_OUTPUTS,
-  TASKS_API_BASE,
   taskListPath,
+  TASKS_API_BASE,
 } from '@/tools/google_tasks/types'
 import type { ToolConfig } from '@/tools/types'
 

@@ -24,11 +24,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
 
-vi.mock('@/lib/permission-groups/application/group-membership', () => ({
-  findAllMembersWorkspaceConflict: vi.fn(),
-  findScopeConflicts: vi.fn(),
-}))
-
 vi.mock('@/lib/permission-groups/repository', () => ({
   loadGroupInOrganization: mocks.loadGroup,
   findWorkspacesNotInOrganization: vi.fn(),
@@ -56,7 +51,6 @@ const GROUP = {
   description: null,
   isDefault: true,
   config: { disableOAuthAppAccess: false },
-  membershipMode: 'inherit',
   createdBy: 'admin-1',
   createdAt: new Date(),
   updatedAt: new Date(),

@@ -546,11 +546,13 @@
         "type": "string",
         "enum": [
           "INSUFFICIENT_WORKSPACE_ROLE",
+          "WORKSPACE_RETIRED",
           "PERSONAL_API_KEYS_DISABLED",
           "WORKSPACE_KEY_OPERATION_NOT_PERMITTED",
           "PRINCIPAL_KIND_NOT_PERMITTED",
           "ORGANIZATION_MEMBERSHIP_REQUIRED",
           "ORGANIZATION_ADMIN_REQUIRED",
+          "PLATFORM_SEAT_REQUIRED",
           "ENTERPRISE_PLAN_REQUIRED",
           "SSO_DISABLED",
           "SSO_DOMAIN_NOT_VERIFIED",
@@ -572,7 +574,9 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP"
+          "API_KEY_SCOPE_REQUIRED",
+          "SCIM_MANAGED_MEMBERSHIP",
+          "TRANSCRIPT_UNAVAILABLE"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -644,18 +648,18 @@
             "properties": {
               "start": {
                 "type": "string",
-                "description": "ISO 8601 start of the current billing period, or 1970-01-01T00:00:00.000Z when no Stripe subscription defines one.",
+                "description": "ISO 8601 start of the current billing period, or 1970-01-01T00:00:00.000Z when no subscription defines one.",
                 "format": "date-time"
               },
               "end": {
                 "type": "string",
-                "description": "ISO 8601 end of the current billing period, or 9999-12-31T00:00:00.000Z when no Stripe subscription defines one.",
+                "description": "ISO 8601 end of the current billing period, or 9999-12-31T00:00:00.000Z when no subscription defines one.",
                 "format": "date-time"
               }
             },
             "required": ["start", "end"],
             "additionalProperties": false,
-            "description": "Current subscription billing period. Without a Stripe subscription, including on Free, the bounds are 1970-01-01 to 9999-12-31; they do not represent a monthly window."
+            "description": "Current subscription billing period. When no subscription defines one, including on the Free plan, the bounds are 1970-01-01 to 9999-12-31; they do not represent a monthly window."
           },
           "plan": {
             "type": "string",
@@ -845,7 +849,7 @@
               "voice-output",
               "api-tool"
             ],
-            "description": "Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat."
+            "description": "Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat; `mcp_copilot` identifies Sim Chat used through MCP."
           },
           "workspaceId": {
             "anyOf": [

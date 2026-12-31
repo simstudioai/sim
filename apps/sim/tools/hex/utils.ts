@@ -16,16 +16,16 @@ export const HEX_HOST_PATTERN =
   /^(?!(?:www|docs|learn|status|help|community|blog)\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.hex\.tech$/i
 
 /**
- * Reduces a typed Hex workspace address (`https://eu.hex.tech/`, `Acme.hex.tech`) to its host,
- * refusing anything but a single label under hex.tech.
+ * Reduces a typed Hex workspace address (`Acme.hex.tech`, or `https://eu.hex.tech/workspace/`
+ * copied from the browser) to its host, refusing anything but a single label under hex.tech.
  */
 export function normalizeHexHost(raw: string | undefined): string {
   const host = (raw ?? '')
     .trim()
     .toLowerCase()
-    .replace(/^https:\/\//, '')
-    .replace(/\/+$/, '')
-  if (!HEX_HOST_PATTERN.test(host)) throw new Error('Hex host must be a hex.tech host')
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+    .split(/[/?#]/)[0]
+  if (!host || !HEX_HOST_PATTERN.test(host)) throw new Error('Hex host must be a hex.tech host')
   return host
 }
 

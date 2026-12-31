@@ -1,3 +1,4 @@
+import { recordContentUse } from '@/lib/content-use/record'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { SandboxFile } from '@/lib/execution/remote-sandbox/types'
@@ -31,6 +32,8 @@ export interface ReadWorkspaceFileMountInput {
 export interface ReadWorkspaceFileMountResult {
   mount: SandboxFile
   budget: SandboxMountBudget
+  /** The mounted file and every file its rendered bytes embedded. */
+  usedFileIds: string[]
 }
 
 /** Prepares one private runtime mount from one authorized canonical file version. */
@@ -57,6 +60,7 @@ export const readWorkspaceFileMount = defineAuthorizedWorkspaceFileUseCase({
     const mounts: SandboxFile[] = []
     const budget = { ...input.budget }
     const rendersFromSource = isGeneratedDocumentSourceType(file.type)
+    const usedFileIds = [file.id]
     await pushSandboxFileMount(
       mounts,
       {
@@ -74,7 +78,8 @@ export const readWorkspaceFileMount = defineAuthorizedWorkspaceFileUseCase({
               signal: input.signal,
             }).catch((error) => {
               if (!isPayloadSizeLimitError(error)) throw error
-              throw new Error(
+              throw new OrchestrationError(
+                'payload_too_large',
                 `Input file "${input.mountPath}" renders to more than the ${MAX_INLINE_MOUNT_FILE_BYTES / 1024 / 1024}MB per-file mount limit, or than the mount budget left. Mount fewer or smaller files.`
               )
             })
@@ -84,6 +89,7 @@ export const readWorkspaceFileMount = defineAuthorizedWorkspaceFileUseCase({
               rendered.contributingFiles,
               'complete'
             )
+            usedFileIds.push(...(rendered.contributingFiles ?? []).map((source) => source.fileId))
             buffer = rendered.buffer
           } else {
             buffer = await fetchWorkspaceFileBuffer(file, { maxBytes })
@@ -101,6 +107,7 @@ export const readWorkspaceFileMount = defineAuthorizedWorkspaceFileUseCase({
     input.signal?.throwIfAborted()
     const mount = mounts[0]
     if (!mount) throw new Error('File mount preparation returned no bytes or URL')
-    return { mount, budget }
+    return { mount, budget, usedFileIds }
   },
+  afterSuccess: ({ result }) => recordContentUse({ fileIds: result.usedFileIds }),
 })

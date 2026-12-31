@@ -3,6 +3,7 @@ import { member, permissions, user, workspace } from '@sim/db/schema'
 import { ORG_ADMIN_ROLES, type PermissionType } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
 import { and, asc, eq, exists, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { accessibleWorkspaceIdsQuery } from '@/lib/workspaces/utils'
 
 export interface PublicWorkspaceDetail {
   id: string
@@ -86,6 +87,28 @@ async function countWorkspaceMembers(
   }
 
   return counts
+}
+
+/**
+ * The live workspaces `userId` can access that allow personal API keys, with what the v2 list sorts
+ * and gates them by, in one read.
+ */
+export function listPersonalKeyWorkspaceCandidates(userId: string) {
+  return db
+    .select({
+      id: workspace.id,
+      name: workspace.name,
+      organizationId: workspace.organizationId,
+      createdAt: workspace.createdAt,
+      updatedAt: workspace.updatedAt,
+    })
+    .from(workspace)
+    .where(
+      and(
+        inArray(workspace.id, accessibleWorkspaceIdsQuery(userId)),
+        eq(workspace.allowPersonalApiKeys, true)
+      )
+    )
 }
 
 /** Public workspace metadata with all governance and billing identities omitted. */

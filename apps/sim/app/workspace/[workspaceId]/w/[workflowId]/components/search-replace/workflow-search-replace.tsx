@@ -486,8 +486,8 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         const [firstConflict] = plan.conflicts
         toast.error(
           firstConflict?.reason
-            ? `Replacement stopped: ${firstConflict.reason}`
-            : `Replacement stopped: ${plan.conflicts.length} match changed. Re-run search and try again.`
+            ? `Failed to replace: ${firstConflict.reason}`
+            : 'Some matches changed. Search again.'
         )
         return
       }
@@ -528,7 +528,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
       }
 
       if (batchUpdates.length === 0 && plan.subflowUpdates.length === 0) {
-        toast({ message: 'No eligible matches to replace.' })
+        toast({ message: 'No matches can be replaced' })
         return
       }
 
@@ -542,7 +542,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         })),
       })
       if (!applied) {
-        toast.error('Replacement could not be applied in the current workflow state.')
+        toast.error('Failed to replace matches')
         return
       }
 
@@ -552,7 +552,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
 
       const replacedCount = plan.updates.length + plan.subflowUpdates.length
       toast({
-        message: `Replaced ${replacedCount} field${replacedCount === 1 ? '' : 's'}.`,
+        message: `Replaced ${replacedCount} field${replacedCount === 1 ? '' : 's'}`,
       })
       committed = true
     } finally {
@@ -597,14 +597,14 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         }}
       >
         <div className='flex min-w-0 items-center'>
-          <span className='truncate text-[var(--text-primary)] text-small'>Search and replace</span>
+          <span className='truncate text-small text-[var(--text-primary)]'>Search and replace</span>
         </div>
         <div
           role='presentation'
           className='flex shrink-0 items-center gap-2'
           onMouseDown={(event) => event.stopPropagation()}
         >
-          <span className='text-[var(--text-muted)] text-xs'>{matchCountLabel}</span>
+          <span className='text-xs text-[var(--text-muted)]'>{matchCountLabel}</span>
           <Button
             aria-label='Close search'
             variant='ghost'

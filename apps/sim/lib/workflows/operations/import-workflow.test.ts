@@ -34,8 +34,7 @@ const mocks = {
 }
 
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
-const mockSaveWorkflowToNormalizedTables =
-  workflowsPersistenceUtilsMockFns.mockSaveWorkflowToNormalizedTables
+const mockSaveAdmittedWorkflowState = workflowsPersistenceUtilsMockFns.mockSaveAdmittedWorkflowState
 
 function block(id: string, type: string) {
   return {
@@ -62,7 +61,9 @@ function params(workflowPayload: Record<string, unknown>) {
   return {
     workspaceId: 'workspace-1',
     userId: 'user-1',
+    ownerIsStandIn: false,
     capabilityUserId: 'user-1',
+    capabilityHoldsGrants: true,
     requestId: 'request-1',
     workflow: workflowPayload,
   }
@@ -85,7 +86,7 @@ describe('importWorkflowIntoWorkspace block access', () => {
         updatedAt: new Date(),
       },
     })
-    mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
+    mockSaveAdmittedWorkflowState.mockResolvedValue({ success: true })
     mocks.extractAndPersistCustomTools.mockResolvedValue({ saved: 0, errors: [] })
   })
 
@@ -112,24 +113,37 @@ describe('importWorkflowIntoWorkspace block access', () => {
     await importWorkflowIntoWorkspace(params(payload(block('b1', 'gmail'))))
 
     expect(mocks.performCreateWorkflow).not.toHaveBeenCalled()
-    expect(mockSaveWorkflowToNormalizedTables).not.toHaveBeenCalled()
+    expect(mockSaveAdmittedWorkflowState).not.toHaveBeenCalled()
   })
 
   /**
-   * `workflows.import` allows a workspace API key, which has no user and so no
-   * permission group. The attribution field still names someone — the billing
-   * owner, or the key's creator — and judging the payload against that
-   * bystander's allowlist is what this separates.
+   * `workflows.import` allows a workspace API key, which no person stands
+   * behind. The attribution field still names someone — the billing owner, or
+   * the key's creator — whose grants must not reach it, so the workspace's
+   * group judges the payload alone.
    */
-  it('judges no allowlist for a caller no permission group governs', async () => {
+  it("refuses a keyless import its workspace's group withholds, with no one's grants", async () => {
     mockGetUserPermissionConfig.mockResolvedValue({ allowedIntegrations: ['slack'] })
 
     const result = await importWorkflowIntoWorkspace({
       ...params(payload(block('b1', 'gmail'))),
       capabilityUserId: null,
+      capabilityHoldsGrants: false,
+    })
+
+    expect(result).toMatchObject({ success: false, status: 403 })
+    expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
+      grants: false,
+    })
+  })
+
+  it('admits a keyless import when no group withholds its blocks', async () => {
+    const result = await importWorkflowIntoWorkspace({
+      ...params(payload(block('b1', 'gmail'))),
+      capabilityUserId: null,
+      capabilityHoldsGrants: false,
     })
 
     expect(result.success).toBe(true)
-    expect(mockGetUserPermissionConfig).not.toHaveBeenCalled()
   })
 })

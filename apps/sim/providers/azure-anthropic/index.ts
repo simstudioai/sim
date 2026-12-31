@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createPinnedFetch, validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import type { StreamingExecution } from '@/executor/types'
 import { executeAnthropicProviderRequest } from '@/providers/anthropic/core'
@@ -49,9 +50,11 @@ export const azureAnthropicProvider: ProviderConfig = {
       pinnedFetch = createPinnedFetch(pinnedIP, { profile: 'configuredEndpoint' })
     }
 
-    const apiKey = request.apiKey
+    /** The deployment's own key goes only to its own endpoint, never to a caller's. */
+    const apiKey =
+      request.apiKey || (userProvidedEndpoint ? undefined : env.AZURE_ANTHROPIC_API_KEY)
     if (!apiKey) {
-      throw new Error('API key is required for Azure Anthropic.')
+      throw new UserFailure('API key is required for Azure Anthropic.')
     }
 
     const normalizedEndpoint = azureEndpoint.replace(/\/$/, '')
@@ -65,6 +68,7 @@ export const azureAnthropicProvider: ProviderConfig = {
     return executeAnthropicProviderRequest(request, {
       providerId: 'azure-anthropic',
       providerLabel: 'Azure Anthropic',
+      apiKey,
       resolveWireModel: ({ model }) => model.replace(/^azure-anthropic\//i, ''),
       createClient: (apiKey) => {
         const cacheKey = [
@@ -80,6 +84,8 @@ export const azureAnthropicProvider: ProviderConfig = {
             new Anthropic({
               baseURL,
               apiKey,
+              // Unset, the SDK also sends ANTHROPIC_AUTH_TOKEN from the server environment.
+              authToken: null,
               maxRetries: PROVIDER_MAX_RETRIES,
               ...(pinnedFetch ? { fetch: pinnedFetch } : {}),
               defaultHeaders: {

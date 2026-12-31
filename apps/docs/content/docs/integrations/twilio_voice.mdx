@@ -141,11 +141,11 @@ Trigger workflow when phone calls are received via Twilio Voice
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `accountSid` | string | Yes | Your Twilio Account SID from the Twilio Console |
-| `authToken` | string | Yes | Your Twilio Auth Token for webhook signature verification |
-| `twimlResponse` | string | No | TwiML instructions to return immediately to Twilio. Use square brackets instead of angle brackets \(e.g., \[Response\] instead of &lt;Response&gt;\). This controls what happens when the call comes in \(e.g., play a message, record, gather input\). Your workflow will execute in the background. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Twilio Account SID | Text | Yes | Your Twilio Account SID from the Twilio Console |
+| Auth Token | Text | Yes | Your Twilio Auth Token for webhook signature verification |
+| TwiML Response | Text | No | TwiML instructions to return immediately to Twilio. Use square brackets instead of angle brackets \(e.g., \[Response\] instead of &lt;Response&gt;\). This controls what happens when the call comes in \(e.g., play a message, record, gather input\). Your workflow will execute in the background. |
 
 #### Output
 

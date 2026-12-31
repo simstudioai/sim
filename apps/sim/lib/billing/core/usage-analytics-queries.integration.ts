@@ -11,10 +11,7 @@ const databaseUrl = readTestDatabaseUrl()
 vi.mock('@sim/db', () => ({ dbReplica: { select } }))
 
 import { usageLog } from '@sim/db/schema'
-import {
-  readUsageBreakdownOverTime,
-  readUsageTimeSeries,
-} from '@/lib/billing/core/usage-analytics-queries'
+import { readUsageBreakdownOverTime } from '@/lib/billing/core/usage-analytics-queries'
 
 const schemaName = `usage_series_${generateId().replaceAll('-', '')}`
 const connection = postgres(databaseUrl, {
@@ -46,7 +43,9 @@ beforeAll(async () => {
         '{"inputTokens": 5}', 'u2'),
       ('models', '2026-03-09 09:00:00+00', 0, 'workflow', 'model_unbilled', 'claude-y',
         '{"inputTokens": 7, "outputTokens": 1}', 'u2'),
-      ('models', '2026-03-09 09:30:00+00', 0.05, 'workflow', 'fixed', 'run', NULL, 'u2');
+      ('models', '2026-03-09 09:30:00+00', 0.05, 'workflow', 'fixed', 'run', NULL, 'u2'),
+      ('included', '2026-03-09 09:00:00+00', 0, 'meeting', 'model', 'claude-y',
+        '{"inputTokens": 7}', 'u2');
   `)
   const database = drizzle(connection)
   select.mockImplementation((fields) => database.select(fields))
@@ -55,31 +54,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await connection.unsafe(`DROP SCHEMA "${schemaName}" CASCADE`)
   await connection.end()
-})
-
-describe('usage series SQL', () => {
-  it('groups the viewer calendar across DST and preserves numeric event counts', async () => {
-    const rows = await readUsageTimeSeries(
-      [eq(usageLog.billingEntityId, 'org')],
-      'day',
-      'America/Los_Angeles'
-    )
-    expect(
-      [...rows].sort((a, b) => String(a.bucketStart).localeCompare(String(b.bucketStart)))
-    ).toEqual([
-      { bucketStart: '2026-03-08T00:00:00', cost: '0.3', events: 2 },
-      { bucketStart: '2026-03-09T00:00:00', cost: '0.4', events: 1 },
-    ])
-  })
-
-  it('formats one monthly aggregate and returns no buckets for an empty scope', async () => {
-    expect(
-      await readUsageTimeSeries([eq(usageLog.billingEntityId, 'org')], 'month', 'UTC')
-    ).toEqual([{ bucketStart: '2026-03-01T00:00:00', cost: '0.7', events: 3 }])
-    expect(
-      await readUsageTimeSeries([eq(usageLog.billingEntityId, 'empty')], 'day', 'UTC')
-    ).toEqual([])
-  })
 })
 
 describe('usage breakdown by hour SQL', () => {
@@ -110,6 +84,11 @@ describe('usage breakdown by hour SQL', () => {
     ).toEqual({
       '2026-03-09T09': [{ key: 'claude-y', cost: 0, events: 1, inputTokens: 7, outputTokens: 1 }],
     })
+  })
+
+  it('leaves out of the model dimension what a plan includes and nobody was charged for', async () => {
+    const scope = [eq(usageLog.billingEntityId, 'included')]
+    expect(await readUsageBreakdownOverTime(scope, 'model', 'UTC', 'hour')).toEqual(new Map())
   })
 
   it('keeps unbilled groups, leaving the billed filter to the summed window', async () => {

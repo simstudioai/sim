@@ -14,6 +14,7 @@ import type {
 } from 'openai/resources/chat/completions'
 import type { ReasoningEffort } from 'openai/resources/shared'
 import { env } from '@/lib/core/config/env'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createPinnedFetch, validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
@@ -38,10 +39,10 @@ import {
   retainConversationMessageSource,
 } from '@/providers/conversation-metadata'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
-import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
+import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
 import { executeProviderTool } from '@/providers/runtime-context'
 import { createSettledAgentEventStream } from '@/providers/stream-events'
@@ -81,6 +82,7 @@ const logger = createLogger('AzureOpenAIProvider')
  */
 async function executeChatCompletionsRequest(
   request: ProviderRequest,
+  apiKey: string,
   azureEndpoint: string,
   azureApiVersion: string,
   deploymentName: string,
@@ -100,7 +102,7 @@ async function executeChatCompletionsRequest(
   })
 
   const azureOpenAI = new AzureOpenAI({
-    apiKey: request.apiKey!,
+    apiKey,
     apiVersion: azureApiVersion,
     endpoint: azureEndpoint,
     ...openAICompatTransport(),
@@ -688,11 +690,15 @@ async function executeChatCompletionsRequest(
       throw error
     }
 
-    throw new ProviderError(toError(error).message, {
-      startTime: providerStartTimeISO,
-      endTime: providerEndTimeISO,
-      duration: totalDuration,
-    })
+    throw new ProviderError(
+      toError(error).message,
+      {
+        startTime: providerStartTimeISO,
+        endTime: providerEndTimeISO,
+        duration: totalDuration,
+      },
+      { cause: error }
+    )
   }
 }
 
@@ -738,9 +744,10 @@ export const azureOpenAIProvider: ProviderConfig = {
     // egress-direct: without a user endpoint this is Sim's own Azure deployment
     const responsesFetch = pinnedFetch ?? fetch
 
-    const apiKey = request.apiKey
+    /** The deployment's own key goes only to its own endpoint, never to a caller's. */
+    const apiKey = request.apiKey || (userProvidedEndpoint ? undefined : env.AZURE_OPENAI_API_KEY)
     if (!apiKey) {
-      throw new Error('API key is required for Azure OpenAI.')
+      throw new UserFailure('API key is required for Azure OpenAI.')
     }
 
     // Check if the endpoint is a full chat completions URL
@@ -771,6 +778,7 @@ export const azureOpenAIProvider: ProviderConfig = {
 
       return executeChatCompletionsRequest(
         request,
+        apiKey,
         baseUrl,
         azureApiVersion,
         deploymentName,

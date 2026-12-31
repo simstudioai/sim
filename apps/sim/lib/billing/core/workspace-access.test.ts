@@ -1,3 +1,4 @@
+import { db } from '@sim/db'
 import { billingAccessMock, billingAccessMockFns } from '@sim/testing/mocks/billing-access.mock'
 import {
   billingAttributionMock,
@@ -68,10 +69,10 @@ describe('getWorkspaceOwnerSubscriptionAccess', () => {
 
     const access = await getWorkspaceOwnerSubscriptionAccess('ws-1')
 
-    expect(mockGetBillingEntityBlockStatus).toHaveBeenCalledWith({
-      type: 'organization',
-      id: 'org-1',
-    })
+    expect(mockGetBillingEntityBlockStatus).toHaveBeenCalledWith(
+      { type: 'organization', id: 'org-1' },
+      db
+    )
     expect(access).toMatchObject({
       plan: 'enterprise',
       isPaid: false,
@@ -89,9 +90,9 @@ describe('getWorkspaceOwnerSubscriptionAccess', () => {
     })
     const access = await getWorkspaceOwnerSubscriptionAccess('ws-1')
     expect(access).toMatchObject({ plan: 'free', isPaid: false, isOrgScoped: false })
-    expect(mockGetBillingEntityBlockStatus).toHaveBeenCalledWith({
-      type: 'user',
-      id: 'owner-1',
-    })
+    expect(mockGetBillingEntityBlockStatus).toHaveBeenCalledWith(
+      { type: 'user', id: 'owner-1' },
+      db
+    )
   })
 })

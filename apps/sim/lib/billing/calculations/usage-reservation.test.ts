@@ -23,7 +23,8 @@ const memberParams = {
   ...baseParams,
   billingEntity: { type: 'organization' as const, id: 'org-1' },
   plan: 'team_25000' as const,
-  member: {
+  constraint: {
+    kind: 'member' as const,
     organizationId: 'org-1',
     actorUserId: 'user-1',
     currentUsage: 0,
@@ -86,7 +87,7 @@ describe('usage-reservation', () => {
       evalMock.mockResolvedValueOnce(4)
       const result = await reserveExecutionSlot({
         ...memberParams,
-        member: { ...memberParams.member, limit: 0.004 },
+        constraint: { ...memberParams.constraint, limit: 0.004 },
       })
       expect(result).toEqual({ reserved: false, reason: 'member_limit_reached' })
       expect(evalMock.mock.calls[0].at(-1)).toBe('0')

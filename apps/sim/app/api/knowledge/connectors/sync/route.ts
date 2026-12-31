@@ -19,10 +19,15 @@ import {
   CONNECTOR_AUTO_DISABLED_ERROR,
   CONNECTOR_FAILURE_BACKOFF_CAP_MINUTES,
   CONNECTOR_FAILURE_BACKOFF_STEP_MINUTES,
-  CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   MAX_CONSECUTIVE_FAILURES,
 } from '@/lib/knowledge/connectors/sync-limits'
-import { RUNNABLE_CONNECTOR_STATUSES } from '@/lib/knowledge/connectors/sync-lock'
+import {
+  RUNNABLE_CONNECTOR_STATUSES,
+  staleSyncLeaseCutoff,
+  syncLeaseIsLive,
+  syncLeaseIsStale,
+} from '@/lib/knowledge/connectors/sync-lock'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,21 +51,6 @@ const STALE_LOCK_ERROR_MESSAGE = 'Sync timed out (stale lock recovered)'
  * message because nothing timed out: the sync never started.
  */
 const LOST_DISPATCH_ERROR_MESSAGE = 'Sync was queued but never started'
-
-/**
- * How long the connector holding the lock has gone without proving it is alive.
- *
- * `sync_lock_lease_at` is written only by lock acquisition and the heartbeat, so
- * it is the lease; `updated_at` is the row's modification time and merely used
- * to double as one. Read through `COALESCE` rather than backfilled: a plain
- * `lease <= cutoff` is NULL-false, so a row already `syncing` when this column
- * shipped would never be reclaimed — strictly worse than the behaviour it
- * replaces. The fallback also keeps the reaper correct against any future
- * writer that takes the lock without opening a lease.
- */
-function syncLockLease(): SQL {
-  return sql`COALESCE(${knowledgeConnector.syncLockLeaseAt}, ${knowledgeConnector.updatedAt})`
-}
 
 /**
  * The error a reclaimed connector reports.
@@ -87,7 +77,7 @@ function reclaimedError(message: string): SQL {
  * `loadPreviousListingObservation`, which reads only `completed` rows.
  *
  * The heartbeat is the single source of liveness truth, so this defers to it,
- * reading the same {@link syncLockLease} expression the reclaim predicate does.
+ * reading the same lease the reclaim predicate does ({@link syncLeaseIsLive}).
  * Sparing requires all three of: the connector is locked, THIS row's run is the
  * lock holder, and that lock is being heartbeated. An orphan can satisfy at most
  * two, so none is ever stranded:
@@ -108,7 +98,7 @@ function logRowNotHeldByLiveRun(staleCutoff: Date): SQL {
     WHERE ${knowledgeConnector.id} = ${knowledgeConnectorSyncLog.connectorId}
       AND ${knowledgeConnector.syncLockToken} = ${knowledgeConnectorSyncLog.id}
       AND ${knowledgeConnector.status} = 'syncing'
-      AND ${syncLockLease()} > ${sql.param(staleCutoff, knowledgeConnector.syncLockLeaseAt)}
+      AND ${syncLeaseIsLive('content', staleCutoff)}
   )`
 }
 
@@ -170,7 +160,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   try {
     const now = new Date()
 
-    const staleCutoff = new Date(now.getTime() - CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
+    const staleCutoff = staleSyncLeaseCutoff('content', now)
 
     /**
      * The three recovery passes target disjoint row sets — a held-but-silent
@@ -199,7 +189,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         .where(
           and(
             eq(knowledgeConnector.status, 'syncing'),
-            sql`${syncLockLease()} <= ${sql.param(staleCutoff, knowledgeConnector.syncLockLeaseAt)}`,
+            syncLeaseIsStale('content', staleCutoff),
             isNull(knowledgeConnector.archivedAt),
             isNull(knowledgeConnector.deletedAt)
           )
@@ -220,7 +210,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
        * lost dispatches back off and eventually disable, instead of re-queueing
        * every tick forever.
        *
-       * Ages against {@link syncLockLease}, the same expression the stale-lock
+       * Ages against {@link syncLeaseIsStale}, the same expression the stale-lock
        * pass reads, because `markSyncPending` opens the lease when it queues.
        * `updatedAt` would be wrong here for exactly the reason the lease column
        * exists: a `pending` connector is still editable, so every unrelated write
@@ -238,7 +228,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         .where(
           and(
             eq(knowledgeConnector.status, 'pending'),
-            sql`${syncLockLease()} <= ${sql.param(staleCutoff, knowledgeConnector.syncLockLeaseAt)}`,
+            syncLeaseIsStale('content', staleCutoff),
             isNull(knowledgeConnector.archivedAt),
             isNull(knowledgeConnector.deletedAt)
           )
@@ -316,7 +306,8 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           isNull(knowledgeConnector.archivedAt),
           isNull(knowledgeConnector.deletedAt),
           connectorIndexingCondition(),
-          isNull(knowledgeBase.deletedAt)
+          isNull(knowledgeBase.deletedAt),
+          workspaceNotRetired(knowledgeBase.workspaceId)
         )
       )
       .orderBy(asc(knowledgeConnector.nextSyncAt))

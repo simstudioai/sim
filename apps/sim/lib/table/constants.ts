@@ -299,6 +299,13 @@ export const SORT_DIRECTIONS = ['asc', 'desc'] as const
  */
 export const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
 
+/**
+ * Table jobs run as detached workers with progress heartbeats, independently of workflow timeout
+ * policy. A running job is treated as dead once its last progress write (`updatedAt`) is older
+ * than this, so it must exceed the longest gap between a live worker's heartbeats.
+ */
+export const TABLE_JOB_STALE_THRESHOLD_MINUTES = 95
+
 export const USER_TABLE_ROWS_SQL_NAME = 'user_table_rows'
 
 const TABLE_NAME_ADJECTIVES = [

@@ -1,12 +1,7 @@
 import { vi } from 'vitest'
 
 type MockUploadSessionErrorCode =
-  | 'validation'
-  | 'not_found'
-  | 'forbidden'
-  | 'conflict'
-  | 'payload_too_large'
-  | 'internal'
+  'validation' | 'not_found' | 'forbidden' | 'conflict' | 'payload_too_large' | 'internal'
 
 /**
  * Mirrors `UploadSessionError` from `@/lib/uploads/upload-session/service`: same `name`, `code`

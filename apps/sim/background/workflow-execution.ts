@@ -1,7 +1,7 @@
 import { trace } from '@opentelemetry/api'
 import {
-  parsePrincipal,
-  type SerializedPrincipalV1,
+  parsePrincipalFields,
+  type SerializedPrincipalFields,
   type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { createLogger, runWithRequestContext } from '@sim/logger'
@@ -31,12 +31,14 @@ import {
   getTimeoutErrorMessage,
   RESERVATION_TTL_BUFFER_MS,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { RequestAttribution } from '@/lib/core/utils/request-attribution'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
+import { personalEnvLender } from '@/lib/environment/utils'
 import {
   isWorkflowStateRejection,
-  type PreprocessExecutionError,
   preprocessExecution,
+  type PreprocessExecutionError,
   RATE_LIMIT_EXCEEDED_CODE,
 } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
@@ -81,9 +83,8 @@ export function buildWorkflowCorrelation(
   }
 }
 
-export type WorkflowExecutionPayload = {
+export type WorkflowExecutionPayload = SerializedPrincipalFields & {
   workflowId: string
-  principal: SerializedPrincipalV1
   userId: string
   billingAttribution: BillingAttributionSnapshot
   workspaceId: string
@@ -119,7 +120,10 @@ export type WorkflowExecutionPayload = {
   pinnedDeploymentVersionId?: string
 }
 
-type LegacyWorkflowExecutionPayload = Omit<WorkflowExecutionPayload, 'principal'> & {
+type LegacyWorkflowExecutionPayload = Omit<
+  WorkflowExecutionPayload,
+  'principal' | 'principalUserIsActing'
+> & {
   /** Jobs queued before execution principals were introduced omit this field. */
   principal?: undefined
 }
@@ -164,7 +168,7 @@ function requireLegacyWorkflowJobString(value: unknown, field: string): string {
 function parseWorkflowJobPrincipal(
   payload: WorkflowExecutionJobPayload
 ): WorkflowExecutionPrincipal {
-  if (payload.principal !== undefined) return parsePrincipal(payload.principal)
+  if (payload.principal !== undefined) return parsePrincipalFields(payload)
   const workflowId = requireLegacyWorkflowJobString(payload.workflowId, 'workflowId')
   const workspaceId = requireLegacyWorkflowJobString(payload.workspaceId, 'workspaceId')
   if (payload.enforceCredentialAccess === true) {
@@ -311,7 +315,7 @@ export async function executeWorkflowJob(
           principal,
           billingAttribution: preprocessResult.billingAttribution,
           sessionUserId: undefined,
-          workflowUserId: workflow.userId,
+          workflowUserId: personalEnvLender(workflow),
           triggerType: payload.triggerType || 'api',
           triggerBlockId: payload.triggerBlockId,
           useDraftState: false,
@@ -455,5 +459,7 @@ export const workflowExecutionTask = task({
   queue: {
     concurrencyLimit: WORKFLOW_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: (payload: WorkflowExecutionJobPayload, { signal }) => executeWorkflowJob(payload, signal),
+  run: guardExecutionMemory((payload: WorkflowExecutionJobPayload, signal: AbortSignal) =>
+    executeWorkflowJob(payload, signal)
+  ),
 })

@@ -1,30 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${GITHUB_REPOSITORY:?}"
-: "${GITHUB_REPOSITORY_ID:?}"
-: "${GITHUB_REF_NAME:?}"
-: "${GITHUB_SHA:?}"
+# shellcheck source=.github/scripts/push-validation.sh
+source "$(dirname "${BASH_SOURCE[0]}")/push-validation.sh"
 
-provenance=$(cat <<'JQ'
-  def trusted:
-    .path == ".github/workflows/validation.yml"
-    and .event == "push"
-    and .head_sha == $sha
-    and .head_branch == $branch
-    and .repository.full_name == $repo
-    and .repository.id == $repo_id
-    and .head_repository.full_name == $repo
-    and .head_repository.id == $repo_id
-    and (.id | type == "number" and . > 0 and floor == .)
-    and (.workflow_id | type == "number" and . > 0 and floor == .);
-JQ
-)
+provenance="$branch_validation
+  def trusted: branch_validation and .head_sha == \$sha;"
 
-query() {
-  jq --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" \
-    --arg sha "$GITHUB_SHA" --argjson repo_id "$GITHUB_REPOSITORY_ID" "$@"
+# Exits 0 when this commit's merge-queue run already covers the push. Anything else waits for
+# validation below.
+admit_queue_run() {
+  local queue_run
+  queue_run=$(passed_queue_run)
+  if [ -n "$queue_run" ]; then
+    echo "Merge queue run $queue_run passed for $GITHUB_SHA."
+    exit 0
+  fi
 }
+admit_queue_run
 
 # GitHub's filtered run listing can lag a push by minutes, and can briefly return a page that
 # disagrees with its own count: both mean "not listed yet", so poll again rather than fail.
@@ -38,10 +31,10 @@ while [ "$SECONDS" -lt "$deadline" ]; do
     then empty else .workflow_runs end
     | map(select(trusted))
     | if length > 1 then error(\"Ambiguous matching push validations\")
-      elif length == 1 then .[0] | [.id, .workflow_id] | @tsv
+      elif length == 1 then .[0] | [.id, .workflow_id, .check_suite_id] | @tsv
       else empty end" -r <<< "$response")
   if [ -n "$selection" ]; then
-    IFS=$'\t' read -r run_id workflow_id <<< "$selection"
+    IFS=$'\t' read -r run_id workflow_id suite_id <<< "$selection"
     break
   fi
   sleep 10
@@ -57,4 +50,32 @@ response=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
 query -e --argjson run_id "$run_id" --argjson workflow_id "$workflow_id" "$provenance
   trusted and .id == \$run_id and .workflow_id == \$workflow_id
   and .status == \"completed\" and .conclusion == \"success\"" <<< "$response" > /dev/null
-echo "Push validation $run_id passed for $GITHUB_SHA."
+
+# One failed request must not fail the deploy of a commit whose validation passed.
+checks=''
+for _ in 1 2 3 4 5 6; do
+  checks=$(checks_conclusion "$suite_id") && break
+  checks=''
+  sleep 10
+done
+if [ -z "$checks" ]; then
+  echo "::error::Could not read whether push validation $run_id ran its checks. Re-run this job." >&2
+  exit 1
+fi
+if [ "$checks" = success ]; then
+  echo "Push validation $run_id passed for $GITHUB_SHA."
+  exit 0
+fi
+
+# A validation that skipped its checks proves nothing itself. It skips only for a passed merge-queue
+# run, so the first look above missed that run: only finding it now admits the push.
+if [ "$checks" = skipped ]; then
+  for _ in 1 2 3 4 5 6; do
+    admit_queue_run
+    sleep 10
+  done
+  echo "::error::Push validation $run_id skipped its checks because a merge-queue run had passed, but GitHub did not return that run for $GITHUB_SHA. Re-run this job to look again." >&2
+  exit 1
+fi
+echo "::error::Push validation $run_id's checks ended with '$checks'." >&2
+exit 1

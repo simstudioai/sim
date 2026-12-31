@@ -21,6 +21,7 @@ export const setChatEffort = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.set_effort',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'none',
     principalKinds: ['session'],

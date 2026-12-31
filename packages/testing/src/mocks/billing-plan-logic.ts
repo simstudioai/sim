@@ -13,7 +13,7 @@ export const DEFAULT_PRO_TIER_COST_LIMIT = 20
 export const DEFAULT_TEAM_TIER_COST_LIMIT = 40
 export const DEFAULT_ENTERPRISE_TIER_COST_LIMIT = 200
 export const CREDIT_MULTIPLIER = 200
-export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 10
+export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 5
 
 export function isPro(plan: Plan): boolean {
   return Boolean(plan) && (plan === 'pro' || Boolean(plan?.startsWith('pro_')))

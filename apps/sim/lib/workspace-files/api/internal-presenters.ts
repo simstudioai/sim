@@ -25,7 +25,7 @@ export const internalFilePresenters = {
     const baseUrl = getBaseUrl()
     return {
       success: true as const,
-      downloadUrl: `${baseUrl}/api/files/serve/${encodeURIComponent(file.key)}?context=workspace`,
+      downloadUrl: `${baseUrl}/api/files/serve/${encodeURIComponent(file.key)}?context=${file.storageContext ?? 'workspace'}`,
       viewerUrl: `${baseUrl}/workspace/${file.workspaceId}/files/${file.id}`,
       fileName: file.name,
       expiresIn: null,

@@ -1,0 +1,567 @@
+/**
+ * A timed wait that comes due while it cannot be admitted, against real PostgreSQL: a usage limit
+ * or a short outage keeps the wait scheduled for the poller instead of stranding it, a refusal
+ * that will not clear strands it once and tells the workspace once, a person's refused resume is never
+ * queued twice, and a person can resume a due wait by hand but never skip one that is not due.
+ */
+import { db } from '@sim/db'
+import {
+  pausedExecutions,
+  permissions,
+  resumeQueue,
+  user,
+  webhook,
+  workflow,
+  workflowExecutionLogs,
+  workflowExecutionSnapshots,
+  workspace,
+} from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  executionPreprocessingMock,
+  executionPreprocessingMockFns,
+} from '@sim/testing/mocks/execution-preprocessing.mock'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
+import {
+  webhooksProcessorMock,
+  webhooksProcessorMockFns,
+} from '@sim/testing/mocks/webhooks-processor.mock'
+import { generateId } from '@sim/utils/id'
+import { eq, sql } from 'drizzle-orm'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest'
+import { ADMISSION_REJECTION_CODE } from '@/lib/core/admission/rejection'
+import { getExecutionSignalHub } from '@/lib/execution/signal'
+import { resumeWorkflowRun } from '@/lib/workflows/application/resume-run'
+import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
+import type { AutomaticResumeFailureKind } from '@/lib/workflows/executor/resume-policy'
+import { GET as pollDueWaits } from '@/app/api/resume/poll/route'
+import type { ExecutionResumer } from '@/executor/types'
+
+vi.hoisted(() => {
+  process.env.CRON_SECRET = 'stranded-wait-cron-secret'
+})
+/** Admission and event delivery are the edges; the poller, manager and event matching are real. */
+vi.mock('@/lib/execution/preprocessing', () => executionPreprocessingMock)
+vi.mock('@/lib/webhooks/processor', () => webhooksProcessorMock)
+
+const { mockPreprocessExecution } = executionPreprocessingMockFns
+const { mockProcessPolledWebhookEvent: deliverEvent } = webhooksProcessorMockFns
+
+const ownerId = generateId()
+const workspaceId = generateId()
+const workflowId = generateId()
+const subscriberId = generateId()
+const stateSnapshotId = generateId()
+const HOUR_MS = 60 * 60 * 1000
+
+async function pausedWait(
+  resumeAt: Date,
+  retryCount = 0,
+  { pauseKind = 'time', trigger = 'api' }: { pauseKind?: 'time' | 'human'; trigger?: string } = {}
+) {
+  const id = generateId()
+  const executionId = generateId()
+  await db.insert(workflowExecutionLogs).values({
+    id: generateId(),
+    workflowId,
+    workspaceId,
+    executionId,
+    stateSnapshotId,
+    level: 'info',
+    status: 'paused',
+    trigger,
+    startedAt: new Date(),
+  })
+  const billingAttribution = {
+    actorUserId: ownerId,
+    workspaceId,
+    organizationId: null,
+    billedAccountUserId: ownerId,
+    billingEntity: { type: 'user', id: ownerId },
+    billingPeriod: { start: '2026-07-01T00:00:00.000Z', end: '2026-08-01T00:00:00.000Z' },
+    payerSubscription: null,
+  }
+  await db.insert(pausedExecutions).values({
+    id,
+    workflowId,
+    executionId,
+    executionSnapshot: {
+      snapshot: JSON.stringify({
+        metadata: {
+          requestId: generateId(),
+          workflowId,
+          executionId,
+          workspaceId,
+          userId: ownerId,
+          billingAttribution,
+          triggerType: 'api',
+          startTime: new Date().toISOString(),
+        },
+        workflow: { version: '1', blocks: [], connections: [] },
+        input: {},
+        workflowVariables: {},
+        selectedOutputs: [],
+      }),
+      triggerIds: [],
+    },
+    pausePoints: {
+      wait: {
+        contextId: 'wait',
+        blockId: 'wait',
+        pauseKind,
+        resumeAt: resumeAt.toISOString(),
+        registeredAt: new Date().toISOString(),
+        resumeStatus: 'paused',
+        snapshotReady: true,
+        response: {},
+      },
+    },
+    totalPauseCount: 1,
+    automaticResumeRetryCount: retryCount,
+    status: 'paused',
+    nextResumeAt: resumeAt,
+    metadata: {
+      executorUserId: ownerId,
+      workspaceId,
+      billingAttribution,
+    },
+  })
+  return { id, executionId }
+}
+
+async function readRow(id: string) {
+  const [row] = await db.select().from(pausedExecutions).where(eq(pausedExecutions.id, id))
+  return row
+}
+
+async function resumeStatusOf(id: string) {
+  const [row] = await db
+    .select({
+      status: sql<string>`${pausedExecutions.pausePoints}->'wait'->>'resumeStatus'`,
+    })
+    .from(pausedExecutions)
+    .where(eq(pausedExecutions.id, id))
+  return row.status
+}
+
+async function entryStatusOf(entryId: string) {
+  const [entry] = await db
+    .select({ status: resumeQueue.status })
+    .from(resumeQueue)
+    .where(eq(resumeQueue.id, entryId))
+  return entry.status
+}
+
+type PausedFixture = Awaited<ReturnType<typeof pausedWait>>
+
+/** Claims the pause the way the timer does, or a person when `resumedBy` is given. */
+async function claim(pause: PausedFixture, resumedBy?: ExecutionResumer) {
+  const result = await PauseResumeManager.enqueueOrStartResume({
+    executionId: pause.executionId,
+    workflowId,
+    contextId: 'wait',
+    resumeInput: {},
+    userId: ownerId,
+    resumedBy,
+  })
+  if (result.status !== 'starting') throw new Error('Expected the resume to start')
+  return result.resumeEntryId
+}
+
+function refuse(
+  pause: PausedFixture,
+  resumeEntryId: string,
+  failure: AutomaticResumeFailureKind,
+  callerReportsRefusal = false
+) {
+  return PauseResumeManager.markResumeAttemptFailed({
+    resumeEntryId,
+    pausedExecutionId: pause.id,
+    parentExecutionId: pause.executionId,
+    contextId: 'wait',
+    failureReason: 'Resume refused',
+    preserveForRetry: true,
+    failure,
+    callerReportsRefusal,
+  })
+}
+
+function poll() {
+  return pollDueWaits(
+    createMockRequest({
+      url: 'http://localhost/api/resume/poll',
+      headers: { authorization: 'Bearer stranded-wait-cron-secret' },
+    }),
+    { params: Promise.resolve({}) }
+  )
+}
+
+beforeAll(async () => {
+  const now = new Date()
+  await db.insert(user).values({
+    id: ownerId,
+    name: 'Stranded wait fixture',
+    email: `${ownerId}@stranded-wait.test`,
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await insertWorkspaceFixture(db, {
+    id: workspaceId,
+    name: 'Stranded wait fixture',
+    ownerId,
+    billedAccountUserId: ownerId,
+  })
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId: ownerId,
+    entityType: 'workspace',
+    entityId: workspaceId,
+    permissionType: 'admin',
+  })
+  await db.insert(workflow).values(
+    [workflowId, subscriberId].map((id) => ({
+      id,
+      userId: ownerId,
+      workspaceId,
+      name: `Stranded wait fixture ${id}`,
+      isDeployed: id === subscriberId,
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db.insert(webhook).values({
+    id: generateId(),
+    workflowId: subscriberId,
+    blockId: 'trigger',
+    path: subscriberId,
+    provider: 'sim',
+    providerConfig: { eventType: 'execution_error' },
+  })
+  await db
+    .insert(workflowExecutionSnapshots)
+    .values({ id: stateSnapshotId, workflowId, stateHash: stateSnapshotId, stateData: {} })
+})
+
+afterAll(async () => {
+  await db.delete(workflowExecutionLogs).where(eq(workflowExecutionLogs.workspaceId, workspaceId))
+  await db
+    .delete(workflowExecutionSnapshots)
+    .where(eq(workflowExecutionSnapshots.id, stateSnapshotId))
+  await db.delete(workflow).where(eq(workflow.workspaceId, workspaceId))
+  await db.delete(permissions).where(eq(permissions.entityId, workspaceId))
+  await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
+  await db.delete(user).where(eq(user.id, ownerId))
+})
+
+beforeEach(async () => {
+  await db.delete(pausedExecutions).where(eq(pausedExecutions.workflowId, workflowId))
+  deliverEvent.mockReset().mockResolvedValue({ success: true })
+})
+
+describe('a due timed wait that is not admitted', () => {
+  it('stays scheduled while the workspace is over its usage limit', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const before = Date.now()
+    mockPreprocessExecution.mockResolvedValueOnce({
+      success: false,
+      error: {
+        message: 'Usage limit exceeded',
+        statusCode: 402,
+        code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
+      },
+    })
+
+    expect((await poll()).status).toBe(200)
+
+    const row = await readRow(wait.id)
+    const retryAt = row.nextResumeAt?.getTime() ?? 0
+    expect(retryAt).toBeGreaterThan(before)
+    expect(retryAt).toBeLessThanOrEqual(before + HOUR_MS)
+    expect(row.automaticResumeRetryCount).toBe(1)
+    expect(row.metadata).toMatchObject({ automaticResumeWaiting: { state: 'waiting' } })
+    expect(deliverEvent).not.toHaveBeenCalled()
+  })
+
+  it('keeps retrying an outage after the third failed try', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000), 3)
+
+    await PauseResumeManager.setAutomaticResumeWaiting({
+      pausedExecutionId: wait.id,
+      contextId: 'wait',
+      reason: 'Service overloaded',
+      failure: 'transient',
+    })
+
+    const row = await readRow(wait.id)
+    expect(row.nextResumeAt).not.toBeNull()
+    expect(row.automaticResumeRetryCount).toBe(4)
+    expect(row.metadata).toMatchObject({ automaticResumeWaiting: { state: 'waiting' } })
+  })
+
+  it('strands on a refusal that will not clear, telling the workspace once', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await PauseResumeManager.setAutomaticResumeWaiting({
+        pausedExecutionId: wait.id,
+        contextId: 'wait',
+        reason: 'Account suspended',
+        failure: 'permanent',
+      })
+    }
+
+    const row = await readRow(wait.id)
+    expect(row.nextResumeAt).toBeNull()
+    expect(row.metadata).toMatchObject({
+      automaticResumeWaiting: { state: 'intervention_required' },
+    })
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    expect(deliverEvent.mock.calls[0][0]).toMatchObject({ workflowId: subscriberId })
+    expect(deliverEvent.mock.calls[0][2]).toMatchObject({
+      event: 'execution_error',
+      workflowId,
+      runId: wait.executionId,
+      finalOutput: { error: expect.stringContaining('Account suspended') },
+    })
+  })
+
+  it('tells the workspace a fixed reason when reading the run throws', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const value = 'sk-12345'
+    await db
+      .update(pausedExecutions)
+      .set({ metadata: {}, executionSnapshot: { snapshot: value, triggerIds: [] } })
+      .where(eq(pausedExecutions.id, wait.id))
+
+    expect((await poll()).status).toBe(200)
+
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    const event = JSON.stringify(deliverEvent.mock.calls)
+    expect(event).toContain('Legacy paused execution snapshot could not be read')
+    expect(event).not.toContain(value)
+  })
+
+  it('stores and tells the workspace a fixed reason when admission throws', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    mockPreprocessExecution.mockRejectedValueOnce(new Error('Failed query: params sk-12345'))
+
+    expect((await poll()).status).toBe(200)
+
+    const reason =
+      'Automatic resume requires manual intervention: Sim could not check whether this run can resume'
+    const row = await readRow(wait.id)
+    expect(row.metadata).toMatchObject({ automaticResumeWaiting: { reason, message: reason } })
+    expect(JSON.stringify([row.metadata, row.pausePoints])).not.toContain('sk-12345')
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    const event = JSON.stringify(deliverEvent.mock.calls)
+    expect(event).toContain(reason)
+    expect(event).not.toContain('sk-12345')
+  })
+
+  it('reports nothing for a run the Sim trigger started, so subscribers cannot loop', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000), 0, { trigger: 'sim' })
+
+    await PauseResumeManager.setAutomaticResumeWaiting({
+      pausedExecutionId: wait.id,
+      contextId: 'wait',
+      reason: 'Account suspended',
+      failure: 'permanent',
+    })
+
+    expect((await readRow(wait.id)).nextResumeAt).toBeNull()
+    expect(deliverEvent).not.toHaveBeenCalled()
+  })
+
+  it('reports nothing when a person resumed the wait while the timer was being refused', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const entryId = await claim(wait, { subjectUserId: ownerId })
+
+    await PauseResumeManager.setAutomaticResumeWaiting({
+      pausedExecutionId: wait.id,
+      contextId: 'wait',
+      reason: 'Account suspended',
+      failure: 'permanent',
+    })
+
+    expect(await resumeStatusOf(wait.id)).toBe('resuming')
+    expect(await entryStatusOf(entryId)).toBe('claimed')
+    expect(deliverEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('a resume run that is refused', () => {
+  it('queues a usage-limited timed wait again instead of stranding it', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const entryId = await claim(wait)
+
+    await refuse(wait, entryId, 'usage_limited')
+
+    expect((await readRow(wait.id)).nextResumeAt).not.toBeNull()
+    expect(await resumeStatusOf(wait.id)).toBe('queued')
+    expect(await entryStatusOf(entryId)).toBe('pending')
+    expect(deliverEvent).not.toHaveBeenCalled()
+  })
+
+  it('queues a timed wait again when Redis is unreachable as it starts', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const started = await PauseResumeManager.enqueueOrStartResume({
+      executionId: wait.executionId,
+      workflowId,
+      contextId: 'wait',
+      resumeInput: {},
+      userId: ownerId,
+    })
+    if (started.status !== 'starting') throw new Error('Expected the resume to start')
+    const subscribe = vi
+      .spyOn(getExecutionSignalHub(), 'subscribe')
+      .mockRejectedValueOnce(new Error('Redis subscriber connection ended'))
+
+    try {
+      await expect(PauseResumeManager.startResumeExecution(started)).rejects.toMatchObject({
+        statusCode: 503,
+      })
+    } finally {
+      subscribe.mockRestore()
+    }
+
+    expect((await readRow(wait.id)).nextResumeAt).not.toBeNull()
+    expect(await resumeStatusOf(wait.id)).toBe('queued')
+    expect(await entryStatusOf(started.resumeEntryId)).toBe('pending')
+  })
+
+  it('gives an outage its own retries after a long usage-limit wait', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000), 500)
+    await PauseResumeManager.setAutomaticResumeWaiting({
+      pausedExecutionId: wait.id,
+      contextId: 'wait',
+      reason: 'Usage limit exceeded',
+      failure: 'usage_limited',
+    })
+    const entryId = await claim(wait)
+
+    await refuse(wait, entryId, 'transient')
+
+    const row = await readRow(wait.id)
+    expect(row.nextResumeAt).not.toBeNull()
+    expect(row.automaticResumeRetryCount).toBe(1)
+  })
+
+  it.each([
+    { told: true, title: 'says nothing when the caller reports the refusal', events: 0 },
+    { told: false, title: 'reports it when the attempt ran in the background', events: 1 },
+  ])("never queues a person's resume over the usage limit, and $title", async (scenario) => {
+    const pause = await pausedWait(new Date(Date.now() - 1000), 0, { pauseKind: 'human' })
+    const entryId = await claim(pause, { subjectUserId: ownerId })
+
+    await refuse(pause, entryId, 'usage_limited', scenario.told)
+
+    expect((await readRow(pause.id)).nextResumeAt).toBeNull()
+    expect(await resumeStatusOf(pause.id)).toBe('paused')
+    expect(deliverEvent).toHaveBeenCalledTimes(scenario.events)
+  })
+
+  it("starts a person's queued resume on its own retries", async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000), 80)
+    await db.insert(resumeQueue).values({
+      id: generateId(),
+      pausedExecutionId: wait.id,
+      parentExecutionId: wait.executionId,
+      newExecutionId: generateId(),
+      contextId: 'another-branch',
+      status: 'claimed',
+      queuedAt: new Date(),
+    })
+
+    const result = await PauseResumeManager.enqueueOrStartResume({
+      executionId: wait.executionId,
+      workflowId,
+      contextId: 'wait',
+      resumeInput: {},
+      userId: ownerId,
+      resumedBy: { subjectUserId: ownerId },
+    })
+
+    expect(result.status).toBe('queued')
+    expect((await readRow(wait.id)).automaticResumeRetryCount).toBe(0)
+  })
+
+  it("holds a person's resume through an outage as one entry, and reports it if that gives up", async () => {
+    const pause = await pausedWait(new Date(Date.now() - 1000), 0, { pauseKind: 'human' })
+    const entryId = await claim(pause, { subjectUserId: ownerId })
+    await refuse(pause, entryId, 'transient')
+
+    await expect(claim(pause, { subjectUserId: ownerId })).rejects.toMatchObject({
+      statusCode: 409,
+    })
+    const entries = await db
+      .select({ id: resumeQueue.id, status: resumeQueue.status })
+      .from(resumeQueue)
+      .where(eq(resumeQueue.pausedExecutionId, pause.id))
+    expect(entries).toEqual([{ id: entryId, status: 'pending' }])
+
+    await refuse(pause, entryId, 'permanent')
+
+    expect(await resumeStatusOf(pause.id)).toBe('paused')
+    expect(deliverEvent).toHaveBeenCalledOnce()
+  })
+})
+
+describe('resuming a timed wait by hand', () => {
+  let startResume: MockInstance<typeof PauseResumeManager.startResumeExecution>
+
+  beforeEach(() => {
+    startResume = vi
+      .spyOn(PauseResumeManager, 'startResumeExecution')
+      .mockResolvedValue({ success: true, output: {}, logs: [] })
+    mockPreprocessExecution.mockResolvedValueOnce({ success: true, actorUserId: ownerId })
+  })
+
+  afterEach(() => {
+    startResume.mockRestore()
+    mockPreprocessExecution.mockReset()
+  })
+
+  function resumeByHand(wait: PausedFixture) {
+    return resumeWorkflowRun.execute({
+      principal: createSessionPrincipal({ userId: ownerId, sessionId: generateId() }),
+      input: {
+        workflowId,
+        runId: wait.executionId,
+        contextId: 'wait',
+        resumeInput: { injected: true },
+        surface: 'v2',
+      },
+    })
+  }
+
+  it('resumes a due wait in a run with no approval, with no input', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+
+    expect(await resumeByHand(wait)).toMatchObject({ kind: 'started' })
+
+    expect(startResume).toHaveBeenCalledWith(expect.objectContaining({ resumeInput: {} }))
+    expect(await resumeStatusOf(wait.id)).toBe('resuming')
+  })
+
+  it('refuses a wait that is not due yet', async () => {
+    const wait = await pausedWait(new Date(Date.now() + HOUR_MS))
+
+    await expect(resumeByHand(wait)).rejects.toMatchObject({ statusCode: 400 })
+
+    expect(startResume).not.toHaveBeenCalled()
+    expect(await resumeStatusOf(wait.id)).toBe('paused')
+  })
+})

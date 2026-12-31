@@ -40,6 +40,7 @@ export interface ExecutionContext {
     duration: number
     startTime?: string
     endTime?: string
+    capabilityGovernedUserId?: string | null
   }
   environmentVariables: Record<string, string>
   workflowVariables?: Record<string, any>

@@ -1,6 +1,6 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import { omit } from '@sim/utils/object'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const workflowMetadataMocks = vi.hoisted(() => ({
   readWorkflowInputFieldsForTool: vi.fn(),
@@ -20,32 +20,48 @@ import {
 import { normalizeTablePredicate } from '@/lib/table/query-builder/predicate'
 import type { FilterRule, Predicate, SortRule } from '@/lib/table/types'
 import { getParamsForToolOperation } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
+import { BitbucketBlock } from '@/blocks/blocks/bitbucket'
 import { CbInsightsV2Block } from '@/blocks/blocks/cbinsights'
 import { CheckrV2Block } from '@/blocks/blocks/checkr'
+import { FunctionBlock } from '@/blocks/blocks/function'
 import { GaugeBlock } from '@/blocks/blocks/gauge'
+import { GitLabBlock } from '@/blocks/blocks/gitlab'
+import { GoogleSheetsBlock } from '@/blocks/blocks/google_sheets'
 import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
+import { HubSpotBlock } from '@/blocks/blocks/hubspot'
 import { IntuneBlock } from '@/blocks/blocks/intune'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
+import { OtterBlock } from '@/blocks/blocks/otter'
 import { RampBlock } from '@/blocks/blocks/ramp'
 import { ResendV2Block } from '@/blocks/blocks/resend'
 import { RevenueCatBlock } from '@/blocks/blocks/revenuecat'
 import { SharepointV2Block } from '@/blocks/blocks/sharepoint'
+import { SlackV2Block } from '@/blocks/blocks/slack'
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
 import { TrelloBlock } from '@/blocks/blocks/trello'
 import { VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
 import * as blockRegistry from '@/blocks/registry'
+import type { BlockConfig } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
+import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { findProviderFromModel } from '@/providers/models'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import {
+  registerProviderToolInputProvenance,
+  registerProviderToolModelInputRegistry,
+} from '@/providers/tool-input-provenance'
+import {
+  mapToolCallParams,
+  TOOL_CALL_PARAMS_REJECTED_MESSAGE,
+  ToolCallParamsError,
+} from '@/providers/tool-params-error'
 import type { ProviderToolConfig } from '@/providers/types'
 import {
   buildBlockToolParamsTransform,
   calculateCost,
   describeModelLevel,
   formatCost,
-  getApiKey,
   getBaseModelProviders,
   getProviderFromModel,
   isGemini3OrLaterModel,
@@ -54,10 +70,12 @@ import {
   shouldBillModelUsage,
   transformBlockTool,
 } from '@/providers/utils'
-import { useProvidersStore } from '@/stores/providers/store'
+import { bitbucketCreateBranchTool } from '@/tools/bitbucket/create_branch'
 import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
+import { checkrCreateCandidateTool } from '@/tools/checkr/create_candidate'
 import { checkrCreateReportTool } from '@/tools/checkr/create_report'
 import { checkrListCandidatesTool } from '@/tools/checkr/list_candidates'
+import { functionExecuteTool } from '@/tools/function/execute'
 import { gaugeGetQueryMetadataTool } from '@/tools/gauge/get_query_metadata'
 import { gaugeListAnswersTool } from '@/tools/gauge/list_answers'
 import { gaugeListCitationsTool } from '@/tools/gauge/list_citations'
@@ -71,6 +89,8 @@ import type {
   GaugeUpdatePromptParams,
 } from '@/tools/gauge/types'
 import { gaugeUpdatePromptTool } from '@/tools/gauge/update_prompt'
+import { gitlabListIssuesTool } from '@/tools/gitlab/list_issues'
+import { appendTool as googleSheetsAppendTool } from '@/tools/google_sheets/append'
 import { greenhouseConvertProspectV2Tool } from '@/tools/greenhouse/convert_prospect_v2'
 import { greenhouseCreateApplicationV2Tool } from '@/tools/greenhouse/create_application_v2'
 import { greenhouseHireApplicationV2Tool } from '@/tools/greenhouse/hire_application_v2'
@@ -87,12 +107,14 @@ import type {
   GreenhouseUpdateApplicationV2Params,
 } from '@/tools/greenhouse/types'
 import { greenhouseUpdateApplicationV2Tool } from '@/tools/greenhouse/update_application_v2'
+import { hubspotCreateContactTool } from '@/tools/hubspot/create_contact'
 import { intuneListDetectedAppsTool } from '@/tools/intune/list-detected-apps'
 import { intuneListDevicesTool } from '@/tools/intune/list-devices'
 import * as toolMetadata from '@/tools/metadata'
 import { clearRangeTool } from '@/tools/microsoft_excel/clear_range'
 import { createTableTool } from '@/tools/microsoft_excel/create_table'
 import { sortRangeTool } from '@/tools/microsoft_excel/sort_range'
+import { otterGetConversationTool } from '@/tools/otter/get_conversation'
 import { getSubBlocksForToolInput } from '@/tools/params'
 import { rampListReimbursementsTool } from '@/tools/ramp/list-reimbursements'
 import { rampListTransactionsTool } from '@/tools/ramp/list-transactions'
@@ -100,6 +122,7 @@ import { resendCreateBroadcastTool } from '@/tools/resend/create_broadcast'
 import type { CreateBroadcastParams } from '@/tools/resend/types'
 import { revenuecatGetCustomerTool } from '@/tools/revenuecat/get_customer'
 import { getListTool as sharepointGetListTool } from '@/tools/sharepoint/get_list'
+import { slackMessageTool } from '@/tools/slack/message'
 import { tableDeleteRowsByFilterTool } from '@/tools/table/delete_rows_by_filter'
 import { tableQueryRowsTool } from '@/tools/table/query_rows'
 import { tableQueryRowsV2Tool } from '@/tools/table/query_rows_v2'
@@ -109,8 +132,40 @@ import { trelloUpdateListTool } from '@/tools/trello/update_list'
 import { falaiVideoTool } from '@/tools/video/falai'
 import { runwayVideoTool } from '@/tools/video/runway'
 
-const mockGetRotatingApiKey = vi.fn().mockReturnValue('rotating-server-key')
-const originalRequire = module.require
+describe('a Function tool with bound code', () => {
+  const boundParams = {
+    code: 'return globalThis["__blockRef_0"]',
+    sourceCode: 'return "hi"',
+    contextVariables: { __blockRef_0: 'hi' },
+  }
+
+  async function prepare(params: Record<string, unknown>, modelArgs: Record<string, unknown>) {
+    const providerTool = await transformBlockTool(
+      { type: 'function', params },
+      { getAllBlocks: () => [FunctionBlock], getTool: () => functionExecuteTool }
+    )
+    if (!providerTool) throw new Error('Function tool was not created')
+    return prepareToolExecution(providerTool, modelArgs, {}, undefined)
+  }
+
+  it('runs the bindings but reports only the readable code', async () => {
+    const { toolParams, executionParams } = await prepare(boundParams, {})
+
+    expect(executionParams).toMatchObject(boundParams)
+    expect(toolParams).toEqual({ code: 'return "hi"' })
+  })
+
+  it('drops bindings and display code the model supplies', async () => {
+    const { executionParams } = await prepare(
+      { code: '' },
+      { code: 'return 1', contextVariables: { fetch: 'x' }, sourceCode: 'return 2' }
+    )
+
+    expect(executionParams).toEqual(expect.objectContaining({ code: 'return 1' }))
+    expect(executionParams).not.toHaveProperty('contextVariables')
+    expect(executionParams).not.toHaveProperty('sourceCode')
+  })
+})
 
 describe('integration filters through agent execution', () => {
   it.each([
@@ -233,7 +288,7 @@ describe('integration filters through agent execution', () => {
   )
 
   it.each(['configured', 'unchanged', 'model'] as const)(
-    'retains %s Gauge tracking intent without a stored operation',
+    'resolves the %s Gauge tracking type without a stored operation',
     async (source) => {
       const tool = gaugeUpdatePromptTool
       vi.spyOn(toolMetadata, 'getToolMetadata').mockReturnValue(tool)
@@ -269,18 +324,13 @@ describe('integration filters through agent execution', () => {
       const params = { ...executionParams, accessToken: 'fixture-token' } as GaugeUpdatePromptParams
       expect(tool.request.body?.(params)).toEqual({
         topicId: undefined,
-        trackingType:
-          source === 'unchanged'
-            ? undefined
-            : source === 'configured'
-              ? 'visibility'
-              : 'branded_own',
+        trackingType: source === 'configured' ? 'visibility' : 'branded_own',
       })
     }
   )
 
   it.each(['configured', 'all', 'model'] as const)(
-    'retains %s Gauge catalog intent without a stored operation',
+    'resolves the %s Gauge catalog dataset without a stored operation',
     async (source) => {
       const tool = gaugeGetQueryMetadataTool
       vi.spyOn(toolMetadata, 'getToolMetadata').mockReturnValue(tool)
@@ -318,7 +368,7 @@ describe('integration filters through agent execution', () => {
       const url =
         typeof tool.request.url === 'function' ? tool.request.url(params) : tool.request.url
       expect(new URL(url).searchParams.get('dataset')).toBe(
-        source === 'all' ? null : source === 'configured' ? 'citations' : 'aiTraffic'
+        source === 'configured' ? 'citations' : 'aiTraffic'
       )
     }
   )
@@ -1179,92 +1229,6 @@ describe('Excel targets through agent execution', () => {
 
 afterAll(resetEnvFlagsMock)
 
-describe('getApiKey', () => {
-  const originalEnv = { ...process.env }
-
-  beforeEach(() => {
-    setEnvFlags({ isHosted: false })
-
-    module.require = vi.fn(() => ({
-      getRotatingApiKey: mockGetRotatingApiKey,
-    }))
-  })
-
-  afterEach(() => {
-    process.env = { ...originalEnv }
-    module.require = originalRequire
-  })
-
-  it('should fall back to user key in hosted environment if rotation fails', () => {
-    setEnvFlags({ isHosted: true })
-
-    module.require = vi.fn(() => {
-      throw new Error('Rotation failed')
-    })
-
-    const key = getApiKey('openai', 'gpt-4o', 'user-fallback-key')
-    expect(key).toBe('user-fallback-key')
-  })
-
-  it('should throw error in hosted environment if rotation fails and no user key', () => {
-    setEnvFlags({ isHosted: true })
-
-    module.require = vi.fn(() => {
-      throw new Error('Rotation failed')
-    })
-
-    expect(() => getApiKey('openai', 'gpt-4o')).toThrow('No API key available for openai gpt-4o')
-  })
-
-  it('should require user key for non-OpenAI/Anthropic providers even in hosted environment', () => {
-    setEnvFlags({ isHosted: true })
-
-    const key = getApiKey('other-provider', 'some-model', 'user-key')
-    expect(key).toBe('user-key')
-
-    expect(() => getApiKey('other-provider', 'some-model')).toThrow(
-      'API key is required for other-provider some-model'
-    )
-  })
-
-  it('should require user key for models NOT in hosted list even if provider matches', () => {
-    setEnvFlags({ isHosted: true })
-
-    const key1 = getApiKey('anthropic', 'claude-sonnet-4-20250514', 'user-key-anthropic')
-    expect(key1).toBe('user-key-anthropic')
-
-    expect(() => getApiKey('anthropic', 'claude-sonnet-4-20250514')).toThrow(
-      'API key is required for anthropic claude-sonnet-4-20250514'
-    )
-
-    const key2 = getApiKey('openai', 'gpt-4o-2024-08-06', 'user-key-openai')
-    expect(key2).toBe('user-key-openai')
-
-    expect(() => getApiKey('openai', 'gpt-4o-2024-08-06')).toThrow(
-      'API key is required for openai gpt-4o-2024-08-06'
-    )
-  })
-
-  it.each(['ollama', 'vllm', 'litellm'] as const)(
-    'uses the routed cloud provider credentials despite a name collision in %s discovery',
-    (localProvider) => {
-      const originalProviders = useProvidersStore.getState().providers
-      useProvidersStore.setState({
-        providers: {
-          ...originalProviders,
-          [localProvider]: { ...originalProviders[localProvider], models: ['azure/MyDeployment'] },
-        },
-      })
-      try {
-        expect(getApiKey('azure-openai', 'azure/MyDeployment', 'azure-key')).toBe('azure-key')
-        expect(() => getApiKey('azure-openai', 'azure/MyDeployment')).toThrow('API key is required')
-      } finally {
-        useProvidersStore.setState({ providers: originalProviders })
-      }
-    }
-  )
-})
-
 describe('Cost Calculation', () => {
   describe('calculateCost', () => {
     it('should select pricing tiers from the full request input size', () => {
@@ -1371,6 +1335,22 @@ describe('Provider Management', () => {
     it('should be case insensitive', () => {
       expect(getProviderFromModel('GPT-4O')).toBe('openai')
       expect(getProviderFromModel('CLAUDE-SONNET-4-0')).toBe('anthropic')
+    })
+
+    it('refuses and stops listing every provider ALLOWED_MODEL_PROVIDERS leaves out', () => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+      try {
+        expect(() => getProviderFromModel('claude-sonnet-4-0')).toThrow(
+          'Provider "anthropic" is not available'
+        )
+        expect(() => getProviderFromModel('some-local-model')).toThrow(
+          'Provider "ollama" is not available'
+        )
+        expect(getProviderFromModel('bedrock/anthropic.claude-sonnet-5-5')).toBe('bedrock')
+        expect(new Set(Object.values(getBaseModelProviders()))).toEqual(new Set(['bedrock']))
+      } finally {
+        envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReset().mockReturnValue(null)
+      }
     })
   })
 })
@@ -1499,11 +1479,11 @@ describe('prepareToolExecution', () => {
       const llmArgs = { message: 'Hello world', channel: '#random' }
       const request = { workflowId: 'wf-123' }
 
-      const { toolParams } = prepareToolExecution(tool, llmArgs, request)
+      const { executionParams } = prepareToolExecution(tool, llmArgs, request)
 
-      expect(toolParams.apiKey).toBe('user-key')
-      expect(toolParams.channel).toBe('#general')
-      expect(toolParams.message).toBe('Hello world')
+      expect(executionParams.apiKey).toBe('user-key')
+      expect(executionParams.channel).toBe('#general')
+      expect(executionParams.message).toBe('Hello world')
     })
 
     it('should filter out empty string user params', () => {
@@ -1513,11 +1493,11 @@ describe('prepareToolExecution', () => {
       const llmArgs = { message: 'Hello', channel: '#llm-channel' }
       const request = {}
 
-      const { toolParams } = prepareToolExecution(tool, llmArgs, request)
+      const { executionParams } = prepareToolExecution(tool, llmArgs, request)
 
-      expect(toolParams.apiKey).toBe('user-key')
-      expect(toolParams.channel).toBe('#llm-channel')
-      expect(toolParams.message).toBe('Hello')
+      expect(executionParams.apiKey).toBe('user-key')
+      expect(executionParams.channel).toBe('#llm-channel')
+      expect(executionParams.message).toBe('Hello')
     })
 
     it('runs the legacy parameter transform once when no secret provenance is attached', () => {
@@ -1525,13 +1505,13 @@ describe('prepareToolExecution', () => {
         token: params.apiKey,
       }))
 
-      const { toolParams } = prepareToolExecution(
+      const { executionParams } = prepareToolExecution(
         { params: { apiKey: 'ordinary-key' }, paramsTransform },
         {},
         {}
       )
 
-      expect(toolParams).toEqual({ token: 'ordinary-key' })
+      expect(executionParams).toEqual({ token: 'ordinary-key' })
       expect(paramsTransform).toHaveBeenCalledTimes(1)
     })
   })
@@ -2007,6 +1987,7 @@ describe('isGemini3OrLaterModel', () => {
     'vertex/google/gemini-3.8-flash',
     'vertex/publishers/google/models/gemini-3.8-flash',
     'vertex/projects/test-project/locations/global/publishers/google/models/gemini-3.8-flash',
+    'vertex/gemini-helium',
   ])('recognizes the Gemini family in %s', (model) => {
     expect(isGemini3OrLaterModel(model)).toBe(true)
   })
@@ -2358,5 +2339,400 @@ describe('transformBlockTool param decoding', () => {
       buildHarness([], { body: { type: 'json' }, name: { type: 'string' } })
     )
     expect(result?.jsonShapedParamKeys).toEqual(['body'])
+  })
+})
+
+describe('a value pinned on an agent tool', () => {
+  const tools: Record<string, unknown> = {
+    [bitbucketCreateBranchTool.id]: bitbucketCreateBranchTool,
+    [slackMessageTool.id]: slackMessageTool,
+    [hubspotCreateContactTool.id]: hubspotCreateContactTool,
+    [otterGetConversationTool.id]: otterGetConversationTool,
+  }
+
+  async function agentTool(block: BlockConfig, operation: string, pinned: Record<string, string>) {
+    const providerTool = await transformBlockTool(
+      { type: block.type, operation, params: { operation, ...pinned } },
+      {
+        selectedOperation: operation,
+        getAllBlocks: () => [block],
+        getTool: (toolId: string) => tools[toolId],
+      }
+    )
+    if (!providerTool) throw new Error(`${block.type} did not become an agent tool`)
+    return {
+      offered: Object.keys(providerTool.parameters.properties),
+      call: (modelArgs: Record<string, unknown>) =>
+        prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams,
+    }
+  }
+
+  const pinnedBranch = { workspaceSlug: 'acme', repoSlug: 'app', branchName: 'release-pinned' }
+
+  it('fails the call, never running the model argument, when the arguments cannot be mapped', async () => {
+    const tool = await agentTool(BitbucketBlock, 'bitbucket_create_branch', pinnedBranch)
+
+    expect(() => tool.call({ name: 'model-branch', target: 42 })).toThrow(
+      new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE)
+    )
+  })
+  it('keeps a value pinned under one member of a canonical pair from the model', async () => {
+    const tool = await agentTool(SlackV2Block, 'send', { manualChannel: 'C-PINNED' })
+
+    expect(tool.call({ channel: 'C-MODEL', text: 'hi' })).toMatchObject({ channel: 'C-PINNED' })
+  })
+
+  it('offers and takes the model value for a pair left at its seed', async () => {
+    const tool = await agentTool(OtterBlock, 'get_conversation', { includeSelection: 'all' })
+
+    expect(tool.offered).toContain('include')
+    expect(tool.call({ conversationId: 'c-1', include: 'transcript' })).toMatchObject({
+      include: 'transcript',
+    })
+  })
+
+  it('drops a block-only field the model sends, which it is never offered', async () => {
+    const pinnedProperties = '{"email":"ann@example.com"}'
+    const tool = await agentTool(HubSpotBlock, 'create_contact', { properties: pinnedProperties })
+
+    expect(tool.call({ propertiesToSet: '{"email":"model@example.com"}' })).toMatchObject({
+      properties: { email: 'ann@example.com' },
+    })
+  })
+})
+
+describe('an agent tool call whose mapper parses JSON', () => {
+  async function appendTool() {
+    const providerTool = await transformBlockTool(
+      {
+        type: GoogleSheetsBlock.type,
+        operation: 'append',
+        params: { operation: 'append', spreadsheetId: 'sheet-1' },
+      },
+      {
+        selectedOperation: 'append',
+        getAllBlocks: () => [GoogleSheetsBlock],
+        getTool: (toolId: string) =>
+          toolId === googleSheetsAppendTool.id ? googleSheetsAppendTool : undefined,
+      }
+    )
+    if (!providerTool) throw new Error('google_sheets did not become an agent tool')
+    return (modelArgs: Record<string, unknown>) =>
+      prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams
+  }
+
+  it('maps an array the model sends already parsed instead of failing the call', async () => {
+    const call = await appendTool()
+
+    expect(call({ range: 'A1', values: [['a', 1]] })).toMatchObject({ values: [['a', 1]] })
+  })
+
+  it('fails the call when the model sends an object where rows belong', async () => {
+    const call = await appendTool()
+
+    expect(() => call({ range: 'A1', values: { a: 1 } })).toThrow(ToolCallParamsError)
+  })
+})
+
+describe('what the model is told when its arguments cannot be mapped', () => {
+  const failWith = (error: Error) => ({
+    id: 'tool',
+    paramsTransform: () => {
+      throw error
+    },
+  })
+
+  it('never shows a mapper message, which can quote a rejected value', () => {
+    expect(() =>
+      mapToolCallParams(failWith(new Error('Invalid limit: sk-live-123')), { limit: 'sk-live-123' })
+    ).toThrow(new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE))
+  })
+})
+
+describe('prepareToolExecution tool-call record', () => {
+  const emptySchema = { type: 'object', properties: {}, required: [] }
+
+  /** A registry in which `name` resolved to `plaintext` at `path`, projected as `{{name}}`. */
+  const resolvedSecret = (
+    name: string,
+    plaintext: string,
+    path: readonly string[],
+    resolvedValue = plaintext,
+    projectedValue = `{{${name}}}`
+  ) => {
+    const registry = new ResolvedSecretTraceRegistry([
+      { name, plaintext, encryptedValue: 'encrypted' },
+    ])
+    registry.recordResolvedAtInputPath(name, plaintext, path)
+    registry.recordResolvedInputProjection(path, resolvedValue, projectedValue)
+    return registry
+  }
+
+  it('masks an integration token in the record while the tool still runs with it', async () => {
+    const providerTool = await transformBlockTool(
+      {
+        type: 'gitlab',
+        operation: 'gitlab_list_issues',
+        params: {
+          operation: 'gitlab_list_issues',
+          accessToken: 'glpat-record-canary',
+          projectId: 'group/project',
+        },
+      },
+      { getAllBlocks: () => [GitLabBlock], getTool: () => gitlabListIssuesTool }
+    )
+    if (!providerTool) throw new Error('GitLab agent tool was not created')
+
+    const { toolParams, executionParams } = prepareToolExecution(
+      providerTool,
+      { state: 'opened' },
+      {},
+      'call-gitlab'
+    )
+
+    expect(executionParams.accessToken).toBe('glpat-record-canary')
+    expect(toolParams).toMatchObject({
+      accessToken: '[REDACTED]',
+      projectId: 'group/project',
+      state: 'opened',
+    })
+  })
+
+  it('masks a password field whose name the logs would not redact', async () => {
+    const providerTool = await transformBlockTool(
+      {
+        type: 'checkr_v2',
+        operation: 'create_candidate',
+        params: { operation: 'create_candidate', ssn: '111-11-2001' },
+      },
+      { getAllBlocks: () => [CheckrV2Block], getTool: () => checkrCreateCandidateTool }
+    )
+    if (!providerTool) throw new Error('Checkr agent tool was not created')
+
+    const { toolParams, executionParams } = prepareToolExecution(
+      providerTool,
+      { email: 'candidate@example.com' },
+      {},
+      'call-checkr'
+    )
+
+    expect(executionParams.ssn).toBe('111-11-2001')
+    expect(toolParams).toMatchObject({ ssn: '[REDACTED]', email: 'candidate@example.com' })
+  })
+
+  it('records an environment secret in a model-visible param as its placeholder', () => {
+    const registry = resolvedSecret('SEARCH_KEY', 'env-record-canary', [
+      'tools',
+      '0',
+      'params',
+      'query',
+    ])
+    const tool = { id: 'search', params: { query: 'env-record-canary' }, parameters: emptySchema }
+    registerProviderToolInputProvenance(tool, {
+      registry,
+      sourcePath: ['tools', '0', 'params'],
+      projectedParams: { query: '{{SEARCH_KEY}}' },
+    })
+
+    const { toolParams, executionParams } = prepareToolExecution(tool, {}, {}, 'call-search')
+
+    expect(executionParams.query).toBe('env-record-canary')
+    expect(toolParams).toEqual({ query: '{{SEARCH_KEY}}' })
+  })
+
+  it('records the placeholder the model wrote, not the secret it resolved to', () => {
+    const sourceRegistry = resolvedSecret(
+      'MODEL_KEY',
+      'model-record-canary',
+      ['userPrompt'],
+      'Use model-record-canary',
+      'Use {{MODEL_KEY}}'
+    )
+    const tool = { id: 'custom_canary', params: {}, parameters: emptySchema }
+    registerProviderToolModelInputRegistry(tool, sourceRegistry.forkForInputPaths([['userPrompt']]))
+
+    const { toolParams, executionParams } = prepareToolExecution(
+      tool,
+      { query: '{{MODEL_KEY}}' },
+      {},
+      'call-model'
+    )
+
+    expect(executionParams.query).toBe('model-record-canary')
+    expect(toolParams).toEqual({ query: '{{MODEL_KEY}}' })
+  })
+
+  it('records only the model arguments when the projected params cannot be mapped', () => {
+    const registry = resolvedSecret('BASE', 'mapped-record-canary', [
+      'tools',
+      '0',
+      'params',
+      'base',
+    ])
+    const tool = {
+      id: 'mapped',
+      params: { base: 'mapped-record-canary' },
+      parameters: emptySchema,
+      paramsTransform: (params: Record<string, unknown>) => {
+        if (String(params.base).startsWith('{{')) throw new Error('unparseable placeholder')
+        return params
+      },
+    }
+    registerProviderToolInputProvenance(tool, {
+      registry,
+      sourcePath: ['tools', '0', 'params'],
+      projectedParams: { base: '{{BASE}}' },
+    })
+
+    const { toolParams, executionParams } = prepareToolExecution(
+      tool,
+      { query: 'issues' },
+      {},
+      'call-mapped'
+    )
+
+    expect(executionParams.base).toBe('mapped-record-canary')
+    expect(toolParams).toEqual({ query: 'issues' })
+  })
+
+  it('masks a resolved secret the model copied out of a model-visible param', () => {
+    const registry = resolvedSecret('SEARCH_KEY', 'copied-env-record-canary', [
+      'tools',
+      '0',
+      'params',
+      'query',
+    ])
+    const tool = {
+      id: 'search',
+      params: { query: 'copied-env-record-canary' },
+      parameters: emptySchema,
+    }
+    registerProviderToolInputProvenance(tool, {
+      registry,
+      sourcePath: ['tools', '0', 'params'],
+      projectedParams: { query: '{{SEARCH_KEY}}' },
+    })
+
+    const { toolParams } = prepareToolExecution(
+      tool,
+      { note: 'reuse copied-env-record-canary' },
+      {},
+      'call-copied-env'
+    )
+
+    expect(toolParams).toEqual({ query: '{{SEARCH_KEY}}', note: 'reuse [REDACTED]' })
+  })
+
+  it('masks a numeric credential inside a JSON-string argument', () => {
+    const { toolParams } = prepareToolExecution(
+      { id: 'http_request', params: {}, parameters: emptySchema },
+      { body: '{"password":482913,"limit":10}' },
+      {},
+      'call-json-pin'
+    )
+
+    expect(toolParams.body).toBe('{"password":"[REDACTED]","limit":10}')
+  })
+
+  it.each([
+    [
+      'strings',
+      '{"token":"first-dup-record-canary","token":"second-dup-record-canary","limit":10}',
+    ],
+    ['numbers', '{"password":918273,"password":564738,"limit":10}'],
+    [
+      'an object before a number',
+      '{"auth":{"token":"first-dup-record-canary"},"auth":7,"limit":10}',
+    ],
+    [
+      'a value already masked last',
+      '{"token":"first-dup-record-canary","token":"[REDACTED]","limit":10}',
+    ],
+  ])('masks every copy of a credential key a JSON-string argument repeats (%s)', (_case, body) => {
+    const { toolParams } = prepareToolExecution(
+      { id: 'http_request', params: {}, parameters: emptySchema },
+      { body },
+      {},
+      'call-json-duplicate-key'
+    )
+
+    const recorded = JSON.stringify(toolParams)
+    for (const secret of [
+      'first-dup-record-canary',
+      'second-dup-record-canary',
+      '918273',
+      '564738',
+    ])
+      expect(recorded).not.toContain(secret)
+    expect(recorded).toContain('limit')
+  })
+
+  it('masks credentials inside a JSON-string argument, and their values elsewhere', () => {
+    const { toolParams } = prepareToolExecution(
+      { id: 'http_request', params: {}, parameters: emptySchema },
+      {
+        body: '{"password":"hunter2","apiKey":"json-record-canary","id":9007199254740993}',
+        note: 'sent json-record-canary',
+      },
+      {},
+      'call-json'
+    )
+
+    expect(toolParams).toEqual({
+      body: '{"password":"[REDACTED]","apiKey":"[REDACTED]","id":9007199254740993}',
+      note: 'sent [REDACTED]',
+    })
+  })
+
+  it('masks a credential typed into a headers table row', () => {
+    const { toolParams, executionParams } = prepareToolExecution(
+      {
+        id: 'http_request',
+        params: {
+          headers: [{ cells: { Key: 'Authorization', Value: 'Bearer header-record-canary' } }],
+        },
+        parameters: emptySchema,
+      },
+      {},
+      {},
+      'call-http'
+    )
+
+    expect(JSON.stringify(executionParams)).toContain('header-record-canary')
+    expect(JSON.stringify(toolParams)).not.toContain('header-record-canary')
+  })
+
+  it('records a pagination cursor as the model sent it', () => {
+    const { toolParams } = prepareToolExecution(
+      { id: 'google_drive_list', params: {}, parameters: emptySchema },
+      { pageToken: 'cursor-page-two-abcdefgh', query: 'after cursor-page-two-abcdefgh' },
+      {},
+      'call-drive'
+    )
+
+    expect(toolParams).toEqual({
+      pageToken: 'cursor-page-two-abcdefgh',
+      query: 'after cursor-page-two-abcdefgh',
+    })
+  })
+
+  it('masks a secret value the model copied into another argument, and only that', () => {
+    const { toolParams } = prepareToolExecution(
+      {
+        id: 'custom',
+        params: { botToken: 'xoxb-reappearing-record-canary' },
+        parameters: emptySchema,
+      },
+      {
+        text: 'Posting with xoxb-reappearing-record-canary',
+        code: 'fetch(url, { headers: { Authorization: "Bearer " + token } })',
+      },
+      {},
+      'call-copied'
+    )
+
+    expect(JSON.stringify(toolParams)).not.toContain('xoxb-reappearing-record-canary')
+    expect(toolParams.text).toBe('Posting with [REDACTED]')
+    expect(toolParams.code).toBe('fetch(url, { headers: { Authorization: "Bearer " + token } })')
   })
 })

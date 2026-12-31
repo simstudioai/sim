@@ -1,9 +1,9 @@
 import { createExecutorPrincipal } from '@sim/testing/factories/principal.factory'
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -145,7 +145,7 @@ describe('Windchill operations', () => {
 
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       rawFile.key,
-      'execution-actor',
+      { userId: 'execution-actor', workspaceId: PRINCIPAL.workspaceId },
       'request-1',
       expect.anything()
     )
@@ -164,7 +164,7 @@ describe('Windchill operations', () => {
           documentOid: DOCUMENT_OID,
           primaryFile: rawFile,
         },
-        { principal: PRINCIPAL, requestId: 'request-1' }
+        { principal: PRINCIPAL, fileReader: () => null, requestId: 'request-1' }
       )
     ).rejects.toEqual(new WindchillOperationError('File not found', 404))
     expect(mockDownloadServableFileFromStorage).not.toHaveBeenCalled()
@@ -183,7 +183,7 @@ describe('Windchill operations', () => {
           documentOid: DOCUMENT_OID,
           primaryFile: rawFile,
         },
-        { principal: PRINCIPAL, requestId: 'request-1' }
+        { principal: PRINCIPAL, fileReader: () => null, requestId: 'request-1' }
       )
     ).rejects.toEqual(
       new WindchillOperationError('Combined Windchill upload exceeds the maximum file size', 413)
@@ -201,7 +201,12 @@ describe('Windchill operations', () => {
         operation: 'windchill_download_primary_content',
         documentOid: DOCUMENT_OID,
       },
-      { principal: PRINCIPAL, requestId: 'request-1', signal: controller.signal }
+      {
+        principal: PRINCIPAL,
+        fileReader: () => null,
+        requestId: 'request-1',
+        signal: controller.signal,
+      }
     )
 
     expect(mocks.resolveWindchillContentUrl).toHaveBeenCalledWith(

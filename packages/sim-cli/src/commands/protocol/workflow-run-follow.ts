@@ -492,13 +492,15 @@ export interface TestRun {
   error?: unknown
   output: unknown
   sideEffects?: unknown
+  notices?: unknown
   next?: unknown
 }
 
 /**
  * A `--run` record as a source write's result shows it: the run id, status, error message, the
- * workflow's output, the side effects the dry run held back and, for a run that failed in a
- * block, the dry rerun from where the server says a rerun can start (none when it names none).
+ * workflow's output, the side effects the dry run held back, what the run met that its output does
+ * not show and, for a run that failed in a block, the dry rerun from where the server says a rerun
+ * can start (none when it names none).
  */
 function testRunResult(record: Record<string, unknown>): TestRun {
   const { next } = toRecord(withRunNext('executeWorkflow', record))
@@ -508,6 +510,7 @@ function testRunResult(record: Record<string, unknown>): TestRun {
     ...(record.error ? { error: toRecord(record.error).message ?? record.error } : {}),
     output: record.output,
     ...(record.sideEffects ? { sideEffects: record.sideEffects } : {}),
+    ...(record.notices ? { notices: record.notices } : {}),
     ...(next ? { next } : {}),
   }
 }
@@ -1065,7 +1068,7 @@ send a placeholder is held back too (reason placeholder), and an MCP call its se
 read-only says so (reason mcp-read-only). Reads, model calls and code run for real; code in a
 remote sandbox (shell, Python, imports) runs for real too, its network requests included, and is
 listed in sideEffects.unchecked. Child workflows run
-dry too; custom, Human in the loop and Wait blocks are answered whole, so the run never pauses.
+dry too; custom, Human and Wait blocks are answered whole, so the run never pauses.
 --allow <block> sends that block's writes for real (use a test resource). --mock <block>=<json>
 answers a block with fixed output, to steer a branch; --mock-from <runId> with a bare
 --mock <block> answers it with the output that run recorded. --allow and --mock also name a

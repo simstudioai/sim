@@ -1,9 +1,11 @@
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
 import { describe, expect, it, vi } from 'vitest'
+import { toBedrockConversationUsage } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   createReadableStreamFromBedrockStream,
   getBedrockInferenceProfileId,
   supportsToolResultStatus,
-  toBedrockConversationUsage,
 } from '@/providers/bedrock/utils'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 
@@ -55,6 +57,33 @@ describe('getBedrockInferenceProfileId', () => {
     expect(getBedrockInferenceProfileId('bedrock/openai.gpt-oss-120b-1:0', 'us-east-1')).toBe(
       'openai.gpt-oss-120b-1:0'
     )
+  })
+
+  it.each([
+    ['anthropic.claude-sonnet-5-5', 'ca-central-1', 'ca'],
+    ['anthropic.claude-haiku-5-5', 'ca-west-1', 'ca'],
+    ['amazon.nova-lite-v1:0', 'ca-central-1', 'ca'],
+    ['anthropic.claude-opus-5-5', 'ca-central-1', 'us'],
+    ['openai.gpt-6.2-sol', 'ca-central-1', 'us'],
+    ['anthropic.claude-sonnet-5-6', 'ap-south-1', 'in'],
+    ['anthropic.claude-haiku-4-5-20251001-v1:0', 'ap-south-2', 'in'],
+    ['anthropic.claude-sonnet-5-5', 'us-east-1', 'us'],
+  ])('routes %s in %s through its %s profile', (model, region, prefix) => {
+    expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
+  })
+
+  /**
+   * GovCloud's own routing: a Claude geo-profile model, a model whose only
+   * commercial profile is the US one, and a model GovCloud runs in-Region only.
+   */
+  it.each([
+    ['anthropic.claude-sonnet-5-5', 'us-gov-west-1', 'us-gov.anthropic.claude-sonnet-5-5'],
+    ['anthropic.claude-fable-5-2', 'us-gov-east-1', 'us-gov.anthropic.claude-fable-5-2'],
+    ['anthropic.claude-opus-5-6', 'us-gov-west-1', 'us-gov.anthropic.claude-opus-5-6'],
+    ['openai.gpt-5.6-terra', 'us-gov-east-1', 'us-gov.openai.gpt-5.6-terra'],
+    ['amazon.nova-pro-v1:0', 'us-gov-west-1', 'amazon.nova-pro-v1:0'],
+  ])('calls %s in %s as %s', (model, region, expected) => {
+    expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(expected)
   })
 
   it.concurrent('returns the bare model ID for models without geo profile support', () => {
@@ -174,7 +203,7 @@ describe('createReadableStreamFromBedrockStream', () => {
     })
   })
 
-  it('retains complete signed reasoning in the final callback while awaiting persistence', async () => {
+  it('streams reasoning text and retains complete signed reasoning in the final callback', async () => {
     const onComplete = vi.fn(async () => {
       await Promise.resolve()
     })
@@ -203,7 +232,11 @@ describe('createReadableStreamFromBedrockStream', () => {
       onComplete
     )
 
-    await collectEvents(stream)
+    const events = await collectEvents(stream)
+    expect(events).toEqual([
+      { type: 'thinking_delta', text: 'Think' },
+      { type: 'text_delta', text: 'Done', turn: 'final' },
+    ])
     expect(onComplete).toHaveBeenCalledWith(
       'Done',
       { inputTokens: 0, outputTokens: 0 },
@@ -260,5 +293,26 @@ describe('createReadableStreamFromBedrockStream', () => {
     )
 
     await expect(collectEvents(stream)).rejects.toThrow('Model stream failed')
+  })
+})
+
+describe('bedrockFailureLogLevel', () => {
+  /** The AWS SDK keeps the HTTP status only in `$metadata`, never on `status`. */
+  it.each([
+    [
+      'logs a rejected AWS key as a client error, not Sim failing',
+      'AccessDeniedException',
+      403,
+      'warn',
+    ],
+    ['keeps a throttle at the level the shared rules gave it', 'ThrottlingException', 429, 'error'],
+  ])('%s', (_, name, httpStatusCode, level) => {
+    const error = new BedrockRuntimeServiceException({
+      name,
+      $fault: 'client',
+      $metadata: { httpStatusCode },
+      message: name,
+    })
+    expect(bedrockFailureLogLevel(error, 'error')).toBe(level)
   })
 })

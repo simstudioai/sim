@@ -1,13 +1,13 @@
 import { authMockFns } from '@sim/testing'
 import {
+  authInternalDelegationMock,
+  authInternalDelegationMockFns,
+} from '@sim/testing/mocks/auth-internal-delegation.mock'
+import {
   authInternalMock,
   authInternalMockFns,
   MockInvalidInternalDelegationTokenError,
 } from '@sim/testing/mocks/auth-internal.mock'
-import {
-  authInternalDelegationMock,
-  authInternalDelegationMockFns,
-} from '@sim/testing/mocks/auth-internal-delegation.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

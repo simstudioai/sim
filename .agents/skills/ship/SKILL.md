@@ -38,8 +38,8 @@ When the user runs `/ship`:
   - Types: `fix`, `feat`, `improvement`, `chore`
   - Scope: short identifier (e.g., `undo-redo`, `api`, `ui`)
   - Keep it concise
-4. **Run the cleanup and test gates**
-  - If the diff modifies UI code (any non-test `.tsx` file, or anything under `apps/sim/components/`, `apps/sim/hooks/`, or `apps/sim/stores/`), run `/cleanup`. It fans out the React/UI passes (effects, memo, callbacks, state, React Query, emcn, url-state), the comment pass, and the test-audit pass, and applies fixes so they land in this commit.
+4. **Run the cleanup and test gates.** Before the first push, do the review rounds in CLAUDE.md ("Before opening a PR"); a `/babysit` fix round needs only your own review.
+  - If the diff modifies UI code (any non-test `.tsx` file, or anything under `apps/sim/components/`, `apps/sim/hooks/`, or `apps/sim/stores/`), run `/cleanup` unless it already ran on this diff. It fans out the React/UI passes (effects, memo, callbacks, state, React Query, emcn, url-state), the comment pass, and the test-audit pass, and applies fixes so they land in this commit.
   - Otherwise, if the diff adds or changes tests (`*.test.ts(x)`, `*.integration.ts`, `**/e2e/**`, `apps/sim/scripts/test-*-e2e.ts`), run `/test-audit audit <changed test files>` on its own. Every new or changed test must pass the authoring gate; delete the ones that don't rather than shipping them.
   - Then run the test files the diff adds or changes, plus the existing tests beside changed source files, with `bun run --cwd <workspace> test <paths>` (`bun run --cwd apps/sim test <paths>` for the app; `*.integration.ts` needs the setup in `.claude/rules/sim-testing.md`). A failing test aborts ship.
   - Then run root `bun run test` from the repo root. It chains `test:scripts` (the `scripts/*.test.ts` suite CI runs) before every workspace suite; workspace-scoped runs skip it, which is how a `scripts/check-*.test.ts` failure has reached CI. A failing test aborts ship.
@@ -163,18 +163,11 @@ Use this command structure:
 gh pr create --base staging --title "COMMIT_MESSAGE" --body "PR_BODY"
 ```
 
-## Important Notes
+## Voice and notes
 
-- Do not ask the user to confirm the commit message or PR description before executing
-- The PR should be created against `staging` branch
-- Keep descriptions concise and in active voice
-- Match the user's previous PR style: direct, no fluff, bullet points
-- **DO NOT add "Co-Authored-By" lines to commits** - keep commit messages clean
-
-## User's Voice Characteristics (based on previous PRs)
-
-- Short, direct bullet points
-- No unnecessary explanation
-- Testing section names what actually ran: the test files, lint, `check:audits`, (when migrations changed) `check:migrations`, and any E2E artifacts
-- Checkboxes filled in appropriately
-- No screenshots section unless UI changes
+- Don't ask the user to confirm the commit message or PR description first
+- Short, direct bullet points in active voice; no unnecessary explanation
+- The Testing section names what actually ran: the test files, lint, `check:audits`, (when migrations changed) `check:migrations`, and any E2E artifacts
+- Checkboxes filled in to match what was done
+- No screenshots section unless UI changed
+- No "Co-Authored-By" lines in commits

@@ -9,12 +9,19 @@ import {
 } from '@/lib/credential-groups/oauth-completion'
 
 const CONNECTION_TIMEOUT_MS = 10 * 60_000
+const WINDOW_POLL_INTERVAL_MS = 1000
 
-/** Keeps the initiating surface open; provider window isolation is not a cancellation signal. */
+/**
+ * Keeps the initiating surface open and settles with the provider's result. A cross-origin opener
+ * policy, the provider's or this page's, makes an open window read as closed, so that is not a
+ * cancellation signal. The attempt then no longer expires, and only a result or `signal` ends it.
+ * `onWindowClosedChange` gets `true` at that point, and `false` when such an attempt ends.
+ */
 export async function connectCredentialGroupInPopup(
   completionId: string,
   start: (signal: AbortSignal) => Promise<OrganizationAccountConnectionResponse>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onWindowClosedChange: (isClosed: boolean) => void
 ): Promise<void> {
   signal.throwIfAborted()
   const popup =
@@ -32,15 +39,19 @@ export async function connectCredentialGroupInPopup(
     const mcpChannel = new BroadcastChannel('mcp-oauth')
     let mcpState: string | undefined
     let settled = false
+    let navigated = false
+    let looksClosed = false
     const finish = (error?: Error) => {
       if (settled) return
       settled = true
       controller.abort()
       clearTimeout(timer)
+      clearInterval(poll)
       channel.close()
       mcpChannel.close()
       signal.removeEventListener('abort', abort)
       toast.dismiss(notice)
+      if (looksClosed) onWindowClosedChange(false)
       if (error) reject(error)
       else resolve()
     }
@@ -51,6 +62,19 @@ export async function connectCredentialGroupInPopup(
     const timer = setTimeout(() => {
       finish(new Error(CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES.expired))
     }, CONNECTION_TIMEOUT_MS)
+    const poll = setInterval(() => {
+      if (!popup.closed) return
+      /** Still blank, so it really is closed. */
+      if (!navigated) {
+        abort()
+        return
+      }
+      looksClosed = true
+      clearInterval(poll)
+      clearTimeout(timer)
+      toast.dismiss(notice)
+      onWindowClosedChange(true)
+    }, WINDOW_POLL_INTERVAL_MS)
     const notice = toast({
       message: 'Continue connecting in the authorization window',
       duration: 0,
@@ -92,6 +116,7 @@ export async function connectCredentialGroupInPopup(
           ? new URL(result.authorizationUrl).searchParams.get('state')
           : null
         if (state?.startsWith('mcp_cg_')) mcpState = state
+        navigated = true
         popup.location.replace(result.authorizationUrl ?? result.invitationLink)
       })
       .catch((error) => {

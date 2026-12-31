@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdGetDeviceParams,
   MicrosoftAdGetDeviceResponse,
@@ -36,7 +37,9 @@ export const getDeviceTool: ToolConfig<MicrosoftAdGetDeviceParams, MicrosoftAdGe
     url: (params) => {
       const deviceObjectId = params.deviceObjectId?.trim()
       if (!deviceObjectId) throw new Error('Device object ID is required')
-      return `https://graph.microsoft.com/v1.0/devices/${safeUrlPathSegment(deviceObjectId, 'deviceObjectId')}?$select=${DEVICE_SELECT}`
+      return microsoftGraphUrl(
+        `/v1.0/devices/${safeUrlPathSegment(deviceObjectId, 'deviceObjectId')}?$select=${DEVICE_SELECT}`
+      )
     },
     method: 'GET',
     headers: (params) => ({

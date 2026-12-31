@@ -1,12 +1,16 @@
-import { scimGroup, scimGroupMember, scimUser } from '@sim/db/schema'
+import { scimGroup, scimGroupMapping, scimGroupMember, scimUser } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, asc, count, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import type { ScimFilterTerm, ScimGroupFilterField } from '@/ee/scim/lib/protocol/filter'
 import { buildOrderKey } from '@/ee/scim/lib/repository/users'
 
 const logger = createLogger('ScimGroupRepository')
+
+/** Members written per statement, keeping each statement's binds well within PostgreSQL's limit. */
+const MEMBER_WRITE_CHUNK = 5_000
 
 /** Reads and writes of the provisioned Group table, always anchored to a connection. */
 
@@ -51,24 +55,6 @@ export async function findScimGroupById(
     .where(and(eq(scimGroup.connectionId, connectionId), eq(scimGroup.id, groupId)))
     .limit(1)
   return row ?? null
-}
-
-/** Stable, bounded pages for remapping groups that arrived before automatic matching was enabled. */
-export async function listScimGroupsForReconcile(
-  tx: DbOrTx,
-  params: { connectionId: string; afterOrderKey?: string; limit: number }
-): Promise<Array<{ id: string; displayName: string; orderKey: string }>> {
-  return tx
-    .select({ id: scimGroup.id, displayName: scimGroup.displayName, orderKey: scimGroup.orderKey })
-    .from(scimGroup)
-    .where(
-      and(
-        eq(scimGroup.connectionId, params.connectionId),
-        params.afterOrderKey ? gt(scimGroup.orderKey, params.afterOrderKey) : undefined
-      )
-    )
-    .orderBy(asc(scimGroup.orderKey))
-    .limit(params.limit)
 }
 
 export async function pageScimGroups(
@@ -233,39 +219,62 @@ export async function deleteScimGroupRow(tx: DbOrTx, groupId: string): Promise<v
   await tx.delete(scimGroup).where(eq(scimGroup.id, groupId))
 }
 
-/** Adds a member, tolerating a repeat. Returns whether the row was new. */
-export async function addGroupMember(
+/** Adds members a statement per chunk, not a row at a time, tolerating repeats. Returns the ids that were new. */
+export async function addGroupMembers(
   tx: DbOrTx,
-  params: { groupId: string; scimUserId: string }
-): Promise<boolean> {
-  const inserted = await tx
-    .insert(scimGroupMember)
-    .values({
-      id: generateId(),
-      groupId: params.groupId,
-      scimUserId: params.scimUserId,
-      createdAt: new Date(),
-    })
-    .onConflictDoNothing()
-    .returning({ id: scimGroupMember.id })
-  return inserted.length > 0
+  params: { groupId: string; scimUserIds: string[] }
+): Promise<string[]> {
+  const added: string[] = []
+  const createdAt = new Date()
+  for (const chunk of chunkArray([...new Set(params.scimUserIds)], MEMBER_WRITE_CHUNK)) {
+    const inserted = await tx
+      .insert(scimGroupMember)
+      .values(
+        chunk.map((scimUserId) => ({
+          id: generateId(),
+          groupId: params.groupId,
+          scimUserId,
+          createdAt,
+        }))
+      )
+      .onConflictDoNothing()
+      .returning({ scimUserId: scimGroupMember.scimUserId })
+    added.push(...inserted.map((row) => row.scimUserId))
+  }
+  return added
 }
 
-/** Removes a member, tolerating one who is not in the group. */
-export async function removeGroupMember(
+/** Removes members a statement per chunk, tolerating ones not in the group. Returns those removed. */
+export async function removeGroupMembers(
   tx: DbOrTx,
-  params: { groupId: string; scimUserId: string }
-): Promise<boolean> {
-  const deleted = await tx
-    .delete(scimGroupMember)
-    .where(
-      and(
-        eq(scimGroupMember.groupId, params.groupId),
-        eq(scimGroupMember.scimUserId, params.scimUserId)
+  params: { groupId: string; scimUserIds: string[] }
+): Promise<string[]> {
+  const removed: string[] = []
+  for (const chunk of chunkArray([...new Set(params.scimUserIds)], MEMBER_WRITE_CHUNK)) {
+    const deleted = await tx
+      .delete(scimGroupMember)
+      .where(
+        and(eq(scimGroupMember.groupId, params.groupId), inArray(scimGroupMember.scimUserId, chunk))
       )
-    )
-    .returning({ id: scimGroupMember.id })
-  return deleted.length > 0
+      .returning({ scimUserId: scimGroupMember.scimUserId })
+    removed.push(...deleted.map((row) => row.scimUserId))
+  }
+  return removed
+}
+
+/**
+ * Whether the group is mapped to any Sim access. Moving people in or out of an unmapped group
+ * needs no projection: projection acts only on mappings. An access grant that names the directory
+ * group can still change what they may reach, but it reads the group's membership when it is
+ * used, so there is nothing to project.
+ */
+export async function groupHasMappings(tx: DbOrTx, groupId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: scimGroupMapping.id })
+    .from(scimGroupMapping)
+    .where(eq(scimGroupMapping.groupId, groupId))
+    .limit(1)
+  return Boolean(row)
 }
 
 export async function countGroupMembers(tx: DbOrTx, groupId: string): Promise<number> {

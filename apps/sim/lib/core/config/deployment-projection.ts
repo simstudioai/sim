@@ -3,14 +3,14 @@
  * element, so client code never has to rebuild deployment configuration from
  * `NEXT_PUBLIC_*` twins of server variables.
  *
- * The root layout serializes `resolveDeploymentShape()` (see
- * `@/lib/core/config/deployment-shape`) into {@link DEPLOYMENT_SHAPE_ATTRIBUTE}.
+ * The root layout serializes `resolveServerDeploymentShape()` (see
+ * `@/lib/core/config/deployment-shape.server`) into {@link DEPLOYMENT_SHAPE_ATTRIBUTE}.
  * Like `PUBLIC_ENV_ATTRIBUTE` in `./env`, it rides on the document's first tag,
  * so it is parsed before any script can run: module-scope reads (the
  * better-auth client's plugin list, the `env-flags` constants) see it without a
- * race. What it carries is whatever `resolveDeploymentShape()` returns, so a new
- * shape field is projected by adding it there; nothing here changes. Only
- * browser-safe values belong in the shape: it is readable by any visitor.
+ * race. What it carries is whatever `resolveServerDeploymentShape()` returns, so a new
+ * shape field needs no change here. Only browser-safe values belong in the shape: it
+ * is readable by any visitor.
  *
  * A document that never ran the root layout (Next's bare `__next_error__` 404
  * shell, or `global-error`) has no attribute; readers then fall back to their

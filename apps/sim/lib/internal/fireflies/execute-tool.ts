@@ -26,6 +26,7 @@ export const executeFirefliesTool: InternalToolOperationHandler = async (request
   return executeFirefliesUploadAudio(parsed.data, {
     headers: request.headers,
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
     requestId: request.requestId,
     signal: request.signal,
   })

@@ -13,8 +13,8 @@ vi.mock('@/lib/mothership/inbox/agentmail-client', () => mocks)
 
 import {
   cancelInboxCleanup,
-  type InboxCleanupPayload,
   inboxCleanupOutboxHandlers,
+  type InboxCleanupPayload,
   processInboxCleanupNow,
 } from '@/lib/mothership/inbox/cleanup-outbox'
 

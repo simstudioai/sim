@@ -80,8 +80,7 @@ export function encodeInvocationPayload(payload: unknown): Uint8Array | undefine
 
 const destinationConfigOf = (
   config?:
-    | { OnSuccess?: { Destination?: string }; OnFailure?: { Destination?: string } }
-    | undefined
+    { OnSuccess?: { Destination?: string }; OnFailure?: { Destination?: string } } | undefined
 ) =>
   config
     ? {

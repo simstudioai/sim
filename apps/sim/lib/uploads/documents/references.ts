@@ -171,12 +171,20 @@ function* pythonTokens(source: string): Generator<SourceToken> {
   yield* codeTokens(false, 0)
 }
 
+/**
+ * Whether `source` names any way to read another file. Unlike the parsed references, this also
+ * holds for a file id the code only computes at run time.
+ */
+export function mayReferenceFiles(source: string): boolean {
+  return REFERENCE_MARKERS.some((marker) => source.includes(marker))
+}
+
 /** Shares static helper and input-path references between document compilation and copying. */
 export function* iterateDocumentFileReferences(
   source: string,
   language: DocumentSourceLanguage
 ): Generator<DocumentFileReference> {
-  if (!REFERENCE_MARKERS.some((marker) => source.includes(marker))) return
+  if (!mayReferenceFiles(source)) return
   const previous: SourceToken[] = []
   for (const token of language === 'javascript' ? javascriptTokens(source) : pythonTokens(source)) {
     if (token.kind === 'string') {

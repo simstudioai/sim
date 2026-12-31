@@ -8,7 +8,7 @@ import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson } from '@/lib/core/security/encryption'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { confluenceSubjectToken } from '@/lib/knowledge/access/confluence-permissions'
@@ -79,8 +79,7 @@ function withinAdmission<T>(pending: Promise<T>, signal: AbortSignal): Promise<T
 }
 
 async function readSiteBinding(key: string): Promise<SiteBinding> {
-  const { decrypted } = await decryptSecret(key)
-  const value: unknown = JSON.parse(decrypted)
+  const value = await decryptSecretJson(key)
   if (
     !isPlainRecord(value) ||
     value.type !== ATLASSIAN_SERVICE_ACCOUNT_SECRET_TYPE ||

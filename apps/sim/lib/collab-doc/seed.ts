@@ -13,6 +13,7 @@ import {
   loadCollabDocState,
 } from '@/lib/collab-doc/state'
 import { fetchWorkspaceFileBuffer, getWorkspaceFile } from '@/lib/uploads/contexts/workspace'
+import { decodeEditableText } from '@/lib/workspace-files/decode-editable-text'
 import { splitFrontmatter } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-fidelity'
 
 const logger = createLogger('FileDocSeed')
@@ -108,12 +109,13 @@ export function prepareFileDocSeed(
   buffer: Buffer,
   stored: CachedCollabDocState | null
 ): Uint8Array {
+  const markdown = decodeEditableText(buffer)
   const sourceHash = hashMarkdown(buffer)
   let update: Uint8Array
   if (stored?.sourceHash === sourceHash) {
     update = prepareCachedSeed(stored.docState)
   } else {
-    const { frontmatter, body } = splitFrontmatter(buffer.toString('utf-8'))
+    const { frontmatter, body } = splitFrontmatter(markdown)
     const ydoc = resumeDocument(fileId, stored?.docState, body)
     try {
       const config = ydoc.getMap(FILE_DOC_SEED.configMap)

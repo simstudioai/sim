@@ -17,13 +17,7 @@ export interface SecretsManagerListSecretsParams extends SecretsManagerConnectio
   nextToken?: string | null
   filters?: Array<{
     key:
-      | 'description'
-      | 'name'
-      | 'tag-key'
-      | 'tag-value'
-      | 'primary-region'
-      | 'owning-service'
-      | 'all'
+      'description' | 'name' | 'tag-key' | 'tag-value' | 'primary-region' | 'owning-service' | 'all'
     values: string[]
   }> | null
   sortOrder?: 'asc' | 'desc' | null

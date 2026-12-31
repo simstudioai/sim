@@ -70,8 +70,9 @@ export const listBuildLogsTool: ToolConfig<ListBuildLogsParams, ListBuildLogsRes
               (l) =>
                 `- Log ID: ${l.id}\n` +
                 `  Type: ${l.type}\n` +
-                `  Lines: ${l.lineCount}` +
-                (l.lastChangedOn ? `\n  Last changed: ${l.lastChangedOn}` : '')
+                `  Lines: ${l.lineCount}${
+                  l.lastChangedOn ? `\n  Last changed: ${l.lastChangedOn}` : ''
+                }`
             )
             .join('\n')}`
 

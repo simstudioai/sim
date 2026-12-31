@@ -3,23 +3,25 @@ title: Jira
 description: Search Jira Cloud issues using your own account
 ---
 
-Jira Search finds Cloud issues with your personal OAuth grant. It uses **Member accounts**, with no service mode or admin project filter. Jira Server and Data Center are not supported by this adapter.
+Jira Search finds Jira Cloud issues with your personal OAuth grant. It uses **Member accounts**, with no service mode or admin project filter. Jira Server and Data Center are not supported.
 
 ## Connect
 
 1. An admin adds **Jira** in **Settings → Sources → Add source**.
-2. Each teammate selects **Integrations → Jira → ⋯ → Connect** and authorizes their Atlassian account.
-3. Search a known issue, or ask Sim about it. Read the result and follow its Jira link.
+2. Each teammate selects **Integrations → Jira → Connect** and authorizes their Atlassian account.
+3. Search a known issue, or ask Sim about it.
 
-No project setup or indexing is needed after authorization. Sim Cloud supplies the OAuth app where available; self-hosted deployments configure their app below.
+No project setup or indexing is needed. Self-hosted deployments configure their own OAuth app [below](#self-hosted-operator-setup).
 
 ## Queries and issue reads
 
 Sim resolves your accessible Atlassian sites and sends Jira Query Language (JQL) to the search API. Ask Sim to narrow a query by project, status, dates, or another supported field. These are per-query filters, not source settings.
 
-Search returns summaries and descriptions. Reads fetch the issue and available comments with the same account. Jira enforces project permissions, issue security, and app-access restrictions. Bounded responses may omit comments; open Jira for the full discussion.
+Search returns summaries and descriptions. Reads fetch the issue and its comments with the same account; long discussions may be cut short. Jira enforces project permissions, issue security, and app-access restrictions.
 
-Search checks up to four accessible sites by default. A native query can select a cloud site ID and follow its continuation cursor. Changes follow Jira's search freshness. Live Search does not crawl attachments or retain an indexed issue copy. Search and document-read requests do not edit issues. When integration actions are enabled, **Search → Assistant** can create or update issues, add comments, and create sprints using your connected account, subject to tool permissions and organization policy. These writes ask for [review](/search/ask-questions#review-actions) by default.
+Search checks up to four accessible sites by default. A native query can select a cloud site ID and follow its continuation cursor. Attachments are not searched.
+
+Search and reads never edit issues. When integration actions are enabled, **Search → Assistant** can create or update issues, add comments, and create sprints with your connected account. These writes ask for [review](/search/ask-questions#review-actions) by default.
 
 ## Troubleshooting
 

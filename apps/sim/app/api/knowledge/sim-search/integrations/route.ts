@@ -12,7 +12,7 @@ import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
   approveSearchIntegration,
   listSearchIntegrations,
-} from '@/lib/knowledge/application/search-integrations'
+} from '@/ee/sim-search/application/search-integrations'
 
 export const GET = defineInternalJsonRoute({
   contract: listSearchIntegrationsContract,

@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   type BlockCatalog,
-  type CatalogSubBlock,
   catalogBlock,
   catalogBuilder,
+  type CatalogSubBlock,
   compileWorkflow,
 } from '@sim/workflow-code'
 import { catalogBuilderPaths } from '@sim/workflow-code/catalog/view'

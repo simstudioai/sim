@@ -1,15 +1,14 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import type { PrincipalActor } from '@sim/auth/principal'
-import { db, workflowDeploymentVersion, workflow as workflowTable } from '@sim/db'
+import { db, workflow as workflowTable, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
-import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
+import { storedDigest } from '@/lib/core/security/keyed-digest'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getSocketServerUrl } from '@/lib/core/utils/urls'
 import type { DbOrTx } from '@/lib/db/types'
@@ -26,6 +25,7 @@ import {
 } from '@/lib/workflows/deployment-lifecycle'
 import {
   DEPLOYMENT_READINESS_COMPONENTS,
+  type DeploymentAuditActor,
   enqueueWorkflowDeploymentPreparation,
   enqueueWorkflowUndeploySideEffects,
   notifySocketDeploymentChanged,
@@ -35,6 +35,7 @@ import {
   getDeploymentOperation,
   getWorkflowDeploymentStatus,
   prepareWorkflowDeployment,
+  type PrepareWorkflowDeploymentParams,
   prepareWorkflowVersionActivation,
   type WorkflowDeploymentOperation,
   type WorkflowDeploymentStatus,
@@ -81,6 +82,37 @@ export interface DeploymentAttemptResult {
   } | null
 }
 
+/** Why an admission gate refused the graph a publish was about to make live. */
+type GraphAdmissionRefusal = { message: string; code: OrchestrationErrorCode }
+
+/**
+ * The part of an admission that must be decided on the admission's own transaction, under the
+ * workflow's deployment lock and before anything is written: whatever it reads about the live
+ * deployment cannot change before the publish is admitted. It reads only through `tx`, since a
+ * query on the global pool inside the transaction would hold a second connection.
+ */
+type LockedGraphAdmission = (tx: DbOrTx) => Promise<GraphAdmissionRefusal | null>
+
+/**
+ * Checks the graph a publish is about to make live, on the exact snapshot, before the admission
+ * transaction opens: it answers a refusal, `null` to admit, or a {@link LockedGraphAdmission} for
+ * what must be decided under the lock. `executor` is the caller's transaction when the publish
+ * runs inside one, otherwise the pool. Required on every publish so a new caller decides its gate
+ * rather than skipping it by omission.
+ */
+export type GraphAdmission = (
+  graph: WorkflowState,
+  executor: DbOrTx
+) => Promise<GraphAdmissionRefusal | LockedGraphAdmission | null>
+
+/**
+ * The admission for a caller no permission group governs, such as the admin API or a test
+ * fixture: it admits every graph. Named so that skipping the application gates is visible.
+ */
+export async function admitAnyGraph(): Promise<null> {
+  return null
+}
+
 export interface PerformFullDeployParams {
   workflowId: string
   userId: string
@@ -101,18 +133,18 @@ export interface PerformFullDeployParams {
   /** Correlation ID for logging and outbox tracing. */
   requestId?: string
   /**
-   * Override the actor ID used in audit logs and the `deployedBy` field.
-   * Defaults to `userId`. Use `'admin-api'` for admin-initiated actions.
+   * Override the actor ID used for the `deployedBy` field. Defaults to `userId`.
+   * Use `'admin-api'` for admin-initiated actions.
    */
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   /**
-   * Checks the draft snapshot this deploy is about to publish, before anything is admitted: a
-   * refusal message refuses the deploy (`conflict`), so a caller publishes exactly the draft it
-   * expects and never one edited since it looked.
+   * The application gates on the exact draft snapshot this deploy publishes (see
+   * {@link GraphAdmission}): the acting principal's capabilities, and the fingerprint of the
+   * draft the caller reviewed. Pass {@link admitAnyGraph} where no principal is governed.
    */
-  admitDraft?: (draft: WorkflowState) => Promise<string | null>
+  admitDraft: GraphAdmission
 }
 
 /**
@@ -199,26 +231,33 @@ export async function prepareWorkflowSnapshotDeployment(params: {
   workspaceOperationId?: string
 }) {
   const workflowState = params.workflowState
+  const admission = await params.params.admitDraft(workflowState, params.tx ?? db)
+  if (admission && typeof admission !== 'function') {
+    return { success: false as const, error: admission.message, errorCode: admission.code }
+  }
   const validation = await validateDeploymentState(workflowState.blocks)
   if (!validation.success) return validation
 
-  const requestHash = createDeploymentRequestHash({
-    action: 'deploy',
-    workflowId: params.params.workflowId,
-    userId: params.params.userId,
-    workflowState: canonicalizeDeploymentWorkflowState(workflowState),
-  })
+  const requestIdentity = createDeploymentRequestIdentity(
+    {
+      action: 'deploy',
+      workflowId: params.params.workflowId,
+      userId: params.params.userId,
+      workflowState: canonicalizeDeploymentWorkflowState(workflowState),
+    },
+    params.idempotencyKey
+  )
   let outboxEventId: string | undefined
   const prepared = await prepareWorkflowDeployment({
     tx: params.tx,
     workflowId: params.params.workflowId,
     actorId: params.actorId,
-    requestHash,
-    idempotencyKey: bindIdempotencyKeyToRequest(params.idempotencyKey, requestHash),
+    ...requestIdentity,
     workflowState,
     name: params.params.versionName,
     description: params.params.versionDescription,
     readinessComponents: DEPLOYMENT_READINESS_COMPONENTS,
+    admit: admission ?? undefined,
     onPrepareTransaction: async (tx, operation) => {
       if (!operation.deploymentVersionId || operation.version === null) {
         throw new Error('Prepared deployment operation is missing its target version')
@@ -231,7 +270,7 @@ export async function prepareWorkflowSnapshotDeployment(params: {
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId: params.params.userId,
-        actor: params.params.actor,
+        auditActor: params.params.auditActor,
         captureAnalytics: params.params.captureAnalytics,
         requestId: params.requestId,
         checkpoints: {},
@@ -244,7 +283,10 @@ export async function prepareWorkflowSnapshotDeployment(params: {
     return {
       success: false as const,
       error: prepared.error,
-      errorCode: mapPrepareFailureCode(prepared.reason),
+      errorCode:
+        prepared.reason === 'admission_refused'
+          ? prepared.errorCode
+          : mapPrepareFailureCode(prepared.reason),
     }
   }
 
@@ -265,9 +307,6 @@ async function performStableFullDeploy(params: {
       errorCode: 'validation',
     }
   }
-  const refusal = await params.params.admitDraft?.(workflowState)
-  if (refusal) return { success: false, error: refusal, errorCode: 'conflict' }
-
   const prepared = await prepareWorkflowSnapshotDeployment({ ...params, workflowState })
   if (!prepared.success) return prepared
   return finishPreparedWorkflowDeployment(prepared, params.requestId)
@@ -375,12 +414,17 @@ function canonicalizeDeploymentWorkflowState(
   return { ...stableState, edges: sortedEdges }
 }
 
-function createDeploymentRequestHash(value: Record<string, unknown>): string {
-  return sha256Hex(normalizedStringify(value))
-}
-
-function bindIdempotencyKeyToRequest(idempotencyKey: string, requestHash: string): string {
-  return `${idempotencyKey}:request:${requestHash}`
+/**
+ * The request's idempotency hash, stored with the operation (`storedDigest`: keyed under a usable
+ * `ENCRYPTION_KEY`, since a deploy request carries the workflow's typed secrets), and the
+ * idempotency key bound to it.
+ */
+function createDeploymentRequestIdentity(
+  value: Record<string, unknown>,
+  idempotencyKey: string
+): Pick<PrepareWorkflowDeploymentParams, 'requestHash' | 'idempotencyKey'> {
+  const requestHash = storedDigest(normalizedStringify(value), 'deployment-request').value
+  return { requestHash, idempotencyKey: `${idempotencyKey}:request:${requestHash}` }
 }
 
 function mapPrepareFailureCode(
@@ -555,9 +599,8 @@ export interface PerformFullUndeployParams {
   workflowId: string
   userId: string
   requestId?: string
-  /** Override the actor ID used in audit logs. Defaults to `userId`. */
-  actorId?: string
-  projectLegacyAudit?: boolean
+  /** Who the audit entry names, or `null` when the caller records its own. */
+  auditActor: DeploymentAuditActor | null
 }
 
 export interface PerformFullUndeployResult {
@@ -576,8 +619,7 @@ export interface PerformFullUndeployResult {
 export async function performFullUndeploy(
   params: PerformFullUndeployParams
 ): Promise<PerformFullUndeployResult> {
-  const { workflowId, userId } = params
-  const actorId = params.actorId ?? userId
+  const { workflowId, userId, auditActor } = params
   const requestId = params.requestId ?? generateRequestId()
 
   const lockDenial = await workflowLockDenial(workflowId)
@@ -620,15 +662,17 @@ export async function performFullUndeploy(
     // Telemetry is best-effort
   }
 
-  if (params.projectLegacyAudit !== false) {
+  if (auditActor) {
     recordAudit({
       workspaceId: (workflowData.workspaceId as string) || null,
-      actorId: actorId,
+      actorId: auditActor.actorId,
+      actorName: auditActor.actorName,
       action: AuditAction.WORKFLOW_UNDEPLOYED,
       resourceType: AuditResourceType.WORKFLOW,
       resourceId: workflowId,
       resourceName: (workflowData.name as string) || undefined,
       description: `Undeployed workflow "${(workflowData.name as string) || workflowId}"`,
+      ...(auditActor.actor ? { metadata: { actor: auditActor.actor } } : {}),
     })
   }
 
@@ -659,10 +703,16 @@ export interface PerformActivateVersionParams {
   idempotencyKey?: string
   /** Correlation ID for logging and outbox tracing. */
   requestId?: string
-  /** Override the actor ID used in audit logs. Defaults to `userId`. */
+  /** Override the actor ID stored on the deployment operation. Defaults to `userId`. */
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
+  /**
+   * The application gates on the stored version this activation makes live (see
+   * {@link GraphAdmission}). Not consulted when the version is already active, since that makes
+   * nothing new live. Pass {@link admitAnyGraph} where no principal is governed.
+   */
+  admitVersion: GraphAdmission
 }
 
 export interface PerformActivateVersionResult {
@@ -773,6 +823,11 @@ export async function performActivateVersion(
     return { success: false, error: 'Invalid deployed state structure', errorCode: 'validation' }
   }
 
+  const admission = await params.admitVersion(versionRow.state as WorkflowState, db)
+  if (admission && typeof admission !== 'function') {
+    return { success: false, error: admission.message, errorCode: admission.code }
+  }
+
   const scheduleValidation = validateWorkflowSchedules(blocks as Record<string, BlockState>)
   if (!scheduleValidation.isValid) {
     return {
@@ -800,12 +855,13 @@ export async function performActivateVersion(
       version,
       userId,
       actorId,
-      actor: params.actor,
+      auditActor: params.auditActor,
       captureAnalytics: params.captureAnalytics,
       name: params.name,
       description: params.description,
       requestId,
       idempotencyKey,
+      admit: admission ?? undefined,
     })
   } catch (error) {
     logger.error('Version activation preparation failed', { requestId, workflowId, version, error })
@@ -823,31 +879,35 @@ async function performStableVersionActivation(params: {
   version: number
   userId: string
   actorId: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   captureAnalytics?: false
   name?: string | null
   description?: string | null
   requestId: string
   idempotencyKey: string
+  admit?: LockedGraphAdmission
 }): Promise<PerformActivateVersionResult> {
-  const requestHash = createDeploymentRequestHash({
-    action: 'activate',
-    workflowId: params.workflowId,
-    deploymentVersionId: params.deploymentVersionId,
-    version: params.version,
-    userId: params.userId,
-    name: params.name,
-    description: params.description,
-  })
+  const requestIdentity = createDeploymentRequestIdentity(
+    {
+      action: 'activate',
+      workflowId: params.workflowId,
+      deploymentVersionId: params.deploymentVersionId,
+      version: params.version,
+      userId: params.userId,
+      name: params.name,
+      description: params.description,
+    },
+    params.idempotencyKey
+  )
   let outboxEventId: string | undefined
   let metadata: { name: string | null; description: string | null } | undefined
   const prepared = await prepareWorkflowVersionActivation({
     workflowId: params.workflowId,
     deploymentVersionId: params.deploymentVersionId,
     actorId: params.actorId,
-    requestHash,
-    idempotencyKey: bindIdempotencyKeyToRequest(params.idempotencyKey, requestHash),
+    ...requestIdentity,
     readinessComponents: DEPLOYMENT_READINESS_COMPONENTS,
+    admit: params.admit,
     onPrepareTransaction: async (tx, operation) => {
       if (!operation.deploymentVersionId || operation.version === null) {
         throw new Error('Prepared activation operation is missing its target version')
@@ -869,7 +929,7 @@ async function performStableVersionActivation(params: {
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId: params.userId,
-        actor: params.actor,
+        auditActor: params.auditActor,
         captureAnalytics: params.captureAnalytics,
         requestId: params.requestId,
         checkpoints: {},
@@ -881,7 +941,10 @@ async function performStableVersionActivation(params: {
     return {
       success: false as const,
       error: prepared.error,
-      errorCode: mapPrepareFailureCode(prepared.reason),
+      errorCode:
+        prepared.reason === 'admission_refused'
+          ? prepared.errorCode
+          : mapPrepareFailureCode(prepared.reason),
     }
   }
 
@@ -1030,6 +1093,7 @@ export async function performRevertToVersion(
            */
           workspaceId: null,
           subjectUserId: null,
+          subjectHoldsGrants: false,
         },
         tx
       )

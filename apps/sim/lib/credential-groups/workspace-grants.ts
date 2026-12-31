@@ -1,9 +1,12 @@
 import { z } from 'zod'
-import { ORGANIZATION_CREDENTIAL_TYPES } from '@/lib/credential-groups/credential-types'
+import {
+  ORGANIZATION_CREDENTIAL_TYPES,
+  WORKSPACE_GRANTABLE_CREDENTIAL_TYPES,
+} from '@/lib/credential-groups/credential-types'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
 import { workspaceResourcePolicyPrincipalSchema } from '@/lib/resource-policies/principals/workspace'
 
-export const organizationCredentialTypeSchema = z.enum(ORGANIZATION_CREDENTIAL_TYPES, {
+export const organizationCredentialTypeSchema = z.enum(WORKSPACE_GRANTABLE_CREDENTIAL_TYPES, {
   error: 'Unknown credential type',
 })
 

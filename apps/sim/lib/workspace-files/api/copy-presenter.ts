@@ -13,6 +13,7 @@ export function presentCopiedFileItems(result: CopiedFileItems): CopyFileItemsRe
         uploadedAt: file.uploadedAt.toISOString(),
         updatedAt: file.updatedAt.toISOString(),
         contentUpdatedAt: file.contentUpdatedAt?.toISOString() ?? null,
+        lastUsedAt: file.lastUsedAt?.toISOString() ?? null,
         deletedAt: file.deletedAt?.toISOString() ?? null,
         revision,
       }

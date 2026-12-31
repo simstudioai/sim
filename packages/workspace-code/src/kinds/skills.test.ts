@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { load } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { fingerprintOf } from '../fingerprint'
-import { type SkillDecl, skillCodec } from './skills'
+import { skillCodec, type SkillDecl } from './skills'
 
 const text = fc.string({ maxLength: 40 }).filter((value) => !/[\u0000\ud800-\udfff]/.test(value))
 

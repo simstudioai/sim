@@ -1,15 +1,12 @@
 import type { DurableSecretProvenance } from '@/lib/execution/durable-secret-provenance'
 import type { LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import type { ModelUsage } from '@/providers/pricing'
 import type { Message, ProviderId } from '@/providers/types'
 import type { ToolResponse } from '@/tools/types'
 
 export type ConversationProtocol =
-  | 'responses'
-  | 'chat-completions'
-  | 'anthropic'
-  | 'gemini'
-  | 'bedrock'
+  'responses' | 'chat-completions' | 'anthropic' | 'gemini' | 'bedrock'
 
 /** A provider's private continuation is meaningful only for its original request binding. */
 export interface NativeConversationMessage {
@@ -59,6 +56,7 @@ export interface ConversationUsage {
   cacheRead?: number
   cacheWrite?: number
   cacheWrites?: Array<{ tokens: number; inputRateMultiplier: number }>
+  audio?: ModelUsage['audio']
 }
 
 export interface ConversationUsageTotal {

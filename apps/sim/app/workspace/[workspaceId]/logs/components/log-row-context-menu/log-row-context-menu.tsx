@@ -105,31 +105,31 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
         {isRetryable && (
           <DropdownMenuItem onSelect={onRetryExecution} disabled={isRetryPending}>
             <Redo />
-            {isRetryPending ? 'Retrying…' : 'Retry'}
+            {isRetryPending ? 'Retrying...' : 'Retry'}
           </DropdownMenuItem>
         )}
         {showCancelAction && (
           <DropdownMenuItem onSelect={onCancelExecution} disabled={isStopping}>
             <X />
-            {isStopping ? 'Stopping…' : 'Cancel Run'}
+            {isStopping ? 'Stopping...' : 'Cancel run'}
           </DropdownMenuItem>
         )}
         {(isRetryable || showCancelAction) && <DropdownMenuSeparator />}
         <DropdownMenuItem disabled={!hasExecutionId} onSelect={onCopyExecutionId}>
           <Duplicate />
-          Copy Run ID
+          Copy run ID
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!hasExecutionId} onSelect={onCopyLink}>
           <Link />
-          Copy Link
+          Copy link
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!hasOpenableWorkflow} onSelect={onOpenWorkflow}>
           <SquareArrowUpRight />
-          Open Workflow
+          Open workflow
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!hasExecutionId} onSelect={onOpenPreview}>
           <Eye />
-          Open Snapshot
+          Open snapshot
         </DropdownMenuItem>
         {/* Stops acting on this run and starts acting on the page's filters — the
             second of the two scope changes this menu has. */}
@@ -137,13 +137,13 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
         {!isFilteredByThisWorkflow && (
           <DropdownMenuItem disabled={!hasWorkflow} onSelect={onToggleWorkflowFilter}>
             <ListFilter />
-            Filter by Workflow
+            Filter by workflow
           </DropdownMenuItem>
         )}
         {hasActiveFilters && (
           <DropdownMenuItem onSelect={onClearAllFilters}>
             <X />
-            Clear Filters
+            Clear filters
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

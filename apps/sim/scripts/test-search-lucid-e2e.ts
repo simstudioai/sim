@@ -10,11 +10,11 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isHosted } from '@/lib/core/config/env-flags'
+import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { readLucidMcp, searchLucidMcp } from '@/lib/knowledge/live/lucid-mcp'
+import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
+import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 import { McpClient } from '@/lib/mcp/client'
-import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
-import type { ManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
-import { managedMcpPayload } from '@/lib/sim-search/live/managed-mcp-payload'
 
 /** Real MCP transport with synthetic provider fixtures; not a live Lucid-account run. */
 const logger = createLogger('SearchLucidE2E')
@@ -423,15 +423,19 @@ try {
       )
     })
   }
-  await check('Capped title search discloses coverage without inventing a cursor', async () => {
-    mode = 'search-cap'
-    const page = await search()
-    assert.equal(page.documents.length, 10)
-    assert.equal(page.partial, true)
-    assert.equal(page.hasMore, true)
-    assert.equal(page.nextCursor, undefined)
-    assert(calls <= 12)
-  })
+  await check(
+    'Capped title search reports more results, not a coverage gap, without inventing a cursor',
+    async () => {
+      mode = 'search-cap'
+      const page = await search()
+      assert.equal(page.documents.length, 10)
+      assert.equal(page.partial, false)
+      assert.equal(page.hasMore, true)
+      assert.match(page.message ?? '', /narrow the title query/)
+      assert.equal(page.nextCursor, undefined)
+      assert(calls <= 12)
+    }
+  )
   await check('Unsupported cursor and oversized terms fail before a provider request', async () => {
     await assert.rejects(() => search(''), /requires search terms/)
     await assert.rejects(() => search('x'.repeat(401)), /400/)

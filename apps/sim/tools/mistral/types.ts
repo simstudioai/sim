@@ -75,14 +75,12 @@ export const MISTRAL_OCR_PAGE_OUTPUT_PROPERTIES = {
   },
   header: {
     type: 'string',
-    description:
-      'Page header content. Mistral returns it only when extract_header is true (it defaults to false); Sim never sets it, so this is not returned',
+    description: 'Page header content. Not returned by this block',
     optional: true,
   },
   footer: {
     type: 'string',
-    description:
-      'Page footer content. Mistral returns it only when extract_footer is true (it defaults to false); Sim never sets it, so this is not returned',
+    description: 'Page footer content. Not returned by this block',
     optional: true,
   },
 } as const satisfies Record<string, OutputProperty>

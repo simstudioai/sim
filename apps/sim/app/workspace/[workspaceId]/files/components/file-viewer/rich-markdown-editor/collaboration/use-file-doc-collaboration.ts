@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FILE_DOC_EVENTS, type FileDocPresence } from '@sim/realtime-protocol/file-doc'
+import type { FileDocOwner } from '@sim/realtime-protocol/file-doc-target'
 import { type QueryFilters, useQueryClient } from '@tanstack/react-query'
 import { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
@@ -9,8 +10,6 @@ import { getUserColor } from '@/lib/workspaces/colors'
 import { FileDocProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-provider'
 import { useReportFileDocOthers } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
 import { useSocket } from '@/app/workspace/providers/socket-provider'
-import { workspaceFileMetadataFilter } from '@/hooks/queries/utils/workspace-file-cache'
-import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 
 /** The live collaboration binding the editor wires into TipTap's Collaboration
  * (the {@link Y.Doc}) and CollaborationCaret (the awareness). */
@@ -36,17 +35,20 @@ export interface FileDocCollaboration {
 }
 
 interface UseFileDocCollaborationParams {
-  workspaceId: string
+  /** Who the document belongs to, which the relay checks for every join. */
+  owner: FileDocOwner
   fileId: string
   userId: string
   userName: string
   /**
    * Whether to establish collaboration. Decided once at editor mount — only for a
-   * live, readable, non-streaming workspace document. When `false` the hook
+   * live, readable, non-streaming document. When `false` the hook
    * returns `null` and the editor stays fully local.
    */
   enabled: boolean
   onWriteAccessLost?: () => void
+  /** Copies of the saved document to read again once write access is lost. */
+  savedCopies?: QueryFilters[]
 }
 
 /**
@@ -57,17 +59,20 @@ interface UseFileDocCollaborationParams {
  * realtime relay over the shared socket. Returns `null` while disabled.
  */
 export function useFileDocCollaboration({
-  workspaceId,
+  owner: { entityType, entityId },
   fileId,
   userId,
   userName,
   enabled,
   onWriteAccessLost,
+  savedCopies,
 }: UseFileDocCollaborationParams): FileDocCollaboration | null {
   const { socket } = useSocket()
   const queryClient = useQueryClient()
   const onWriteAccessLostRef = useRef(onWriteAccessLost)
   onWriteAccessLostRef.current = onWriteAccessLost
+  const savedCopiesRef = useRef(savedCopies)
+  savedCopiesRef.current = savedCopies
 
   // The Y.Doc + Awareness are the editor's authoritative binding — created once
   // and stable for the hook's life (see sim-react-performance: lazy-init ref).
@@ -113,16 +118,13 @@ export function useFileDocCollaboration({
     const doc = docRef.current as Y.Doc
     const awareness = awarenessRef.current as Awareness
     const fileProvider = new FileDocProvider(socket, fileId, doc, awareness, {
-      owner: { entityType: 'workspace', entityId: workspaceId },
+      owner: { entityType, entityId },
       userId,
     })
     setCanWrite(fileProvider.canWrite)
     const reloadAfterWriteLoss = async () => {
       onWriteAccessLostRef.current?.()
-      const filters: QueryFilters[] = [
-        { queryKey: workspaceFilesKeys.contentFile(workspaceId, fileId) },
-        workspaceFileMetadataFilter(workspaceId),
-      ]
+      const filters = savedCopiesRef.current ?? []
       await Promise.all(filters.map((filter) => queryClient.cancelQueries(filter)))
       await Promise.all(filters.map((filter) => queryClient.resetQueries(filter)))
     }
@@ -135,7 +137,7 @@ export function useFileDocCollaboration({
       fileProvider.destroy()
       setProvider(null)
     }
-  }, [enabled, socket, fileId, workspaceId, userId, queryClient])
+  }, [enabled, socket, fileId, entityType, entityId, userId, queryClient])
 
   const reportOthers = useReportFileDocOthers()
   const reportOthersRef = useRef(reportOthers)

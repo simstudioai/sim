@@ -1,6 +1,10 @@
 {
   "title": "Fireworks",
   "pages": [
+    "deepseek-v4-1-flash-1214",
+    "minimax-m4",
+    "qwen4-max",
+    "muse-spark-open",
     "glm-5-3",
     "minimax-m3-1-flash",
     "hy4-flash",
@@ -12,6 +16,10 @@
     "kimi-k3"
   ],
   "labels": {
+    "deepseek-v4-1-flash-1214": "DeepSeek V4.1 Flash 1214",
+    "minimax-m4": "MiniMax M4",
+    "qwen4-max": "Qwen 4 Max",
+    "muse-spark-open": "Muse Spark Open",
     "glm-5-3": "GLM 5.3",
     "minimax-m3-1-flash": "MiniMax M3.1 Flash",
     "hy4-flash": "Hy4 Flash",

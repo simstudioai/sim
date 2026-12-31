@@ -559,13 +559,13 @@ export async function cleanupUnusedTagDefinitions(
     const tagSlot = def.tagSlot
     validateTagSlot(tagSlot)
 
+    // Archived documents count: a restore brings their tag values back.
     const [taggedDocument] = await executor
       .select({ id: document.id })
       .from(document)
       .where(
         and(
           eq(document.knowledgeBaseId, knowledgeBaseId),
-          isNull(document.archivedAt),
           isNull(document.deletedAt),
           sql`${sql.raw(tagSlot)} IS NOT NULL`
         )
@@ -581,7 +581,6 @@ export async function cleanupUnusedTagDefinitions(
       .where(
         and(
           eq(embedding.knowledgeBaseId, knowledgeBaseId),
-          isNull(document.archivedAt),
           isNull(document.deletedAt),
           sql`${sql.raw(`embedding.${tagSlot}`)} IS NOT NULL`
         )

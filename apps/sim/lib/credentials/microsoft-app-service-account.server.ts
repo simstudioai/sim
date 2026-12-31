@@ -1,6 +1,11 @@
 import { createHash, createPrivateKey, type KeyObject, X509Certificate } from 'node:crypto'
 import { db } from '@sim/db'
 import { credential } from '@sim/db/schema'
+import {
+  MICROSOFT_CLOUD_IDS,
+  MICROSOFT_CLOUDS,
+  type MicrosoftCloudId,
+} from '@sim/deployment-config/microsoft-clouds'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -13,12 +18,8 @@ import { z } from 'zod'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import {
-  MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUDS,
-  type MicrosoftCloudId,
-} from '@/lib/credentials/microsoft-clouds'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
+import { getDeploymentMicrosoftCloud, readAadstsCode } from '@/lib/credentials/microsoft-endpoints'
 import { parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {
   providerFailureCode,
@@ -267,17 +268,6 @@ function entraFailureMessage(aadsts: number | undefined, config: MicrosoftAppCon
         ? `Microsoft Entra refused the keyless sign-in${aadsts ? ` (AADSTS${aadsts})` : ''}. ${federationMismatchMessage(config)}`
         : `Microsoft Entra refused the token request${aadsts ? ` (AADSTS${aadsts})` : ''}. Check the tenant ID, client ID, and credential.`
   }
-}
-
-function readAadstsCode(payload: { error_codes?: unknown; error_description?: unknown }) {
-  if (Array.isArray(payload.error_codes) && typeof payload.error_codes[0] === 'number') {
-    return payload.error_codes[0]
-  }
-  const match =
-    typeof payload.error_description === 'string'
-      ? /AADSTS(\d+)/.exec(payload.error_description)
-      : null
-  return match ? Number(match[1]) : undefined
 }
 
 interface CertificateMaterial {
@@ -765,7 +755,31 @@ function globalAudience(resource: string, serviceLabel: string): MicrosoftAppAud
   }
 }
 
-const GLOBAL_GRAPH = globalAudience(MICROSOFT_CLOUDS.global.graphOrigin, 'Microsoft Graph')
+/**
+ * Microsoft Graph in the deployment's cloud (`MICROSOFT_CLOUD`), whose Graph host the Entra ID,
+ * SharePoint, and Intune tools call: a credential must sign in to that same cloud, because
+ * another cloud's token is never accepted there.
+ */
+function deploymentGraphAudience(): MicrosoftAppAudience {
+  const deploymentCloud = getDeploymentMicrosoftCloud()
+  const resource = MICROSOFT_CLOUDS[deploymentCloud].graphOrigin
+  return {
+    key: resource,
+    select: (config) => {
+      const cloud = config.cloud ?? 'global'
+      if (cloud !== deploymentCloud) {
+        const reason = `This deployment calls Microsoft Graph in the ${MICROSOFT_CLOUDS[deploymentCloud].label} cloud, but this credential signs in to the ${MICROSOFT_CLOUDS[cloud].label} cloud. Use a credential registered in the deployment's cloud.`
+        throw new TokenServiceAccountValidationError(
+          'cloud_mismatch',
+          400,
+          { step: 'microsoft_app_cloud', reason },
+          { message: reason }
+        )
+      }
+      return { resource }
+    },
+  }
+}
 
 /**
  * The Power BI REST API's token audience in the global cloud. A service principal needs no Entra
@@ -782,12 +796,12 @@ const POWERBI_RESOURCE = 'https://analysis.windows.net/powerbi/api'
  * Explorer service. The resource comes from the service and the stored credential, never from
  * caller params.
  */
-const MICROSOFT_APP_SERVICE_AUDIENCES: Record<string, MicrosoftAppAudience> = {
-  'microsoft-ad': GLOBAL_GRAPH,
-  sharepoint: GLOBAL_GRAPH,
-  'microsoft-intune': GLOBAL_GRAPH,
-  'microsoft-powerbi': globalAudience(POWERBI_RESOURCE, 'Power BI'),
-  'microsoft-dataverse': {
+const MICROSOFT_APP_SERVICE_AUDIENCES: Record<string, () => MicrosoftAppAudience> = {
+  'microsoft-ad': deploymentGraphAudience,
+  sharepoint: deploymentGraphAudience,
+  'microsoft-intune': deploymentGraphAudience,
+  'microsoft-powerbi': () => globalAudience(POWERBI_RESOURCE, 'Power BI'),
+  'microsoft-dataverse': () => ({
     // The environment is part of the stored secret, so one secret version has one environment.
     key: 'dataverse',
     select: (config) => {
@@ -800,7 +814,7 @@ const MICROSOFT_APP_SERVICE_AUDIENCES: Record<string, MicrosoftAppAudience> = {
       }
       return { resource: config.environmentUrl, instanceUrl: config.environmentUrl }
     },
-  },
+  }),
 }
 
 /**
@@ -883,8 +897,7 @@ async function mintMicrosoftAppToken(
 
   // Concurrent block runs share one mint, so it is not tied to any one caller's signal.
   return coalesceLocally(`microsoft-app:${cacheKey}`, async () => {
-    const { decrypted } = await decryptSecret(stored.encryptedKey)
-    const { config } = storedSecretSchema.parse(JSON.parse(decrypted))
+    const { config } = storedSecretSchema.parse(await decryptSecretJson(stored.encryptedKey))
     const { resource, instanceUrl } = audience.select(config)
     let token: EntraToken
     try {
@@ -916,12 +929,12 @@ async function mintMicrosoftAppToken(
  * Resolves an executor-authorized Microsoft app credential (the executor
  * already checked the caller may use it) to a token for the service the tool
  * belongs to. The resource is decided by the tool's service, never by caller
- * params: Graph for Entra ID, SharePoint, and Intune, the Power BI REST API for
- * Power BI, the stored environment for Dataverse. Azure Data Explorer, whose
- * operation chooses the cluster per call, gets the credential ID back (as AWS
- * does) for {@link resolveMicrosoftAppResourceToken}. Any other service is
- * refused, so a Microsoft block that needs a signed-in user can never receive an
- * app-only token.
+ * params: the deployment cloud's Graph for Entra ID, SharePoint, and Intune, the
+ * Power BI REST API for Power BI, the stored environment for Dataverse. Azure
+ * Data Explorer, whose operation chooses the cluster per call, gets the
+ * credential ID back (as AWS does) for {@link resolveMicrosoftAppResourceToken}.
+ * Any other service is refused, so a Microsoft block that needs a signed-in user
+ * can never receive an app-only token.
  */
 export async function resolveMicrosoftAppCredentialToken(
   credentialId: string,
@@ -931,7 +944,7 @@ export async function resolveMicrosoftAppCredentialToken(
   const operationMinted = service === AZURE_DATA_EXPLORER_CREDENTIAL_OAUTH.provider
   const audience =
     service && Object.hasOwn(MICROSOFT_APP_SERVICE_AUDIENCES, service)
-      ? MICROSOFT_APP_SERVICE_AUDIENCES[service]
+      ? MICROSOFT_APP_SERVICE_AUDIENCES[service]()
       : undefined
   if (!audience && !operationMinted) {
     throw new TokenServiceAccountValidationError('invalid_credentials', 400, {

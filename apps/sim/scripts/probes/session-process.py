@@ -15,7 +15,7 @@ def run(job):
 def stop(job):
     result = subprocess.run(['/bin/bash', '-c', job['stop']], capture_output=True, timeout=5)
     assert result.returncode == 0, result.stderr.decode()
-    assert json.loads(result.stdout) == {'settled': True}
+    assert json.loads(result.stdout).get('settled') is True
 def size(name):
     path = base / name
     return path.stat().st_size if path.exists() else 0

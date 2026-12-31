@@ -2,8 +2,9 @@
  * The Babel AST walk and error reading shared by the compiler and the code-file reader.
  */
 
-import type { MemberExpression, Node } from '@babel/types'
+import type { MemberExpression, Node, Statement } from '@babel/types'
 import { isIndexSegment, isNameSegment, type RefSegment } from './code-files/ref-path'
+import { SDK_MODULE } from './sdk'
 
 /** The fields a thrown or recovered Babel error may carry. */
 export interface BabelErrorShape {
@@ -23,13 +24,14 @@ export function babelMessage(error: BabelErrorShape): string {
   return message.replace(/ \(\d+:\d+\)$/, '')
 }
 
-const SKIPPED_KEYS = new Set([
+/** Where Babel hangs a node's comments. */
+export const COMMENT_KEYS: ReadonlySet<string> = new Set([
   'leadingComments',
   'trailingComments',
   'innerComments',
-  'loc',
-  'extra',
 ])
+
+const SKIPPED_KEYS = new Set([...COMMENT_KEYS, 'loc', 'extra'])
 
 function isNode(value: unknown): value is Node {
   return (
@@ -111,6 +113,27 @@ export function literalText(node: Node): string | null {
     return node.quasis[0]?.value.cooked ?? null
   }
   return null
+}
+
+/**
+ * Each named SDK export a program imports as a value, with the local name it binds
+ * (`import { t as text }` gives `{ imported: 't', local: 'text' }`); type-only imports bind nothing.
+ */
+export function sdkImports(body: readonly Statement[]): { imported: string; local: string }[] {
+  const imports: { imported: string; local: string }[] = []
+  for (const statement of body) {
+    if (statement.type !== 'ImportDeclaration' || statement.source.value !== SDK_MODULE) continue
+    if (statement.importKind === 'type') continue
+    for (const specifier of statement.specifiers) {
+      if (specifier.type !== 'ImportSpecifier' || specifier.importKind === 'type') continue
+      const { imported } = specifier
+      imports.push({
+        imported: imported.type === 'Identifier' ? imported.name : imported.value,
+        local: specifier.local.name,
+      })
+    }
+  }
+  return imports
 }
 
 /** The names a declaration pattern binds: `a`, `{ a, b: c, ...d }`, `[a, b = 1, ...c]`. */

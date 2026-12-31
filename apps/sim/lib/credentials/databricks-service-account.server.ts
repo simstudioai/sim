@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { EgressRefusedError } from '@/lib/core/network/transport.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { validateDatabricksWorkspaceHost } from '@/lib/core/security/input-validation'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
@@ -488,8 +488,9 @@ export async function resolveDatabricksCredentialToken(
   ) {
     throw new DatabricksCredentialError('Databricks credential is unavailable')
   }
-  const { decrypted } = await decryptSecret(row.encryptedServiceAccountKey)
-  const { config } = storedSecretSchema.parse(JSON.parse(decrypted))
+  const { config } = storedSecretSchema.parse(
+    await decryptSecretJson(row.encryptedServiceAccountKey)
+  )
   const owner: WorkloadIdentityOwner = row.workspaceId
     ? { workspaceId: row.workspaceId }
     : { organizationId: row.organizationId ?? undefined }

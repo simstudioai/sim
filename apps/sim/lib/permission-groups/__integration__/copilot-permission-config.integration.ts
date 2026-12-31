@@ -1,11 +1,10 @@
-/** Chat's in-process CLI reading the delegating member's own permission-group restrictions. */
+/** Chat's in-process CLI reading the permission-group restrictions on the delegating member. */
 
 import { db } from '@sim/db'
 import {
   member,
   organization,
   permissionGroup,
-  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -22,32 +21,40 @@ vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControl
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import '@/app/api/v2/workspaces/[workspaceId]/permission-config/route'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
 const workspaceId = generateId()
 const otherWorkspaceId = generateId()
+const defaultWorkspaceId = generateId()
+const workspaceIds = [workspaceId, otherWorkspaceId, defaultWorkspaceId]
 const restrictedId = generateId()
-const defaultMemberId = generateId()
+const teammateId = generateId()
 const outsiderId = generateId()
 const restrictedGroupId = generateId()
 const defaultGroupId = generateId()
 
-function readConfigFromChat(userId: string, chatWorkspaceId = workspaceId) {
+function readConfigFromChat(
+  userId: string,
+  targetWorkspaceId = workspaceId,
+  chatWorkspaceId = targetWorkspaceId
+) {
   const transport = createScopedCliTransport(ORIGIN, {
     userId,
     workspaceId: chatWorkspaceId,
     chatId: generateId(),
+    secretAuthority: NO_SECRET_AUTHORITY,
   })
   return withWorkspaceInvocationScope({ workspaceId: chatWorkspaceId, organizationId }, () =>
-    transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/permission-config`)
+    transport(`${ORIGIN}/api/v2/workspaces/${targetWorkspaceId}/permission-config`)
   )
 }
 
 describe('chat-delegated permission configuration', () => {
   beforeAll(async () => {
     const now = new Date()
-    const userIds = [restrictedId, defaultMemberId, outsiderId]
+    const userIds = [restrictedId, teammateId, outsiderId]
     await db.insert(user).values(
       userIds.map((id) => ({
         id,
@@ -76,7 +83,7 @@ describe('chat-delegated permission configuration', () => {
     )
     await insertWorkspaceFixture(
       db,
-      [workspaceId, otherWorkspaceId].map((id) => ({
+      workspaceIds.map((id) => ({
         id,
         name: 'Permission config fixture',
         ownerId: restrictedId,
@@ -86,13 +93,20 @@ describe('chat-delegated permission configuration', () => {
       }))
     )
     await db.insert(permissions).values([
-      ...[restrictedId, defaultMemberId].map((userId) => ({
+      ...[restrictedId, teammateId].map((userId) => ({
         id: generateId(),
         userId,
         entityType: 'workspace',
         entityId: workspaceId,
         permissionType: 'read' as const,
       })),
+      {
+        id: generateId(),
+        userId: teammateId,
+        entityType: 'workspace',
+        entityId: defaultWorkspaceId,
+        permissionType: 'read' as const,
+      },
       {
         id: generateId(),
         userId: outsiderId,
@@ -124,37 +138,33 @@ describe('chat-delegated permission configuration', () => {
       workspaceId,
       organizationId,
     })
-    await db.insert(permissionGroupMember).values({
-      id: generateId(),
-      permissionGroupId: restrictedGroupId,
-      organizationId,
-      userId: restrictedId,
-    })
   })
 
   afterAll(async () => {
-    await deleteWorkspaceFixture(db, inArray(workspace.id, [workspaceId, otherWorkspaceId]))
+    await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
     await db.delete(organization).where(eq(organization.id, organizationId))
-    await db.delete(user).where(inArray(user.id, [restrictedId, defaultMemberId, outsiderId]))
+    await db.delete(user).where(inArray(user.id, [restrictedId, teammateId, outsiderId]))
   })
 
-  it("answers with the delegating member's own group", async () => {
+  it('answers with the group governing the workspace, alike for everyone in it', async () => {
+    const contractors = {
+      permissionGroupId: restrictedGroupId,
+      groupName: 'Contractors',
+      config: { disableInvitations: true },
+    }
     const restricted = await readConfigFromChat(restrictedId)
     expect(restricted.status).toBe(200)
     expect(await restricted.json()).toMatchObject({
-      data: {
-        permissionGroupId: restrictedGroupId,
-        groupName: 'Contractors',
-        config: { disableInvitations: true },
-        entitled: true,
-        organizationId,
-        isOrgAdmin: false,
-      },
+      data: { ...contractors, entitled: true, organizationId, isOrgAdmin: false },
     })
 
-    const unrestricted = await readConfigFromChat(defaultMemberId)
-    expect(unrestricted.status).toBe(200)
-    expect(await unrestricted.json()).toMatchObject({
+    const teammate = await readConfigFromChat(teammateId)
+    expect(teammate.status).toBe(200)
+    expect(await teammate.json()).toMatchObject({ data: contractors })
+
+    const unlisted = await readConfigFromChat(teammateId, defaultWorkspaceId)
+    expect(unlisted.status).toBe(200)
+    expect(await unlisted.json()).toMatchObject({
       data: {
         permissionGroupId: defaultGroupId,
         groupName: 'Everyone',
@@ -164,7 +174,7 @@ describe('chat-delegated permission configuration', () => {
   })
 
   it('refuses a chat pinned to another workspace', async () => {
-    const response = await readConfigFromChat(outsiderId, otherWorkspaceId)
+    const response = await readConfigFromChat(outsiderId, workspaceId, otherWorkspaceId)
 
     expect(response.status).toBe(404)
     expect(await response.json()).toMatchObject({

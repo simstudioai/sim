@@ -193,7 +193,7 @@ export function Browser() {
               <div className='flex items-center justify-between gap-4'>
                 <div className='flex min-w-0 flex-col gap-1'>
                   <Label htmlFor='browser-search-suggestions'>Search suggestions</Label>
-                  <p className='text-[var(--text-muted)] text-caption'>
+                  <p className='text-caption text-[var(--text-muted)]'>
                     Send address-bar typing to Google for live completions
                   </p>
                 </div>
@@ -229,7 +229,7 @@ export function Browser() {
               <div className='flex min-w-0 flex-col gap-1'>
                 <Label>Download location</Label>
                 <p
-                  className='max-w-[520px] truncate text-[var(--text-muted)] text-caption'
+                  className='max-w-[520px] truncate text-caption text-[var(--text-muted)]'
                   title={preferences.browserDownloadDirectory}
                 >
                   {preferences.browserDownloadDirectory}

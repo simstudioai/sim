@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import type {
   AsyncCompletionSignal,
   AsyncTerminalCompletionSnapshot,
@@ -135,7 +135,10 @@ export function registerPendingToolPromise(
      still see it through the map). */
   pendingPromise
     .catch((error) => {
-      logger.warn('Pending tool promise rejected', { toolCallId, error: getErrorMessage(error) })
+      logger.warn('Pending tool promise rejected', {
+        toolCallId,
+        error: getSafeErrorDiagnostics(error),
+      })
     })
     .finally(() => {
       if (context.pendingToolPromises.get(toolCallId) === pendingPromise) {
@@ -194,7 +197,6 @@ export function getToolCallUI(data: MothershipStreamV1ToolCallDescriptor): {
   simExecutable: boolean
   internal: boolean
   hidden: boolean
-  inbandOwned: boolean
 } {
   const raw = toRecord(data.ui)
   return {
@@ -203,7 +205,6 @@ export function getToolCallUI(data: MothershipStreamV1ToolCallDescriptor): {
     simExecutable: data.executor === MothershipStreamV1ToolExecutor.sim,
     internal: raw.internal === true,
     hidden: raw.hidden === true,
-    inbandOwned: raw.inbandOwned === true,
   }
 }
 
@@ -299,7 +300,7 @@ export async function emitSyntheticToolResult(
     logger.warn('Failed to emit synthetic tool_result', {
       toolCallId,
       toolName,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
   }
 }

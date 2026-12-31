@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DISPLAY_NAME_MAX_LENGTH,
   defaultCredentialDisplayName,
+  DISPLAY_NAME_MAX_LENGTH,
 } from '@/lib/credentials/display-name'
 
 const NONE: ReadonlySet<string> = new Set()

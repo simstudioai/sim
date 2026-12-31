@@ -17,9 +17,7 @@ const logger = createLogger('MemorySecretProvenance')
 
 type MemoryProvenanceRecoveryCause = 'unbound-message-entry' | 'unmatched-message-hash'
 type MemoryUnknownWriteCause =
-  | 'incoming-provenance-incomplete'
-  | 'inherited-provenance-unknown'
-  | 'merge-provenance-limit'
+  'incoming-provenance-incomplete' | 'inherited-provenance-unknown' | 'merge-provenance-limit'
 
 interface MemorySecretProvenanceSelection {
   select(messages: readonly unknown[], includeRecovered: boolean): DurableSecretProvenance

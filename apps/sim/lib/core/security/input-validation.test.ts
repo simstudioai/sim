@@ -1,6 +1,7 @@
 import { defaultMockEnv, envFlagsMock, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  isMicrosoftContentUrl,
   normalizeHttpBaseUrl,
   refuseUnsafeTypedUrl,
   validateAirtableId,
@@ -672,5 +673,16 @@ describe('typed base URLs', () => {
   ])('still takes %j as an http(s) base URL', (typed, normalized) => {
     expect(refuseUnsafeTypedUrl(typed)).toBe(typed)
     expect(normalizeHttpBaseUrl(typed)).toBe(normalized)
+  })
+})
+
+describe('isMicrosoftContentUrl', () => {
+  it('accepts SharePoint in the US Government DoD cloud', () => {
+    expect(isMicrosoftContentUrl('https://contoso.sharepoint-mil.us/sites/hr/file.docx')).toBe(true)
+  })
+
+  it('refuses hosts that only resemble a Microsoft content domain', () => {
+    expect(isMicrosoftContentUrl('https://contoso.sharepoint-mil.us.evil.example/file')).toBe(false)
+    expect(isMicrosoftContentUrl('https://evilsharepoint-mil.us/file')).toBe(false)
   })
 })

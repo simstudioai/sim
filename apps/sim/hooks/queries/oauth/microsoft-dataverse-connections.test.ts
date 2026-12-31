@@ -114,13 +114,13 @@ describe('Microsoft Dataverse OAuth connections', () => {
         bindingState: 'bound',
         credentialQueryFailed: true,
       })
-    ).toThrow('Could not verify')
+    ).toThrow('Failed to check this Dataverse connection')
     expect(() =>
       assertMicrosoftDataverseReconnectAvailable({
         bindingState: 'invalid',
         credentialQueryFailed: false,
       })
-    ).toThrow('invalid environment binding')
+    ).toThrow('invalid environment and cannot be reconnected')
 
     mockBeginOAuthConnect.mockName('desktop')
     expect(() =>

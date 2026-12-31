@@ -17,12 +17,7 @@ import busboy from 'busboy'
 
 /** Error codes surfaced by {@link readMultipart} and the returned file stream. */
 export type MultipartErrorCode =
-  | 'NOT_MULTIPART'
-  | 'NO_BODY'
-  | 'FILE_TOO_LARGE'
-  | 'FIELD_AFTER_FILE'
-  | 'NO_FILE'
-  | 'PARSE_ERROR'
+  'NOT_MULTIPART' | 'NO_BODY' | 'FILE_TOO_LARGE' | 'FIELD_AFTER_FILE' | 'NO_FILE' | 'PARSE_ERROR'
 
 /**
  * Error thrown by {@link readMultipart} (for pre-file failures) or emitted on

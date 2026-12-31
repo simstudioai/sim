@@ -6,6 +6,7 @@ import {
   getHostedModels,
   getModelCapabilities,
   getModelPricing,
+  getModelSuccessor,
   getProviderFromModel,
   getProviderModels,
   getReasoningEffortValuesForModel,
@@ -333,6 +334,30 @@ describe('getStaticProviderModels', () => {
     } finally {
       PROVIDER_DEFINITIONS.ollama.models = originalModels
     }
+  })
+})
+
+describe('retired model successors', () => {
+  it('names a callable successor from the same provider for every retired model', () => {
+    const problems: string[] = []
+    for (const [providerId, provider] of Object.entries(PROVIDER_DEFINITIONS)) {
+      if (DYNAMIC_PROVIDERS.has(providerId)) continue
+      const models = new Map(provider.models.map((model) => [model.id.toLowerCase(), model]))
+      for (const model of provider.models) {
+        if (model.sunset?.status !== 'deprecated') continue
+        const successorId = model.sunset.replacedBy
+        if (successorId === null) continue
+        const successor = successorId ? models.get(successorId.toLowerCase()) : undefined
+        if (!successor) {
+          problems.push(`${model.id} -> ${successorId ?? 'nothing'} is not a ${providerId} model`)
+        } else if (successor.sunset?.status === 'deprecated') {
+          problems.push(`${model.id} -> ${successorId} is retired too`)
+        } else if (getModelSuccessor(model.id) !== successorId) {
+          problems.push(`${model.id} -> ${successorId} does not resolve`)
+        }
+      }
+    }
+    expect(problems).toEqual([])
   })
 })
 

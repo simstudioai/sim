@@ -162,7 +162,10 @@ export const GET = withRouteHandler(
     const { workflowId: requestedWorkflowId } = await context.params
     const access = await validateWorkflowAccess(request, requestedWorkflowId)
     if (access.error) {
-      return NextResponse.json({ error: access.error.message }, { status: access.error.status })
+      return NextResponse.json(
+        { error: access.error.message, details: access.error.details },
+        { status: access.error.status }
+      )
     }
 
     const parsed = await parseRequest(getPauseContextDetailContract, request, context)

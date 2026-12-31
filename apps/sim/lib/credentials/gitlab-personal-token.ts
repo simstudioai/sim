@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { EgressRefusedError } from '@/lib/core/network/transport.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner, sameResourceScope } from '@/lib/core/resource-scope'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
 import { isHostNotFound } from '@/lib/credentials/token-service-accounts/errors'
 import { credibleTokenExpiry, gitlabTokenExpiration } from '@/lib/credentials/vendor-token-expiry'
@@ -114,8 +114,7 @@ export async function decryptPersonalToken(
   encrypted: string,
   expected: Omit<PersonalTokenEnvelope, 'accessToken'>
 ): Promise<string> {
-  const { decrypted } = await decryptSecret(encrypted)
-  const parsed = tokenEnvelopeSchema.parse(JSON.parse(decrypted))
+  const parsed = tokenEnvelopeSchema.parse(await decryptSecretJson(encrypted))
   if (!sameResourceScope(resourceScopeFromOwner(parsed), resourceScopeFromOwner(expected))) {
     throw new Error('Stored personal token binding is invalid')
   }

@@ -24,9 +24,13 @@ on:
   workflow_dispatch:
     inputs:
       retention_days:
-        description: Delete node_modules disks unused for more than this many days.
+        description: Delete node_modules and docs content disks unused for more than this many days.
         required: false
         default: '3'
+      docs_retention_days:
+        description: Delete hash-keyed docs disks (Next build cache, retired content-v1) unused for more than this many days, keeping the newest Next disk of each kind.
+        required: false
+        default: '1'
       dry_run:
         description: List what would be deleted without deleting it.
         type: boolean
@@ -61,6 +65,7 @@ jobs:
       BLACKSMITH_ORG: simstudioai
       TARGET_REPO: ${{ github.repository }}
       RETENTION_DAYS: ${{ inputs.retention_days || '3' }}
+      DOCS_RETENTION_DAYS: ${{ inputs.docs_retention_days || '1' }}
       DRY_RUN: ${{ inputs.dry_run || 'false' }}
 
     steps:
@@ -84,7 +89,7 @@ jobs:
           printf '%s' "$BLACKSMITH_CLI_TOKEN" \
             | blacksmith auth login --api-token - --non-interactive --organization "$BLACKSMITH_ORG"
 
-      - name: Delete node_modules disks idle beyond the retention window
+      - name: Delete cache disks idle beyond their retention window
         run: |
           set -euo pipefail
 
@@ -98,12 +103,37 @@ jobs:
             echo "::error::retention_days must be at least 1; 0 would delete disks a running job is using"
             exit 1
           fi
+          case "$DOCS_RETENTION_DAYS" in
+            ''|*[!0-9]*|0)
+              echo "::error::docs_retention_days must be a whole number of days, at least 1, got '${DOCS_RETENTION_DAYS}'"
+              exit 1
+              ;;
+          esac
 
-          blacksmith stickydisk list \
-            --repo "$TARGET_REPO" \
-            --search '-node-modules-' \
-            --per-page 100 \
-            --format json > disks.json
+          # Every page: the listing caps a page at 100, and disks past the first page
+          # would never be collected. Sorted by key because the default last-used order
+          # reshuffles on every mount. A disk created or deleted mid-listing still shifts
+          # pages: a repeat is dropped here, and a skipped disk waits for the next run.
+          list_all() {
+            local search=$1 page=1 count
+            : > "pages.jsonl"
+            while :; do
+              blacksmith stickydisk list \
+                --repo "$TARGET_REPO" \
+                --search "$search" \
+                --per-page 100 \
+                --page "$page" \
+                --sort-by key \
+                --sort-direction asc \
+                --format json > page.json
+              jq -c '.entries[]' page.json >> pages.jsonl
+              count=$(jq '.entries | length' page.json)
+              [ "$count" -lt 100 ] && break
+              page=$((page + 1))
+            done
+            jq -s '{entries: unique}' pages.jsonl
+          }
+          list_all '-node-modules-' > disks.json
 
           # Reduce the listing to the deletable set ONCE, so the staleness test and
           # the bulk-delete guard below both count the same things. Deriving the
@@ -147,11 +177,47 @@ jobs:
 
           total=$(jq 'length' eligible.json)
           count=$(wc -l < stale.tsv | tr -d ' ')
+
+          # Docs caches (.github/actions/docs-content-cache). Content disks key on job and event
+          # class only, a bounded set that goes after RETENTION_DAYS idle like node_modules. The
+          # Next build cache and the retired content-v1 disks key on a 64-hex hash, so they churn
+          # per lockfile (Next) or per package change (v1, 438 of 490 disks on 2026-12-10, which
+          # hit Blacksmith's 500-disk limit); they go after DOCS_RETENTION_DAYS idle. The newest
+          # Next disk of each kind (key without its hash) stays so a restore finds the latest
+          # build; nothing restores content-v1 any more, so all of it drains.
+          list_all '-docs-' > docs-disks.json
+          jq -r --arg repo "$TARGET_REPO" --argjson days "$DOCS_RETENTION_DAYS" --argjson stable_days "$RETENTION_DAYS" '
+            (now - ($days * 86400)) as $cutoff
+            | (now - ($stable_days * 86400)) as $stable_cutoff
+            | .entries
+            | map(select(.type == "stickydisk"))
+            | map(select(.key | test("^" + ($repo | gsub("/"; "\\/")) + "-docs-(content|next)-v[0-9]+-[A-Za-z0-9._-]+$")))
+            | group_by(.key)
+            | map({
+                key: .[0].key,
+                hashed: (.[0].key | test("-[0-9a-f]{64}$")),
+                kind: (.[0].key | sub("-[0-9a-f]{64}$"; "")),
+                gb: (map(.size_bytes) | add / 1000000000 * 100 | round / 100),
+                last_used: (map(.last_used_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) | max)
+              })
+            | (map(select((.hashed | not) and .last_used < $stable_cutoff)))
+              + (map(select(.hashed))
+                | group_by(.kind)
+                | map(sort_by(-.last_used)
+                  | (if .[0].kind | test("-docs-content-v1-") then . else .[1:] end)
+                  | map(select(.last_used < $cutoff)))
+                | flatten)
+            | .[] | "\(.key)\t\(.gb)"
+          ' docs-disks.json > docs-stale.tsv
+          docs_count=$(wc -l < docs-stale.tsv | tr -d ' ')
+          docs_reclaimed=$(awk -F'\t' '{s+=$2} END {printf "%.1f", s+0}' docs-stale.tsv)
           reclaimed=$(awk -F'\t' '{s+=$2} END {printf "%.1f", s+0}' stale.tsv)
           {
             echo "### Sticky disk GC"
             echo ""
             echo "Retention **${RETENTION_DAYS}d** · dry run **${DRY_RUN}** · **${count}** of ${total} node_modules disks idle (**${reclaimed} GB**)"
+            echo ""
+            echo "Docs caches: retention **${RETENTION_DAYS}d** content, **${DOCS_RETENTION_DAYS}d** hashed · **${docs_count}** idle, newest Next disk of each kind kept (**${docs_reclaimed} GB**)"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -176,7 +242,7 @@ jobs:
               echo "- FAILED \`${key}\`" >> "$GITHUB_STEP_SUMMARY"
               failed=1
             fi
-          done < stale.tsv
+          done < <(cat stale.tsv docs-stale.tsv)
 
           # Fail loudly rather than continue-on-error: a revoked token or a changed
           # CLI JSON shape would otherwise silently revert us to 7-day billing.

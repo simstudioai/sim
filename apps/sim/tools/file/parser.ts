@@ -175,6 +175,7 @@ export const fileParserTool: InternalToolConfig<FileParserInput, FileParserOutpu
   description: 'Parse one or more uploaded files or files from URLs (text, PDF, CSV, images, etc.)',
   version: '1.0.0',
   effect: 'read',
+  contentUse: 'records',
 
   params: {
     filePath: {
@@ -306,6 +307,7 @@ export const fileParserV2Tool: InternalToolConfig<FileParserInput, FileParserOut
   description: 'Parse one or more uploaded files or files from URLs (text, PDF, CSV, images, etc.)',
   version: '2.0.0',
   effect: 'read',
+  contentUse: 'records',
 
   params: fileParserTool.params,
   operation: fileParserTool.operation,
@@ -359,6 +361,7 @@ export const fileParserV3Tool: InternalToolConfig<FileParserInput, FileParserV3O
   description: 'Parse one or more uploaded files or files from URLs (text, PDF, CSV, images, etc.)',
   version: '3.0.0',
   effect: 'read',
+  contentUse: 'records',
   params: fileParserTool.params,
   operation: fileParserTool.operation,
   transformResponse: parseFileParserV3Response,
@@ -374,6 +377,7 @@ export const fileFetchTool: InternalToolConfig<FileFetchInput, FileParserV3Outpu
   description: 'Fetch and parse a file from a URL with optional custom headers.',
   version: '1.0.0',
   effect: 'read',
+  contentUse: 'records',
   params: {
     fileUrl: {
       type: 'string',

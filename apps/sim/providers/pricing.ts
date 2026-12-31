@@ -49,6 +49,11 @@ export interface ModelUsage {
   output: number
   /** Tokens served from the provider's cache, billed at the cachedInput rate. */
   cacheRead?: number
+  /**
+   * The audio share of `input` and `cacheRead`, billed at the model's audio rates where it has
+   * them. Adapters that cannot tell audio apart leave it out.
+   */
+  audio?: { input: number; cacheRead: number }
   /** Tokens written to the cache, each bucket at its own premium. */
   cacheWrites?: CacheWriteUsage[]
 }
@@ -69,7 +74,8 @@ export function roundCost(value: number): number {
  * Prices normalized usage against a model's pricing table: the input-size tier
  * is resolved from every input token (uncached, cache reads, and cache writes),
  * cache reads bill at that tier's `cachedInput` rate (the input rate when the
- * model has none), and each cache write bills at the input rate times its
+ * model has none), the audio share of both bills at the tier's audio rates
+ * where it has them, and each cache write bills at the input rate times its
  * premium. `multiplier` scales input and output before rounding.
  *
  * Pure and dependency-free so the billing path and public cost estimators
@@ -87,9 +93,15 @@ export function priceTokenUsage(
   const tokenPricing = resolveModelTokenPricing(pricing, totalInputTokens)
   const inputRate = tokenPricing.input / 1_000_000
   const cachedInputRate = (tokenPricing.cachedInput ?? tokenPricing.input) / 1_000_000
+  const audioInputRate = (tokenPricing.audioInput ?? tokenPricing.input) / 1_000_000
+  const cachedAudioInputRate =
+    (tokenPricing.cachedAudioInput ?? tokenPricing.cachedInput ?? tokenPricing.input) / 1_000_000
+  const audioInput = usage.audio?.input ?? 0
+  const audioCacheRead = usage.audio?.cacheRead ?? 0
 
-  const uncachedInputCost = usage.input * inputRate
-  const cacheReadCost = cacheRead * cachedInputRate
+  const uncachedInputCost = (usage.input - audioInput) * inputRate + audioInput * audioInputRate
+  const cacheReadCost =
+    (cacheRead - audioCacheRead) * cachedInputRate + audioCacheRead * cachedAudioInputRate
   const cacheWriteCost = cacheWrites.reduce(
     (total, write) => total + write.tokens * inputRate * write.inputRateMultiplier,
     0

@@ -20,11 +20,17 @@ beforeEach(() => {
 describe('explicit invocation workspace', () => {
   it('requires a target for every org call without borrowing a prior bound workspace', async () => {
     await expect(
-      resolveInvocationWorkspace({ userId: 'user', chatId: 'chat', organizationId: 'org' })
+      resolveInvocationWorkspace({
+        userId: 'user',
+        userIsActing: true,
+        chatId: 'chat',
+        organizationId: 'org',
+      })
     ).rejects.toThrow('explicit workspace')
     await expect(
       resolveInvocationWorkspace({
         userId: 'user',
+        userIsActing: true,
         chatId: 'chat',
         workspaceId: 'previous',
         chatOrganizationId: 'org',
@@ -34,12 +40,15 @@ describe('explicit invocation workspace', () => {
   })
   it('keeps workspace conversations scoped and cannot choose another workspace', async () => {
     await expect(
-      resolveInvocationWorkspace({ userId: 'user', chatId: 'chat', workspaceId: 'own' }, 'other')
+      resolveInvocationWorkspace(
+        { userId: 'user', userIsActing: true, chatId: 'chat', workspaceId: 'own' },
+        'other'
+      )
     ).rejects.toThrow('Workspace not found')
     expect(mocks.target).not.toHaveBeenCalled()
   })
   it('uses an exact owned-chat delegation and lets the canonical operation refuse current grants', async () => {
-    const owner = { userId: 'user', chatId: 'chat', organizationId: 'org' }
+    const owner = { userId: 'user', userIsActing: true, chatId: 'chat', organizationId: 'org' }
     await resolveInvocationWorkspace(owner, 'target')
     expect(mocks.target).toHaveBeenCalledWith({
       input: { chatId: 'chat', workspaceId: 'target' },

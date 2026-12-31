@@ -78,6 +78,7 @@ describe('knowledge operation registry', () => {
       knowledgeOperations.uploadParts,
       knowledgeOperations.uploadComplete,
       knowledgeOperations.uploadCancel,
+      knowledgeOperations.addWorkspaceFiles,
     ]) {
       expect(operation.capability).toBe('knowledge.upload')
     }

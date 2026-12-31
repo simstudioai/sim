@@ -133,13 +133,18 @@ function isGeneralFormat(format: unknown): boolean {
  * number keeps the text the file rendered for it, so a LibreOffice workbook
  * indexes as LibreOffice showed it (`0,5` in a German locale).
  *
+ * The Files viewer passes `dates: 'formatted'` to keep each date as the file
+ * formats it (`Dec-26`, `12/12/2026 5:00 PM`), the way Excel shows it; ISO is
+ * for text the agent reads, where `3/4/2026` would be ambiguous.
+ *
  * Works on dense (`!data`) and sparse (address-keyed) worksheets so the same
  * pass serves the indexing parser and the Files viewer.
  */
 export function normalizeSheetDisplayText(
   worksheet: WorkSheet,
   window: Range,
-  utils: CellLookup
+  utils: CellLookup,
+  { dates = 'iso' }: { dates?: 'iso' | 'formatted' } = {}
 ): void {
   const data = worksheet['!data']
   const lastRow = data ? Math.min(window.e.r, data.length - 1) : window.e.r
@@ -155,6 +160,7 @@ export function normalizeSheetDisplayText(
       if (!cell) continue
 
       if (cell.t === 'd' && cell.v instanceof Date) {
+        if (dates === 'formatted') continue
         const format = typeof cell.z === 'string' ? cell.z : undefined
         if (
           format !== undefined &&

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   type Baseline,
-  type CurrentCounts,
   compareToBaseline,
+  type CurrentCounts,
   findViolations,
   nextBaseline,
   type Rule,
@@ -564,6 +564,107 @@ describe('route-audit', () => {
   })
 })
 
+describe('workspace-query-fanout', () => {
+  const COMPONENT = 'apps/sim/app/o/[organizationId]/home/composer.tsx'
+
+  it('flags useQueries mapped over a workspace list, however it is reached', () => {
+    const source = [
+      'useQueries({ queries: workspaces.map((ws) => getSkillsQueryOptions(ws.id)) })',
+      'useSuspenseQueries({ queries: workspaceIds.map((id) => listOptions(id)) })',
+      'useQueries({ queries: data.workspaces.map((ws) => listOptions(ws.id)) })',
+      'rq.useQueries({ queries: (orgWorkspaces as Ws[]).filter(isActive).flatMap((ws) => both(ws)) })',
+      'useQueries({ queries: (data?.workspaces ?? []).map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: workspaces?.map((ws) => listOptions(ws.id)) || [] })',
+      'useQueries({ queries: enabled ? workspaces.map((ws) => listOptions(ws.id)) : [] })',
+      'useQueries({ queries: (off ? [] : workspaceIds).map((id) => listOptions(id)) })',
+      'useQueries({ queries: cachedQueries ?? workspaces.map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: (override ?? workspaces).map((ws) => listOptions(ws.id)) })',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'workspace-query-fanout')).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ])
+  })
+
+  it('leaves other lists, fixed query arrays, plain renders and tests alone', () => {
+    const source = [
+      'useQueries({ queries: owners.map((owner) => getWorkflowListQueryOptions(owner)) })',
+      'useQueries({ queries: selectedIds.map((id) => detailOptions(id)) })',
+      'useQueries({ queries: [usersOptions(), workspacesOptions()] })',
+      'const rows = workspaces.map((ws) => <Row key={ws.id} />)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'workspace-query-fanout')).toEqual([])
+    const fanout = 'useQueries({ queries: workspaces.map((ws) => listOptions(ws.id)) })'
+    expect(
+      hits(
+        'apps/sim/app/o/[organizationId]/home/composer.test.tsx',
+        fanout,
+        'workspace-query-fanout'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('inline-props', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
+
+  it('flags components and hooks typed with an inline object, however they are declared', () => {
+    const source = [
+      'export function Row({ id }: { id: string }) { return null }',
+      'const Cell = ({ value }: { value: number }) => null',
+      'export const Memo = memo(({ id }: { id: string }) => null)',
+      'const Ref = forwardRef(function Ref(props: { id: string }, ref) { return null })',
+      'export function useRowState({ id }: { id: string }) { return id }',
+      'export default function Page({ params }: { params: Promise<{ id: string }> }) { return null }',
+      'export function useRow({ id }: { id?: string } = {}) { return id }',
+      'const Typed: React.FC<{ id: string }> = ({ id }) => null',
+      'const Nested = memo(forwardRef(({ id }: { id: string }, ref) => null))',
+      'const Generic = forwardRef<HTMLDivElement, { id: string }>(({ id }, ref) => null)',
+      'const MemoGeneric = React.memo<{ id: string }>(({ id }) => null)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'inline-props')).toEqual([
+      'Row',
+      'Cell',
+      'Memo',
+      'Ref',
+      'useRowState',
+      'Page',
+      'useRow',
+      'Typed',
+      'Nested',
+      'Generic',
+      'MemoGeneric',
+    ])
+    expect(
+      hits(COMPONENT, 'export default memo(({ id }: { id: string }) => null)', 'inline-props')
+    ).toEqual(['Default'])
+    // Alone in a file, so no other declaration form can be what admits it.
+    expect(hits(COMPONENT, 'let Row = ({ id }: { id: string }) => null', 'inline-props')).toEqual([
+      'Row',
+    ])
+    expect(
+      hits(COMPONENT, 'const limit = 1, Row = ({ id }: { id: string }) => null', 'inline-props')
+    ).toEqual(['Row'])
+  })
+
+  it('leaves named props, helpers, other params, other apps and tests alone', () => {
+    const source = [
+      'interface RowProps { id: string }',
+      'export function Row({ id }: RowProps) { return null }',
+      'type CellProps = { value: number }',
+      'const Cell = ({ value }: CellProps) => null',
+      'function formatRow(row: { id: string }) { return row.id }',
+      'export function useRows(workspaceId: string, options?: { limit: number }) { return null }',
+      'const handler = (event: { key: string }) => event.key',
+      'const Named = forwardRef<HTMLDivElement, NamedProps>(({ id }, ref) => null)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'inline-props')).toEqual([])
+    const inline = 'export function Row({ id }: { id: string }) { return null }'
+    expect(hits('apps/sim/lib/rows/format.ts', inline, 'inline-props')).toEqual([])
+    expect(hits('apps/sim/app/workspace/row.test.tsx', inline, 'inline-props')).toEqual([])
+    expect(hits('apps/desktop/src/renderer/row.tsx', inline, 'inline-props')).toEqual([])
+  })
+})
+
 describe('baseline ratchet', () => {
   const EMPTY: CurrentCounts = {
     'relative-import': {},
@@ -576,6 +677,8 @@ describe('baseline ratchet', () => {
     'v2-raw-response': {},
     'non-barrel-reexport': {},
     'route-audit': {},
+    'workspace-query-fanout': {},
+    'inline-props': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -677,7 +780,7 @@ describe('baseline ratchet', () => {
   it('rejects an --init-rule that names no rule', () => {
     expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
       errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit)',
+        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props)',
       ],
     })
   })

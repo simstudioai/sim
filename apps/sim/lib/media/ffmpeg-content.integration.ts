@@ -135,7 +135,7 @@ describe('media input version lineage', () => {
         observeContentOutsideModel(() =>
           readWorkspaceFileContent.execute({
             principal: createCopilotChatPrincipal(
-              { userId: ids.aliceId, workspaceId: ids.workspaceId },
+              { userIsActing: true, userId: ids.aliceId, workspaceId: ids.workspaceId },
               WORKSPACE_FILES_DELEGATION_AUDIENCE
             ),
             input: { fileId: file.id, maxBytes: 8, includeSecretProvenance: true },
@@ -194,7 +194,7 @@ describe('media input version lineage', () => {
           () =>
             readWorkspaceFileContent.execute({
               principal: createCopilotChatPrincipal(
-                { userId: ids.aliceId, workspaceId: ids.workspaceId },
+                { userIsActing: true, userId: ids.aliceId, workspaceId: ids.workspaceId },
                 WORKSPACE_FILES_DELEGATION_AUDIENCE
               ),
               input: { fileId: file.id },

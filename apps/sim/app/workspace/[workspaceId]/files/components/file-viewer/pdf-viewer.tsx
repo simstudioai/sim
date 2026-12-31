@@ -5,12 +5,31 @@
  * its module evaluates, which throws on Safari < 17.4 without them.
  */
 import '@/lib/core/utils/browser-polyfills'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { bindPreviewWheelZoom } from '@sim/emcn'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { pdfjs, Document as ReactPdfDocument, Page as ReactPdfPage } from 'react-pdf'
-import { PREVIEW_LOADING_OVERLAY } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import {
+  Document as ReactPdfDocument,
+  type DocumentProps,
+  PasswordResponses,
+  pdfjs,
+  type TextContent,
+} from 'react-pdf'
+import { PdfPageCollector } from '@/lib/file-parsers/pdf-layout'
+import { readItemGeometry } from '@/lib/file-parsers/pdf-lines'
+import {
+  PDF_PAGE_WIDTH,
+  PdfPage,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/pdf-page'
+import { PdfPasswordForm } from '@/app/workspace/[workspaceId]/files/components/file-viewer/pdf-password-form'
+import {
+  PREVIEW_LOADING_OVERLAY,
+  PreviewError,
+  previewFailureReason,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
+import { usePagedView } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-paged-view'
+import { useDebounce } from '@/hooks/use-debounce'
+import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 
 /**
@@ -24,263 +43,166 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 
 const logger = createLogger('PdfViewer')
 
-const PDF_ZOOM_MIN = 0.5
-const PDF_ZOOM_MAX = 3
-const PDF_ZOOM_DEFAULT = 1
-const PDF_ZOOM_STEP = 1.25
-const PDF_VIEWER_PADDING = 24
-const PDF_RESIZE_DEBOUNCE_MS = 150
+/** A zoom or resize redraws the pages once it has been still for this long. */
+const REDRAW_DELAY_MS = 150
+/** Text reaches the pages in batches, so a long document does not render once per page. */
+const TEXT_BATCH_PAGES = 25
+const US_LETTER_ASPECT_RATIO = 11 / 8.5
 
-export type PdfDocumentSource =
-  | { kind: 'url'; url: string }
-  | { kind: 'buffer'; buffer: ArrayBuffer }
+type LoadedPdf = Parameters<NonNullable<DocumentProps['onLoadSuccess']>>[0]
+type LoadedPdfPage = Awaited<ReturnType<LoadedPdf['getPage']>>
+
+function pageAspectRatio(page: LoadedPdfPage | null): number {
+  if (!page) return US_LETTER_ASPECT_RATIO
+  const { width, height } = page.getViewport({ scale: 1 })
+  return height / width
+}
+
+/** Words and lines as the reader sees them: pdf.js leaves some gaps to the items' positions. */
+function plainText({ items }: TextContent): string {
+  const collector = new PdfPageCollector()
+  for (const item of items) {
+    if ('str' in item) collector.add(item.str, readItemGeometry(item), item.hasEOL)
+  }
+  return collector
+    .finish()
+    .map((line) => line.text)
+    .join('\n')
+}
 
 interface PdfViewerCoreProps {
-  source: PdfDocumentSource
+  /** The document's bytes. The viewer serves one document: remount it for another. */
+  buffer: ArrayBuffer
   filename: string
 }
 
-function PdfError({ error }: { error: string }) {
-  return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-[8px]'>
-      <p className='text-[14px] text-[var(--text-body)]'>Failed to preview PDF</p>
-      <p className='text-[var(--text-muted)] text-small'>{error}</p>
-    </div>
-  )
-}
+export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: PdfViewerCoreProps) {
+  const [pdf, setPdf] = useState<LoadedPdf | null>(null)
+  /** `null` until every page's size is known; a page that cannot be read holds `null`. */
+  const [pages, setPages] = useState<(LoadedPdfPage | null)[] | null>(null)
+  const [pageTexts, setPageTexts] = useState<string[]>([])
+  const [loadError, setLoadError] = useState<Error | null>(null)
+  const [passwordRequest, setPasswordRequest] = useState<{
+    submit: (password: string) => void
+    isIncorrect: boolean
+  } | null>(null)
 
-export const PdfViewerCore = memo(function PdfViewerCore({ source, filename }: PdfViewerCoreProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const paddingWrapperRef = useRef<HTMLDivElement>(null)
-  const pagesWrapperRef = useRef<HTMLDivElement>(null)
-  const pageRefs = useRef<(HTMLDivElement | null)[]>([])
-  const pageWidthRef = useRef<number | undefined>(undefined)
+  const pageCount = pages?.length ?? 0
+  const { scrollRef, contentRef, scale, goToPage, toolbar } = usePagedView({
+    pageCount,
+    contentWidth: PDF_PAGE_WIDTH,
+  })
+  /** The first scale applies at once; the debounced one starts from before the panel was measured. */
+  const drawnScale = useDebounce(scale, REDRAW_DELAY_MS) || scale
 
-  const zoomRef = useRef(PDF_ZOOM_DEFAULT)
-
-  const [containerWidth, setContainerWidth] = useState(0)
-  const [pageCount, setPageCount] = useState(0)
-  const [isDocumentReady, setIsDocumentReady] = useState(false)
-  const [displayZoom, setDisplayZoom] = useState(PDF_ZOOM_DEFAULT)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  const sourceValue = source.kind === 'url' ? source.url : source.buffer
   /**
    * The buffer copy (`slice(0)`) is load-bearing: pdf.js transfers — and
    * detaches — the ArrayBuffer it receives to its worker, so handing over the
    * caller's buffer would leave it unusable on the next render or remount.
    */
-  const file = useMemo(
-    () => (source.kind === 'url' ? source.url : { data: new Uint8Array(source.buffer.slice(0)) }),
-    [sourceValue]
+  const file = useMemo(() => ({ data: new Uint8Array(buffer.slice(0)) }), [buffer])
+
+  /**
+   * Sizes every page before showing the first, so nothing moves under the reader, then reads their
+   * text one page at a time, leaving the worker free to draw in between.
+   */
+  useEffect(() => {
+    if (!pdf) return
+    let cancelled = false
+    async function readPages(loadedPdf: LoadedPdf) {
+      const loaded = await Promise.all(
+        Array.from({ length: loadedPdf.numPages }, (_, index) =>
+          loadedPdf.getPage(index + 1).catch(() => null)
+        )
+      )
+      if (cancelled) return
+      setPages(loaded)
+
+      const texts: string[] = []
+      for (const page of loaded) {
+        const content = await page?.getTextContent().catch(() => null)
+        if (cancelled) return
+        texts.push(content ? plainText(content) : '')
+        if (texts.length % TEXT_BATCH_PAGES === 0 || texts.length === loaded.length) {
+          setPageTexts([...texts])
+        }
+      }
+    }
+    void readPages(pdf)
+    return () => {
+      cancelled = true
+    }
+  }, [pdf])
+
+  /** Stable, because react-pdf hands it to every open page's context. */
+  const handleInternalLink = useCallback<NonNullable<DocumentProps['onItemClick']>>(
+    ({ pageNumber }) => goToPage(pageNumber),
+    [goToPage]
   )
 
-  /**
-   * The first non-zero measurement applies immediately so the document renders
-   * without delay (a hidden container reports zero width and must not consume
-   * the immediate slot); subsequent ones (panel-divider drags) are debounced
-   * because every pageWidth change makes pdf.js re-rasterise all page canvases
-   * — per-tick updates during a drag would re-render the whole document
-   * continuously.
-   */
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    let hasMeasured = false
-    let debounce: ReturnType<typeof setTimeout> | undefined
-    const observer = new ResizeObserver(([entry]) => {
-      const { width } = entry.contentRect
-      if (!hasMeasured) {
-        if (width <= 0) return
-        hasMeasured = true
-        setContainerWidth(width)
-        return
-      }
-      clearTimeout(debounce)
-      debounce = setTimeout(() => setContainerWidth(width), PDF_RESIZE_DEBOUNCE_MS)
-    })
-    observer.observe(container)
-    return () => {
-      clearTimeout(debounce)
-      observer.disconnect()
-    }
-  }, [])
-
-  /**
-   * 100% zoom fits the page to the panel width (pdf.js re-renders the canvas
-   * at the target width, so upscaling past the page's natural print size
-   * stays crisp). Matches the DOCX preview's fit-to-width semantics.
-   */
-  const pageWidth = containerWidth > 0 ? containerWidth - 2 * PDF_VIEWER_PADDING : undefined
-  pageWidthRef.current = pageWidth
-
-  const applyZoomAt = useCallback((next: number, anchorX: number, anchorY: number) => {
-    const container = containerRef.current
-    const wrapper = pagesWrapperRef.current
-    const padWrapper = paddingWrapperRef.current
-    const pw = pageWidthRef.current
-    if (!container || !wrapper) return
-    const ratio = next / zoomRef.current
-    wrapper.style.zoom = String(next)
-    if (padWrapper && pw !== undefined) {
-      padWrapper.style.minWidth = `${pw * next + 2 * PDF_VIEWER_PADDING}px`
-    }
-    // Padding is outside the zoom subtree, so offset the anchor by it before scaling.
-    container.scrollLeft =
-      (container.scrollLeft + anchorX - PDF_VIEWER_PADDING) * ratio + PDF_VIEWER_PADDING - anchorX
-    container.scrollTop =
-      (container.scrollTop + anchorY - PDF_VIEWER_PADDING) * ratio + PDF_VIEWER_PADDING - anchorY
-    zoomRef.current = next
-    setDisplayZoom(next)
-  }, [])
-
-  const scrollToPage = (page: number) => {
-    const container = containerRef.current
-    if (container && zoomRef.current !== PDF_ZOOM_DEFAULT) {
-      applyZoomAt(PDF_ZOOM_DEFAULT, container.clientWidth / 2, container.clientHeight / 2)
-    }
-
-    const wrapper = pageRefs.current[page - 1]
-    if (wrapper && container) {
-      container.scrollTo({ top: wrapper.offsetTop - 16, behavior: 'smooth' })
-    }
-  }
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container || pageCount === 0) return
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const pageNum = Number((entry.target as HTMLElement).dataset.page)
-            if (pageNum) setCurrentPage(pageNum)
-          }
-        }
-      },
-      { root: container, threshold: 0.5 }
-    )
-
-    for (const wrapper of pageRefs.current) {
-      if (wrapper) observer.observe(wrapper)
-    }
-
-    return () => observer.disconnect()
-  }, [pageCount])
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    return bindPreviewWheelZoom(container, (e) => {
-      const next = Math.min(
-        PDF_ZOOM_MAX,
-        Math.max(PDF_ZOOM_MIN, zoomRef.current * (1 - e.deltaY * 0.005))
-      )
-      const rect = container.getBoundingClientRect()
-      applyZoomAt(next, e.clientX - rect.left, e.clientY - rect.top)
-    })
-  }, [applyZoomAt])
+  const releasePage = useCallback((number: number) => pages?.[number - 1]?.cleanup(), [pages])
 
   return (
     <div className='flex flex-1 flex-col overflow-hidden'>
-      {pageCount > 0 && !loadError && (
-        <PreviewToolbar
-          navigation={{
-            current: currentPage,
-            total: pageCount,
-            label: 'page',
-            onPrevious: () => {
-              const prev = Math.max(1, currentPage - 1)
-              setCurrentPage(prev)
-              scrollToPage(prev)
-            },
-            onNext: () => {
-              const next = Math.min(pageCount, currentPage + 1)
-              setCurrentPage(next)
-              scrollToPage(next)
-            },
-          }}
-          zoom={{
-            label: `${Math.round(displayZoom * 100)}%`,
-            canZoomOut: displayZoom > PDF_ZOOM_MIN,
-            canZoomIn: displayZoom < PDF_ZOOM_MAX,
-            onZoomOut: () => {
-              const c = containerRef.current
-              applyZoomAt(
-                Math.max(PDF_ZOOM_MIN, zoomRef.current / PDF_ZOOM_STEP),
-                c ? c.clientWidth / 2 : 0,
-                c ? c.clientHeight / 2 : 0
-              )
-            },
-            onZoomIn: () => {
-              const c = containerRef.current
-              applyZoomAt(
-                Math.min(PDF_ZOOM_MAX, zoomRef.current * PDF_ZOOM_STEP),
-                c ? c.clientWidth / 2 : 0,
-                c ? c.clientHeight / 2 : 0
-              )
-            },
-          }}
-        />
-      )}
+      {pageCount > 0 && <PreviewToolbar {...toolbar} />}
 
       <div
-        ref={containerRef}
-        className='relative flex flex-1 items-start overflow-auto bg-[var(--surface-1)]'
+        ref={scrollRef}
+        className='relative flex-1 [scrollbar-gutter:stable] overflow-auto bg-[var(--surface-1)]'
       >
-        {!isDocumentReady && PREVIEW_LOADING_OVERLAY}
-        <ReactPdfDocument
-          file={file}
-          onLoadSuccess={({ numPages }) => {
-            setPageCount(numPages)
-            setCurrentPage(1)
-            setLoadError(null)
-            setIsDocumentReady(true)
-          }}
-          onLoadError={(err) => {
-            logger.error('PDF load failed', { error: err.message })
-            setLoadError(err.message)
-            setIsDocumentReady(true)
-          }}
-          error={<PdfError error={loadError ?? 'Failed to load PDF'} />}
-          className='mx-auto'
-        >
-          <div
-            ref={paddingWrapperRef}
-            style={{
-              padding: PDF_VIEWER_PADDING,
-              minWidth:
-                pageWidth !== undefined
-                  ? `${pageWidth * displayZoom + 2 * PDF_VIEWER_PADDING}px`
-                  : undefined,
-            }}
-          >
-            <div ref={pagesWrapperRef} style={{ width: pageWidth }}>
-              {Array.from({ length: pageCount }, (_, i) => (
-                <div
-                  key={i}
-                  ref={(el) => {
-                    pageRefs.current[i] = el
-                  }}
-                  data-page={i + 1}
-                  className='mb-4 overflow-clip rounded-md shadow-medium'
-                >
-                  <ReactPdfPage
-                    pageNumber={i + 1}
-                    width={pageWidth}
-                    className='overflow-clip! [&_.textLayer]:overflow-clip!'
-                    renderTextLayer
-                    renderAnnotationLayer={false}
-                    aria-label={`${filename} page ${i + 1}`}
-                  />
-                </div>
-              ))}
-            </div>
+        {!pages && !loadError && !passwordRequest && PREVIEW_LOADING_OVERLAY}
+        {loadError && (
+          <div className='absolute inset-0 flex'>
+            <PreviewError label='PDF' error={previewFailureReason(loadError)} />
           </div>
-        </ReactPdfDocument>
+        )}
+        {passwordRequest && (
+          <div className='absolute inset-0 flex items-center justify-center p-6'>
+            <PdfPasswordForm
+              isIncorrect={passwordRequest.isIncorrect}
+              onSubmit={passwordRequest.submit}
+            />
+          </div>
+        )}
+        {/* The padding `usePagedView` measures from. */}
+        <div className='mx-auto w-max p-6'>
+          <div ref={contentRef} className='relative'>
+            <ReactPdfDocument
+              file={file}
+              loading={null}
+              error={null}
+              externalLinkTarget='_blank'
+              onItemClick={handleInternalLink}
+              onPassword={(submit, reason) =>
+                setPasswordRequest({
+                  isIncorrect: reason === PasswordResponses.INCORRECT_PASSWORD,
+                  submit: (password) => {
+                    setPasswordRequest(null)
+                    submit(password)
+                  },
+                })
+              }
+              onLoadSuccess={setPdf}
+              onLoadError={(error) => {
+                logger.error('PDF load failed', { error: error.message })
+                setLoadError(error)
+              }}
+            >
+              {pages?.map((page, index) => (
+                <PdfPage
+                  key={index}
+                  number={index + 1}
+                  aspectRatio={pageAspectRatio(page)}
+                  text={pageTexts[index]}
+                  scale={drawnScale}
+                  scrollRef={scrollRef}
+                  onPutAway={releasePage}
+                  label={`${filename} page ${index + 1}`}
+                />
+              ))}
+            </ReactPdfDocument>
+          </div>
+        </div>
       </div>
     </div>
   )

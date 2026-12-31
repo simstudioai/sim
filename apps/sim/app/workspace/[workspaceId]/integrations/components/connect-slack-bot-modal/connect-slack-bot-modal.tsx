@@ -85,9 +85,7 @@ function getSlashCommandsError(commands: readonly SlackSlashCommandDraft[]): str
 }
 
 function getAgentDescriptionError(description: string): string | null {
-  return description.trim().length > 300
-    ? 'Slack Agent View descriptions must be 300 characters or fewer.'
-    : null
+  return description.trim().length > 300 ? 'Descriptions must be 300 characters or fewer.' : null
 }
 
 interface ConnectSlackBotModalProps {
@@ -249,7 +247,7 @@ export function ConnectSlackBotModal({
       setCreated(true)
       onCreated?.(credentialId)
     } catch (err: unknown) {
-      setCreateError(getErrorMessage(err, 'Could not connect the Slack bot.'))
+      setCreateError(getErrorMessage(err, 'Failed to connect the Slack bot. Try again.'))
       logger.error('Failed to add custom Slack bot credential', err)
     }
   }
@@ -311,10 +309,10 @@ export function ConnectSlackBotModal({
           reconnect={isReconnect}
         />
       </Wizard.Step>
-      <Wizard.Step title='Install and paste your Bot Token' canAdvance={botToken.trim().length > 0}>
+      <Wizard.Step title='Install and paste your bot token' canAdvance={botToken.trim().length > 0}>
         <StepToken value={botToken} onChange={setBotToken} reconnect={isReconnect} />
       </Wizard.Step>
-      <Wizard.Step title='Paste your Signing Secret' canAdvance={signingSecret.trim().length > 0}>
+      <Wizard.Step title='Paste your signing secret' canAdvance={signingSecret.trim().length > 0}>
         <StepSecret value={signingSecret} onChange={setSigningSecret} />
       </Wizard.Step>
       <Wizard.Step title='All set'>
@@ -344,10 +342,10 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-[var(--text-secondary)] text-xs tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-xs text-[var(--text-secondary)] tabular-nums'>
         {n}
       </span>
-      <div className='min-w-0 flex-1 text-[var(--text-secondary)] text-sm leading-relaxed'>
+      <div className='min-w-0 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]'>
         {children}
       </div>
     </li>
@@ -403,7 +401,7 @@ function StepConfigure({
         value={appDescription}
         onChange={onAppDescriptionChange}
         placeholder={
-          reconnect ? 'Optional description' : "Optional — shown on the bot's Slack profile"
+          reconnect ? 'Optional description' : "Optional, shown on the bot's Slack profile"
         }
         maxLength={140}
         error={descriptionError}
@@ -414,7 +412,7 @@ function StepConfigure({
           title='Additional permissions'
           hint={
             allSelected
-              ? 'All additional permissions enabled — the bot can read messages, react, access files and users, and people can authorize it through Connected accounts.'
+              ? 'The bot can read messages, react, access files and users, and people can authorize it through Connected accounts.'
               : undefined
           }
         >
@@ -534,10 +532,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
           </a>
           .
         </SubStep>
-        <SubStep n={2}>
-          Keep its existing App Manifest and permissions. Reconnecting updates only the credentials
-          saved in Sim.
-        </SubStep>
+        <SubStep n={2}>Leave its app manifest and permissions unchanged.</SubStep>
       </SubStepList>
     )
   }
@@ -546,7 +541,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
     <div className='space-y-4'>
       <SubStepList>
         <SubStep n={1}>
-          <div>Open Slack with the manifest for your selected permissions already filled in:</div>
+          <div>Open Slack with your selected permissions already filled in:</div>
           <div className='mt-2'>
             <SlackAppManifest manifest={manifestJson} createAppUrl={createAppUrl} />
           </div>
@@ -576,7 +571,7 @@ function StepSecret({ value, onChange }: SecretStepProps) {
         <SubStep n={3}>Paste it into the field below.</SubStep>
       </SubStepList>
       <SecretField
-        label='Signing Secret'
+        label='Signing secret'
         value={value}
         onChange={onChange}
         placeholder='Paste your signing secret'
@@ -607,7 +602,7 @@ function StepToken({ value, onChange, reconnect }: SecretStepProps & { reconnect
         </SubStep>
         <SubStep n={3}>Paste it into the field below, then click Next.</SubStep>
       </SubStepList>
-      <SecretField label='Bot Token' value={value} onChange={onChange} placeholder='xoxb-...' />
+      <SecretField label='Bot token' value={value} onChange={onChange} placeholder='xoxb-...' />
     </div>
   )
 }
@@ -644,14 +639,14 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
         <Loader className='size-6 animate-spin text-[var(--text-muted)]' />
-        <p className='text-[var(--text-secondary)] text-sm'>Verifying your bot and connecting…</p>
+        <p className='text-sm text-[var(--text-secondary)]'>Connecting your bot...</p>
       </div>
     )
   }
   if (error) {
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
-        <p className='max-w-sm text-[var(--text-error)] text-sm leading-relaxed'>{error}</p>
+        <p className='max-w-sm text-sm leading-relaxed text-[var(--text-error)]'>{error}</p>
         <Chip onClick={onRetry}>Try again</Chip>
       </div>
     )
@@ -660,13 +655,13 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-4 py-10 text-center'>
         <div className='space-y-1'>
-          <p className='text-[var(--text-primary)] text-base'>
+          <p className='text-base text-[var(--text-primary)]'>
             {searchOnly ? 'Slack app connected' : 'Bot connected'}
           </p>
-          <p className='max-w-sm text-[var(--text-secondary)] text-sm leading-relaxed'>
+          <p className='max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]'>
             {searchOnly
               ? 'Click Done to verify member access.'
-              : "It's now selectable in Slack triggers and actions across this workspace. Click Done to finish."}
+              : 'You can now use it in Slack triggers and actions in this workspace.'}
           </p>
         </div>
       </div>

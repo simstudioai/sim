@@ -11,8 +11,8 @@ import {
 import { otterConnectorMeta } from '@/connectors/otter/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
-  CONNECTOR_TEXT_DOCUMENT_MAX_BYTES,
   computeContentHash,
+  CONNECTOR_TEXT_DOCUMENT_MAX_BYTES,
   joinTagArray,
   markSkipped,
   parseOptionalUnlimitedSafeInteger,
@@ -96,8 +96,7 @@ const LISTED_HASH = /^otter:v2:(transcript|notes):([0-9a-f]{64}):(settled|d\d{8}
 const HYDRATED_HASH = /^otter:v2:(transcript|notes):([0-9a-f]{64}):(settled|d\d{8}):([0-9a-f]{64})$/
 
 type OtterContentHash =
-  | { kind: 'listed'; version: string }
-  | { kind: 'hydrated'; version: string; text: string }
+  { kind: 'listed'; version: string } | { kind: 'hydrated'; version: string; text: string }
 
 function parseContentHash(hash: string): OtterContentHash | null {
   const listed = LISTED_HASH.exec(hash)

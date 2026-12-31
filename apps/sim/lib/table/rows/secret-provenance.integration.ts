@@ -10,6 +10,7 @@ import * as schema from '@sim/db/schema'
 import { userTableRows } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { loggingSessionMock } from '@sim/testing'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateShortId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -73,7 +74,7 @@ vi.mock('@/lib/table/dispatcher', () => ({
   listActiveDispatches: vi.fn(async () => []),
   markActiveDispatchesCancelled: vi.fn(async () => []),
 }))
-vi.mock('@/lib/core/config/env-flags', () => ({ isTriggerDevEnabled: false }))
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 vi.mock('@/lib/logs/execution/logging-session', () => loggingSessionMock)
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
 vi.mock('@/lib/workflows/executor/execution-core', () => ({
@@ -204,7 +205,8 @@ describe('table provenance in PostgreSQL', () => {
         group_id text NOT NULL, status text NOT NULL, execution_id text, job_id text,
         workflow_id text NOT NULL, error text, running_block_ids text[] NOT NULL DEFAULT '{}',
         block_errors jsonb NOT NULL DEFAULT '{}', cancelled_at timestamp,
-        capability_governed_user_id text, enrichment_details jsonb,
+        capability_governed_user_id text,
+        capability_governed_holds_grants boolean NOT NULL DEFAULT false, enrichment_details jsonb,
         updated_at timestamp NOT NULL DEFAULT now(), PRIMARY KEY (row_id, group_id)
       );
       CREATE TABLE user_table_row_secret_provenance (
@@ -354,6 +356,7 @@ describe('table provenance in PostgreSQL', () => {
         data: { retained: 'patched' },
         secretProvenance: { complete: true, columns: {} },
         capabilityGovernedUserId: null,
+        capabilityGovernedHoldsGrants: false,
       },
       table,
       'request-1',
@@ -417,6 +420,7 @@ describe('table provenance in PostgreSQL', () => {
           data: {},
           secretProvenance: undefined,
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: { 'group-1': running },
           cancellationGuard: { ...guard, allowNewExecution: true },
         },
@@ -436,6 +440,7 @@ describe('table provenance in PostgreSQL', () => {
           data: {},
           secretProvenance: { complete: true, columns: {} },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: { 'group-1': null },
           cancellationGuard: guard,
         },
@@ -457,6 +462,7 @@ describe('table provenance in PostgreSQL', () => {
             columns: { derived: { version: 1, complete: true, entries: [], scope } },
           },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: { 'group-1': { ...running, status: 'completed' } },
           cancellationGuard: guard,
         },
@@ -506,6 +512,7 @@ describe('table provenance in PostgreSQL', () => {
             data: {},
             secretProvenance: undefined,
             capabilityGovernedUserId: null,
+            capabilityGovernedHoldsGrants: false,
             executionsPatch: { 'other-group': null, 'group-1': null },
             cancellationGuard: { groupId: 'group-1', executionId: 'old-execution' },
           },
@@ -539,6 +546,7 @@ describe('table provenance in PostgreSQL', () => {
             columns: { retained: { version: 1, complete: true, entries: [], scope } },
           },
           capabilityGovernedUserId: null,
+          capabilityGovernedHoldsGrants: false,
           executionsPatch: {
             'group-1': {
               status: 'completed',
@@ -639,7 +647,7 @@ describe('table provenance in PostgreSQL', () => {
         }
       )
       await executeWorkflow(
-        { id: 'workflow-1', userId: 'user-1', workspaceId: 'workspace-1' },
+        { id: 'workflow-1', userId: 'user-1', ownerIsStandIn: false, workspaceId: 'workspace-1' },
         'request-1',
         {},
         'user-1',

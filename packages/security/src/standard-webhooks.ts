@@ -14,8 +14,7 @@ type StandardWebhookFailure =
   | 'no_matching_signature'
 
 type StandardWebhookVerification =
-  | { valid: true }
-  | { valid: false; reason: StandardWebhookFailure }
+  { valid: true } | { valid: false; reason: StandardWebhookFailure }
 
 interface VerifyStandardWebhookOptions {
   /** Signing secret, `whsec_<base64>` or bare base64. */

@@ -10,6 +10,7 @@ import {
 } from '@/lib/api/server/routes'
 import { createInternalResourceConcealmentPolicy } from '@/lib/api/server/routes/resource-concealment'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
+import { IntegrationNotAllowedError } from '@/lib/permission-groups/permission-check'
 import { executeSelector } from '@/lib/selectors/application/execute-selector'
 import { selectorOperations } from '@/lib/selectors/application/operations'
 import {
@@ -17,7 +18,6 @@ import {
   SelectorContextUnavailableError,
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
-import { IntegrationNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 const PRIVATE_NO_STORE = { 'Cache-Control': 'private, no-store' } as const
 const SELECTOR_SCOPE_NOT_FOUND = 'Selector scope not found'
@@ -26,7 +26,7 @@ const selectorOperationErrorPolicy = extendInternalErrorPolicy(
   internalOrchestrationErrorPolicy,
   (error) => {
     if (error instanceof SelectorContextUnavailableError) {
-      return internalErrorResponse(400, { error: 'Context unavailable' }, PRIVATE_NO_STORE)
+      return internalErrorResponse(400, { error: error.message }, PRIVATE_NO_STORE)
     }
     if (error instanceof SelectorConnectionUnavailableError) {
       return internalErrorResponse(
@@ -36,9 +36,10 @@ const selectorOperationErrorPolicy = extendInternalErrorPolicy(
       )
     }
     /**
-     * The integration allowlist refusal, which is deliberately the one selector
-     * failure that names itself. The other three are normalized so a caller
-     * cannot probe a scope or a credential through them; this one reports the
+     * The integration allowlist refusal, which deliberately names itself. A context
+     * refusal names only what the selector manifest or the caller's own request
+     * says; the connection and options failures are normalized so a caller cannot
+     * probe a scope or a credential through them. This one reports the
      * caller's OWN permission group against their own workspace, tells them the
      * remedy is an admin changing the allowlist rather than a broken connection,
      * and reveals nothing they could not read off the block toolbar.

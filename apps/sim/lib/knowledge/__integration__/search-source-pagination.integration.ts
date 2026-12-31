@@ -16,7 +16,7 @@ import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
 } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
-import { listSearchSources } from '@/lib/knowledge/application/search-sources'
+import { listSearchSources } from '@/ee/sim-search/application/search-sources'
 
 const ids = createKnowledgeAclFixtureIds()
 const alice = { kind: 'session' as const, userId: ids.aliceId, sessionId: 'fixture-alice' }

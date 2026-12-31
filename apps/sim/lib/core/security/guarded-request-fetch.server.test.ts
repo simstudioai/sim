@@ -25,7 +25,6 @@ const { mockAgent, mockUndiciRequest } = vi.hoisted(() => {
 vi.mock('undici', () => ({ Agent: mockAgent, request: mockUndiciRequest, fetch: vi.fn() }))
 
 declare module '@/lib/core/security/input-validation.server?guarded-request-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient re-declaration for the query-suffixed specifier
   export * from '@/lib/core/security/input-validation.server'
 }
 

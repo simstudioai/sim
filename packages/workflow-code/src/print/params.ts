@@ -25,13 +25,13 @@ import {
   typedForBuilder,
 } from '../catalog/surface'
 import type { CatalogBlock, CatalogSubBlock } from '../catalog/types'
-import { type CodeFileLanguage, checkCodeFileBijection } from '../code-files'
+import { checkCodeFileBijection, type CodeFileLanguage } from '../code-files'
 import { diagnostic } from '../diagnostics/factory'
 import type { ResponseForm } from '../forms/response'
 import {
+  jsonFieldText,
   JsonRef,
   type JsonTree,
-  jsonFieldText,
   parseJsonField,
   refDeclaresString,
   refValueKind,
@@ -45,7 +45,7 @@ import { structuredCodec } from '../structured'
 import { anchors } from './comments'
 import { foldCodePath, type PrintContext } from './context'
 import { printKey } from './strings'
-import { arrayExpr, type Expr, objectExpr, type Property, pathDepth } from './syntax'
+import { arrayExpr, type Expr, objectExpr, pathDepth, type Property } from './syntax'
 import { printTools, storedSecret } from './tools'
 import { type FieldContext, type PrintedValue, refExpr } from './values'
 

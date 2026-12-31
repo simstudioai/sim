@@ -1,0 +1,155 @@
+'use client'
+
+import { useState } from 'react'
+import { Chip, ChipLink, Label } from '@sim/emcn'
+import { Loader } from '@sim/emcn/icons'
+import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
+import { LinkResultsModal } from '@/app/o/[organizationId]/settings/components/glean-import/link-results-modal'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import {
+  BLOCKED_TEXT,
+  describeLast,
+  describeLastRun,
+  describeOutcomes,
+} from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import {
+  type useGleanOrganizationImport,
+  useStartGleanOrganizationRun,
+} from '@/hooks/queries/glean-import'
+
+interface OrganizationContentProps {
+  organizationId: string
+  query: ReturnType<typeof useGleanOrganizationImport>
+  /** Where an admin signs in to their own Glean. */
+  onOpenOwnImport: () => void
+}
+
+/** What belongs to everyone, which only an admin brings. One row for each type. */
+export function OrganizationContent({
+  organizationId,
+  query,
+  onOpenOwnImport,
+}: OrganizationContentProps) {
+  return (
+    <SettingsSection label='For the whole organization'>
+      {query.data ? (
+        <ul className='rounded-lg border border-[var(--border)]'>
+          <GoLinksRow
+            organizationId={organizationId}
+            state={query.data}
+            onOpenOwnImport={onOpenOwnImport}
+          />
+        </ul>
+      ) : query.isError ? (
+        <LoadFailed
+          message="Couldn't load what your organization can bring"
+          isRetrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      ) : (
+        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
+      )}
+    </SettingsSection>
+  )
+}
+
+interface GoLinksRowProps extends Omit<OrganizationContentProps, 'query'> {
+  state: GleanOrganizationImport
+}
+
+function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps) {
+  const { blocked, run, lastImport: last } = state
+  const look = useStartGleanOrganizationRun(organizationId)
+  const [isAddOpen, setIsAddOpen] = useState(false)
+  /** Which import's, since another admin can finish one while these are read. */
+  const [resultsOf, setResultsOf] = useState<string | null>(null)
+  const adding = run?.action === 'import' ? run : null
+
+  const detail = () => {
+    if (adding) {
+      const progress = `${adding.done.toLocaleString()} of ${adding.total.toLocaleString()}`
+      return adding.status === 'paused'
+        ? `Stopped at ${progress}. It carries on when importing is turned on again.`
+        : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page, and Sim keeps going.`
+    }
+    if (blocked) return BLOCKED_TEXT[blocked]
+    if (!last) {
+      return "Bring your company's go links into Sim for everyone. You choose which before anything is added."
+    }
+    return describeLast(last)
+  }
+
+  const control = () => {
+    if (adding && adding.status !== 'paused') {
+      return (
+        <span className='flex items-center gap-2 text-small text-[var(--text-muted)]' role='status'>
+          <Loader animate className='size-[12px]' />
+          Adding links
+        </span>
+      )
+    }
+    if (blocked === 'not_signed_in' || blocked === 'needs_reauth') {
+      return <Chip onClick={onOpenOwnImport}>Go to My import</Chip>
+    }
+    return (
+      <Chip
+        disabled={blocked !== null || adding !== null}
+        onClick={() => {
+          look.mutate({ action: 'preview' })
+          setIsAddOpen(true)
+        }}
+      >
+        {last ? 'Look again' : 'Look for links'}
+      </Chip>
+    )
+  }
+
+  return (
+    <li className='flex flex-col gap-3 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
+      <div className='flex items-center justify-between gap-4'>
+        <div className='flex min-w-0 flex-col gap-1'>
+          <Label>Go links</Label>
+          <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail()}</p>
+        </div>
+        <div className='shrink-0'>{control()}</div>
+      </div>
+      {last && !adding && (last.outcomes.length > 0 || last.done < last.total) && (
+        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3'>
+          <p className='text-caption text-pretty text-[var(--text-body)]'>
+            {/* Otherwise the row above says it. */}
+            {blocked && `${describeLastRun(last)} `}
+            {describeOutcomes(last)}
+          </p>
+          <div className='flex items-center gap-1'>
+            {last.outcomes.length > 0 && (
+              <Chip onClick={() => setResultsOf(last.id)}>See each link</Chip>
+            )}
+            {/* With imports off, the state does not say whether Sim Links is off too. */}
+            {blocked !== 'links_off' && blocked !== 'imports_off' && (
+              <ChipLink href={organizationRoutes(organizationId).simLinks}>Open Links</ChipLink>
+            )}
+          </div>
+        </div>
+      )}
+      {isAddOpen && (
+        <AddLinksModal
+          organizationId={organizationId}
+          state={state}
+          look={look}
+          onClose={() => setIsAddOpen(false)}
+        />
+      )}
+      {resultsOf && (
+        <LinkResultsModal
+          organizationId={organizationId}
+          runId={resultsOf}
+          onClose={() => setResultsOf(null)}
+        />
+      )}
+    </li>
+  )
+}

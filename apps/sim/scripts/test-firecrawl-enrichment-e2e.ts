@@ -49,13 +49,13 @@ interface LiveCheck {
 
 const checks: LiveCheck[] = [
   {
-    name: 'single-part-name email lookup returns a clean miss',
+    name: 'unknown person email lookup returns a free clean miss',
     config: workEmailEnrichment,
     inputs: { fullName: 'AlexandriaNoMatchFixture', companyDomain: 'example.com' },
     expectNoMatch: true,
   },
   {
-    name: 'single-part-name phone lookup returns a clean miss',
+    name: 'unknown person phone lookup returns a free clean miss',
     config: phoneNumberEnrichment,
     inputs: { fullName: 'AlexandriaNoMatchFixture', companyDomain: 'example.com' },
     expectNoMatch: true,
@@ -136,12 +136,8 @@ try {
       })
       const result = await transform(response, params)
       if (check.expectNoMatch) {
-        assert.equal(result.success, false)
-        const failure = provider.projectFailure({
-          error: result.error ?? 'Lookup failed',
-          output: result.output,
-        })
-        assert.equal(failure.status, 'no_match')
+        assert.ok(result.success, result.error)
+        assert.equal(provider.mapOutput(result.output), null)
         assert.equal(result.output.creditsUsed, 0)
       } else {
         assert.ok(result.success, result.error)

@@ -1,6 +1,6 @@
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 

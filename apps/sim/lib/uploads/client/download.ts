@@ -1,11 +1,17 @@
+import { createLogger } from '@sim/logger'
 import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
-import { requestRaw } from '@/lib/api/client/request'
+import { requestJson, requestRaw } from '@/lib/api/client/request'
 import { downloadWorkspaceFileItemsContract } from '@/lib/api/contracts/workspace-file-folders'
-import { exportWorkspaceFileSnapshotContract } from '@/lib/api/contracts/workspace-files'
+import {
+  downloadWorkspaceFileUrlContract,
+  exportWorkspaceFileSnapshotContract,
+} from '@/lib/api/contracts/workspace-files'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { isMarkdownFile } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import { servesStoredBytes } from '@/lib/workspace-files/stored-bytes'
+
+const logger = createLogger('FileDownload')
 
 /** Action-time content from the mounted viewer, scoped so another file cannot consume it. */
 export interface FileDownloadSource {
@@ -56,6 +62,16 @@ export function fileNameFromDisposition(response: Response, fallback: string): s
   return disposition.match(/filename="([^"]+)"/)?.[1] ?? fallback
 }
 
+/**
+ * Authorizes the download and records it in the audit log. The bytes then come from the serve
+ * path, which cannot record a download itself because previews read it too.
+ */
+function requestFileDownload(record: WorkspaceFileRecord) {
+  return requestJson(downloadWorkspaceFileUrlContract, {
+    params: { id: record.workspaceId, fileId: record.id },
+  })
+}
+
 export async function triggerFileDownload(
   record: WorkspaceFileRecord,
   source?: FileDownloadSource | null
@@ -77,6 +93,10 @@ export async function triggerFileDownload(
       utf8ByteLength(content, PASTE_LIMITS.RICH_MARKDOWN_BYTES) > PASTE_LIMITS.RICH_MARKDOWN_BYTES
     ) {
       saveBlob(new Blob([content], { type: 'text/markdown; charset=utf-8' }), record.name)
+      // The draft is already in the page, so a failed request must not cost the person their copy.
+      requestFileDownload(record).catch((error: unknown) =>
+        logger.warn('Failed to record a draft download', { fileId: record.id, error })
+      )
       return
     }
     const response = await requestRaw(
@@ -95,6 +115,7 @@ export async function triggerFileDownload(
     isMarkdown &&
     record.vfsNamespace !== 'uploads' &&
     (record.storageContext ?? 'workspace') === 'workspace'
+  if (!exportsMarkdown) await requestFileDownload(record)
   const url = exportsMarkdown
     ? `/api/files/export/${encodeURIComponent(record.id)}`
     : `/api/files/serve/${encodeURIComponent(record.key)}?context=${record.storageContext ?? 'workspace'}&t=${Date.now()}`

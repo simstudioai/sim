@@ -1,0 +1,85 @@
+{
+  "synthesized": "Synthesized by hand, not recorded from a real app: Zoom's meeting window as gristmill (resources/macos-meeting-ax.swift), TurnOver (Sources/Apps/Zoom/ZoomAppModule.swift) and anarlog (MeetingAdapter.swift) read it on Zoom Workplace 7.x. Replace with a scrubbed recording once one is made on a real Mac.",
+  "root": {
+    "role": "AXWindow",
+    "title": "Zoom Meeting",
+    "identifier": "zm.meeting.window.main",
+    "children": [
+      {
+        "role": "AXGroup",
+        "children": [
+          {
+            "role": "AXButton",
+            "identifier": "audio",
+            "description": "Mute"
+          },
+          {
+            "role": "AXButton",
+            "identifier": "participant",
+            "description": "Participants"
+          },
+          {
+            "role": "AXButton",
+            "identifier": "leave",
+            "description": "End"
+          }
+        ]
+      },
+      {
+        "role": "AXTabGroup",
+        "description": "grid view",
+        "children": [
+          {
+            "role": "AXTabGroup",
+            "roleDescription": "Video render",
+            "description": "Dana Kim, Computer audio unmuted, Video on"
+          },
+          {
+            "role": "AXTabGroup",
+            "roleDescription": "Video render",
+            "description": "Owen Lee, Computer audio unmuted, Video on, active speaker"
+          }
+        ]
+      },
+      {
+        "role": "AXScrollArea",
+        "children": [
+          {
+            "role": "AXOutline",
+            "description": "Participants list",
+            "children": [
+              {
+                "role": "AXRow",
+                "children": [
+                  {
+                    "role": "AXCell",
+                    "children": [
+                      {
+                        "role": "AXStaticText",
+                        "value": "Owen Lee (Host, me)"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "role": "AXRow",
+                "children": [
+                  {
+                    "role": "AXCell",
+                    "children": [
+                      {
+                        "role": "AXStaticText",
+                        "value": "Dana Kim (Guest)"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

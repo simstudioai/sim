@@ -148,11 +148,11 @@ describe('run usage limit', () => {
         return { content: '', model: request.model }
       } catch (error) {
         if (isConversationContextError(error)) throw error
-        throw new ProviderError(getErrorMessage(error), {
-          startTime: '',
-          endTime: '',
-          duration: 0,
-        })
+        throw new ProviderError(
+          getErrorMessage(error),
+          { startTime: '', endTime: '', duration: 0 },
+          { cause: error }
+        )
       }
     })
 

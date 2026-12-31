@@ -146,11 +146,54 @@ describe('a shell that is still starting', () => {
   it('refuses a shell that never began our startup files at the short bound', async () => {
     const terminal = new TerminalService({ loadCwd: () => '/tmp' })
     const running = terminal.executeTool('call-plain', 'run', { command: 'echo hi' })
+    shell('% ')
     await vi.advanceTimersByTimeAsync(8_000)
     const response = await running
 
     expect(response).toMatchObject({ ok: false, code: 'NO_SHELL_INTEGRATION' })
     expect(response.error).toContain('did not load Sim shell integration')
+    terminal.dispose()
+  })
+
+  it('waits for a shell slow to launch, whose screen holds only what ConPTY sent by itself', async () => {
+    // The first launch of PowerShell on a cold Windows machine has taken 13 s.
+    const terminal = new TerminalService({ loadCwd: () => '/tmp' })
+    const running = terminal.executeTool('call-cold', 'run', { command: 'echo hi' })
+    // Reads end anywhere, inside an escape sequence included.
+    for (const read of [
+      '\u001b[1t\u001b[?1004h\u001b[?9001h\u001b',
+      '[?25',
+      'l\u001b[2J\u001b[m\u001b[H\u001b]0;C:\\pw',
+      'sh.exe\u0007\u001b[?25h',
+    ]) {
+      shell(read)
+    }
+    await vi.advanceTimersByTimeAsync(13_000)
+    shell(`${STARTUP}${PROMPT}`)
+    await answerCommand('hi')
+
+    await expect(running).resolves.toMatchObject({ ok: true, result: { exitCode: 0 } })
+    terminal.dispose()
+  })
+
+  it.each([
+    { screen: 'stays blank', textAt: null, refusedAt: 30_000 },
+    { screen: 'first shows a prompt at 13 s', textAt: 13_000, refusedAt: 21_000 },
+  ])('refuses a shell whose screen $screen at $refusedAt ms, and no sooner', async (shown) => {
+    const terminal = new TerminalService({ loadCwd: () => '/tmp' })
+    const settled = vi.fn()
+    const running = terminal.executeTool('call-late-text', 'run', { command: 'echo hi' })
+    void running.then(settled)
+    if (shown.textAt !== null) {
+      await vi.advanceTimersByTimeAsync(shown.textAt)
+      shell('% ')
+    }
+    await vi.advanceTimersByTimeAsync(shown.refusedAt - (shown.textAt ?? 0) - 1)
+    expect(settled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(running).resolves.toMatchObject({ ok: false, code: 'NO_SHELL_INTEGRATION' })
+    expect(pty.writes).toEqual([])
     terminal.dispose()
   })
 

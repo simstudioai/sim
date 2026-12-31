@@ -68,7 +68,7 @@ it('runs the real nested scratch authorization, limit validation, snapshot read 
       }),
   })
   await materializeStreamImage(
-    { userId: 'owner', workspaceId: 'workspace', chatId: 'chat' },
+    { userId: 'owner', userIsActing: true, workspaceId: 'workspace', chatId: 'chat' },
     { requestId: 'request', reference: '/tmp/my%20chart.png' }
   )
   expect(mocks.snapshot).toHaveBeenCalledWith(

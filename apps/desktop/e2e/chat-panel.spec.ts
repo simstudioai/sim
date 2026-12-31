@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { bundleSimFixture, type DesktopBridge, expect, test } from './harness'
+import { bundleSimFixture, type DesktopBridge, expect, focusFirstWindow, test } from './harness'
 import { serveSignedIn } from './session-fixture'
 
 const FIXTURE = fileURLToPath(new URL('../../sim/scripts/fixtures/chat-panel.tsx', import.meta.url))
@@ -33,17 +33,6 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     const inputSession = await page.context().newCDPSession(page)
-    const focusShell = async () => {
-      await app.evaluate(({ app, BrowserWindow }) => {
-        app.focus({ steal: true })
-        BrowserWindow.getAllWindows()[0].focus()
-      })
-      await expect
-        .poll(() =>
-          app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFocused())
-        )
-        .toBe(true)
-    }
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]
       // Keep the physical window inside the small displays used by macOS CI.
@@ -56,7 +45,7 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
       BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(0.5)
     )
     expect(errors).toEqual([])
-    await focusShell()
+    await focusFirstWindow(app)
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1440)
     const storage = () => page.evaluate(() => JSON.stringify(localStorage))
     const panel = page.locator('[data-mothership-panel]')
@@ -66,7 +55,7 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
       await expect.poll(width).toBeCloseTo(expected, 0)
     }
     const beginDrag = async () => {
-      await focusShell()
+      await focusFirstWindow(app)
       await divider.hover({ position: { x: 4, y: 100 } })
       const rect = await panel.boundingBox()
       if (!rect) throw new Error('Missing panel bounds')
@@ -321,7 +310,7 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
         await page.getByRole('button', { name: 'pending:native', exact: true }).click()
         await expectWidth(720)
         await dragTo(698)
-        await focusShell()
+        await focusFirstWindow(app)
         await page.getByRole('button', { name: 'Start browser', exact: true }).click()
         await expect.poll(nativeBounds).not.toBeNull()
         const bounds = await nativeBounds()

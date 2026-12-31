@@ -468,7 +468,7 @@ export function useOAuthChipConnection({
     // refetches here and the row would read "Connected" yet stay clickable.
     void settleFromCredentials()
     if (attempt?.status === 'connected') {
-      toast.success(`${attempt.displayName} connected successfully.`)
+      toast.success(`${attempt.displayName} connected`)
     }
   }, [connectionStatus, settleFromCredentials])
 

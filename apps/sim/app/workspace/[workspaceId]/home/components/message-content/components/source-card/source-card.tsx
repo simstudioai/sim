@@ -96,7 +96,7 @@ function SourceActions({ source, onSummarize }: SourceActionsProps) {
         )}
         <DropdownMenuItem
           onSelect={async () => {
-            if (!(await copy(source.url))) toast.error('Unable to copy link')
+            if (!(await copy(source.url))) toast.error('Failed to copy link')
           }}
         >
           <LinkIcon className='size-[14px]' />
@@ -158,7 +158,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             data-source-link=''
             onClick={navigate}
             onAuxClick={navigate}
-            className='min-w-0 flex-1 text-[var(--text-body)] text-sm no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
+            className='min-w-0 flex-1 text-sm text-[var(--text-body)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
           >
             <OverflowText
               label={source.title?.trim() || sourceLabel(source)}
@@ -167,7 +167,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           </a>
           <OverflowText
             label={meta.join(' · ')}
-            className='max-w-[40%] shrink-0 text-[var(--text-tertiary)] text-caption'
+            className='max-w-[40%] shrink-0 text-caption text-[var(--text-tertiary)]'
           />
           <SourceActions source={source} />
         </div>
@@ -189,21 +189,21 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             data-source-link=''
             onClick={navigate}
             onAuxClick={navigate}
-            className='min-w-0 flex-1 text-[var(--text-body)] text-small no-underline [overflow-wrap:anywhere] focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
+            className='min-w-0 flex-1 text-small [overflow-wrap:anywhere] text-[var(--text-body)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
           >
             {sourceLabel(source)}
           </a>
-          <div className='-top-1.5 absolute right-0'>
+          <div className='absolute -top-1.5 right-0'>
             <SourceActions source={source} onSummarize={onSummarize} />
           </div>
         </div>
         <div className='flex min-w-0 flex-col gap-1 pl-6'>
           <OverflowText
             label={meta.join(' · ')}
-            className='text-[var(--text-tertiary)] text-caption'
+            className='text-caption text-[var(--text-tertiary)]'
           />
           {source.snippet && (
-            <p className='line-clamp-3 text-[var(--text-body)] text-small [overflow-wrap:anywhere]'>
+            <p className='line-clamp-3 text-small [overflow-wrap:anywhere] text-[var(--text-body)]'>
               {highlightTerms(source.snippet, query)}
             </p>
           )}

@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
-  peopleDirectoryEntry as entry,
-  peopleDirectoryIssue as issue,
   member,
   organization,
+  peopleDirectoryEntry as entry,
+  peopleDirectoryIssue as issue,
   user,
 } from '@sim/db/schema'
 import { jsonResponse } from '@sim/testing/helpers/http'

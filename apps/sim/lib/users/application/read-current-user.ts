@@ -1,9 +1,40 @@
-import type { UserProfileApiUser, UserSettingsApi } from '@/lib/api/contracts/user'
+import type { Principal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
+import type { CurrentUserSettingsApi, UserProfileApiUser } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { userAccountOperations } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
 import { getUserProfile, getUserSettings } from '@/lib/users/queries'
+
+const logger = createLogger('CurrentUserSettings')
+
+/**
+ * Whether the person's organization turned browser telemetry off, or `null` when that cannot be
+ * read. A failed lookup must not take the rest of the person's settings down with it.
+ */
+async function readTelemetryWithheld(
+  principal: Principal,
+  userId: string
+): Promise<boolean | null> {
+  try {
+    // permission-group-enforced: telemetry.browser — the browser collects only when the settings read reports it on
+    return await withoutExemptionListener(() =>
+      isCapabilityWithheldForUser(userId, 'telemetry.browser', {
+        grants: principalHoldsGrants(principal, userId),
+      })
+    )
+  } catch (error) {
+    logger.warn('Could not read the browser telemetry policy; reporting telemetry off', {
+      userId,
+      error,
+    })
+    return null
+  }
+}
 
 export const getCurrentUserProfileUseCase: OperationUseCase<
   typeof userAccountOperations.readProfile,
@@ -22,11 +53,20 @@ export const getCurrentUserProfileUseCase: OperationUseCase<
 export const getCurrentUserSettingsUseCase: OperationUseCase<
   typeof userAccountOperations.readSettings,
   Record<string, never>,
-  UserSettingsApi
+  CurrentUserSettingsApi
 > = {
   operation: userAccountOperations.readSettings,
   async execute({ principal }) {
     const userId = await authorizeAccountPreferences(principal, userAccountOperations.readSettings)
-    return getUserSettings(userId)
+    const [settings, telemetryWithheld] = await Promise.all([
+      getUserSettings(userId),
+      readTelemetryWithheld(principal, userId),
+    ])
+    return {
+      ...settings,
+      // Unknown policy reports telemetry off; turning it on re-checks the policy on save.
+      telemetryEnabled: settings.telemetryEnabled && telemetryWithheld === false,
+      telemetryManagedByOrganization: telemetryWithheld === true,
+    }
   },
 }

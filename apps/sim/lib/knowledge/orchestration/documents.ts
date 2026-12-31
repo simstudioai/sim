@@ -5,12 +5,13 @@ import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { reclaimStaleDocumentProcessingClaim } from '@/lib/knowledge/documents/processing-claim'
 import { dispatchDocumentProcessing } from '@/lib/knowledge/documents/processing-dispatch'
 import {
   createDocumentRecords,
   createSingleDocument,
-  type DocumentData,
   deleteDocument,
+  type DocumentData,
   getDocumentByUploadId,
   markDocumentAsFailedTimeout,
   type ProcessingOptions,
@@ -495,6 +496,7 @@ export interface PerformRetryKnowledgeDocumentParams {
     mimeType: string
     processingStatus: string
     processingOutcome?: DocumentProcessingOutcome
+    processingStartedAt?: Date | null
     connectorId?: string | null
     contentHash?: string | null
   }
@@ -502,7 +504,12 @@ export interface PerformRetryKnowledgeDocumentParams {
   requestId?: string
 }
 
-/** Re-queues a failed document for indexing. Not audited: no document state a user chose changes. */
+/**
+ * Re-queues a failed document for indexing, or a stalled one: a `processing` run past its lifetime
+ * is first recorded as timed out, the same step {@link performMarkKnowledgeDocumentTimedOut} takes,
+ * or reopened when it has no start time to time out, so the list can offer Retry on it as it does
+ * on a failure. Not audited: no document state a user chose changes.
+ */
 export async function performRetryKnowledgeDocumentProcessing(
   params: PerformRetryKnowledgeDocumentParams
 ): Promise<PerformKnowledgeDocumentProcessingResult> {
@@ -535,7 +542,29 @@ export async function performRetryKnowledgeDocumentProcessing(
    * the same grace the sweep uses; this check only rejects the states no retry
    * can ever apply to.
    */
-  if (document.processingStatus !== 'failed' && document.processingStatus !== 'pending') {
+  /** A run with no start time cannot be timed out; reopening it is what the dispatcher does. */
+  const reclaimed = document.processingStatus === 'processing' && !document.processingStartedAt
+  if (document.processingStatus === 'processing' && document.processingStartedAt) {
+    const timedOut = await performMarkKnowledgeDocumentTimedOut({
+      knowledgeBaseId,
+      document,
+      requestId,
+    })
+    if (!timedOut.success) return timedOut
+  } else if (reclaimed) {
+    try {
+      const reopened = await reclaimStaleDocumentProcessingClaim({
+        knowledgeBaseId,
+        documentId: document.id,
+        processingStartedAt: null,
+      })
+      if (!reopened) {
+        return fail('Document processing attempt changed before it could be retried', 'conflict')
+      }
+    } catch (error) {
+      return classifyKnowledgeFailure(error, requestId, `Reopen document ${document.id}`)
+    }
+  } else if (document.processingStatus !== 'failed' && document.processingStatus !== 'pending') {
     return fail(
       `Document is not in a retryable state (current: ${document.processingStatus})`,
       'validation'
@@ -553,13 +582,20 @@ export async function performRetryKnowledgeDocumentProcessing(
         mimeType: document.mimeType,
       },
       requestId,
-      billingAttribution
+      billingAttribution,
+      { reclaimed }
     )
     // Forwarded rather than hard-coded to `true`: a retry whose dispatch never
     // got off the ground leaves a dead document, and reporting that as success
     // paints the UI green over it.
     if (!result.success) {
-      return fail(result.message, result.status === 'skipped' ? 'validation' : 'internal')
+      const errorCode =
+        result.status === 'skipped'
+          ? 'validation'
+          : result.status === 'unconfirmed'
+            ? 'conflict'
+            : 'internal'
+      return fail(result.message, errorCode)
     }
     return { success: true, status: result.status, message: result.message }
   } catch (error) {

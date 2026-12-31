@@ -1041,11 +1041,13 @@
         "type": "string",
         "enum": [
           "INSUFFICIENT_WORKSPACE_ROLE",
+          "WORKSPACE_RETIRED",
           "PERSONAL_API_KEYS_DISABLED",
           "WORKSPACE_KEY_OPERATION_NOT_PERMITTED",
           "PRINCIPAL_KIND_NOT_PERMITTED",
           "ORGANIZATION_MEMBERSHIP_REQUIRED",
           "ORGANIZATION_ADMIN_REQUIRED",
+          "PLATFORM_SEAT_REQUIRED",
           "ENTERPRISE_PLAN_REQUIRED",
           "SSO_DISABLED",
           "SSO_DOMAIN_NOT_VERIFIED",
@@ -1067,7 +1069,9 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP"
+          "API_KEY_SCOPE_REQUIRED",
+          "SCIM_MANAGED_MEMBERSHIP",
+          "TRANSCRIPT_UNAVAILABLE"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."

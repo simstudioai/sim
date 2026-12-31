@@ -10,8 +10,8 @@ import { organizationSecretOperations } from '@/lib/organization-secrets/applica
 import * as repository from '@/lib/organization-secrets/repository'
 import {
   mountedSecretNamesSchema,
-  type SecretSourceMode,
   secretChangesSchema,
+  type SecretSourceMode,
   secretSourceModeSchema,
 } from '@/lib/organization-secrets/validation'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'

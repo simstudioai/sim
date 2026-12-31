@@ -146,6 +146,22 @@ export function isWorkflowEffectivelyLocked(
 }
 
 /**
+ * Whether the server would duplicate at least one of the selected items. It refuses an item only
+ * when a folder above it is locked: a copy lands beside its source and starts unlocked, so the
+ * item's own lock does not count.
+ */
+export function canDuplicateAny(
+  workflows: ReadonlyArray<{ folderId?: string | null }>,
+  folderIds: readonly string[],
+  folders: Record<string, WorkflowFolder>
+): boolean {
+  return (
+    workflows.some((workflow) => !isFolderOrAncestorLocked(workflow.folderId, folders)) ||
+    folderIds.some((id) => !isFolderOrAncestorLocked(folders[id]?.parentId, folders))
+  )
+}
+
+/**
  * Effective lock state for a folder as visible to the client. Mirrors the
  * server's `getFolderLockStatus(folderId)` (in `@sim/platform-authz/workflow`) but
  * reads from cached folder data instead of issuing DB walks. Treats an

@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   extendSdkNames,
-  type SdkNameSource,
   type SdkNamesFile,
+  type SdkNameSource,
   validateSdkNames,
 } from '@/lib/workflows/code/catalog/sdk-names'
 

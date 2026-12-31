@@ -2,10 +2,7 @@ import { type Counter, type Histogram, metrics } from '@opentelemetry/api'
 import type { SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
 
 export type ExecutionTimeoutSource =
-  | 'plan_default'
-  | 'enterprise_metadata'
-  | 'async_request_override'
-  | 'unbounded'
+  'plan_default' | 'enterprise_metadata' | 'async_request_override' | 'unbounded'
 
 export type ExecutionCancellationBackend = 'trigger_dev' | 'database' | 'in_process'
 export type ExecutionCancellationResult = 'cancelled' | 'not_found' | 'error'

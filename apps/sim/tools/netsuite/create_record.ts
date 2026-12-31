@@ -42,7 +42,7 @@ export const netsuiteCreateRecordTool: InternalToolConfig<
     data: {
       type: 'json',
       description:
-        'Empty for standard HTTP 204 creation; replacement creation can return the documented HTTP 201 post-state object',
+        'Empty unless replace is set; with replace, NetSuite can return the created record',
       nullable: true,
     },
     location: {

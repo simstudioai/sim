@@ -20,7 +20,7 @@ export async function executeComputerUseTool(
   signal?.throwIfAborted()
   if (!status?.supported || !status.enabled)
     throw new Error('Enable Computer Use in Desktop settings first')
-  const reply = await bridge.executeTool(toolCallId, input)
+  const reply = await bridge.executeTool(toolCallId, input, { nodeState: true })
   if (reply?.kind === 'error')
     throw new ComputerUseError(ComputerUseNativeErrorSchema.parse(reply.error))
   return ComputerUseResultSchema.parse(reply)

@@ -8,7 +8,7 @@ async function loadRuntime() {
       import('@sim/db/schema'),
       import('drizzle-orm'),
       import('@/lib/audit-logs/query'),
-      import('@/lib/data-drains/sources/audit-logs'),
+      import('@/ee/data-drains/lib/sources/audit-logs'),
     ])
   return { db, auditLog, eq, inArray, sql, query, auditLogsSource }
 }
@@ -27,6 +27,7 @@ describe('Audit pagination and drain tenant coverage in PostgreSQL', () => {
         actorId: null,
         action: 'organization.updated',
         resourceType: 'organization',
+        organizationId: index === 3 ? generateId() : organizationId,
         resourceId: index === 3 ? generateId() : organizationId,
         metadata:
           index === 0 ? { organizationId, fixture: 'x'.repeat(400) } : { fixture: 'x'.repeat(400) },
@@ -71,7 +72,7 @@ describe('Audit pagination and drain tenant coverage in PostgreSQL', () => {
       let cursor: string | undefined
       for (let pageIndex = 0; pageIndex < ids.length + 1; pageIndex++) {
         const page = await runtime.query.queryAuditLogs(
-          { organizationId, orgWorkspaceIds: [], orgMemberIds: [], includeDeparted: true },
+          { organizationId, orgMemberIds: [], includeDeparted: true },
           filters,
           limit,
           cursor,
@@ -90,7 +91,7 @@ describe('Audit pagination and drain tenant coverage in PostgreSQL', () => {
     }
   )
 
-  it('drains all organization-resource events and excludes the other tenant', async () => {
+  it('drains all events stored with the organization and excludes the other tenant', async () => {
     const seen: string[] = []
     for await (const page of runtime.auditLogsSource.pages({
       organizationId,

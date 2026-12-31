@@ -34,8 +34,7 @@ interface AlreadyCancelledWorkflowGroupExecution {
 }
 
 export type PublishableWorkflowGroupCancellation =
-  | CancelledWorkflowGroupExecution
-  | AlreadyCancelledWorkflowGroupExecution
+  CancelledWorkflowGroupExecution | AlreadyCancelledWorkflowGroupExecution
 
 /**
  * The durable terminal writes this request's own transaction performed. Each

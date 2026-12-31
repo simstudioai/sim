@@ -8,7 +8,7 @@ export const segmentedControlVariants = cva(
   cn(
     chipGeometryClass,
     chipFilledFillTokens,
-    'inline-flex w-fit max-w-full gap-0 overflow-x-auto p-[2px] [scrollbar-width:none] max-md:pointer-coarse:min-h-12 [&::-webkit-scrollbar]:hidden'
+    'inline-flex w-fit max-w-full [scrollbar-width:none] gap-0 overflow-x-auto p-[2px] max-md:pointer-coarse:min-h-12 [&::-webkit-scrollbar]:hidden'
   ),
   {
     variants: {
@@ -20,12 +20,12 @@ export const segmentedControlVariants = cva(
 )
 
 const itemVariants = cva(
-  'h-full shrink-0 justify-center whitespace-nowrap rounded-[calc(var(--radius-lg)-2px)] outline-hidden focus:outline-hidden focus-visible:outline-hidden',
+  'h-full shrink-0 justify-center rounded-[calc(var(--radius-lg)-2px)] whitespace-nowrap outline-hidden focus:outline-hidden focus-visible:outline-hidden',
   {
     variants: {
       size: { default: '', compact: 'px-1.5 text-xs' },
       active: {
-        true: 'bg-[var(--surface-2)] text-[var(--text-body)] hover-hover:bg-[var(--surface-2)] dark:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-6)]',
+        true: 'bg-[var(--surface-2)] text-[var(--text-body)] dark:bg-[var(--surface-6)] hover-hover:bg-[var(--surface-2)] dark:hover-hover:bg-[var(--surface-6)]',
         false:
           'text-[var(--text-muted)] hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
       },

@@ -1,12 +1,12 @@
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableRouteUtilsMock,
   tableRouteUtilsMockFns,
 } from '@sim/testing/mocks/table-route-utils.mock'
 import { MockTableConflictError } from '@sim/testing/mocks/table-service.mock'
 import { tableWireMock } from '@sim/testing/mocks/table-wire.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { v1MiddlewareMock, v1MiddlewareMockFns } from '@sim/testing/mocks/v1-middleware.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

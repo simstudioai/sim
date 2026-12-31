@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
 import { buildSlackAppCreationUrl } from '@/lib/integrations/slack-manifest'
-import { createSlackSearchManifest } from '@/lib/slack-search/manifest'
+import { createSlackSearchManifest } from '@/ee/slack-search/lib/manifest'
 
 const writeText = vi.fn()
 let root: Root

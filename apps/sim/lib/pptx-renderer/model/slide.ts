@@ -8,7 +8,7 @@ import { parseXml, type SafeXmlNode } from '../parser/xml-parser'
 import { parseBaseProps } from './nodes/base-node'
 import { type ChartNodeData, parseChartNode } from './nodes/chart-node'
 import { type GroupNodeData, parseGroupNode } from './nodes/group-node'
-import { type PicNodeData, parsePicNode } from './nodes/pic-node'
+import { parsePicNode, type PicNodeData } from './nodes/pic-node'
 import { parseShapeNode, type ShapeNodeData } from './nodes/shape-node'
 import { parseTableNode, type TableNodeData } from './nodes/table-node'
 

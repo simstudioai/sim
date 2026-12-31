@@ -255,7 +255,15 @@ export function fillSubBlockValue(subBlock: SubBlockConfig, ctx: FillContext): u
       ])
     case 'eval-input':
       return [
-        { id: newId(), name: 'accuracy', description: CORPUS_TEXT, range: { min: 0, max: 10 } },
+        {
+          id: newId(),
+          name: 'accuracy',
+          description: CORPUS_TEXT,
+          type: 'score',
+          levels: ['Wrong', 'Partly right', 'Right'],
+          minScore: 3,
+        },
+        { id: newId(), name: 'clarity', description: CORPUS_TEXT, range: { min: 0, max: 10 } },
       ]
     case 'input-format':
       return [

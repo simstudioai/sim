@@ -81,7 +81,10 @@ export function isConnectorFieldForAuth(
 export function getConnectorApiKeyConfig(
   auth: ConnectorAuthConfig
 ):
-  | Pick<Extract<ConnectorAuthConfig, { mode: 'apiKey' }>, 'label' | 'placeholder' | 'optional'>
+  | Pick<
+      Extract<ConnectorAuthConfig, { mode: 'apiKey' }>,
+      'label' | 'placeholder' | 'optional' | 'keyDestination'
+    >
   | undefined {
   return auth.mode === 'apiKey' ? auth : auth.apiKey
 }

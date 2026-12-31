@@ -44,10 +44,12 @@ const hoisted = vi.hoisted(() => ({
   canUserManageWorkspaceBilling: vi.fn(),
   canUserManageBillingEntity: vi.fn(),
   isCapabilityWithheldForUser: vi.fn(),
+  isOAuthClientWithheldForUser: vi.fn(),
 }))
 
 vi.mock('@/lib/permission-groups/user-scope.server', () => ({
   isCapabilityWithheldForUser: hoisted.isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser: hoisted.isOAuthClientWithheldForUser,
 }))
 
 vi.mock('@/lib/billing/core/workspace-billing-authority', () => ({
@@ -74,6 +76,7 @@ vi.mock('@sim/audit', () => auditMock)
 import { getBillingStatus } from '@/lib/billing/application/get-billing-status'
 import { listBillingLogs } from '@/lib/billing/application/list-billing-logs'
 import { PersonalApiKeysDisabledError } from '@/lib/core/application'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
 const mocks = {
@@ -141,6 +144,7 @@ describe('billing application use cases', () => {
     mocks.canUserManageWorkspaceBilling.mockResolvedValue(false)
     mocks.canUserManageBillingEntity.mockResolvedValue(false)
     mocks.isCapabilityWithheldForUser.mockResolvedValue(false)
+    mocks.isOAuthClientWithheldForUser.mockResolvedValue(false)
     mocks.checkUsageStatus.mockResolvedValue({ currentUsage: 1, limit: 10, isExceeded: false })
     mocks.checkAttributedBlocks.mockResolvedValue({ blocked: false })
     mocks.toUsageLimitSubscription.mockReturnValue(null)
@@ -178,7 +182,7 @@ describe('billing application use cases', () => {
   })
   it('refuses forged, cross-target, expired, and revoked private billing authority', async () => {
     const forged = createCopilotChatPrincipal(
-      { userId: 'user-1', workspaceId: 'workspace-1' },
+      { userIsActing: true, userId: 'user-1', workspaceId: 'workspace-1' },
       'sim:billing'
     )
     await expect(getBillingStatus.execute({ principal: forged, input: {} })).rejects.toMatchObject({
@@ -186,7 +190,12 @@ describe('billing application use cases', () => {
     })
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
     const request = new Request('https://sim.invalid/api/v2/billing/status')
-    markCopilotRequest(request, { userId: 'user-1', workspaceId: 'workspace-1', chatId: 'chat' })
+    markCopilotRequest(request, {
+      userId: 'user-1',
+      workspaceId: 'workspace-1',
+      chatId: 'chat',
+      secretAuthority: NO_SECRET_AUTHORITY,
+    })
     const principal = copilotRequestPrincipal(
       request,
       billingOperations.readStatus,
@@ -268,7 +277,11 @@ describe('billing application use cases', () => {
       getBillingStatus.execute({ principal: personalPrincipal, input: {} })
     ).rejects.toBeInstanceOf(PersonalApiKeysDisabledError)
 
-    expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'personal_api_key.use')
+    expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith(
+      'user-1',
+      'personal_api_key.use',
+      { grants: true }
+    )
   })
 
   it.each(['sim-cli', 'partner-app'])(
@@ -280,11 +293,22 @@ describe('billing application use cases', () => {
       await expect(
         getBillingStatus.execute({ principal: { ...oauthPrincipal, clientId }, input: {} })
       ).rejects.toMatchObject({ capability: 'oauth_apps.use' })
-      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'oauth_apps.use')
+      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'oauth_apps.use', {
+        grants: true,
+      })
       expect(mocks.getSubscription).not.toHaveBeenCalled()
       expect(mocks.getUsageLogs).not.toHaveBeenCalled()
     }
   )
+
+  it('withholds account billing from an OAuth app the group no longer allows', async () => {
+    mocks.isOAuthClientWithheldForUser.mockResolvedValue(true)
+    await expect(
+      getBillingStatus.execute({ principal: oauthPrincipal, input: {} })
+    ).rejects.toMatchObject({ capability: 'oauth_apps.client' })
+    expect(mocks.isOAuthClientWithheldForUser).toHaveBeenCalledWith('user-1', 'partner-app')
+    expect(mocks.getSubscription).not.toHaveBeenCalled()
+  })
 
   it('never reads the payer storage pool it may not disclose', async () => {
     await getBillingStatus.execute({ principal: workspacePrincipal, input: {} })

@@ -31,6 +31,7 @@ import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { observeContentDelivery } from '@/lib/core/application'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { getScopesForService } from '@/lib/oauth/utils'
@@ -46,9 +47,12 @@ import {
 import {
   installPowerBITransport,
   POWERBI_FIXTURE_APP,
+  POWERBI_FIXTURE_EXPORT_BYTES,
+  POWERBI_FIXTURE_EXPORT_ID,
   POWERBI_FIXTURE_IDS,
   POWERBI_FIXTURE_REFRESH_TOKEN,
   POWERBI_FIXTURE_ROTATED_REFRESH_TOKEN,
+  POWERBI_FIXTURE_TIFF_BYTES,
   POWERBI_FIXTURE_TOKEN,
   startPowerBIProviderFixture,
 } from '@/tools/powerbi/__fixtures__/provider-fixture'
@@ -63,6 +67,7 @@ const wrongAccountId = generateId()
 const expiredAccountId = generateId()
 const expiredCredentialId = generateId()
 const appCredentialId = generateId()
+const EXPORT_REPORT_ROOT = `/v1.0/myorg/groups/${POWERBI_FIXTURE_IDS.groupId}/reports/${POWERBI_FIXTURE_IDS.reportId}`
 const workflowIds: string[] = []
 const executionIds: string[] = []
 const principal = createSessionPrincipal({ userId: ownerId })
@@ -171,19 +176,28 @@ async function runWorkflow(
   const saved = await savedWorkflow(operations, connection, configure)
   const executionId = generateId()
   executionIds.push(executionId)
-  const result = await executeManualWorkflowOperation.execute({
-    principal: workflowPrincipal,
-    input: {
-      workflowId: saved.workflowId,
-      requestId: generateId(),
-      executionId,
-      input: {},
-      mode: 'sync',
-      requestHeaders: new Headers(),
-      sample: false,
-      abortSignal: signal,
+  /** The principal is Chat's, which reads a run's files only under its surface's delivery gate. */
+  const result = await observeContentDelivery(
+    {
+      async admit(sources) {
+        return sources.map(() => true)
+      },
     },
-  })
+    () =>
+      executeManualWorkflowOperation.execute({
+        principal: workflowPrincipal,
+        input: {
+          workflowId: saved.workflowId,
+          requestId: generateId(),
+          executionId,
+          input: {},
+          mode: 'sync',
+          requestHeaders: new Headers(),
+          sample: false,
+          abortSignal: signal,
+        },
+      })
+  )
   if (result.ok && 'status' in result) {
     const deadline = Date.now() + 10_000
     while ((await getWorkflowExecutionLogStatus(executionId, saved.workflowId)) !== result.status) {
@@ -570,6 +584,178 @@ describe('Power BI with persisted delegated credentials and provider wire respon
       expect(outputs[7]).toMatchObject({ refreshCount: 1, refreshes: [{ status: 'Completed' }] })
       expect(JSON.stringify(outputs)).not.toContain(POWERBI_FIXTURE_TOKEN)
       expect(JSON.stringify(outputs)).not.toContain('rawProviderSecret')
+    }))
+
+  it('exports a report by starting a job, polling it to success, and storing the file', () =>
+    checked('report export to execution files', async () => {
+      const run = await runWorkflow(['powerbi_export_report'])
+      expect(run.result).toMatchObject({ ok: true, status: 'completed' })
+      const root = EXPORT_REPORT_ROOT
+      const exportPath = `${root}/exports/${POWERBI_FIXTURE_EXPORT_ID}`
+      expect(
+        provider.requests.map(({ method, path: requestPath }) => [method, requestPath])
+      ).toEqual([
+        ['POST', `${root}/ExportTo`],
+        ['GET', exportPath],
+        ['GET', exportPath],
+        ['GET', `${exportPath}/file`],
+      ])
+      expect(provider.requests.every((request) => request.authorized)).toBe(true)
+      expect(provider.requests[0].body).toEqual({ format: 'PDF' })
+      const output = run.state?.blockStates[run.blockIds[0]]?.output
+      expect(output).toMatchObject({
+        exportId: POWERBI_FIXTURE_EXPORT_ID,
+        reportName: 'Fixture Revenue',
+        format: 'PDF',
+        file: {
+          name: 'Fixture Revenue.pdf',
+          size: POWERBI_FIXTURE_EXPORT_BYTES.length,
+          type: 'application/pdf',
+          key: expect.any(String),
+        },
+      })
+      expect(JSON.stringify(output)).not.toContain(POWERBI_FIXTURE_TOKEN)
+      expect(JSON.stringify(output)).not.toContain('rawProviderSecret')
+    }))
+
+  it('keeps polling after a throttled status poll instead of failing a running export', () =>
+    checked('report export throttled poll', async () => {
+      provider.setScenario('export-poll-throttled')
+      const run = await runWorkflow(['powerbi_export_report'])
+      expect(run.result).toMatchObject({ ok: true, status: 'completed' })
+      const exportPath = `${EXPORT_REPORT_ROOT}/exports/${POWERBI_FIXTURE_EXPORT_ID}`
+      expect(
+        provider.requests.map(({ method, path: requestPath, status }) => [
+          method,
+          requestPath,
+          status,
+        ])
+      ).toEqual([
+        ['POST', `${EXPORT_REPORT_ROOT}/ExportTo`, 202],
+        ['GET', exportPath, 429],
+        ['GET', exportPath, 200],
+        ['GET', `${exportPath}/file`, 200],
+      ])
+    }))
+
+  it('restarts an export that failed while the capacity was busy, then sends the advanced options', () =>
+    checked('report export busy restart and options', async () => {
+      provider.setScenario('export-busy-once')
+      const run = await runWorkflow(
+        ['powerbi_export_report'],
+        undefined,
+        undefined,
+        (state, ids) => {
+          const subBlocks = state.blocks[ids[0]].subBlocks
+          subBlocks.exportFormat = { id: 'exportFormat', type: 'dropdown', value: 'PPTX' }
+          subBlocks.exportPageNames = {
+            id: 'exportPageNames',
+            type: 'short-input',
+            value: 'ReportSection1, ReportSection2',
+          }
+          subBlocks.exportFilter = {
+            id: 'exportFilter',
+            type: 'short-input',
+            value: "Store/Territory eq 'NC'",
+          }
+          subBlocks.exportLocale = { id: 'exportLocale', type: 'short-input', value: 'en-us' }
+          subBlocks.exportIncludeHiddenPages = {
+            id: 'exportIncludeHiddenPages',
+            type: 'switch',
+            value: 'true',
+          }
+        }
+      )
+      expect(run.result).toMatchObject({ ok: true, status: 'completed' })
+      const exportPath = `${EXPORT_REPORT_ROOT}/exports/${POWERBI_FIXTURE_EXPORT_ID}`
+      expect(
+        provider.requests.map(({ method, path: requestPath }) => [method, requestPath])
+      ).toEqual([
+        ['POST', `${EXPORT_REPORT_ROOT}/ExportTo`],
+        ['GET', exportPath],
+        ['POST', `${EXPORT_REPORT_ROOT}/ExportTo`],
+        ['GET', exportPath],
+        ['GET', exportPath],
+        ['GET', `${exportPath}/file`],
+      ])
+      const expectedBody = {
+        format: 'PPTX',
+        powerBIReportConfiguration: {
+          pages: [{ pageName: 'ReportSection1' }, { pageName: 'ReportSection2' }],
+          reportLevelFilters: [{ filter: "Store/Territory eq 'NC'" }],
+          settings: { locale: 'en-us', includeHiddenPages: true },
+        },
+      }
+      expect(provider.requests[0].body).toEqual(expectedBody)
+      expect(provider.requests[2].body).toEqual(expectedBody)
+    }))
+
+  it('stores a paginated TIFF export under its own name and type rather than as binary', () =>
+    checked('report export tiff file', async () => {
+      provider.setScenario('export-tiff')
+      const run = await runWorkflow(
+        ['powerbi_export_report'],
+        undefined,
+        undefined,
+        (state, ids) => {
+          state.blocks[ids[0]].subBlocks.exportFormat = {
+            id: 'exportFormat',
+            type: 'dropdown',
+            value: 'IMAGE',
+          }
+        }
+      )
+      expect(run.result).toMatchObject({ ok: true, status: 'completed' })
+      expect(run.state?.blockStates[run.blockIds[0]]?.output).toMatchObject({
+        format: 'IMAGE',
+        file: {
+          name: 'Fixture Revenue.tiff',
+          type: 'image/tiff',
+          size: POWERBI_FIXTURE_TIFF_BYTES.length,
+        },
+      })
+    }))
+
+  it('names the capacity requirement when a shared-capacity workspace rejects an export', () =>
+    checked('report export capacity failure', async () => {
+      provider.setScenario('export-shared-capacity')
+      const run = await runWorkflow(['powerbi_export_report'])
+      expect(run.result).toMatchObject({ ok: true, status: 'failed' })
+      expect(
+        provider.requests.map(({ method, path: requestPath }) => [method, requestPath])
+      ).toEqual([
+        ['POST', `${EXPORT_REPORT_ROOT}/ExportTo`],
+        ['GET', `/v1.0/myorg/groups?%24filter=id+eq+%27${POWERBI_FIXTURE_IDS.groupId}%27`],
+      ])
+      expect(run.state?.blockLogs.find((log) => log.blockId === run.blockIds[0])?.error).toContain(
+        'This workspace is not on Premium, Embedded, or Fabric capacity'
+      )
+    }))
+
+  it('does not blame capacity when a dedicated-capacity workspace rejects an export', () =>
+    checked('report export rejection on dedicated capacity', async () => {
+      provider.setScenario('export-forbidden-dedicated')
+      const run = await runWorkflow(['powerbi_export_report'])
+      expect(run.result).toMatchObject({ ok: true, status: 'failed' })
+      const error = run.state?.blockLogs.find((log) => log.blockId === run.blockIds[0])?.error
+      expect(error).toContain('Power BI rejected the export: FeatureNotAvailableError')
+      expect(error).not.toContain('capacity')
+    }))
+
+  it('fails the run when Power BI reports the export job failed, without downloading', () =>
+    checked('report export job failure', async () => {
+      provider.setScenario('export-failed')
+      const run = await runWorkflow(['powerbi_export_report'])
+      expect(run.result).toMatchObject({ ok: true, status: 'failed' })
+      expect(
+        provider.requests.map(({ method, path: requestPath }) => [method, requestPath])
+      ).toEqual([
+        ['POST', `${EXPORT_REPORT_ROOT}/ExportTo`],
+        ['GET', `${EXPORT_REPORT_ROOT}/exports/${POWERBI_FIXTURE_EXPORT_ID}`],
+      ])
+      expect(run.state?.blockLogs.find((log) => log.blockId === run.blockIds[0])?.error).toContain(
+        'Power BI reported that the export failed'
+      )
     }))
 
   it('keeps read-only semantic model responses usable when metadata is omitted', () =>

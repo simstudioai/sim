@@ -1,10 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { ROOM_MEMBERSHIP_ACTIONS, satisfiesRoomMembership } from '@sim/platform-authz/room-policy'
 import {
-  type InvalidationRoomType,
   invalidationRoomIdKey,
-  type RoomRef,
+  type InvalidationRoomType,
   roomName,
+  type RoomRef,
 } from '@sim/realtime-protocol/rooms'
 import { toRecord } from '@sim/utils/object'
 import { resolveRoomJoinAuth } from '@/handlers/room-join-auth'

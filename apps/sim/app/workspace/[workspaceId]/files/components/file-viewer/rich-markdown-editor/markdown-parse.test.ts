@@ -266,9 +266,8 @@ describe('serializeMarkdownBody', () => {
     vi.resetModules()
     vi.useFakeTimers()
     try {
-      const fresh = await import(
-        '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-parse'
-      )
+      const fresh =
+        await import('@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-parse')
       fresh.serializeMarkdownBody('# Before ![Logo](/logo.png "Title") after\n\n- a\n- b')
       expect(vi.getTimerCount()).toBe(0)
     } finally {

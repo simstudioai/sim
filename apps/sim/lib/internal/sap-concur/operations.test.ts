@@ -1,8 +1,8 @@
-import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -49,6 +49,8 @@ const { mockProcessFilesToUserFiles: mockProcessFiles } = fileUtilsMockFns
 const context = {
   requestId: 'request-1',
   userId: 'user-1',
+  workspaceId: 'workspace-1',
+  fileReader: () => null,
 }
 
 beforeEach(() => {

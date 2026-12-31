@@ -88,7 +88,10 @@ describe('workspace knowledge lifecycle in PostgreSQL', () => {
       }
 
       expect(
-        await archiveWorkspace(ids.workspaceId, { requestId: 'lifecycle-fixture' })
+        await archiveWorkspace(ids.workspaceId, {
+          requestId: 'lifecycle-fixture',
+          actor: { kind: 'system' },
+        })
       ).toMatchObject({
         archived: !alreadyArchived,
       })
@@ -115,7 +118,10 @@ describe('workspace knowledge lifecycle in PostgreSQL', () => {
         code: 'conflict',
         message: 'Cannot restore knowledge base into an archived workspace',
       })
-      await archiveWorkspace(ids.workspaceId, { requestId: 'lifecycle-retry' })
+      await archiveWorkspace(ids.workspaceId, {
+        requestId: 'lifecycle-retry',
+        actor: { kind: 'system' },
+      })
       const [unchanged] = await db
         .select()
         .from(knowledgeBase)

@@ -3,7 +3,7 @@ import type {
   MicrosoftWordCreateResponse,
   MicrosoftWordToolParams,
 } from '@/tools/microsoft_word/types'
-import { DOCUMENT_METADATA_DETAIL_PROPERTIES } from '@/tools/microsoft_word/utils'
+import { DOCUMENT_METADATA_PROPERTIES } from '@/tools/microsoft_word/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 type CreateToolConfig = InternalToolConfig<MicrosoftWordToolParams, MicrosoftWordCreateResponse>
@@ -73,24 +73,7 @@ export const createTool: CreateToolConfig = {
     metadata: {
       type: 'object',
       description: 'Metadata for the created document',
-      properties: {
-        documentId: { type: 'string', description: 'The drive item ID of the document' },
-        name: { type: 'string', description: 'The document file name', optional: true },
-        mimeType: { type: 'string', description: 'The document MIME type', optional: true },
-        webViewLink: {
-          type: 'string',
-          description: 'Browser URL for opening the document',
-          optional: true,
-        },
-        size: { type: 'number', description: 'Document size in bytes', optional: true },
-        createdTime: { type: 'string', description: 'ISO 8601 creation time', optional: true },
-        modifiedTime: {
-          type: 'string',
-          description: 'ISO 8601 last modification time',
-          optional: true,
-        },
-        ...DOCUMENT_METADATA_DETAIL_PROPERTIES,
-      },
+      properties: { ...DOCUMENT_METADATA_PROPERTIES },
     },
   },
 }

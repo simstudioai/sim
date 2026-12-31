@@ -62,6 +62,7 @@ const principals: Principal[] = [
   {
     kind: 'delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: 'user-1',
     workspaceId: 'workspace-1',
     delegationId: 'delegation-1',
@@ -128,7 +129,7 @@ describe('workflow run application use cases', () => {
       selectedOutputs: ['4f1c2b3a-0000-4000-8000-000000000001.value'],
       workspaceId: 'workspace-1',
       workspaceOrganizationId: null,
-      viewerUserId: null,
+      viewer: { userId: null, grants: false },
     })
   })
 

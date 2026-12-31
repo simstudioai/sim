@@ -569,7 +569,7 @@ export function handleSlackChallenge(body: unknown): NextResponse | null {
  * Verify a Slack request's timestamp + HMAC signature against a signing secret.
  * Returns a 401 `NextResponse` on failure, or `null` when valid. Shared by the
  * per-workflow webhook handler (secret from providerConfig) and the native app
- * ingest route (secret from `SLACK_SIGNING_SECRET`).
+ * ingest route (secret from the registered Slack app).
  */
 export function verifySlackRequestSignature(
   signingSecret: string,

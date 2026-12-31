@@ -98,7 +98,7 @@ export function SearchInputBar({
         leadingControls={
           leadingControls ?? <Search className='size-[16px] shrink-0 text-[var(--text-icon)]' />
         }
-        showModelSelector={false}
+        showEffortSelector={false}
         selectionControl={selectionControl}
         voiceControl={voiceControl}
         submitControl={submitControl}

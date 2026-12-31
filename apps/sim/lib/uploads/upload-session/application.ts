@@ -363,7 +363,12 @@ export const createWorkspaceFileUploadOperation = {
     await authorizeWorkspaceFileOperation(principal, fileOperations.uploadCreate, input.workspaceId)
     const folderIndex = await loadActiveFolderPathIndex(input.workspaceId, 'file')
     const folderId = resolveFolderPathFromIndex(folderIndex, input.folderPath)
-    if (folderId === undefined) throw new OrchestrationError('not_found', 'Folder not found')
+    if (folderId === undefined) {
+      throw new OrchestrationError(
+        'not_found',
+        `Folder not found: ${input.folderPath}; create the folder first, then upload again.`
+      )
+    }
     return createWorkspaceFileUploadSession(
       principal,
       {

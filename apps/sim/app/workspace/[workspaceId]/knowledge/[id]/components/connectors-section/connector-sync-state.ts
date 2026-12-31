@@ -32,7 +32,7 @@ export function getConnectorSyncState(connector: ConnectorData) {
             (syncsPerMember && connector.memberSyncStatus === 'pending')
           ? 'Sync queued'
           : syncInFlight
-            ? 'Syncing…'
+            ? 'Syncing...'
             : 'Sync now',
     syncTooltip: canResume
       ? 'Resume to sync'

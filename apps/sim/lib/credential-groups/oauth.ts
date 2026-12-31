@@ -21,9 +21,9 @@ import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-g
 import { hashInvitationToken, liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import {
+  createCredentialGroupOAuthAttempt,
   type CredentialGroupOAuthAttempt,
   type CredentialGroupOAuthOrigin,
-  createCredentialGroupOAuthAttempt,
 } from '@/lib/credential-groups/oauth-state'
 import type {
   CredentialGroupProviderAdapter,
@@ -37,8 +37,8 @@ import {
 } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import {
-  type CredentialGroupProvider,
   credentialGroupGrantSpansSites,
+  type CredentialGroupProvider,
   credentialGroupTenantRecordedLater,
   getCredentialGroupProviderService,
   isCredentialGroupProvider,
@@ -353,9 +353,8 @@ async function persistGrant(
    * Loaded lazily: credential groups do not otherwise depend on knowledge.
    */
   try {
-    const { dispatchMemberSyncsForCredentialOption } = await import(
-      '@/lib/knowledge/connectors/member-queue'
-    )
+    const { dispatchMemberSyncsForCredentialOption } =
+      await import('@/lib/knowledge/connectors/member-queue')
     await dispatchMemberSyncsForCredentialOption({
       ...resourceScopeFields(resourceScopeFromOwner(context)),
       credentialGroupOptionId: context.option.id,

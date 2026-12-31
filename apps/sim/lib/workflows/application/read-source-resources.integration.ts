@@ -142,7 +142,6 @@ describe('source resources manifest', () => {
       createdBy: adminId,
       name: 'Source resources fixture',
       config: {},
-      membershipMode: 'inherit',
     })
     await db.insert(permissionGroupWorkspace).values({
       id: generateId(),

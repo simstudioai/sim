@@ -1,19 +1,17 @@
 import { Buffer } from 'node:buffer'
 import {
-  FILE_SEARCH_CANDIDATE_LITERAL_CHARS,
   FILE_SEARCH_CHUNK_BYTES,
   FILE_SEARCH_ENCODED_EXCLUSION_MIN_BYTES,
   FILE_SEARCH_ENCODED_EXCLUSION_RATIO,
   FILE_SEARCH_ENCODED_RUN_MIN_CHARS,
   FILE_SEARCH_ENCODED_WRAP_MIN_CHARS,
+  FILE_SEARCH_FRAGMENT_OVERLAP_CHARS,
   FILE_SEARCH_MAX_EXTRACTED_BYTES,
 } from '@/lib/workspace-files/search/constants'
 import type { ExtractedIndexText } from '@/lib/workspace-files/search/extract'
 
 export type FileSearchExclusionReason =
-  | 'extracted_text_too_large'
-  | 'incomplete_extraction'
-  | 'encoded_content'
+  'extracted_text_too_large' | 'incomplete_extraction' | 'encoded_content'
 
 const TRIGRAM_WORD = /[\p{L}\p{N}]+/gu
 
@@ -158,14 +156,14 @@ export function* iterateFileSearchChunks(
     if (nextLine - lineStart > FILE_SEARCH_CHUNK_BYTES) {
       if (lineStart > blockStart) yield chunk(blockStart, lineStart, blockLine)
       let overlap = 0
-      for (let position = lineStart; position < lineEnd; ) {
+      for (let position = lineStart; position < lineEnd;) {
         let end = Math.min(position + FILE_SEARCH_CHUNK_BYTES, lineEnd)
         while (end < lineEnd && (bytes[end] & 0xc0) === 0x80) end--
         yield chunk(position, end, lineNumber, true, overlap)
         if (end === lineEnd) break
         position = end
         overlap = 0
-        while (overlap < FILE_SEARCH_CANDIDATE_LITERAL_CHARS - 1 && position > lineStart) {
+        while (overlap < FILE_SEARCH_FRAGMENT_OVERLAP_CHARS && position > lineStart) {
           position--
           while (position > lineStart && (bytes[position] & 0xc0) === 0x80) position--
           overlap++

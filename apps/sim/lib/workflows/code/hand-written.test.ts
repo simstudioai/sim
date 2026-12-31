@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createBlock } from '@sim/testing/factories/block.factory'
 import {
-  type CanonicalWorkflow,
   canonicalize,
+  type CanonicalWorkflow,
   compileWorkflow,
   diffCanonical,
   materialize,

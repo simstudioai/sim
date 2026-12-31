@@ -9,9 +9,7 @@ export const MAX_ICON_BYTES = 64 * 1024
 const ICO_MAGIC_BYTES = [0x00, 0x00, 0x01, 0x00]
 
 type ProviderResult =
-  | { kind: 'hit'; contentType: string }
-  | { kind: 'miss' }
-  | { kind: 'unavailable' }
+  { kind: 'hit'; contentType: string } | { kind: 'miss' } | { kind: 'unavailable' }
 
 /** ICO is the one favicon format the shared raster sniffer doesn't recognize; SVG stays excluded. */
 function sniffIconType(bytes: Uint8Array): string | null {

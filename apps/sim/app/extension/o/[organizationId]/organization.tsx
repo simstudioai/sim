@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ChipLink, OverflowText } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryState } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -23,12 +24,24 @@ import { VoiceInputPermissionContext } from '@/hooks/use-voice-input'
 
 interface ExtensionOrganizationProps {
   context: OrganizationSurfaceContext
+  newTab?: { userName: string }
 }
 
-export function ExtensionOrganization({ context }: ExtensionOrganizationProps) {
+export function ExtensionOrganization({ context, newTab }: ExtensionOrganizationProps) {
   const access = useOrganizationSummary(context.organization.id)
-  const history = useOrganizationMothershipChats(context.organization.id)
-  const denied = [access.error, history.error].find(
+  const [selectedChatId, setSelectedChatId] = useQueryState(
+    extensionChatParam.key,
+    extensionChatParam.parser
+  )
+  // Defer realtime on an unused tab. Once started, keep the same connection
+  // across conversations so resolving a chat ID never remounts the composer.
+  const [connected, setConnected] = useState(!newTab || Boolean(selectedChatId))
+  if (!connected && selectedChatId) setConnected(true)
+  const activeChat = !newTab || Boolean(selectedChatId)
+  const history = useOrganizationMothershipChats(context.organization.id, 'active', {
+    enabled: activeChat,
+  })
+  const denied = [access.error, activeChat ? history.error : null].find(
     (error) => isApiClientError(error) && [401, 403, 404].includes(error.status)
   )
   if (isApiClientError(denied) && denied.status === 401) return <ExtensionSessionExpired />
@@ -39,32 +52,42 @@ export function ExtensionOrganization({ context }: ExtensionOrganizationProps) {
         scope='organization'
         onRetry={() => {
           void access.refetch()
-          void history.refetch()
+          if (activeChat) void history.refetch()
         }}
       />
     )
   const refreshedContext = { ...context, ...access.data.chatAccess }
   return (
-    <OrganizationProvider context={refreshedContext}>
+    <OrganizationProvider context={refreshedContext} connect={connected}>
       <SettingsLoader />
-      <ExtensionOrganizationChat context={refreshedContext} history={history} />
+      <ExtensionOrganizationChat
+        context={refreshedContext}
+        history={history}
+        newTab={newTab}
+        selectedChatId={selectedChatId}
+        setSelectedChatId={setSelectedChatId}
+      />
     </OrganizationProvider>
   )
 }
 
 interface ExtensionOrganizationChatProps extends ExtensionOrganizationProps {
   history: ReturnType<typeof useOrganizationMothershipChats>
+  selectedChatId: string | null
+  setSelectedChatId: (id: string | null) => void
 }
 
-function ExtensionOrganizationChat({ context, history }: ExtensionOrganizationChatProps) {
+function ExtensionOrganizationChat({
+  context,
+  history,
+  newTab,
+  selectedChatId,
+  setSelectedChatId,
+}: ExtensionOrganizationChatProps) {
   const [, setResource] = useQueryState(resourceParam.key, {
     ...resourceParam.parser,
     ...resourceUrlKeys,
   })
-  const [selectedChatId, setSelectedChatId] = useQueryState(
-    extensionChatParam.key,
-    extensionChatParam.parser
-  )
   const [captureChatId, setCaptureChatId] = useState(selectedChatId)
   const [initialChatId, setInitialChatId] = useState(selectedChatId)
   const [submittedMode, setSubmittedMode] = useState<ChatRequestMode | null>(null)
@@ -113,6 +136,46 @@ function ExtensionOrganizationChat({ context, history }: ExtensionOrganizationCh
         }
       />
     )
+  const onChatIdResolved = (chatId: string) => {
+    setCaptureChatId(chatId)
+    void setSelectedChatId(chatId)
+  }
+  if (newTab) {
+    const routes = organizationRoutes(context.organization.id)
+    return (
+      <OrganizationConversation
+        key={composerKey}
+        userName={newTab.userName}
+        chatId={initialChatId ?? undefined}
+        requestMode={requestMode}
+        panelOptions={{
+          homeLayout: true,
+          draftNamespace: 'new-tab',
+          onChatIdResolved,
+          onNavigateToChat: selectChat,
+          onSubmitted: () => setSubmittedMode(requestMode),
+          header: (
+            <header className='flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-small'>
+              <OverflowText label={context.organization.name} className='flex-1' />
+              {selectedChatId && (
+                <ChipLink
+                  href={
+                    requestMode === 'assistant'
+                      ? routes.searchChat(selectedChatId)
+                      : routes.chat(selectedChatId)
+                  }
+                  target='_blank'
+                  rel='noopener noreferrer'
+                >
+                  Open chat in Sim
+                </ChipLink>
+              )}
+            </header>
+          ),
+        }}
+      />
+    )
+  }
   return (
     <ExtensionOrganizationConversation
       key={composerKey}
@@ -124,15 +187,14 @@ function ExtensionOrganizationChat({ context, history }: ExtensionOrganizationCh
       requestMode={requestMode}
       onSelectChat={selectChat}
       onCommitMode={() => setSubmittedMode(requestMode)}
-      onChatIdResolved={(chatId) => {
-        setCaptureChatId(chatId)
-        void setSelectedChatId(chatId)
-      }}
+      onChatIdResolved={onChatIdResolved}
     />
   )
 }
 
-interface ExtensionOrganizationConversationProps extends ExtensionOrganizationChatProps {
+interface ExtensionOrganizationConversationProps {
+  context: OrganizationSurfaceContext
+  history: ReturnType<typeof useOrganizationMothershipChats>
   scopeKey: string
   initialChatId?: string
   selectedChatId?: string
@@ -160,7 +222,7 @@ function ExtensionOrganizationConversation({
       ? routes.searchChat(selectedChatId)
       : routes.chat(selectedChatId)
     : requestMode === 'assistant'
-      ? routes.search
+      ? `${routes.search}?mode=assistant`
       : routes.home
   return (
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>
@@ -186,7 +248,7 @@ function ExtensionOrganizationConversation({
                 appHref={appHref}
               />
               {composer.captureError && (
-                <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+                <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
                   {composer.captureError}
                 </p>
               )}

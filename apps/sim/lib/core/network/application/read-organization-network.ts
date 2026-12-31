@@ -1,5 +1,5 @@
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { resolveOutboundRoute } from '@/lib/core/network/config.server'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
@@ -7,8 +7,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 
 type OrganizationNetwork =
-  | { mode: 'direct' | 'blocked' | 'unavailable' }
-  | { mode: 'gateway'; publicIps: string[] }
+  { mode: 'direct' | 'blocked' | 'unavailable' } | { mode: 'gateway'; publicIps: string[] }
 
 /**
  * permission-group-exempt: Network settings are governed by organization administrator membership.
@@ -27,7 +26,7 @@ export const readOrganizationNetwork: OperationUseCase<
 > = {
   operation: readOrganizationNetworkOperation,
   async execute({ principal, input }) {
-    const context = await authorizeOrganizationOperation(
+    const context = await authorizeOrganizationAttempt(
       principal,
       readOrganizationNetworkOperation,
       input

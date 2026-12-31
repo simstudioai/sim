@@ -191,7 +191,7 @@ export function Versions({
 
   if (versions.length === 0) {
     return (
-      <div className='flex h-[120px] items-center justify-center rounded-sm border border-[var(--border)] text-[var(--text-placeholder)] text-small'>
+      <div className='flex h-[120px] items-center justify-center rounded-sm border border-[var(--border)] text-small text-[var(--text-placeholder)]'>
         No deployments yet
       </div>
     )
@@ -290,7 +290,7 @@ export function Versions({
                       onClick={(e) => e.stopPropagation()}
                       onBlur={() => handleSaveRename(v.version)}
                       className={cn(
-                        'h-auto w-full border-0 bg-transparent p-0 text-[var(--text-primary)] text-caption leading-5 shadow-none outline-hidden focus:outline-hidden focus-visible:ring-0'
+                        'h-auto w-full border-0 bg-transparent p-0 text-caption leading-5 text-[var(--text-primary)] shadow-none outline-hidden focus:outline-hidden focus-visible:ring-0'
                       )}
                       maxLength={100}
                       disabled={renameMutation.isPending}

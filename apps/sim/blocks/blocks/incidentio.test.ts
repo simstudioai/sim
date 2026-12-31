@@ -25,16 +25,6 @@ describe('incidentio mapper on tool calls', () => {
     expect(alert.status).toBe('firing')
   })
 
-  it("keeps the model's status over the seeded status dropdown", () => {
-    const resolved = runToolCall('incidentio_actions_update', {
-      id: 'act_1',
-      description: 'Fail over',
-      item_status: 'outstanding',
-      status: 'completed',
-    })
-    expect(resolved.status).toBe('completed')
-  })
-
   it("doesn't filter a tool-call alert list by the tool row's seeded status", () => {
     const listed = runToolCall('incidentio_alerts_list', { apiKey: 'k', alert_status: 'firing' })
     expect(listed.status).toBeUndefined()

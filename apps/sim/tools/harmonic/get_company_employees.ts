@@ -21,7 +21,7 @@ export const harmonicGetCompanyEmployeesTool: ToolConfig<
   id: 'harmonic_get_company_employees',
   name: 'Harmonic Get Company Employees',
   description:
-    'List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to hydrate contacts.',
+    'List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to fetch full contacts.',
   version: '1.0.0',
   effect: 'read',
   oauth: { required: true, provider: 'harmonic', credentialKind: 'service-account' },

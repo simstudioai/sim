@@ -44,8 +44,7 @@ export const DESKTOP_STABLE_RELEASE_REPOSITORY = 'simstudioai/sim'
 export const DESKTOP_PRERELEASE_REPOSITORY = 'simstudioai/sim-desktop-releases'
 
 export type DesktopReleaseRepository =
-  | typeof DESKTOP_STABLE_RELEASE_REPOSITORY
-  | typeof DESKTOP_PRERELEASE_REPOSITORY
+  typeof DESKTOP_STABLE_RELEASE_REPOSITORY | typeof DESKTOP_PRERELEASE_REPOSITORY
 
 export type DesktopUpdateChannel = 'dev' | 'staging' | 'latest'
 
@@ -74,11 +73,25 @@ interface DesktopPlatformFeed extends DesktopUpdateArtifacts {
    * then marks a broken release; otherwise the release just lacks the platform.
    */
   inEveryRelease: boolean
+  /**
+   * The installer package an MDM deploys, when the platform ships one beside its interactive
+   * installer. Never referenced by a manifest, and optional per release: releases built before
+   * it existed lack it and are still complete.
+   */
+  packageInstallerName: ((version: string) => string) | null
 }
 
 const PLATFORM_FEEDS: Record<DesktopUpdatePlatform, DesktopPlatformFeed> = {
-  mac: { ...DESKTOP_UPDATE_ARTIFACTS.mac, inEveryRelease: true },
-  windows: { ...DESKTOP_UPDATE_ARTIFACTS.windows, inEveryRelease: false },
+  mac: {
+    ...DESKTOP_UPDATE_ARTIFACTS.mac,
+    inEveryRelease: true,
+    packageInstallerName: (version) => `Sim-${version}-universal.pkg`,
+  },
+  windows: {
+    ...DESKTOP_UPDATE_ARTIFACTS.windows,
+    inEveryRelease: false,
+    packageInstallerName: null,
+  },
 }
 
 export const MANIFEST_ASSET_NAME = PLATFORM_FEEDS.mac.manifest
@@ -190,9 +203,16 @@ export const DESKTOP_RELEASES_PAGE_SIZE = 100
  */
 const MAX_DESKTOP_RELEASE_PAGES = 5
 
+interface DesktopReleaseAsset {
+  name: string
+  browser_download_url: string
+}
+
 interface DesktopReleaseAssets {
   manifest: string
-  installer: { name: string; browser_download_url: string }
+  installer: DesktopReleaseAsset
+  /** The release's MDM package, or null when the platform or this release has none. */
+  packageInstaller: DesktopReleaseAsset | null
 }
 
 /** Reads and validates the complete artifact set required to offer a release. */
@@ -202,10 +222,14 @@ async function resolveReleaseAssets(
   platform: DesktopUpdatePlatform,
   fetchManifest: (url: string) => Promise<Response>
 ): Promise<DesktopReleaseAssets | null> {
-  const manifestAssetName = PLATFORM_FEEDS[platform].manifest
-  const manifestAsset = release.assets?.find((asset) => asset.name === manifestAssetName)
-  const installer = selectInstallerAsset(release, repository, platform)
+  const feed = PLATFORM_FEEDS[platform]
+  const version = release.tag_name.replace(/^v/, '')
+  const manifestAsset = release.assets?.find((asset) => asset.name === feed.manifest)
+  const installer = findReleaseAsset(release, repository, feed.artifactNames(version))
   if (!manifestAsset || !installer) return null
+  const packageInstaller = feed.packageInstallerName
+    ? findReleaseAsset(release, repository, [feed.packageInstallerName(version)])
+    : null
 
   try {
     const response = await fetchManifest(manifestAsset.browser_download_url)
@@ -214,7 +238,6 @@ async function resolveReleaseAssets(
       maxBytes: MAX_DESKTOP_UPDATE_MANIFEST_BYTES,
       label: 'Desktop update manifest',
     })
-    const version = release.tag_name.replace(/^v/, '')
     if (/^version:\s*(\S+)\s*$/m.exec(source)?.[1] !== version) return null
 
     const availableAssetNames = new Set(release.assets?.map((asset) => asset.name))
@@ -225,7 +248,7 @@ async function resolveReleaseAssets(
       availableAssetNames,
       platform
     )
-    return manifest ? { manifest, installer } : null
+    return manifest ? { manifest, installer, packageInstaller } : null
   } catch {
     return null
   }
@@ -275,21 +298,18 @@ async function resolveLatestRelease(
 }
 
 /**
- * The human-installable artifact of a release for a platform (on macOS, the
- * dmg over the zip the updater consumes). Selected per-release rather than
- * through GitHub's repository-wide "latest release", which the stable
- * repository shares with web-app and SDK tags that carry no desktop artifact
- * at all.
+ * The first of `names` (in preference order) a release carries, linked under the
+ * deployment's release repository. Selected per-release rather than through GitHub's
+ * repository-wide "latest release", which the stable repository shares with web-app and
+ * SDK tags that carry no desktop artifact at all.
  */
-function selectInstallerAsset(
+function findReleaseAsset(
   release: DesktopReleaseCandidate,
   repository: DesktopReleaseRepository,
-  platform: DesktopUpdatePlatform
-): { name: string; browser_download_url: string } | null {
+  names: readonly string[]
+): DesktopReleaseAsset | null {
   const assets = release.assets ?? []
-  const version = release.tag_name.replace(/^v/, '')
-  const asset = PLATFORM_FEEDS[platform]
-    .artifactNames(version)
+  const asset = names
     .map((name) => assets.find((candidate) => candidate.name === name))
     .find((candidate) => candidate !== undefined)
   if (!asset) return null

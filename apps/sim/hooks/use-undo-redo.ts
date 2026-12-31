@@ -9,7 +9,6 @@ declare global {
 }
 
 import {
-  BLOCK_OPERATIONS,
   BLOCKS_OPERATIONS,
   EDGE_OPERATIONS,
   EDGES_OPERATIONS,
@@ -875,33 +874,12 @@ export function useUndoRedo() {
             }
 
             addToQueue({
-              id: generateId(),
-              operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_POSITION,
-                target: OPERATION_TARGETS.BLOCK,
-                payload: {
-                  id: blockId,
-                  position: newPosition,
-                  commit: true,
-                  isUndo: true,
-                  originalOpId: entry.id,
-                },
-              },
-              workflowId: activeWorkflowId,
-              userId,
-            })
-
-            addToQueue({
               id: opId,
               operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_PARENT,
-                target: OPERATION_TARGETS.BLOCK,
+                operation: BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT,
+                target: OPERATION_TARGETS.BLOCKS,
                 payload: {
-                  id: blockId,
-                  parentId: newParentId || '',
-                  extent: 'parent',
-                  isUndo: true,
-                  originalOpId: entry.id,
+                  updates: [{ id: blockId, parentId: newParentId || '', position: newPosition }],
                 },
               },
               workflowId: activeWorkflowId,
@@ -1475,33 +1453,12 @@ export function useUndoRedo() {
             }
 
             addToQueue({
-              id: generateId(),
-              operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_POSITION,
-                target: OPERATION_TARGETS.BLOCK,
-                payload: {
-                  id: blockId,
-                  position: newPosition,
-                  commit: true,
-                  isRedo: true,
-                  originalOpId: entry.id,
-                },
-              },
-              workflowId: activeWorkflowId,
-              userId,
-            })
-
-            addToQueue({
               id: opId,
               operation: {
-                operation: BLOCK_OPERATIONS.UPDATE_PARENT,
-                target: OPERATION_TARGETS.BLOCK,
+                operation: BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT,
+                target: OPERATION_TARGETS.BLOCKS,
                 payload: {
-                  id: blockId,
-                  parentId: newParentId || '',
-                  extent: 'parent',
-                  isRedo: true,
-                  originalOpId: entry.id,
+                  updates: [{ id: blockId, parentId: newParentId || '', position: newPosition }],
                 },
               },
               workflowId: activeWorkflowId,
@@ -1736,7 +1693,7 @@ export function useUndoRedo() {
 
           window.__skipDiffRecording = true
           try {
-            // Manually apply the proposed state and set up diff store (similar to setProposedChanges but with original baseline)
+            // Apply the proposed state and set up the diff store against the original baseline
             const diffStore = useWorkflowDiffStore.getState()
 
             // Apply proposed state WITH markers locally (for this user's diff UI)
@@ -1797,7 +1754,6 @@ export function useUndoRedo() {
               diffAnalysis: null,
               diffMetadata: null,
               diffError: null,
-              _triggerMessageId: null,
             })
 
             // Apply the after-accept state (without markers) and broadcast
@@ -1845,7 +1801,6 @@ export function useUndoRedo() {
               diffAnalysis: null,
               diffMetadata: null,
               diffError: null,
-              _triggerMessageId: null,
             })
 
             // Apply the after-reject state (baseline) and broadcast

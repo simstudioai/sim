@@ -11,8 +11,8 @@ import {
   fetchProvider,
   parseProviderJson,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 
 const FIVETRAN_ACCOUNT_INFO_URL = 'https://api.fivetran.com/v1/account/info'

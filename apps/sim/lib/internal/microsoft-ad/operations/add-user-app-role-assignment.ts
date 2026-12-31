@@ -1,5 +1,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { InternalToolOperationImplementation } from '@/lib/internal/tool-operations/types'
 import {
   mapAppRoleAssignment,
@@ -19,7 +20,7 @@ export const executeAddUserAppRoleAssignmentOperation: InternalToolOperationImpl
   const principalId = await resolveGraphUserObjectId(userId, params.accessToken, signal)
 
   const response = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/appRoleAssignments`,
+    microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/appRoleAssignments`),
     {
       method: 'POST',
       headers: {

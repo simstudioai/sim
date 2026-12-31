@@ -128,7 +128,7 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
       {time && (
         <span
           className={cn(
-            'shrink-0 text-[var(--text-tertiary)] text-caption',
+            'shrink-0 text-caption text-[var(--text-tertiary)]',
             !statusColor && 'ml-auto'
           )}
         >

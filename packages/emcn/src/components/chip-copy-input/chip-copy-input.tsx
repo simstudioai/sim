@@ -24,8 +24,10 @@ import { Button } from '../button/button'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
 import { Tooltip } from '../tooltip/tooltip'
 
-export interface ChipCopyInputProps
-  extends Omit<ChipInputProps, 'value' | 'onChange' | 'readOnly' | 'endAdornment' | 'type'> {
+export interface ChipCopyInputProps extends Omit<
+  ChipInputProps,
+  'value' | 'onChange' | 'readOnly' | 'endAdornment' | 'type'
+> {
   /** The value displayed and copied. */
   value: string
   /**

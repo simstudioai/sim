@@ -2,6 +2,7 @@
 description: In-process caching with lru-cache and a ceiling, never hand-rolled TTL maps
 paths:
   - "apps/sim/lib/**/*.ts"
+  - "apps/sim/ee/**/*.ts"
   - "apps/sim/providers/**/*.ts"
   - "apps/sim/executor/**/*.ts"
   - "apps/sim/tools/**/*.ts"

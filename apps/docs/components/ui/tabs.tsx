@@ -2,8 +2,8 @@
 
 import {
   Children,
-  type ComponentPropsWithoutRef,
   cloneElement,
+  type ComponentPropsWithoutRef,
   createContext,
   isValidElement,
   useContext,
@@ -206,8 +206,10 @@ export function Tabs({
 
 interface TabsListProps extends ComponentPropsWithoutRef<typeof RadixTabs.List> {}
 
-interface TabsSelectProps
-  extends Omit<ComponentPropsWithoutRef<typeof Dropdown.Trigger>, 'children'> {
+interface TabsSelectProps extends Omit<
+  ComponentPropsWithoutRef<typeof Dropdown.Trigger>,
+  'children'
+> {
   items: { value: string; label: string }[]
   label: string
 }
@@ -222,7 +224,7 @@ export function TabsSelect({ items, label, className, ...props }: TabsSelectProp
         {...props}
         data-docs-tabs-select=''
         aria-label={`${label}: ${selected?.label ?? ''}`}
-        className={cn(docsControlClass, 'min-w-0 max-w-full shrink px-2', className)}
+        className={cn(docsControlClass, 'max-w-full min-w-0 shrink px-2', className)}
       >
         <span className='truncate'>{selected?.label}</span>
         <ChevronDown className='size-4 shrink-0 text-[var(--docs-muted)]' aria-hidden />
@@ -233,7 +235,7 @@ export function TabsSelect({ items, label, className, ...props }: TabsSelectProp
           sideOffset={6}
           collisionPadding={12}
           className={cn(
-            'docs-root z-[100] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[var(--radix-dropdown-menu-trigger-width)] max-w-[min(28rem,var(--radix-dropdown-menu-content-available-width))] overflow-y-auto overscroll-contain',
+            'docs-root z-[100] max-h-[var(--radix-dropdown-menu-content-available-height)] max-w-[min(28rem,var(--radix-dropdown-menu-content-available-width))] min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto overscroll-contain',
             docsMenuClass,
             docsScrollAreaClass
           )}
@@ -262,7 +264,7 @@ export function TabsSelect({ items, label, className, ...props }: TabsSelectProp
 
 export function TabsList({ className, children, ...props }: TabsListProps) {
   return (
-    <div className={cn(docsScrollAreaClass, '-m-1 min-w-0 max-w-full overflow-x-auto p-1')}>
+    <div className={cn(docsScrollAreaClass, '-m-1 max-w-full min-w-0 overflow-x-auto p-1')}>
       <RadixTabs.List
         className={cn(
           'inline-flex min-h-7 w-max items-center gap-px rounded-full bg-[var(--docs-surface)]',
@@ -297,7 +299,7 @@ export function TabsTrigger({
         `${context?.baseId}-${encodeURIComponent(value)}`
       }
       className={cn(
-        'pointer-coarse:before:-inset-y-2 relative inline-flex min-h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-transparent px-3 text-[var(--docs-segment-text)] text-docs-control leading-4 transition-colors pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 hover:bg-[var(--docs-hover)] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2 disabled:opacity-40 data-[state=active]:border-[var(--docs-segment-border)] data-[state=active]:bg-[var(--docs-segment-fill)] data-[state=active]:text-[var(--docs-text)] data-[state=active]:shadow-[var(--docs-segment-shadow)] motion-reduce:transition-none dark:disabled:text-[var(--docs-disabled)] dark:disabled:opacity-100',
+        'relative inline-flex min-h-7 shrink-0 items-center justify-center rounded-full border border-transparent px-3 text-docs-control leading-4 whitespace-nowrap text-[var(--docs-segment-text)] transition-colors hover:bg-[var(--docs-hover)] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)] disabled:opacity-40 data-[state=active]:border-[var(--docs-segment-border)] data-[state=active]:bg-[var(--docs-segment-fill)] data-[state=active]:text-[var(--docs-text)] data-[state=active]:shadow-[var(--docs-segment-shadow)] motion-reduce:transition-none dark:disabled:text-[var(--docs-disabled)] dark:disabled:opacity-100 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-2',
         className
       )}
     />
@@ -331,12 +333,12 @@ export function Tab({
       data-docs-tab-panel=''
       data-docs-tab-value={value}
       className={cn(
-        'min-w-0 focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2',
+        'min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)]',
         className
       )}
     >
       <noscript>
-        <p className='px-3 pt-4 font-medium text-docs-caption'>{label ?? value}</p>
+        <p className='px-3 pt-4 text-docs-caption font-medium'>{label ?? value}</p>
       </noscript>
       <div className='pt-4 [&>:first-child]:mt-0 [&>:last-child]:mb-0'>{children}</div>
     </RadixTabs.Content>

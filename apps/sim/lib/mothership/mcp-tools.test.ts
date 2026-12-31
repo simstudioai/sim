@@ -7,7 +7,7 @@ const { discoverServerTools } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: discoverServerTools,
+  discoverMcpToolsForOperation: discoverServerTools,
 }))
 vi.mock('@/lib/mcp/application/use-cases', () => mcpUseCasesMock)
 
@@ -17,6 +17,8 @@ import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
 mcpUseCasesMockFns.mockDiscoverMcpServerToolsUseCase.mockImplementation(async (args: unknown) => ({
   tools: await discoverServerTools(args),
 }))
+
+const acting = (userId: string) => ({ userId, userIsActing: true })
 
 describe('mothership MCP tool schemas', () => {
   it('discovers tools only for explicitly tagged servers', async () => {
@@ -30,7 +32,7 @@ describe('mothership MCP tool schemas', () => {
       },
     ])
 
-    const { tools, failures } = await buildMcpToolSchemas('user-1', 'ws-1', {
+    const { tools, failures } = await buildMcpToolSchemas(acting('user-1'), 'ws-1', {
       complete: ['mcp-server-1'],
     })
 
@@ -58,7 +60,7 @@ describe('mothership MCP tool schemas', () => {
       return [{ serverId, name: 'search', inputSchema: { type: 'object' } }]
     })
 
-    const discovery = await buildMcpToolSchemas('user-1', 'ws-1', {
+    const discovery = await buildMcpToolSchemas(acting('user-1'), 'ws-1', {
       complete: ['mcp-down', 'mcp-server-1', 'mcp-empty'],
     })
 
@@ -74,7 +76,7 @@ describe('mothership MCP tool schemas', () => {
       serverId === 'mcp-empty' ? [] : [{ serverId, name: 'search', inputSchema: {} }]
     )
 
-    const discovery = await buildMcpToolSchemas('user-1', 'ws-1', {
+    const discovery = await buildMcpToolSchemas(acting('user-1'), 'ws-1', {
       complete: [],
       bestEffort: ['mcp-empty', 'mcp-server-1'],
     })
@@ -125,7 +127,10 @@ describe('mothership MCP best-effort discovery bounds', () => {
     discoverServerTools.mockImplementation(hanging)
     const servers = ids('mcp-hang', 20)
 
-    const pending = buildMcpToolSchemas('user-cap', 'ws-cap', { complete: [], bestEffort: servers })
+    const pending = buildMcpToolSchemas(acting('user-cap'), 'ws-cap', {
+      complete: [],
+      bestEffort: servers,
+    })
     await flushMicrotasks(10)
     expect(startedServers()).toEqual(servers.slice(0, 8))
 
@@ -145,7 +150,7 @@ describe('mothership MCP best-effort discovery bounds', () => {
       return serverId === 'mcp-slow' ? hanging() : toolsOf(serverId)
     })
 
-    const pending = buildMcpToolSchemas('user-fast', 'ws-fast', {
+    const pending = buildMcpToolSchemas(acting('user-fast'), 'ws-fast', {
       complete: [],
       bestEffort: ['mcp-slow', ...fast],
     })
@@ -174,7 +179,7 @@ describe('mothership MCP best-effort discovery bounds', () => {
     })
     const startedAt = Date.now()
 
-    const pending = buildMcpToolSchemas('user-own', 'ws-own', {
+    const pending = buildMcpToolSchemas(acting('user-own'), 'ws-own', {
       complete: [],
       bestEffort: [...blockers, 'mcp-late'],
     })
@@ -194,7 +199,7 @@ describe('mothership MCP best-effort discovery bounds', () => {
         : hanging()
     })
 
-    const pending = buildMcpToolSchemas('user-named', 'ws-named', {
+    const pending = buildMcpToolSchemas(acting('user-named'), 'ws-named', {
       complete: named,
       bestEffort: ids('mcp-optional', 10),
     })
@@ -212,7 +217,10 @@ describe('mothership MCP best-effort discovery bounds', () => {
   it('does not reattempt a failed best-effort server for the same requester until the memo expires', async () => {
     discoverServerTools.mockRejectedValue(new Error('connect ECONNREFUSED'))
     const query = (userId: string) =>
-      buildMcpToolSchemas(userId, 'ws-memo', { complete: [], bestEffort: ['mcp-down'] })
+      buildMcpToolSchemas(acting(userId), 'ws-memo', {
+        complete: [],
+        bestEffort: ['mcp-down'],
+      })
 
     expect((await query('user-memo-a')).failures.map(({ error }) => error.message)).toEqual([
       'connect ECONNREFUSED',
@@ -236,7 +244,10 @@ describe('mothership MCP best-effort discovery bounds', () => {
         new Promise((resolve) => setTimeout(() => resolve(toolsOf(serverIdOf(args))), 5_000))
     )
     const query = () =>
-      buildMcpToolSchemas('user-slow', 'ws-slow', { complete: [], bestEffort: ['mcp-slow'] })
+      buildMcpToolSchemas(acting('user-slow'), 'ws-slow', {
+        complete: [],
+        bestEffort: ['mcp-slow'],
+      })
 
     const first = query()
     await vi.advanceTimersByTimeAsync(3_000)
@@ -260,7 +271,10 @@ describe('mothership MCP best-effort discovery bounds', () => {
       )
       .mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
     const query = () =>
-      buildMcpToolSchemas('user-race-a', 'ws-race', { complete: [], bestEffort: ['mcp-flaky'] })
+      buildMcpToolSchemas(acting('user-race-a'), 'ws-race', {
+        complete: [],
+        bestEffort: ['mcp-flaky'],
+      })
 
     const first = query()
     await advanceClock(3_000)
@@ -290,7 +304,10 @@ describe('mothership MCP best-effort discovery bounds', () => {
       .mockResolvedValueOnce(toolsOf('mcp-flaky'))
       .mockResolvedValueOnce(toolsOf('mcp-flaky'))
     const query = () =>
-      buildMcpToolSchemas('user-race-b', 'ws-race', { complete: [], bestEffort: ['mcp-flaky'] })
+      buildMcpToolSchemas(acting('user-race-b'), 'ws-race', {
+        complete: [],
+        bestEffort: ['mcp-flaky'],
+      })
 
     const first = query()
     await advanceClock(3_000)

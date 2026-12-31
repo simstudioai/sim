@@ -9,8 +9,8 @@ import {
   FieldDivider,
   Label,
   Switch,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { DEFAULT_CURRENCY_CODE, resolveCurrencyCode } from '@sim/table-cells/currency'
@@ -96,7 +96,7 @@ export function ColumnConfigSidebar(props: ColumnConfigSidebarProps) {
       role='dialog'
       aria-label='Configure column'
       className={cn(
-        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-[var(--border)] border-l bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
+        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
         open ? 'translate-x-0 shadow-overlay' : 'translate-x-full'
       )}
     >
@@ -258,8 +258,8 @@ function ColumnConfigBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-[var(--border)] border-b px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <h2 className='text-[var(--text-primary)] text-small'>Configure column</h2>
+      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
+        <h2 className='text-small text-[var(--text-primary)]'>Configure column</h2>
         <Button
           variant='ghost'
           size='sm'
@@ -272,7 +272,7 @@ function ColumnConfigBody({
         </Button>
       </div>
 
-      <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 pt-3 pb-2 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* `disabled` on the fieldset reaches every native control inside,
             including the comboboxes' trigger buttons; `contents` keeps the
             existing layout. Values stay readable and selectable. */}
@@ -381,7 +381,7 @@ function ColumnConfigBody({
         </fieldset>
       </div>
 
-      <div className='flex items-center justify-end gap-2 border-[var(--border)] border-t px-2 py-3'>
+      <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
         <Button
           variant='default'
           size='sm'
@@ -414,7 +414,7 @@ function ColumnConfigBody({
             disabled={saveDisabled}
             className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
           >
-            {saveDisabled ? 'Saving…' : 'Save'}
+            {saveDisabled ? 'Saving...' : 'Save'}
           </Button>
         )}
       </div>

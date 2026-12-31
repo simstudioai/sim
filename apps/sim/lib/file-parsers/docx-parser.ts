@@ -14,7 +14,7 @@ import {
 } from '@/lib/file-parsers/html-parser'
 import { parseOfficeText } from '@/lib/file-parsers/officeparser-module'
 import { isEncryptedOoxmlContainer } from '@/lib/file-parsers/ooxml-encryption'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
 import {
   assertOoxmlArchiveWithinLimits,

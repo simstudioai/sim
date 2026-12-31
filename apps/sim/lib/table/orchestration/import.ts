@@ -1,5 +1,6 @@
 import type { Readable } from 'node:stream'
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -16,14 +17,14 @@ import { sniffCsvDelimiterFromStream } from '@/lib/table/csv-delimiter-stream'
 import { signalTableSchemaChanged } from '@/lib/table/events'
 import {
   buildAutoMapping,
+  coerceRowsForTable,
+  createCsvRejectionCollector,
   CSV_MAX_BATCH_SIZE,
   CSV_SCHEMA_SAMPLE_SIZE,
   type CsvDelimiter,
   type CsvHeaderMapping,
   CsvImportValidationError,
   type CsvRejectionSummary,
-  coerceRowsForTable,
-  createCsvRejectionCollector,
   inferColumnType,
   inferSchemaFromCsv,
   sanitizeName,
@@ -243,6 +244,8 @@ export interface PerformTableCsvImportParams {
    * subject. Required; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 interface TableCsvImportData extends ImportRejectionFields {
@@ -311,6 +314,7 @@ export async function performTableCsvImport(
     mode,
     timezone,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   } = params
   const requestId = params.requestId ?? generateRequestId()
 
@@ -411,10 +415,18 @@ export async function performTableCsvImport(
         userId,
         requestId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
       })
       // Fire trigger + scheduler AFTER the tx commits — both read through the
       // global db connection and would otherwise see no rows.
-      dispatchAfterBatchInsert(finalTable, inserted, requestId, userId, capabilityGovernedUserId)
+      dispatchAfterBatchInsert(
+        finalTable,
+        inserted,
+        requestId,
+        userId,
+        capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants
+      )
 
       logger.info('Append CSV imported', {
         requestId,
@@ -424,6 +436,20 @@ export async function performTableCsvImport(
         createdColumns: additions.length,
       })
       signalTableSchemaChanged(table.id)
+      recordAudit({
+        workspaceId,
+        actorId: userId,
+        action: AuditAction.TABLE_UPDATED,
+        resourceType: AuditResourceType.TABLE,
+        resourceId: table.id,
+        resourceName: table.name,
+        description: `Imported ${inserted.length} row(s) from a CSV into table "${table.name}"`,
+        metadata: {
+          op: 'csv_append',
+          rowsInserted: inserted.length,
+          columnsCreated: additions.length,
+        },
+      })
 
       return { success: true, data: { ...summary, insertedCount: inserted.length } }
     }
@@ -444,6 +470,21 @@ export async function performTableCsvImport(
       createdColumns: additions.length,
     })
     signalTableSchemaChanged(table.id)
+    recordAudit({
+      workspaceId,
+      actorId: userId,
+      action: AuditAction.TABLE_UPDATED,
+      resourceType: AuditResourceType.TABLE,
+      resourceId: table.id,
+      resourceName: table.name,
+      description: `Replaced the rows of table "${table.name}" from a CSV`,
+      metadata: {
+        op: 'csv_replace',
+        rowsDeleted: result.deletedCount,
+        rowsInserted: result.insertedCount,
+        columnsCreated: additions.length,
+      },
+    })
 
     return {
       success: true,
@@ -472,6 +513,8 @@ export interface PerformCreateTableFromCsvParams {
    * subject. Required; see {@link InsertRowData.capabilityGovernedUserId} in `@/lib/table/types`.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 
   /** Multipart file stream. The caller still owns destroying it. */
   fileStream: Readable
@@ -525,6 +568,7 @@ export async function performCreateTableFromCsv(
     folderId,
     timezone,
     capabilityGovernedUserId,
+    capabilityGovernedHoldsGrants,
   } = params
   const requestId = params.requestId ?? generateRequestId()
 
@@ -571,6 +615,7 @@ export async function performCreateTableFromCsv(
         workspaceId,
         userId,
         capabilityGovernedUserId,
+        capabilityGovernedHoldsGrants,
         secretProvenance: coerced.map(createExactEmptyTableRowSecretProvenance),
       },
       // The created table's rowCount is frozen at 0; pass the running total so the
@@ -654,6 +699,20 @@ export async function performCreateTableFromCsv(
     fileName,
     columns: state.schema.columns.length,
     rows: inserted,
+  })
+  recordAudit({
+    workspaceId,
+    actorId: userId,
+    action: AuditAction.TABLE_CREATED,
+    resourceType: AuditResourceType.TABLE,
+    resourceId: state.table.id,
+    resourceName: state.table.name,
+    description: `Created table "${state.table.name}" from a CSV`,
+    metadata: {
+      op: 'csv_create',
+      rowsInserted: inserted,
+      columnCount: state.schema.columns.length,
+    },
   })
 
   const rejected = rejectionFields(rejections.summary, cellsRejected)

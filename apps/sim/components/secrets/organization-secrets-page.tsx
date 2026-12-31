@@ -42,7 +42,7 @@ export async function OrganizationSecretsPage({
     <SettingsHeaderProvider>
       <SettingsHeaderShell meta={{ title: 'Generic Secrets' }}>
         <Suspense
-          fallback={<SettingsEmptyState variant='inline'>Loading secrets…</SettingsEmptyState>}
+          fallback={<SettingsEmptyState variant='inline'>Loading secrets...</SettingsEmptyState>}
         >
           <OrganizationSecretsEditor mode={mode} backHref={backHref} />
         </Suspense>

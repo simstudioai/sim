@@ -5,6 +5,7 @@ import { getBYOKKey } from '@/lib/api-key/byok'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
+import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   type ProviderIdentity,
@@ -32,13 +33,16 @@ const logger = createLogger('Reranker')
 const RERANK_OPERATION_TIMEOUT_MS = 30_000
 
 /**
- * Whether a search for this workspace could be reranked at all: a workspace key, or one of the
- * platform's. A surface that reranks "when configured" asks this before spending a call on it.
+ * Whether a search for this workspace could be reranked at all: Cohere is allowed by
+ * `ALLOWED_MODEL_PROVIDERS`, and there is a workspace key or one of the platform's. A surface that
+ * reranks "when configured" asks this before spending a call on it, so a deployment that leaves
+ * Cohere out returns results in vector order, as it does without a key.
  */
 export async function hasRerankerCredential(
   workspaceId?: string,
   userApiKey?: string
 ): Promise<boolean> {
+  if (!isModelProviderAllowlisted('cohere')) return false
   /** The same policy as the key resolver: a caller's own key counts only off hosted Sim. */
   if (!isHosted && userApiKey) return true
   if (env.COHERE_API_KEY || hasRotatingApiKey('cohere')) return true
@@ -84,6 +88,11 @@ async function resolveCohereKey(
   workspaceId?: string | null,
   userApiKey?: string
 ): Promise<{ apiKey: string; isBYOK: boolean; isHostedCredential: boolean }> {
+  if (!isModelProviderAllowlisted('cohere')) {
+    throw new Error(
+      "Reranking is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include cohere."
+    )
+  }
   /**
    * Mirrors the agent block hosted-key pattern (`injectHostedKeyIfNeeded`):
    * on self-hosted the user-supplied key from the block field flows through

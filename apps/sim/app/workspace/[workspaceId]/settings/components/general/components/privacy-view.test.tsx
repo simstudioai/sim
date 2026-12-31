@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { mutate, toastError, settings } = vi.hoisted(() => ({
   mutate: vi.fn(),
   toastError: vi.fn(),
-  settings: { telemetryEnabled: true },
+  settings: { telemetryEnabled: true, telemetryManagedByOrganization: false },
 }))
 
 vi.mock('@/hooks/queries/general-settings', () => ({
@@ -67,6 +67,7 @@ beforeEach(() => {
   root = createRoot(container)
   setBrowserTelemetryPreference(true)
   settings.telemetryEnabled = true
+  settings.telemetryManagedByOrganization = false
 })
 
 afterEach(() => {
@@ -100,5 +101,12 @@ describe('PrivacyView telemetry preference', () => {
     await act(async () => pending.reject(new Error('Unable to save')))
     expect(getBrowserTelemetryPreference()).toBe(true)
     expect(toastError).toHaveBeenCalledWith('Unable to save')
+  })
+
+  it('ignores the switch when the organization turned telemetry off', () => {
+    settings.telemetryEnabled = false
+    settings.telemetryManagedByOrganization = true
+    clickToggle()
+    expect(mutate).not.toHaveBeenCalled()
   })
 })

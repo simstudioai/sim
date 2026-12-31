@@ -9,9 +9,9 @@ export const ENROW_API_KEY_PREFIX = 'ENROW_API_KEY'
 /**
  * Dollar cost of a single Enrow credit.
  *
- * Enrow's Starter plan is $24/month for 2,000 finder credits/month — $0.012
- * per credit. The email verifier costs 0.25 credits per verification and the
- * email finder costs 1 credit per valid result.
+ * Enrow's published entry-tier rate is $0.012 per credit. The email verifier
+ * costs 0.25 credits per verification and the email finder costs 1 credit per
+ * valid result.
  * Source: https://enrow.io/pricing
  */
 export const ENROW_CREDIT_USD = 0.012

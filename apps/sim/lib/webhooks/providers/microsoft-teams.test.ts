@@ -1,12 +1,24 @@
+import { account } from '@sim/db/schema'
 import { hmacSha256Base64 } from '@sim/security/hmac'
-import { authOAuthUtilsMock, inputValidationMock } from '@sim/testing'
+import {
+  authOAuthUtilsMock,
+  authOAuthUtilsMockFns,
+  inputValidationMock,
+  jsonResponse,
+  queueTableRows,
+} from '@sim/testing'
+import { triggersMock } from '@sim/testing/mocks/triggers.mock'
 import { NextRequest } from 'next/server'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
+vi.mock('@/triggers', () => triggersMock)
 
+import { buildProviderConfig } from '@/lib/webhooks/deploy'
 import { microsoftTeamsHandler } from '@/lib/webhooks/providers/microsoft-teams'
+import type { BlockState } from '@/stores/workflows/workflow/types'
+import { microsoftTeamsChatSubscriptionTrigger } from '@/triggers/microsoftteams/chat_webhook'
 
 const WEBHOOK_ID = 'webhook-uuid-1234'
 
@@ -145,5 +157,71 @@ describe('microsoftTeamsHandler formatInput (outgoing webhook channelData)', () 
       expect(response?.status).toBe(200)
       await expect(response?.text()).resolves.toBe('token-123')
     })
+  })
+})
+
+/** Creates a chat subscription, with Microsoft Graph answering through `respond`. */
+async function createChatSubscription(
+  providerConfig: Record<string, unknown>,
+  respond: () => Response
+) {
+  authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValueOnce({
+    accountId: 'account-1',
+    usedCredentialTable: true,
+  })
+  queueTableRows(account, [{ userId: 'user-1' }])
+  authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValueOnce('graph-token')
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => respond())
+  vi.stubGlobal('fetch', fetchMock)
+  const result = await microsoftTeamsHandler.createSubscription?.({
+    webhook: {
+      id: WEBHOOK_ID,
+      path: 'abc',
+      providerConfig: { ...providerConfig, credentialId: 'credential-1' },
+    },
+    workflow: {},
+    userId: 'user-1',
+    requestId: 'test-req',
+    request: makeRequest('{}'),
+  })
+  return { result, bodies: fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body))) }
+}
+
+describe('microsoftTeamsHandler createSubscription', () => {
+  it('subscribes to the chat entered in the trigger', async () => {
+    const block = {
+      id: 'block-1',
+      type: 'microsoft_teams',
+      subBlocks: {
+        triggerCredentials: { value: 'credential-1' },
+        triggerChatId: { value: '19:abc@thread.v2' },
+      },
+    } as unknown as BlockState
+    const { providerConfig, missingFields } = buildProviderConfig(
+      block,
+      microsoftTeamsChatSubscriptionTrigger.id,
+      microsoftTeamsChatSubscriptionTrigger
+    )
+    expect(missingFields).toEqual([])
+
+    const { result, bodies } = await createChatSubscription(providerConfig, () =>
+      jsonResponse({ id: 'sub-1', expirationDateTime: '2030-01-01T00:00:00Z' })
+    )
+
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).toMatchObject({
+      resource: '/chats/19:abc@thread.v2/messages',
+      clientState: WEBHOOK_ID,
+    })
+    expect(result?.providerConfigUpdates).toMatchObject({ externalSubscriptionId: 'sub-1' })
+  })
+
+  it('shows the reason Microsoft Graph gives for a 403', async () => {
+    await expect(
+      createChatSubscription(
+        { triggerId: 'microsoftteams_chat_subscription', triggerChatId: '19:abc@thread.v2' },
+        () => jsonResponse({ error: { message: 'Subscription limit reached.' } }, 403)
+      )
+    ).rejects.toThrow('Teams error: Subscription limit reached.')
   })
 })

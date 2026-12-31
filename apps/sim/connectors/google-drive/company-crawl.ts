@@ -11,8 +11,8 @@ import {
   googleCompanyUserContextSchema,
 } from '@/connectors/google-workspace/company-work'
 import {
-  GOOGLE_WORKSPACE_USERS_PAGE_SIZE,
   getGoogleWorkspaceUser,
+  GOOGLE_WORKSPACE_USERS_PAGE_SIZE,
   listGoogleWorkspaceUsers,
   selectedGoogleWorkspaceUsers,
 } from '@/connectors/google-workspace/users'

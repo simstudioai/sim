@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
-import { and, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm'
+import { and, eq, notExists, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import {
   type ResourceOwner,
@@ -9,18 +10,13 @@ import {
   resourceScopeFromOwner,
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { CONTENT_ENGINE_ACCESS_MODES } from '@/lib/knowledge/connectors/access-modes'
-import { CREDENTIAL_REMOVED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
-import { buildSyncUnscheduledUpdate } from '@/lib/knowledge/connectors/sync-lock'
+import { removeConnectorCredential } from '@/lib/knowledge/connectors/credential-recovery'
 import { CREDENTIAL_SUBBLOCK_IDS } from '@/lib/workflows/persistence/utils'
 
 const logger = createLogger('CredentialDeletion')
 
 export type CredentialDeleteReason =
-  | 'oauth_disconnect'
-  | 'user_delete'
-  | 'copilot_delete'
-  | 'env_prune'
+  'oauth_disconnect' | 'user_delete' | 'copilot_delete' | 'env_prune'
 
 export interface DeleteConnectionCredentialParams extends ResourceOwner {
   credentialId: string
@@ -165,15 +161,23 @@ async function clearInWorkflowBlocks(
     id: schema.workflowBlocks.id,
     workflowId: schema.workflowBlocks.workflowId,
     value: schema.workflowBlocks.subBlocks,
+    type: schema.workflowBlocks.type,
   })
 
   let updated = 0
   for (const row of rows) {
     const next = clearCredentialInValue(row.value, credentialId)
     if (next.changed) {
+      /**
+       * The value was read as stored, so sealed secrets stay sealed; a type-only secret still
+       * written in plaintext is sealed here, as the block's other writers do.
+       */
       await db
         .update(schema.workflowBlocks)
-        .set({ subBlocks: next.value, updatedAt: new Date() })
+        .set({
+          subBlocks: row.type ? sealBlockSubBlocks(row.type, next.value) : next.value,
+          updatedAt: new Date(),
+        })
         .where(eq(schema.workflowBlocks.id, row.id))
       updated += 1
     }
@@ -266,45 +270,32 @@ async function clearInWorkflowCheckpoints(
 async function readWorkspaceCredentialRefs(
   workspaceId: string,
   needle: string,
-  source: { table: PgTable; id: AnyPgColumn; workflowId: AnyPgColumn; value: AnyPgColumn }
-): Promise<Array<{ id: string; value: unknown }>> {
-  return db.execute<{ id: string; value: unknown }>(sql`
+  source: {
+    table: PgTable
+    id: AnyPgColumn
+    workflowId: AnyPgColumn
+    value: AnyPgColumn
+    type?: AnyPgColumn
+  }
+): Promise<Array<{ id: string; value: unknown; type: string | null }>> {
+  const type = source.type ? sql`${source.type}` : sql`NULL::text`
+  return db.execute<{ id: string; value: unknown; type: string | null }>(sql`
     WITH workspace_credential_refs AS MATERIALIZED (
-      SELECT ${source.id} AS id, ${source.value} AS value
+      SELECT ${source.id} AS id, ${source.value} AS value, ${type} AS type
       FROM ${source.table}
       INNER JOIN ${schema.workflow} ON ${schema.workflow.id} = ${source.workflowId}
       WHERE ${schema.workflow.workspaceId} = ${workspaceId}
     )
-    SELECT id, value FROM workspace_credential_refs WHERE value::text LIKE ${needle}
+    SELECT id, value, type FROM workspace_credential_refs WHERE value::text LIKE ${needle}
   `)
 }
 
-/**
- * A content-engine connector whose credential is gone cannot sync until it is reconnected, so
- * it leaves the due sweep with the reconnect error; paused and disabled connectors keep their
- * status. A connector that still holds an API key, or a members-mode connector that only loses
- * its optional dedicated content credential, keeps running and merely drops the reference.
- */
 async function clearInKnowledgeConnectors(credentialId: string): Promise<void> {
-  const now = new Date()
-  await db
-    .update(schema.knowledgeConnector)
-    .set({
-      ...buildSyncUnscheduledUpdate(now, CREDENTIAL_REMOVED_SYNC_ERROR),
-      credentialId: null,
-      status: sql`CASE WHEN ${schema.knowledgeConnector.status} IN ('paused', 'disabled') THEN ${schema.knowledgeConnector.status} ELSE 'error' END`,
-    })
-    .where(
-      and(
-        eq(schema.knowledgeConnector.credentialId, credentialId),
-        inArray(schema.knowledgeConnector.accessMode, [...CONTENT_ENGINE_ACCESS_MODES]),
-        isNull(schema.knowledgeConnector.encryptedApiKey)
-      )
-    )
-  await db
-    .update(schema.knowledgeConnector)
-    .set({ credentialId: null, updatedAt: now })
-    .where(eq(schema.knowledgeConnector.credentialId, credentialId))
+  await removeConnectorCredential(
+    db,
+    eq(schema.knowledgeConnector.credentialId, credentialId),
+    new Date()
+  )
 }
 
 interface ClearResult {

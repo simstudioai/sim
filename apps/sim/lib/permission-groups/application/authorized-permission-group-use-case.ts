@@ -1,13 +1,11 @@
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import {
-  authorizeOrganizationOperation,
-  type OrganizationMembershipContext,
-} from '@/lib/core/application/organization-authorization'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -38,7 +36,7 @@ export function defineAuthorizedPermissionGroupUseCase<
   return {
     operation: definition.operation,
     async execute({ principal, input, request }) {
-      const context = await authorizeOrganizationOperation(
+      const context = await authorizeOrganizationAttempt(
         principal,
         definition.operation,
         input
@@ -60,7 +58,7 @@ export function defineAuthorizedPermissionGroupUseCase<
       if (!(await isOrganizationPermissionRegimeActive(context.organizationId)))
         throw new ForbiddenOperationError(
           'ENTERPRISE_PLAN_REQUIRED',
-          'Access Control is an Enterprise feature'
+          'Permission groups are an Enterprise feature'
         )
       const result = await definition
         .execute({ input, context })

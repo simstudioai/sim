@@ -1,6 +1,6 @@
 'use client'
 
-import { type RefObject, useCallback, useEffect, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BrowserFindResult } from '@sim/browser-protocol'
 import { Button, ChipInput } from '@sim/emcn'
 import { ArrowDown, ArrowUp, Search, X } from '@sim/emcn/icons'
@@ -9,6 +9,7 @@ import {
   onBrowserFindResult,
   stopBrowserFind,
 } from '@/lib/browser-agent/transport'
+import { hasPrimaryModifier, isMacPlatform } from '@/lib/core/utils/platform'
 
 interface BrowserFindBarProps {
   scopeId: string
@@ -17,6 +18,10 @@ interface BrowserFindBarProps {
    * the way pressing it twice in Chrome does.
    */
   inputRef: RefObject<HTMLInputElement | null>
+  /** The query the bar last closed with; a reopened bar starts from it, as Chrome's does. */
+  initialQuery: string
+  /** Receives the query as the bar closes, so typing never re-renders the panel. */
+  onQueryKept: (query: string) => void
   onClose: () => void
 }
 
@@ -28,16 +33,33 @@ interface BrowserFindBarProps {
  * Kept in the browser chrome beside the omnibox: a renderer element floating
  * over the native page would sit underneath its WebContentsView.
  */
-export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarProps) {
-  const [query, setQuery] = useState('')
+export function BrowserFindBar({
+  inputRef,
+  initialQuery,
+  onQueryKept,
+  onClose,
+  scopeId,
+}: BrowserFindBarProps) {
+  const [query, setQuery] = useState(initialQuery)
   const [result, setResult] = useState<BrowserFindResult | null>(null)
+  const keptQueryRef = useRef(initialQuery)
 
   useEffect(() => onBrowserFindResult(setResult, scopeId), [scopeId])
+
+  // A reopened bar holds its last query selected, as Chrome's does, so the first keystroke replaces it.
+  useLayoutEffect(() => {
+    inputRef.current?.select()
+  }, [inputRef])
 
   // Stopping the find is the only thing that clears the highlights, so it has
   // to survive every unmount path — panel teardown and tab close included.
   // Focus-neutral: an unmount here is the panel going away, not a dismissal.
   useEffect(() => () => stopBrowserFind(false, scopeId), [scopeId])
+
+  useEffect(() => {
+    const kept = keptQueryRef
+    return () => onQueryKept(kept.current)
+  }, [onQueryKept])
 
   /**
    * Dismissal proper. Stops the find with focus handed back to the page before
@@ -73,6 +95,11 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
     [scopeId]
   )
 
+  // A bar reopened with the last query lights its matches again, as Chrome's does.
+  useEffect(() => {
+    if (initialQuery !== '') runFind(initialQuery, 'none')
+  }, [initialQuery, runFind])
+
   const step = useCallback(
     (direction: 'forward' | 'back') => {
       if (query === '') return
@@ -85,7 +112,7 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
   )
 
   return (
-    <div className='w-[clamp(170px,33%,280px)] min-w-0 shrink'>
+    <div className='w-[min(100%,320px)]'>
       <ChipInput
         ref={inputRef}
         type='text'
@@ -136,6 +163,7 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
         }
         onChange={(event) => {
           setQuery(event.target.value)
+          keptQueryRef.current = event.target.value
           runFind(event.target.value, 'none')
         }}
         onKeyDown={(event) => {
@@ -148,7 +176,16 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
             dismiss()
             return
           }
-          if (event.key !== 'Enter') return
+          // Enter, Mod+G and (off macOS) F3, each with Shift for the previous match, as in Chrome.
+          const stepsFind =
+            event.key === 'Enter' ||
+            (event.key === 'F3' &&
+              !isMacPlatform() &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey) ||
+            (hasPrimaryModifier(event) && !event.altKey && event.key.toLowerCase() === 'g')
+          if (!stepsFind) return
           event.preventDefault()
           step(event.shiftKey ? 'back' : 'forward')
         }}
@@ -167,7 +204,7 @@ function FindCount({ query, result }: { query: string; result: BrowserFindResult
   if (result.matches === 0) {
     if (!result.final) return null
     return (
-      <span aria-live='polite' className='shrink-0 px-1 text-[var(--text-muted)] text-caption'>
+      <span aria-live='polite' className='shrink-0 px-1 text-caption text-[var(--text-muted)]'>
         No results
       </span>
     )
@@ -175,7 +212,7 @@ function FindCount({ query, result }: { query: string; result: BrowserFindResult
   return (
     <span
       aria-live='polite'
-      className='shrink-0 px-1 text-[var(--text-muted)] text-caption tabular-nums'
+      className='shrink-0 px-1 text-caption text-[var(--text-muted)] tabular-nums'
     >
       {result.activeMatchOrdinal}/{result.matches}
     </span>

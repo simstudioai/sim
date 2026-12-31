@@ -1,6 +1,6 @@
 import {
-  type CodaDoc,
   codaAdminDocSchema,
+  type CodaDoc,
   codaDocSchema,
   codaJson,
   codaListSchema,

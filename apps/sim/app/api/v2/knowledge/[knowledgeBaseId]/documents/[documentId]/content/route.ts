@@ -17,7 +17,8 @@ export const revalidate = 0
  * What `sim workspaces source get` downloads for each document of a knowledge base. A document
  * whose original is not stored (a connector-synced page) answers `NOT_FOUND`. Nothing parses the
  * bytes, so any original up to the stored-document limit downloads, not just those under the
- * text-extraction cap. `headSafe: false` because the read pulls the bytes out of object storage.
+ * text-extraction cap. `headSafe: false` because the read pulls the bytes out of object storage and
+ * records a `DOCUMENT_DOWNLOADED` audit event.
  */
 export const GET = defineV2BinaryRoute({
   contract: v2DownloadKnowledgeDocumentContract,
@@ -31,6 +32,7 @@ export const GET = defineV2BinaryRoute({
     documentId: params.documentId,
     assertedWorkspaceId: query.workspaceId,
     maxBytes: MAX_KNOWLEDGE_DOCUMENT_FILE_SIZE,
+    download: true,
   }),
   useCase: readOriginalKnowledgeDocument,
   present: (document) => {

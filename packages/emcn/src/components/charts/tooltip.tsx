@@ -74,7 +74,7 @@ interface ChartTooltipProps {
 export function ChartTooltip({ left, top, date, children }: ChartTooltipProps) {
   return (
     <div className={CHART_TOOLTIP_CLASSES} style={{ left, top }}>
-      {date && <div className='mb-1 text-[var(--text-tertiary)] text-micro'>{date}</div>}
+      {date && <div className='mb-1 text-micro text-[var(--text-tertiary)]'>{date}</div>}
       {children}
     </div>
   )

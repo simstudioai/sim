@@ -131,6 +131,7 @@ describe('rollbackFork', () => {
     const result = await rollbackFork({
       targetWorkspaceId: 'target-ws',
       otherWorkspaceId: 'other-ws',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -160,6 +161,7 @@ describe('rollbackFork', () => {
     const result = await rollbackFork({
       targetWorkspaceId: 'target-ws',
       otherWorkspaceId: 'other-ws',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -185,6 +187,7 @@ describe('rollbackFork', () => {
       rollbackFork({
         targetWorkspaceId: 'target-ws',
         otherWorkspaceId: 'other-ws',
+        auditActor: { actorId: 'user-1' },
         userId: 'user-1',
       })
     ).rejects.toMatchObject({ statusCode: 409 })
@@ -221,6 +224,7 @@ describe('rollbackFork', () => {
     const result = await rollbackFork({
       targetWorkspaceId: 'target-ws',
       otherWorkspaceId: 'other-ws',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -249,6 +253,7 @@ describe('rollbackFork', () => {
     const result = await rollbackFork({
       targetWorkspaceId: 'target-ws',
       otherWorkspaceId: 'other-ws',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -270,6 +275,7 @@ describe('rollbackFork', () => {
     const result = await rollbackFork({
       targetWorkspaceId: 'target-ws',
       otherWorkspaceId: 'other-ws',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 
@@ -291,6 +297,7 @@ describe('rollbackFork', () => {
     const result = await rollbackFork({
       targetWorkspaceId: 'target-ws',
       otherWorkspaceId: 'other-ws',
+      auditActor: { actorId: 'user-1' },
       userId: 'user-1',
     })
 

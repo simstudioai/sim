@@ -1,3 +1,4 @@
+import { asDatabaseSearchResult, notionDataSourceHeaders } from '@/tools/notion/data-source'
 import type { NotionResponse, NotionSearchParams } from '@/tools/notion/types'
 import { PAGINATION_OUTPUT_PROPERTIES, SEARCH_RESULTS_OUTPUT } from '@/tools/notion/types'
 import { clampNotionPageSize, extractTitleFromItem } from '@/tools/notion/utils'
@@ -51,17 +52,7 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
   request: {
     url: () => 'https://api.notion.com/v1/search',
     method: 'POST',
-    headers: (params: NotionSearchParams) => {
-      if (!params.accessToken) {
-        throw new Error('Access token is required')
-      }
-
-      return {
-        Authorization: `Bearer ${params.accessToken}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      }
-    },
+    headers: notionDataSourceHeaders,
     body: (params: NotionSearchParams) => {
       const body: any = {}
 
@@ -77,7 +68,7 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
         ['page', 'database'].includes(params.filterType)
       ) {
         body.filter = {
-          value: params.filterType,
+          value: params.filterType === 'database' ? 'data_source' : 'page',
           property: 'object',
         }
       }
@@ -99,7 +90,7 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const results = data.results || []
+    const results = (data.results || []).map(asDatabaseSearchResult)
 
     // Format the results into readable content
     const content = results
@@ -177,7 +168,7 @@ export const notionSearchV2Tool: ToolConfig<NotionSearchParams, NotionSearchV2Re
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const results = data.results || []
+    const results = (data.results || []).map(asDatabaseSearchResult)
 
     return {
       success: true,

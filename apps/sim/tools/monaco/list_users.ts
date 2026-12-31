@@ -6,7 +6,7 @@ import {
   type MonacoListUsersParams,
   type MonacoListUsersResponse,
 } from '@/tools/monaco/types'
-import { MONACO_API_BASE, mapMonacoUser, monacoHeaders } from '@/tools/monaco/utils'
+import { mapMonacoUser, MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const monacoListUsersTool: ToolConfig<MonacoListUsersParams, MonacoListUsersResponse> = {

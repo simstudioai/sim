@@ -18,7 +18,7 @@ export const cbinsightsLookupOrganizationsTool: InternalToolConfig<
   id: 'cbinsights_lookup_organizations',
   name: 'CB Insights Look Up Organizations',
   description:
-    'Resolve company names or websites to CB Insights organization IDs. The integration contract describes lookup as credit-free; confirm current credit terms with CB Insights before requesting paid datasets.',
+    'Resolve company names or websites to CB Insights organization IDs before requesting paid datasets. Lookups are expected not to consume credits; confirm your credit terms with CB Insights.',
   version: '1.0.0',
   effect: 'read',
   oauth: CBINSIGHTS_CREDENTIAL_OAUTH,

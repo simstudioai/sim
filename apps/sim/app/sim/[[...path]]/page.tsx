@@ -3,6 +3,8 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { LogoShell } from '@/components/logo-shell'
 import { getSession } from '@/lib/auth'
+import { recordSearchRequest } from '@/lib/billing/search-requests/record'
+import { searchRequester } from '@/lib/billing/search-requests/track'
 import { APP_ENTRY_PATH, organizationRoutes, simLinkPath } from '@/lib/navigation/paths'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
 import {
@@ -95,11 +97,22 @@ export default async function SimLinkPage({ params, searchParams }: SimLinkPageP
   const { name, values } = parseTypedSimLink(segments)
   if (!name) redirect(library)
 
+  const startedAt = new Date()
   const result = await resolveSimLink.execute({
     principal,
     input: { organizationId, name, values, query },
   })
-  if (result.kind === 'redirect') redirect(result.url)
+  if (result.kind === 'redirect') {
+    await recordSearchRequest({
+      ...searchRequester(principal),
+      organizationId,
+      type: 'sim_link',
+      surface: 'web',
+      startedAt,
+      outcome: 'success',
+    })
+    redirect(result.url)
+  }
 
   const validName = simLinkNameSchema.safeParse(name).success
   // A name can't hold a space, so `sim card prices` is someone looking for a link, not naming one.

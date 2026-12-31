@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { toRecord } from '@sim/utils/object'
 import type { UsageUpgradePayload } from '@/lib/api/contracts/subscription'
 import type { CHAT_PLAN_REQUIRED_UPGRADE } from '@/lib/billing/chat-plan'
 import type {
@@ -11,8 +12,8 @@ import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import {
-  type BillingPolicySponsorship,
   billingPolicy,
+  type BillingPolicySponsorship,
   type UsageCapEnforcement,
 } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription, isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
@@ -33,6 +34,9 @@ const SPONSORED_PILOT_MESSAGE =
 
 const MEMBER_CAP_MESSAGE =
   "You've reached the usage limit your organization set for you this billing period. Only an organization owner or admin can raise it — please ask them to continue."
+
+const WORKSPACE_BUDGET_MESSAGE =
+  'This workspace has used its credit budget for this month. Ask a workspace admin to request a higher budget to continue.'
 
 /**
  * The payer a run is billed to, as the usage card needs it: its billing entity and its
@@ -95,7 +99,8 @@ function sponsorshipOf(subscription: NonNullable<UsageUpgradePayer['payerSubscri
 
 /**
  * The upgrade card for a payer over its usage limit ({@link usageLimitCard}). A member over the
- * cap their organization set gets copy naming who can raise that cap. A known payer decides the
+ * cap their organization set, or in a workspace over its credit budget, gets copy naming who can
+ * raise it. A known payer decides the
  * card without a query; otherwise the actor's current subscription decides, and a lookup that
  * fails falls back to the plan-upgrade card.
  */
@@ -106,6 +111,9 @@ export async function resolveUsageUpgradePayload(
 ): Promise<UsageUpgradePayload> {
   if (scope === 'member') {
     return { reason: 'usage_limit', action: 'increase_limit', message: MEMBER_CAP_MESSAGE }
+  }
+  if (scope === 'workspace') {
+    return { reason: 'usage_limit', action: 'increase_limit', message: WORKSPACE_BUDGET_MESSAGE }
   }
   if (payer) return usageLimitCard(payer)
   try {
@@ -173,4 +181,20 @@ export type UsageUpgradeTagPayload = UsageUpgradePayload | typeof CHAT_PLAN_REQU
 /** The assistant text that renders {@link payload} as the usage card. */
 export function formatUsageUpgradeTag(payload: UsageUpgradeTagPayload): string {
   return `<usage_upgrade>${JSON.stringify(payload)}</usage_upgrade>`
+}
+
+/**
+ * The message of the upgrade card an answer ends with, as a run stopped at its usage limit ends,
+ * whether or not it wrote text first. An answer that only mentions the tag has none: the card must
+ * be complete and last.
+ */
+export function usageUpgradeMessage(content: string): string | undefined {
+  const [, card] = content.trimEnd().match(/<usage_upgrade>([^<]*)<\/usage_upgrade>$/) ?? []
+  if (!card) return undefined
+  try {
+    const { message } = toRecord(JSON.parse(card))
+    return typeof message === 'string' ? message : undefined
+  } catch {
+    return undefined
+  }
 }

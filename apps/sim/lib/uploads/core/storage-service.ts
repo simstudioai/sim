@@ -103,9 +103,8 @@ async function insertFileMetadataHelper(
   cleanupOnMetadataFailure = false,
   metadataId?: string
 ): Promise<void> {
-  const { insertFileMetadata, insertImmutableFileMetadata } = await import(
-    '@/lib/uploads/server/metadata'
-  )
+  const { insertFileMetadata, insertImmutableFileMetadata } =
+    await import('@/lib/uploads/server/metadata')
   const insertMetadata =
     context === 'knowledge-base' ? insertImmutableFileMetadata : insertFileMetadata
   try {
@@ -124,9 +123,8 @@ async function insertFileMetadataHelper(
   } catch (error) {
     if (uploadId) {
       try {
-        const { cleanupUnboundKnowledgeUpload } = await import(
-          '@/lib/uploads/core/knowledge-upload-cleanup'
-        )
+        const { cleanupUnboundKnowledgeUpload } =
+          await import('@/lib/uploads/core/knowledge-upload-cleanup')
         await cleanupUnboundKnowledgeUpload(key, uploadId)
       } catch (cleanupError) {
         logger.error('Failed to clean up an unbound knowledge upload', {
@@ -620,9 +618,8 @@ export async function downloadFile(options: DownloadFileOptions): Promise<Buffer
     }
 
     if (USE_GCS_STORAGE) {
-      const { downloadFromGcs } = await import(
-        '@/lib/uploads/providers/google-cloud-storage/client'
-      )
+      const { downloadFromGcs } =
+        await import('@/lib/uploads/providers/google-cloud-storage/client')
       const gcsConfig = createGcsConfig(config)
       return downloadFromGcs(key, gcsConfig, maxBytes, signal)
     }
@@ -685,9 +682,8 @@ export async function downloadFileStream(options: {
   }
 
   if (USE_GCS_STORAGE) {
-    const { downloadFromGcsStream } = await import(
-      '@/lib/uploads/providers/google-cloud-storage/client'
-    )
+    const { downloadFromGcsStream } =
+      await import('@/lib/uploads/providers/google-cloud-storage/client')
     return downloadFromGcsStream(key, createGcsConfig(config), range)
   }
 
@@ -695,6 +691,42 @@ export async function downloadFileStream(options: {
   const { join } = await import('path')
   const { UPLOAD_DIR_SERVER } = await getLocalStorageSetup()
   return createReadStream(join(UPLOAD_DIR_SERVER, sanitizeFileKey(key)), range)
+}
+
+/**
+ * Copies an object to another key of the same storage without its bytes passing through this
+ * process, replacing what the target held. Throws an error `isObjectNotFoundError` recognizes when
+ * the source is missing.
+ */
+export async function copyFile(options: {
+  sourceKey: string
+  targetKey: string
+  context: StorageContext
+}): Promise<void> {
+  const { sourceKey, targetKey, context } = options
+  const config = getStorageConfig(context)
+
+  if (USE_BLOB_STORAGE) {
+    const { copyBlobObject } = await import('@/lib/uploads/providers/blob/client')
+    return copyBlobObject(sourceKey, targetKey, createBlobConfig(config))
+  }
+
+  if (USE_S3_STORAGE) {
+    const { copyS3Object } = await import('@/lib/uploads/providers/s3/client')
+    return copyS3Object(sourceKey, targetKey, createS3Config(config))
+  }
+
+  if (USE_GCS_STORAGE) {
+    const { copyGcsObject } = await import('@/lib/uploads/providers/google-cloud-storage/client')
+    return copyGcsObject(sourceKey, targetKey, createGcsConfig(config))
+  }
+
+  const { copyFile: copyLocalFile, mkdir } = await import('fs/promises')
+  const { dirname, join } = await import('path')
+  const { UPLOAD_DIR_SERVER } = await getLocalStorageSetup()
+  const targetPath = join(UPLOAD_DIR_SERVER, sanitizeFileKey(targetKey))
+  await mkdir(dirname(targetPath), { recursive: true })
+  await copyLocalFile(join(UPLOAD_DIR_SERVER, sanitizeFileKey(sourceKey)), targetPath)
 }
 
 /**
@@ -838,9 +870,8 @@ export async function generatePresignedDownloadUrl(
   }
 
   if (USE_GCS_STORAGE) {
-    const { getPresignedUrlWithConfig } = await import(
-      '@/lib/uploads/providers/google-cloud-storage/client'
-    )
+    const { getPresignedUrlWithConfig } =
+      await import('@/lib/uploads/providers/google-cloud-storage/client')
     return getPresignedUrlWithConfig(key, createGcsConfig(config), expirationSeconds)
   }
 

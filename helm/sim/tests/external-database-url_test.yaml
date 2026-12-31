@@ -1,0 +1,133 @@
+suite: external database — a complete DATABASE_URL from a Secret
+release:
+  name: t
+  namespace: sim
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.CRON_SECRET: x
+  postgresql.enabled: false
+  externalDatabase.enabled: true
+  externalDatabase.host: db.example.com
+  externalDatabase.existingSecret.enabled: true
+  externalDatabase.existingSecret.name: sim-database
+  externalDatabase.existingSecret.urlKey: url
+tests:
+  # A password from a Secret may hold @ : / and other characters a URL reserves, which the chart
+  # cannot encode in a value it never reads, so the operator supplies the whole URL.
+  - it: reads DATABASE_URL from the Secret key on app and realtime
+    templates:
+      - deployment-app.yaml
+      - deployment-realtime.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: sim-database
+                key: url
+
+  - it: migrates with the same URL instead of the one built from host and password
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: sim-database
+                key: url
+      - notMatchRegex:
+          path: spec.template.spec.initContainers[0].args[0]
+          pattern: "EXTERNAL_DB_PASSWORD"
+
+  - it: builds the URL from the values when no urlKey is set
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      externalDatabase.existingSecret.urlKey: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            value: postgresql://postgres:$(EXTERNAL_DB_PASSWORD)@db.example.com:5432/sim?sslmode=require
+
+  - it: syncs a mapped URL through External Secrets and reads it from the synced Secret
+    templates:
+      - deployment-app.yaml
+      - external-secret-external-db.yaml
+    set: &eso
+      <<: *defaults
+      externalDatabase.existingSecret.enabled: false
+      externalDatabase.existingSecret.urlKey: ""
+      externalSecrets.enabled: true
+      externalSecrets.secretStoreRef.name: store
+      externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: a
+      externalSecrets.remoteRefs.app.ENCRYPTION_KEY: b
+      externalSecrets.remoteRefs.app.API_ENCRYPTION_KEY: sim/app/api-encryption-key
+      externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: c
+      externalSecrets.remoteRefs.app.CRON_SECRET: d
+      app.env.BETTER_AUTH_SECRET: ""
+      app.env.ENCRYPTION_KEY: ""
+      app.env.API_ENCRYPTION_KEY: ""
+      app.env.INTERNAL_API_SECRET: ""
+      app.env.CRON_SECRET: ""
+      externalSecrets.remoteRefs.externalDatabase.url: sim/database/url
+    asserts:
+      - equal:
+          path: spec.data
+          value:
+            - secretKey: DATABASE_URL
+              remoteRef:
+                key: sim/database/url
+        template: external-secret-external-db.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: t-sim-external-db-secret
+                key: DATABASE_URL
+        template: deployment-app.yaml
+
+  - it: fails when urlKey is set without the existing Secret it names a key of
+    template: deployment-realtime.yaml
+    set:
+      <<: *defaults
+      externalDatabase.existingSecret.enabled: false
+      externalDatabase.password: xxxxxxxx
+    asserts:
+      - failedTemplate:
+          errorPattern: "externalDatabase.existingSecret.urlKey is set but externalDatabase.existingSecret.enabled is false"
+
+  # A store path such as 2024 or true would otherwise render as a number or boolean.
+  - it: quotes the remote keys it syncs
+    template: external-secret-external-db.yaml
+    set:
+      <<: *eso
+      externalSecrets.remoteRefs.externalDatabase.url: "2024"
+    asserts:
+      - equal:
+          path: spec.data[0].remoteRef.key
+          value: "2024"
+
+  # The app reads the URL from the pre-created Secret, so a synced one would be ignored.
+  - it: fails when an External Secrets URL is mapped alongside an existing database Secret
+    template: deployment-realtime.yaml
+    set:
+      <<: *eso
+      externalDatabase.existingSecret.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "externalSecrets.remoteRefs.externalDatabase.url and externalDatabase.existingSecret are both set"

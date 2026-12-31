@@ -26,7 +26,7 @@ export function DocsNavigationDrawer({ children }: DocsNavigationDrawerProps) {
       {children}
       <Dialog.Portal>
         <Dialog.Overlay className='docs-portal fixed inset-0 z-50 bg-[var(--docs-navigation-scrim)] backdrop-blur-[var(--docs-backdrop-blur)]' />
-        <Dialog.Content className='docs-portal fixed inset-y-0 left-0 z-50 flex w-[min(340px,100vw-32px)] flex-col border-[var(--docs-border)] border-r bg-[var(--docs-canvas)] p-5 shadow-xl'>
+        <Dialog.Content className='docs-portal fixed inset-y-0 left-0 z-50 flex w-[min(340px,100vw-32px)] flex-col border-r border-[var(--docs-border)] bg-[var(--docs-canvas)] p-5 shadow-xl'>
           <div className='mb-5 flex items-center justify-between'>
             <Dialog.Title className='text-docs-nav'>Documentation</Dialog.Title>
             <Dialog.Close
@@ -54,7 +54,7 @@ export function DocsNavigationDrawer({ children }: DocsNavigationDrawerProps) {
             }}
             className={cn(
               docsScrollAreaClass,
-              '-mx-1 mt-5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1 pb-6'
+              '-mx-1 mt-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-1 pb-6'
             )}
           >
             <SidebarNavigation

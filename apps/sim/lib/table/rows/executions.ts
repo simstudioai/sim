@@ -6,13 +6,15 @@
  */
 
 import { db } from '@sim/db'
-import { tableRowExecutions, userTableRows } from '@sim/db/schema'
+import { tableRowExecutions } from '@sim/db/schema'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import { getColumnId } from '@/lib/table/column-keys'
 import { areGroupDepsSatisfied } from '@/lib/table/deps'
 import { TableRunStateCollectionLimitExceededError } from '@/lib/table/rows/errors'
 import { normalizeBlockErrors } from '@/lib/table/rows/run-state'
+import { tableInWorkspace } from '@/lib/table/rows/scope'
 import type {
   EnrichmentRunDetail,
   RowData,
@@ -270,6 +272,117 @@ export function applyExecutionsPatch(
   return next
 }
 
+function executionInsertValues(
+  tableId: string,
+  rowId: string,
+  groupId: string,
+  value: RowExecutionMetadata,
+  updatedAt: Date
+) {
+  return {
+    tableId,
+    rowId,
+    groupId,
+    status: value.status,
+    executionId: value.executionId,
+    jobId: value.jobId,
+    workflowId: value.workflowId,
+    error: value.error,
+    runningBlockIds: value.runningBlockIds ?? [],
+    blockErrors: value.blockErrors ?? {},
+    cancelledAt: value.cancelledAt ? new Date(value.cancelledAt) : null,
+    /**
+     * Written verbatim rather than made sticky like `enrichmentDetails`: only
+     * an unclaimed pre-stamp is ever read for it, and a re-stamp by a
+     * different dispatch must not inherit the previous run's subject.
+     */
+    capabilityGovernedUserId: value.capabilityGovernedUserId ?? null,
+    capabilityGovernedHoldsGrants: value.capabilityGovernedHoldsGrants ?? false,
+    enrichmentDetails: value.enrichmentDetails ?? null,
+    updatedAt,
+  } as const
+}
+
+/** Cells one batched executions statement writes; keeps its bind parameters far under the limit. */
+const EXECUTIONS_WRITE_CHUNK_SIZE = 1_000
+
+/**
+ * {@link writeExecutionsPatch} without a guard, for many rows: one delete and one upsert per
+ * {@link EXECUTIONS_WRITE_CHUNK_SIZE} cells however many rows there are. Patches that touch the
+ * same cell fold to what consecutive single writes leave: a clear deletes the stored entry even
+ * when a later write recreates it, and `enrichmentDetails` stays sticky across writes.
+ */
+export async function writeExecutionsPatches(
+  trx: DbOrTx,
+  tableId: string,
+  patches: ReadonlyArray<{
+    rowId: string
+    patch: Record<string, RowExecutionMetadata | null> | undefined
+  }>
+): Promise<void> {
+  const folded = new Map<
+    string,
+    { rowId: string; groupId: string; cleared: boolean; value: RowExecutionMetadata | null }
+  >()
+  for (const { rowId, patch } of patches) {
+    for (const [groupId, value] of Object.entries(patch ?? {})) {
+      const key = `${rowId}\u0000${groupId}`
+      const previous = folded.get(key)
+      folded.set(key, {
+        rowId,
+        groupId,
+        cleared: value === null || previous?.cleared === true,
+        value:
+          value === null
+            ? null
+            : {
+                ...value,
+                enrichmentDetails:
+                  value.enrichmentDetails ?? previous?.value?.enrichmentDetails ?? null,
+              },
+      })
+    }
+  }
+  const cleared: Array<{ row_id: string; group_id: string }> = []
+  const written: Array<ReturnType<typeof executionInsertValues>> = []
+  const now = new Date()
+  for (const { rowId, groupId, cleared: wasCleared, value } of folded.values()) {
+    if (wasCleared) cleared.push({ row_id: rowId, group_id: groupId })
+    if (value !== null) written.push(executionInsertValues(tableId, rowId, groupId, value, now))
+  }
+
+  for (const chunk of chunkArray(cleared, EXECUTIONS_WRITE_CHUNK_SIZE)) {
+    await trx.delete(tableRowExecutions).where(
+      sql`(${tableRowExecutions.rowId}, ${tableRowExecutions.groupId}) IN (
+        SELECT row_id, group_id FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
+          AS cleared(row_id text, group_id text)
+      )`
+    )
+  }
+  for (const chunk of chunkArray(written, EXECUTIONS_WRITE_CHUNK_SIZE)) {
+    await trx
+      .insert(tableRowExecutions)
+      .values(chunk)
+      .onConflictDoUpdate({
+        target: [tableRowExecutions.rowId, tableRowExecutions.groupId],
+        set: {
+          status: sql`excluded.status`,
+          executionId: sql`excluded.execution_id`,
+          jobId: sql`excluded.job_id`,
+          workflowId: sql`excluded.workflow_id`,
+          error: sql`excluded.error`,
+          runningBlockIds: sql`excluded.running_block_ids`,
+          blockErrors: sql`excluded.block_errors`,
+          cancelledAt: sql`excluded.cancelled_at`,
+          capabilityGovernedUserId: sql`excluded.capability_governed_user_id`,
+          capabilityGovernedHoldsGrants: sql`excluded.capability_governed_holds_grants`,
+          enrichmentDetails: sql`coalesce(excluded.enrichment_details, ${tableRowExecutions.enrichmentDetails})`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      })
+  }
+}
+
 /**
  * Writes a per-group execution patch for one row against the `tableRowExecutions`
  * sidecar. Non-null values upsert into the table; nulls delete the entry. When
@@ -316,27 +429,7 @@ export async function writeExecutionsPatch(
       if (isGuarded && deleted.length === 0) return 'guard-rejected'
       continue
     }
-    const insertValues = {
-      tableId,
-      rowId,
-      groupId: gid,
-      status: value.status,
-      executionId: value.executionId,
-      jobId: value.jobId,
-      workflowId: value.workflowId,
-      error: value.error,
-      runningBlockIds: value.runningBlockIds ?? [],
-      blockErrors: value.blockErrors ?? {},
-      cancelledAt: value.cancelledAt ? new Date(value.cancelledAt) : null,
-      /**
-       * Written verbatim rather than made sticky like `enrichmentDetails`: only
-       * an unclaimed pre-stamp is ever read for it, and a re-stamp by a
-       * different dispatch must not inherit the previous run's subject.
-       */
-      capabilityGovernedUserId: value.capabilityGovernedUserId ?? null,
-      enrichmentDetails: value.enrichmentDetails ?? null,
-      updatedAt: new Date(),
-    } as const
+    const insertValues = executionInsertValues(tableId, rowId, gid, value, new Date())
 
     if (isGuarded) {
       // Gate by guard semantics. The original JSONB guard had two AND'd
@@ -372,6 +465,7 @@ export async function writeExecutionsPatch(
             blockErrors: insertValues.blockErrors,
             cancelledAt: insertValues.cancelledAt,
             capabilityGovernedUserId: insertValues.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: insertValues.capabilityGovernedHoldsGrants,
             // Sticky: preserve a prior cascade breakdown when this write omits
             // it (e.g. the running pickup stamp) so only an explicit detail
             // overwrites it. Re-runs delete the row first, so this never serves
@@ -401,6 +495,7 @@ export async function writeExecutionsPatch(
           blockErrors: insertValues.blockErrors,
           cancelledAt: insertValues.cancelledAt,
           capabilityGovernedUserId: insertValues.capabilityGovernedUserId,
+          capabilityGovernedHoldsGrants: insertValues.capabilityGovernedHoldsGrants,
           // Sticky: preserve a prior cascade breakdown when this write omits it
           // (e.g. the running pickup stamp) so only an explicit detail overwrites
           // it. Re-runs delete the row first, so this never serves stale detail.
@@ -425,13 +520,54 @@ export async function writeExecutionsPatch(
 export async function readStampedCapabilitySubject(
   rowId: string,
   groupId: string
-): Promise<string | null> {
+): Promise<{ capabilityGovernedUserId: string | null; capabilityGovernedHoldsGrants: boolean }> {
   const [stamped] = await db
-    .select({ capabilityGovernedUserId: tableRowExecutions.capabilityGovernedUserId })
+    .select({
+      capabilityGovernedUserId: tableRowExecutions.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: tableRowExecutions.capabilityGovernedHoldsGrants,
+    })
     .from(tableRowExecutions)
     .where(and(eq(tableRowExecutions.rowId, rowId), eq(tableRowExecutions.groupId, groupId)))
     .limit(1)
-  return stamped?.capabilityGovernedUserId ?? null
+  return {
+    capabilityGovernedUserId: stamped?.capabilityGovernedUserId ?? null,
+    capabilityGovernedHoldsGrants: stamped?.capabilityGovernedHoldsGrants ?? false,
+  }
+}
+
+/** The stored form of a cancelled cell, which every drain path refuses to run. */
+function cancelledCell() {
+  const now = new Date()
+  return {
+    status: 'cancelled',
+    jobId: null,
+    error: 'Cancelled',
+    runningBlockIds: [],
+    cancelledAt: now,
+    updatedAt: now,
+  }
+}
+
+/** Cancels every unfinished cell run of the tables, in the caller's transaction, returning them. */
+export async function cancelUnfinishedCells(
+  trx: DbOrTx,
+  tableIds: readonly string[]
+): Promise<CancelledCellMarker[]> {
+  if (tableIds.length === 0) return []
+  return trx
+    .update(tableRowExecutions)
+    .set(cancelledCell())
+    .where(
+      and(
+        inArray(tableRowExecutions.tableId, [...tableIds]),
+        inArray(tableRowExecutions.status, ['pending', 'queued', 'running'])
+      )
+    )
+    .returning({
+      tableId: tableRowExecutions.tableId,
+      rowId: tableRowExecutions.rowId,
+      groupId: tableRowExecutions.groupId,
+    })
 }
 
 /** One cell whose unclaimed marker {@link cancelPendingMarkersForGovernedSubject} stopped. */
@@ -470,17 +606,9 @@ export async function cancelPendingMarkersForGovernedSubject(
   trx: DbOrTx,
   userId: string
 ): Promise<CancelledCellMarker[]> {
-  const now = new Date()
   return trx
     .update(tableRowExecutions)
-    .set({
-      status: 'cancelled',
-      jobId: null,
-      error: 'Cancelled',
-      runningBlockIds: [],
-      cancelledAt: now,
-      updatedAt: now,
-    })
+    .set(cancelledCell())
     .where(
       and(
         eq(tableRowExecutions.capabilityGovernedUserId, userId),
@@ -508,17 +636,15 @@ export async function stripGroupExecutions(
 ): Promise<void> {
   const ids = Array.from(new Set(groupIds))
   if (ids.length === 0) return
-  await trx.delete(tableRowExecutions).where(
-    and(
-      eq(tableRowExecutions.tableId, tableId),
-      inArray(tableRowExecutions.groupId, ids),
-      options?.expectedWorkspaceId
-        ? sql`EXISTS (
-              SELECT 1 FROM ${userTableRows}
-              WHERE ${userTableRows.id} = ${tableRowExecutions.rowId}
-                AND ${userTableRows.workspaceId} = ${options.expectedWorkspaceId}
-            )`
-        : undefined
-    ) as SQL
-  )
+  await trx
+    .delete(tableRowExecutions)
+    .where(
+      and(
+        eq(tableRowExecutions.tableId, tableId),
+        inArray(tableRowExecutions.groupId, ids),
+        options?.expectedWorkspaceId
+          ? tableInWorkspace(tableId, options.expectedWorkspaceId)
+          : undefined
+      ) as SQL
+    )
 }

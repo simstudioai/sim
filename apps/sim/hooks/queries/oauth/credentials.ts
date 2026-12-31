@@ -74,14 +74,12 @@ export async function fetchOAuthCredentials(
     ])
     return [
       ...oauth.credentials,
-      ...serviceAccounts.credentials.map(
-        (credential): Credential => ({
-          id: credential.id,
-          name: credential.displayName,
-          provider: credential.providerId as OAuthProvider,
-          type: 'service_account',
-        })
-      ),
+      ...serviceAccounts.credentials.map((credential): Credential => ({
+        id: credential.id,
+        name: credential.displayName,
+        provider: credential.providerId as OAuthProvider,
+        type: 'service_account',
+      })),
     ]
   }
   const data = await requestJson(listOAuthCredentialsContract, {

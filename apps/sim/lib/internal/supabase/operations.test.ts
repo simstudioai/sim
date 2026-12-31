@@ -52,13 +52,18 @@ describe('executeSupabaseStorageUpload', () => {
           url: '/api/files/serve?key=workspace%2Fworkspace-1%2Fhello.txt',
         },
       },
-      { userId: 'user-1', requestId: 'request-1' }
+      {
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        fileReader: () => null,
+        requestId: 'request-1',
+      }
     )
 
     expect(response.status).toBe(200)
     expect(mockAssertToolFileAccess).toHaveBeenCalledWith(
       'workspace/workspace-1/hello.txt',
-      'user-1',
+      expect.objectContaining({ userId: 'user-1', workspaceId: 'workspace-1' }),
       'request-1',
       expect.anything()
     )

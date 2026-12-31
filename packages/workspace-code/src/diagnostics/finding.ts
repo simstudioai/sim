@@ -8,9 +8,9 @@ import {
 import {
   type AnswerBound,
   boundFindingText,
+  diagnostic as sharedDiagnostic,
   type DiagnosticSeverity,
   type SeverityOf,
-  diagnostic as sharedDiagnostic,
 } from '@sim/workflow-code/diagnostics'
 import type { WorkspaceKind } from '../kind'
 import { refusalClass, type WorkspaceDiagnosticCode } from './codes'

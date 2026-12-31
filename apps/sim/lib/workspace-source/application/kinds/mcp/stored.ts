@@ -13,9 +13,9 @@ import {
   MCP_AUTH_TYPES,
   MCP_DEFAULTS,
   type McpAuthDecl,
+  mcpCodec,
   type McpHeaderDecl,
   type McpServerDecl,
-  mcpCodec,
 } from '@sim/workspace-code/kinds/mcp'
 import { env } from '@/lib/core/config/env'
 import { OrchestrationError } from '@/lib/core/orchestration/types'

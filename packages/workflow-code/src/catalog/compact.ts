@@ -117,7 +117,7 @@ function compactBlock(
   const { subBlocks, outputs, ...rest } = block
   const keys = subBlocks.map((subBlock) => (subBlock.surface === 'trigger' ? keyOf(subBlock) : ''))
   const entries: CatalogBlockEntry['subBlocks'] = []
-  for (let index = 0; index < subBlocks.length; ) {
+  for (let index = 0; index < subBlocks.length;) {
     const run = keys[index] ? longestTriggerRun(keys, index, starts, triggerKeys) : null
     if (run && run.count > 0) {
       entries.push(run)

@@ -17,8 +17,8 @@ import {
   fetchProvider,
   providerFailureCode,
   readProviderErrorSnippet,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { zendeskApiTokenCredential } from '@/tools/zendesk/types'
 

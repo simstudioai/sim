@@ -1,5 +1,5 @@
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   initializeSessionFileProvenance,

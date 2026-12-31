@@ -111,9 +111,8 @@ describe('workload identity issuer', () => {
   it('treats a malformed signing key as not configured instead of advertising a broken issuer', async () => {
     setEnv('WORKLOAD_IDENTITY_SIGNING_KEY', 'not a PEM key')
     const issuer = await loadIssuer()
-    const { workloadIdentityDiscoveryResponse, workloadIdentityJwksResponse } = await import(
-      '@/lib/credentials/workload-identity/responses'
-    )
+    const { workloadIdentityDiscoveryResponse, workloadIdentityJwksResponse } =
+      await import('@/lib/credentials/workload-identity/responses')
 
     expect(await issuer.isWorkloadIdentityConfigured()).toBe(false)
     expect((await workloadIdentityDiscoveryResponse()).status).toBe(404)
@@ -128,9 +127,8 @@ describe('workload identity issuer', () => {
   ])('stays off for an issuer no cloud can fetch (%s)', async (url) => {
     setEnv('WORKLOAD_IDENTITY_ISSUER', url)
     const issuer = await loadIssuer()
-    const { workloadIdentityDiscoveryResponse } = await import(
-      '@/lib/credentials/workload-identity/responses'
-    )
+    const { workloadIdentityDiscoveryResponse } =
+      await import('@/lib/credentials/workload-identity/responses')
 
     expect(await issuer.isWorkloadIdentityConfigured()).toBe(false)
     expect((await workloadIdentityDiscoveryResponse()).status).toBe(404)
@@ -173,9 +171,8 @@ describe('workload identity issuer', () => {
   it('publishes nothing and refuses to sign when no signing key is configured', async () => {
     setEnv('WORKLOAD_IDENTITY_SIGNING_KEY', undefined)
     const issuer = await loadIssuer()
-    const { workloadIdentityDiscoveryResponse, workloadIdentityJwksResponse } = await import(
-      '@/lib/credentials/workload-identity/responses'
-    )
+    const { workloadIdentityDiscoveryResponse, workloadIdentityJwksResponse } =
+      await import('@/lib/credentials/workload-identity/responses')
 
     expect(await issuer.isWorkloadIdentityConfigured()).toBe(false)
     const discovery = await workloadIdentityDiscoveryResponse()

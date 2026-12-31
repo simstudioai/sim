@@ -97,7 +97,7 @@ export function notFound(detail: string): ScimError {
  * PostgreSQL's lock-not-available code, raised when an advisory lock waiter hits
  * `lock_timeout`. It means "try again", not "your request was wrong".
  */
-const PG_LOCK_NOT_AVAILABLE = '55P03'
+export const PG_LOCK_NOT_AVAILABLE = '55P03'
 
 /** PostgreSQL's unique-violation code: a concurrent write beat this one to a key. */
 const PG_UNIQUE_VIOLATION = '23505'

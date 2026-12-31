@@ -1,31 +1,19 @@
 import type { QuickChatShortcut } from '@sim/desktop-bridge'
-import { createLogger } from '@sim/logger'
-import type { WebContents } from 'electron'
-import { BrowserWindow, globalShortcut, nativeTheme, screen } from 'electron'
-import { attachContextMenu, type ContextMenuDeps } from '@/main/context-menu'
-import { classifyLoadError } from '@/main/load-health'
-import { backgroundColorFor } from '@/main/shell-theme'
-import { handleWillPreventUnload } from '@/main/window'
-import { createSecureWebPreferences } from '@/main/window-preferences'
-import { attachWindowOpenPolicy, type WindowPolicyDeps } from '@/main/windows'
-
-const logger = createLogger('QuickChat')
+import type { BrowserWindow, WebContents } from 'electron'
+import { screen } from 'electron'
+import { GlobalShortcut } from '@/main/global-shortcut'
+import { createHostedPanel, type HostedPanelHost } from '@/main/hosted-panel'
 
 const WIDTH = 440
 const HEIGHT = 620
 const MIN_WIDTH = 360
 const MIN_HEIGHT = 420
 
-export interface QuickChatDeps {
+export interface QuickChatDeps extends HostedPanelHost {
   /** False while account data is being torn down or cannot be stored; the window holds a signed-in page. */
   isAvailable: () => boolean
-  partition: () => string
   /** The compact chat URL to open, scoped to where the user last was. */
   startUrl: () => string
-  themeBackground: () => 'dark' | 'light' | undefined
-  isPackaged: boolean
-  windowPolicy: WindowPolicyDeps
-  contextMenu: ContextMenuDeps
 }
 
 export interface QuickChat {
@@ -51,7 +39,6 @@ export interface QuickChat {
 export function createQuickChat(deps: QuickChatDeps): QuickChat {
   let win: BrowserWindow | null = null
   let loadFailed = false
-  let shortcut: QuickChatShortcut | null = null
 
   const reveal = (target: BrowserWindow) => {
     if (loadFailed) {
@@ -65,39 +52,24 @@ export function createQuickChat(deps: QuickChatDeps): QuickChat {
   const open = (): BrowserWindow => {
     loadFailed = false
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    const created = new BrowserWindow({
-      title: 'Sim',
-      width: WIDTH,
-      height: HEIGHT,
+    const created = createHostedPanel(deps, {
+      bounds: {
+        width: WIDTH,
+        height: HEIGHT,
+        x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
+        y: Math.round(workArea.y + (workArea.height - HEIGHT) / 2),
+      },
       minWidth: MIN_WIDTH,
       minHeight: MIN_HEIGHT,
-      x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
-      y: Math.round(workArea.y + (workArea.height - HEIGHT) / 2),
-      // A macOS panel floats over full-screen apps and on every Space, and takes keyboard focus
-      // without activating Sim, so summoning it never pulls the main window forward.
-      ...(process.platform === 'darwin' ? { type: 'panel' } : { skipTaskbar: true }),
-      alwaysOnTop: true,
-      fullscreenable: false,
-      minimizable: false,
-      maximizable: false,
-      show: false,
-      backgroundColor: backgroundColorFor(deps.themeBackground(), nativeTheme.shouldUseDarkColors),
-      webPreferences: createSecureWebPreferences(deps.partition(), null, deps.isPackaged),
+      preloadPath: null,
+      onReady: reveal,
+      onClosed: () => {
+        if (win === created) win = null
+      },
+      onLoadFailed: () => {
+        loadFailed = true
+      },
     })
-    created.once('ready-to-show', () => reveal(created))
-    created.on('closed', () => {
-      if (win === created) win = null
-    })
-    created.webContents.on('did-fail-load', (_event, errorCode, _description, url, isMainFrame) => {
-      if (isMainFrame && classifyLoadError(errorCode, url) !== 'ignored') loadFailed = true
-    })
-    // A crashed page cannot recover in place; the next toggle builds a fresh window instead.
-    created.webContents.on('render-process-gone', () => created.destroy())
-    created.webContents.on('will-prevent-unload', (event) => {
-      handleWillPreventUnload(created, event, deps.windowPolicy.isExitCommitted())
-    })
-    attachWindowOpenPolicy(created.webContents, deps.windowPolicy)
-    attachContextMenu(created.webContents, deps.contextMenu)
     void created.loadURL(deps.startUrl()).catch(() => {})
     return created
   }
@@ -110,6 +82,7 @@ export function createQuickChat(deps: QuickChatDeps): QuickChat {
     if (win.isVisible() && win.isFocused()) win.hide()
     else reveal(win)
   }
+  const shortcut = new GlobalShortcut('quick chat', toggle)
 
   return {
     toggle,
@@ -117,15 +90,8 @@ export function createQuickChat(deps: QuickChatDeps): QuickChat {
       if (win && !win.isDestroyed()) win.destroy()
       win = null
     },
-    bindShortcut(next) {
-      if (next === shortcut && (!next || globalShortcut.isRegistered(next))) return
-      if (shortcut) globalShortcut.unregister(shortcut)
-      shortcut = next
-      if (next && !globalShortcut.register(next, toggle)) {
-        logger.warn('Quick chat shortcut is held by another app', { shortcut: next })
-      }
-    },
-    isShortcutAvailable: () => !shortcut || globalShortcut.isRegistered(shortcut),
+    bindShortcut: (next) => shortcut.bind(next),
+    isShortcutAvailable: () => shortcut.isAvailable(),
     webContents: () => (win && !win.isDestroyed() ? win.webContents : null),
   }
 }

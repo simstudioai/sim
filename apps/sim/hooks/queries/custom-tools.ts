@@ -7,12 +7,15 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   deleteCustomToolContract,
   listCustomToolsContract,
   upsertCustomToolsContract,
 } from '@/lib/api/contracts/tools/custom'
+import { createCapabilityGate } from '@/lib/permission-groups/capabilities'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { customToolsKeys } from '@/hooks/queries/utils/custom-tool-keys'
 
 const logger = createLogger('CustomToolsQueries')
@@ -176,19 +179,33 @@ export function customToolsQueryOptions(workspaceId: string) {
     queryKey: customToolsKeys.list(workspaceId),
     queryFn: ({ signal }) => fetchCustomTools(workspaceId, signal),
     staleTime: CUSTOM_TOOL_LIST_STALE_TIME,
+    /** A 403 is the permission group withholding custom tools; asking again cannot change it. */
+    retry: (failureCount, error) =>
+      failureCount < 1 && !(isApiClientError(error) && error.status === 403),
     retryOnMount: true,
   })
 }
 
 /**
- * Hook to fetch custom tools
+ * Hook to fetch custom tools. Skips the request when the viewer's permission
+ * group withholds `custom_tools.use`, which the server would refuse; it waits
+ * for the group config to settle, and fails open if that config cannot load.
  */
 export function useCustomTools(workspaceId: string) {
+  const permission = useUserPermissionConfig(workspaceId || undefined)
+  const withheld =
+    permission.isSuccess && !createCapabilityGate(permission.data.config)('custom_tools.use')
   return useQuery({
     ...customToolsQueryOptions(workspaceId),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (permission.isSuccess || permission.isError) && !withheld,
     placeholderData: keepPreviousData,
+    /** A list cached before the group withheld custom tools is not shown once it does. */
+    select: withheld ? selectNoCustomTools : undefined,
   })
+}
+
+function selectNoCustomTools(): CustomToolDefinition[] {
+  return []
 }
 
 /**
@@ -326,7 +343,7 @@ export function useUpdateCustomTool() {
  * Delete custom tool mutation
  */
 interface DeleteCustomToolParams {
-  workspaceId: string | null
+  workspaceId: string
   toolId: string
 }
 
@@ -338,15 +355,13 @@ export function useDeleteCustomTool() {
       logger.info(`Deleting custom tool: ${toolId}`)
 
       const data = await requestJson(deleteCustomToolContract, {
-        query: { id: toolId, workspaceId: workspaceId ?? undefined },
+        query: { id: toolId, workspaceId },
       })
 
       logger.info(`Deleted custom tool: ${toolId}`)
       return data
     },
     onMutate: async ({ workspaceId, toolId }) => {
-      if (!workspaceId) return
-
       await queryClient.cancelQueries({ queryKey: customToolsKeys.list(workspaceId) })
 
       const previousTools = queryClient.getQueryData<CustomToolDefinition[]>(
@@ -363,14 +378,12 @@ export function useDeleteCustomTool() {
       return { previousTools, workspaceId }
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousTools && context?.workspaceId) {
+      if (context?.previousTools) {
         queryClient.setQueryData(customToolsKeys.list(context.workspaceId), context.previousTools)
       }
     },
     onSettled: (_data, _error, variables) => {
-      if (variables.workspaceId) {
-        queryClient.invalidateQueries({ queryKey: customToolsKeys.list(variables.workspaceId) })
-      }
+      queryClient.invalidateQueries({ queryKey: customToolsKeys.list(variables.workspaceId) })
     },
   })
 }

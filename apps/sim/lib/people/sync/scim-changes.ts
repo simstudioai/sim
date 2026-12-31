@@ -1,7 +1,7 @@
 import {
   peopleDirectoryScimChange as change,
-  scimConnection,
   peopleDirectorySync as sync,
+  scimConnection,
 } from '@sim/db/schema'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'

@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { toRecordOrNull } from '@sim/utils/object'
+import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
 import {
   extractFieldsFromSchema,
@@ -12,8 +12,9 @@ import {
   parseMcpToolOutputSnapshot,
 } from '@/lib/mcp/output-schema'
 import { resolveMcpBlockConfig } from '@/lib/mcp/workflow-config'
-import { getJevAnswerOutput } from '@/lib/workflows/blocks/jev-outputs'
+import { getEvaluationAnswerOutput } from '@/lib/workflows/blocks/evaluation-outputs'
 import { UNIFIED_START_OUTPUTS } from '@/lib/workflows/blocks/start-outputs'
+import { hasPassRule, isAskedAsPassFail, metricOutputKey } from '@/lib/workflows/evaluator-metrics'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { classifyStartBlockType, StartBlockPath } from '@/lib/workflows/triggers/triggers'
@@ -409,21 +410,62 @@ export function getResponseFormatOutputs(
   return outputs
 }
 
+/**
+ * The Evaluator's per-metric outputs: `<evaluator.NAME>` (a label's text, otherwise a number) and
+ * `results.NAME`, listing only the fields the chosen model can fill.
+ */
 function getEvaluatorMetricOutputs(
   subBlocks?: Record<string, SubBlockWithValue>
 ): OutputDefinition | undefined {
   const metricsValue = subBlocks?.metrics?.value
-  if (!metricsValue || !Array.isArray(metricsValue) || metricsValue.length === 0) return undefined
+  if (!Array.isArray(metricsValue)) return undefined
+  const metrics = metricsValue.filter(
+    (
+      metric
+    ): metric is { name: string; type?: unknown; minScore?: unknown; passLabels?: unknown } =>
+      isRecordLike(metric) && typeof metric.name === 'string' && metric.name !== ''
+  )
+  if (metrics.length === 0) return undefined
 
-  const validMetrics = metricsValue.filter((metric: { name?: string }) => metric?.name)
-  if (validMetrics.length === 0) return undefined
+  const model = subBlocks?.model?.value
+  const modelIsReference = typeof model === 'string' && containsReference(model)
+  const isDecision = typeof model === 'string' && isEvaluationModel(model)
+  const withDecisionFields = isDecision || modelIsReference
+  const withReason = !isDecision && subBlocks?.reasons?.value === true
 
-  const outputs: OutputDefinition = {}
-  for (const metric of validMetrics as Array<{ name: string }>) {
-    outputs[metric.name.toLowerCase()] = {
-      type: 'number',
-      description: `Metric score: ${metric.name}`,
+  const resultFields = (
+    metric: (typeof metrics)[number]
+  ): Record<string, OutputFieldDefinition> => {
+    const isLabel = metric.type === 'label'
+    return {
+      ...(isLabel ? { label: { type: 'string' } } : { score: { type: 'number' } }),
+      ...(hasPassRule(metric) && { passed: { type: 'boolean' } }),
+      ...(withDecisionFields &&
+        !isAskedAsPassFail(metric) && {
+          confidence: { type: 'number' },
+          probabilities: { type: 'json' },
+        }),
+      ...(withReason && { reason: { type: 'string' } }),
     }
+  }
+
+  const outputs: OutputDefinition = {
+    results: {
+      type: 'json',
+      description: 'Each metric by lowercased name',
+      properties: Object.fromEntries(
+        metrics.map((metric) => [
+          metricOutputKey(metric.name),
+          { type: 'json', properties: resultFields(metric) },
+        ])
+      ),
+    },
+  }
+  for (const metric of metrics) {
+    outputs[metricOutputKey(metric.name)] =
+      metric.type === 'label'
+        ? { type: 'string', description: `Label chosen for ${metric.name}` }
+        : { type: 'number', description: `Metric score: ${metric.name}` }
   }
 
   return outputs
@@ -507,7 +549,7 @@ export function getEffectiveBlockOutputs(
       typeof model === 'string' && (isEvaluationModel(model) || containsReference(model))
     if (mayEvaluate) {
       const outputs = getBlockOutputs('agent', subBlocks, false, { includeHidden })
-      const answers = getJevAnswerOutput(subBlocks?.evaluationQuestions?.value)
+      const answers = getEvaluationAnswerOutput(subBlocks?.evaluationQuestions?.value)
       return {
         ...outputs,
         ...(containsReference(model) ? getResponseFormatOutputs(subBlocks, 'agent') : undefined),

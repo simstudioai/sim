@@ -14,7 +14,7 @@ import {
   insertFileMetadata,
   insertImmutableFileMetadata,
   recordKnowledgeBaseFileOwnership,
-  resolveStoredFileContext,
+  resolveStoredFileOwner,
 } from '@/lib/uploads/server/metadata'
 
 describe('recordKnowledgeBaseFileOwnership', () => {
@@ -182,7 +182,7 @@ describe('insertFileMetadata content versions', () => {
   })
 })
 
-describe('resolveStoredFileContext', () => {
+describe('resolveStoredFileOwner', () => {
   beforeEach(() => {
     resetDbChainMock()
   })
@@ -194,7 +194,9 @@ describe('resolveStoredFileContext', () => {
       { id: 'file-1', key: workspaceKey, context: 'mothership', deletedAt: null },
     ])
 
-    await expect(resolveStoredFileContext(workspaceKey)).resolves.toBe('mothership')
+    await expect(resolveStoredFileOwner(workspaceKey)).resolves.toMatchObject({
+      context: 'mothership',
+    })
   })
 })
 

@@ -190,7 +190,7 @@ export function WorkflowPreview({
         className='not-prose relative my-7 flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--docs-border)] bg-[var(--docs-canvas)]'
         style={{ height }}
       >
-        <div className='flex h-11 shrink-0 items-center justify-between gap-3 border-[var(--docs-border)] border-b px-4'>
+        <div className='flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[var(--docs-border)] px-4'>
           <span className='min-w-0 text-docs-control'>{workflow.name}</span>
           <Lightbox
             open={expanded}

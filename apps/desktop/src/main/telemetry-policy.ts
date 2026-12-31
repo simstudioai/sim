@@ -10,7 +10,7 @@ const logger = createLogger('DesktopTelemetryPolicy')
  * Third-party web-analytics hosts blocked at the network layer. The hosted
  * origin gates GA/GTM on isHosted (true for sim.ai), so desktop sessions
  * would otherwise pollute web analytics as untagged pageviews. First-party
- * product analytics (same-origin /ingest) is untouched.
+ * product analytics (/ingest, or the PostHog edge host the deployment names) is untouched.
  */
 const BLOCKED_ANALYTICS_HOSTS: readonly string[] = [
   'googletagmanager.com',

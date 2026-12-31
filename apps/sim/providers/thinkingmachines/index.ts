@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
@@ -20,6 +21,7 @@ const TINKER_BASE_URL = 'https://tinker.thinkingmachines.dev/services/tinker-pro
 const TINKER_MODELS: Record<string, string> = {
   'thinkingmachines/inkling': 'thinkingmachines/Inkling',
   'thinkingmachines/inkling-small': 'thinkingmachines/Inkling-Small',
+  'thinkingmachines/inkling-2-mini': 'thinkingmachines/Inkling-2-Mini',
   'thinkingmachines/inkling-2-small': 'thinkingmachines/Inkling-2-Small',
 }
 
@@ -44,7 +46,7 @@ export const thinkingMachinesProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
-    if (!request.apiKey) throw new Error('API key is required for Thinking Machines')
+    if (!request.apiKey) throw new UserFailure('API key is required for Thinking Machines')
     const client = new OpenAI({
       ...openAICompatTransport(),
       fetch: outboundFetch,

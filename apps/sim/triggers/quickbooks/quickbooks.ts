@@ -4,12 +4,7 @@ import type { SubBlockConfig } from '@/blocks/types'
 import type { TriggerConfig, TriggerOutput } from '@/triggers/types'
 
 export type QuickBooksWebhookAction =
-  | 'created'
-  | 'updated'
-  | 'deleted'
-  | 'merged'
-  | 'voided'
-  | 'emailed'
+  'created' | 'updated' | 'deleted' | 'merged' | 'voided' | 'emailed'
 
 export interface QuickBooksTriggerDefinition {
   actions: readonly QuickBooksWebhookAction[]

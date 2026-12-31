@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerReadPlanResponse,
@@ -46,7 +47,7 @@ export const readPlanTool: ToolConfig<
       if (!planId) {
         throw new Error('Plan ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/plans/${safeUrlPathSegment(planId, 'planId')}`
+      return microsoftGraphUrl(`/v1.0/planner/plans/${safeUrlPathSegment(planId, 'planId')}`)
     },
     method: 'GET',
     headers: (params) => {
@@ -70,7 +71,7 @@ export const readPlanTool: ToolConfig<
         plan,
         metadata: {
           planId: plan.id,
-          planUrl: `https://graph.microsoft.com/v1.0/planner/plans/${plan.id}`,
+          planUrl: microsoftGraphUrl(`/v1.0/planner/plans/${plan.id}`),
         },
       },
     }

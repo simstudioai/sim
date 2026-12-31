@@ -4,7 +4,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import * as cheerio from 'cheerio'
 import { FileParserError } from '@/lib/file-parsers/errors'
 import { imageAltText } from '@/lib/file-parsers/office-text'
-import type { FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import { decodeTextBuffer, sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
 
 const logger = createLogger('HtmlParser')
@@ -159,9 +159,8 @@ function extractStructuredText($: cheerio.CheerioAPI, rootSelector: string): str
   return contentParts.join('\n').trim()
 }
 
-type AnyNode = ReturnType<cheerio.Cheerio<never>['contents']> extends cheerio.Cheerio<infer N>
-  ? N
-  : never
+type AnyNode =
+  ReturnType<cheerio.Cheerio<never>['contents']> extends cheerio.Cheerio<infer N> ? N : never
 
 type ElementNode = Extract<AnyNode, { tagName: string }>
 

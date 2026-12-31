@@ -140,6 +140,7 @@ import {
   usageOutage,
   userId,
   waitFor,
+  waitForChatRelease,
 } from '@/lib/mothership/jobs/lane.test-helpers'
 import { reconcileJobRuns } from '@/lib/mothership/jobs/reconcile'
 import {
@@ -368,7 +369,7 @@ describe('the scheduled job lane', () => {
 
   it('turns a job off after three failed runs in a row, and a verdict clears the streak', async () => {
     vi.mocked(notifyScheduleAutoDisabled).mockClear()
-    const { scheduleId, occurrenceId } = await seedJob()
+    const { chatId, scheduleId, occurrenceId } = await seedJob()
     const fail = (id: string) =>
       worker.legs.set(
         id,
@@ -377,11 +378,13 @@ describe('the scheduled job lane', () => {
     fail(occurrenceId)
     await runJobLane(new Date())
     await reconcileUntilSettled(occurrenceId)
+    await waitForChatRelease(chatId, occurrenceId)
     expect(await schedule(scheduleId)).toMatchObject({ failedCount: 1, status: 'active' })
 
     const recovered = await dueAgain(scheduleId)
     await runJobLane(new Date())
     await reconcileUntilSettled(recovered)
+    await waitForChatRelease(chatId, recovered)
     expect(await schedule(scheduleId)).toMatchObject({ failedCount: 0, status: 'active' })
 
     for (let failure = 1; failure <= 3; failure++) {
@@ -389,6 +392,7 @@ describe('the scheduled job lane', () => {
       fail(id)
       await runJobLane(new Date())
       await reconcileUntilSettled(id)
+      await waitForChatRelease(chatId, id)
       expect(await schedule(scheduleId)).toMatchObject({
         failedCount: failure,
         status: failure < 3 ? 'active' : 'disabled',

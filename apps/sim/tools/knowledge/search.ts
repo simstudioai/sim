@@ -10,6 +10,8 @@ export const knowledgeSearchTool: InternalToolConfig<any, KnowledgeSearchRespons
   description: 'Search for similar content in a knowledge base by relevance',
   version: '1.0.0',
   effect: 'read',
+  callerBillsCost: true,
+  contentUse: 'records',
 
   params: {
     knowledgeBaseId: {

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Checks only what this push changes against its merge base with origin/staging (the PR base):
-# biome format + lint on the changed files, type-check for the affected workspaces, then
+# Before a push: lint + format check of the whole tree (under a second), type-check for the
+# workspaces the push changes against its merge base with origin/staging (the PR base), then
 # `bun run generate` so no committed generated artifact is left stale.
 # CI runs type-check and the audit gate on every PR and the whole-tree lint on every push, so it
 # stays the backstop.
@@ -39,12 +39,12 @@ done
 
 # Lint and type-check read the working tree, so they judge the pushed commit only when nothing they
 # read differs from it: no uncommitted change to a tracked file and no untracked file the type-check
-# could read (TypeScript, JavaScript under `allowJs`, JSON under `resolveJsonModule`) or biome
-# checks (CSS, GraphQL, JSONC, and the `.editorconfig` its formatter reads; a whole-tree lint walks
-# the working tree). Otherwise they could fail a sound commit or pass a broken one.
+# could read (TypeScript, JavaScript under `allowJs`, JSON under `resolveJsonModule`) or the
+# formatter checks (CSS, GraphQL, JSONC; a whole-tree lint walks the working tree). Otherwise they
+# could fail a sound commit or pass a broken one.
 if ! git diff --quiet HEAD || [ -n "$(git ls-files --others --exclude-standard -- \
   '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.json' '*.jsonc' '*.css' \
-  '*.graphql' '*.gql' '*.editorconfig')" ]; then
+  '*.graphql' '*.gql')" ]; then
   echo "pre-push: uncommitted changes or untracked source files; leaving lint, type-check and generated artifacts to CI"
   exit 0
 fi
@@ -58,11 +58,10 @@ if [ -z "$base" ]; then
   exit 0
 fi
 
-# Deletions still decide the type-check (an import of a deleted module breaks); biome only
-# reads files that exist.
+# Deletions still decide the type-check (an import of a deleted module breaks).
 changed=$(git diff --name-only "$base" HEAD)
 [ -z "$changed" ] && exit 0
-bun run lint:changed "$base"
+bun run lint:check
 
 if printf '%s\n' "$changed" | grep -qE '^scripts/'; then
   bun run type-check:scripts:esm

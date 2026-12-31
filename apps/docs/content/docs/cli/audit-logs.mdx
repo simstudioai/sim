@@ -32,7 +32,7 @@ sim audit-logs list [options]
 | `--resource-id <value>` | No | Filter by exact resource identifier. |
 | `--start-date <value>` | No | Include audit entries created at or after this UTC ISO 8601 timestamp, such as `2026-08-06T00:00:00Z`. Dates without a time, timestamps with an offset instead of `Z`, and year `0000` are rejected. |
 | `--end-date <value>` | No | Include audit entries created at or before this UTC ISO 8601 timestamp, such as `2026-08-06T00:00:00Z`. Dates without a time, timestamps with an offset instead of `Z`, and year `0000` are rejected. |
-| `--include-departed` | No | Include actions by users who have left the organization. |
+| `--include-departed` | No | Include actions by people who are not current members of the organization, such as former members, external workspace members, and Sim staff. |
 | `--no-include-departed` | No | Send --include-departed as false. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
 | `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |

@@ -68,6 +68,8 @@ while [ -z "$EXECUTION_ID" ]; do
   fi
 done
 log "Matched pipeline execution: $EXECUTION_ID"
+# The final history check starts here even after following a superseding execution.
+MATCHED_EXECUTION_ID=$EXECUTION_ID
 
 DEPLOYMENT_ID=''
 while [ -z "$DEPLOYMENT_ID" ] || [ "$DEPLOYMENT_ID" = 'None' ]; do
@@ -76,7 +78,17 @@ while [ -z "$DEPLOYMENT_ID" ] || [ "$DEPLOYMENT_ID" = 'None' ]; do
     --pipeline-name "$PIPELINE" --pipeline-execution-id "$EXECUTION_ID" \
     --query 'pipelineExecution.status' --output text)
   case "$status" in
-    Failed|Stopped|Stopping|Superseded|Cancelled)
+    Superseded)
+      # A change to the pipeline's other source re-runs it on the same app tag. Follow the
+      # newer execution; find_execution fails if it carries a different digest.
+      NEWER_EXECUTION_ID=$(find_execution)
+      if [ -z "$NEWER_EXECUTION_ID" ] || [ "$NEWER_EXECUTION_ID" = "$EXECUTION_ID" ]; then
+        log "ERROR: pipeline execution ended in $status; not promoting"; exit 1
+      fi
+      log "Execution superseded by $NEWER_EXECUTION_ID with the same app digest; following it"
+      EXECUTION_ID=$NEWER_EXECUTION_ID
+      continue ;;
+    Failed|Stopped|Stopping|Cancelled)
       log "ERROR: pipeline execution ended in $status; not promoting"; exit 1 ;;
     InProgress|Succeeded) ;;
     *) log "ERROR: unexpected pipeline status: $status"; exit 1 ;;
@@ -151,11 +163,28 @@ while true; do
       esac
     done
     if [ "$all_ok" = 1 ]; then
-      LATEST_EXECUTION_ID=$(find_execution)
-      if [ "$LATEST_EXECUTION_ID" != "$EXECUTION_ID" ]; then
-        log 'ERROR: a newer pipeline execution appeared during cutover; not promoting'
-        exit 1
-      fi
+      # A newer execution with this digest leaves it serving; any other digest since the
+      # first matched execution started may be deploying over it.
+      aws_read codepipeline list-pipeline-executions \
+        --pipeline-name "$PIPELINE" --max-items 30 \
+        --query 'pipelineExecutionSummaries' --output json |
+        EXECUTION_ID="$MATCHED_EXECUTION_ID" DIGEST="$DIGEST" python3 -c '
+import datetime, json, os, sys
+def epoch(execution):
+    value = execution["startTime"]
+    if isinstance(value, (int, float)):
+        return value
+    return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+executions = json.load(sys.stdin)
+own = [e for e in executions if e["pipelineExecutionId"] == os.environ["EXECUTION_ID"]]
+if not own:
+    raise SystemExit("ERROR: this pipeline execution is no longer listed; cutover is unverified")
+for e in executions:
+    if epoch(e) >= epoch(own[0]) and not any(
+            r["actionName"] == "ECR_Source" and r.get("revisionId") == os.environ["DIGEST"]
+            for r in e.get("sourceRevisions", [])):
+        raise SystemExit("ERROR: a newer pipeline execution carries a different app digest; not promoting")
+'
       log 'Traffic cutover complete on every ECS target'
       exit 0
     fi

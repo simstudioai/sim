@@ -85,12 +85,7 @@ interface RetainedTerminalCompletion {
   completion?: PendingTerminalCompletion
   lastSeenAt: number
   deliveryState:
-    | 'reserved'
-    | 'pending'
-    | 'queued'
-    | 'in-flight'
-    | 'awaiting-redelivery'
-    | 'delivered'
+    'reserved' | 'pending' | 'queued' | 'in-flight' | 'awaiting-redelivery' | 'delivered'
   priority: TerminalCompletionPriority
   failureLog: string
   onPendingChange?: (completion: PendingTerminalCompletion | null) => void

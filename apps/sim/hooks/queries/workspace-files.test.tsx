@@ -15,6 +15,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,6 +39,8 @@ import {
   useReloadWorkspaceFileContent,
   useRenameWorkspaceFile,
   useUpdateWorkspaceFileContent,
+  useUploadWorkspaceFileBatch,
+  useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceFileFolderSizes,
   useWorkspaceFileList,
@@ -50,8 +53,13 @@ import {
 } from '@/hooks/queries/workspace-files'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
+const { mockUploadSession } = vi.hoisted(() => ({ mockUploadSession: vi.fn() }))
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
+vi.mock('@sim/emcn', () => emcnMock)
+vi.mock('@/lib/uploads/client/session-upload', () => ({
+  uploadWorkspaceFileSession: mockUploadSession,
+}))
 
 let fetchCount = 0
 
@@ -206,7 +214,7 @@ describe('useReloadWorkspaceFileContent', () => {
       await act(async () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw })
-        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes' })
+        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes', encoding: 'utf-8' })
       })
       expect(mockRequestJson).toHaveBeenCalledTimes(2)
       expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -219,7 +227,7 @@ describe('useReloadWorkspaceFileContent', () => {
         client.getQueryData(
           workspaceFilesKeys.content('ws-1', file.id, raw ? 'raw' : 'text', nextFile.key)
         )
-      ).toBe('replacement bytes')
+      ).toEqual({ text: 'replacement bytes', encoding: 'utf-8' })
     }
   )
 
@@ -236,9 +244,7 @@ describe('useReloadWorkspaceFileContent', () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw: false })
         ).rejects.toThrow(
-          status === 404
-            ? 'File content is no longer at the requested storage key'
-            : 'Failed to fetch file content'
+          status === 404 ? 'This file is no longer available.' : 'Failed to fetch file content'
         )
       })
       expect(fetch).toHaveBeenCalledTimes(status === 404 ? 2 : 1)
@@ -371,6 +377,64 @@ describe('useWorkspaceFileContent while a superseded key is being re-resolved', 
     await vi.waitFor(() => expect(getResult().error).not.toBeNull())
     resolveRecord()
     unmount()
+  })
+})
+
+describe('useWorkspaceFileBinary on refocus', () => {
+  /** Seven bytes: one whole 4-byte word and a three-byte tail. */
+  const BYTES = [1, 2, 3, 4, 5, 6, 7]
+
+  afterEach(() => {
+    focusManager.setFocused(undefined)
+  })
+
+  /** Serves `first`, then `second` on a refocus, and returns the buffer held after each. */
+  async function buffersAcrossRefocus(first: number[], second: number[]) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(new Uint8Array(first)))
+      .mockResolvedValueOnce(new Response(new Uint8Array(second)))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const root = createRoot(document.createElement('div'))
+    let data: ArrayBuffer | undefined
+    function Probe() {
+      data = useWorkspaceFileBinary('ws-1', 'file-1', 'workspace/ws-1/a.pdf', { version: 1 }).data
+      return null
+    }
+    act(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>
+      )
+    })
+    await vi.waitFor(() => expect(data).toBeDefined())
+    const before = data
+    await act(async () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    })
+    const after = data
+    act(() => root.unmount())
+    client.clear()
+    return { before, after }
+  }
+
+  it('keeps the same buffer when the bytes are unchanged', async () => {
+    const { before, after } = await buffersAcrossRefocus(BYTES, BYTES)
+    expect(after).toBe(before)
+  })
+
+  it.each([
+    ['a byte in a whole word', [1, 2, 9, 4, 5, 6, 7]],
+    ['the last byte of an odd length', [1, 2, 3, 4, 5, 6, 9]],
+    ['the length alone', [1, 2, 3, 4, 5, 6, 7, 0]],
+  ])('delivers new bytes that differ in %s', async (_name, changed) => {
+    const { after } = await buffersAcrossRefocus(BYTES, changed)
+    expect([...new Uint8Array(after ?? new ArrayBuffer(0))]).toEqual(changed)
   })
 })
 
@@ -921,5 +985,79 @@ describe('workspaceFileRecordState', () => {
   it('keeps a record in hand found though its refetch failed, and waits on a first read', () => {
     expect(workspaceFileRecordState({ data: fileRecord('a'), isError: true })).toBe('found')
     expect(workspaceFileRecordState({ data: undefined, isError: false })).toBe('loading')
+  })
+})
+
+describe('useUploadWorkspaceFileBatch', () => {
+  it('refetches folder sizes once per batch, after the last upload, even when that upload fails', async () => {
+    let folderSizeReads = 0
+    mockRequestJson.mockImplementation(async (_contract, input) => {
+      const { parentIds } = (input as { query: { parentIds: string[] } }).query
+      folderSizeReads += 1
+      return {
+        success: true,
+        folders: parentIds.map((folderId) => ({ folderId, fileCount: 1, sizeBytes: 1 })),
+      }
+    })
+    const uploadsStarted: string[] = []
+    mockUploadSession.mockImplementation(async ({ file }: { file: File }) => {
+      uploadsStarted.push(file.name)
+      if (file.name === 'c.txt') throw new Error('Upload failed')
+      return { id: `id-${file.name}`, name: file.name, key: file.name, size: 1, type: 'text/plain' }
+    })
+    const hook = mountHook(() => ({
+      sizes: useWorkspaceFileFolderSizes('ws-1', ['folder-1']),
+      uploadBatch: useUploadWorkspaceFileBatch(),
+    }))
+    try {
+      await vi.waitFor(() => expect(hook.result().sizes.size).toBe(1))
+      const readsBeforeBatch = folderSizeReads
+      let readsBeforeLastUpload = -1
+
+      const results = await act(() =>
+        hook.result().uploadBatch({
+          workspaceId: 'ws-1',
+          files: ['a.txt', 'b.txt', 'c.txt'].map((name) => new File(['x'], name)),
+          onFileSettled: (index) => {
+            if (index === 1) readsBeforeLastUpload = folderSizeReads
+          },
+        })
+      )
+      await vi.waitFor(() => expect(folderSizeReads).toBe(readsBeforeBatch + 1))
+      await flushMacrotask()
+
+      expect(uploadsStarted).toEqual(['a.txt', 'b.txt', 'c.txt'])
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
+      expect(readsBeforeLastUpload).toBe(readsBeforeBatch)
+      expect(folderSizeReads).toBe(readsBeforeBatch + 1)
+    } finally {
+      hook.unmount()
+    }
+  })
+
+  it('leaves reporting a batch to its caller, with no toast per file', async () => {
+    mockUploadSession.mockImplementation(async ({ file }: { file: File }) => {
+      if (file.name === 'b.txt') throw new Error('Upload failed')
+      return { id: `id-${file.name}`, name: file.name, key: file.name, size: 1, type: 'text/plain' }
+    })
+    const { mockToast } = emcnMockFns
+    mockToast.success.mockClear()
+    mockToast.error.mockClear()
+    const hook = mountHook(() => useUploadWorkspaceFileBatch())
+    try {
+      const results = await act(() =>
+        hook.result()({
+          workspaceId: 'ws-1',
+          files: ['a.txt', 'b.txt'].map((name) => new File(['x'], name)),
+        })
+      )
+      await flushMacrotask()
+
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected'])
+      expect(mockToast.success).not.toHaveBeenCalled()
+      expect(mockToast.error).not.toHaveBeenCalled()
+    } finally {
+      hook.unmount()
+    }
   })
 })

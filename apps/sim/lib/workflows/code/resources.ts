@@ -8,8 +8,8 @@ import { credentialAccessClause, credentialMembershipJoin } from '@/lib/credenti
 import { getWorkspaceEnvironmentVariableNames } from '@/lib/environment/utils'
 import {
   lookupActiveWorkspaceFiles,
-  type QueryWorkspaceFilesOptions,
   queryWorkspaceFiles,
+  type QueryWorkspaceFilesOptions,
   type WorkspaceFileRecord,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import { resourceKeyResolver } from '@/lib/workflows/code/resource-resolver'
@@ -17,11 +17,11 @@ import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-pa
 import { checkWorkspaceAccess, type WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import {
   listLiveKeys,
+  resolveIds,
+  resolveKeys,
   type ResourceIdRef,
   type ResourceKeyMap,
   type ResourceKeyRef,
-  resolveIds,
-  resolveKeys,
 } from '@/lib/workspaces/resource-keys'
 
 /**

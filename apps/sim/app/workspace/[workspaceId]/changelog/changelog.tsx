@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Chip, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { Rss } from '@sim/emcn/icons'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import {
   ReleaseDetailsModal,
@@ -12,7 +13,6 @@ import ChangelogLoading from '@/app/workspace/[workspaceId]/changelog/loading'
 import { ChangelogEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useChangelogReleases } from '@/hooks/queries/changelog'
 
 interface ChangelogProps {
@@ -43,7 +43,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
       <Resource.Header icon={Rss} title='Changelog' />
       {query.error && !query.data ? (
         <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-          <p className='text-[var(--text-error)] text-small'>{query.error.message}</p>
+          <p className='text-small text-[var(--text-error)]'>{query.error.message}</p>
           <Chip onClick={() => query.refetch()}>Retry</Chip>
         </div>
       ) : releases.length === 0 ? (
@@ -73,7 +73,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
                   {query.isFetchingNextPage ? 'Loading...' : 'Show older releases'}
                 </Chip>
                 {query.isFetchNextPageError && (
-                  <p role='alert' className='text-[var(--text-error)] text-small'>
+                  <p role='alert' className='text-small text-[var(--text-error)]'>
                     {query.error?.message}
                   </p>
                 )}

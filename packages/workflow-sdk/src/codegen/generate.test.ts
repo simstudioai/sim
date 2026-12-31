@@ -24,17 +24,15 @@ function reversedKeys<T>(record: Record<string, T>): Record<string, T> {
 }
 
 describe('generateSdkTypes over the fixture catalog', () => {
-  it('is byte-identical across runs and independent of catalog key order', () => {
+  it('is byte-identical across runs, whatever the catalog key order', () => {
     const catalog = loadCatalog()
     const first = generateSdkTypes(catalog)
-    const second = generateSdkTypes(loadCatalog())
     const shuffled = generateSdkTypes({
       ...catalog,
       blocks: reversedKeys(catalog.blocks),
       triggers: reversedKeys(catalog.triggers),
       builders: reversedKeys(catalog.builders),
     })
-    expect(second).toEqual(first)
     expect(shuffled).toEqual(first)
   })
 

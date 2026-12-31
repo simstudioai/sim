@@ -72,10 +72,10 @@ function undoActionBlockedBy(
 }
 
 const BLOCKED_UNDO_MESSAGE: Record<TableLockKind, string> = {
-  insert: 'This table is insert-locked — that step cannot be undone.',
-  update: 'This table is update-locked — that step cannot be undone.',
-  delete: 'This table is delete-locked — that step cannot be undone.',
-  schema: 'This table is schema-locked — that step cannot be undone.',
+  insert: 'Inserting rows is disabled in Table security.',
+  update: 'Updating rows is disabled in Table security.',
+  delete: 'Deleting rows is disabled in Table security.',
+  schema: 'Changing the table schema is disabled in Table security.',
 }
 
 /**

@@ -6,14 +6,12 @@ import {
 } from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockInvalidateVersion, mockInvalidateMembership } = vi.hoisted(() => ({
-  mockInvalidateVersion: vi.fn(),
+const { mockInvalidateMembership } = vi.hoisted(() => ({
   mockInvalidateMembership: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/auth/security-policy', () => ({
-  invalidateSecurityPolicyVersionCache: mockInvalidateVersion,
   invalidateMembershipCache: mockInvalidateMembership,
 }))
 
@@ -68,11 +66,9 @@ describe('changeMemberRoleTx', () => {
 })
 
 describe('revokeUserSessionsTx', () => {
-  it('deletes the user’s own sessions and bumps the organization security version together', async () => {
+  it('deletes the user’s own sessions, sparing impersonation sessions', async () => {
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 's-1' }, { id: 's-2' }])
-    await expect(
-      revokeUserSessionsTx(db, { userId: 'u-1', organizationId: 'org-1' })
-    ).resolves.toEqual({ revoked: 2 })
+    await expect(revokeUserSessionsTx(db, { userId: 'u-1' })).resolves.toEqual({ revoked: 2 })
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(session)
     expect(dbChainMockFns.where).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -83,13 +79,11 @@ describe('revokeUserSessionsTx', () => {
         ]),
       })
     )
-    expect(dbChainMockFns.update).toHaveBeenCalledTimes(1)
   })
 
   it('spares the session token the caller is still using', async () => {
     await revokeUserSessionsTx(db, {
       userId: 'u-1',
-      organizationId: 'org-1',
       spareSessionToken: 'keep-me',
     })
     expect(dbChainMockFns.where).toHaveBeenCalledWith(
@@ -102,7 +96,6 @@ describe('revokeUserSessionsTx', () => {
   it('preserves the verified session ID independently of its token', async () => {
     await revokeUserSessionsTx(db, {
       userId: 'u-1',
-      organizationId: 'org-1',
       spareSessionId: 'verified-id',
     })
     expect(dbChainMockFns.where).toHaveBeenCalledWith(
@@ -174,7 +167,6 @@ describe('suspendMemberTx and unsuspendMemberTx', () => {
 it('spares the authenticated session by id without accepting a bearer token', async () => {
   await revokeUserSessionsTx(db, {
     userId: 'u-1',
-    organizationId: 'org-1',
     spareSessionId: 'session-to-keep',
   })
   expect(dbChainMockFns.where).toHaveBeenCalledWith(

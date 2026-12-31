@@ -14,6 +14,7 @@ import {
   executeDocuSignSendEnvelope,
   executeDocuSignVoidEnvelope,
 } from '@/lib/internal/docusign/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
@@ -131,6 +132,7 @@ async function executeOperation<I>(
     signal: request.signal,
     userId,
     workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     workflowId: request.context.workflowId,
     executionId: request.context.executionId,
   }

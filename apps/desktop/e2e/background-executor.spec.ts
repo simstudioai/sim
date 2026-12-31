@@ -4,6 +4,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { sleep } from '@sim/utils/helpers'
 import {
   answerShellDialog,
+  type Completion,
   FixtureSim,
   journalState,
   launchAgainst,
@@ -33,6 +34,13 @@ const SIM_PICKUP_GRACE_MS = 15_000
  */
 const SLOW_RECONCILE_MS = 30_000
 const DOORBELL_REACTION_MS = 10_000
+
+/** The page outline a browser call returned; fails the test when the call returned no snapshot. */
+function outlineOf(completion: Completion): string {
+  const snapshot = completion.data?.snapshot as { outline: string } | undefined
+  if (!snapshot) throw new Error(`Browser call returned no snapshot: ${completion.message}`)
+  return snapshot.outline
+}
 
 const CHAT_A = 'chat-browser-a'
 const CHAT_B = 'chat-terminal-b'
@@ -138,11 +146,11 @@ test.describe('background executor', () => {
 
     const button = await test.step('chat A opens its page in the background', async () => {
       const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', {
-        url: `${sim.origin}/counter?chat=A`,
+        url: `${sim.origin}/chat/counter?chat=A`,
       })
       const completion = await settled(sim, opened)
       expect(completion.status, completion.message).toBe('success')
-      return refFor((completion.data?.snapshot as { outline: string }).outline, 'Count visit')
+      return refFor(outlineOf(completion), 'Count visit')
     })
 
     const clicks = Array.from({ length: 10 }, () =>
@@ -521,7 +529,7 @@ test.describe('background executor', () => {
     const deviceId = await registeredDevice(sim)
 
     const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', {
-      url: `${sim.origin}/counter?chat=E`,
+      url: `${sim.origin}/chat/counter?chat=E`,
     })
     await settled(sim, opened)
     const wait = sim.issue(deviceId, CHAT_A, 'browser_wait_for', {
@@ -641,9 +649,9 @@ test.describe('background executor', () => {
   }) => {
     const { app } = await launchAgainst(desktop, sim)
     const deviceId = await registeredDevice(sim)
-    const pageUrl = `${sim.origin}/counter?chat=I`
+    const pageUrl = `${sim.origin}/chat/counter?chat=I`
     const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', { url: pageUrl })
-    const outline = ((await settled(sim, opened)).data?.snapshot as { outline: string }).outline
+    const outline = outlineOf(await settled(sim, opened))
     const button = refFor(outline, 'Count visit')
 
     await userTypesInPage(app, pageUrl)
@@ -661,9 +669,9 @@ test.describe('background executor', () => {
   }) => {
     const { app } = await launchAgainst(desktop, sim)
     const deviceId = await registeredDevice(sim)
-    const pageUrl = `${sim.origin}/counter?chat=I2`
+    const pageUrl = `${sim.origin}/chat/counter?chat=I2`
     const opened = sim.issue(deviceId, CHAT_A, 'browser_open_url', { url: pageUrl })
-    const outline = ((await settled(sim, opened)).data?.snapshot as { outline: string }).outline
+    const outline = outlineOf(await settled(sim, opened))
     const button = refFor(outline, 'Count visit')
 
     await userTypesInPage(app, pageUrl)

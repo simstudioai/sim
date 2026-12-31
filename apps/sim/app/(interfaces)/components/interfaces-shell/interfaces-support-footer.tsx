@@ -4,7 +4,7 @@ import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 
 export function InterfacesSupportFooter() {
   return (
-    <div className='pb-8 text-center text-[var(--text-muted)] text-caption leading-relaxed'>
+    <div className='pb-8 text-center text-caption leading-relaxed text-[var(--text-muted)]'>
       Need help?{' '}
       <a
         href={`mailto:${SIM_SUPPORT_EMAIL}`}

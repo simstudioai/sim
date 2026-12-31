@@ -6,7 +6,7 @@ import {
   type MonacoGetCurrentUserParams,
   type MonacoGetCurrentUserResponse,
 } from '@/tools/monaco/types'
-import { MONACO_API_BASE, mapMonacoCurrentUser, monacoHeaders } from '@/tools/monaco/utils'
+import { mapMonacoCurrentUser, MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const monacoGetCurrentUserTool: ToolConfig<

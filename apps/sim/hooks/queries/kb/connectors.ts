@@ -1,13 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import {
   keepPreviousData,
   type QueryClient,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type ConnectorData,
@@ -20,8 +22,9 @@ import {
   listKnowledgeConnectorsContract,
   listSearchSourcesContract,
   patchKnowledgeConnectorDocumentsContract,
-  type StartKnowledgeConnectorMemberEnrollmentData,
+  restoreKnowledgeConnectorContract,
   startKnowledgeConnectorMemberEnrollmentContract,
+  type StartKnowledgeConnectorMemberEnrollmentData,
   triggerKnowledgeConnectorSyncContract,
   type UpdateConnectorAccessBody,
   updateKnowledgeConnectorAccessContract,
@@ -42,6 +45,11 @@ import {
   updateConnectorBodySchema,
 } from '@/lib/api/contracts/knowledge/connectors'
 import {
+  readSourceDiscoveryContract,
+  type SourceDiscoveryStatus,
+  startSourceDiscoveryContract,
+} from '@/lib/api/contracts/knowledge/source-discovery'
+import {
   type ResourceScope,
   resourceScopeFields,
   resourceScopeFromOwner,
@@ -57,6 +65,7 @@ import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { searchIntegrationKeys } from '@/hooks/queries/utils/search-integration-keys'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
+import { useConnectionAttempts } from '@/hooks/use-connection-attempts'
 
 export type { ConnectorData, ConnectorDetailData }
 
@@ -65,13 +74,16 @@ const CONNECTOR_DETAIL_STALE_TIME = 30 * 1000
 const CONNECTOR_DOCUMENT_LIST_STALE_TIME = 30 * 1000
 
 /**
- * A knowledge base has exactly one connector list, so `lists` is both the
- * prefix and the query's own key — there is no per-parameter leaf below it.
+ * A knowledge base has exactly one list of live connectors, so `lists` is both the
+ * prefix and the query's own key — there is no per-parameter leaf below it. Its
+ * disconnected, still-restorable connectors are a separate list.
  */
 export const connectorKeys = {
   all: (knowledgeBaseId?: string) =>
     [...knowledgeKeys.detail(knowledgeBaseId), 'connectors'] as const,
   lists: (knowledgeBaseId?: string) => [...connectorKeys.all(knowledgeBaseId), 'list'] as const,
+  restorable: (knowledgeBaseId?: string) =>
+    [...connectorKeys.all(knowledgeBaseId), 'restorable'] as const,
   details: (knowledgeBaseId?: string) => [...connectorKeys.all(knowledgeBaseId), 'detail'] as const,
   detail: (knowledgeBaseId?: string, connectorId?: string) =>
     [...connectorKeys.details(knowledgeBaseId), connectorId ?? ''] as const,
@@ -79,10 +91,12 @@ export const connectorKeys = {
 
 async function fetchConnectors(
   knowledgeBaseId: string,
+  state: 'live' | 'restorable',
   signal?: AbortSignal
 ): Promise<ConnectorData[]> {
   const result = await requestJson(listKnowledgeConnectorsContract, {
     params: { id: knowledgeBaseId },
+    query: { state },
     signal,
   })
 
@@ -127,14 +141,25 @@ export function isConnectorSyncingOrPending(connector: {
 export function useConnectorList(knowledgeBaseId?: string) {
   return useQuery({
     queryKey: connectorKeys.lists(knowledgeBaseId),
-    queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, signal),
+    queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, 'live', signal),
     enabled: Boolean(knowledgeBaseId),
     staleTime: CONNECTOR_LIST_STALE_TIME,
+    // rq-lint-allow: the scheduler reclaims a sync whose lease went stale (CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
     refetchInterval: (query) => {
       const connectors = query.state.data
       if (!connectors?.length) return false
       return connectors.some(isConnectorSyncingOrPending) ? CONNECTOR_SYNC_POLL_INTERVAL_MS : false
     },
+  })
+}
+
+/** Disconnected connectors whose hidden documents can still be restored. */
+export function useRestorableConnectorList(knowledgeBaseId?: string) {
+  return useQuery({
+    queryKey: connectorKeys.restorable(knowledgeBaseId),
+    queryFn: ({ signal }) => fetchConnectors(knowledgeBaseId as string, 'restorable', signal),
+    enabled: Boolean(knowledgeBaseId),
+    staleTime: CONNECTOR_LIST_STALE_TIME,
   })
 }
 
@@ -151,6 +176,7 @@ export function useConnectorDetail(knowledgeBaseId?: string, connectorId?: strin
      * sync, so it tracks the list's cadence instead of going stale behind an
      * animating spinner.
      */
+    // rq-lint-allow: the scheduler reclaims a sync whose lease went stale (CONNECTOR_SYNC_STALE_LOCK_TTL_MS)
     refetchInterval: (query) => {
       const connector = query.state.data
       if (!connector) return false
@@ -259,15 +285,119 @@ function optimisticallyQueueSync(
   return { status: cached.status }
 }
 
-type CreateConnectorParams = CreateConnectorBody & { knowledgeBaseId: string }
+export interface DiscoveryWait {
+  organizationId: string
+  discoveryId: string
+  controller: AbortController
+}
 
-async function createConnector({
-  knowledgeBaseId,
-  ...body
-}: CreateConnectorParams): Promise<ConnectorData> {
+/** Subscribe to the progress of the current save without starting a second polling loop. */
+export function useDiscoveryProgress({ organizationId, discoveryId }: DiscoveryWait) {
+  return useQuery<SourceDiscoveryStatus>({
+    queryKey: searchSourceKeys.discovery(organizationId, discoveryId),
+    queryFn: skipToken,
+    staleTime: Number.POSITIVE_INFINITY,
+  }).data
+}
+
+interface DiscoveryOptions {
+  organizationId?: string
+  onDiscovery?: (progress: DiscoveryWait | null) => void
+}
+
+/** Keep the CSVs on the client until group discovery finishes. */
+async function discoverGroup(
+  client: QueryClient,
+  payload: UpdateConnectorBody,
+  options: DiscoveryOptions,
+  sourceId?: string,
+  sourceConfig = payload.sourceConfig
+) {
+  const { organizationId, onDiscovery } = options
+  const { permissionConfig } = payload
+  if (permissionConfig?.mode === 'csv') {
+    const uploadError = getGitLabUploadSizeError(
+      organizationId && sourceConfig?.scope === 'group'
+        ? { ...payload, permissionConfig: { ...permissionConfig, discoveryId: generateId() } }
+        : payload
+    )
+    if (uploadError) throw new Error(uploadError)
+  }
+  if (!organizationId || permissionConfig?.provider !== 'gitlab' || sourceConfig?.scope !== 'group')
+    return
+  const { host, group, includeSubgroups } = sourceConfig
+  if (typeof host !== 'string' || typeof group !== 'string')
+    throw new Error('Enter a GitLab host and group.')
+  const started = await requestJson(startSourceDiscoveryContract, {
+    body: {
+      organizationId,
+      sourceId,
+      expectedRevision: permissionConfig.expectedRevision,
+      setup: {
+        mode: permissionConfig.mode,
+        apiKey: payload.apiKey,
+        sourceConfig: {
+          host,
+          group,
+          includeSubgroups: includeSubgroups === 'true' ? 'true' : 'false',
+        },
+      },
+    },
+  })
+  const { discoveryId } = started.data
+  if (!discoveryId) throw new Error('Could not start GitLab discovery.')
+  const controller = new AbortController()
+  const queryKey = searchSourceKeys.discovery(organizationId, discoveryId)
+  let status = started.data
+  client.setQueryData(queryKey, status)
+  const waiting = AbortSignal.any([controller.signal, AbortSignal.timeout(7200_000)])
+  const stop = () => void client.cancelQueries({ queryKey, exact: true })
+  waiting.addEventListener('abort', stop)
+  try {
+    onDiscovery?.({ organizationId, discoveryId, controller })
+    while (status.status === 'pending') {
+      await interruptibleSleep(5000, waiting)
+      waiting.throwIfAborted()
+      status = await client.fetchQuery({
+        queryKey,
+        staleTime: 0,
+        queryFn: async ({ signal }) => {
+          const result = await requestJson(readSourceDiscoveryContract, {
+            query: { organizationId, discoveryId },
+            signal,
+          })
+          return result.data
+        },
+        retry: (attempt, error) =>
+          !waiting.aborted &&
+          attempt < 3 &&
+          (!isApiClientError(error) || error.status >= 500 || error.status === 429),
+      })
+    }
+    waiting.throwIfAborted()
+    if (status.status !== 'ready')
+      throw new Error(status.error ?? 'GitLab discovery failed. Try again.')
+    permissionConfig.discoveryId = discoveryId
+  } catch (error) {
+    if (waiting.aborted && !controller.signal.aborted)
+      throw new Error('GitLab discovery timed out. Try again.')
+    controller.signal.throwIfAborted()
+    throw error
+  } finally {
+    waiting.removeEventListener('abort', stop)
+    onDiscovery?.(null)
+  }
+}
+
+export type CreateConnectorParams = CreateConnectorBody &
+  DiscoveryOptions & { knowledgeBaseId: string }
+
+async function createConnector(
+  client: QueryClient,
+  { knowledgeBaseId, organizationId, onDiscovery, ...body }: CreateConnectorParams
+): Promise<ConnectorData> {
   const payload = createConnectorBodySchema.parse(body)
-  const uploadError = payload.permissionConfig?.mode === 'csv' && getGitLabUploadSizeError(payload)
-  if (uploadError) throw new Error(uploadError)
+  await discoverGroup(client, payload, { organizationId, onDiscovery })
   const result = await requestJson(createKnowledgeConnectorContract, {
     params: { id: knowledgeBaseId },
     body: payload,
@@ -288,7 +418,7 @@ export function useCreateConnector() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createConnector,
+    mutationFn: (params: CreateConnectorParams) => createConnector(queryClient, params),
     /**
      * Only the connector list gains a row — a new connector has no documents
      * yet, so the base's own totals do not move here. They move when the first
@@ -304,20 +434,32 @@ export function useCreateConnector() {
   })
 }
 
-interface UpdateConnectorParams {
+interface UpdateConnectorParams extends DiscoveryOptions {
+  discoveryConfig?: UpdateConnectorBody['sourceConfig']
   knowledgeBaseId: string
   connectorId: string
   updates: UpdateConnectorBody
 }
 
-async function updateConnector({
-  knowledgeBaseId,
-  connectorId,
-  updates,
-}: UpdateConnectorParams): Promise<ConnectorData> {
+async function updateConnector(
+  client: QueryClient,
+  {
+    knowledgeBaseId,
+    connectorId,
+    updates,
+    organizationId,
+    onDiscovery,
+    discoveryConfig,
+  }: UpdateConnectorParams
+): Promise<ConnectorData> {
   const payload = updateConnectorBodySchema.parse(updates)
-  const uploadError = payload.permissionConfig?.mode === 'csv' && getGitLabUploadSizeError(payload)
-  if (uploadError) throw new Error(uploadError)
+  await discoverGroup(
+    client,
+    payload,
+    { organizationId, onDiscovery },
+    connectorId,
+    discoveryConfig
+  )
   const result = await requestJson(updateKnowledgeConnectorContract, {
     params: { id: knowledgeBaseId, connectorId },
     body: payload,
@@ -330,7 +472,7 @@ export function useUpdateConnector() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: updateConnector,
+    mutationFn: (params: UpdateConnectorParams) => updateConnector(queryClient, params),
     onMutate: async ({ knowledgeBaseId, connectorId, updates }) => {
       if (!updates.status) return undefined
       await queryClient.cancelQueries({ queryKey: connectorKeys.all(knowledgeBaseId) })
@@ -484,8 +626,7 @@ interface ConnectMemberAccountParams {
  */
 export function useStartConnectorMemberEnrollment() {
   const queryClient = useQueryClient()
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
+  const { isWindowClosed, begin } = useConnectionAttempts()
   const refresh = (knowledgeBaseId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) }),
@@ -493,15 +634,13 @@ export function useStartConnectorMemberEnrollment() {
       queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() }),
     ])
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: async ({
       knowledgeBaseId,
       connectorId,
       directOAuth,
     }: ConnectMemberAccountParams) => {
-      pending.current?.abort()
-      const controller = new AbortController()
-      pending.current = controller
+      const { controller, onWindowClosedChange } = begin()
       const params = { id: knowledgeBaseId, connectorId }
       const completionId = directOAuth ? generateId() : undefined
       if (isDesktopApp()) {
@@ -524,7 +663,8 @@ export function useStartConnectorMemberEnrollment() {
               })
             ).url,
           }),
-          controller.signal
+          controller.signal,
+          onWindowClosedChange
         )
         return true
       }
@@ -556,6 +696,7 @@ export function useStartConnectorMemberEnrollment() {
     onSettled: (completed, _error, { knowledgeBaseId }) =>
       completed === false ? undefined : refresh(knowledgeBaseId),
   })
+  return { ...mutation, isPending: mutation.isPending && !isWindowClosed }
 }
 
 /**
@@ -616,16 +757,17 @@ export function useDeleteConnector(options?: UseDeleteConnectorOptions) {
     /** Run before invalidation can unmount the source page on a 404 response. */
     onSuccess: () => options?.onSuccess?.(),
     /**
-     * Removing a connector can take its documents with it, so the document
-     * lists and the base's own totals move — but nothing below them does.
+     * Removing a connector deletes or hides its documents, so the document
+     * lists, the base's own totals, and the per-document caches move.
      * Invalidating `knowledgeKeys.detail` as a prefix would also refetch every
-     * cached document detail, chunk page, and chunk search in the base.
+     * other query under the base.
      */
-    onSettled: (_data, error, { knowledgeBaseId, connectorId, deleteDocuments }) => {
+    onSettled: (_data, error, { knowledgeBaseId, connectorId }) => {
       if (error) {
         queryClient.invalidateQueries({ queryKey: connectorKeys.all(knowledgeBaseId) })
       } else {
         queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) })
+        queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
         /** Retire stale detail pages without fetching the just-deleted resource during navigation. */
         void queryClient.cancelQueries({
           queryKey: connectorKeys.detail(knowledgeBaseId, connectorId),
@@ -643,14 +785,52 @@ export function useDeleteConnector(options?: UseDeleteConnectorOptions) {
         exact: true,
       })
       /**
-       * Only this branch takes documents with it, and any per-document detail,
-       * chunk page, or chunk search cached for one of them now points at a row
-       * that no longer exists. The ids are not in the response, so this is the
+       * Deleted documents, and kept ones a retention policy now hides, leave any
+       * per-document detail, chunk page, or chunk search cached for them pointing
+       * at a row nobody can read. The ids are not in the response, so this is the
        * narrowest prefix that reaches all of them.
        */
-      if (deleteDocuments) {
-        queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentDetails(knowledgeBaseId) })
-      }
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentDetails(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
+    },
+  })
+}
+
+interface RestoreConnectorParams {
+  knowledgeBaseId: string
+  connectorId: string
+}
+
+async function restoreConnector({
+  knowledgeBaseId,
+  connectorId,
+}: RestoreConnectorParams): Promise<void> {
+  await requestJson(restoreKnowledgeConnectorContract, {
+    params: { id: knowledgeBaseId, connectorId },
+  })
+}
+
+/**
+ * Brings a disconnected connector and its hidden documents back. A refused restore refetches
+ * nothing: the refetch would drop the source's row, and with it the reason shown there.
+ */
+export function useRestoreConnector() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: restoreConnector,
+    onSuccess: (_data, { knowledgeBaseId }) => {
+      queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: connectorKeys.restorable(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentLists(knowledgeBaseId) })
+      queryClient.invalidateQueries({
+        queryKey: knowledgeKeys.detail(knowledgeBaseId),
+        exact: true,
+      })
+      queryClient.invalidateQueries({ queryKey: knowledgeKeys.documentDetails(knowledgeBaseId) })
+      queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() })
     },

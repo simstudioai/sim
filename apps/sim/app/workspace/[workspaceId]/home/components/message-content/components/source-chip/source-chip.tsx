@@ -43,7 +43,7 @@ export function SourceChip({ source }: SourceChipProps) {
         onClick={navigate}
         onAuxClick={navigate}
         className={cn(
-          'not-prose inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-full px-1.5 align-middle font-normal text-[var(--text-body)] text-caption no-underline transition-colors',
+          'not-prose inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-full px-1.5 align-middle text-caption font-normal text-[var(--text-body)] no-underline transition-colors',
           chipFilledFillTokens,
           chipHoverSurfaceClass
         )}

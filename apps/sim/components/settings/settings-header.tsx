@@ -327,13 +327,13 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
       </div>
       <div
         ref={scrollContainerRef}
-        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:px-6 md:[scrollbar-gutter:stable_both-edges]'
+        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-6'
       >
         <div className='mx-auto flex w-full max-w-[48rem] flex-col gap-7 pb-6'>
           {(title || description) && (
             <div className='flex flex-col gap-1'>
-              {title && <h1 className='text-[var(--text-body)] text-lg'>{title}</h1>}
-              {description && <p className='text-[var(--text-muted)] text-md'>{description}</p>}
+              {title && <h1 className='text-lg text-[var(--text-body)]'>{title}</h1>}
+              {description && <p className='text-md text-[var(--text-muted)]'>{description}</p>}
             </div>
           )}
           {search && (

@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { canBrowsePeople } from '@/lib/people/feature-flag'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
@@ -21,6 +21,8 @@ export default async function OrganizationPage({
   if (!context) notFound()
   if (context.mothershipAvailable && context.canBuild) redirect(routes.home)
   if (context.searchAccess.memberScoped) redirect(routes.search)
-  if (await canBrowsePeople(organizationId, context.viewer.role)) redirect(routes.people)
-  redirect((await isSimLinksEnabled(organizationId)) ? routes.simLinks : WORKSPACE_SETTINGS_PATH)
+  if (context.meetingsAvailable) redirect(routes.meetings)
+  if (await canBrowsePeople(organizationId, session.user.id, context.viewer.role))
+    redirect(routes.people)
+  redirect((await isSimLinksEnabled(organizationId)) ? routes.simLinks : routes.settings)
 }

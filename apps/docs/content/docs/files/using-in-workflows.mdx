@@ -9,7 +9,7 @@ Use a File block to read `report.pdf`, an Agent to summarize it, and another Fil
 
 <WorkflowPreview workflow={FILE_SUMMARY_WORKFLOW} height={200} />
 
-Before running the example, upload `report.pdf` to workspace **Files** and choose an Agent model and provider that support PDF attachments. The execution identity must have access to the file and permission to create the summary.
+Before running the example, upload `report.pdf` to workspace **Files** and choose an Agent model and provider that support PDF attachments. The person or key running the workflow must have access to the file and permission to create the summary.
 
 ## Read the file [#reading-a-file-in]
 
@@ -41,7 +41,7 @@ The summary is available as `<agent.content>`. Attachment support varies by mode
 
 Write returns `id`, `name`, `size`, `url`, `version`, and `revision`. By default, a duplicate name in the destination folder gets a numeric suffix. Turn on **Overwrite Existing File** only when you want to replace that file's contents.
 
-Saving is optional. You can return the summary, send it to Slack, or email it as text without creating a workspace file. To save a binary file returned by another block, use Write's **File** input instead of **Content**; see [Generating files](/files/generating).
+Saving is optional. You can return the summary, send it to Slack, or email it as text without creating a workspace file. To save a binary file returned by another block, use Write's **File** input instead of **Content**; see [Generating files](/files/generating). If the block returns the file's bytes as base64 text, such as a Word document built in a Function block, put that text in **Content** and set **Content Encoding** to **Base64 (binary file)**.
 
 ## Choose another file operation [#the-file-block]
 
@@ -52,10 +52,10 @@ These operations cover common file-processing paths:
 | **Read** | Obtain workspace file objects by picker, canonical ID, or folder selection | `files` |
 | **Get Content** | Extract text from supported files | `contents`, and `lineRanges` when a line window is requested |
 | **Fetch** | Download and parse an HTTP(S) file URL, with optional request headers | `files`, `combinedContent` |
-| **Write** | Save text or an existing file object to workspace Files | `id`, `name`, `size`, `url`, `version`, `revision` |
+| **Write** | Save text, base64-encoded bytes, or an existing file object to workspace Files | `id`, `name`, `size`, `url`, `version`, `revision` |
 | **Append** | Add text to an existing file | `id`, `name`, `size`, `url`, `version`, `revision` |
 
-The current File block also supports listing, searching, applying edits, archives, sharing, and folder operations. See the [File block reference](/integrations/file) for their inputs and limits.
+The File block also supports listing, searching, applying edits, archives, sharing, and folder operations. See the [File block reference](/integrations/file) for their inputs and limits.
 
 ### Extract text
 

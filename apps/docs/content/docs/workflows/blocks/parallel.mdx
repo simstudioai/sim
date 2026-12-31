@@ -38,7 +38,7 @@ Arrays yield their values as `currentItem`. Objects yield `[key, value]` pairs, 
 
 After completion, use the container's normalized name: `<processtasks.results>`. Generic `<parallel.*>` references select an enclosing parallel context, not a completed container outside it.
 
-Results retain input/instance order, even when branches finish out of order. Each entry contains that branch's block outputs. For a single API per branch, read a field with `<processtasks.results[10][0].data.id>`. Indexed paths hydrate oversized entries only when needed. See [keep loop results small](/workflows/large-data#keep-loop-results-small).
+Results retain input/instance order, even when branches finish out of order. Each entry contains that branch's block outputs. For a single API per branch, read a field with `<processtasks.results[10][0].data.id>`. An indexed path loads an oversized entry only when you read it. See [keep loop results small](/workflows/large-data#keep-loop-results-small).
 
 ## State and failures
 
@@ -58,8 +58,6 @@ An empty collection skips the body and returns empty results. Parallel and Loop 
 | Completion order | Can differ from input order | Iteration order |
 | Result order | Input/instance order | Iteration order |
 | Use when | Each item can stand alone | Later iterations depend on earlier work |
-
-A Parallel can compare the same prompt across several models or call an API for each record. Bound concurrency and collection size according to provider limits and the workflow's execution budget.
 
 ## Related docs
 

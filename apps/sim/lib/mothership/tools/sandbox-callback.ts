@@ -28,6 +28,7 @@ export function sandboxCallbackContext(
 ): AgentCliExecutionContext {
   return {
     userId: scope.userId,
+    userIsActing: scope.authority.userIsActing,
     chatId: scope.chatId,
     toolCallId: scope.toolCallId,
     copilotToolExecution: true,

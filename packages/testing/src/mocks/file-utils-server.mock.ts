@@ -20,6 +20,7 @@ export const fileUtilsServerMockFns = {
   mockResolveInternalFileUrl: vi.fn(),
   mockDownloadFileFromStorage: vi.fn(),
   mockDownloadServableFileFromStorage: vi.fn(),
+  mockRecordServableFileUse: vi.fn(),
   mockDownloadServableFilesWithinBudget: vi.fn(),
 }
 
@@ -37,5 +38,6 @@ export const fileUtilsServerMock = {
   resolveInternalFileUrl: fileUtilsServerMockFns.mockResolveInternalFileUrl,
   downloadFileFromStorage: fileUtilsServerMockFns.mockDownloadFileFromStorage,
   downloadServableFileFromStorage: fileUtilsServerMockFns.mockDownloadServableFileFromStorage,
+  recordServableFileUse: fileUtilsServerMockFns.mockRecordServableFileUse,
   downloadServableFilesWithinBudget: fileUtilsServerMockFns.mockDownloadServableFilesWithinBudget,
 }

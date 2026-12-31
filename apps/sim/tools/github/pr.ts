@@ -31,8 +31,7 @@ import type { ToolConfig } from '@/tools/types'
 type GitHubPullRequest = Omit<GitHubPullRequestV2Output, 'files'>
 
 type PullRequestFilesResult =
-  | { success: true; files: GitHubPullRequestFile[] }
-  | { success: false; error: string }
+  { success: true; files: GitHubPullRequestFile[] } | { success: false; error: string }
 
 const PULL_REQUEST_FILES_PER_PAGE = 100
 const MAX_PULL_REQUEST_FILES = 3_000

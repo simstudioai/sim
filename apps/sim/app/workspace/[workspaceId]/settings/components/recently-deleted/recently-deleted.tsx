@@ -130,7 +130,7 @@ const TABS: { id: ResourceType; label: string }[] = [
   { id: 'chat', label: 'Chats' },
   { id: 'table', label: 'Tables' },
   { id: 'file', label: 'Files' },
-  { id: 'knowledge', label: 'Knowledge Bases' },
+  { id: 'knowledge', label: 'Knowledge bases' },
   { id: 'workflow', label: 'Workflows' },
   { id: 'folder', label: 'Folders' },
 ]
@@ -138,11 +138,11 @@ const TABS: { id: ResourceType; label: string }[] = [
 const TYPE_LABEL: Record<Exclude<ResourceType, 'all'>, string> = {
   workflow: 'Workflow',
   folder: 'Folder',
-  workspace_folder: 'File Folder',
-  knowledge_folder: 'Knowledge Folder',
-  table_folder: 'Table Folder',
+  workspace_folder: 'File folder',
+  knowledge_folder: 'Knowledge folder',
+  table_folder: 'Table folder',
   table: 'Table',
-  knowledge: 'Knowledge Base',
+  knowledge: 'Knowledge base',
   file: 'File',
   chat: 'Chat',
 }
@@ -428,7 +428,7 @@ export function RecentlyDeleted() {
                 }
                 badge={
                   canRestore && isRestored ? (
-                    <span className='text-[var(--text-muted)] text-caption'>
+                    <span className='text-caption text-[var(--text-muted)]'>
                       {PAUSED_AUTOMATION_TYPES.has(resource.type)
                         ? 'Restored \u00b7 schedules and webhooks stay paused'
                         : 'Restored'}

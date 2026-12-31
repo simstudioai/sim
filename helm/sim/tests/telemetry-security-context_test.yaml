@@ -51,3 +51,38 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].securityContext.seccompProfile.type
           value: RuntimeDefault
+
+  - it: collector pod hashes its config, so a config change rolls the pod
+    set:
+      telemetry.enabled: true
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]
+
+  - it: remote write sends no empty Authorization header when prometheus.auth is unset
+    set:
+      telemetry.enabled: true
+      telemetry.prometheus.enabled: true
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - notMatchRegex:
+          path: data["otel-config.yaml"]
+          pattern: Authorization
+
+  - it: remote write sends the Authorization header when prometheus.auth is set
+    set:
+      telemetry.enabled: true
+      telemetry.prometheus.enabled: true
+      telemetry.prometheus.auth: Bearer token
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - matchRegex:
+          path: data["otel-config.yaml"]
+          pattern: 'Authorization: "Bearer token"'

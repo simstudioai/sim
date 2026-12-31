@@ -5,7 +5,7 @@ import { createLogger } from '@sim/logger'
 import { type Options, parse } from 'csv-parse'
 import { CompleteTextBuilder } from '@/lib/file-parsers/complete-text'
 import { FileParserError } from '@/lib/file-parsers/errors'
-import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
+import type { FileParseOptions, FileParser, FileParseResult } from '@/lib/file-parsers/types'
 import {
   type DecodedText,
   decodeTextBuffer,
@@ -77,13 +77,12 @@ export class CsvParser implements FileParser {
       let errorCount = 0
       let headers: string[] = []
       let processedContent = ''
-      const sampledRows: any[] = []
+      const sampledRows: Record<string, string>[] = []
       const errors: string[] = []
-      let firstRowProcessed = false
       let aborted = false
 
       const parserOptions: Options = {
-        columns: true, // Use first row as headers
+        columns: false, // Preserve duplicate and integer-like headings in source order.
         skip_empty_lines: true, // Skip empty lines
         trim: true, // Trim whitespace
         relax_column_count: true, // Allow variable column counts
@@ -95,25 +94,26 @@ export class CsvParser implements FileParser {
       const parser = parse(parserOptions)
 
       parser.on('readable', () => {
-        let record
+        let record: string[] | null
         while ((record = parser.read()) !== null && !aborted) {
-          rowCount++
-
-          if (!firstRowProcessed && record) {
-            headers = Object.keys(record).map((h) => sanitizeTextForUTF8(String(h)))
+          if (headers.length === 0) {
+            headers = record.map(sanitizeTextForUTF8)
             processedContent = `${headers.join(', ')}\n`
-            firstRowProcessed = true
+            continue
           }
 
+          rowCount++
           if (rowCount <= CONFIG.MAX_PREVIEW_ROWS) {
             try {
-              const cleanValues = Object.values(record).map((v: any) =>
-                sanitizeTextForUTF8(String(v || ''))
-              )
+              const cleanValues = record.map(sanitizeTextForUTF8)
               processedContent += `${cleanValues.join(', ')}\n`
 
               if (rowCount <= CONFIG.MAX_SAMPLE_ROWS) {
-                sampledRows.push(record)
+                // Keep the existing keyed sample format, including last-wins duplicate names.
+                const entries = record
+                  .slice(0, headers.length)
+                  .map((value, i) => [headers[i], value])
+                sampledRows.push(Object.fromEntries(entries))
               }
             } catch (err) {
               logger.warn(`Error processing row ${rowCount}:`, err)

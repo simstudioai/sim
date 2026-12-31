@@ -159,7 +159,7 @@ describe('large value metadata', () => {
         executionId: 'execution-2',
         source: 'execution_log',
       },
-      collectLargeValueReferenceKeys(value, 'workspace-1')
+      collectLargeValueReferenceKeys(value)
     )
 
     expect(dbChainMockFns.delete).toHaveBeenCalledOnce()

@@ -18,11 +18,11 @@ import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/fold
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableJobsServiceMock,
   tableJobsServiceMockFns,
 } from '@sim/testing/mocks/table-jobs-service.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import { usersQueriesMock, usersQueriesMockFns } from '@sim/testing/mocks/users-queries.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

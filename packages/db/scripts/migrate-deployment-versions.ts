@@ -139,9 +139,18 @@ type WorkflowState = {
 
 async function loadWorkflowFromNormalizedTables(workflowId: string) {
   const [blocks, edges, subflows] = await Promise.all([
-    db.select().from(workflowBlocks).where(sql`${workflowBlocks.workflowId} = ${workflowId}`),
-    db.select().from(workflowEdges).where(sql`${workflowEdges.workflowId} = ${workflowId}`),
-    db.select().from(workflowSubflows).where(sql`${workflowSubflows.workflowId} = ${workflowId}`),
+    db
+      .select()
+      .from(workflowBlocks)
+      .where(sql`${workflowBlocks.workflowId} = ${workflowId}`),
+    db
+      .select()
+      .from(workflowEdges)
+      .where(sql`${workflowEdges.workflowId} = ${workflowId}`),
+    db
+      .select()
+      .from(workflowSubflows)
+      .where(sql`${workflowSubflows.workflowId} = ${workflowId}`),
   ])
 
   if (blocks.length === 0) return null

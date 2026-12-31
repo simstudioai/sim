@@ -22,7 +22,7 @@ import { GET } from '@/app/api/providers/ollama-cloud/models/route'
 const { mockGetBYOKKey } = apiKeyByokMockFns
 
 const mockGetSession = authMockFns.mockGetSession
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 const { mockResolveEffectiveWorkspacePermission } = workspaceAuthzMockFns
 
 /**
@@ -47,7 +47,6 @@ describe('GET /api/providers/ollama-cloud/models', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mockFetch)
 
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)

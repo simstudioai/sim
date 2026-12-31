@@ -20,6 +20,7 @@ import {
   readResponseJsonWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { refreshAccessTokenIfNeeded, resolveOAuthAccountId } from '@/lib/oauth/credential-service'
 import { AttachmentDownloadBudget } from '@/lib/uploads/utils/attachment-download-budget'
 import {
@@ -187,8 +188,7 @@ async function formatTeamsGraphNotification(
   if (!chatId || !messageId) {
     const collectionMatch = resource.match(/chats\/([^/]+)\/messages$/)
     const rdId = ((body?.value as unknown[])?.[0] as Record<string, unknown>)?.resourceData as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
     const rdIdValue = rdId?.id as string | undefined
     if (collectionMatch && rdIdValue) {
       chatId = collectionMatch[1]
@@ -272,7 +272,9 @@ async function formatTeamsGraphNotification(
       }
 
       if (accessToken) {
-        const msgUrl = `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(resolvedChatId)}/messages/${encodeURIComponent(resolvedMessageId)}`
+        const msgUrl = microsoftGraphUrl(
+          `/v1.0/chats/${encodeURIComponent(resolvedChatId)}/messages/${encodeURIComponent(resolvedMessageId)}`
+        )
         const res = await outboundFetch(msgUrl, {
           headers: { Authorization: `Bearer ${accessToken}` },
         })
@@ -338,7 +340,9 @@ async function formatTeamsGraphNotification(
                         .replace(/\//g, '_')
                         .replace(/=+$/, '')
 
-                      const graphUrl = `https://graph.microsoft.com/v1.0/shares/u!${encodedUrl}/driveItem/content`
+                      const graphUrl = microsoftGraphUrl(
+                        `/v1.0/shares/u!${encodedUrl}/driveItem/content`
+                      )
                       const graphRes = await outboundFetch(graphUrl, {
                         headers: { Authorization: `Bearer ${accessToken}` },
                         redirect: 'follow',
@@ -388,7 +392,9 @@ async function formatTeamsGraphNotification(
                       shareToken = `u!${base64Url}`
                     }
 
-                    const metadataUrl = `https://graph.microsoft.com/v1.0/shares/${shareToken}/driveItem`
+                    const metadataUrl = microsoftGraphUrl(
+                      `/v1.0/shares/${encodeURIComponent(shareToken)}/driveItem`
+                    )
                     const metadataRes = await outboundFetch(metadataUrl, {
                       headers: {
                         Authorization: `Bearer ${accessToken}`,
@@ -397,7 +403,9 @@ async function formatTeamsGraphNotification(
                     })
 
                     if (!metadataRes.ok) {
-                      const directUrl = `https://graph.microsoft.com/v1.0/shares/${shareToken}/driveItem/content`
+                      const directUrl = microsoftGraphUrl(
+                        `/v1.0/shares/${encodeURIComponent(shareToken)}/driveItem/content`
+                      )
                       const directRes = await outboundFetch(directUrl, {
                         headers: { Authorization: `Bearer ${accessToken}` },
                         redirect: 'follow',
@@ -422,8 +430,7 @@ async function formatTeamsGraphNotification(
                         { maxBytes: MAX_TEAMS_MESSAGE_BYTES, label: 'Teams attachment metadata' }
                       )
                       const downloadUrl = metadata['@microsoft.graph.downloadUrl'] as
-                        | string
-                        | undefined
+                        string | undefined
 
                       if (downloadUrl) {
                         const downloadRes = await fetchWithDNSPinning(
@@ -567,6 +574,14 @@ async function formatTeamsGraphNotification(
   }
 }
 
+/**
+ * The chat a Teams chat subscription watches. `triggerChatId` is the trigger's field id; webhooks
+ * deployed before that field was renamed store the chat under `chatId`.
+ */
+export function getTeamsSubscriptionChatId(config: Record<string, unknown>): string | undefined {
+  return (config.triggerChatId || config.chatId) as string | undefined
+}
+
 export const microsoftTeamsHandler: WebhookProviderHandler = {
   handleChallenge(_body: unknown, request: NextRequest, requestId: string) {
     const url = new URL(request.url)
@@ -690,7 +705,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
     }
 
     const credentialId = config.credentialId as string | undefined
-    const chatId = config.chatId as string | undefined
+    const chatId = getTeamsSubscriptionChatId(config)
 
     if (!credentialId) {
       logger.warn(`Missing credentialId for Teams chat subscription ${webhook.id}`, { requestId })
@@ -718,7 +733,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
     if (existingSubscriptionId) {
       try {
         const checkRes = await outboundFetch(
-          `https://graph.microsoft.com/v1.0/subscriptions/${existingSubscriptionId}`,
+          microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(existingSubscriptionId)}`),
           { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
         )
         if (checkRes.ok) {
@@ -756,7 +771,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
     }
 
     try {
-      const res = await outboundFetch('https://graph.microsoft.com/v1.0/subscriptions', {
+      const res = await outboundFetch(microsoftGraphUrl('/v1.0/subscriptions'), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -776,7 +791,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
         })
 
         let userFriendlyMessage = 'Failed to create Teams subscription'
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
           userFriendlyMessage =
             'Authentication failed. Please reconnect your Microsoft Teams account and ensure you have the necessary permissions.'
         } else if (res.status === 404) {
@@ -850,7 +865,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
       }
 
       const res = await outboundFetch(
-        `https://graph.microsoft.com/v1.0/subscriptions/${externalSubscriptionId}`,
+        microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(externalSubscriptionId)}`),
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${accessToken}` },

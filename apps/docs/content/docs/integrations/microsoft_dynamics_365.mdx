@@ -12,12 +12,12 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 [Microsoft Dynamics 365 CRM](https://www.microsoft.com/en-us/dynamics-365) stores its sales and customer-service data in Microsoft Dataverse. This integration presents the standard CRM tables and lifecycle actions while keeping the generic Microsoft Dataverse integration available for custom tables and advanced operations.
 
-Two block operations intentionally reuse the new CRM tools under a simpler CRM label:
+Two operations manage record ownership:
 
 - **List Owners** lists active users or owner-capable teams. The results are candidates; Dynamics security roles and table privileges still determine whether a particular user or team can own a record.
 - **Assign Record** updates the selected record's `ownerid@odata.bind` to an explicitly chosen user or team.
 
-Connect one credential per Dynamics environment. The credential is bound to that environment during Microsoft OAuth, and CRM requests refuse a different environment. This release supports public-cloud Dataverse hosts only.
+Connect one credential per Dynamics environment. The credential is bound to that environment during Microsoft OAuth, and requests to a different environment fail. Only public-cloud Dataverse environments are supported.
 
 To run as an application user instead of a signed-in person, use a [Microsoft app credential](/integrations/microsoft-app-credentials).
 {/* MANUAL-CONTENT-END */}
@@ -73,6 +73,7 @@ Query supported standard Microsoft Dynamics 365 CRM records. Supports OData filt
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `records` | array | Array of Dataverse records. Each record has dynamic columns based on the table schema. |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `count` | number | Number of records returned in the current page |
 | `totalCount` | number | Provider-reported matching-record count, which Dataverse may cap \(requires $count=true\) |
 | `totalCountLimitExceeded` | boolean | Whether Dataverse capped the provider-reported matching-record count |
@@ -103,6 +104,8 @@ Retrieve one supported standard Microsoft Dynamics 365 CRM record by its ID. Sup
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `recordId` | string | The requested record ID |
 | `success` | boolean | Whether the record was retrieved successfully |
 
@@ -126,8 +129,10 @@ Create a new supported standard Microsoft Dynamics 365 CRM record using Datavers
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
 | `recordId` | string | The ID of the created record |
+| `record` | object | Dataverse record object. Contains dynamic columns based on the queried table, plus OData metadata fields. |
+|   ↳ `@odata.context` | string | OData context URL describing the entity type and properties returned |
+|   ↳ `@odata.etag` | string | OData entity tag for concurrency control \(e.g., W/"12345"\) |
 | `success` | boolean | Whether the record was created successfully |
 
 </ReferenceDetails>

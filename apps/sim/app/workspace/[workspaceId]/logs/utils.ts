@@ -49,13 +49,7 @@ export function workflowEditorPath(workspaceId: string, workflowId: string): str
 }
 
 export type LogStatus =
-  | 'error'
-  | 'pending'
-  | 'running'
-  | 'redacting'
-  | 'info'
-  | 'cancelled'
-  | 'cancelling'
+  'error' | 'pending' | 'running' | 'redacting' | 'info' | 'cancelled' | 'cancelling'
 
 /**
  * Maps raw status string to LogStatus for display.

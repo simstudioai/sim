@@ -22,19 +22,21 @@ const hoistedMocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
+  PROJECTION_BATCH_SIZE: 25,
   reconcileUsersProjection: hoistedMocks.reconcile,
 }))
-vi.mock('@/ee/scim/lib/projection/auto-map', () => ({
-  autoMapPermissionGroupByName: vi.fn(),
-  settleMappedPermissionGroupsExplicit: vi.fn(),
+vi.mock('@/ee/scim/lib/projection/deferred', () => ({
+  deferUsersProjectionTx: vi.fn(),
+  projectDeferredUsersNow: vi.fn(),
 }))
 vi.mock('@/ee/scim/lib/repository/groups', () => ({
   findScimGroupById: hoistedMocks.findGroup,
   filterOwnedUsers: hoistedMocks.filterUsers,
   loadGroupMemberIds: hoistedMocks.memberIds,
   loadGroupMembers: hoistedMocks.members,
-  addGroupMember: hoistedMocks.addMember,
-  removeGroupMember: hoistedMocks.removeMember,
+  addGroupMembers: hoistedMocks.addMember,
+  removeGroupMembers: hoistedMocks.removeMember,
+  groupHasMappings: async () => true,
   countGroupMembers: hoistedMocks.countMembers,
   touchScimGroup: hoistedMocks.touch,
   updateScimGroup: hoistedMocks.update,
@@ -77,7 +79,7 @@ describe('replaceScimGroup', () => {
     queueTableRows(scimConnection, [
       { id: 'conn-1', organizationId: 'org-1', status: 'active', settings: {} },
     ])
-    queueTableRows(scimConnection, [{ status: 'active', settings: {} }])
+    queueTableRows(scimConnection, [{ status: 'active' }])
     let group = { ...initialGroup }
     const memberIds = new Set(['user-1'])
     mocks.findGroup.mockImplementation(async () => group)
@@ -86,16 +88,21 @@ describe('replaceScimGroup', () => {
     mocks.members.mockImplementation(async () =>
       [...memberIds].map((scimUserId) => ({ scimUserId, displayName: scimUserId }))
     )
-    mocks.addMember.mockImplementation(async (_tx, { scimUserId }: { scimUserId: string }) => {
-      const added = !memberIds.has(scimUserId)
-      memberIds.add(scimUserId)
+    mocks.addMember.mockImplementation(async (_tx, { scimUserIds }: { scimUserIds: string[] }) => {
+      const added = scimUserIds.filter((id) => !memberIds.has(id))
+      for (const id of added) memberIds.add(id)
       return added
     })
-    mocks.removeMember.mockImplementation(async (_tx, { scimUserId }: { scimUserId: string }) =>
-      memberIds.delete(scimUserId)
+    mocks.removeMember.mockImplementation(async (_tx, { scimUserIds }: { scimUserIds: string[] }) =>
+      scimUserIds.filter((id) => memberIds.delete(id))
     )
     mocks.countMembers.mockImplementation(async () => memberIds.size)
-    mocks.reconcile.mockResolvedValue({ added: [], removed: [], raised: [], stoppedRuns: [] })
+    mocks.reconcile.mockResolvedValue({
+      added: [],
+      removed: [],
+      raised: [],
+      stoppedRuns: [],
+    })
     mocks.touch.mockImplementation(async () => {
       group = { ...group, updatedAt: new Date('2026-01-02T00:00:00.000Z') }
     })

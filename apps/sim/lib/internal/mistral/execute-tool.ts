@@ -10,6 +10,7 @@ import {
 } from '@/lib/internal/mistral/input'
 import { isMistralInputWithinLimit } from '@/lib/internal/mistral/input-size'
 import { executeMistralToolParse } from '@/lib/internal/mistral/operations'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationHandler,
@@ -62,6 +63,8 @@ export const executeMistralTool: InternalToolOperationHandler<InternalToolOperat
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return isInternalToolFileResult(result) ? result : Response.json(result)

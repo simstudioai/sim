@@ -5,15 +5,15 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { organizationComputerUseAvailability } from '@/lib/computer-use/application/availability'
+import { organizationDesktopAvailability } from '@/lib/desktop/application/availability'
 
 export const GET = defineInternalJsonRoute({
   contract: organizationComputerUseAvailabilityContract,
   auth: internalSessionAuth,
-  operation: organizationComputerUseAvailability.operation,
+  operation: organizationDesktopAvailability.operation,
   rateLimit: internalRateLimits.user({ bucketName: 'desktop-computer-use-availability' }),
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
-  useCase: organizationComputerUseAvailability,
-  present: (available) => ({ available }),
+  useCase: organizationDesktopAvailability,
+  present: ({ computerUse }) => ({ available: computerUse }),
 })

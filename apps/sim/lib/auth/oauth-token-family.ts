@@ -1,3 +1,4 @@
+import type { AuditLogParams } from '@sim/audit'
 import { db } from '@sim/db'
 import {
   oauthAccessToken,
@@ -15,12 +16,16 @@ import { generateId } from '@sim/utils/id'
 import { symmetricDecrypt } from 'better-auth/crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
-import { hashOAuthToken } from '@/lib/auth/oauth-access-token'
+import { recordOAuthGrantAudit } from '@/lib/auth/lifecycle-audit'
+import { hashOAuthToken, type InvalidOAuthAccessTokenReason } from '@/lib/auth/oauth-access-token'
+import { logOAuthLoginsEnded, type OAuthLoginEndReason } from '@/lib/auth/oauth-login-end'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
   OAUTH_REFRESH_TOKEN_PREFIX,
+  OAUTH_REFRESH_TOKEN_TTL_SECONDS,
   OAUTH_TOKEN_FAMILY_MAX_GENERATION,
+  OAUTH_TOKEN_FAMILY_MAX_LIFETIME_SECONDS,
 } from '@/lib/auth/oauth-provider'
 import { parseOAuthResource } from '@/lib/auth/oauth-resource'
 import {
@@ -54,18 +59,50 @@ export interface RotateOAuthRefreshTokenInput {
   refreshToken: string
   requestedScopes?: string[]
   resource?: string
+  /** The client's request, for the audit entry a reused token leaves. */
+  request?: AuditLogParams['request']
 }
 
 export type OAuthProtocolErrorCode =
-  | 'invalid_client'
-  | 'invalid_grant'
+  'invalid_client' | 'invalid_grant' | 'invalid_scope' | 'unauthorized_client' | 'invalid_target'
+
+/**
+ * Why a client authentication or refresh was refused, for operator logs only, never for clients.
+ * Causes an access token can also be refused for keep that check's names.
+ */
+export type OAuthRefusalReason =
+  | InvalidOAuthAccessTokenReason
+  | 'client_unknown'
+  | 'client_misconfigured'
+  | 'wrong_auth_method'
+  | 'bad_secret'
+  | 'secret_unreadable'
+  | 'refresh_not_allowed'
+  /** Another rotation consumed this token first; no replay audit is written. */
+  | 'consume_race'
+  | 'client_mismatch'
+  | 'resource_unsupported'
+  | 'membership_changed'
+  | 'session_ended'
+  | 'consent_missing'
+  | 'consent_withdrawn'
+  | 'family_missing'
+  | 'token_reused'
+  | 'token_mismatch'
+  | 'scope_withdrawn'
+  | 'rotation_limit'
+  | 'capability_refused'
+  | 'client_denied'
   | 'invalid_scope'
-  | 'unauthorized_client'
-  | 'invalid_target'
 
 export type OAuthProtocolResult<T> =
   | { success: true; value: T }
-  | { success: false; error: OAuthProtocolErrorCode; description: string }
+  | {
+      success: false
+      error: OAuthProtocolErrorCode
+      description: string
+      reason: OAuthRefusalReason
+    }
 
 export interface OAuthTokenPair {
   accessToken: string
@@ -104,9 +141,10 @@ interface RefreshTokenRow {
 
 function protocolError<T>(
   error: OAuthProtocolErrorCode,
-  description: string
+  description: string,
+  reason: OAuthRefusalReason
 ): OAuthProtocolResult<T> {
-  return { success: false, error, description }
+  return { success: false, error, description, reason }
 }
 
 function stripTokenPrefix(token: string, prefix: string): string | null {
@@ -124,8 +162,11 @@ async function authenticateClient(
   client: OAuthClientRow | undefined,
   credentials: OAuthClientCredentials
 ): Promise<OAuthProtocolResult<OAuthClientRow>> {
-  if (!client || client.disabled) {
-    return protocolError('invalid_client', 'Client authentication failed.')
+  if (!client) {
+    return protocolError('invalid_client', 'Client authentication failed.', 'client_unknown')
+  }
+  if (client.disabled) {
+    return protocolError('invalid_client', 'Client authentication failed.', 'client_disabled')
   }
 
   const registeredMethod = client.tokenEndpointAuthMethod ?? 'client_secret_basic'
@@ -138,24 +179,35 @@ async function authenticateClient(
       clientId: client.clientId,
       registeredMethod,
     })
-    return protocolError('invalid_client', 'Client authentication failed.')
+    return protocolError('invalid_client', 'Client authentication failed.', 'client_misconfigured')
   }
   if (credentials.method !== registeredMethod) {
     return protocolError(
       'invalid_client',
-      'Client authentication method does not match registration.'
+      'Client authentication method does not match registration.',
+      'wrong_auth_method'
     )
   }
 
   if (registeredMethod === 'none') {
-    if (!client.public || credentials.clientSecret) {
-      return protocolError('invalid_client', 'Client authentication failed.')
+    if (!client.public) {
+      return protocolError(
+        'invalid_client',
+        'Client authentication failed.',
+        'client_misconfigured'
+      )
+    }
+    if (credentials.clientSecret) {
+      return protocolError('invalid_client', 'Client authentication failed.', 'bad_secret')
     }
     return { success: true, value: client }
   }
 
-  if (client.public || !client.clientSecret || !credentials.clientSecret) {
-    return protocolError('invalid_client', 'Client authentication failed.')
+  if (client.public || !client.clientSecret) {
+    return protocolError('invalid_client', 'Client authentication failed.', 'client_misconfigured')
+  }
+  if (!credentials.clientSecret) {
+    return protocolError('invalid_client', 'Client authentication failed.', 'bad_secret')
   }
 
   try {
@@ -164,11 +216,11 @@ async function authenticateClient(
       data: client.clientSecret,
     })
     if (!safeCompare(expected, credentials.clientSecret)) {
-      return protocolError('invalid_client', 'Client authentication failed.')
+      return protocolError('invalid_client', 'Client authentication failed.', 'bad_secret')
     }
   } catch (error) {
     logger.error('Failed to decrypt an OAuth client secret', { clientId: client.clientId, error })
-    return protocolError('invalid_client', 'Client authentication failed.')
+    return protocolError('invalid_client', 'Client authentication failed.', 'secret_unreadable')
   }
 
   return { success: true, value: client }
@@ -206,7 +258,7 @@ export async function validateOAuthClientCredentials(
   )
   return authenticated.success
     ? { success: true, value: undefined }
-    : protocolError(authenticated.error, authenticated.description)
+    : protocolError(authenticated.error, authenticated.description, authenticated.reason)
 }
 
 async function readRefreshToken(
@@ -246,10 +298,29 @@ function validateScopes(
   const clientScopeSet = clientScopes ? new Set(clientScopes) : null
   for (const scope of scopes) {
     if (!tokenScopeSet.has(scope) || (clientScopeSet && !clientScopeSet.has(scope))) {
-      return protocolError('invalid_scope', `The client cannot refresh scope ${scope}.`)
+      return protocolError(
+        'invalid_scope',
+        `The client cannot refresh scope ${scope}.`,
+        'invalid_scope'
+      )
     }
   }
   return { success: true, value: scopes }
+}
+
+/** The latest a login can last, however often it is used: a fixed span from the original sign-in. */
+function familyLifetimeCap(familyCreatedAt: Date): Date {
+  return new Date(familyCreatedAt.getTime() + OAUTH_TOKEN_FAMILY_MAX_LIFETIME_SECONDS * 1000)
+}
+
+/** A rotation keeps the login alive for the idle window from now, but never past its cap. */
+function slidingFamilyExpiry(familyCreatedAt: Date, rotationTime: Date): Date {
+  return new Date(
+    Math.min(
+      rotationTime.getTime() + OAUTH_REFRESH_TOKEN_TTL_SECONDS * 1000,
+      familyLifetimeCap(familyCreatedAt).getTime()
+    )
+  )
 }
 
 /**
@@ -265,7 +336,9 @@ export async function rotateOAuthRefreshToken(
   database: OAuthDatabase = db
 ): Promise<OAuthProtocolResult<OAuthTokenPair>> {
   const rawRefreshToken = stripTokenPrefix(input.refreshToken, OAUTH_REFRESH_TOKEN_PREFIX)
-  if (!rawRefreshToken) return protocolError('invalid_grant', 'Refresh token is invalid.')
+  if (!rawRefreshToken) {
+    return protocolError('invalid_grant', 'Refresh token is invalid.', 'malformed')
+  }
 
   const clientAuthentication = await authenticateClient(
     await readClient(database, input.credentials.clientId),
@@ -273,22 +346,36 @@ export async function rotateOAuthRefreshToken(
   )
   if (!clientAuthentication.success) return clientAuthentication
   if (!clientAllowsRefresh(clientAuthentication.value)) {
-    return protocolError('unauthorized_client', 'Client is not allowed to use refresh tokens.')
+    return protocolError(
+      'unauthorized_client',
+      'Client is not allowed to use refresh tokens.',
+      'refresh_not_allowed'
+    )
   }
 
   const tokenHash = hashOAuthToken(rawRefreshToken)
   const provisionalToken = await readRefreshToken(database, tokenHash)
-  if (!provisionalToken) return protocolError('invalid_grant', 'Refresh token is invalid.')
+  if (!provisionalToken) {
+    return protocolError('invalid_grant', 'Refresh token is invalid.', 'unknown')
+  }
   if (provisionalToken.clientId !== input.credentials.clientId) {
-    return protocolError('invalid_grant', 'Refresh token is invalid.')
+    return protocolError('invalid_grant', 'Refresh token is invalid.', 'client_mismatch')
   }
   if (input.resource !== undefined && input.resource !== provisionalToken.resource) {
-    return protocolError('invalid_target', 'The resource must match the original token grant.')
+    return protocolError(
+      'invalid_target',
+      'The resource must match the original token grant.',
+      'wrong_resource'
+    )
   }
   try {
     parseOAuthResource(provisionalToken.resource)
   } catch {
-    return protocolError('invalid_target', 'The original resource is no longer supported.')
+    return protocolError(
+      'invalid_target',
+      'The original resource is no longer supported.',
+      'resource_unsupported'
+    )
   }
 
   const membership = await getUserOrganization(provisionalToken.userId, database)
@@ -297,8 +384,10 @@ export async function rotateOAuthRefreshToken(
   const nextAccessBody = generateSecureToken(32)
   const nextRefreshId = generateId()
   const nextAccessId = generateId()
+  const replay: { token?: RefreshTokenRow } = {}
+  const ended: { reason?: OAuthLoginEndReason; families: number } = { families: 0 }
 
-  return database.transaction(async (tx) => {
+  const result = await database.transaction<OAuthProtocolResult<OAuthTokenPair>>(async (tx) => {
     await acquireOrganizationUserMutationLocks(tx, {
       userId: provisionalToken.userId,
       organizationIds: organizationId ? [organizationId] : [],
@@ -307,7 +396,8 @@ export async function rotateOAuthRefreshToken(
     if ((currentMembership?.organizationId ?? null) !== organizationId) {
       return protocolError(
         'invalid_grant',
-        'Organization membership changed. Please sign in again.'
+        'Organization membership changed. Please sign in again.',
+        'membership_changed'
       )
     }
     const permissionRegimeActive =
@@ -324,8 +414,11 @@ export async function rotateOAuthRefreshToken(
       .where(eq(user.id, provisionalToken.userId))
       .for('share')
       .limit(1)
-    if (!activeUser || isAccountBlocked(activeUser)) {
-      return protocolError('invalid_grant', 'Refresh token is invalid.')
+    if (!activeUser) {
+      return protocolError('invalid_grant', 'Refresh token is invalid.', 'user_missing')
+    }
+    if (isAccountBlocked(activeUser)) {
+      return protocolError('invalid_grant', 'Refresh token is invalid.', 'user_banned')
     }
 
     if (provisionalToken.sessionId) {
@@ -335,7 +428,9 @@ export async function rotateOAuthRefreshToken(
         .where(eq(session.id, provisionalToken.sessionId))
         .for('share')
         .limit(1)
-      if (!activeSession) return protocolError('invalid_grant', 'Refresh token is invalid.')
+      if (!activeSession) {
+        return protocolError('invalid_grant', 'Refresh token is invalid.', 'session_ended')
+      }
     }
 
     const [lockedClient] = await tx
@@ -356,13 +451,17 @@ export async function rotateOAuthRefreshToken(
     const lockedAuthentication = await authenticateClient(lockedClient, input.credentials)
     if (!lockedAuthentication.success) return lockedAuthentication
     if (!clientAllowsRefresh(lockedAuthentication.value)) {
-      return protocolError('unauthorized_client', 'Client is not allowed to use refresh tokens.')
+      return protocolError(
+        'unauthorized_client',
+        'Client is not allowed to use refresh tokens.',
+        'refresh_not_allowed'
+      )
     }
 
     let consentScopes: string[] | null = null
     if (!lockedClient?.skipConsent) {
       if (!provisionalToken.familyConsentId) {
-        return protocolError('invalid_grant', 'Refresh token is invalid.')
+        return protocolError('invalid_grant', 'Refresh token is invalid.', 'consent_missing')
       }
       const [consent] = await tx
         .select({ id: oauthConsent.id, scopes: oauthConsent.scopes })
@@ -370,7 +469,9 @@ export async function rotateOAuthRefreshToken(
         .where(eq(oauthConsent.id, provisionalToken.familyConsentId))
         .for('share')
         .limit(1)
-      if (!consent) return protocolError('invalid_grant', 'Refresh token is invalid.')
+      if (!consent) {
+        return protocolError('invalid_grant', 'Refresh token is invalid.', 'consent_withdrawn')
+      }
       consentScopes = consent.scopes
     }
 
@@ -382,15 +483,28 @@ export async function rotateOAuthRefreshToken(
         sessionId: oauthTokenFamily.sessionId,
         referenceId: oauthTokenFamily.referenceId,
         currentGeneration: oauthTokenFamily.currentGeneration,
+        createdAt: oauthTokenFamily.createdAt,
         expiresAt: oauthTokenFamily.expiresAt,
       })
       .from(oauthTokenFamily)
       .where(eq(oauthTokenFamily.id, provisionalToken.familyId))
       .for('update')
       .limit(1)
-    if (!family) return protocolError('invalid_grant', 'Refresh token is invalid.')
+    if (!family) {
+      return protocolError('invalid_grant', 'Refresh token is invalid.', 'family_missing')
+    }
 
     const rotationTime = new Date()
+    const familyExpired =
+      family.expiresAt <= rotationTime || familyLifetimeCap(family.createdAt) <= rotationTime
+    const endLogin = async (reason: OAuthLoginEndReason) => {
+      const deleted = await tx
+        .delete(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.id, family.id))
+        .returning({ id: oauthTokenFamily.id })
+      ended.reason = reason
+      ended.families = deleted.length
+    }
     const currentToken = await readRefreshToken(tx, tokenHash)
     if (
       !currentToken ||
@@ -402,11 +516,34 @@ export async function rotateOAuthRefreshToken(
       currentToken.resource !== provisionalToken.resource ||
       currentToken.revoked ||
       currentToken.expiresAt <= rotationTime ||
-      family.expiresAt <= rotationTime ||
+      familyExpired ||
       currentToken.generation !== family.currentGeneration
     ) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
-      return protocolError('invalid_grant', 'Refresh token is invalid or has already been used.')
+      /**
+       * A consumed generation keeps the expiry it was issued with while later
+       * rotations slide the family's forward, so reuse is judged by the
+       * family's expiry alone.
+       */
+      if (
+        currentToken &&
+        !familyExpired &&
+        (currentToken.revoked || currentToken.generation !== family.currentGeneration)
+      ) {
+        replay.token = currentToken
+      }
+      const reason = replay.token
+        ? 'token_reused'
+        : !currentToken
+          ? 'unknown'
+          : currentToken.expiresAt <= rotationTime || familyExpired
+            ? 'expired'
+            : 'token_mismatch'
+      await endLogin(reason)
+      return protocolError(
+        'invalid_grant',
+        'Refresh token is invalid or has already been used.',
+        reason
+      )
     }
 
     const originalScopesAllowedByClient =
@@ -417,23 +554,43 @@ export async function rotateOAuthRefreshToken(
       (consentScopes !== null &&
         currentToken.scopes.every((scope) => consentScopes.includes(scope)))
     if (!originalScopesAllowedByClient || !originalScopesStillConsented) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
-      return protocolError('invalid_grant', 'Refresh token grant is no longer active.')
+      await endLogin('scope_withdrawn')
+      return protocolError(
+        'invalid_grant',
+        'Refresh token grant is no longer active.',
+        'scope_withdrawn'
+      )
     }
     if (family.currentGeneration >= OAUTH_TOKEN_FAMILY_MAX_GENERATION) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
-      return protocolError('invalid_grant', 'Refresh token grant reached its rotation limit.')
+      await endLogin('rotation_limit')
+      return protocolError(
+        'invalid_grant',
+        'Refresh token grant reached its rotation limit.',
+        'rotation_limit'
+      )
     }
 
     /** permission-group-enforced: oauth_apps.use, oauth_apps.client — serialize the current policy with admin updates before consuming the token. */
     if (organizationId && permissionRegimeActive) {
       await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
-      const config = await getEntitledOrganizationPermissionConfig(organizationId, tx)
+      const config = await getEntitledOrganizationPermissionConfig(
+        organizationId,
+        provisionalToken.userId,
+        tx
+      )
       if (capabilityDeniedBy('oauth_apps.use', config)) {
-        return protocolError('invalid_grant', capabilityRefusal('oauth_apps.use'))
+        return protocolError(
+          'invalid_grant',
+          capabilityRefusal('oauth_apps.use'),
+          'capability_refused'
+        )
       }
       if (await isOAuthClientDenied(config, lockedClient.clientId, tx)) {
-        return protocolError('invalid_grant', capabilityRefusal('oauth_apps.client'))
+        return protocolError(
+          'invalid_grant',
+          capabilityRefusal('oauth_apps.client'),
+          'client_denied'
+        )
       }
     }
 
@@ -446,14 +603,19 @@ export async function rotateOAuthRefreshToken(
       .where(and(eq(oauthRefreshToken.id, currentToken.id), isNull(oauthRefreshToken.revoked)))
       .returning({ id: oauthRefreshToken.id })
     if (!consumed) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
-      return protocolError('invalid_grant', 'Refresh token is invalid or has already been used.')
+      await endLogin('consume_race')
+      return protocolError(
+        'invalid_grant',
+        'Refresh token is invalid or has already been used.',
+        'consume_race'
+      )
     }
 
     const nextGeneration = family.currentGeneration + 1
+    const familyExpiresAt = slidingFamilyExpiry(family.createdAt, rotationTime)
     await tx
       .update(oauthTokenFamily)
-      .set({ currentGeneration: nextGeneration })
+      .set({ currentGeneration: nextGeneration, expiresAt: familyExpiresAt })
       .where(eq(oauthTokenFamily.id, family.id))
 
     const accessExpiresAt = new Date(rotationTime.getTime() + OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000)
@@ -465,7 +627,7 @@ export async function rotateOAuthRefreshToken(
       sessionId: currentToken.sessionId,
       userId: currentToken.userId,
       referenceId: currentToken.referenceId,
-      expiresAt: family.expiresAt,
+      expiresAt: familyExpiresAt,
       createdAt: rotationTime,
       revoked: null,
       authTime: currentToken.authTime,
@@ -499,11 +661,28 @@ export async function rotateOAuthRefreshToken(
       },
     }
   })
+
+  if (ended.reason) logOAuthLoginsEnded(ended.reason, ended.families)
+  if (replay.token) {
+    await recordOAuthGrantAudit({
+      event: 'refresh_token_reused',
+      userId: replay.token.userId,
+      clientId: replay.token.clientId,
+      scopes: replay.token.scopes,
+      request: input.request,
+    })
+  }
+  return result
 }
 
 /** Revokes one refresh family or one opaque access token. Unknown tokens are a successful no-op. */
 export async function revokeOAuthToken(
-  input: { credentials: OAuthClientCredentials; token: string },
+  input: {
+    credentials: OAuthClientCredentials
+    token: string
+    /** The client's request, for the audit entry of a grant it gives up. */
+    request?: AuditLogParams['request']
+  },
   database: OAuthDatabase = db
 ): Promise<OAuthProtocolResult<undefined>> {
   const clientAuthentication = await authenticateClient(
@@ -519,7 +698,8 @@ export async function revokeOAuthToken(
       return { success: true, value: undefined }
     }
 
-    return database.transaction(async (tx) => {
+    const grant = { families: 0 }
+    const result = await database.transaction<OAuthProtocolResult<undefined>>(async (tx) => {
       await tx
         .select({ id: user.id })
         .from(user)
@@ -573,9 +753,24 @@ export async function revokeOAuthToken(
         .where(eq(oauthTokenFamily.id, family.id))
         .for('update')
         .limit(1)
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
+      const deleted = await tx
+        .delete(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.id, family.id))
+        .returning({ id: oauthTokenFamily.id })
+      grant.families = deleted.length
       return { success: true, value: undefined }
     })
+    if (grant.families > 0) {
+      logOAuthLoginsEnded('revoked_by_client', grant.families)
+      await recordOAuthGrantAudit({
+        event: 'revoked_by_client',
+        userId: provisionalToken.userId,
+        clientId: provisionalToken.clientId,
+        scopes: provisionalToken.scopes,
+        request: input.request,
+      })
+    }
+    return result
   }
 
   const rawAccessToken = stripTokenPrefix(input.token, OAUTH_ACCESS_TOKEN_PREFIX)

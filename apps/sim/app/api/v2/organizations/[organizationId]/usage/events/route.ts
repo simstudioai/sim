@@ -2,11 +2,11 @@ import { v2ListOrganizationUsageEventsContract } from '@/lib/api/contracts/v2/or
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationUsageErrorPolicy } from '@/lib/api/server/routes/organization-usage'
-import { PUBLIC_ORGANIZATION_USAGE_MAX_WINDOW_DAYS } from '@/lib/billing/application/organization-usage/limits'
-import { listOrganizationUsageEvents } from '@/lib/billing/application/organization-usage/list-organization-usage-events'
-import { organizationUsageOperations } from '@/lib/billing/application/organization-usage/operations'
 import { toBillingUsageLogSource, toInternalUsageLogSources } from '@/lib/billing/usage-sources'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
+import { PUBLIC_ORGANIZATION_USAGE_MAX_WINDOW_DAYS } from '@/ee/organization-usage/application/limits'
+import { listOrganizationUsageEvents } from '@/ee/organization-usage/application/list-organization-usage-events'
+import { organizationUsageOperations } from '@/ee/organization-usage/application/operations'
 
 export const GET = defineV2JsonRoute({
   contract: v2ListOrganizationUsageEventsContract,

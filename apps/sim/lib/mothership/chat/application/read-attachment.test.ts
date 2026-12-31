@@ -87,7 +87,13 @@ describe('organization chat upload references', () => {
   })
   it('rejects a delegation for another chat before reading its transcript', async () => {
     const delegated = createTrustedOrganizationCopilotPrincipal(
-      { userId: 'user', organizationId: 'org', chatId: 'other', delegationId: 'test' },
+      {
+        userIsActing: true,
+        userId: 'user',
+        organizationId: 'org',
+        chatId: 'other',
+        delegationId: 'test',
+      },
       { audience: 'sim:workspace-files', ttlMs: 60_000 }
     )
     await expect(

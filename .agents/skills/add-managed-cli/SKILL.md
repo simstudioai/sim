@@ -124,7 +124,11 @@ From the repository root:
 ```bash
 bun run type-check
 bun run check:api-validation:strict
-bunx biome check \
+bun lint --no-script \
+  apps/sim/lib/execution/remote-sandbox/cli-tools.ts \
+  apps/sim/lib/execution/remote-sandbox/cli-tools.server.ts \
+  apps/sim/lib/execution/remote-sandbox/cli-tools.test.ts
+bun fmt --check \
   apps/sim/lib/execution/remote-sandbox/cli-tools.ts \
   apps/sim/lib/execution/remote-sandbox/cli-tools.server.ts \
   apps/sim/lib/execution/remote-sandbox/cli-tools.test.ts

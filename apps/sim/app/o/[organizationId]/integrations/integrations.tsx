@@ -4,9 +4,9 @@ import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-t
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationPageFilters } from '@/app/o/[organizationId]/components/organization-page'
 import { LiveMemberIntegrations } from '@/app/o/[organizationId]/integrations/live-member-integrations'
-import { SlackSearchActions } from '@/app/o/[organizationId]/integrations/slack-search-actions'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
+import { SlackSearchActions } from '@/ee/slack-search/components/slack-search-actions'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useDesktopOAuthConnectListener, useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 

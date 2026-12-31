@@ -80,9 +80,7 @@ interface OAuthReturnKBConnectors extends OAuthReturnBase {
 }
 
 export type OAuthReturnContext =
-  | OAuthReturnWorkflow
-  | OAuthReturnIntegrations
-  | OAuthReturnKBConnectors
+  OAuthReturnWorkflow | OAuthReturnIntegrations | OAuthReturnKBConnectors
 
 export function writeOAuthReturnContext(ctx: OAuthReturnContext) {
   if (typeof window === 'undefined') return

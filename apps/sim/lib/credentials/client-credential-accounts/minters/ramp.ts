@@ -10,8 +10,8 @@ import {
   fetchProvider,
   isTransientProviderStatus,
   requireClientSecret,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import { getScopesForService } from '@/lib/oauth/utils'
 

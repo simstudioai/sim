@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthAccountMenu, AuthIcon, AuthButton as Chip } from '@sim/auth-ui'
+import { AuthAccountMenu, AuthButton as Chip, AuthIcon } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   OAUTH_SCOPE_DESCRIPTIONS,

@@ -12,12 +12,15 @@ import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import type { BrowserWindow } from 'electron'
-import { app, dialog, net, autoUpdater as squirrelUpdater } from 'electron'
+import { app, autoUpdater as squirrelUpdater, dialog, net } from 'electron'
 import { readFileWithinLimitSync, writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
+import { channelForOrigin, DEFAULT_ORIGIN } from '@/main/config'
 import { showShellDialog } from '@/main/dialogs'
+import { readManagedBoolean } from '@/main/managed-preferences'
 import { isSafeExternalUrl, openExternalSafe } from '@/main/navigation'
 import type { EventRecorder } from '@/main/observability'
 import { showShellDialogOver } from '@/main/visible-dialog'
+import { CHANNEL_IDENTITIES } from '@/shared/channel-identity'
 
 const logger = createLogger('DesktopUpdater')
 
@@ -368,6 +371,23 @@ const NOOP_UPDATER_HANDLE: UpdaterHandle = {
   getCapability: () => null,
 }
 
+/**
+ * Shell state when an organization deploys and updates Sim itself: a macOS
+ * configuration profile or a Windows policy sets `disableAutoUpdates` for the
+ * app's ID (`ai.sim.desktop` for production), the key Claude Desktop also uses.
+ * Sim then never checks for, downloads, or offers an update.
+ */
+const POLICY_DISABLED_UPDATER_HANDLE: UpdaterHandle = {
+  ...NOOP_UPDATER_HANDLE,
+  getState: () => ({ status: 'idle', disabledByPolicy: true }),
+}
+
+/** Reads only what an administrator set, so a user cannot opt out on their own. */
+function updatesDisabledByPolicy(): boolean {
+  const bundleId = CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].appId
+  return readManagedBoolean(bundleId, 'disableAutoUpdates') === true
+}
+
 /** True when candidate is strictly newer than current. */
 export function isNewerVersion(candidateVersion: string, currentVersion: string): boolean {
   if (!parseSemver(candidateVersion)) {
@@ -545,6 +565,10 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       }
     }
     clearInstallState()
+  }
+  if (updatesDisabledByPolicy()) {
+    deps.events.record('update_disabled_by_policy', {})
+    return POLICY_DISABLED_UPDATER_HANDLE
   }
   let state: DesktopUpdateState = { status: 'idle' }
   const listeners = new Set<(state: DesktopUpdateState) => void>()
@@ -1320,12 +1344,20 @@ export function checkForUpdatesInteractive(
   if (!handle) {
     return
   }
-  deps.events.record('update_check', { manual: true })
-
   const showDialog = (options: Electron.MessageBoxOptions) => {
     const win = deps.getWindow()
     return win ? showShellDialog(win, options) : showShellDialog(options)
   }
+
+  if (handle.getState().disabledByPolicy) {
+    void showDialog({
+      type: 'info',
+      message: 'Your organization manages Sim updates',
+      detail: 'Ask your IT team for the newest version of Sim.',
+    })
+    return
+  }
+  deps.events.record('update_check', { manual: true })
 
   const settle = (state: DesktopUpdateState) => {
     switch (state.status) {

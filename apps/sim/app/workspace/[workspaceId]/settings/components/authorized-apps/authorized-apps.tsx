@@ -90,7 +90,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
                 title={app.name}
                 description={summarizeOAuthAccess(app.scopes)}
                 badge={
-                  <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                  <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                     {`authorized ${formatDate(new Date(app.authorizedAt))}`}
                   </span>
                 }

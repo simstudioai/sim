@@ -162,6 +162,4 @@ export interface OracleEpmStreamResponse {
 
 /** Successful response projections returned by the guarded client. */
 export type OracleEpmClientResponse =
-  | OracleEpmJsonResponse
-  | OracleEpmEmptyResponse
-  | OracleEpmStreamResponse
+  OracleEpmJsonResponse | OracleEpmEmptyResponse | OracleEpmStreamResponse

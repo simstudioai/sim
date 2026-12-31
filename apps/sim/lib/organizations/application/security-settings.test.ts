@@ -13,16 +13,16 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   dns: vi.fn(),
-  invalidate: vi.fn(),
   invalidateSso: vi.fn(),
 }))
+vi.mock('@/lib/core/application/refusal-audit', () => ({ recordOperationRefusal: vi.fn() }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock(
@@ -34,9 +34,6 @@ vi.mock('@/lib/auth/sso/domain-verification', async (importOriginal) => ({
   checkDomainTxtRecord: hoisted.dns,
 }))
 vi.mock('@/lib/auth/sso-policy', () => ({ invalidateSsoPolicyCache: hoisted.invalidateSso }))
-vi.mock('@/lib/auth/security-policy', () => ({
-  invalidateSecurityPolicyVersionCache: hoisted.invalidate,
-}))
 
 import {
   addOrganizationDomain,
@@ -55,12 +52,15 @@ const mocks = {
 }
 
 setEnvFlags({ isBillingEnabled: true })
-afterAll(resetEnvFlagsMock)
-afterAll(resetEnvMock)
+afterAll(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
 
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'actor',
   organizationId: 'org',
   delegationId: 'call',
@@ -291,7 +291,7 @@ describe('organization session revocation', () => {
     ).rejects.toThrow('Current session')
     expect(dbChainMockFns.delete).not.toHaveBeenCalled()
   })
-  it('spares the current session, impersonation sessions and impersonator while atomically bumping policy', async () => {
+  it('spares the current session, impersonation sessions and impersonator', async () => {
     queueTableRows(member, [{ role: 'admin' }])
     queueTableRows(organization, [{ name: 'Org' }])
     queueTableRows(session, [{ impersonatedBy: 'platform-admin' }])
@@ -299,12 +299,10 @@ describe('organization session revocation', () => {
     await expect(
       revokeOrganizationSessions.execute({ principal, input: { organizationId: 'org' } })
     ).resolves.toEqual({ revokedSessions: 1, organizationName: 'Org' })
-    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
     const predicates = JSON.stringify(dbChainMockFns.where.mock.calls)
     expect(predicates).toContain('current-session')
     expect(predicates).toContain('platform-admin')
     expect(predicates).toContain('impersonatedBy')
-    expect(mocks.invalidate).toHaveBeenCalledWith('org')
     expect(mocks.audit).toHaveBeenCalledWith(
       organizationSecurityOperations.revokeSessions,
       null,

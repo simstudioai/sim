@@ -1,4 +1,7 @@
-import { listWorkflowTestsContract } from '@/lib/api/contracts/workflow-tests'
+import {
+  createWorkflowTestContract,
+  listWorkflowTestsContract,
+} from '@/lib/api/contracts/workflow-tests'
 import {
   defineInternalJsonRoute,
   internalOrchestrationErrorPolicy,
@@ -6,7 +9,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { workflowTestOperations } from '@/lib/workflow-tests/application/operations'
-import { listWorkflowTests } from '@/lib/workflow-tests/application/tests'
+import { createWorkflowTest, listWorkflowTests } from '@/lib/workflow-tests/application/tests'
 
 export const GET = defineInternalJsonRoute({
   contract: listWorkflowTestsContract,
@@ -20,4 +23,14 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params, query }) => ({ workspaceId: params.id, version: query.version }),
   useCase: listWorkflowTests,
+})
+
+export const POST = defineInternalJsonRoute({
+  contract: createWorkflowTestContract,
+  auth: internalSessionAuth,
+  operation: workflowTestOperations.create,
+  rateLimit: internalRateLimits.user({ bucketName: 'workflow-tests' }),
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ params, body }) => ({ workspaceId: params.id, ...body }),
+  useCase: createWorkflowTest,
 })

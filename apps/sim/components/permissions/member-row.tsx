@@ -70,11 +70,11 @@ export function MemberRow<TRole extends string = MemberRole>({
         <div className='flex min-w-0 flex-col'>
           <OverflowText
             label={member.userName || member.userEmail || member.userId}
-            className='text-[var(--text-body)] text-sm'
+            className='text-sm text-[var(--text-body)]'
           />
           <OverflowText
             label={member.userEmail || member.userId}
-            className='text-[var(--text-muted)] text-caption'
+            className='text-caption text-[var(--text-muted)]'
           />
         </div>
       </div>

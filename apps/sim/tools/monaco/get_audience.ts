@@ -6,7 +6,7 @@ import {
   type MonacoAudienceResponse,
   type MonacoGetAudienceParams,
 } from '@/tools/monaco/types'
-import { MONACO_API_BASE, mapMonacoAudience, monacoHeaders } from '@/tools/monaco/utils'
+import { mapMonacoAudience, MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 

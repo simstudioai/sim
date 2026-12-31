@@ -336,10 +336,10 @@ function isSqlParamCall(node: SyntaxNode, bindings: SqlBindings): boolean {
   const callee = isSyntaxNode(node.callee) ? unwrap(node.callee) : undefined
   return Boolean(
     callee &&
-      callee.type === 'MemberExpression' &&
-      isSyntaxNode(callee.property) &&
-      callee.property.name === 'param' &&
-      isSqlReference(callee.object, bindings)
+    callee.type === 'MemberExpression' &&
+    isSyntaxNode(callee.property) &&
+    callee.property.name === 'param' &&
+    isSqlReference(callee.object, bindings)
   )
 }
 

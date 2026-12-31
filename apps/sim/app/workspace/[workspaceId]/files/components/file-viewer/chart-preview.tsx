@@ -56,10 +56,10 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
   if (error)
     return (
       <div className='min-h-0 flex-1 overflow-auto p-6'>
-        <p role='alert' className='mb-3 text-[var(--text-error)] text-caption'>
+        <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
           {error}
         </p>
-        <pre className='overflow-auto whitespace-pre-wrap font-mono text-[var(--text-body)] text-small'>
+        <pre className='overflow-auto font-mono text-small whitespace-pre-wrap text-[var(--text-body)]'>
           {content}
         </pre>
       </div>

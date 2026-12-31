@@ -237,3 +237,38 @@ describe('model picker default', () => {
     expect(projectSubBlock(agentModelField()).defaultValue).toBe(DEFAULT_BLOCK_MODEL)
   })
 })
+
+describe('an operation no tool backs publishes the outputs it can produce', () => {
+  it('lists outputs gated on that operation and ungated ones, never another operation’s', () => {
+    const config = block({
+      type: 'accounts',
+      subBlocks: [
+        {
+          id: 'operation',
+          type: 'dropdown',
+          options: [
+            { label: 'Find', id: 'find' },
+            { label: 'Status', id: 'status' },
+          ],
+        },
+      ],
+      tools: { access: [] },
+      outputs: {
+        credentialId: {
+          type: 'string',
+          condition: { field: 'operation', value: ['find', 'status'] },
+        },
+        connected: { type: 'boolean', condition: { field: 'operation', value: 'status' } },
+        email: { type: 'string', condition: { field: 'operation', value: 'status', not: true } },
+        count: { type: 'number' },
+      },
+    })
+    const { operations } = projectBlockDetail(config, { deployment: { hostedKeys: false } })
+    expect(Object.keys(operations.find.outputs).sort()).toEqual(['count', 'credentialId', 'email'])
+    expect(Object.keys(operations.status.outputs).sort()).toEqual([
+      'connected',
+      'count',
+      'credentialId',
+    ])
+  })
+})

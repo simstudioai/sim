@@ -9,14 +9,13 @@ vi.mock('@/providers/utils', () => providersUtilsMock)
 
 import { GET } from '@/app/api/providers/ollama/models/route'
 
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 
 const request = () => createMockRequest('GET')
 
 describe('ollama models route', () => {
   beforeEach(() => {
     setEnv({ OLLAMA_URL: undefined })
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     vi.stubGlobal('fetch', mockFetch)
     setEnvFlags({ isHosted: false })

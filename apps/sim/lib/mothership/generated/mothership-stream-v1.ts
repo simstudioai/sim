@@ -145,7 +145,6 @@ export type MothershipStreamV1TextPayload = z.infer<typeof TextPayloadSchema>;
 const ToolUISchema = z.object({
   clientExecutable: z.boolean().exactOptional(),
   hidden: z.boolean().exactOptional(),
-  inbandOwned: z.boolean().exactOptional(),
   internal: z.boolean().exactOptional(),
   simExecutable: z.boolean().exactOptional(),
 });

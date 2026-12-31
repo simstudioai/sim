@@ -8,6 +8,7 @@
  * are real; only the embedding provider is substituted.
  * Direct user ACLs are checked separately from delegated Workspace directory setup.
  */
+
 import { readFile } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 import type { Principal } from '@sim/auth/principal'
@@ -23,6 +24,7 @@ import {
   workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -88,12 +90,8 @@ describe.skipIf(!keyPath || !folderId || !ownerEmail)(
       userId: ids.aliceId,
       sessionId: 'live-drive',
     })
-    const bob = (): Principal => ({
-      kind: 'personal_api_key',
-      userId: ids.bobId,
-      keyId: 'live-drive',
-      access: 'write',
-    })
+    const bob = (): Principal =>
+      createPersonalApiKeyPrincipal({ userId: ids.bobId, keyId: 'live-drive' })
     const workspaceKey = (): Principal => ({
       kind: 'workspace_api_key',
       workspaceId: ids.workspaceId,

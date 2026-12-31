@@ -84,7 +84,7 @@ export function useTestRunAction({ workspaceId, name, running }: TestRunActionIn
   return {
     id: 'run',
     icon: PlayOutline,
-    text: busy ? 'Running…' : unsaved ? 'Unsaved' : 'Run',
+    text: busy ? 'Running...' : unsaved ? 'Unsaved' : 'Run',
     disabled: !canEdit || busy || unsaved,
     onSelect: () =>
       runTests.mutate(
@@ -124,7 +124,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   const error = query.error ?? file.error
   if (error || file.data === null) {
     return (
-      <p role='alert' className='p-6 text-[var(--text-error)] text-small'>
+      <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
         {error?.message ?? FILE_NOT_FOUND_MESSAGE}
       </p>
     )
@@ -136,10 +136,10 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
       {saveError && previewMode !== 'preview' && (
         <div
           role='alert'
-          className='border-[var(--border)] border-b px-5 py-2.5 text-[var(--text-error)] text-small'
+          className='border-b border-[var(--border)] px-5 py-2.5 text-small text-[var(--text-error)]'
         >
           <span className='text-[var(--text-primary)]'>Not saved: </span>
-          <span className='whitespace-pre-wrap font-mono text-caption'>{saveError}</span>
+          <span className='font-mono text-caption whitespace-pre-wrap'>{saveError}</span>
         </div>
       )}
       <FileViewer
@@ -153,7 +153,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
         enableFind
         onDirtyChange={(dirty) => setUnsaved(testKey, dirty)}
         onSaveError={(saveFailure) =>
-          setSaveError(getErrorMessage(saveFailure, 'The test file was not saved'))
+          setSaveError(getErrorMessage(saveFailure, 'Failed to save test'))
         }
         onSaveStatusChange={(status) => {
           if (status !== 'saved') return

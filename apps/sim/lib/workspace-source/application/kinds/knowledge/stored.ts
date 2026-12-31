@@ -14,8 +14,8 @@ import {
   isKnowledgeDocName,
   type KnowledgeBaseDecl,
   type KnowledgeChunkingDecl,
-  type KnowledgeDocDecl,
   knowledgeCodec,
+  type KnowledgeDocDecl,
 } from '@sim/workspace-code/kinds/knowledge'
 import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -146,7 +146,7 @@ async function walkDocs(
   documentIds?: string[]
 ): Promise<StoredDoc[]> {
   const docs: StoredDoc[] = []
-  for (let after: string | null = null; ; ) {
+  for (let after: string | null = null; ;) {
     const page = await listKnowledgeDocumentsAfter.execute({
       principal: ctx.principal,
       input: {

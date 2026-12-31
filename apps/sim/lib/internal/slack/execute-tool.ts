@@ -12,6 +12,7 @@ import {
   slackUpdateMessageContract,
 } from '@/lib/api/contracts/tools/communication/slack'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { SlackOperationError } from '@/lib/internal/slack/errors'
 import {
   executeSlackAddReaction,
@@ -80,6 +81,8 @@ export const executeSlackTool: InternalToolOperationHandler<InternalToolOperatio
     requestId: request.requestId,
     signal: request.signal,
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
   }
 
   switch (request.toolId) {

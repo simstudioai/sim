@@ -214,6 +214,11 @@ export interface EnrichmentRunDetail {
   totalCost: number
   /** Provider id that produced the match, or `null` on no match. */
   matchedProvider: string | null
+  /**
+   * True when the cell holds a hit no provider confirmed (e.g. an email not
+   * verified as deliverable). Absent on runs recorded before this was tracked.
+   */
+  unconfirmed?: boolean
   /** True when the run was cancelled (stop / signal abort) — drives a
    *  "Cancelled" result rather than inferring no-match/not-run from the cascade. */
   aborted: boolean
@@ -258,6 +263,8 @@ export interface RowExecutionMetadata {
    * — it is read on demand, only while the marker is still unclaimed.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
   /**
    * Enrichment cascade breakdown for `enrichment`-type groups, written on the
    * terminal cell write. Persisted on `tableRowExecutions` but NOT hydrated by
@@ -747,6 +754,8 @@ export interface InsertRowData {
    * next producer from re-introducing that bystander substitution.
    */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface BatchInsertData {
@@ -764,6 +773,8 @@ export interface BatchInsertData {
   /** The person whose permission group gates any enrichment this write
    *  auto-fires. Required; see {@link InsertRowData.capabilityGovernedUserId}. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface UpsertRowData {
@@ -778,6 +789,8 @@ export interface UpsertRowData {
   /** The person whose permission group gates any enrichment this write
    *  auto-fires. Required; see {@link InsertRowData.capabilityGovernedUserId}. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface UpsertResult {
@@ -829,6 +842,8 @@ export interface UpdateRowData {
   /** The person whose permission group gates any enrichment this write
    *  auto-fires. Required; see {@link InsertRowData.capabilityGovernedUserId}. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface BulkUpdateData {
@@ -842,6 +857,8 @@ export interface BulkUpdateData {
   /** The person whose permission group gates any enrichment this write
    *  auto-fires. Required; see {@link InsertRowData.capabilityGovernedUserId}. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface BatchUpdateByIdData {
@@ -859,6 +876,8 @@ export interface BatchUpdateByIdData {
   /** The person whose permission group gates any enrichment this write
    *  auto-fires. Required; see {@link InsertRowData.capabilityGovernedUserId}. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface BulkDeleteData {
@@ -1004,6 +1023,8 @@ export interface AddWorkflowGroupData {
    *  is an attribution and names the workspace billed account when the
    *  credential names no human. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 /** Payload for `updateWorkflowGroup` — diffs outputs and writes columns. */
@@ -1046,6 +1067,8 @@ export interface UpdateWorkflowGroupData {
   /** The person whose permission group gates the auto-run pass this write can
    *  start. Required; see {@link InsertRowData.capabilityGovernedUserId}. */
   capabilityGovernedUserId: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants: boolean
 }
 
 export interface DeleteWorkflowGroupData {

@@ -14,13 +14,10 @@ The **RSS trigger** polls an RSS or Atom feed and starts a run for each selected
 1. Add an RSS trigger and enter **Feed URL**.
 2. Connect the blocks that should process each item.
 3. Deploy the workflow to register the trigger.
-4. Confirm new item runs in [Logs](/logs-debugging).
 
-Polling normally occurs once a minute. Self-hosted deployments need the RSS polling job configured; see [background jobs](/platform/self-hosting/background-jobs).
+Polling normally occurs once a minute. Self-hosted deployments need the RSS polling job configured; see [background jobs](/platform/self-hosting/scaling#background-jobs).
 
 ## Outputs
-
-These examples use a trigger named RSS. Use your block's normalized name if different.
 
 | Reference | Value |
 | --- | --- |
@@ -31,15 +28,15 @@ These examples use a trigger named RSS. Use your block's normalized name if diff
 | `<rss.feed>` | Feed `title`, `link`, and `description` |
 | `<rss.timestamp>` | Processing timestamp |
 
-Read fields such as `<rss.item.author>` or `<rss.feed.description>`. Item fields can include `guid`, `summary`, `content`, `contentSnippet`, `author`, `categories`, `enclosure`, and `isoDate`, depending on the feed. Feed metadata is a limited projection, not every field in the original feed.
+Read fields such as `<rss.item.author>` or `<rss.feed.description>`. Item fields can include `guid`, `summary`, `content`, `contentSnippet`, `author`, `categories`, `enclosure`, and `isoDate`, depending on the feed. Feed metadata includes only these fields, not every field in the original feed.
 
 ## Polling and deduplication
 
-Sim remembers up to 500 recent item identifiers. It uses the item's GUID, link, or title/publication-date combination when available, and an idempotency layer prevents repeated runs for the same identified item.
+Sim remembers up to 500 recent item identifiers. It identifies an item by its GUID, link, or title and publication date, and doesn't start a second run for an item it has already seen.
 
 Dated items at or before the subscription's creation time are excluded. Items without a usable date cannot be filtered by that historical boundary and may run even if they were already present in the feed. The last poll time is not the exclusion boundary, so a cached feed can reveal an unseen item later.
 
-Each poll selects at most 25 unseen items, newest first. Remaining unseen items stay eligible on later polls while they remain in the feed. Items left unattempted after an execution-admission refusal are also eligible later. This does not guarantee replay of an item that disappears from the feed before processing.
+Each poll selects at most 25 unseen items, newest first. Remaining unseen items stay eligible on later polls while they remain in the feed. Items that didn't start because Sim refused the run, such as at a rate limit, also stay eligible. This does not guarantee replay of an item that disappears from the feed before processing.
 
 ## Fetch failures
 

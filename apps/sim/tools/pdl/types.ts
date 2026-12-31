@@ -14,8 +14,8 @@ export const PEOPLEDATALABS_API_KEY_PREFIX = 'PEOPLEDATALABS_API_KEY'
  * profile returned, and bulk consumes 1 credit per matched record. Misses (HTTP 404)
  * are not charged. Cleaner and autocomplete endpoints are free (rate-limited only).
  *
- * Estimate based on the self-serve Pro plan (~$0.28/credit) — see
- * https://www.peopledatalabs.com/pricing. Tune if Sim's plan rate changes.
+ * Approximated from People Data Labs' public list price:
+ * https://www.peopledatalabs.com/pricing
  */
 export const PDL_CREDIT_USD = 0.28
 

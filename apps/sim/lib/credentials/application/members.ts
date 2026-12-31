@@ -28,6 +28,7 @@ import {
   upsertCredentialMember,
 } from '@/lib/credentials/members'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 
@@ -176,7 +177,11 @@ export const listCredentialMembershipsUseCase = defineAuthorizedCredentialUserUs
     const withheld = new Set<string>()
     await Promise.all(
       workspaceIds.map(async (workspaceId) => {
-        if (await isWorkspaceCapabilityWithheld(principal.userId, workspaceId, capability)) {
+        if (
+          await isWorkspaceCapabilityWithheld(principal.userId, workspaceId, capability, {
+            grants: principalHoldsGrants(principal, principal.userId),
+          })
+        ) {
           withheld.add(workspaceId)
         }
       })
@@ -200,7 +205,25 @@ export const leaveCredentialMembershipUseCase = defineAuthorizedCredentialUserUs
     principal: SessionPrincipal
     input: LeaveCredentialMembershipInput
   }) {
-    await leaveCredentialMembership({ userId: principal.userId, credentialId: input.credentialId })
-    return { success: true as const }
+    const left = await leaveCredentialMembership({
+      userId: principal.userId,
+      credentialId: input.credentialId,
+    })
+    return { success: true as const, left }
   },
+  projectAudit: ({ principal, input, result: { left } }) =>
+    left
+      ? {
+          workspaceId: left.workspaceId,
+          action: AuditAction.CREDENTIAL_MEMBER_REMOVED,
+          resourceType: AuditResourceType.CREDENTIAL,
+          resourceId: input.credentialId,
+          description: 'Left a shared credential',
+          metadata: {
+            targetUserId: principal.userId,
+            wasSelfRemoval: true,
+            ...(left.workspaceId ? {} : { organizationId: left.organizationId }),
+          },
+        }
+      : [],
 })

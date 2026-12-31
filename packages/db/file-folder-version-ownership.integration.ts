@@ -9,9 +9,11 @@ import postgres, { type Sql } from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 const databaseUrl = readTestDatabaseUrl()
-const migrations = ['0422_file_entity_ownership.sql', '0423_file_folder_version_ownership.sql'].map(
-  (name) => readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8')
-)
+const migrations = [
+  '0422_file_entity_ownership.sql',
+  '0423_file_folder_version_ownership.sql',
+  '0526_retained_file_version_owner_move.sql',
+].map((name) => readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8'))
 
 describe('file folder and version ownership in PostgreSQL', () => {
   const schemaName = `file_relations_${generateId().replaceAll('-', '')}`
@@ -355,6 +357,68 @@ describe('file folder and version ownership in PostgreSQL', () => {
     await sql`DELETE FROM workspace WHERE id = 'workspace-a'`
     expect(await sql`SELECT id FROM workspace_file_version`).toHaveLength(0)
   })
+
+  async function insertVersionedFile() {
+    await sql`INSERT INTO workspace_files (id, context, user_id, workspace_id)
+      VALUES ('file', 'workspace', 'user-a', 'workspace-a')`
+    await sql`INSERT INTO workspace_file_version (id, file_id, workspace_id, version)
+      VALUES ('version-1', 'file', 'workspace-a', 1), ('version-2', 'file', 'workspace-a', 2)`
+  }
+
+  it('moves a file to another workspace only together with every retained version', async () => {
+    await insertVersionedFile()
+    const move = (versionIds: string[]) =>
+      sql.begin(async (tx) => {
+        await tx`SET CONSTRAINTS workspace_files_validate_relations DEFERRED`
+        await tx`UPDATE workspace_files SET workspace_id = 'workspace-b' WHERE id = 'file'`
+        await tx`UPDATE workspace_file_version SET workspace_id = 'workspace-b'
+          WHERE id = ANY(${versionIds})`
+        await tx`SET CONSTRAINTS workspace_files_validate_relations IMMEDIATE`
+      })
+
+    await expect(move(['version-1'])).rejects.toMatchObject({ code: '23514' })
+    expect(await sql`SELECT workspace_id FROM workspace_files`).toEqual([
+      { workspace_id: 'workspace-a' },
+    ])
+
+    await move(['version-1', 'version-2'])
+    expect(await sql`SELECT workspace_id FROM workspace_files`).toEqual([
+      { workspace_id: 'workspace-b' },
+    ])
+    expect(await sql`SELECT DISTINCT workspace_id FROM workspace_file_version`).toEqual([
+      { workspace_id: 'workspace-b' },
+    ])
+  })
+
+  it.each([
+    ['a Project', { context: 'project', workspace_id: null, project_id: 'project-a' }],
+    [
+      'an organization',
+      { context: 'knowledge-base', workspace_id: null, organization_id: 'organization-a' },
+    ],
+    ['its user', { context: 'copilot', workspace_id: null }],
+    ['a context without versions', { context: 'mothership', workspace_id: 'workspace-b' }],
+    ['another versioned context', { context: 'changelog', workspace_id: 'workspace-b' }],
+  ])(
+    'refuses moving a versioned file to %s even when the check is deferred',
+    async (_name, owner) => {
+      await insertVersionedFile()
+      await expect(
+        sql.begin(async (tx) => {
+          await tx`SET CONSTRAINTS workspace_files_validate_relations DEFERRED`
+          await tx`UPDATE workspace_files SET ${tx(owner)} WHERE id = 'file'`
+          /** The versions' own trigger is skipped, so only the file's check can refuse. */
+          await tx`SET LOCAL session_replication_role = replica`
+          await tx`UPDATE workspace_file_version SET workspace_id = ${owner.workspace_id}`
+          await tx`SET LOCAL session_replication_role = origin`
+          await tx`SET CONSTRAINTS workspace_files_validate_relations IMMEDIATE`
+        })
+      ).rejects.toMatchObject({
+        code: '23514',
+        message: 'A file with retained history cannot change its owner',
+      })
+    }
+  )
 
   it('does not take the application hierarchy lock for direct folder inserts', async () => {
     const locked = createDeferred<void>()

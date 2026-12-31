@@ -4,6 +4,7 @@ import {
   batchUpdateUrl,
   hexToOpaqueColor,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -205,7 +206,7 @@ export const updateShapePropertiesTool: ToolConfig<
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, props)
 
       return {
         requests: [{ updateShapeProperties: { objectId, shapeProperties: props, fields } }],

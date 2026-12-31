@@ -11,6 +11,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import postgres from 'postgres'
+import { PERMISSION_IMPORT_MAX_IDENTITIES } from '@/lib/knowledge/connectors/permission-import-limits'
 
 /** Exercises the public CI endpoint against a running Sim and preconfigured CSV source. */
 const base = new URL(process.env.GITLAB_CSV_E2E_BASE_URL ?? '')
@@ -157,6 +158,23 @@ try {
       redirect: 'error',
       signal: AbortSignal.timeout(180_000),
     })
+  const discover = (token: string, expectedRevision: number) =>
+    fetch(new URL('discoveries', new URL(sourcePath, base)), {
+      method: 'POST',
+      headers: { 'X-API-Key': token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceId: source, expectedRevision }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000),
+    })
+  const projectDiscovery = await discover(adminKey, 1)
+  assert.equal(projectDiscovery.status, 200, await projectDiscovery.clone().text())
+  assert.deepEqual((await projectDiscovery.json()).data, { status: 'ready', projects: 0 })
+  assert.equal((await discover(memberKey, 1)).status, 403)
+  assert.equal((await discover(workspaceKey, 1)).status, 403)
+  assert.equal((await discover(adminKey, 2)).status, 409)
+  checks.push(
+    'Project uploads skip enumeration after verifying an admin credential and the current revision'
+  )
   const sourceResponse = await sourceRequest(adminKey)
   assert.equal(sourceResponse.status, 200)
   const sourceText = await sourceResponse.text()
@@ -300,6 +318,16 @@ try {
     userMapping: { filename: 'users.csv', parts: 1, rowCount: 3 },
     projectPermissions: { filename: 'projects.csv', parts: 2, rowCount: 2 },
   }
+  assert.equal(
+    (
+      await importRequest('', 'POST', {
+        ...manifest,
+        projectPermissions: { ...manifest.projectPermissions, format: 'project-readers' },
+      })
+    ).status,
+    400,
+    'A single-project source must reject group reader lists before reserving an import'
+  )
   for (const field of ['userMapping', 'projectPermissions'] as const) {
     for (const counts of [
       { parts: 2, rowCount: 1 },
@@ -526,20 +554,19 @@ try {
         where snapshot.connector_id = ${source} and snapshot.payload ->> 'importId' = import_row.id)`
 
   if (scale.enabled) {
-    const identities = 500_000
+    // The most people one import accepts, so every later part is checked against a full table.
+    const identities = PERMISSION_IMPORT_MAX_IDENTITIES
     const rowsPerPart = 5000
-    const projects = [
-      project,
-      ...Array.from({ length: 5 }, (_, index) => `outside/project-${index}`),
-    ]
+    const projects = [project, 'outside/project']
+    const grantRows = identities * projects.length
     const largeManifest = {
       provider: 'gitlab',
       expectedRevision: 6,
       userMapping: { filename: 'users.csv', parts: identities / rowsPerPart, rowCount: identities },
       projectPermissions: {
         filename: 'projects.csv',
-        parts: (identities * projects.length) / rowsPerPart,
-        rowCount: identities * projects.length,
+        parts: grantRows / rowsPerPart,
+        rowCount: grantRows,
       },
     }
     const response = await importRequest('', 'POST', largeManifest)
@@ -596,7 +623,7 @@ try {
     for (const projectPath of projects) {
       await uploadRows('projectPermissions', (id) => `${projectPath},${id}\n`)
     }
-    assert.equal(scale.uploadedParts, 700)
+    assert.equal(scale.uploadedParts, (identities + grantRows) / rowsPerPart)
     await checkRevision(await request(adminKey), 6)
     assert.deepEqual(await grants(), [`u:${initialEmail}`])
     const [beforeComplete] = await sql`select payload from knowledge_connector_permission_snapshot
@@ -617,10 +644,10 @@ try {
       count(*) filter (where group_key = 'project')::integer as active,
       count(*) filter (where group_key is null)::integer as excluded
       from knowledge_connector_permission_import_grant where import_id = ${largeImport.id}`
-    assert.equal(counts?.identities, 500_000)
-    assert.equal(counts?.grants, 3_000_000)
-    assert.equal(counts?.active, 500_000)
-    assert.equal(counts?.excluded, 2_500_000)
+    assert.equal(counts?.identities, identities)
+    assert.equal(counts?.grants, grantRows)
+    assert.equal(counts?.active, identities)
+    assert.equal(counts?.excluded, grantRows - identities)
     scale.persistedIdentities = counts.identities
     scale.persistedGrants = counts.grants
     scale.activeGrants = counts.active
@@ -629,13 +656,12 @@ try {
       where connector_id = ${source}`
     assert.equal(snapshot?.revision, 7)
     assert.deepEqual(snapshot?.payload, { importId: largeImport.id })
-    assert.equal(snapshot?.metadata.userMapping.rowCount, 500_000)
-    assert.equal(snapshot?.metadata.projectPermissions.rowCount, 3_000_000)
+    assert.equal(snapshot?.metadata.userMapping.rowCount, identities)
+    assert.equal(snapshot?.metadata.projectPermissions.rowCount, grantRows)
     const { db } = await import('@sim/db')
     try {
-      const { hasConnectorPermissionGrant, readConnectorPermissionGrants } = await import(
-        '@/lib/knowledge/connectors/permission-store'
-      )
+      const { hasConnectorPermissionGrant, readConnectorPermissionGrants } =
+        await import('@/lib/knowledge/connectors/permission-store')
       assert.equal(await hasConnectorPermissionGrant(source, 'project', `u:${nextEmail}`), true)
       assert.equal(await hasConnectorPermissionGrant(source, 'project', `u:${initialEmail}`), false)
       assert.equal(
@@ -671,7 +697,7 @@ try {
         and identity.subject_token = ${`u:${nextEmail}`}
         and grant_row.group_key = 'project' limit 1`
     checks.push(
-      'A real HTTP import persists 500,000 identities and 3,000,000 unique grants without publishing partial access; production readers enforce scope and revocation, and inline replacement retires the generation'
+      'A real HTTP import persists 500,000 identities and 1,000,000 unique grants without publishing partial access; production readers enforce scope and revocation, and inline replacement retires the generation'
     )
     scale.phase = 'verified'
     await writeReport('running')

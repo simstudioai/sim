@@ -1,4 +1,1 @@
-export {
-  MothershipResourcesProvider,
-  useMothershipResources,
-} from './mothership-resources-context'
+export { MothershipResourcesProvider, useMothershipResources } from './mothership-resources-context'

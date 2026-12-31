@@ -210,13 +210,7 @@ export const SLACK_TRIGGER_OUTPUTS: Record<string, TriggerOutput> = {
  * - `command`: restrict slash-command requests to specific command names.
  */
 export type SlackEventFilter =
-  | 'source'
-  | 'channels'
-  | 'threads'
-  | 'emoji'
-  | 'name'
-  | 'interaction'
-  | 'command'
+  'source' | 'channels' | 'threads' | 'emoji' | 'name' | 'interaction' | 'command'
 
 export interface SlackEventCatalogEntry {
   /** Selected value stored under the `eventType` sub-block. */

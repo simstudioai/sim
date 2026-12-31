@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListUserMembershipsParams,
   MicrosoftAdListUserMembershipsResponse,
@@ -72,7 +73,9 @@ export const listUserMembershipsTool: ToolConfig<
       if (!userId) throw new Error('User ID is required')
       const queryParts = [`$select=${MEMBERSHIP_SELECT}`]
       if (params.top) queryParts.push(`$top=${params.top}`)
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/${relationship}?${queryParts.join('&')}`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/${relationship}?${queryParts.join('&')}`
+      )
     },
     method: 'GET',
     headers: (params) => ({

@@ -11,23 +11,11 @@
  * Reference and `{{ENV}}` tokens never count: `Bearer {{TOKEN}}` and `<start.key>` are not secrets.
  */
 import { isRecordLike } from '@sim/utils/object'
-import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
+import { isCredentialName, withoutReferences } from '@sim/utils/workflow-references'
 import { isCredentialIdTwin } from './catalog/surface'
 import type { CatalogSubBlock, CatalogValueKind } from './catalog/types'
 import type { ResourceKind, Value } from './model'
-
-/** `text` with every reference and `{{ENV}}` token blanked to one space. */
-function withoutReferences(text: string): string {
-  const parts: string[] = []
-  let at = 0
-  for (const token of findWorkflowReferenceTokens(text)) {
-    if (token.start < at) continue
-    parts.push(text.slice(at, token.start), ' ')
-    at = token.end
-  }
-  parts.push(text.slice(at))
-  return parts.join('')
-}
+import { TOKEN_PATTERNS } from './token-patterns'
 
 /**
  * A value in a password field that holds literal text: anything but `null`, `''` or text made
@@ -37,58 +25,6 @@ export function isLiteralSecret(value: Value): boolean {
   if (value === null || value === '') return false
   if (typeof value !== 'string') return true
   return withoutReferences(value).trim() !== ''
-}
-
-/** Token formats whose shape alone marks a credential. */
-const TOKEN_PATTERNS: readonly RegExp[] = [
-  /\bsk-(?:proj-|ant-[a-z0-9]+-|svcacct-)?[A-Za-z0-9_-]{20,}/,
-  /\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}/,
-  /\bgh[pousr]_[A-Za-z0-9]{36,}/,
-  /\bgithub_pat_[A-Za-z0-9_]{40,}/,
-  /\bglpat-[A-Za-z0-9_-]{20,}/,
-  /\bxox[abposre]-[A-Za-z0-9-]{10,}/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bAIza[0-9A-Za-z_-]{35}/,
-  /\bhf_[A-Za-z0-9]{30,}/,
-  /\bnpm_[A-Za-z0-9]{36}/,
-  /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/,
-  // Starts only where a run of token characters starts, so a long run of `-eyJ` is scanned once.
-  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
-  /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/,
-]
-
-/**
- * Names (lowercased, separators removed) whose value is a credential: header names, properties,
- * code variables and query parameters alike.
- */
-const CREDENTIAL_NAMES: ReadonlySet<string> = new Set([
-  'authorization',
-  'proxyauthorization',
-  'apikey',
-  'xapikey',
-  'apitoken',
-  'xapitoken',
-  'apisecret',
-  'authtoken',
-  'xauthtoken',
-  'accesstoken',
-  'xaccesstoken',
-  'refreshtoken',
-  'bearertoken',
-  'privatetoken',
-  'privatekey',
-  'secretkey',
-  'secretaccesskey',
-  'clientsecret',
-  'password',
-  'passwd',
-  'token',
-  'secret',
-])
-
-function isCredentialName(name: string): boolean {
-  return CREDENTIAL_NAMES.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))
 }
 
 /** Values that stand in for a secret rather than being one. */

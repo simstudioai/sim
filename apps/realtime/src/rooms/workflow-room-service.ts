@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { ROOM_TYPES, type RoomRef, roomName } from '@sim/realtime-protocol/rooms'
+import { ROOM_TYPES, roomName, type RoomRef } from '@sim/realtime-protocol/rooms'
 import type { IRoomManager } from '@/rooms/types'
 
 const logger = createLogger('WorkflowRoomService')

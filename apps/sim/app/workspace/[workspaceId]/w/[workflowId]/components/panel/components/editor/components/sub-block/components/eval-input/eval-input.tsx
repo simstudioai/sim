@@ -1,7 +1,13 @@
-import { useMemo, useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Button, cn, Input, Label, Textarea, Tooltip } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
+import { getMetricNameProblem, getMetricProblems } from '@/lib/workflows/evaluator-metrics'
+import {
+  createMetric,
+  type EvalMetric,
+  MetricTypeFields,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/eval-input/metric-type-fields'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
@@ -10,16 +16,6 @@ import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 
-interface EvalMetric {
-  id: string
-  name: string
-  description: string
-  range: {
-    min: number
-    max: number
-  }
-}
-
 interface EvalInputProps {
   blockId: string
   subBlockId: string
@@ -27,14 +23,6 @@ interface EvalInputProps {
   previewValue?: EvalMetric[] | null
   disabled?: boolean
 }
-
-// Default values
-const createDefaultMetric = (): EvalMetric => ({
-  id: generateId(),
-  name: '',
-  description: '',
-  range: { min: 0, max: 1 },
-})
 
 export function EvalInput({
   blockId,
@@ -64,7 +52,7 @@ export function EvalInput({
 
   const value = isPreview ? previewValue : storeValue
 
-  const defaultMetric = useMemo(() => createDefaultMetric(), [])
+  const [defaultMetric] = useState(() => createMetric(generateId()))
   const metrics: EvalMetric[] = value || [defaultMetric]
 
   const getMetricSearchHighlight = (metricIndex: number, metricPath: Array<string | number>) =>
@@ -77,11 +65,19 @@ export function EvalInput({
 
   const renderFieldLabel = (label: string) => <Label>{label}</Label>
 
+  // Shown once the metric has a name, so a fresh card does not open in an error state.
+  const metricProblems = (index: number): string[] => {
+    const metric = metrics[index]
+    if (!metric?.name?.trim()) return []
+    if (metric.type !== undefined) return getMetricProblems(metrics, index)
+    const nameProblem = getMetricNameProblem(metrics, index)
+    return nameProblem ? [nameProblem] : []
+  }
+
   const addMetric = () => {
     if (isPreview || disabled) return
 
-    const newMetric: EvalMetric = createDefaultMetric()
-    setStoreValue([...metrics, newMetric])
+    setStoreValue([...metrics, createMetric(generateId())])
   }
 
   const removeMetric = (id: string) => {
@@ -89,11 +85,16 @@ export function EvalInput({
     setStoreValue(metrics.filter((metric) => metric.id !== id))
   }
 
-  const updateMetric = (id: string, field: keyof EvalMetric, value: any) => {
+  const updateMetric = (id: string, field: 'name' | 'description', value: string) => {
     if (isPreview || disabled) return
     setStoreValue(
       metrics.map((metric) => (metric.id === id ? { ...metric, [field]: value } : metric))
     )
+  }
+
+  const replaceMetric = (next: EvalMetric) => {
+    if (isPreview || disabled) return
+    setStoreValue(metrics.map((metric) => (metric.id === next.id ? next : metric)))
   }
 
   const updateRange = (id: string, field: 'min' | 'max', value: string) => {
@@ -132,14 +133,9 @@ export function EvalInput({
     )
   }
 
-  // Helper to update a metric field
-  const updateMetricField = (metricId: string, newDescription: string) => {
-    updateMetric(metricId, 'description', newDescription)
-  }
-
   const renderMetricHeader = (metric: EvalMetric, index: number) => (
-    <div className='flex items-center justify-between overflow-hidden rounded-t-[4px] border-[var(--border-1)] border-b bg-[var(--surface-4)] px-2.5 py-[5px]'>
-      <span className='text-[var(--text-tertiary)] text-sm'>Metric {index + 1}</span>
+    <div className='flex items-center justify-between overflow-hidden rounded-t-[4px] border-b border-[var(--border-1)] bg-[var(--surface-4)] px-2.5 py-[5px]'>
+      <span className='text-sm text-[var(--text-tertiary)]'>Metric {index + 1}</span>
       <div className='flex items-center gap-2'>
         <Tooltip.Root key={`add-${metric.id}`}>
           <Tooltip.Trigger asChild>
@@ -150,10 +146,10 @@ export function EvalInput({
               className='h-auto p-0'
             >
               <Plus className='size-[14px]' />
-              <span className='sr-only'>Add Metric</span>
+              <span className='sr-only'>Add metric</span>
             </Button>
           </Tooltip.Trigger>
-          <Tooltip.Content>Add Metric</Tooltip.Content>
+          <Tooltip.Content>Add metric</Tooltip.Content>
         </Tooltip.Root>
 
         <Tooltip.Root key={`remove-${metric.id}`}>
@@ -165,10 +161,10 @@ export function EvalInput({
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
             >
               <Trash className='size-[14px]' />
-              <span className='sr-only'>Delete Metric</span>
+              <span className='sr-only'>Delete metric</span>
             </Button>
           </Tooltip.Trigger>
-          <Tooltip.Content>Delete Metric</Tooltip.Content>
+          <Tooltip.Content>Delete metric</Tooltip.Content>
         </Tooltip.Root>
       </div>
     </div>
@@ -194,7 +190,7 @@ export function EvalInput({
                   onChange={(e) => updateMetric(metric.id, 'name', e.target.value)}
                   placeholder='Accuracy'
                   disabled={isPreview || disabled}
-                  className='text-transparent caret-foreground [letter-spacing:inherit] placeholder:text-muted-foreground/50'
+                  className='[letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50'
                 />
                 <div
                   className={cn(
@@ -221,11 +217,11 @@ export function EvalInput({
                   const handlers = inputController.fieldHelpers.createFieldHandlers(
                     metric.id,
                     metric.description || '',
-                    (newValue) => updateMetricField(metric.id, newValue)
+                    (newValue) => updateMetric(metric.id, 'description', newValue)
                   )
                   const tagSelectHandler = inputController.fieldHelpers.createTagSelectHandler(
                     metric.id,
-                    (newValue) => updateMetricField(metric.id, newValue)
+                    (newValue) => updateMetric(metric.id, 'description', newValue)
                   )
 
                   return (
@@ -243,7 +239,7 @@ export function EvalInput({
                         placeholder='How accurate is the response?'
                         disabled={isPreview || disabled}
                         className={cn(
-                          'min-h-[80px] whitespace-pre-wrap text-transparent caret-foreground [letter-spacing:inherit]'
+                          'min-h-[80px] [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-foreground'
                         )}
                         rows={3}
                       />
@@ -252,7 +248,7 @@ export function EvalInput({
                           if (el) descriptionOverlayRefs.current[metric.id] = el
                         }}
                         className={cn(
-                          'absolute inset-0 overflow-auto bg-transparent px-2 py-2 font-sans text-[var(--code-foreground)] text-sm',
+                          'absolute inset-0 overflow-auto bg-transparent px-2 py-2 font-sans text-sm text-[var(--code-foreground)]',
                           !(isPreview || disabled) && 'pointer-events-none'
                         )}
                       >
@@ -286,50 +282,64 @@ export function EvalInput({
               </div>
             </div>
 
-            <div key={`range-${metric.id}`} className='grid grid-cols-2 gap-2'>
-              <div className='flex flex-col gap-1.5'>
-                {renderFieldLabel('Min Value')}
-                <div className='relative'>
-                  <Input
-                    type='text'
-                    value={metric.range.min ?? ''}
-                    onChange={(e) => updateRange(metric.id, 'min', e.target.value)}
-                    onBlur={(e) => handleRangeBlur(metric.id, 'min', e.target.value)}
-                    disabled={isPreview || disabled}
-                    autoComplete='off'
-                    data-form-type='other'
-                    name='eval-range-min'
-                    className='text-transparent caret-foreground [letter-spacing:inherit]'
-                  />
-                  <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
-                    {formatDisplayText(String(metric.range.min ?? ''), {
-                      workflowSearchHighlight: getMetricSearchHighlight(index, ['range', 'min']),
-                    })}
+            <MetricTypeFields
+              metric={metric}
+              disabled={isPreview || disabled}
+              onChange={replaceMetric}
+            />
+
+            {metric.type === undefined && (
+              <div className='grid grid-cols-2 gap-2'>
+                <div className='flex flex-col gap-1.5'>
+                  {renderFieldLabel('Min Value')}
+                  <div className='relative'>
+                    <Input
+                      type='text'
+                      value={metric.range?.min ?? ''}
+                      onChange={(e) => updateRange(metric.id, 'min', e.target.value)}
+                      onBlur={(e) => handleRangeBlur(metric.id, 'min', e.target.value)}
+                      disabled={isPreview || disabled}
+                      autoComplete='off'
+                      data-form-type='other'
+                      name='eval-range-min'
+                      className='[letter-spacing:inherit] text-transparent caret-foreground'
+                    />
+                    <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
+                      {formatDisplayText(String(metric.range?.min ?? ''), {
+                        workflowSearchHighlight: getMetricSearchHighlight(index, ['range', 'min']),
+                      })}
+                    </div>
+                  </div>
+                </div>
+                <div className='flex flex-col gap-1.5'>
+                  {renderFieldLabel('Max Value')}
+                  <div className='relative'>
+                    <Input
+                      type='text'
+                      value={metric.range?.max ?? ''}
+                      onChange={(e) => updateRange(metric.id, 'max', e.target.value)}
+                      onBlur={(e) => handleRangeBlur(metric.id, 'max', e.target.value)}
+                      disabled={isPreview || disabled}
+                      autoComplete='off'
+                      data-form-type='other'
+                      name='eval-range-max'
+                      className='[letter-spacing:inherit] text-transparent caret-foreground'
+                    />
+                    <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
+                      {formatDisplayText(String(metric.range?.max ?? ''), {
+                        workflowSearchHighlight: getMetricSearchHighlight(index, ['range', 'max']),
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className='flex flex-col gap-1.5'>
-                {renderFieldLabel('Max Value')}
-                <div className='relative'>
-                  <Input
-                    type='text'
-                    value={metric.range.max ?? ''}
-                    onChange={(e) => updateRange(metric.id, 'max', e.target.value)}
-                    onBlur={(e) => handleRangeBlur(metric.id, 'max', e.target.value)}
-                    disabled={isPreview || disabled}
-                    autoComplete='off'
-                    data-form-type='other'
-                    name='eval-range-max'
-                    className='text-transparent caret-foreground [letter-spacing:inherit]'
-                  />
-                  <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
-                    {formatDisplayText(String(metric.range.max ?? ''), {
-                      workflowSearchHighlight: getMetricSearchHighlight(index, ['range', 'max']),
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
+            )}
+
+            {metricProblems(index).map((problem, problemIndex) => (
+              <p key={problemIndex} className='text-caption text-[var(--text-error)]'>
+                {problem}
+              </p>
+            ))}
           </div>
         </div>
       ))}

@@ -2,8 +2,8 @@ import {
   inputValidationMock,
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_ICON_BYTES } from '@/lib/favicon/probe'
 import { resolveFavicon } from '@/lib/favicon/resolve.server'

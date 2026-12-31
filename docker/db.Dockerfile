@@ -1,7 +1,7 @@
 # ========================================
 # Base Stage: Alpine Linux with Bun
 # ========================================
-FROM oven/bun:1.4.4-alpine AS base
+FROM oven/bun:1.5.0-alpine AS base
 
 # ========================================
 # Pruner Stage: Emit the monorepo subset @sim/db needs

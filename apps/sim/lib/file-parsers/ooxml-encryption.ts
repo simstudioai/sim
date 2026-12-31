@@ -1,3 +1,5 @@
+import { isOle2Container } from '@/lib/file-parsers/office-archive'
+
 /**
  * Detects an encrypted OOXML document. Word, Excel, and PowerPoint wrap a
  * password-protected `.docx`/`.xlsx`/`.pptx` in an OLE2 compound file whose
@@ -7,17 +9,11 @@
  * is why the sniff has to recognize it up front.
  */
 
-const OLE2_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
-
 /** The directory sits in the first sectors; 64 KiB covers every real file. */
 const DIRECTORY_SCAN_BYTES = 64 * 1024
 
 const ENCRYPTED_PACKAGE_STREAM = Buffer.from('EncryptedPackage', 'utf16le')
 const ENCRYPTION_INFO_STREAM = Buffer.from('EncryptionInfo', 'utf16le')
-
-export function isOle2Container(buffer: Buffer): boolean {
-  return buffer.length >= OLE2_SIGNATURE.length && buffer.subarray(0, 8).equals(OLE2_SIGNATURE)
-}
 
 /**
  * Whether the buffer is an OLE2 container carrying an encrypted OOXML package.

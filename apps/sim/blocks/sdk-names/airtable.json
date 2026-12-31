@@ -2,14 +2,20 @@
   "namespace": "airtable",
   "methods": {
     "create": "createRecords",
+    "createComment": "createComment",
+    "createField": "createField",
+    "createTable": "createTable",
     "delete": "deleteRecords",
     "get": "getRecord",
     "getSchema": "getBaseSchema",
     "list": "listRecords",
     "listBases": "listBases",
+    "listComments": "listComments",
     "listTables": "listTables",
     "update": "updateRecord",
+    "updateField": "updateField",
     "updateMultiple": "updateMultipleRecords",
+    "updateTable": "updateTable",
     "upsert": "upsertRecords"
   },
   "triggers": {

@@ -102,7 +102,7 @@ function CodeHeader({ workflowId, workflowName }: CodeHeaderProps) {
 
   return (
     <div className='mx-[-1px] flex shrink-0 items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-      <h2 className='min-w-0 text-[var(--text-primary)] text-sm'>workflow.ts</h2>
+      <h2 className='min-w-0 text-sm text-[var(--text-primary)]'>workflow.ts</h2>
       <div className='flex shrink-0 items-center gap-2'>
         {workflowId && (
           <Tooltip.Root>
@@ -171,13 +171,13 @@ export function Code({ isActive, workflowName }: CodeProps) {
       {/* A failed refresh replaces the code rather than leaving a stale copy that no longer matches the draft. */}
       {error ? (
         <div
-          className='px-3 py-2 text-[var(--text-tertiary)] text-small'
+          className='px-3 py-2 text-small text-[var(--text-tertiary)]'
           data-testid='workflow-code-error'
         >
-          Couldn't load code: {error.message}
+          Failed to load code: {error.message}
         </div>
       ) : isPending ? (
-        <div className='px-3 py-2 text-[var(--text-tertiary)] text-small'>Loading code…</div>
+        <div className='px-3 py-2 text-small text-[var(--text-tertiary)]'>Loading code...</div>
       ) : (
         <div className='min-h-0 flex-1'>
           <CodeEditor value={text} fileName='workflow.ts' readOnly />

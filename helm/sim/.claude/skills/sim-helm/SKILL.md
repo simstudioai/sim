@@ -89,25 +89,25 @@ Every recommendation should include:
 | **Pre-existing Secret** | GitOps with Sealed Secrets / SOPS, or hand-managed Secrets. Chart references a Secret you create. | `app.secrets.existingSecret.enabled: true` + `.name` |
 | **External Secrets Operator (recommended for prod)** | Vault, AWS SM, Azure KV, GCP SM. Chart renders an `ExternalSecret` that ESO syncs. | `externalSecrets.enabled: true` + `secretStoreRef` + `remoteRefs.app.<KEY>` |
 
-These modes are **mutually exclusive** for the app Secret. ESO takes precedence over inline. `existingSecret` takes precedence over inline. The chart **fails template rendering** when ESO is enabled and a required key (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` when cronjobs are enabled) is neither in `app.env` nor mapped in `remoteRefs.app`. With `redis.enabled=false` it also fails unless `REDIS_URL` reaches each enabled pod — from `remoteRefs.app.REDIS_URL`, an `extraEnvVars` entry, or that component's `envDefaults` (ESO does not sync `app.env`) — see `references/install-paths.md`.
+These modes are **mutually exclusive** for the app Secret. ESO takes precedence over inline. `existingSecret` takes precedence over inline. The chart **fails template rendering** when ESO is enabled and a required key (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, plus `CRON_SECRET` while `cron.enabled`) is neither in `app.env` nor mapped in `remoteRefs.app`. With `redis.enabled=false` it also fails unless `REDIS_URL` reaches each enabled pod — from `remoteRefs.app.REDIS_URL`, an `extraEnvVars` entry, or that component's `envDefaults` (ESO does not sync `app.env`) — see `references/install-paths.md`.
 
 ---
 
-## Quick reference — the four required secrets
+## Quick reference — the five required secrets
 
 | Key | Generate with | Notes |
 |---|---|---|
 | `BETTER_AUTH_SECRET` | `openssl rand -hex 32` | Session signing |
 | `ENCRYPTION_KEY` | `openssl rand -hex 32` | App-level encryption. Exactly 64 hex characters: set inline in `app.env`, anything else fails the render; `existingSecret` and ESO supply it unchecked |
+| `API_ENCRYPTION_KEY` | `openssl rand -hex 32` | Encrypts user API keys at rest. Exactly 64 hex characters; keys stored before it was set keep working |
 | `INTERNAL_API_SECRET` | `openssl rand -hex 32` | Service-to-service auth (app ↔ realtime) |
-| `CRON_SECRET` | `openssl rand -hex 32` | Required iff `cronjobs.enabled=true` (default true) |
+| `CRON_SECRET` | `openssl rand -hex 32` | Required iff `cron.enabled=true` (default true) |
 
-Optional but commonly needed:
+Also needed with the chart-bundled Postgres, unless `postgresql.auth.existingSecret` or External Secrets supplies its password:
 
 | Key | Generate with | Notes |
 |---|---|---|
-| `API_ENCRYPTION_KEY` | `openssl rand -hex 32` | Must be **exactly 64 hex chars**. Required to encrypt user API keys at rest. |
-| `postgresql.auth.password` | `openssl rand -base64 24 \| tr -d '/+='` | Only if using chart-bundled Postgres. Must match `^[a-zA-Z0-9._-]+$` for DATABASE_URL compatibility. |
+| `postgresql.auth.password` | `openssl rand -base64 24 \| tr -d '/+='` | Inline only. Must match `^[a-zA-Z0-9._-]+$` for DATABASE_URL compatibility. |
 
 See `references/secrets.md` for storage patterns and rotation guidance.
 

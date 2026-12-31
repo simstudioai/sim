@@ -20,9 +20,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadResourceKeyResolver } from '@/lib/workflows/code/resources'
 import {
   claimResourceKey,
-  ResourceKeyTakenError,
   resolveIds,
   resolveKeys,
+  ResourceKeyTakenError,
 } from '@/lib/workspaces/resource-keys'
 
 const userId = generateId()

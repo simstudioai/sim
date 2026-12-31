@@ -15,6 +15,7 @@
  */
 
 import { resolveDesktopZoom } from '@sim/desktop-bridge'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import type { ContextMenuParams, MenuItemConstructorOptions, Referrer, WebContents } from 'electron'
 import { clipboard, Menu } from 'electron'
 import {
@@ -83,6 +84,7 @@ type AgentContextMenuParams = Pick<
   ContextMenuParams,
   | 'selectionText'
   | 'linkURL'
+  | 'linkText'
   | 'isEditable'
   | 'editFlags'
   | 'misspelledWord'
@@ -109,6 +111,7 @@ export type PageNavigation = 'back' | 'forward' | 'reload'
  */
 interface AgentContextMenuHandlers {
   addToChat(text: string): void
+  searchWeb(query: string): void
   replaceMisspelling(word: string): void
   addToDictionary(word: string): void
   undo(): void
@@ -120,9 +123,10 @@ interface AgentContextMenuHandlers {
   selectAll(): void
   navigate(kind: PageNavigation): void
   openTab(url: string): void
-  copyLink(url: string): void
+  copyText(text: string): void
   copyImage(): void
-  saveImage(url: string): void
+  download(url: string): void
+  print(): void
   setZoomFactor(factor: number): void
 }
 
@@ -131,6 +135,8 @@ export interface AgentContextMenuHost {
   addToChat(text: string): void
   /** Opens a URL from the page in another tab of the same browser. */
   openTab(url: string, referrer: Referrer): void
+  /** Opens a web search for the selected text in a new foreground tab. */
+  searchWeb(query: string): void
   /** Returns the device's current default page zoom factor. */
   defaultZoomFactor(): number
   history(): Pick<AgentPageContext, 'canGoBack' | 'canGoForward'>
@@ -139,6 +145,30 @@ export interface AgentContextMenuHost {
 }
 
 const isWebUrl = (url: string) => parseHttpUrl(url) !== null
+
+/** The media a right-click can land on, as its menu items name it. */
+const MEDIA_NOUNS: Partial<Record<AgentContextMenuParams['mediaType'], string>> = {
+  image: 'Image',
+  video: 'Video',
+  audio: 'Audio',
+}
+
+/** Longest selection quoted in a menu label before it is cut with an ellipsis. */
+const MAX_MENU_QUOTE_LENGTH = 32
+
+/**
+ * The selection as a menu label quotes it: one line, cut to a readable length.
+ * Windows and Linux read `&` as a mnemonic marker, so it is doubled there.
+ */
+function menuQuote(text: string): string {
+  // Only the head is shown, so a select-all on a long page is never normalized whole.
+  const line = text
+    .slice(0, MAX_MENU_QUOTE_LENGTH * 4)
+    .replace(/\s+/g, ' ')
+    .trim()
+  const cut = truncateAtCodePoint(line, MAX_MENU_QUOTE_LENGTH, '…')
+  return `“${process.platform === 'darwin' ? cut : cut.replace(/&/g, '&&')}”`
+}
 
 /** Ends the template with one separator, never two in a row or one at the top. */
 function endGroup(template: MenuItemConstructorOptions[]): void {
@@ -152,10 +182,11 @@ function endGroup(template: MenuItemConstructorOptions[]): void {
  * navigation and zoom always apply, and only the spelling, clipboard, link, and
  * image items depend on what was clicked.
  *
- * Only http(s) links and image sources get address items: the actions open a
- * browser tab, download, or copy an address, and none of them means anything
- * for a `javascript:`, `data:`, or `blob:` target. Copy Image needs no address,
- * so it is offered for any loaded image.
+ * Only http(s) links and image, video and audio sources get address items: the
+ * actions open a browser tab, download, or copy an address, and none of them
+ * means anything for a `javascript:`, `data:`, or `blob:` target (a streamed
+ * video's source). Copy Image needs no address, so it is offered for any loaded
+ * image.
  */
 export function buildAgentContextMenuTemplate(
   params: AgentContextMenuParams,
@@ -164,7 +195,7 @@ export function buildAgentContextMenuTemplate(
 ): MenuItemConstructorOptions[] {
   const template: MenuItemConstructorOptions[] = []
   const linkUrl = isWebUrl(params.linkURL) ? params.linkURL : ''
-  const imageUrl = isWebUrl(params.srcURL) ? params.srcURL : ''
+  const mediaUrl = isWebUrl(params.srcURL) ? params.srcURL : ''
   const selectionText = params.selectionText
   const flags = params.editFlags
 
@@ -172,31 +203,38 @@ export function buildAgentContextMenuTemplate(
   endGroup(template)
 
   if (selectionText.trim()) {
+    const quote = menuQuote(selectionText)
     template.push(
       { label: 'Add to chat', click: () => handlers.addToChat(selectionText) },
+      { label: `Search Google for ${quote}`, click: () => handlers.searchWeb(selectionText) },
       { type: 'separator' }
     )
   }
 
   if (linkUrl) {
+    const linkText = params.linkText.trim()
     template.push(
       { label: 'Open Link in New Tab', click: () => handlers.openTab(linkUrl) },
-      { label: 'Copy Link Address', click: () => handlers.copyLink(linkUrl) },
+      { label: 'Save Link', click: () => handlers.download(linkUrl) },
+      { label: 'Copy Link Address', click: () => handlers.copyText(linkUrl) },
+      ...(linkText ? [{ label: 'Copy Link Text', click: () => handlers.copyText(linkText) }] : []),
       { type: 'separator' }
     )
   }
 
-  if (params.mediaType === 'image') {
-    const copyImage: MenuItemConstructorOptions[] = params.hasImageContents
-      ? [{ label: 'Copy Image', click: () => handlers.copyImage() }]
-      : []
+  const mediaNoun = MEDIA_NOUNS[params.mediaType]
+  if (mediaNoun) {
+    const copyImage: MenuItemConstructorOptions[] =
+      params.mediaType === 'image' && params.hasImageContents
+        ? [{ label: 'Copy Image', click: () => handlers.copyImage() }]
+        : []
     template.push(
-      ...(imageUrl
+      ...(mediaUrl
         ? [
-            { label: 'Open Image in New Tab', click: () => handlers.openTab(imageUrl) },
-            { label: 'Save Image', click: () => handlers.saveImage(imageUrl) },
+            { label: `Open ${mediaNoun} in New Tab`, click: () => handlers.openTab(mediaUrl) },
+            { label: `Save ${mediaNoun}`, click: () => handlers.download(mediaUrl) },
             ...copyImage,
-            { label: 'Copy Image Address', click: () => handlers.copyLink(imageUrl) },
+            { label: `Copy ${mediaNoun} Address`, click: () => handlers.copyText(mediaUrl) },
           ]
         : copyImage)
     )
@@ -227,6 +265,7 @@ export function buildAgentContextMenuTemplate(
     { label: 'Back', enabled: page.canGoBack, click: () => handlers.navigate('back') },
     { label: 'Forward', enabled: page.canGoForward, click: () => handlers.navigate('forward') },
     { label: 'Reload', click: () => handlers.navigate('reload') },
+    { label: 'Print…', click: () => handlers.print() },
     { type: 'separator' }
   )
 
@@ -275,6 +314,7 @@ export function attachAgentContextMenu(contents: WebContents, host: AgentContext
       },
       {
         addToChat: (text) => host.addToChat(text),
+        searchWeb: (query) => host.searchWeb(query),
         replaceMisspelling: (word) => contents.replaceMisspelling(word),
         addToDictionary: (word) => contents.session.addWordToSpellCheckerDictionary(word),
         undo: () => contents.undo(),
@@ -286,14 +326,15 @@ export function attachAgentContextMenu(contents: WebContents, host: AgentContext
         selectAll: () => contents.selectAll(),
         navigate: (kind) => host.navigate(kind),
         openTab: (url) => host.openTab(url, menuReferrer(params)),
-        copyLink: (url) => clipboard.writeText(url),
+        copyText: (text) => clipboard.writeText(text),
         copyImage: () => contents.copyImageAt(params.x, params.y),
         // A download, so the browser's download limits and request guards apply. Electron maps a
-        // Referer header into the download's referrer, so referrer-protected images still save.
-        saveImage: (url) => {
+        // Referer header into the download's referrer, so referrer-protected files still save.
+        download: (url) => {
           const referrer = referrerForRequest(menuReferrer(params), url)
           contents.downloadURL(url, referrer ? { headers: { Referer: referrer } } : undefined)
         },
+        print: () => contents.print({ printBackground: true }),
         setZoomFactor: (factor) => contents.setZoomFactor(factor),
       }
     )

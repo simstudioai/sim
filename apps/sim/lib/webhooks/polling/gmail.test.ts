@@ -38,6 +38,7 @@ const EXPIRED_HISTORY_ID = '30000'
 const WORKFLOW: WorkflowRecord = {
   id: 'gmail-listener',
   userId: 'gmail-owner',
+  ownerIsStandIn: false,
   workspaceId: 'gmail-workspace',
   folderId: null,
   sortOrder: 0,
@@ -587,6 +588,49 @@ describe('gmailPollingHandler egress outage', () => {
 
     expect(mockProcessEvent).not.toHaveBeenCalled()
     expect(mockUpdateConfig).not.toHaveBeenCalled()
+  })
+})
+
+describe('gmailPollingHandler slow attachments', () => {
+  it('delivers an email without its attachments when they take too long to download', async () => {
+    mockResolveOAuthCredential.mockResolvedValue('access-token')
+    mockProcessEvent.mockResolvedValue({ success: true })
+    const download = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(download.signal)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = input.toString()
+        if (url.includes('/history')) {
+          return jsonResponse({
+            historyId: '900',
+            history: [{ id: '101', messagesAdded: [{ message: { id: 'm-heavy' } }] }],
+          })
+        }
+        if (!url.includes('/attachments/')) {
+          return jsonResponse({
+            id: 'm-heavy',
+            threadId: 'm-heavy',
+            labelIds: ['INBOX'],
+            payload: { filename: 'report.pdf', body: { attachmentId: 'a-1', size: 10 } },
+          })
+        }
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+          download.abort()
+        })
+      })
+    )
+
+    await gmailPollingHandler.pollWebhook(context({ historyId: '100', includeAttachments: true }))
+
+    expect(mockProcessEvent.mock.calls.map(([, , payload]) => payload)).toEqual([
+      expect.objectContaining({
+        email: expect.objectContaining({ id: 'm-heavy', hasAttachments: true, attachments: [] }),
+      }),
+    ])
+    const claimMs = 60 * 60_000
+    expect(Math.max(...timeout.mock.calls.map(([ms]) => ms))).toBeLessThan(claimMs)
   })
 })
 

@@ -12,6 +12,8 @@ import { ArrowLeft, PanelLeft } from '@sim/emcn/icons'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface ChatPanelLayoutProps {
+  /** The whole chat area, conversation and panel together. */
+  ref?: Ref<HTMLDivElement>
   children: ReactNode
   header?: ReactNode
   panel: ReactNode
@@ -25,8 +27,14 @@ interface ChatPanelLayoutProps {
   onResizeFocus: FocusEventHandler<HTMLDivElement>
 }
 
-/** Shared resize handle and collapse control for resources and Search results. */
+/**
+ * Shared resize handle and collapse control for resources and Search results.
+ *
+ * The handle straddles the panel's left edge, reaching `--chat-panel-divider-reach`
+ * to each side. The variable is unset below `md`, where the handle is hidden.
+ */
 export function ChatPanelLayout({
+  ref,
   children,
   header,
   panel,
@@ -45,8 +53,9 @@ export function ChatPanelLayout({
   }`
   return (
     <div
+      ref={ref}
       className={cn(
-        'relative flex h-full min-h-0 min-w-0 bg-[var(--bg)]',
+        'relative flex h-full min-h-0 min-w-0 bg-[var(--bg)] md:[--chat-panel-divider-reach:4px]',
         RESOURCE_HEADER_CLASSES.layout
       )}
     >
@@ -62,7 +71,7 @@ export function ChatPanelLayout({
       {!collapsed && (
         <div className='relative z-20 w-0 flex-none max-md:hidden'>
           <div
-            className='absolute inset-y-0 left-[-4px] w-[8px] cursor-ew-resize touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+            className='absolute inset-y-0 -left-[var(--chat-panel-divider-reach)] w-[calc(var(--chat-panel-divider-reach)*2)] cursor-ew-resize touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
             role='separator'
             tabIndex={0}
             aria-orientation='vertical'
@@ -86,7 +95,7 @@ export function ChatPanelLayout({
           size={null}
           type='button'
           onClick={onToggle}
-          className="after:-translate-x-1/2 after:-translate-y-1/2 relative size-[var(--resource-header-toggle-size)] rounded-[8px] after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:content-[''] hover-hover:bg-[var(--surface-active)]"
+          className="relative size-[var(--resource-header-toggle-size)] rounded-[8px] after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover-hover:bg-[var(--surface-active)]"
         >
           <span className={cn('sr-only', !collapsed && 'max-md:hidden')}>{toggleLabel}</span>
           {!collapsed && <span className='sr-only hidden max-md:block'>Back to chat</span>}
@@ -96,14 +105,14 @@ export function ChatPanelLayout({
             )}
             <PanelLeft
               className={cn(
-                '-scale-x-100 size-[16px] text-[var(--text-icon)]',
+                'size-[16px] -scale-x-100 text-[var(--text-icon)]',
                 !collapsed && 'max-md:hidden'
               )}
             />
             {collapsed && activityCount > 0 && (
               <span
                 aria-hidden='true'
-                className='-top-0.5 -right-0.5 absolute size-1.5 rounded-full bg-[var(--brand-blue)]'
+                className='absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--brand-blue)]'
               />
             )}
           </span>
@@ -121,7 +130,13 @@ interface ChatPanelContentProps {
   onInteraction?: () => void
 }
 
-/** The width element measured by the shared divider and native resource surfaces. */
+/**
+ * The width element measured by the shared divider and native resource surfaces.
+ *
+ * A native surface (the browser's page) draws above every renderer element, so it
+ * insets itself by `--chat-panel-native-inset`: the divider handle's reach past this
+ * element's left border. Unset when there is no handle.
+ */
 export function ChatPanelContent({
   children,
   ref,
@@ -138,7 +153,9 @@ export function ChatPanelContent({
       inert={collapsed}
       className={cn(
         'relative z-10 flex h-full flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,min-width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:absolute max-md:inset-0 max-md:w-full! max-md:min-w-0! max-md:border-l-0 max-md:transition-none',
-        collapsed ? 'w-0 min-w-0 border-l-0 max-md:hidden' : 'w-1/2 border-l',
+        collapsed
+          ? 'w-0 min-w-0 border-l-0 max-md:hidden'
+          : 'w-1/2 border-l md:[--chat-panel-native-inset:calc(var(--chat-panel-divider-reach)-var(--border-width))]',
         '[--workspace-content-title-bar-inset:0px]',
         className
       )}

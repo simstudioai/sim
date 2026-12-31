@@ -1,5 +1,5 @@
 import type { AddContactsToListParams, SendGridContactObject } from '@/tools/sendgrid/types'
-import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
+import { parseJsonParam, SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
@@ -43,14 +43,14 @@ export const sendGridAddContactsToListTool: ToolConfig<AddContactsToListParams, 
       'Content-Type': 'application/json',
     }),
     body: (params) => {
-      const contactsArray: SendGridContactObject[] =
-        typeof params.contacts === 'string' ? JSON.parse(params.contacts) : params.contacts
+      const contacts = parseJsonParam('contacts', params.contacts)
+      const contactsArray = (
+        Array.isArray(contacts) ? contacts : [contacts]
+      ) as SendGridContactObject[]
 
       return {
-        body: JSON.stringify({
-          list_ids: [params.listId],
-          contacts: contactsArray,
-        }),
+        list_ids: [params.listId],
+        contacts: contactsArray,
       }
     },
   },

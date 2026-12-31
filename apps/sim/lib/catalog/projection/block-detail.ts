@@ -59,7 +59,7 @@ export type CatalogBlockOutput = Pick<
   'type' | 'description' | 'properties' | 'items'
 >
 
-/** One operation a block exposes, resolved to the tool that performs it. */
+/** One operation a block exposes, resolved to the tool that performs it when one does. */
 interface CatalogBlockOperation {
   toolId?: string
   toolName?: string
@@ -67,6 +67,7 @@ interface CatalogBlockOperation {
   description?: string
   /** Tool params plus operation-scoped block inputs, minus anything the block supplies itself. */
   inputs: Record<string, CatalogInputDefinition | CatalogToolDetail['params'][string]>
+  /** The tool's outputs, or the block's own outputs for an operation no tool performs. */
   outputs: Record<string, CatalogToolOutput>
   /** The configuration fields that appear when this operation is selected. */
   inputSchema: CatalogSubBlock[]
@@ -346,6 +347,26 @@ export function projectBlockOutputs(
   return projected
 }
 
+/**
+ * The block's own outputs an operation with no tool can produce. An output gated on `operation`
+ * belongs to the operations its condition selects; any other output, and any `and` clause, may
+ * apply to every operation, since what else gates it is decided by values set at build time.
+ */
+function projectOperationOutputs(
+  outputs: Record<string, OutputFieldDefinition> | undefined,
+  operationId: string
+): Record<string, CatalogBlockOutput> {
+  const applicable = Object.fromEntries(
+    Object.entries(outputs ?? {}).filter(([, definition]) => {
+      const condition = typeof definition === 'string' ? undefined : definition.condition
+      if (condition?.field !== 'operation') return true
+      const values = Array.isArray(condition.value) ? condition.value : [condition.value]
+      return values.map(String).includes(operationId) !== Boolean(condition.not)
+    })
+  )
+  return projectBlockOutputs(applicable)
+}
+
 function projectBlockOutput(definition: OutputFieldDefinition): CatalogBlockOutput {
   if (typeof definition === 'string') return { type: definition }
   const entry: CatalogBlockOutput = { type: definition.type }
@@ -524,7 +545,10 @@ export function projectBlockDetail(
 
     operations[operationId] = {
       inputs,
-      outputs: tool?.outputs ?? {},
+      outputs:
+        toolId === undefined
+          ? projectOperationOutputs(block.outputs, operationId)
+          : (tool?.outputs ?? {}),
       inputSchema: operationFields[operationId] ?? [],
       ...(toolId !== undefined ? { toolId, effect: tool?.effect ?? accessIdEffect(toolId) } : {}),
       ...(tool ? { toolName: tool.name, description: describeTool(tool) } : {}),

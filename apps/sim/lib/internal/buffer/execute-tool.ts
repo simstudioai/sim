@@ -13,7 +13,12 @@ export const executeBufferTool: InternalToolOperationHandler = async (request) =
   }
 
   try {
-    const context = { userId, requestId: request.requestId, signal: request.signal }
+    const context = {
+      userId,
+      workspaceId: request.context.workspaceId,
+      requestId: request.requestId,
+      signal: request.signal,
+    }
     if (request.toolId === 'buffer_create_post') {
       const parsed = bufferCreatePostInputSchema.safeParse(request.input)
       if (!parsed.success) {

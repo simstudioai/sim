@@ -2,11 +2,11 @@ import type { CodaCustomDomainParams, CodaCustomDomainResponse } from '@/tools/c
 import {
   buildCodaUrl,
   CODA_RETRY,
-  CUSTOM_DOMAIN_PARAM,
   codaAuthParams,
   codaDocPath,
   codaHeaders,
   codaOAuth,
+  CUSTOM_DOMAIN_PARAM,
   DOC_ID_PARAM,
 } from '@/tools/coda/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'

@@ -14,6 +14,8 @@ import { Search } from '@sim/emcn/icons'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
+  type CatalogManagedMcpConnectorId,
+  isCatalogManagedMcpConnector,
   MANAGED_MCP_CONNECTOR_IDS,
   MANAGED_MCP_CONNECTORS,
   type ManagedMcpConnectorId,
@@ -33,6 +35,11 @@ export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }
   | { kind: 'mcp'; connectorId: ManagedMcpConnectorId }
 
+/** A choice the catalog offers; an import-only connector can be removed here but never added. */
+export type OrganizationAccountProviderAddChoice =
+  | Exclude<OrganizationAccountProviderChoice, { kind: 'mcp' }>
+  | { kind: 'mcp'; connectorId: CatalogManagedMcpConnectorId }
+
 interface OrganizationAccountProviderCatalogProps {
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   availableProviders: CredentialGroupProvider[]
@@ -40,7 +47,7 @@ interface OrganizationAccountProviderCatalogProps {
   pending: boolean
   error: string | undefined
   onClose: () => void
-  onAdd: (choice: OrganizationAccountProviderChoice) => void
+  onAdd: (choice: OrganizationAccountProviderAddChoice) => void
 }
 
 export function OrganizationAccountProviderCatalog({
@@ -62,6 +69,7 @@ export function OrganizationAccountProviderCatalog({
         choice: { kind: 'oauth', provider } as const,
       })),
     ...availableMcpConnectors
+      .filter(isCatalogManagedMcpConnector)
       .filter(
         (id) =>
           !group.mcpServers.some(
@@ -108,7 +116,7 @@ export function OrganizationAccountProviderCatalog({
           />
         </ChipModalField>
         <ChipModalField type='custom' title='Available integrations' className='min-h-0 flex-1'>
-          <div className='-mx-2 min-h-0 flex-1 overflow-y-auto px-2 [scrollbar-gutter:stable]'>
+          <div className='-mx-2 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-2'>
             <div className={RESOURCE_LIST_STACK}>
               {providers.map(({ name, icon: Icon, choice }) => (
                 <SettingsResourceRow
@@ -138,9 +146,7 @@ export function OrganizationAccountProviderCatalog({
               ))}
               {!providers.length && (
                 <SettingsEmptyState variant='inline'>
-                  {query
-                    ? 'No matching integrations.'
-                    : 'All available integrations have been added.'}
+                  {query ? 'No integrations found' : 'All available integrations have been added'}
                 </SettingsEmptyState>
               )}
             </div>

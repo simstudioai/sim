@@ -124,7 +124,8 @@ const KEBAB_CASE_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export function validateSkillName(name: string): string | null {
   if (!name.trim()) return 'Name is required'
   if (name.length > 64) return 'Name must be 64 characters or less'
-  if (!KEBAB_CASE_REGEX.test(name)) return 'Name must be kebab-case (e.g. my-skill)'
+  if (!KEBAB_CASE_REGEX.test(name))
+    return 'Use lowercase letters, numbers, and single hyphens (e.g. my-skill)'
   return null
 }
 
@@ -146,7 +147,7 @@ export async function readSkillFile(file: File): Promise<ParsedSkill> {
   const name = file.name.toLowerCase()
 
   if (!SKILL_IMPORT_EXTENSIONS.some((ext) => name.endsWith(ext))) {
-    throw new Error('Unsupported file type. Use .md or .zip files.')
+    throw new Error('Unsupported file type. Use a .md or .zip file.')
   }
 
   if (name.endsWith('.zip')) {

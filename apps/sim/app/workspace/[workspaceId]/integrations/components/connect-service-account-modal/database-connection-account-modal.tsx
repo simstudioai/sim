@@ -158,8 +158,8 @@ function DatabaseConnectionAccountForm({
         isApiClientError(submitError) && submitError.code === 'duplicate_display_name'
           ? 'A credential with that name already exists. Choose a different display name.'
           : onSubmitCredentials
-            ? getErrorMessage(submitError, `Could not verify the ${descriptor.label} connection.`)
-            : `Could not verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions.`
+            ? getErrorMessage(submitError, `Failed to verify the ${descriptor.label} connection.`)
+            : `Failed to verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions.`
       )
     }
   }

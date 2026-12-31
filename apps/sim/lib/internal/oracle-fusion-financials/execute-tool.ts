@@ -1,11 +1,11 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ZodError } from 'zod'
-import { OracleFusionProviderError } from '@/lib/internal/oracle-fusion/errors'
 import {
   executeOracleFusionFinancialsOperation,
   isOracleFusionFinancialsToolId,
 } from '@/lib/internal/oracle-fusion-financials/operations'
+import { OracleFusionProviderError } from '@/lib/internal/oracle-fusion/errors'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('OracleFusionFinancialsToolExecution')

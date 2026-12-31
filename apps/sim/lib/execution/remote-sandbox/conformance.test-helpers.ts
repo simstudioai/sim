@@ -1656,8 +1656,7 @@ export function customDependencyScenarios(legs: ConformanceLegs, mocks: Conforma
         expect.objectContaining({ timeoutMs: expect.any(Number) })
       )
       const runtimeOptions = mockProvisionRuntime.mock.calls.at(-1)?.[2] as
-        | { timeoutMs: number }
-        | undefined
+        { timeoutMs: number } | undefined
       expect(runtimeOptions?.timeoutMs).toBeGreaterThan(44_000)
       expect(runtimeOptions?.timeoutMs).toBeLessThanOrEqual(45_000)
     }

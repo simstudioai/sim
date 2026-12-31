@@ -119,7 +119,7 @@ function FeedbackForm({ page }: FeedbackProps) {
             rows={3}
             disabled={submission.isPending}
             onChange={(event) => setComment(event.target.value)}
-            className='w-full min-w-0 resize-y rounded-lg border border-[var(--docs-border)] bg-[var(--docs-canvas)] p-3 text-[var(--docs-heading)] text-docs-body focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2'
+            className='w-full min-w-0 resize-y rounded-lg border border-[var(--docs-border)] bg-[var(--docs-canvas)] p-3 text-docs-body text-[var(--docs-heading)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)]'
             placeholder='Tell us what was missing or unclear.'
           />
           <p id='docs-feedback-privacy'>Please don’t include private information.</p>

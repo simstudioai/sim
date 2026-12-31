@@ -18,8 +18,8 @@ import { declaredKeys, isBlobPath, KIND_LAYOUTS } from '@sim/workspace-code/kind
 import { workflowFolder } from '@sim/workspace-code/kinds/workflow'
 import { kindOfPath, WORKSPACE_BASE_FILE } from '@sim/workspace-code/layout'
 import {
-  type PromotionRecord,
   parsePromotionRecord,
+  type PromotionRecord,
   promotionRecord,
   promotionRecordPath,
   promotionSubmission,
@@ -58,8 +58,8 @@ import {
   readWritten,
   recordedStats,
   updateSourceDir,
-  type Written,
   withSourceDirLock,
+  type Written,
   writtenFiles,
   writtenRecord,
 } from './source-dir'
@@ -74,8 +74,8 @@ import {
   markdownCell,
   printRefusal,
   refusedExitCode,
-  SUMMARY_ROWS,
   shellWord,
+  SUMMARY_ROWS,
   summaryFileFlag,
   summaryFileOption,
   summaryMarker,
@@ -653,16 +653,14 @@ function promotionWarnings(
         onlyInTarget.has(`${change.kind}:${change.key}`) &&
         (!outcome.failed || wasWritten(change, outcome))
     )
-    .map(
-      (change): Finding => ({
-        code: 'W_PROMOTE_DELETES_TARGET_ONLY',
-        severity: 'warning',
-        message: `${resourceWhere(change.kind, change.key)} is only in workspace ${target}, not in this directory, so --delete-target-only deletes it there.`,
-        hint: 'Promote without --delete-target-only to keep it, or declare it in this directory.',
-        kind: change.kind,
-        key: change.key,
-      })
-    )
+    .map((change): Finding => ({
+      code: 'W_PROMOTE_DELETES_TARGET_ONLY',
+      severity: 'warning',
+      message: `${resourceWhere(change.kind, change.key)} is only in workspace ${target}, not in this directory, so --delete-target-only deletes it there.`,
+      hint: 'Promote without --delete-target-only to keep it, or declare it in this directory.',
+      kind: change.kind,
+      key: change.key,
+    }))
   return [...deleted, ...targetOnly]
 }
 

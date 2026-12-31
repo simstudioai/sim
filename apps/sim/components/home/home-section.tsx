@@ -31,7 +31,7 @@ export function HomeSection({
         aria-expanded={expanded}
         className='group/toggle flex w-full cursor-pointer items-center gap-2'
       >
-        <span className='text-[var(--text-muted)] text-caption'>{title}</span>
+        <span className='text-caption text-[var(--text-muted)]'>{title}</span>
         <ChevronDown
           className={cn(
             'size-[14px] shrink-0 text-[var(--text-icon)] opacity-0 transition-[opacity,transform] duration-150',

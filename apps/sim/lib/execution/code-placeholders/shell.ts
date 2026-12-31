@@ -417,7 +417,7 @@ function createHeredocTerminatorLookup(
     if (lineStarts) lineStarts.push(lineStart)
     else index.set(text, [lineStart])
   }
-  for (let lineStart = 0; lineStart < code.length; ) {
+  for (let lineStart = 0; lineStart < code.length;) {
     const lineEnd = lineEndAfterNewline(code, lineStart)
     const rawLine = code.slice(lineStart, lineEnd).replace(/\n$/, '').replace(/\r$/, '')
     record(lineStartsByText, rawLine, lineStart)
@@ -559,7 +559,7 @@ function collectShellOccurrenceContexts<T extends ShellSpan>(
     }
   }
 
-  for (let index = start; index < end; ) {
+  for (let index = start; index < end;) {
     const frame = frames.at(-1)
     if (!frame) break
 
@@ -912,14 +912,12 @@ function recordShellDirectEnvironmentReads(
   }
   if (matches.length === 0) return
 
-  const candidates = matches.map(
-    (candidate): CodePlaceholderOccurrence => ({
-      start: candidate.index,
-      end: candidate.index + candidate[0].length,
-      raw: candidate[0],
-      name: (candidate[1] ?? candidate[2]) as string,
-    })
-  )
+  const candidates = matches.map((candidate): CodePlaceholderOccurrence => ({
+    start: candidate.index,
+    end: candidate.index + candidate[0].length,
+    raw: candidate[0],
+    name: (candidate[1] ?? candidate[2]) as string,
+  }))
 
   const heredocs = collectHeredocs(code)
   const contexts = collectShellOccurrenceContexts(
@@ -1031,18 +1029,17 @@ export async function compileShellPlaceholders(
   const heredocs = collectHeredocs(input.code)
   const shellOccurrences = context.occurrences.filter(isLegacyShellPlaceholder)
   const isExcluded = createOffsetRangeLookup(
-    heredocs.flatMap(
-      (heredoc): Array<[number, number]> => [
-        [heredoc.operatorStart, heredoc.operatorEnd],
-        [heredoc.bodyStart, heredoc.removalEnd],
-      ]
-    )
+    heredocs.flatMap((heredoc): Array<[number, number]> => [
+      [heredoc.operatorStart, heredoc.operatorEnd],
+      [heredoc.bodyStart, heredoc.removalEnd],
+    ])
   )
   const rootOccurrences = shellOccurrences.filter((occurrence) => !isExcluded(occurrence.start))
   /** A heredoc operator's context is where its body lands, so it is scanned like a placeholder. */
-  const heredocOperators = heredocs.map(
-    (heredoc): ShellSpan => ({ start: heredoc.operatorStart, end: heredoc.operatorEnd })
-  )
+  const heredocOperators = heredocs.map((heredoc): ShellSpan => ({
+    start: heredoc.operatorStart,
+    end: heredoc.operatorEnd,
+  }))
   const rootContexts = collectShellOccurrenceContexts<ShellSpan>(
     input.code,
     [...rootOccurrences, ...heredocOperators].sort((left, right) => left.start - right.start),

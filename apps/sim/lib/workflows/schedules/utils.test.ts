@@ -377,6 +377,42 @@ describe('Schedule Utilities', () => {
   })
 
   describe('createDateWithTimezone', () => {
+    it.concurrent('uses the offset in effect at the requested local time', () => {
+      expect(createDateWithTimezone('2026-03-08', '04:30', 'America/New_York').toISOString()).toBe(
+        '2026-03-08T08:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-11-01', '03:30', 'America/New_York').toISOString()).toBe(
+        '2026-11-01T08:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-10-25', '01:30', 'Europe/Berlin').toISOString()).toBe(
+        '2026-10-24T23:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-10-04', '01:30', 'Australia/Sydney').toISOString()).toBe(
+        '2026-10-03T15:30:00.000Z'
+      )
+    })
+
+    it.concurrent('moves a skipped spring-forward time forward by the DST shift', () => {
+      expect(createDateWithTimezone('2026-03-08', '02:30', 'America/New_York').toISOString()).toBe(
+        '2026-03-08T07:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-03-29', '02:30', 'Europe/Berlin').toISOString()).toBe(
+        '2026-03-29T01:30:00.000Z'
+      )
+    })
+
+    it.concurrent('starts a repeated fall-back time at its first occurrence in every zone', () => {
+      expect(createDateWithTimezone('2026-11-01', '01:30', 'America/New_York').toISOString()).toBe(
+        '2026-11-01T05:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-10-25', '02:30', 'Europe/Berlin').toISOString()).toBe(
+        '2026-10-25T00:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-04-05', '02:30', 'Australia/Sydney').toISOString()).toBe(
+        '2026-04-04T15:30:00.000Z'
+      )
+    })
+
     it.concurrent('should correctly handle UTC timezone', () => {
       const date = createDateWithTimezone(
         '2025-04-21T00:00:00.000Z',

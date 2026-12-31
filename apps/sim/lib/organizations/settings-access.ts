@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import { db } from '@sim/db'
-import { member } from '@sim/db/schema'
+import { member, type MemberSeatClass } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq } from 'drizzle-orm'
 import {
@@ -13,6 +13,7 @@ interface OrganizationSettingsAccess {
   isAdmin: boolean
   isMember: boolean
   role: OrganizationRole | null
+  seatClass: MemberSeatClass
 }
 
 /**
@@ -24,7 +25,7 @@ async function resolveOrganizationSettingsAccess(
   userId: string
 ): Promise<OrganizationSettingsAccess> {
   const [membership] = await db
-    .select({ role: member.role })
+    .select({ role: member.role, seatClass: member.seatClass })
     .from(member)
     .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
     .limit(1)
@@ -32,6 +33,7 @@ async function resolveOrganizationSettingsAccess(
   const role = membership ? organizationRoleSchema.parse(membership.role) : null
   return {
     role,
+    seatClass: membership?.seatClass ?? 'platform',
     isMember: role !== null,
     isAdmin: isOrgAdminRole(role),
   }

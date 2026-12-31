@@ -19,15 +19,13 @@ export interface BitbucketPullRequestParams extends BitbucketRepositoryParams {
 }
 
 export interface BitbucketListWorkspacesParams
-  extends BitbucketAuthParams,
-    BitbucketPaginationParams {
+  extends BitbucketAuthParams, BitbucketPaginationParams {
   sort?: string
   administrator?: boolean
 }
 
 export interface BitbucketListRepositoriesParams
-  extends BitbucketAuthParams,
-    BitbucketPaginationParams {
+  extends BitbucketAuthParams, BitbucketPaginationParams {
   workspaceSlug: string
   role?: 'admin' | 'contributor' | 'member' | 'owner'
   q?: string
@@ -35,8 +33,7 @@ export interface BitbucketListRepositoriesParams
 }
 
 export interface BitbucketListBranchesParams
-  extends BitbucketRepositoryParams,
-    BitbucketPaginationParams {
+  extends BitbucketRepositoryParams, BitbucketPaginationParams {
   q?: string
   sort?: string
 }
@@ -51,8 +48,7 @@ export interface BitbucketDeleteBranchParams extends BitbucketRepositoryParams {
 }
 
 export interface BitbucketListCommitsParams
-  extends BitbucketRepositoryParams,
-    BitbucketPaginationParams {
+  extends BitbucketRepositoryParams, BitbucketPaginationParams {
   include?: string[]
   exclude?: string[]
   path?: string
@@ -63,8 +59,7 @@ export interface BitbucketGetCommitParams extends BitbucketRepositoryParams {
 }
 
 export interface BitbucketListDirectoryParams
-  extends BitbucketRepositoryParams,
-    BitbucketPaginationParams {
+  extends BitbucketRepositoryParams, BitbucketPaginationParams {
   commit: string
   path?: string
   q?: string
@@ -81,8 +76,7 @@ export interface BitbucketGetFileParams extends BitbucketFileParams {
 }
 
 export interface BitbucketListPullRequestsParams
-  extends BitbucketRepositoryParams,
-    BitbucketPaginationParams {
+  extends BitbucketRepositoryParams, BitbucketPaginationParams {
   state?: 'OPEN' | 'MERGED' | 'DECLINED' | 'SUPERSEDED'
   q?: string
   sort?: string
@@ -122,11 +116,9 @@ export interface BitbucketGetPullRequestDiffParams extends BitbucketPullRequestP
 }
 
 export interface BitbucketPaginatedPullRequestParams
-  extends BitbucketPullRequestParams,
-    BitbucketPaginationParams {}
+  extends BitbucketPullRequestParams, BitbucketPaginationParams {}
 
-export interface BitbucketListPullRequestCommentsParams
-  extends BitbucketPaginatedPullRequestParams {
+export interface BitbucketListPullRequestCommentsParams extends BitbucketPaginatedPullRequestParams {
   q?: string
   sort?: string
 }
@@ -136,8 +128,7 @@ export interface BitbucketCreatePullRequestCommentParams extends BitbucketPullRe
   parentId?: number
 }
 
-export interface BitbucketListPullRequestCommitStatusesParams
-  extends BitbucketPaginatedPullRequestParams {
+export interface BitbucketListPullRequestCommitStatusesParams extends BitbucketPaginatedPullRequestParams {
   q?: string
   sort?: string
 }
@@ -158,8 +149,7 @@ type BitbucketPipelineStatus =
   | 'UNKNOWN'
 
 export interface BitbucketListPipelinesParams
-  extends BitbucketRepositoryParams,
-    BitbucketPaginationParams {
+  extends BitbucketRepositoryParams, BitbucketPaginationParams {
   refType?: BitbucketPipelineListRefType
   refName?: string
   commitHash?: string
@@ -181,8 +171,7 @@ export interface BitbucketTriggerPipelineParams extends BitbucketRepositoryParam
 }
 
 export interface BitbucketListPipelineStepsParams
-  extends BitbucketPipelineParams,
-    BitbucketPaginationParams {}
+  extends BitbucketPipelineParams, BitbucketPaginationParams {}
 
 export interface BitbucketGetPipelineStepLogParams extends BitbucketPipelineParams {
   stepUuid: string

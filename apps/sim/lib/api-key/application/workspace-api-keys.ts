@@ -137,7 +137,8 @@ export const renameWorkspaceApiKey = defineAuthorizedWorkspaceUseCase({
 export const revokeWorkspaceApiKey = defineAuthorizedWorkspaceUseCase({
   operation: workspaceApiKeyOperations.revoke,
   resolveContext: ({ input }: { input: KeyInput }) => resolveKeyWorkspace(input.workspaceId),
-  authorizationOptions,
+  /** Revoking only takes access away, so an admin can still cut a key off in a retired workspace. */
+  authorizationOptions: { ...authorizationOptions, allowRetired: true },
   async execute({ context, input, principal }) {
     const [key] = await db
       .delete(apiKey)

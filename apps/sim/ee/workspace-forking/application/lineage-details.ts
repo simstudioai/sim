@@ -20,8 +20,8 @@ async function withViewerAccess<T extends { id: string; organizationId: string |
   return { ...node, viewerAccessible: permission !== null }
 }
 
-import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
+import { defineForkUseCase } from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 
 /**
  * The workspace's `forkSyncNewWorkflowsExcluded` policy: whether a workflow created now

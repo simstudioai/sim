@@ -27,6 +27,10 @@ import { captureServerEvent } from '@/lib/posthog/server'
 import { workspaceUpdateOperations } from '@/lib/workspaces/application/operations'
 import { updateWorkspace } from '@/lib/workspaces/application/update-workspace'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
+import {
+  isManagedWorkspaceDeletionRefused,
+  MANAGED_WORKSPACE_DELETION_REFUSED,
+} from '@/lib/workspaces/managed'
 import { presentWorkspace } from '@/lib/workspaces/response'
 
 const logger = createLogger('WorkspaceByIdAPI')
@@ -124,6 +128,9 @@ export const DELETE = withRouteHandler(
     if (userPermission !== 'admin') {
       return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
     }
+    if (await isManagedWorkspaceDeletionRefused(session.user.id, { workspaceId })) {
+      return NextResponse.json({ error: MANAGED_WORKSPACE_DELETION_REFUSED }, { status: 403 })
+    }
 
     try {
       const [[workspaceRecord], totalWorkspaces] = await Promise.all([
@@ -145,8 +152,12 @@ export const DELETE = withRouteHandler(
           ),
       ])
 
-      /** Counts all workspace memberships (any role), not just admin — prevents the user from reaching a zero-workspace state. */
-      if (totalWorkspaces.length <= 1) {
+      /**
+       * Refuses only the caller's last membership (any role): an organization admin deleting a
+       * workspace they are not in keeps theirs.
+       */
+      const callerWorkspaceIds = totalWorkspaces.map((row) => row.id)
+      if (callerWorkspaceIds.includes(workspaceId) && callerWorkspaceIds.length <= 1) {
         return NextResponse.json({ error: 'Cannot delete the only workspace' }, { status: 400 })
       }
 
@@ -161,6 +172,7 @@ export const DELETE = withRouteHandler(
 
       const archiveResult = await archiveWorkspace(workspaceId, {
         requestId: `workspace-${workspaceId}`,
+        actor: { kind: 'user', id: session.user.id },
         deliverStops: deliverRunStops,
       })
 

@@ -2,7 +2,8 @@ import type {
   AirtableUpdateMultipleParams,
   AirtableUpdateMultipleResponse,
 } from '@/tools/airtable/types'
-import { placeholderRecords } from '@/tools/airtable/utils'
+import { airtableTableUrl, placeholderRecords } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableUpdateMultipleRecordsTool: ToolConfig<
@@ -14,6 +15,7 @@ export const airtableUpdateMultipleRecordsTool: ToolConfig<
   description: 'Update multiple existing records in an Airtable table',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -54,8 +56,7 @@ export const airtableUpdateMultipleRecordsTool: ToolConfig<
   },
 
   request: {
-    url: (params) =>
-      `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}`,
+    url: airtableTableUrl,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

@@ -790,7 +790,7 @@
     transition: none;
   }
 }
-/* biome-ignore lint/correctness/noUnknownMediaFeatureName: Standard reduced-transparency preference; unsupported browsers keep the fallback. */
+/* Standard reduced-transparency preference; unsupported browsers keep the fallback. */
 @media (prefers-reduced-transparency: reduce) {
   .root.menu,
   .root .notification {

@@ -5,7 +5,7 @@ import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { and, eq, inArray, lt, sql } from 'drizzle-orm'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret, parseSecretJson } from '@/lib/core/security/encryption'
 import {
   assessTokenRequestFailure,
   isPermanentTokenFailureCode,
@@ -183,7 +183,7 @@ function unavailable(step: string, reason: string): TokenServiceAccountValidatio
 }
 
 function decodeApplicationToken(value: string, step: string): StoredApplicationToken {
-  const parsed: unknown = JSON.parse(value)
+  const parsed = parseSecretJson(value)
   if (
     !isRecordLike(parsed) ||
     typeof parsed.accessToken !== 'string' ||
@@ -199,7 +199,7 @@ function decodeApplicationToken(value: string, step: string): StoredApplicationT
 }
 
 function decodeFailure(value: string, step: string): StoredFailure {
-  const parsed: unknown = JSON.parse(value)
+  const parsed = parseSecretJson(value)
   if (
     !isRecordLike(parsed) ||
     typeof parsed.code !== 'string' ||

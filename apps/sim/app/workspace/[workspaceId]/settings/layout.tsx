@@ -24,17 +24,12 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const queryClient = useQueryClient()
   const hostContext = useWorkspaceHostContext()
   const workspaceId = hostContext.workspace.id
-  const billingOrganizationId = hostContext.hostOrganizationId
 
   useSettingsIntentHandler(
     useCallback(
       (section: string) =>
-        warmSettingsSection(
-          queryClient,
-          { workspaceId, billingOrganizationId },
-          section as SettingsSection
-        ),
-      [queryClient, workspaceId, billingOrganizationId]
+        warmSettingsSection(queryClient, { workspaceId }, section as SettingsSection),
+      [queryClient, workspaceId]
     )
   )
 

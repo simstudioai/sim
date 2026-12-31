@@ -94,12 +94,13 @@ describe('Google navigation measurement', () => {
           )
         })
       }
-      const pageViews = () =>
-        window.dataLayer.filter(
-          (row) => Array.isArray(row) && row[0] === 'event' && row[1] === 'page_view'
-        )
+      const queued = () =>
+        window.dataLayer.map((command) => Array.from(command as ArrayLike<unknown>))
+      const pageViews = () => queued().filter((row) => row[0] === 'event' && row[1] === 'page_view')
       const latestContext = () =>
-        window.dataLayer.filter((row) => Array.isArray(row) && row[0] === 'set').at(-1)
+        queued()
+          .filter((row) => row[0] === 'set')
+          .at(-1)
 
       render(navigateBeforeReady ? '/pricing?secret=private' : initialUrl)
       if (navigateBeforeConsent) {
@@ -150,7 +151,7 @@ describe('Google navigation measurement', () => {
                 'navigation deduplication',
                 'withdrawn consent context',
               ],
-              commands: window.dataLayer,
+              commands: queued(),
               limitation:
                 'Real React, Next router context and c15t store; Google SDK collection is not exercised.',
             },

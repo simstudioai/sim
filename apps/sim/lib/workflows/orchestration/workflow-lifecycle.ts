@@ -48,6 +48,8 @@ export function isWorkflowNameUniqueViolation(error: unknown): boolean {
 
 export interface PerformCreateWorkflowParams {
   userId: string
+  /** See `workflow.ownerIsStandIn`: true when `userId` is not the person creating this. */
+  ownerIsStandIn: boolean
   workspaceId: string
   name: string
   id?: string
@@ -228,6 +230,7 @@ export async function createWorkflowInTransaction(
   const row = await buildNewWorkflowRow(tx, {
     id: params.id ?? generateId(),
     userId: params.userId,
+    ownerIsStandIn: params.ownerIsStandIn,
     workspaceId: params.workspaceId,
     folderId,
     name,
@@ -345,6 +348,7 @@ export async function performCreateWorkflowTransition(
         const row = await buildNewWorkflowRow(tx, {
           id: workflowId,
           userId: params.userId,
+          ownerIsStandIn: params.ownerIsStandIn,
           workspaceId: params.workspaceId,
           folderId,
           name,
@@ -368,6 +372,7 @@ export async function performCreateWorkflowTransition(
              */
             workspaceId: null,
             subjectUserId: null,
+            subjectHoldsGrants: false,
           },
           tx
         )

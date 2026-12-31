@@ -72,7 +72,6 @@ async function storeUnifiedAudio(
       characterCount: text.length,
       format: audio.format,
       provider,
-      ...(audio.duration ? { duration: audio.duration } : {}),
     }
   }
 
@@ -94,7 +93,6 @@ async function storeUnifiedAudio(
     characterCount: text.length,
     format: audio.format,
     provider,
-    ...(audio.duration ? { duration: audio.duration } : {}),
   }
 }
 

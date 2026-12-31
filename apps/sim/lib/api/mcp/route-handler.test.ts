@@ -102,7 +102,7 @@ describe('Sim MCP tools', () => {
         v2Enabled: true,
         keyType: 'personal',
         expiresAt: null,
-        scopes: ['api:read', 'api:write', 'search:read'],
+        scopes: ['api:read', 'api:write'],
         keyId: 'key-1',
         userId: 'user-1',
         workspaceId: null,
@@ -111,7 +111,8 @@ describe('Sim MCP tools', () => {
     expect(v2RouteMocks.authenticate).toHaveBeenCalledTimes(2)
     expect(v2RouteMocks.authenticate).toHaveBeenLastCalledWith(
       { apiKey: 'sk-sim-personal', bearer: null, malformedOAuthBearer: false },
-      audience
+      audience,
+      undefined
     )
   })
 

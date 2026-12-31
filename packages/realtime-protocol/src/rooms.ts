@@ -31,6 +31,8 @@ export const ROOM_TYPES = {
    */
   WORKSPACE_FILE_DOC: 'workspace-file-doc',
   PROJECT_FILE_DOC: 'project-file-doc',
+  /** One document of a meeting, its owner's notes or its summary. Only the owner ever joins it. */
+  MEETING_DOC: 'meeting-doc',
   /**
    * A single table's grid (one room per table). Carries live cell-selection
    * presence — which cells each viewer has selected — so its id space is the
@@ -93,9 +95,20 @@ export interface RoomRef {
 /**
  * `workspace` rooms gate on the workspace role alone, which the relay reads itself. The other
  * authorities belong to the app: a workspace file document also answers to the permission group's
- * Files capability, and a Project room to Project membership.
+ * Files capability, a Project room to Project membership, and a meeting's document to its owner.
  */
-type RoomAuthority = 'workspace' | 'workspace-file-doc' | 'project'
+type RoomAuthority = 'workspace' | 'workspace-file-doc' | 'project' | 'meeting'
+
+/**
+ * Whether the app authorizes each socket under an identity of its own, rather than the person alone.
+ * Every check of such a room, at join and on each sweep, must name the socket asking.
+ */
+const AUTHORIZES_CONNECTION: Record<RoomAuthority, boolean> = {
+  workspace: false,
+  'workspace-file-doc': false,
+  project: true,
+  meeting: true,
+}
 
 const ROOM_AUTHORIZATION_OWNERS = {
   [ROOM_TYPES.WORKFLOW]: 'workspace',
@@ -106,11 +119,17 @@ const ROOM_AUTHORIZATION_OWNERS = {
   [ROOM_TYPES.TABLE]: 'workspace',
   [ROOM_TYPES.PROJECT_FILE_DOC]: 'project',
   [ROOM_TYPES.PROJECT_FILES]: 'project',
+  [ROOM_TYPES.MEETING_DOC]: 'meeting',
 } as const satisfies Record<RoomType, RoomAuthority>
 
 /** Every room declares the authority that both admission and revalidation must consult. */
 export function roomAuthority(room: RoomRef): RoomAuthority {
   return ROOM_AUTHORIZATION_OWNERS[room.type]
+}
+
+/** See {@link AUTHORIZES_CONNECTION}. */
+export function roomAuthorizesConnection(room: RoomRef): boolean {
+  return AUTHORIZES_CONNECTION[roomAuthority(room)]
 }
 
 export type ProjectRoomRef = RoomRef & {
@@ -180,18 +199,50 @@ export function presenceEventName(type: RoomType): string {
   return type === ROOM_TYPES.WORKFLOW ? 'presence-update' : `${type}:presence-update`
 }
 
+function ownedRoomId(ownerId: string, documentId: string): string {
+  if (![ownerId, documentId].every((id) => id.length > 0 && !/[/:]/.test(id))) {
+    throw new Error('Invalid owned document identity')
+  }
+  return `${ownerId}/${documentId}`
+}
+
+function parseOwnedRoomId(id: string): { ownerId: string; documentId: string } | null {
+  const parts = id.split('/')
+  if (parts.length !== 2 || parts.some((part) => !part || part.includes(':'))) return null
+  return { ownerId: parts[0], documentId: parts[1] }
+}
+
 /** Owner-qualified identity for shared Project document rooms. */
 export function projectFileDocRoom(projectId: string, fileId: string): RoomRef {
-  if (![projectId, fileId].every((id) => id.length > 0 && !/[/:]/.test(id))) {
-    throw new Error('Invalid Project document identity')
-  }
-  return { type: ROOM_TYPES.PROJECT_FILE_DOC, id: `${projectId}/${fileId}` }
+  return { type: ROOM_TYPES.PROJECT_FILE_DOC, id: ownedRoomId(projectId, fileId) }
 }
 
 /** Resolve the exact owner and file encoded in a Project room address. */
 export function projectFileDocTarget(room: RoomRef): { projectId: string; fileId: string } | null {
   if (room.type !== ROOM_TYPES.PROJECT_FILE_DOC) return null
-  const parts = room.id.split('/')
-  if (parts.length !== 2 || parts.some((id) => !id || id.includes(':'))) return null
-  return { projectId: parts[0], fileId: parts[1] }
+  const target = parseOwnedRoomId(room.id)
+  return target && { projectId: target.ownerId, fileId: target.documentId }
+}
+
+/** The documents a meeting has. Nothing else is ever addressed within one. */
+export const MEETING_DOC_PARTS = ['notes', 'summary'] as const
+export type MeetingDocPart = (typeof MEETING_DOC_PARTS)[number]
+
+export function isMeetingDocPart(value: unknown): value is MeetingDocPart {
+  return MEETING_DOC_PARTS.some((part) => part === value)
+}
+
+export function meetingDocRoom(meetingId: string, part: MeetingDocPart): RoomRef {
+  return { type: ROOM_TYPES.MEETING_DOC, id: ownedRoomId(meetingId, part) }
+}
+
+/** The meeting and document a room address names, or null when it names no document of a meeting. */
+export function meetingDocTarget(
+  room: RoomRef
+): { meetingId: string; part: MeetingDocPart } | null {
+  if (room.type !== ROOM_TYPES.MEETING_DOC) return null
+  const target = parseOwnedRoomId(room.id)
+  return target && isMeetingDocPart(target.documentId)
+    ? { meetingId: target.ownerId, part: target.documentId }
+    : null
 }

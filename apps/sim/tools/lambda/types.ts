@@ -211,7 +211,8 @@ interface LambdaConnectionParams {
 }
 
 export interface LambdaInvokeParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaInvokeRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaInvokeResponse extends ToolResponse {
@@ -219,7 +220,8 @@ export interface LambdaInvokeResponse extends ToolResponse {
 }
 
 export interface LambdaListFunctionsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListFunctionsRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListFunctionsResponse extends ToolResponse {
@@ -227,7 +229,8 @@ export interface LambdaListFunctionsResponse extends ToolResponse {
 }
 
 export interface LambdaGetFunctionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetFunctionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetFunctionResponse extends ToolResponse {
@@ -235,7 +238,8 @@ export interface LambdaGetFunctionResponse extends ToolResponse {
 }
 
 export interface LambdaGetFunctionConfigurationParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetFunctionConfigurationRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetFunctionConfigurationResponse extends ToolResponse {
@@ -243,7 +247,8 @@ export interface LambdaGetFunctionConfigurationResponse extends ToolResponse {
 }
 
 export interface LambdaCreateFunctionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaCreateFunctionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaCreateFunctionResponse extends ToolResponse {
@@ -251,7 +256,8 @@ export interface LambdaCreateFunctionResponse extends ToolResponse {
 }
 
 export interface LambdaUpdateFunctionCodeParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaUpdateFunctionCodeRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaUpdateFunctionCodeResponse extends ToolResponse {
@@ -259,7 +265,8 @@ export interface LambdaUpdateFunctionCodeResponse extends ToolResponse {
 }
 
 export interface LambdaUpdateFunctionConfigurationParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaUpdateFunctionConfigurationRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -270,7 +277,8 @@ export interface LambdaUpdateFunctionConfigurationResponse extends ToolResponse 
 }
 
 export interface LambdaDeleteFunctionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaDeleteFunctionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaDeleteFunctionResponse extends ToolResponse {
@@ -278,7 +286,8 @@ export interface LambdaDeleteFunctionResponse extends ToolResponse {
 }
 
 export interface LambdaPublishVersionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaPublishVersionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaPublishVersionResponse extends ToolResponse {
@@ -286,7 +295,8 @@ export interface LambdaPublishVersionResponse extends ToolResponse {
 }
 
 export interface LambdaListVersionsByFunctionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListVersionsByFunctionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListVersionsByFunctionResponse extends ToolResponse {
@@ -294,7 +304,8 @@ export interface LambdaListVersionsByFunctionResponse extends ToolResponse {
 }
 
 export interface LambdaCreateAliasParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaCreateAliasRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaCreateAliasResponse extends ToolResponse {
@@ -302,7 +313,8 @@ export interface LambdaCreateAliasResponse extends ToolResponse {
 }
 
 export interface LambdaGetAliasParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetAliasRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetAliasResponse extends ToolResponse {
@@ -310,7 +322,8 @@ export interface LambdaGetAliasResponse extends ToolResponse {
 }
 
 export interface LambdaUpdateAliasParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaUpdateAliasRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaUpdateAliasResponse extends ToolResponse {
@@ -318,7 +331,8 @@ export interface LambdaUpdateAliasResponse extends ToolResponse {
 }
 
 export interface LambdaDeleteAliasParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaDeleteAliasRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaDeleteAliasResponse extends ToolResponse {
@@ -326,7 +340,8 @@ export interface LambdaDeleteAliasResponse extends ToolResponse {
 }
 
 export interface LambdaListAliasesParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListAliasesRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListAliasesResponse extends ToolResponse {
@@ -334,7 +349,8 @@ export interface LambdaListAliasesResponse extends ToolResponse {
 }
 
 export interface LambdaAddPermissionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaAddPermissionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaAddPermissionResponse extends ToolResponse {
@@ -342,7 +358,8 @@ export interface LambdaAddPermissionResponse extends ToolResponse {
 }
 
 export interface LambdaRemovePermissionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaRemovePermissionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaRemovePermissionResponse extends ToolResponse {
@@ -350,7 +367,8 @@ export interface LambdaRemovePermissionResponse extends ToolResponse {
 }
 
 export interface LambdaGetPolicyParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetPolicyRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetPolicyResponse extends ToolResponse {
@@ -358,7 +376,8 @@ export interface LambdaGetPolicyResponse extends ToolResponse {
 }
 
 export interface LambdaCreateEventSourceMappingParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaCreateEventSourceMappingRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaCreateEventSourceMappingResponse extends ToolResponse {
@@ -366,7 +385,8 @@ export interface LambdaCreateEventSourceMappingResponse extends ToolResponse {
 }
 
 export interface LambdaGetEventSourceMappingParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetEventSourceMappingRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetEventSourceMappingResponse extends ToolResponse {
@@ -374,7 +394,8 @@ export interface LambdaGetEventSourceMappingResponse extends ToolResponse {
 }
 
 export interface LambdaUpdateEventSourceMappingParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaUpdateEventSourceMappingRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaUpdateEventSourceMappingResponse extends ToolResponse {
@@ -382,7 +403,8 @@ export interface LambdaUpdateEventSourceMappingResponse extends ToolResponse {
 }
 
 export interface LambdaDeleteEventSourceMappingParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaDeleteEventSourceMappingRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaDeleteEventSourceMappingResponse extends ToolResponse {
@@ -390,7 +412,8 @@ export interface LambdaDeleteEventSourceMappingResponse extends ToolResponse {
 }
 
 export interface LambdaListEventSourceMappingsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListEventSourceMappingsRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListEventSourceMappingsResponse extends ToolResponse {
@@ -398,7 +421,8 @@ export interface LambdaListEventSourceMappingsResponse extends ToolResponse {
 }
 
 export interface LambdaGetFunctionConcurrencyParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetFunctionConcurrencyRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetFunctionConcurrencyResponse extends ToolResponse {
@@ -406,7 +430,8 @@ export interface LambdaGetFunctionConcurrencyResponse extends ToolResponse {
 }
 
 export interface LambdaPutFunctionConcurrencyParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaPutFunctionConcurrencyRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaPutFunctionConcurrencyResponse extends ToolResponse {
@@ -414,7 +439,8 @@ export interface LambdaPutFunctionConcurrencyResponse extends ToolResponse {
 }
 
 export interface LambdaDeleteFunctionConcurrencyParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaDeleteFunctionConcurrencyRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaDeleteFunctionConcurrencyResponse extends ToolResponse {
@@ -422,7 +448,8 @@ export interface LambdaDeleteFunctionConcurrencyResponse extends ToolResponse {
 }
 
 export interface LambdaGetProvisionedConcurrencyConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaGetProvisionedConcurrencyConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -433,7 +460,8 @@ export interface LambdaGetProvisionedConcurrencyConfigResponse extends ToolRespo
 }
 
 export interface LambdaPutProvisionedConcurrencyConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaPutProvisionedConcurrencyConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -444,7 +472,8 @@ export interface LambdaPutProvisionedConcurrencyConfigResponse extends ToolRespo
 }
 
 export interface LambdaDeleteProvisionedConcurrencyConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaDeleteProvisionedConcurrencyConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -455,7 +484,8 @@ export interface LambdaDeleteProvisionedConcurrencyConfigResponse extends ToolRe
 }
 
 export interface LambdaListProvisionedConcurrencyConfigsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaListProvisionedConcurrencyConfigsRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -466,7 +496,8 @@ export interface LambdaListProvisionedConcurrencyConfigsResponse extends ToolRes
 }
 
 export interface LambdaCreateFunctionUrlConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaCreateFunctionUrlConfigRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaCreateFunctionUrlConfigResponse extends ToolResponse {
@@ -474,7 +505,8 @@ export interface LambdaCreateFunctionUrlConfigResponse extends ToolResponse {
 }
 
 export interface LambdaGetFunctionUrlConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetFunctionUrlConfigRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetFunctionUrlConfigResponse extends ToolResponse {
@@ -482,7 +514,8 @@ export interface LambdaGetFunctionUrlConfigResponse extends ToolResponse {
 }
 
 export interface LambdaUpdateFunctionUrlConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaUpdateFunctionUrlConfigRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaUpdateFunctionUrlConfigResponse extends ToolResponse {
@@ -490,7 +523,8 @@ export interface LambdaUpdateFunctionUrlConfigResponse extends ToolResponse {
 }
 
 export interface LambdaDeleteFunctionUrlConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaDeleteFunctionUrlConfigRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaDeleteFunctionUrlConfigResponse extends ToolResponse {
@@ -498,7 +532,8 @@ export interface LambdaDeleteFunctionUrlConfigResponse extends ToolResponse {
 }
 
 export interface LambdaListFunctionUrlConfigsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListFunctionUrlConfigsRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListFunctionUrlConfigsResponse extends ToolResponse {
@@ -506,7 +541,8 @@ export interface LambdaListFunctionUrlConfigsResponse extends ToolResponse {
 }
 
 export interface LambdaGetFunctionEventInvokeConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaGetFunctionEventInvokeConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -517,7 +553,8 @@ export interface LambdaGetFunctionEventInvokeConfigResponse extends ToolResponse
 }
 
 export interface LambdaPutFunctionEventInvokeConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaPutFunctionEventInvokeConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -528,7 +565,8 @@ export interface LambdaPutFunctionEventInvokeConfigResponse extends ToolResponse
 }
 
 export interface LambdaDeleteFunctionEventInvokeConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaDeleteFunctionEventInvokeConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -539,7 +577,8 @@ export interface LambdaDeleteFunctionEventInvokeConfigResponse extends ToolRespo
 }
 
 export interface LambdaListFunctionEventInvokeConfigsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaListFunctionEventInvokeConfigsRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -550,7 +589,8 @@ export interface LambdaListFunctionEventInvokeConfigsResponse extends ToolRespon
 }
 
 export interface LambdaListLayersParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListLayersRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListLayersResponse extends ToolResponse {
@@ -558,7 +598,8 @@ export interface LambdaListLayersResponse extends ToolResponse {
 }
 
 export interface LambdaListLayerVersionsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListLayerVersionsRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListLayerVersionsResponse extends ToolResponse {
@@ -566,7 +607,8 @@ export interface LambdaListLayerVersionsResponse extends ToolResponse {
 }
 
 export interface LambdaGetLayerVersionParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetLayerVersionRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetLayerVersionResponse extends ToolResponse {
@@ -574,7 +616,8 @@ export interface LambdaGetLayerVersionResponse extends ToolResponse {
 }
 
 export interface LambdaListTagsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaListTagsRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaListTagsResponse extends ToolResponse {
@@ -582,7 +625,8 @@ export interface LambdaListTagsResponse extends ToolResponse {
 }
 
 export interface LambdaTagResourceParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaTagResourceRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaTagResourceResponse extends ToolResponse {
@@ -590,7 +634,8 @@ export interface LambdaTagResourceResponse extends ToolResponse {
 }
 
 export interface LambdaUntagResourceParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaUntagResourceRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaUntagResourceResponse extends ToolResponse {
@@ -598,7 +643,8 @@ export interface LambdaUntagResourceResponse extends ToolResponse {
 }
 
 export interface LambdaGetAccountSettingsParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<AwsLambdaGetAccountSettingsRequest, 'region' | 'accessKeyId' | 'secretAccessKey'> {}
 
 export interface LambdaGetAccountSettingsResponse extends ToolResponse {
@@ -606,7 +652,8 @@ export interface LambdaGetAccountSettingsResponse extends ToolResponse {
 }
 
 export interface LambdaGetFunctionRecursionConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaGetFunctionRecursionConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -617,7 +664,8 @@ export interface LambdaGetFunctionRecursionConfigResponse extends ToolResponse {
 }
 
 export interface LambdaPutFunctionRecursionConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaPutFunctionRecursionConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -628,7 +676,8 @@ export interface LambdaPutFunctionRecursionConfigResponse extends ToolResponse {
 }
 
 export interface LambdaGetRuntimeManagementConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaGetRuntimeManagementConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'
@@ -639,7 +688,8 @@ export interface LambdaGetRuntimeManagementConfigResponse extends ToolResponse {
 }
 
 export interface LambdaPutRuntimeManagementConfigParams
-  extends LambdaConnectionParams,
+  extends
+    LambdaConnectionParams,
     Omit<
       AwsLambdaPutRuntimeManagementConfigRequest,
       'region' | 'accessKeyId' | 'secretAccessKey'

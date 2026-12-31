@@ -37,7 +37,7 @@ describe('table analytics SQL', () => {
       buildAnalyticsQuery(table, analyticsQuerySchema.parse(base)).statement
     )
     expect(compiled.sql).toContain('count(*)')
-    expect(compiled.sql).toContain('"user_table_rows"."workspace_id" =')
+    expect(compiled.sql).toContain('"user_table_definitions"."workspace_id" =')
     expect(compiled.sql).toContain('"user_table_rows"."created_at" >=')
     expect(compiled.sql).toContain('"user_table_rows"."created_at" <')
     expect(compiled.params).toEqual(

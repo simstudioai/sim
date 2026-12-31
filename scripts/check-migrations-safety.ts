@@ -18,6 +18,12 @@
  *                 only after confirming the dependent code already shipped out.
  *   - WARN:       data backfills — surfaced for review, never block.
  *
+ * A `COMMIT;` breakpoint (see packages/db/scripts/migrate.ts) also makes its migration, and every
+ * later one in the set, replay from the top after a failed run, so their statements must run twice
+ * (`not-replay-safe`, a hard error). Files are read in filename order, the order drizzle applies them.
+ * Only the checked files count: a COMMIT already on the base ref is not seen, so two migrations
+ * merged in separate PRs meet in the release check against main.
+ *
  * Scope is new migration files only (git diff vs base); the existing corpus is
  * grandfathered. Usage:
  *   bun run scripts/check-migrations-safety.ts [baseRef]   # base defaults to origin/staging
@@ -408,11 +414,231 @@ function classify(sql: string, createdTables: Set<string>, sawCommit: boolean): 
   return matches
 }
 
+/**
+ * A statement that fails when it runs a second time. The pattern captures the object's kind and,
+ * where it has one, its name; `fix` names the form that can run twice, with `{kind}` for the kind.
+ */
+interface ReplayRule {
+  pattern: RegExp
+  fix: string
+}
+
+/** Kinds of object a migration drops and creates by name. */
+const DROPPABLE =
+  'FOREIGN TABLE|TABLE|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|STATISTICS|COLLATION|SERVER|VIEW|FUNCTION|PROCEDURE|AGGREGATE|TRIGGER|RULE|POLICY|PUBLICATION|CONSTRAINT'
+
+const REPLAY_RULES: ReplayRule[] = [
+  {
+    pattern: new RegExp(
+      String.raw`\bCREATE (?:(?:UNLOGGED|TEMP|TEMPORARY) )?(TABLE)\b(?! IF NOT EXISTS\b) ${TABLE_NAME}`,
+      'gi'
+    ),
+    fix: 'Write CREATE TABLE IF NOT EXISTS.',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`\bCREATE (?:UNIQUE )?(INDEX)\b(?!(?: CONCURRENTLY)? IF NOT EXISTS\b)(?: CONCURRENTLY)?(?: (?!ON\b)${TABLE_NAME})?`,
+      'gi'
+    ),
+    fix: 'Write CREATE INDEX IF NOT EXISTS with a named index.',
+  },
+  {
+    pattern: /\bADD (COLUMN)\b(?! IF NOT EXISTS\b)/gi,
+    fix: 'Write ADD COLUMN IF NOT EXISTS.',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`(?<=\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?${IDENTIFIER}(?:\.${IDENTIFIER})? (?:[^;]*, )?)ADD (?!(?:COLUMN|CONSTRAINT|PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE|IF)\b)(${IDENTIFIER})`,
+      'gi'
+    ),
+    fix: 'Write ADD COLUMN IF NOT EXISTS.',
+  },
+  {
+    pattern: new RegExp(String.raw`\bADD (CONSTRAINT) ${TABLE_NAME}`, 'gi'),
+    fix: 'Wrap it in a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass), as migration 0541 does.',
+  },
+  {
+    pattern: /\bADD (PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY|EXCLUDE)\b/gi,
+    fix: 'Name the {kind} constraint with ADD CONSTRAINT, inside a DO block that adds it only IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = ... AND conrelid = ...::regclass).',
+  },
+  {
+    pattern: new RegExp(String.raw`\bCREATE (TYPE|DOMAIN|POLICY|PUBLICATION) ${TABLE_NAME}`, 'gi'),
+    fix: 'Wrap it in a DO block that creates it only IF NOT EXISTS in the catalog (pg_type for a type or domain, pg_policy, pg_publication).',
+  },
+  {
+    pattern: /\bADD (VALUE)\b(?! IF NOT EXISTS\b)/gi,
+    fix: 'Write ADD VALUE IF NOT EXISTS.',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`\bCREATE (FOREIGN TABLE|SEQUENCE|SCHEMA|EXTENSION|STATISTICS|COLLATION|SERVER)\b(?! IF NOT EXISTS\b)(?: ${TABLE_NAME})?`,
+      'gi'
+    ),
+    fix: 'Write CREATE {kind} IF NOT EXISTS.',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`\bCREATE (MATERIALIZED VIEW)\b(?! IF NOT EXISTS\b) ${TABLE_NAME}`,
+      'gi'
+    ),
+    fix: 'Write CREATE MATERIALIZED VIEW IF NOT EXISTS.',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`(?<![\w"$])(RENAME) (?:TO|COLUMN|CONSTRAINT|ATTRIBUTE|VALUE|${IDENTIFIER} TO)\b`,
+      'gi'
+    ),
+    fix: 'Rename only in a DO block that first checks the old name still exists (pg_constraint, to_regclass, to_regtype, ...).',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`\bCREATE (FUNCTION|PROCEDURE|AGGREGATE|VIEW|RULE) ${TABLE_NAME}`,
+      'gi'
+    ),
+    fix: 'Write CREATE OR REPLACE {kind}.',
+  },
+  {
+    pattern: new RegExp(String.raw`\bCREATE (?:CONSTRAINT )?(TRIGGER) ${TABLE_NAME}`, 'gi'),
+    fix: 'Precede it with DROP TRIGGER IF EXISTS on its table, or write CREATE OR REPLACE TRIGGER (a CONSTRAINT TRIGGER has no OR REPLACE).',
+  },
+  {
+    pattern: new RegExp(
+      String.raw`\bDROP (MATERIALIZED VIEW|${DROPPABLE}|INDEX|COLUMN)\b(?!(?: CONCURRENTLY)? IF EXISTS\b)`,
+      'gi'
+    ),
+    fix: 'Write DROP {kind} IF EXISTS.',
+  },
+]
+
+/** `DROP … IF EXISTS` of a named object, which makes a later create of that name replay-safe. */
+const DROP_IF_EXISTS = new RegExp(
+  String.raw`\bDROP (MATERIALIZED VIEW|${DROPPABLE}|INDEX)(?: CONCURRENTLY)? IF EXISTS ${TABLE_NAME}`,
+  'gi'
+)
+
+const ALTER_TABLE = new RegExp(
+  String.raw`\bALTER TABLE (?:IF EXISTS )?(?:ONLY )?${TABLE_NAME}`,
+  'gi'
+)
+const ON_TABLE = new RegExp(String.raw`\bON ${TABLE_NAME}`, 'i')
+/** The table a `CREATE RULE … AS ON <event> TO <table>` applies to; a `DROP RULE` names it after `ON`. */
+const RULE_TARGET = new RegExp(String.raw`\bAS ON \w+ TO ${TABLE_NAME}`, 'i')
+
+/**
+ * The identity a `DROP … IF EXISTS` and a later create share: the object's kind and qualified name,
+ * plus its table for a constraint, trigger, policy or rule, whose names are only unique per table.
+ * A function, procedure or aggregate has none, since an overload drop need not match the create;
+ * `OR REPLACE` is its fix.
+ */
+function objectKey(s: string, match: RegExpMatchArray): string | null {
+  const [, rawKind, name] = match
+  const kind = rawKind.toUpperCase()
+  if (kind === 'FUNCTION' || kind === 'PROCEDURE' || kind === 'AGGREGATE') return null
+  const at = match.index ?? 0
+  const table =
+    kind === 'CONSTRAINT'
+      ? [...s.slice(0, at).matchAll(ALTER_TABLE)].at(-1)?.[1]
+      : kind === 'TRIGGER' || kind === 'POLICY' || kind === 'RULE'
+        ? (s.slice(at).match(RULE_TARGET) ?? s.slice(at).match(ON_TABLE))?.[1]
+        : undefined
+  return `${kind} ${qualifiedName(name)} ${table ? qualifiedName(table) : ''}`
+}
+
+/** An `IF` that opens a statement, an `ELSIF`/`ELSE` of one, or the `END IF` that closes one. */
+const IF_BOUNDARY = /(?<=(?:;|\bBEGIN|\bTHEN|\bELSE|\bLOOP) )IF\b|\bELS(?:E|IF)\b|\bEND IF\b/gi
+/** An `IF` or `ELSIF` whose condition is an existence check, such as `IF NOT EXISTS (SELECT …) THEN`. */
+const GUARDED_IF = /^(?:ELS)?IF\b[^;]*?(?:\bEXISTS ?\(|\bto_reg\w+ ?\()[^;]*?\bTHEN\b/i
+/** A `CASE … END` expression, whose `ELSE` is not an `IF` branch. */
+const CASE_EXPRESSION = /\bCASE\b[^;]*?\bEND\b(?! (?:IF|CASE|LOOP)\b)/gi
+
+/**
+ * A DO block body without the `IF`/`ELSIF` branches an existence check guards, nested `IF`s
+ * included. What such a branch creates is skipped when it already exists; every other branch still
+ * runs, so it stays checked.
+ */
+function withoutGuardedBranches(body: string): string {
+  const s = body.replace(CASE_EXPRESSION, ' ')
+  const open: { start: number; guarded: boolean }[] = []
+  const cuts: [number, number][] = []
+  for (const boundary of s.matchAll(IF_BOUNDARY)) {
+    const at = boundary.index ?? 0
+    const word = boundary[0].toUpperCase()
+    if (word === 'IF') {
+      open.push({ start: at, guarded: GUARDED_IF.test(s.slice(at)) })
+      continue
+    }
+    const branch = word === 'END IF' ? open.pop() : open.at(-1)
+    if (!branch) continue
+    if (branch.guarded) cuts.push([branch.start, at])
+    branch.start = at
+    branch.guarded = word === 'ELSIF' && GUARDED_IF.test(s.slice(at))
+  }
+  let kept = ''
+  let from = 0
+  for (const [cutStart, cutEnd] of cuts.sort(([a], [b]) => a - b)) {
+    if (cutStart < from) continue
+    kept += `${s.slice(from, cutStart)} `
+    from = cutEnd
+  }
+  return kept + s.slice(from)
+}
+
+const REPLAY_REASON =
+  'A COMMIT; in this migration or an earlier new one ends the migration transaction, so a failed run replays this file from the top (see packages/db/scripts/migrate.ts), and this statement fails the second time.'
+
+/**
+ * Statements that cannot run twice (see the header of packages/db/scripts/migrate.ts). A create
+ * is safe when a top-level statement earlier in the same file dropped that object with `IF EXISTS`
+ * (a drop inside a DO block may sit in a branch that never runs), and `dropped` collects those drops
+ * as statements are read. In a DO block, a branch guarded by an existence check is
+ * skipped, and an exception handler guards the whole block. A function body runs only when called,
+ * so only the definition is checked.
+ */
+function replayMatches(sql: string, dropped: Set<string>): RawMatch[] {
+  let s = executableSql(sql).replace(/\s+/g, ' ').trim()
+  const inBlock = /^DO\b/i.test(s)
+  if (inBlock) {
+    if (/\bEXCEPTION WHEN\b/i.test(s)) return []
+    s = withoutGuardedBranches(s)
+  } else if (/^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE)\b/i.test(s)) {
+    s = s.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, ' ')
+  }
+  for (const drop of inBlock ? [] : s.matchAll(DROP_IF_EXISTS)) {
+    const key = objectKey(s, drop)
+    if (key) dropped.add(key)
+  }
+
+  const matches: RawMatch[] = []
+  for (const { pattern, fix } of REPLAY_RULES) {
+    const unsafe = [...s.matchAll(pattern)].find((match) => {
+      const key = match[2] === undefined ? null : objectKey(s, match)
+      return key === null || !dropped.has(key)
+    })
+    if (!unsafe) continue
+    matches.push({
+      kind: 'error',
+      rule: 'not-replay-safe',
+      message: `${REPLAY_REASON} ${fix.replace('{kind}', unsafe[1].toUpperCase())}`,
+    })
+  }
+  return matches
+}
+
 const ANNOTATE_GUIDANCE =
   'is a contract-phase op. Confirm the old code no longer reads/writes it (it must have shipped in an earlier deploy — not this same PR), then acknowledge with a `-- migration-safe: <reason>` comment on the line above.'
 
-/** Lint a single migration's SQL. Returns only actionable findings. */
-function lintSql(content: string): Finding[] {
+const isCommit = (sql: string) => /^COMMIT\b/i.test(sql.trim())
+
+/**
+ * Lint a single migration's SQL. `committedBefore` says whether an earlier migration of the same
+ * run ended the migration transaction; `committed` says whether it is ended once this one runs.
+ * drizzle journals a migration only after its last statement, so a COMMIT; also commits the
+ * statements above it, and the whole file replays.
+ */
+function lintSql(
+  content: string,
+  committedBefore: boolean
+): { findings: Finding[]; committed: boolean } {
   const lines = content.split('\n')
   const statements = parseStatements(content)
   const createdTables = new Set<string>()
@@ -425,11 +651,14 @@ function lintSql(content: string): Finding[] {
   }
 
   const findings: Finding[] = []
+  const committed = committedBefore || statements.some(({ sql }) => isCommit(sql))
+  const dropped = new Set<string>()
   let sawCommit = false
   for (const { sql, startLine } of statements) {
     for (const match of [
       ...classify(sql, createdTables, sawCommit),
       ...ownershipMatches(sql, newTables),
+      ...(committed ? replayMatches(sql, dropped) : []),
     ]) {
       if (match.kind === 'error') {
         findings.push({
@@ -461,9 +690,9 @@ function lintSql(content: string): Finding[] {
         })
       }
     }
-    if (/^COMMIT\b/i.test(sql.trim())) sawCommit = true
+    if (isCommit(sql)) sawCommit = true
   }
-  return findings
+  return { findings, committed }
 }
 
 function git(args: string[]): string | null {
@@ -579,9 +808,13 @@ async function main() {
 
   let errors = 0
   let warnings = 0
-  for (const rel of files) {
+  /* migrate.ts applies pending migrations in filename order, and a COMMIT in one leaves every
+     later one in autocommit. */
+  let committed = false
+  for (const rel of files.sort()) {
     const content = await readFile(path.join(ROOT, rel), 'utf8')
-    const findings = lintSql(content)
+    const { findings, committed: endsCommitted } = lintSql(content, committed)
+    committed = endsCommitted
     if (findings.length === 0) continue
 
     console.error(`\n${rel}`)

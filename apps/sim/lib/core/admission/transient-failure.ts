@@ -7,6 +7,7 @@ export const ADMISSION_ERROR_CODE = {
   RESERVATION_CONCURRENCY: 'EXECUTION_CONCURRENCY_LIMIT',
   RESERVATION_PAYER_HEADROOM: 'EXECUTION_PAYER_HEADROOM_EXHAUSTED',
   RESERVATION_MEMBER_HEADROOM: 'EXECUTION_MEMBER_HEADROOM_EXHAUSTED',
+  RESERVATION_WORKSPACE_HEADROOM: 'EXECUTION_WORKSPACE_HEADROOM_EXHAUSTED',
   RESERVATION_INFRASTRUCTURE: 'SERVICE_OVERLOADED',
 } as const
 
@@ -43,6 +44,11 @@ export const ADMISSION_ERROR_DESCRIPTOR = {
     statusCode: 402,
     retryable: false,
   },
+  RESERVATION_WORKSPACE_HEADROOM: {
+    code: ADMISSION_ERROR_CODE.RESERVATION_WORKSPACE_HEADROOM,
+    statusCode: 402,
+    retryable: false,
+  },
   RESERVATION_INFRASTRUCTURE: {
     code: ADMISSION_ERROR_CODE.RESERVATION_INFRASTRUCTURE,
     statusCode: 503,
@@ -63,8 +69,10 @@ export type ReservationDenialReason =
   | 'payer_concurrency'
   | 'payer_headroom'
   | 'member_headroom'
+  | 'workspace_headroom'
   | 'payer_limit_reached'
   | 'member_limit_reached'
+  | 'workspace_limit_reached'
 
 const RESERVATION_LIMIT_REACHED = {
   code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED,
@@ -78,6 +86,8 @@ export const RESERVATION_DENIAL_DESCRIPTOR = {
   member_headroom: ADMISSION_ERROR_DESCRIPTOR.RESERVATION_MEMBER_HEADROOM,
   payer_limit_reached: RESERVATION_LIMIT_REACHED,
   member_limit_reached: RESERVATION_LIMIT_REACHED,
+  workspace_headroom: ADMISSION_ERROR_DESCRIPTOR.RESERVATION_WORKSPACE_HEADROOM,
+  workspace_limit_reached: RESERVATION_LIMIT_REACHED,
 } as const satisfies Record<ReservationDenialReason, AdmissionErrorDescriptor>
 
 /**
@@ -111,12 +121,13 @@ function hasAdmissionCode(failure: AdmissionFailureLike, code: string): boolean 
 const RESERVATION_HEADROOM_DESCRIPTORS = [
   ADMISSION_ERROR_DESCRIPTOR.RESERVATION_PAYER_HEADROOM,
   ADMISSION_ERROR_DESCRIPTOR.RESERVATION_MEMBER_HEADROOM,
+  ADMISSION_ERROR_DESCRIPTOR.RESERVATION_WORKSPACE_HEADROOM,
 ] as const
 
 /**
- * Whether a reservation was denied because the payer's or member's usage headroom is spent. The
- * run is refused for good, though a later one can be admitted as in-flight runs settle, which is
- * why deterministic admission rejections leave these out.
+ * Whether a reservation was denied because the payer's, member's or workspace budget's usage
+ * headroom is spent. The run is refused for good, though a later one can be admitted as in-flight
+ * runs settle, which is why deterministic admission rejections leave these out.
  */
 export function isReservationHeadroomDenial(failure: AdmissionFailureLike): boolean {
   return RESERVATION_HEADROOM_DESCRIPTORS.some(

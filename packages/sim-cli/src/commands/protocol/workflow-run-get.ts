@@ -6,8 +6,8 @@ import { V2_OPERATIONS } from '../../generated/v2-api'
 import { SimApiError } from '../../http/client'
 import { heldAction } from '../../runtime/build'
 import {
-  type Connection,
   callsOperations,
+  type Connection,
   type OperationClient,
 } from '../../runtime/called-operations'
 import { retypeApiError } from '../../runtime/naming'

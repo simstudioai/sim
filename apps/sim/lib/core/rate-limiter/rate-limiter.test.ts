@@ -13,11 +13,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, type Mock, vi } 
  * assertions below share one `RATE_LIMITS`/`getRateLimit`.
  */
 declare module '@/lib/core/rate-limiter/rate-limiter?rate-limiter-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/rate-limiter/rate-limiter'
 }
 declare module '@/lib/core/rate-limiter/types?rate-limiter-test' {
-  // biome-ignore lint/suspicious/noExportsInTest: ambient type re-declaration for the query-suffixed specifier, not a runtime export
   export * from '@/lib/core/rate-limiter/types'
 }
 

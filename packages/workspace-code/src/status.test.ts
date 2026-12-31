@@ -16,7 +16,9 @@ describe('localResourceChanges', () => {
       const files = changedFiles(count)
       return () => localResourceChanges(files)
     }
-    expectLinearGrowth(grouped, 5_000)
+    // Kept small: one call at 16n must be a fraction of a timing sample, since a busy runner
+    // stretches each whole call and the helper's wall-clock cap cannot cut one short.
+    expectLinearGrowth(grouped, 2_000)
   })
 })
 

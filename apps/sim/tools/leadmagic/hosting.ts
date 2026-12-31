@@ -10,8 +10,7 @@ export const LEADMAGIC_API_KEY_PREFIX = 'LEADMAGIC_API_KEY'
  * Dollar cost of a single LeadMagic credit.
  *
  * LeadMagic charges only when data is found (not_found results are free).
- * Based on the entry Basic plan ($49/month, 2,000 credits ≈ $0.0245/credit);
- * per-credit drops at higher tiers (Essential/Growth). Email finder: 1 credit.
+ * Published entry-tier rate (≈ $0.0245/credit). Email finder: 1 credit.
  * Mobile finder: 5 credits. Company search: 1 credit.
  *
  * Source: https://leadmagic.io/pricing

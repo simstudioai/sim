@@ -9,27 +9,20 @@ export const adminV1IdParamsSchema = z.object({
   id: z.string().min(1),
 })
 
+/** A whole-number query value, or `fallback` when it is absent or not a whole number. */
+export const adminV1QueryIntegerOr = (fallback: number) =>
+  z.preprocess((value) => {
+    const queryValue = lastQueryValue(value)
+    const parsed = typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
+    return Number.isInteger(parsed) ? parsed : fallback
+  }, z.number().int())
+
 export const adminV1PaginationQuerySchema = z.object({
-  limit: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().catch(adminV1DefaultLimit))
-    .catch(adminV1DefaultLimit)
-    .transform((limit) => {
-      if (limit < 1) return adminV1DefaultLimit
-      return Math.min(limit, adminV1MaxLimit)
-    }),
-  offset: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().catch(0))
-    .catch(0)
-    .transform((offset) => {
-      if (offset < 0) return 0
-      return offset
-    }),
+  limit: adminV1QueryIntegerOr(adminV1DefaultLimit).transform((limit) => {
+    if (limit < 1) return adminV1DefaultLimit
+    return Math.min(limit, adminV1MaxLimit)
+  }),
+  offset: adminV1QueryIntegerOr(0).transform((offset) => Math.max(offset, 0)),
 })
 
 export const adminV1BooleanQuerySchema = z

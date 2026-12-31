@@ -1,6 +1,7 @@
 import { db, mothershipInboxTask, workspace } from '@sim/db'
 import { eq, sql } from 'drizzle-orm'
 import { hasWorkspaceInboxAccess } from '@/lib/billing/core/subscription'
+import { isInboxConfigured } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { disableInbox, enableInbox, updateInboxAddress } from '@/lib/mothership/inbox/lifecycle'
 import type { InboxSettingsPatch } from '@/lib/mothership/inbox/settings-input'
@@ -56,10 +57,12 @@ export async function readInboxSettingsRecord(workspaceId: string) {
       mountedSecrets: ws.inboxMountedSecrets,
     }),
     entitled,
+    configured: isInboxConfigured,
     taskStats: stats,
   }
 }
 
+/** Applies the patch and returns the new settings with the ones they replaced. */
 export async function updateInboxSettingsRecord(workspaceId: string, body: InboxSettingsPatch) {
   const [current] = await db
     .select({
@@ -76,6 +79,14 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
     throw new OrchestrationError('not_found', 'Workspace not found')
   }
 
+  const previous = {
+    enabled: current.inboxEnabled,
+    address: current.inboxAddress,
+    ...normalizeSecretMountPolicy({
+      secretScope: current.inboxSecretScope,
+      mountedSecrets: current.inboxMountedSecrets,
+    }),
+  }
   const hasPolicyUpdate = body.secretScope !== undefined || body.mountedSecrets !== undefined
   const secretMountPolicy = normalizeSecretMountPolicy({
     secretScope: body.secretScope ?? current.inboxSecretScope,
@@ -97,21 +108,26 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
     await disableInbox(workspaceId)
     await persistPolicy()
     return {
-      enabled: false,
-      address: null,
-      providerId: null,
-      ...secretMountPolicy,
+      previous,
+      settings: { enabled: false, address: null, providerId: null, ...secretMountPolicy },
     }
   }
 
   if (body.enabled === undefined && body.username === undefined && hasPolicyUpdate) {
     await persistPolicy()
     return {
-      enabled: current.inboxEnabled,
-      address: current.inboxAddress,
-      providerId: current.inboxProviderId,
-      ...secretMountPolicy,
+      previous,
+      settings: {
+        enabled: current.inboxEnabled,
+        address: current.inboxAddress,
+        providerId: current.inboxProviderId,
+        ...secretMountPolicy,
+      },
     }
+  }
+
+  if (!isInboxConfigured) {
+    throw new OrchestrationError('unavailable', 'Sim Mailer is not configured on this deployment')
   }
 
   if (!(await hasWorkspaceInboxAccess(workspaceId))) {
@@ -124,13 +140,13 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
     }
     const config = await enableInbox(workspaceId, { username: body.username })
     await persistPolicy()
-    return { ...config, ...secretMountPolicy }
+    return { previous, settings: { ...config, ...secretMountPolicy } }
   }
 
   if (body.username) {
     const config = await updateInboxAddress(workspaceId, body.username)
     await persistPolicy()
-    return { ...config, ...secretMountPolicy }
+    return { previous, settings: { ...config, ...secretMountPolicy } }
   }
 
   throw new OrchestrationError('validation', 'No valid update provided')

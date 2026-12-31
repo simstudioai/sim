@@ -4,6 +4,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { TableRowNotFoundError } from '@/lib/table/rows/errors'
 import type { ColumnDefinition } from '@/lib/table/types'
 import {
+  csvProxyBodyCapResponse,
   orchestrationErrorResponse,
   orchestrationOutcomeErrorResponse,
   tableFilterError,
@@ -127,6 +128,24 @@ describe('capabilityGovernedAuthUserId', () => {
         authType: 'api_key',
         apiKeyType: 'workspace',
       })
+    ).toBeNull()
+  })
+})
+
+describe('csvProxyBodyCapResponse', () => {
+  const PROXY_LIMIT = 10 * 1024 * 1024
+
+  it('refuses a body the proxy cut off, by the length the client declared', () => {
+    const headers = new Headers({
+      'content-length': String(PROXY_LIMIT - 1),
+      'x-sim-declared-body-length': String(PROXY_LIMIT + 1),
+    })
+    expect(csvProxyBodyCapResponse({ headers })?.status).toBe(413)
+  })
+
+  it('lets a body within the limit through', () => {
+    expect(
+      csvProxyBodyCapResponse({ headers: new Headers({ 'content-length': '100' }) })
     ).toBeNull()
   })
 })

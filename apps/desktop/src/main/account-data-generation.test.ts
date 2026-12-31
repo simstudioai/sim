@@ -1,9 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  accountDataTeardownKeepsBrowserProfile,
   beginAccountDataTeardown,
   captureAccountDataGeneration,
   completeAccountDataTeardown,
@@ -13,6 +14,7 @@ import {
   initializeAccountDataRecovery,
   invalidateAccountDataOperations,
   isAccountDataTeardownRequired,
+  markAccountDataTeardownSignedOut,
   retryAccountDataTeardown,
   runAccountDataMutation,
   waitForAccountDataMutations,
@@ -83,6 +85,42 @@ describe('account data generation', () => {
     expect(existsSync(markerPath)).toBe(false)
     expect(isAccountDataTeardownRequired()).toBe(false)
     expect(getAccountDataTeardownKind()).toBeNull()
+  })
+
+  it('keeps the browser on recovery only for a session that ended by itself, as the marker says', () => {
+    // An expiry's teardown, interrupted: recovery may keep the browser for its owner.
+    beginAccountDataTeardown('account', ORIGIN, { keepsBrowserProfile: true })
+    expect(initializeAccountDataRecovery(markerPath)).toBe(true)
+    expect(accountDataTeardownKeepsBrowserProfile()).toBe(true)
+
+    // The person signed out while it ran: the marker now says wipe, whatever owner is on disk.
+    expect(markAccountDataTeardownSignedOut()).toBe(true)
+    expect(initializeAccountDataRecovery(markerPath)).toBe(true)
+    expect(accountDataTeardownKeepsBrowserProfile()).toBe(false)
+
+    // A sign-out can never be turned back into an expiry by a teardown joining it.
+    beginAccountDataTeardown('account', ORIGIN, { keepsBrowserProfile: true })
+    expect(initializeAccountDataRecovery(markerPath)).toBe(true)
+    expect(accountDataTeardownKeepsBrowserProfile()).toBe(false)
+
+    // A marker from before this was recorded wipes.
+    completeAccountDataTeardown()
+    writeFileSync(markerPath, JSON.stringify({ version: 2, kind: 'account', origin: ORIGIN }))
+    expect(initializeAccountDataRecovery(markerPath)).toBe(true)
+    expect(accountDataTeardownKeepsBrowserProfile()).toBe(false)
+  })
+
+  it('writes the sign-out again on retry after the first write failed', () => {
+    beginAccountDataTeardown('account', ORIGIN, { keepsBrowserProfile: true })
+    // A directory where the marker goes makes the atomic rename fail.
+    rmSync(markerPath)
+    mkdirSync(markerPath)
+    expect(markAccountDataTeardownSignedOut()).toBe(false)
+
+    rmSync(markerPath, { recursive: true })
+    expect(markAccountDataTeardownSignedOut()).toBe(true)
+    expect(initializeAccountDataRecovery(markerPath)).toBe(true)
+    expect(accountDataTeardownKeepsBrowserProfile()).toBe(false)
   })
 
   it('never downgrades or clears an account recovery marker for a server switch', () => {

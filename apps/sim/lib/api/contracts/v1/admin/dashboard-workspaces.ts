@@ -3,6 +3,7 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1IdParamsSchema,
   adminV1PaginationMetaSchema,
+  adminV1QueryIntegerOr,
   lastQueryValue,
 } from '@/lib/api/contracts/v1/admin/shared'
 
@@ -11,18 +12,8 @@ const adminDashboardWorkspaceSearchQuerySchema = z.object({
     lastQueryValue,
     z.string({ error: 'search is required' }).trim().min(1).max(200)
   ),
-  limit: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().min(1).max(50).catch(20))
-    .catch(20),
-  offset: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().min(0).catch(0))
-    .catch(0),
+  limit: adminV1QueryIntegerOr(20).transform((limit) => (limit >= 1 && limit <= 50 ? limit : 20)),
+  offset: adminV1QueryIntegerOr(0).transform((offset) => (offset >= 0 ? offset : 0)),
 })
 
 const adminDashboardWorkspacePreflightQuerySchema = z.object({

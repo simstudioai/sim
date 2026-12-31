@@ -92,6 +92,7 @@ describe('workspace file record reads', () => {
     await observeContentDelivery(admitAll, () =>
       readWorkspaceFileContentRecord.execute({
         principal: createCopilotChatFilePrincipal({
+          userIsActing: true,
           userId: 'user-1',
           workspaceId: 'workspace-1',
           chatId: 'chat-1',

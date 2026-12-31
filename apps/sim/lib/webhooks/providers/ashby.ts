@@ -140,8 +140,7 @@ export const ashbyHandler: WebhookProviderHandler = {
     const data = (b.data as Record<string, unknown>) || {}
     const application = data.application as Record<string, unknown> | undefined
     const currentInterviewStage = application?.currentInterviewStage as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
 
     return {
       input: {

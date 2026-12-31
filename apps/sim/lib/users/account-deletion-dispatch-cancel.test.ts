@@ -44,8 +44,8 @@ describe('deleteUserAccount and the governed-subject foreign key', () => {
     const cancelled = dbChainMockFns.set.mock.calls.find(
       ([patch]) => (patch as { status?: string }).status === 'cancelled'
     )
-    expect(cancelled).toBeDefined()
-    expect((cancelled?.[0] as { cancelledAt?: Date }).cancelledAt).toBeInstanceOf(Date)
+    if (!cancelled) throw new Error('no dispatch was cancelled')
+    expect((cancelled[0] as { cancelledAt?: Date }).cancelledAt).toBeInstanceOf(Date)
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(schemaMock.user)
   })
 

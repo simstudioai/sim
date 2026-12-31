@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
-  type CredentialGroupOptionConfig,
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  type CredentialGroupOptionConfig,
   organization,
   user,
   workspace,

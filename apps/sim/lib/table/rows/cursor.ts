@@ -1,4 +1,4 @@
-import { compareStrings } from '@sim/utils/string'
+import { canonicalJson, isRecordLike } from '@sim/utils/object'
 /**
  * Opaque pagination cursor for the v2 table-query surface.
  *
@@ -18,8 +18,7 @@ import { compareStrings } from '@sim/utils/string'
  * Every shape is stamped with the query it was produced under — see
  * {@link assertCursorQueryBinding}.
  */
-
-import { canonicalJson, isRecordLike } from '@sim/utils/object'
+import { compareStrings } from '@sim/utils/string'
 import { canonicalUnorderedArray, fingerprint } from '@/lib/api/cursor-binding'
 import { TableQueryValidationError } from '@/lib/table/errors'
 import type { Filter, Sort, TablePredicate, TableRow, TableRowsCursor } from '@/lib/table/types'

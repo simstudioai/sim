@@ -1,10 +1,11 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { compareStrings } from '@sim/utils/string'
+import { recordContentUse } from '@/lib/content-use/record'
 import {
   type AuthorizedWorkspaceUseCaseContext,
   ContentRefusedError,
-  capabilityGovernedPrincipalUserId,
+  workspaceCapabilitySubject,
 } from '@/lib/core/application'
 import { requireAdmittedContent } from '@/lib/core/application/content-delivery'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -60,6 +61,8 @@ export interface DownloadWorkspaceFileItemsResult {
   renderedDocuments: Map<string, Buffer>
   declaredBytes: number
   excludedFileIds: string[]
+  /** Every file the archive's bytes carry: the zipped files and those their renders embedded. */
+  usedFileIds: string[]
 }
 
 function validationError(message: string): never {
@@ -88,22 +91,20 @@ async function requireDownloadCapability({
    * withholds; declaring the capability on `files.download` would take away
    * saving one file too. `context.fileId` is the same single-file predicate the
    * resource authorization already resolved, reused so the two cannot drift.
-   * Asserted against whoever the funnel would have judged, from its own rule —
-   * nobody, for a workspace key or an executor run. A run carries the role of
-   * whoever triggered it but not their capabilities, and reading the subject
+   * Asserted against whoever the funnel would have judged, from its own rule: a
+   * workspace key is held to the workspace's group, an executor run is exempt.
+   * A run carries the role of whoever triggered it but not their capabilities, and reading the subject
    * straight off the principal would have re-applied here exactly the
    * capability `authorizeWorkspaceOperation` exempts a subject-bearing executor
    * from.
    */
   if (context.fileId === undefined) {
-    const actingUserId = capabilityGovernedPrincipalUserId(principal)
-    if (actingUserId) {
-      await assertWorkspaceCapability(
-        actingUserId,
-        context.workspaceId,
-        'files.bulk_download',
-        context.workspaceOrganizationId
-      )
+    const subject = workspaceCapabilitySubject(principal)
+    if (subject) {
+      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'files.bulk_download', {
+        grants: subject.grants,
+        organizationId: context.workspaceOrganizationId,
+      })
     }
   }
 }
@@ -202,15 +203,13 @@ async function executeDownloadWorkspaceFileItems({
 
   await downloadWorkspaceFileItems.authorize({ principal, input })
   if (context.fileId === undefined) {
-    const actingUserId = capabilityGovernedPrincipalUserId(principal)
-    if (actingUserId) {
+    const subject = workspaceCapabilitySubject(principal)
+    if (subject) {
       // permission-group-enforced: files.bulk_download — publication must use the current archive capability.
-      await assertWorkspaceCapability(
-        actingUserId,
-        context.workspaceId,
-        'files.bulk_download',
-        context.workspaceOrganizationId
-      )
+      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'files.bulk_download', {
+        grants: subject.grants,
+        organizationId: context.workspaceOrganizationId,
+      })
     }
   }
   const [currentFiles, currentFolders] = await Promise.all([
@@ -269,6 +268,7 @@ async function executeDownloadWorkspaceFileItems({
     renderedDocuments,
     /** Counted over what is zipped, after any rendered document whose contributors were refused. */
     declaredBytes,
+    usedFileIds: receipts.flatMap((receipt) => receipt.files.map((file) => file.id)),
   }
 }
 
@@ -304,7 +304,10 @@ export const downloadWorkspaceFileItems = defineAuthorizedWorkspaceFileUseCase({
       metadata: {
         fileCount: result.filesToZip.length,
         totalBytes: result.declaredBytes,
+        fileIds: result.filesToZip.map((file) => file.id),
+        fileNames: result.filesToZip.map((file) => file.name),
       },
     }
   },
+  afterSuccess: ({ result }) => recordContentUse({ fileIds: result.usedFileIds }),
 })

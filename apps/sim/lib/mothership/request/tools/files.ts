@@ -1,8 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { stripSurroundingSlashes } from '@sim/utils/string'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
-import { RunFunction, UserTable } from '@/lib/mothership/generated/tool-catalog-v1'
+import { RunFunction } from '@/lib/mothership/generated/tool-catalog-v1'
 import { CopilotOutputFileOutcome } from '@/lib/mothership/observability/trace-attribute-values'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceEvent } from '@/lib/mothership/observability/trace-events'
@@ -48,8 +50,6 @@ export function outputWriteFailure(
   }
 }
 
-const OUTPUT_PATH_TOOLS: Set<string> = new Set([RunFunction.id, UserTable.id])
-
 export type OutputFormat = 'json' | 'csv' | 'txt' | 'md' | 'html'
 
 const EXT_TO_FORMAT: Record<string, OutputFormat> = {
@@ -75,7 +75,6 @@ export const FORMAT_TO_CONTENT_TYPE: Record<OutputFormat, string> = {
  *
  * Only unwraps when both keys are present — that's the unique shape of
  * `run_function` (see `apps/sim/tools/function/types.ts` `CodeExecutionOutput`).
- * `user_table` returns `{ data, message, success }` which is left alone.
  */
 function unwrapFunctionExecuteOutput(output: unknown): unknown {
   if (!output || typeof output !== 'object' || Array.isArray(output)) return output
@@ -105,7 +104,7 @@ export function extractTabularData(output: unknown): Record<string, unknown>[] |
 
   const obj = output as Record<string, unknown>
 
-  // user_table query_rows shape: { data: { rows: [{ data: {...} }], totalCount } }
+  // A table rows query's shape: { data: { rows: [{ data: {...} }], totalCount } }
   if (isRecordLike(obj.data)) {
     const data = obj.data as Record<string, unknown>
     if (Array.isArray(data.rows) && data.rows.length > 0) {
@@ -121,7 +120,7 @@ export function extractTabularData(output: unknown): Record<string, unknown>[] |
 }
 
 export function normalizeOutputWorkspaceFileName(outputPath: string): string {
-  const segments = decodeVfsPathSegments(outputPath.trim().replace(/^\/+|\/+$/g, ''))
+  const segments = decodeVfsPathSegments(stripSurroundingSlashes(outputPath.trim()))
   const fileName = segments.at(-1)
   if (!fileName) {
     throw new Error('Output path must include a file name')
@@ -350,7 +349,7 @@ export async function maybeWriteOutputToFile(
   context: ExecutionContext
 ): Promise<ToolCallResult> {
   if (!result.success || !result.output) return result
-  if (!OUTPUT_PATH_TOOLS.has(toolName)) return result
+  if (toolName !== RunFunction.id) return result
 
   const outputFiles = getOutputFileDeclarations(params).filter((file) => !file.sandboxPath)
   if (outputFiles.length === 0) return result
@@ -482,11 +481,7 @@ export async function maybeWriteOutputToFile(
         logger.info('Tool output written to file', {
           toolName,
           outputCount: writtenFiles.length,
-          files: writtenFiles.map((file) => ({
-            fileId: file.id,
-            vfsPath: file.vfsPath,
-            size: file.bytes,
-          })),
+          files: writtenFiles.map((file) => ({ fileId: file.id, size: file.bytes })),
         })
 
         return {
@@ -525,8 +520,8 @@ export async function maybeWriteOutputToFile(
         )
         logger.warn('Failed to write tool output to file', {
           toolName,
-          outputPaths: outputFiles.map((file) => file.path),
-          error: projectedMessage,
+          outputCount: outputFiles.length,
+          error: getSafeErrorDiagnostics(err),
         })
         span.setAttribute(TraceAttr.CopilotOutputFileOutcome, CopilotOutputFileOutcome.Failed)
         span.addEvent(TraceEvent.CopilotOutputFileError, {

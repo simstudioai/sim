@@ -15,10 +15,10 @@ import {
   printFields,
   readFields,
 } from '../declaration/field-table'
-import { type FieldReport, fieldPointer, fieldReporter, readObject } from '../declaration/fields'
+import { fieldPointer, type FieldReport, fieldReporter, readObject } from '../declaration/fields'
 import { printDeclaration } from '../declaration/print'
 import { readDeclaration } from '../declaration/read'
-import { diagnostic, resourceOf, type WorkspaceDiagnostic, wholeFile } from '../diagnostics'
+import { diagnostic, resourceOf, wholeFile, type WorkspaceDiagnostic } from '../diagnostics'
 import { fingerprintOf } from '../fingerprint'
 import { type FileKind, type GroupedPaths, KIND_DIRS, type KindCodec } from '../kind'
 

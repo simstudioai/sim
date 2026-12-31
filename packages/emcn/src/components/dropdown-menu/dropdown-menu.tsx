@@ -188,7 +188,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
         /* An open submenu keeps its trigger on the selected surface — including while
            the pointer is on it, so walking into the submenu doesn't drop the trigger
            back to the hover fill. */
-        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default select-none text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[14px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
+        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-[14px] [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
         inset && 'pl-7',
         className
       )}
@@ -225,8 +225,9 @@ DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayNam
  * it here so consumers can prevent the default open-focus behavior — useful
  * when a sibling input must retain focus while the menu mounts.
  */
-interface DropdownMenuContentProps
-  extends React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> {
+interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
+  typeof DropdownMenuPrimitive.Content
+> {
   /**
    * Fires when the content mounts and focus is about to move into it. Call
    * `event.preventDefault()` to skip Radix's auto-focus.
@@ -372,7 +373,7 @@ const DropdownMenuItem = React.forwardRef<
             indicator={actionIndicator}
             open={actionOpen}
             actionRef={actionRef}
-            className='-translate-y-1/2 absolute top-1/2 right-1'
+            className='absolute top-1/2 right-1 -translate-y-1/2'
           >
             {action}
           </RowActions>
@@ -430,7 +431,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default select-none whitespace-nowrap pl-7 text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-7 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
       className
     )}
     checked={checked}
@@ -453,7 +454,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default select-none whitespace-nowrap pl-7 text-[var(--text-body)] outline-hidden ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-7 whitespace-nowrap text-[var(--text-body)] outline-hidden select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50`,
       className
     )}
     {...props}
@@ -542,7 +543,7 @@ const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <span
       className={cn(
-        'ml-auto shrink-0 pl-3 text-[var(--text-muted)] text-caption tabular-nums',
+        'ml-auto shrink-0 pl-3 text-caption text-[var(--text-muted)] tabular-nums',
         className
       )}
       {...props}

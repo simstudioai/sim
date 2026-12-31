@@ -8,10 +8,10 @@ import {
   checkWorkflowDir,
   readCheckDeclarations,
   reportCheck,
-  type StrictOptions,
   strictFlags,
   strictHelp,
   strictMode,
+  type StrictOptions,
   typeCheckWorkspace,
 } from './source-check'
 import {
@@ -25,11 +25,11 @@ import {
 } from './source-dir'
 import { cachedCatalog, cachedSourceCatalog, refreshTsconfigs } from './source-tree'
 import {
-  TYPES_HELP,
   type TypeCheck,
-  type TypesOptions,
   typeCheck,
+  TYPES_HELP,
   typesFlag,
+  type TypesOptions,
   withStaleEnvTypes,
   withStaleTableHints,
 } from './source-types'

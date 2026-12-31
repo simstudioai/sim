@@ -42,17 +42,11 @@ vi.mock('@/lib/mothership/tools/organization-secret-mount', () => ({
 }))
 vi.mock('@/tools', () => toolsMock)
 
-const modelSelectorEnabled = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/mothership/feature-flags', () => ({
-  isMothershipModelSelectorEnabled: modelSelectorEnabled,
-}))
 const continuationAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/mothership/application/authorize-chat-callback', () => ({
   authorizeCopilotChatCallback: continuationAuth,
   checkCopilotContinuationBilling: vi.fn().mockResolvedValue({ blocked: false }),
 }))
-
-afterAll(resetEnvironmentUtilsMock)
 
 const {
   mockForceFailHungToolCall,
@@ -74,7 +68,6 @@ const {
   mockEnv: {
     INTERNAL_API_SECRET: 'transport-test-secret-000000000000000000',
     COPILOT_API_KEY: undefined as string | undefined,
-    MOTHERSHIP_BENCHMARK_URL: 'https://benchmark.test',
   },
 }))
 
@@ -159,7 +152,6 @@ vi.mock('@/lib/core/config/env', async (original) => ({
   env: mockEnv,
   envBoolean: vi.fn(() => undefined),
   getEnv: vi.fn((key: string) => (key === 'NEXT_PUBLIC_APP_URL' ? 'http://localhost:3000' : '')),
-  isFalsy: vi.fn((value: string | undefined) => value === 'false'),
 }))
 
 vi.mock('@/lib/mothership/persistence/tool-permission/auto-allow', () => ({
@@ -260,7 +252,10 @@ mockFilterModelSafeWorkspaceFileAttachments.mockImplementation(
   async (attachments: unknown[]) => attachments
 )
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetEnvironmentUtilsMock()
+})
 
 const SCHEMA_CONTROL_KEYS = [
   '$schema',
@@ -272,7 +267,6 @@ const SCHEMA_CONTROL_KEYS = [
 
 describe('runCopilotLifecycle', () => {
   beforeEach(() => {
-    modelSelectorEnabled.mockResolvedValue(false)
     mockExecuteAppTool.mockResolvedValue({ success: true, output: { result: 'ok' } })
     mockMaterializeOrganizationSecrets.mockResolvedValue({
       envVars: { GRAFANA_API_KEY: 'test-org-token' },
@@ -285,11 +279,7 @@ describe('runCopilotLifecycle', () => {
     mockPayerHasChatAccess.mockResolvedValue(true)
     continuationAuth.mockResolvedValue(undefined)
     mockEnv.COPILOT_API_KEY = undefined
-    setEnvFlags({
-      isHosted: false,
-      isCopilotToolPermissionsEnabled: false,
-      isMothershipBenchmarkEnabled: false,
-    })
+    setEnvFlags({ isHosted: false, isCopilotToolPermissionsEnabled: false })
     mockGetAutoAllowedTools.mockResolvedValue(new Set<string>())
     mockGetUserPermissionConfig.mockResolvedValue(null)
     mockPendingToolWaitBudgetMs.mockImplementation(() => 60_000)
@@ -907,60 +897,30 @@ describe('runCopilotLifecycle', () => {
     })
   })
 
-  it.each(['/api/mothership', '/api/copilot', '/api/mothership/execute'])(
-    'forces benchmark checkpoint transport over caller claims on %s',
-    async (workerRoute) => {
-      setEnvFlags({ isMothershipBenchmarkEnabled: true })
-      let captured = ''
-      mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
-        captured = String(request.body)
-      })
-      await runCopilotLifecycle(
-        { message: 'hello', simConnection: { mode: 'direct' } },
-        {
-          userId: 'user-1',
-          workspaceId: 'ws-1',
-          benchmark: 'distill',
-          workerRoute,
-        }
-      )
-      expect(JSON.parse(captured).simConnection).toEqual({
-        mode: 'checkpoint',
-        channelId: expect.stringMatching(/^[a-f0-9]{64}$/),
-      })
-      expect(captured).not.toContain(mockEnv.INTERNAL_API_SECRET)
+  it('attaches BYOK without letting a hosted model pick override it', async () => {
+    mockResolveEnterpriseByokKey.mockResolvedValueOnce('sk-ant-enterprise-test')
+    const payload = {
+      message: 'hi',
+      workspaceId: 'ws-ent',
+      messageId: 'stream-byok-attach',
+      modelSelection: { model: 'claude-opus-5-5', fastMode: false },
     }
-  )
+    let capturedRequestBody = ''
+    mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
+      capturedRequestBody = String(request.body)
+    })
 
-  it.each([false, true])(
-    'attaches BYOK without letting a hidden hosted default override it (advanced=%s)',
-    async (advanced) => {
-      modelSelectorEnabled.mockResolvedValue(advanced)
-      mockResolveEnterpriseByokKey.mockResolvedValueOnce('sk-ant-enterprise-test')
-      const payload = {
-        message: 'hi',
-        workspaceId: 'ws-ent',
-        messageId: 'stream-byok-attach',
-        modelSelection: { model: advanced ? 'claude-opus-5-5' : 'gpt-6-astra', fastMode: false },
-      }
-      let capturedRequestBody = ''
-      mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
-        capturedRequestBody = String(request.body)
-      })
+    await runCopilotLifecycle(payload, {
+      userId: 'user-1',
+      workspaceId: 'ws-ent',
+      executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-ent' },
+      resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
+    })
 
-      await runCopilotLifecycle(payload, {
-        userId: 'user-1',
-        workspaceId: 'ws-ent',
-        executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-ent' },
-        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
-      })
-
-      const sent = JSON.parse(capturedRequestBody)
-      expect(sent.byokApiKey).toBe('sk-ant-enterprise-test')
-      if (advanced) expect(sent.modelSelection).toEqual(payload.modelSelection)
-      else expect(sent).not.toHaveProperty('modelSelection')
-    }
-  )
+    const sent = JSON.parse(capturedRequestBody)
+    expect(sent.byokApiKey).toBe('sk-ant-enterprise-test')
+    expect(sent).not.toHaveProperty('modelSelection')
+  })
 
   it('removes a previous key when fresh enterprise resolution returns none', async () => {
     mockResolveEnterpriseByokKey.mockResolvedValueOnce(null)
@@ -2128,6 +2088,87 @@ describe('runCopilotLifecycle', () => {
         error: 'publisher closed after stop',
       })
     )
+  })
+
+  describe('interactive answer segments', () => {
+    function streamText(context: StreamingContext, chunk: string) {
+      context.accumulatedContent += chunk
+    }
+
+    function callTool(context: StreamingContext) {
+      context.answerBreaks.set(
+        `tool-${context.answerBreaks.size}`,
+        context.accumulatedContent.length
+      )
+    }
+
+    function runInteractive() {
+      return runCopilotLifecycle(
+        { message: 'hello', messageId: 'stream-1' },
+        {
+          userId: 'user-1',
+          workspaceId: 'ws-1',
+          chatId: 'chat-1',
+          executionId: 'exec-1',
+          runId: 'run-1',
+          executionContext: {
+            userId: 'user-1',
+            workflowId: '',
+            workspaceId: 'ws-1',
+            chatId: 'chat-1',
+          },
+          interactive: true,
+          onError: vi.fn(),
+        }
+      )
+    }
+
+    it.each([
+      ['separates text a tool call splits', ['A.', 'tool', 'B.'], 'A.\n\nB.'],
+      ['adds no blank line after a segment ending in a newline', ['A.\n', 'tool', 'B.'], 'A.\nB.'],
+      [
+        'adds no blank line before a segment starting with a newline',
+        ['A.', 'tool', '\nB.'],
+        'A.\nB.',
+      ],
+      ['skips a tool with no text after it', ['A.', 'tool', 'tool'], 'A.'],
+      ['concatenates chunks of one segment unchanged', ['Hel', 'lo ', 'there.'], 'Hello there.'],
+      [
+        'skips a whitespace-only segment between tools',
+        ['A.', 'tool', ' ', 'tool', 'B.'],
+        'A.\n\nB.',
+      ],
+    ])('%s', async (_label, parts, expected) => {
+      mockRunStreamLoop.mockImplementationOnce(
+        async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
+          parts.forEach((part) => {
+            if (part === 'tool') callTool(context)
+            else streamText(context, part)
+          })
+        }
+      )
+
+      const result = await runInteractive()
+
+      expect(result.content).toBe(expected)
+    })
+
+    it('separates segments of a turn whose stream throws', async () => {
+      mockRunStreamLoop.mockImplementationOnce(
+        async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
+          streamText(context, 'A.')
+          callTool(context)
+          streamText(context, 'B.')
+          throw new Error('worker connection lost')
+        }
+      )
+
+      const result = await runInteractive()
+
+      expect(result).toEqual(
+        expect.objectContaining({ success: false, cancelled: false, content: 'A.\n\nB.' })
+      )
+    })
   })
 
   it('uses the final post-tool assistant content for headless results', async () => {

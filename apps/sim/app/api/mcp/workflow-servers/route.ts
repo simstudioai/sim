@@ -4,19 +4,19 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
-import { createWorkflowMcpServerBodySchema } from '@/lib/api/contracts/workflow-mcp-servers'
+import { createWorkflowMcpServerContract } from '@/lib/api/contracts/workflow-mcp-servers'
+import {
+  defineInternalJsonRoute,
+  internalOrchestrationErrorPolicy,
+  internalRateLimits,
+  internalSessionAuth,
+} from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import {
-  mcpBodyReadErrorResponse,
-  readMcpJsonBodyWithLimit,
-  withMcpAuth,
-} from '@/lib/mcp/middleware'
-import { performCreateWorkflowMcpServer } from '@/lib/mcp/orchestration'
-import {
-  createMcpErrorResponse,
-  createMcpSuccessResponse,
-  mcpOrchestrationStatus,
-} from '@/lib/mcp/utils'
+import { mcpServerOperations } from '@/lib/mcp/application/operations'
+import { createWorkflowMcpDeploymentServer } from '@/lib/mcp/application/workflow-deployments'
+import { withMcpAuth } from '@/lib/mcp/middleware'
+import { createMcpErrorResponse, createMcpSuccessResponse } from '@/lib/mcp/utils'
+import { toWorkflowMcpServerResponse } from '@/app/api/mcp/workflow-servers/presenters'
 
 const logger = createLogger('WorkflowMcpServersAPI')
 
@@ -97,67 +97,29 @@ export const GET = withRouteHandler(
 )
 
 /**
- * POST - Create a new workflow MCP server
+ * POST - Create a new workflow MCP server. Authorization (workspace admin and
+ * the `deploy.mcp` capability) and audit belong to the use case the v2 API and
+ * the Assistant call as well.
  */
-export const POST = withRouteHandler(
-  withMcpAuth(
-    'write',
-    'deploy.mcp'
-  )(
-    async (
-      request: NextRequest,
-      { userId, userName, userEmail, workspaceId, requestId, permission }
-    ) => {
-      try {
-        const rawBody = await readMcpJsonBodyWithLimit(request)
-        const parsedBody = createWorkflowMcpServerBodySchema.safeParse(rawBody)
-
-        if (!parsedBody.success) {
-          return createMcpErrorResponse(parsedBody.error, 'Invalid request format', 400)
-        }
-
-        const body = parsedBody.data
-
-        logger.info('Creating workflow MCP server:', {
-          requestId,
-          name: body.name,
-          workspaceId,
-          workflowIds: body.workflowIds,
-        })
-
-        const result = await performCreateWorkflowMcpServer({
-          workspaceId,
-          userId,
-          actorName: userName,
-          actorEmail: userEmail,
-          name: body.name,
-          description: body.description,
-          isPublic: body.isPublic,
-          allowVisibilityChange: permission === 'admin',
-          workflowIds: body.workflowIds,
-        })
-        if (!result.success || !result.server) {
-          return createMcpErrorResponse(
-            new Error(result.error || 'Failed to create workflow MCP server'),
-            result.error || 'Failed to create workflow MCP server',
-            mcpOrchestrationStatus(result.errorCode)
-          )
-        }
-
-        const { server } = result
-        const addedTools = result.addedTools || []
-
-        logger.info(`Successfully created workflow MCP server: ${body.name} (ID: ${server.id})`, {
-          requestId,
-        })
-
-        return createMcpSuccessResponse({ server, addedTools }, 201)
-      } catch (error) {
-        const bodyErrorResponse = mcpBodyReadErrorResponse(error, request)
-        if (bodyErrorResponse) return bodyErrorResponse
-        logger.error('Error creating workflow MCP server:', error, { requestId })
-        return createMcpErrorResponse(toError(error), 'Failed to create workflow MCP server', 500)
-      }
-    }
-  )
-)
+export const POST = defineInternalJsonRoute({
+  contract: createWorkflowMcpServerContract,
+  auth: internalSessionAuth,
+  operation: mcpServerOperations.createWorkflowDeploymentServer,
+  rateLimit: internalRateLimits.none({
+    reason:
+      'Authenticated workspace UI MCP server management retains its existing admission policy.',
+  }),
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ body }) => ({
+    workspaceId: body.workspaceId,
+    name: body.name,
+    description: body.description,
+    isPublic: body.isPublic,
+    workflowIds: body.workflowIds,
+  }),
+  useCase: createWorkflowMcpDeploymentServer,
+  present: ({ server, addedTools }) => ({
+    success: true as const,
+    data: { server: toWorkflowMcpServerResponse(server), addedTools },
+  }),
+})

@@ -4,15 +4,21 @@ import { dirname, join } from 'node:path'
 import { stripVersionSuffix } from '@sim/utils/string'
 /**
  * Verifies the registry-free integration catalog matches the executable block
- * registry fields that deployment availability depends on.
+ * registry fields that deployment availability depends on, and that every
+ * block's `docsLink` opens a page the docs site has.
  */
+import { LoopTool } from '../apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/loop/loop-config'
+import { ParallelTool } from '../apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { BLOCK_REGISTRY } from '../apps/sim/blocks/registry-maps'
 import { AuthMode, type BlockConfig } from '../apps/sim/blocks/types'
-import { INTEGRATION_METADATA } from '../packages/deployment-config/src/integration-metadata'
+import {
+  INTEGRATION_METADATA,
+  type IntegrationMetadata,
+} from '../packages/deployment-config/src/integration-metadata'
 import integrationsJson from '../packages/deployment-config/src/integrations.json'
-import { DOCS_ORIGIN, DOCS_OUTPUT_PATH, defaultIntegrationDocsUrl } from './generate-docs'
+import { defaultIntegrationDocsUrl, DOCS_ORIGIN, DOCS_OUTPUT_PATH } from './generate-docs'
 
-type CatalogAuthType = 'oauth' | 'api-key' | 'none'
+type CatalogAuthType = IntegrationMetadata['authType']
 
 interface CatalogEntry {
   type: string
@@ -34,6 +40,7 @@ function resolveAuthType(block: BlockConfig): CatalogAuthType {
   ) {
     return 'api-key'
   }
+  if (block.subBlocks.some((subBlock) => subBlock.password)) return 'credentials'
   return 'none'
 }
 
@@ -76,50 +83,64 @@ function expectedEntry(block: BlockConfig): CatalogEntry {
   }
 }
 
-/**
- * A `docsLink` path carries its own section segment (`integrations/…`), so it
- * resolves against the locale root rather than the integrations directory.
- */
-const DOCS_LOCALE_ROOT = dirname(DOCS_OUTPUT_PATH)
+function isVisibleIntegration(block: BlockConfig): boolean {
+  return block.category === 'tools' && !block.hideFromToolbar && !block.preview
+}
+
+/** Whether the docs site has an authored page at a URL path such as `/integrations/slack`. */
+function docsPageExists(path: string): boolean {
+  const page = join(dirname(DOCS_OUTPUT_PATH), path)
+  return existsSync(`${page}.mdx`) || existsSync(join(page, 'index.mdx'))
+}
 
 /**
- * Verifies every visible integration's `docsLink` resolves to a real Sim docs
- * page.
+ * Verifies every block's `docsLink` points straight at an authored Sim docs
+ * page, not at a redirect. Hidden and superseded blocks count: placed copies
+ * still show the link. A `preview` block is skipped, because the generator
+ * writes its page only once it is released.
  *
- * A hand-written `docsLink` overrides {@link defaultIntegrationDocsUrl}, so a
- * typo — a hyphen where the page uses an underscore, a stale `tools/` prefix,
- * or a vendor URL pasted in place of ours — silently ships a link that misses
- * Sim's own page, and no other check looks at it. Every visible integration
- * gets a generated page, so pointing anywhere else is always a mistake; link to
- * the vendor from `BlockMeta.url` instead.
+ * A visible integration must link to its own generated page
+ * ({@link defaultIntegrationDocsUrl}); the vendor's docs belong on
+ * `BlockMeta.url`.
  */
-function verifyDocsLinks(blocks: readonly BlockConfig[]): void {
+function verifyDocsLinks(): void {
   const issues: string[] = []
-  for (const block of blocks) {
-    const docsLink = block.docsLink ?? defaultIntegrationDocsUrl(block.type)
-    if (!docsLink.startsWith(DOCS_ORIGIN)) {
-      issues.push(
-        `"${block.type}" docsLink points outside ${DOCS_ORIGIN} (${docsLink}) — link to Sim's own page and put the vendor's docs on BlockMeta.url`
-      )
+  const links: { type: string; docsLink: string }[] = [LoopTool, ParallelTool]
+  const previews: string[] = []
+  for (const block of Object.values(BLOCK_REGISTRY)) {
+    if (block.preview) {
+      previews.push(block.type)
       continue
     }
-    const page = docsLink.slice(DOCS_ORIGIN.length)
-    if (!existsSync(join(DOCS_LOCALE_ROOT, `${page}.mdx`))) {
-      issues.push(`"${block.type}" docsLink 404s — no docs page at en/${page}.mdx (${docsLink})`)
+    const ownPage = isVisibleIntegration(block) ? defaultIntegrationDocsUrl(block.type) : undefined
+    const docsLink = block.docsLink ?? ownPage
+    if (ownPage && docsLink !== ownPage) {
+      issues.push(`"${block.type}" links to ${docsLink} instead of its own page ${ownPage}`)
+    } else if (docsLink) {
+      links.push({ type: block.type, docsLink })
     }
   }
+
+  for (const { type, docsLink } of links) {
+    if (!docsLink.startsWith(DOCS_ORIGIN)) {
+      issues.push(`"${type}" links outside ${DOCS_ORIGIN}: ${docsLink}`)
+    } else if (!docsPageExists(new URL(docsLink).pathname)) {
+      issues.push(`"${type}" links to a page that does not exist: ${docsLink}`)
+    }
+  }
+
   if (issues.length > 0) {
     throw new Error(
-      `Integration docs links are broken:\n- ${issues.join('\n- ')}\nPoint docsLink at an existing page, or drop it to use the generated default.`
+      `Block docs links are broken:\n- ${issues.join('\n- ')}\nFor a new or newly released block, run \`bun run generate:docs\`. Otherwise point docsLink at an existing page under apps/docs/content/docs.`
     )
   }
+  process.stdout.write(
+    `All ${links.length} block docs links open a page (skipped unreleased: ${previews.join(', ') || 'none'}).\n`
+  )
 }
 
 function verifyIntegrationCatalog(): void {
-  const expected = Object.values(BLOCK_REGISTRY).filter(
-    (block) => block.category === 'tools' && !block.hideFromToolbar && !block.preview
-  )
-  verifyDocsLinks(expected)
+  const expected = Object.values(BLOCK_REGISTRY).filter(isVisibleIntegration)
   const expectedBaseTypes = new Map<string, string>()
   for (const block of expected) {
     const baseType = stripVersionSuffix(block.type)
@@ -198,4 +219,5 @@ function verifyIntegrationCatalog(): void {
   )
 }
 
+verifyDocsLinks()
 verifyIntegrationCatalog()

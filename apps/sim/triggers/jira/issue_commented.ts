@@ -24,10 +24,7 @@ export const jiraIssueCommentedTrigger: TriggerConfig = {
     triggerId: 'jira_issue_commented',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('comment_created'),
-    extraFields: buildJiraExtraFields(
-      'jira_issue_commented',
-      'Filter which issue comments trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_issue_commented', true),
   }),
 
   outputs: buildCommentOutputs(),

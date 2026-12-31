@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/internal', () => authInternalMock)
 
+import { PiiMaskMemo } from '@/lib/guardrails/mask-client'
 import {
   BINARY_CONTENT_REDACTED_MARKER,
   PiiRedactionError,
@@ -135,6 +136,40 @@ const encodedFile = Buffer.from(
   Array.from({ length: 48 * 1024 }, (_, i) => (i * 7919 + 13) % 256)
 ).toString('base64')
 
+describe('one execution log masked in two calls with a shared memo', () => {
+  const output = { answer: 'Ada Lovelace', id: 'b1' }
+
+  it('sends the second call only the strings the first did not', async () => {
+    const maskMemo = new PiiMaskMemo()
+    const options = { entityTypes: ['PERSON'], maskMemo }
+
+    await redactPIIFromExecution({ traceSpans: [{ output }] }, options)
+    const rest = await redactPIIFromExecution(
+      { finalOutput: output, executionState: { blockStates: { b1: { output } }, note: 'new' } },
+      options
+    )
+
+    expect(sentTexts()).toEqual(['Ada Lovelace', 'b1', 'new'])
+    expect(rest.finalOutput).toEqual({ answer: 'MASKED(Ada Lovelace)', id: 'MASKED(b1)' })
+  })
+
+  it('masks again under a different policy', async () => {
+    const maskMemo = new PiiMaskMemo()
+
+    await redactPIIFromExecution({ finalOutput: output }, { entityTypes: ['PERSON'], maskMemo })
+    await redactPIIFromExecution(
+      { finalOutput: output },
+      {
+        entityTypes: ['PERSON'],
+        customPatterns: [{ name: 'Id', regex: 'b\\d', replacement: 'ID' }],
+        maskMemo,
+      }
+    )
+
+    expect(sentTexts()).toEqual(['Ada Lovelace', 'b1', 'Ada Lovelace', 'b1'])
+  })
+})
+
 describe('encoded binary content', () => {
   it('replaces encoded file bodies in a persisted log without sending them to Presidio', async () => {
     const payload = {
@@ -191,6 +226,18 @@ describe('encoded binary content', () => {
 
     expect(result.finalOutput).toBe(`MASKED(${text})`)
     expect(sentTexts()).toEqual([text])
+  })
+})
+
+describe('mask priority', () => {
+  it('masks the execution log as background work and live values as interactive work', async () => {
+    await redactPIIFromExecution({ finalOutput: 'log' }, { entityTypes: [] })
+    await redactObjectStrings({ text: 'live' }, { entityTypes: [] })
+
+    expect(maskRoute.mock.calls.map(([, init]) => JSON.parse(init.body).priority)).toEqual([
+      'background',
+      'interactive',
+    ])
   })
 })
 

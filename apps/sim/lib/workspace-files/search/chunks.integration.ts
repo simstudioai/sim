@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DB_POOL_PROFILES } from '@sim/db/pool-profiles'
+import * as appSchema from '@sim/db/schema'
 import { withUtcTimestamps } from '@sim/db/timestamps'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -32,8 +34,10 @@ vi.mock('@/lib/uploads/documents/compile', () => ({ resolveServableDoc: vi.fn() 
 vi.mock('@/lib/file-parsers', () => ({ parseBuffer: vi.fn(), isSupportedFileType: vi.fn() }))
 
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { probeFileSearchCandidates } from '@/lib/workspace-files/search/candidates'
 import {
   FILE_SEARCH_BUILD_ABANDONED_REASON,
+  FILE_SEARCH_CHUNK_BYTES,
   FILE_SEARCH_CLEANUP_BATCH_ROWS,
   FILE_SEARCH_CLEANUP_BUDGET_MS,
   FILE_SEARCH_CLEANUP_MAX_BATCHES,
@@ -53,14 +57,22 @@ import {
   beginFileSearchBuild,
   cleanupFileSearchBuilds,
   endFileSearchBuildClaim,
-  type FileSearchRevision,
   failFileSearchRevision,
+  type FileSearchRevision,
   publishFileSearchBuild,
 } from '@/lib/workspace-files/search/index-state'
 import { compileFileSearchPattern } from '@/lib/workspace-files/search/pattern'
 import { searchWorkspaceFileIndex } from '@/lib/workspace-files/search/repository'
+import { configureFileSearchTransaction } from '@/lib/workspace-files/search/transaction'
 
 const signal = new AbortController().signal
+interface PlanNode {
+  'Node Type': string
+  'Relation Name'?: string
+  'Index Name'?: string
+  'Index Cond'?: string
+  Plans?: PlanNode[]
+}
 const revision: FileSearchRevision = {
   workspaceId: 'workspace-1',
   fileId: 'file-1',
@@ -91,14 +103,15 @@ describe('chunked workspace file search on PostgreSQL', () => {
     })
   )
   const ginWriteMigration = '0364_workspace_file_search_direct_gin.sql'
+  const searchIndex = 'workspace_file_search_chunk_build_content_idx'
 
   async function applyMigration(
     migration: string,
-    matches: (statement: string) => boolean = () => true
+    matches: (statement: string) => boolean = () => true,
+    rewrite: (source: string) => string = (source) => source
   ) {
-    const source = readFileSync(
-      resolve(process.cwd(), '../../packages/db/migrations', migration),
-      'utf8'
+    const source = rewrite(
+      readFileSync(resolve(process.cwd(), '../../packages/db/migrations', migration), 'utf8')
     ).replaceAll('"public".', `"${schema}".`)
     const session = await connection.reserve()
     try {
@@ -113,13 +126,19 @@ describe('chunked workspace file search on PostgreSQL', () => {
     }
   }
 
+  /** 0364's pending-list maintenance, replayed against the search index that 0502 replaced it with. */
+  const replayGinWriteMigration = () =>
+    applyMigration(ginWriteMigration, undefined, (source) =>
+      source.replaceAll('workspace_file_search_chunk_content_idx', searchIndex)
+    )
+
   async function ginState() {
     const [state] =
       await connection`SELECT c.oid, 'fastupdate=off' = ANY(c.reloptions) AS direct_writes,
       i.indisvalid, pending.pending_pages
       FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid
       CROSS JOIN LATERAL pgstatginindex(c.oid) pending
-      WHERE c.oid = 'workspace_file_search_chunk_content_idx'::regclass`
+      WHERE c.oid = ${searchIndex}::regclass`
     return state
   }
 
@@ -155,6 +174,11 @@ describe('chunked workspace file search on PostgreSQL', () => {
     ).toBe(true)
     return build!
   }
+  /** A long line whose first fragment ends after `cut` code points of `term`, in 4-byte text. */
+  const crossing = (term: string[], cut: number) => {
+    const room = FILE_SEARCH_CHUNK_BYTES - Buffer.byteLength(term.slice(0, cut).join(''))
+    return `${'x'.repeat(room % 4)}${'😀'.repeat(Math.floor(room / 4))}${term.join('')}${'😀'.repeat(1000)}`
+  }
   const search = (query: string, mode: 'exact' | 'regex' = 'exact', maxResults = 200) =>
     searchWorkspaceFileIndex({
       workspaceId: 'workspace-1',
@@ -169,7 +193,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
   beforeAll(async () => {
     await connection`CREATE EXTENSION IF NOT EXISTS pgstattuple`
     await connection`CREATE SCHEMA ${connection(schema)}`
-    await connection`CREATE TABLE workspace (id text PRIMARY KEY)`
+    await connection`CREATE TABLE workspace (id text PRIMARY KEY, retired_at timestamp)`
     await connection`CREATE TABLE workspace_files (id text PRIMARY KEY, workspace_id text REFERENCES workspace(id) ON DELETE CASCADE,
       context text NOT NULL, content_updated_at timestamp NOT NULL, deleted_at timestamp,
       original_name text NOT NULL, key text NOT NULL DEFAULT 'key', user_id text NOT NULL DEFAULT 'owner', folder_id text, project_id text, organization_id text, chat_id text)`
@@ -192,6 +216,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
         /\bDROP TABLE IF EXISTS "workspace_file_search_/.test(statement)
     )
     await applyMigration('0485_file_search_killed_builds.sql')
+    await applyMigration('0502_file_search_chunk_build_index.sql')
     database.current = drizzle(connection)
     database.search = drizzle(searchConnection, {
       logger: {
@@ -225,14 +250,14 @@ describe('chunked workspace file search on PostgreSQL', () => {
   })
 
   it('preserves search through disabling, draining, and replaying GIN pending-list maintenance', async () => {
-    await connection`ALTER INDEX workspace_file_search_chunk_content_idx SET (fastupdate = on)`
+    await connection`ALTER INDEX ${connection(searchIndex)} SET (fastupdate = on)`
     try {
       await index('heading\nold needle αβγ\ntail')
       const before = await ginState()
       expect(before.pending_pages).toBeGreaterThan(0)
 
       /** Simulate an interrupted rollout after the storage option commits but before the drain. */
-      await connection`ALTER INDEX workspace_file_search_chunk_content_idx SET (fastupdate = off)`
+      await connection`ALTER INDEX ${connection(searchIndex)} SET (fastupdate = off)`
       await index('heading\nnew needle αβγ\ntail', await addFile('file-2'))
       expect((await ginState()).pending_pages).toBe(before.pending_pages)
       const expected = [
@@ -242,7 +267,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
       expect((await search('^(old|new) needle αβγ$', 'regex')).results).toMatchObject(expected)
 
       for (let attempt = 0; attempt < 2; attempt++) {
-        await applyMigration(ginWriteMigration)
+        await replayGinWriteMigration()
         expect(await ginState()).toMatchObject({
           oid: before.oid,
           indisvalid: true,
@@ -255,7 +280,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
       expect((await ginState()).pending_pages).toBe(0)
       expect((await search('^(old|new) needle αβγ$', 'regex')).results).toHaveLength(3)
     } finally {
-      await applyMigration(ginWriteMigration)
+      await replayGinWriteMigration()
     }
   })
 
@@ -304,6 +329,28 @@ describe('chunked workspace file search on PostgreSQL', () => {
       )
     ).toBe(true)
     expect((await search('needle')).results).toMatchObject([{ fileId: 'file-1', lineNumber: 1 }])
+  })
+
+  it('cancels a search statement that outlives its budget without terminating the connection', async () => {
+    const reader = postgres(databaseUrl, {
+      max: 1,
+      prepare: false,
+      connection: { search_path: `${schema},public` },
+    })
+    try {
+      const [before] = await reader`SELECT pg_backend_pid() AS pid`
+      const failure = await drizzle(reader, { schema: appSchema })
+        .transaction(async (tx) => {
+          await configureFileSearchTransaction(tx, { statementTimeout: 200 })
+          await tx.execute(sql`SELECT pg_sleep(2)`)
+        })
+        .catch((error: unknown) => error)
+      expect(getPostgresErrorCode(failure)).toBe('57014')
+      expect((await reader`SELECT pg_backend_pid() AS pid`)[0].pid).toBe(before.pid)
+    } finally {
+      // A terminated session leaves the client waiting on its dead connection unless forced closed.
+      await reader.end({ timeout: 0 })
+    }
   })
 
   it('bounds native GIN posting work and keeps dense-file exact and regex line results', async () => {
@@ -423,6 +470,13 @@ describe('chunked workspace file search on PostgreSQL', () => {
     await index('needle')
     expect((await search('needle')).results).toHaveLength(1)
   })
+  it('scans files in order when chunks of a retired build fill the probe', async () => {
+    await index(`needle ${'x'.repeat(8184)}\n`.repeat(300))
+    await connection`UPDATE workspace_files SET context = 'chat' WHERE id = 'file-1'`
+    await connection`UPDATE workspace_files SET context = 'workspace' WHERE id = 'file-1'`
+    await index('intro\nneedle\nneedle')
+    expect((await search('needle')).results.map((row) => row.lineNumber)).toEqual([2, 3])
+  })
   it('pages a broad query without losing or repeating logical lines', async () => {
     await index(`needle ${'x'.repeat(8184)}\n`.repeat(300))
     const result = await search('needle')
@@ -431,6 +485,76 @@ describe('chunked workspace file search on PostgreSQL', () => {
     )
     expect(result.truncated).toBe(true)
   })
+
+  it.each(['exact', 'regex'] as const)(
+    'looks up broad %s-search candidates by the full pattern and, file by file, by build',
+    async (mode) => {
+      const files = 60
+      const ts = revision.sourceContentUpdatedAt.toISOString()
+      await connection`INSERT INTO workspace_files (id, workspace_id, context, content_updated_at, original_name)
+      SELECT 'plan-file-' || n, 'workspace-1', 'workspace', ${ts}::timestamp, 'plan-' || lpad(n::text, 3, '0')
+      FROM generate_series(1, ${files}) n`
+      await connection`INSERT INTO workspace_file_search_build (id, file_id, workspace_id, source_content_updated_at)
+      SELECT 'plan-build-' || n, 'plan-file-' || n, 'workspace-1', ${ts}::timestamp FROM generate_series(1, ${files}) n`
+      // Past PostgreSQL's 1 KiB statistics width, so the planner estimates text matches as it does on real chunks.
+      await connection`INSERT INTO workspace_file_search_chunk (build_id, workspace_id, ordinal, line_start, fragment, content)
+      SELECT 'plan-build-' || f, 'workspace-1', c, c * 2 + 1, false,
+        (SELECT string_agg('term' || ((f * 7 + c * 13 + i * 31) % 400), ' ') FROM generate_series(1, 150) i) || E'\n'
+        || CASE WHEN f % 10 > 0 AND c < 5 THEN 'alpha-beta-gamma flagged' ELSE 'alpine filler' END
+      FROM generate_series(1, ${files}) f CROSS JOIN generate_series(0, 99) c`
+      await connection`UPDATE workspace_file_search_revision SET status = 'ready',
+      build_id = replace(file_id, 'plan-file-', 'plan-build-'), chunk_count = 100
+      WHERE file_id LIKE 'plan-file-%'`
+      await connection`ANALYZE workspace_file_search_chunk, workspace_file_search_revision, workspace_files`
+
+      capturedQueries.clear()
+      captureQuery = true
+      try {
+        const result = await search('alpha-beta-gamma', mode, 50)
+        expect(result.results).toHaveLength(50)
+        expect(result.truncated).toBe(true)
+      } finally {
+        captureQuery = false
+      }
+      const explain = async (kind: 'probe' | 'ordered') => {
+        const captured = capturedQueries.get(kind)
+        if (!captured) throw new Error(`The search ran no ${kind} candidate query`)
+        const [{ 'QUERY PLAN': plans }] = await connection.unsafe(
+          `EXPLAIN (FORMAT JSON) ${captured.sql}`,
+          captured.params as Parameters<typeof connection.unsafe>[1]
+        )
+        return plans[0].Plan as PlanNode
+      }
+      const conditions = async (kind: 'probe' | 'ordered') => {
+        const found: string[] = []
+        const walk = (node: PlanNode) => {
+          if (node['Index Name'] === searchIndex) found.push(String(node['Index Cond']))
+          for (const child of node.Plans ?? []) walk(child)
+        }
+        walk(await explain(kind))
+        return found
+      }
+      /** Joined before the limit, PostgreSQL may hash and recheck every candidate first. */
+      const limitedBeforeJoin = (node: PlanNode, limited = false): boolean[] => [
+        ...(node['Relation Name'] === 'workspace_file_search_chunk' ? [limited] : []),
+        ...(node.Plans ?? []).flatMap((child) =>
+          limitedBeforeJoin(
+            child,
+            node['Node Type'] === 'Limit' ||
+              (limited && !/Join|Nested Loop/.test(node['Node Type']))
+          )
+        ),
+      ]
+      expect(limitedBeforeJoin(await explain('probe'))).toEqual([true])
+      // The three-character seed `alp` also matches every `alpine` chunk; the full pattern does not.
+      expect(await conditions('probe')).toContainEqual(
+        expect.stringMatching(/fragment = false.*alpha-beta-gamma/)
+      )
+      expect(await conditions('ordered')).toContainEqual(
+        expect.stringMatching(/build_id = .*alpha-beta-gamma/)
+      )
+    }
+  )
   it('keeps unfinished builds hidden and fences an overlapping retry', async () => {
     const first = (await beginFileSearchBuild(revision))!
     const plan = planFileSearchIndex({ text: 'needle', partial: false }, signal)
@@ -496,8 +620,98 @@ describe('chunked workspace file search on PostgreSQL', () => {
     await index(`${'🙂'.repeat(2047)}🙂AbC${'x'.repeat(9000)}`)
     expect((await search('🙂AbC')).results.map((row) => row.lineNumber)).toEqual([1])
   })
+  it.each([
+    ['exact', 'cöntrâctüal'],
+    ['regex', 'cöntrâctüal\\b'],
+  ] as const)(
+    'looks %s-search fragments up by literal parts and skips parts away from a boundary',
+    async (mode, query) => {
+      const term = [...'cöntrâctüal']
+      const partsOnly = `${'x'.repeat(3000)}cöntrâc${'x'.repeat(8000)}âctüal${'x'.repeat(3000)}`
+      await index(
+        [
+          partsOnly,
+          partsOnly,
+          crossing(term, 9),
+          crossing(term, 4),
+          `${'x'.repeat(4000)} ${term.join('')} ${'x'.repeat(6000)}`,
+        ].join('\n')
+      )
+      expect((await search(query, mode)).results.map((row) => row.lineNumber)).toEqual([3, 4, 5])
+      const candidates = await drizzle(searchConnection, { schema: appSchema }).transaction((tx) =>
+        probeFileSearchCandidates(tx, {
+          owner: { entityType: 'workspace', entityId: 'workspace-1' },
+          pattern: compileFileSearchPattern(query, mode),
+        })
+      )
+      expect([...new Set(candidates?.map((candidate) => candidate.lineStart))]).toEqual([3, 4, 5])
+    }
+  )
+  it.each([
+    ['exact', 'wäöü'],
+    ['exact', 'wäöüx'],
+    ['exact', 'wäöüxy'],
+    ['regex', 'wäöüxy'],
+  ] as const)(
+    'finds a %s match for %s crossing a fragment boundary at every offset, in any case',
+    async (mode, query) => {
+      const term = [...query.toUpperCase()]
+      const cuts = Array.from({ length: term.length - 3 }, (_, i) => i + 3)
+      await index(cuts.map((cut) => crossing(term, cut)).join('\n'))
+      expect((await search(query, mode)).results.map((row) => row.lineNumber)).toEqual(
+        cuts.map((_, i) => i + 1)
+      )
+    }
+  )
+  it('looks regex fragments up with the regex operator, which folds case as the pattern does', async () => {
+    const line = `${'x'.repeat(4000)} KAPIDAN ${'x'.repeat(6000)}`
+    await index(line)
+    // `~*` matches the dotless ı to I; ILIKE lowercases both sides and does not.
+    const [folds] =
+      await connection`SELECT ${line} ~* 'kapıdan' AS regex, ${line} ILIKE '%kapıdan%' AS ilike`
+    expect(folds).toEqual({ regex: true, ilike: false })
+    expect((await search('kapıdan', 'regex')).results.map((row) => row.lineNumber)).toEqual([1])
+  })
+  it('disables plain index scans for the per-file candidate lookup and nothing after it', async () => {
+    await index(`needle ${'x'.repeat(8184)}\n`.repeat(300))
+    const plans: Array<{ query: string; settings: Record<string, string> }> = []
+    const explained = postgres(
+      databaseUrl,
+      withUtcTimestamps({
+        max: 1,
+        prepare: false,
+        fetch_types: false,
+        connection: { search_path: `${schema},public` },
+        onnotice: (notice: postgres.Notice) => {
+          const start = notice.message.indexOf('{')
+          if (start < 0) return
+          const plan = JSON.parse(notice.message.slice(start))
+          plans.push({ query: plan['Query Text'], settings: plan.Settings ?? {} })
+        },
+      })
+    )
+    const original = database.search
+    try {
+      await explained`LOAD 'auto_explain'`
+      await explained`SET auto_explain.log_min_duration = 0`
+      await explained`SET auto_explain.log_level = notice`
+      await explained`SET auto_explain.log_format = json`
+      await explained`SET auto_explain.log_settings = on`
+      database.search = drizzle(explained)
+      expect((await search('needle')).results).toHaveLength(200)
+    } finally {
+      database.search = original
+      await explained.end()
+    }
+    const ordered = plans.filter((plan) => plan.query.includes('join lateral'))
+    const lineReads = plans.filter((plan) => plan.query.includes('logical_lines'))
+    expect(ordered.length).toBeGreaterThan(0)
+    expect(lineReads.length).toBeGreaterThan(0)
+    for (const plan of ordered) expect(plan.settings).toMatchObject({ enable_indexscan: 'off' })
+    for (const plan of lineReads) expect(plan.settings).not.toHaveProperty('enable_indexscan')
+  })
   it('continues after a full page of fragment false positives', async () => {
-    await index(`${(`alpha${'x'.repeat(17000)}\n`).repeat(130)}alpha omega`)
+    await index(`${`alpha${'x'.repeat(17000)}\n`.repeat(130)}alpha omega`)
     expect((await search('alpha.*omega', 'regex')).results.map((r) => r.lineNumber)).toEqual([131])
   })
   it('rejects publication after a concurrent revision change', async () => {
@@ -813,7 +1027,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
       FROM generate_series(1, ${fileCount}) file CROSS JOIN generate_series(0, 7) chunk`
       await connection`UPDATE workspace_file_search_revision SET status = 'ready', build_id = replace(file_id, 'bench-file-', 'bench-build-'), chunk_count = 8
       WHERE file_id LIKE 'bench-file-%'`
-      await connection`SELECT gin_clean_pending_list('workspace_file_search_chunk_content_idx')`
+      await connection`SELECT gin_clean_pending_list(${searchIndex}::regclass)`
       await connection`ANALYZE workspace_file_search_chunk`
       await connection`ANALYZE workspace_file_search_revision`
       await connection`ANALYZE workspace_files`

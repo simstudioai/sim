@@ -12,7 +12,7 @@ import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
   configureSlackSearchInstallation,
   listSlackSearchInstallations,
-} from '@/lib/knowledge/application/slack-search/installations'
+} from '@/ee/slack-search/application/installations'
 
 export const GET = defineInternalJsonRoute({
   contract: listSlackSearchContract,

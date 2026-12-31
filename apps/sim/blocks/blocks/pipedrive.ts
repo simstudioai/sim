@@ -2,6 +2,7 @@ import { PipedriveIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
+import { noChangeOptionsUnless } from '@/blocks/utils'
 
 const PIPELINE_FIELD = ['pipelineSelector', 'pipeline_id'] as const
 
@@ -283,21 +284,14 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Status',
       type: 'dropdown',
       dependsOn: ['operation'],
-      /**
-       * Every context except a known Create Deal leads with "No change" so an update does not
-       * reopen deals; that includes agent tool rows, whose values carry no operation. `dependsOn`
-       * clears the value on an operation switch so it reseeds. Without block values (Copilot
-       * validation, catalogs) every option is listed, with "No change" last so the default stays Open.
-       */
-      options: (params) => [
-        ...(params && params.values.operation !== 'create_deal'
-          ? [{ label: 'No change', id: '' }]
-          : []),
-        { label: 'Open', id: 'open' },
-        { label: 'Won', id: 'won' },
-        { label: 'Lost', id: 'lost' },
-        ...(params ? [] : [{ label: 'No change', id: '' }]),
-      ],
+      options: noChangeOptionsUnless(
+        ['create_deal'],
+        [
+          { label: 'Open', id: 'open' },
+          { label: 'Won', id: 'won' },
+          { label: 'Lost', id: 'lost' },
+        ]
+      ),
       condition: { field: 'operation', value: ['create_deal', 'update_deal'] },
     },
     {

@@ -25,6 +25,14 @@ export function workspaceRoleLockReason(
 }
 
 /**
+ * Explanation shown when a member's organization role is fixed because the organization's
+ * directory owns it. Returns null for editable roles.
+ */
+export function organizationRoleLockReason(isDirectoryManaged: boolean | undefined): string | null {
+  return isDirectoryManaged ? 'Managed by your directory' : null
+}
+
+/**
  * Explanation shown when a workspace member cannot be removed from the
  * workspace. Returns null when removal is allowed.
  *

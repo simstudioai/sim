@@ -87,6 +87,21 @@ describe('the Windows foreground command', () => {
     ).resolves.toEqual([202])
   })
 
+  it('ignores processes left by an earlier program whose pid the shell now has', async () => {
+    // Windows reuses pids and never updates a child's parent pid, so these name the shell.
+    const leftovers = [
+      { pid: 140, parentPid: SHELL_PID, createdAt: SHELL_STARTED_AT - 900_000 },
+      { pid: 141, parentPid: 140, createdAt: COMMAND_TYPED_AT + 500 },
+    ]
+    await expect(
+      foreground([
+        ...leftovers,
+        { pid: 150, parentPid: SHELL_PID, createdAt: SHELL_STARTED_AT + 30 },
+        { pid: 202, parentPid: 150, createdAt: COMMAND_TYPED_AT + 5 },
+      ])
+    ).resolves.toEqual([202])
+  })
+
   it('is unknown, never idle, when the process table cannot be read', async () => {
     await expect(foreground(null)).resolves.toBeNull()
   })

@@ -1,5 +1,5 @@
 import type { ComponentType, HTMLAttributes } from 'react'
-import { ChipTag, chipIconSlotClass, cn } from '@sim/emcn'
+import { chipIconSlotClass, ChipTag, cn } from '@sim/emcn'
 import { isLightTileColor } from '@sim/workflow-renderer/tile-icon-color'
 
 const WORKFLOW_ROLE_ACCENTS = {
@@ -25,6 +25,7 @@ const WORKFLOW_TYPE_ROLES = {
   credential: 'state',
   credential_group: 'identity',
   deployments: 'neutral',
+  embeddings: 'generative',
   enrichment: 'knowledge',
   evaluator: 'logic',
   file: 'knowledge',
@@ -106,8 +107,10 @@ const TILE_ICON_SIZE_CLASS = {
   sm: 'size-[10px]',
 } as const
 
-export interface BlockTileViewProps
-  extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'style'> {
+export interface BlockTileViewProps extends Omit<
+  HTMLAttributes<HTMLElement>,
+  'children' | 'style'
+> {
   /** Inline root for a tile placed inside a native button. */
   as?: 'div' | 'span'
   /**
@@ -172,7 +175,7 @@ export function BlockTileView({
         />
       ) : (
         fallbackLabel && (
-          <span className={cn('font-bold text-micro', foregroundClass)}>{fallbackLabel}</span>
+          <span className={cn('text-micro font-bold', foregroundClass)}>{fallbackLabel}</span>
         )
       )}
     </Element>

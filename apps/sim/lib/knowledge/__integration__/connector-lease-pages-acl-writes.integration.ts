@@ -55,8 +55,8 @@ import { resumeMembershipRewrites } from '@/lib/knowledge/connectors/member-sync
 import {
   createMemberSyncLease,
   leaseTransaction,
-  SyncLockLostException,
   stillHoldsMemberSyncLock,
+  SyncLockLostException,
 } from '@/lib/knowledge/connectors/sync-lock'
 import { persistDocumentAcls } from '@/lib/knowledge/connectors/sync-persistence'
 

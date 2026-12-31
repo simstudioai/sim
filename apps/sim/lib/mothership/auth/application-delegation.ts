@@ -6,6 +6,7 @@ import type {
 } from '@sim/auth/principal'
 import { requireResourceDelegation } from '@/lib/core/application/resource-delegation'
 import { TOOL_WATCHDOG_LONG_RUNNING_MS } from '@/lib/mothership/constants'
+import type { TurnSecretAuthority } from '@/lib/mothership/secret-mount-policy'
 
 /**
  * Delegated authority is minted per operation and must outlive the longest single
@@ -29,6 +30,8 @@ export interface CopilotExecutionContext {
   copilotToolExecution?: boolean
   copilotInteractionMode?: 'interactive' | 'headless'
   copilotResourceAdmission?: CopilotResourceAdmission
+  /** The turn's `TurnSecretAuthority.userIsActing`; a context that does not say counts no grants. */
+  userIsActing?: boolean
 }
 
 type CopilotResourcePrincipal = Extract<ResourceDelegatedPrincipal, { serviceId: 'copilot' }>
@@ -48,6 +51,7 @@ const RESOURCE_ADMISSIONS = new WeakMap<
 /** A context proven admitted by {@link requireTrustedCopilotResourceExecutionContext}; only that function constructs one. */
 export interface TrustedCopilotResourceExecutionContext extends CopilotExecutionContext {
   userId: string
+  userIsActing: boolean
   toolCallId: string
   copilotToolExecution: true
   copilotResourceAdmission: CopilotResourceAdmission
@@ -131,6 +135,7 @@ export function requireTrustedCopilotResourceExecutionContext(
     copilotToolExecution: true,
     copilotResourceAdmission: context.copilotResourceAdmission,
     invocation: admission.invocation,
+    userIsActing: context.userIsActing === true,
     ...(context.chatId ? { chatId: context.chatId } : {}),
     ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
     ...(context.organizationId ? { organizationId: context.organizationId } : {}),
@@ -169,6 +174,7 @@ export function createCopilotResourceApplicationPrincipal(
     expiresAt: new Date(issuedAt.getTime() + options.ttlMs),
     invocation: Object.freeze({ ...trustedContext.invocation }),
     scope: Object.freeze(scope),
+    userIsActing: trustedContext.userIsActing,
   })
   requireResourceDelegation(principal, {
     audience: options.audience,
@@ -181,6 +187,7 @@ export function createCopilotResourceApplicationPrincipal(
 
 export interface TrustedCopilotExecutionContext extends CopilotExecutionContext {
   userId: string
+  userIsActing: boolean
   workspaceId: string
   toolCallId: string
   copilotToolExecution: true
@@ -214,6 +221,8 @@ interface CreateCopilotApplicationPrincipalOptions extends CopilotDelegationConf
 
 interface CreateTrustedCopilotPrincipalInput {
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   workspaceId: string
   delegationId: string
   chatId?: string
@@ -230,16 +239,27 @@ export interface CopilotChatDelegationContext {
   userId: string
   workspaceId: string
   chatId?: string
+  /** The run's secret authority, which every route the invocation reaches resolves under. */
+  secretAuthority: TurnSecretAuthority
 }
 
 /** Creates request-scoped authority for resource reads during an authenticated chat turn. */
 export function createCopilotChatPrincipal(
-  context: CopilotChatDelegationContext,
+  context: Pick<CopilotChatDelegationContext, 'userId' | 'workspaceId' | 'chatId'> & {
+    userIsActing: boolean
+  },
   audience: string,
   resourceScope?: CopilotResourceScope
 ): DelegatedPrincipal {
+  const { userId, workspaceId, chatId, userIsActing } = context
   return createTrustedCopilotPrincipal(
-    { ...context, delegationId: `copilot-chat:${context.chatId ?? context.workspaceId}` },
+    {
+      userId,
+      userIsActing,
+      workspaceId,
+      ...(chatId !== undefined ? { chatId } : {}),
+      delegationId: `copilot-chat:${chatId ?? workspaceId}`,
+    },
     { audience, ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS, resourceScope }
   )
 }
@@ -271,6 +291,7 @@ export function requireTrustedCopilotExecutionContext(
     ...(context.executionId ? { executionId: context.executionId } : {}),
     toolCallId: context.toolCallId,
     copilotToolExecution: true,
+    userIsActing: context.userIsActing === true,
     ...(context.requestMode ? { requestMode: context.requestMode } : {}),
     ...(context.copilotInteractionMode
       ? { copilotInteractionMode: context.copilotInteractionMode }
@@ -335,6 +356,7 @@ export function createTrustedCopilotPrincipal(
     kind: 'delegated',
     serviceId: 'copilot',
     subjectUserId: input.userId,
+    userIsActing: input.userIsActing,
     workspaceId: input.workspaceId,
     delegationId: input.delegationId,
     audience: options.audience,
@@ -353,6 +375,7 @@ export function createCopilotApplicationPrincipal(
   return createTrustedCopilotPrincipal(
     {
       userId: trustedContext.userId,
+      userIsActing: trustedContext.userIsActing,
       workspaceId: trustedContext.workspaceId,
       delegationId,
       chatId: trustedContext.chatId,
@@ -364,7 +387,14 @@ export function createCopilotApplicationPrincipal(
 
 /** Creates a chat-bound organization delegation from authenticated service context. */
 export function createTrustedOrganizationCopilotPrincipal(
-  input: { userId: string; organizationId: string; chatId: string; delegationId: string },
+  input: {
+    userId: string
+    /** The turn's `TurnSecretAuthority.userIsActing`. */
+    userIsActing: boolean
+    organizationId: string
+    chatId: string
+    delegationId: string
+  },
   options: { audience: string; ttlMs: number }
 ): OrganizationDelegatedPrincipal {
   requireNonEmpty(input.userId, 'an authenticated user ID')
@@ -380,6 +410,7 @@ export function createTrustedOrganizationCopilotPrincipal(
     kind: 'organization_delegated',
     serviceId: 'copilot',
     subjectUserId: input.userId,
+    userIsActing: input.userIsActing,
     organizationId: input.organizationId,
     delegationId: input.delegationId,
     audience: options.audience,
@@ -410,6 +441,7 @@ export function requireTrustedOrganizationCopilotContext(
   requireNonEmpty(context.toolCallId, 'a tool call ID')
   return Object.freeze({
     userId: context.userId,
+    userIsActing: context.userIsActing === true,
     organizationId: context.organizationId,
     chatId: context.chatId,
     toolCallId: context.toolCallId,

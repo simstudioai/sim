@@ -1,8 +1,8 @@
 import {
   extractExtendedHeaders,
   extractMessageBody,
-  GMAIL_API_BASE,
   getHeaderValue,
+  GMAIL_API_BASE,
 } from '@/tools/gmail/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'

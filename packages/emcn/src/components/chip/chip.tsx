@@ -73,7 +73,7 @@ const chipVariants = cva(
         primary: `${chipPrimaryFillTokens} hover-hover:bg-[var(--text-body)] hover-hover:text-[var(--text-inverse)] dark:hover-hover:bg-[var(--text-secondary)] dark:hover-hover:text-[var(--bg)]`,
         destructive:
           'bg-[var(--text-error)] text-white hover-hover:text-white hover-hover:brightness-106',
-        'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} hover-hover:bg-[var(--surface-3)] focus-visible:bg-[var(--surface-3)] dark:focus-visible:bg-[var(--surface-4)] dark:hover-hover:bg-[var(--surface-4)]`,
+        'border-shadow': `bg-[var(--surface-2)] ${chipBorderShadowRing} focus-visible:bg-[var(--surface-3)] dark:focus-visible:bg-[var(--surface-4)] hover-hover:bg-[var(--surface-3)] dark:hover-hover:bg-[var(--surface-4)]`,
         border: `${chipBorderShadowRing} ${chipHoverSurfaceClass}`,
         outline:
           'border border-[var(--border)] bg-transparent hover-hover:border-[color-mix(in_srgb,var(--border)_80%,var(--text-secondary))]',
@@ -162,8 +162,7 @@ function ChipContent({
 }
 
 interface ChipProps
-  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>,
-    ChipBaseProps {}
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>, ChipBaseProps {}
 
 /**
  * @example <Chip leftIcon={Credit} onClick={openBilling}>{balance}</Chip>
@@ -190,8 +189,8 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
 ) {
   const compactOnMobile = Boolean(
     mobileIconOnly &&
-      (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
-      ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
+    (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
+    ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
   )
   return (
     <MobileTouchTarget
@@ -226,7 +225,8 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
 })
 
 interface ChipLinkProps
-  extends Omit<LinkProps, 'children'>,
+  extends
+    Omit<LinkProps, 'children'>,
     Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkProps | 'children'>,
     ChipBaseProps {}
 
@@ -253,8 +253,8 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
 ) {
   const compactOnMobile = Boolean(
     mobileIconOnly &&
-      (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
-      ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
+    (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
+    ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
   )
   return (
     <MobileTouchTarget

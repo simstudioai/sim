@@ -134,6 +134,7 @@ it.each([
         : {
             kind: 'delegated' as const,
             serviceId: 'copilot' as const,
+            userIsActing: true,
             subjectUserId: ids.aliceId,
             workspaceId: ids.workspaceId,
             delegationId: generateId(),
@@ -239,6 +240,23 @@ it.each([
         { timeout: 15000 }
       )
       .toEqual({ status: 'active', error: null, synced: true })
+
+    const requestCount = fixture.fetch.mock.calls.length
+    await expect(
+      updateKnowledgeConnector.execute({
+        principal,
+        input: {
+          connectorId,
+          updates: { sourceConfig: { ...sourceConfig, host: 'attacker.example.com' } },
+        },
+      })
+    ).rejects.toThrow('The saved key only works with the server it was added for')
+    expect(fixture.fetch.mock.calls).toHaveLength(requestCount)
+    const [unchanged] = await db
+      .select()
+      .from(knowledgeConnector)
+      .where(eq(knowledgeConnector.id, connectorId))
+    expect(unchanged.sourceConfig).toMatchObject({ host: sourceConfig.host })
   },
   30000
 )

@@ -46,7 +46,7 @@ function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
         placeholder='No limit'
         className='w-[220px]'
       />
-      <p className='text-[var(--text-muted)] text-caption'>{hint}</p>
+      <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
     </div>
   )
 }
@@ -160,9 +160,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   if (billingEnabled && !initialData.isEnterprise) {
     return (
       <SettingsPanel>
-        <SettingsEmptyState>
-          Session policies are available on Enterprise plans only.
-        </SettingsEmptyState>
+        <SettingsEmptyState>Session policies require an Enterprise plan.</SettingsEmptyState>
       </SettingsPanel>
     )
   }
@@ -174,14 +172,14 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
           <HourField
             id='max-session-hours'
             title='Max session lifetime (hours)'
-            hint='Members must sign in again this many hours after signing in, regardless of activity. Leave empty for the default 30-day sliding session.'
+            hint='Leave empty to sign members out after 30 days without activity.'
             value={maxSessionHours}
             onChange={setMaxSessionHours}
           />
           <HourField
             id='idle-timeout-hours'
             title='Idle timeout (hours)'
-            hint={`Sessions expire after this many hours without activity. Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
+            hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
             value={idleTimeoutHours}
             onChange={setIdleTimeoutHours}
           />
@@ -192,7 +190,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
         onOpenChange={setShowRevokeConfirm}
         title='Sign out all members'
         text={[
-          'Every member of this organization will be signed out on their next request, except your current session. Members will need to sign in again.',
+          'Every member is signed out on their next request, except for your current session.',
         ]}
         confirm={{
           label: 'Sign out all',

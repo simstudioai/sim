@@ -8,29 +8,29 @@ Connect Coda to search page and table-row content. **Member accounts** and **Ser
 ## Connect
 
 1. An admin adds **Coda** in **Settings → Sources** and selects **Member accounts**, or configures the service source below.
-2. Each teammate opens **Integrations → Coda → ⋯ → Connect** and authorizes their account.
-3. Search text in a page or row that account can access, then read a result.
+2. Each teammate opens **Integrations → Coda → Connect** and authorizes their account.
+3. Search text in a page or row that account can access.
 
-The managed Coda MCP provider must be configured before **Connect** is available. Members authorize that provider rather than choosing an arbitrary server URL. Coda may use [Superhuman sign-in](https://help.coda.io/en/articles/5473507-reset-your-password).
+The managed Coda MCP provider must be configured before **Connect** is available. Coda may use [Superhuman sign-in](https://help.coda.io/en/articles/5473507-reset-your-password).
 
 ## Search and read
 
 Use a focused phrase from a page or table row. A native query can target a document URI such as `superhuman://docs/DOC_ID`; older `coda://docs/DOC_ID` references also work.
 
-Date-bounded queries without terms can use the provider's recency listing. Coda does not accept these exact date bounds directly, so Sim checks returned timestamps and reports limited coverage. Results and reads are bounded; continuation is used where the server advertises it.
+Date-bounded queries without terms use Coda's recency listing. Coda doesn't accept exact date bounds, so Sim checks returned timestamps and reports limited coverage. Results and reads are bounded; continuation is used where Coda offers it.
 
-Sim validates the advertised schemas and uses only `search`, `url_convert`, `content_read`, `document_outline`, and `table_rows_read`, with the member's current grant. Search cannot invoke Coda write tools or use another server URL.
+Search uses the member's current grant and only reads from Coda.
 
-Existing personal REST-token connections can still search document titles. This compatibility path requires Coda's reported account email to match the reader's verified Sim email and does not provide MCP page or table-row content search.
+Personal REST-token connections search document titles only, not page or table-row content. They require Coda's reported account email to match the reader's verified Sim email.
 
 ## Add a service boundary
 
-A service boundary needs a standard Coda REST API token, separate from each reader's MCP OAuth grant. Do not use an MCP-restricted token for it.
+A service boundary needs a standard Coda REST API token, separate from each reader's MCP OAuth grant. An MCP-restricted token doesn't work.
 
 1. Choose **Service account** in Sources, then **Add connection** or an existing Coda source.
 2. Use **Service account → Add API token** for a token owned by an account that can read the allowed documents.
 3. Select **Documents**. The picker shows documents the token owner has opened; use the paired document-ID field for others.
-4. Optionally set **Enterprise organization ID**. This requires an Enterprise organization administrator token; workspace-admin access is insufficient.
+4. Optionally set **Enterprise organization ID**. This needs an Enterprise organization administrator's token; a workspace admin's is not enough.
 5. Save and select the source connection. Members still connect personally in **Integrations**.
 
 Each result's parent document must be within the selected scope and currently readable by the service token. An empty selection does not bypass token access checks. With an Enterprise organization ID, the Admin API must verify the exact document in that organization. The member's MCP access remains required on search and read.
@@ -46,7 +46,7 @@ To rotate the service token, add the replacement credential and update the sourc
 | Document missing from service picker | Open it with the token owner or enter its document ID. |
 | No results | Check member access, selected documents, and service-token access. |
 | Enterprise verification fails | Check the exact organization ID, org-admin role, and token validity. |
-| MCP schema or authorization changed | Reconnect or update the managed provider. Search reports unsupported tools instead of invoking them. |
+| Coda authorization changed or search reports an unsupported response | Reconnect, or ask an admin to update the managed Coda provider. |
 
 ## Related docs
 

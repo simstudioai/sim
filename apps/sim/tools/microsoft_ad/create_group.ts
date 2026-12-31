@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdCreateGroupParams,
   MicrosoftAdCreateGroupResponse,
@@ -71,7 +72,7 @@ export const createGroupTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/groups',
+    url: () => microsoftGraphUrl('/v1.0/groups'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

@@ -4,14 +4,19 @@ import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { MicrosoftTeamsOperationError } from '@/lib/internal/microsoft-teams/errors'
 import {
+  createMicrosoftTeamsChannel,
+  createMicrosoftTeamsChat,
   deleteMicrosoftTeamsChatMessage,
   writeMicrosoftTeamsChannelMessage,
   writeMicrosoftTeamsChatMessage,
 } from '@/lib/internal/microsoft-teams/operations'
 import {
+  microsoftTeamsCreateChannelInputSchema,
+  microsoftTeamsCreateChatInputSchema,
   microsoftTeamsWriteChannelInputSchema,
   microsoftTeamsWriteChatInputSchema,
 } from '@/lib/internal/microsoft-teams/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type {
   InternalToolOperationHandler,
@@ -51,6 +56,8 @@ export const executeMicrosoftTeamsTool: InternalToolOperationHandler<
       requestId: request.requestId,
       signal: request.signal,
       userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     }
     switch (request.toolId) {
       case 'microsoft_teams_write_chat': {
@@ -68,9 +75,17 @@ export const executeMicrosoftTeamsTool: InternalToolOperationHandler<
       case 'microsoft_teams_delete_chat_message': {
         const parsed = deleteInputSchema.safeParse(request.input)
         if (!parsed.success) return validationErrorResponse(parsed.error)
-        return Response.json(
-          await deleteMicrosoftTeamsChatMessage(parsed.data, { signal: request.signal })
-        )
+        return Response.json(await deleteMicrosoftTeamsChatMessage(parsed.data, context))
+      }
+      case 'microsoft_teams_create_chat': {
+        const parsed = microsoftTeamsCreateChatInputSchema.safeParse(request.input)
+        if (!parsed.success) return validationErrorResponse(parsed.error)
+        return Response.json(await createMicrosoftTeamsChat(parsed.data, context))
+      }
+      case 'microsoft_teams_create_channel': {
+        const parsed = microsoftTeamsCreateChannelInputSchema.safeParse(request.input)
+        if (!parsed.success) return validationErrorResponse(parsed.error)
+        return Response.json(await createMicrosoftTeamsChannel(parsed.data, context))
       }
       default:
         return Response.json(

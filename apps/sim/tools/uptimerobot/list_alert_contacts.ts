@@ -4,10 +4,10 @@ import {
   ALERT_CONTACT_OUTPUT_PROPERTIES,
   mapAlertContact,
   UPTIMEROBOT_API_BASE,
-  type UptimeRobotListAlertContactsParams,
-  type UptimeRobotListAlertContactsResponse,
   uptimeRobotError,
   uptimeRobotHeaders,
+  type UptimeRobotListAlertContactsParams,
+  type UptimeRobotListAlertContactsResponse,
 } from '@/tools/uptimerobot/types'
 
 export const uptimeRobotListAlertContactsTool: ToolConfig<

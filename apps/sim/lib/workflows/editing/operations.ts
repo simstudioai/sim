@@ -503,7 +503,7 @@ export function handleDeleteOperation(op: EditWorkflowOperation, ctx: OperationC
   const blocksToRemove = new Set<string>([block_id])
   const findChildren = (parentId: string) => {
     Object.entries(modifiedState.blocks).forEach(([childId, child]: [string, any]) => {
-      if (child.data?.parentId === parentId) {
+      if (child.data?.parentId === parentId && !blocksToRemove.has(childId)) {
         blocksToRemove.add(childId)
         findChildren(childId)
       }

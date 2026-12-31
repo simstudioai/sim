@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useCallback } from 'react'
 import { generateId } from '@sim/utils/id'
 import {
   isServer,
   keepPreviousData,
+  type QueryClient,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -18,6 +19,8 @@ import type { DesktopSourceRequest } from '@/lib/api/contracts/desktop-source-co
 import {
   type AddOrganizationAccountMcpProviderBody,
   addOrganizationAccountMcpProviderContract,
+  type ConfigureOrganizationHexBody,
+  configureOrganizationHexContract,
   type ConfigureOrganizationMcpBody,
   configureOrganizationMcpContract,
   disconnectPersonalOrganizationAccountContract,
@@ -27,44 +30,51 @@ import {
   getOrganizationAccountWorkspaceAccessContract,
   getOrganizationConnectionRequestPolicyContract,
   getOrganizationDatabricksSetupContract,
+  getOrganizationHexSetupContract,
   getWorkspaceOrganizationAccountsContract,
   type InviteOrganizationAccountPeopleBody,
   inviteOrganizationAccountPeopleContract,
   listOrganizationAccountPeopleContract,
   listPersonalOrganizationAccountsContract,
   type OrganizationAccountPeopleQuery,
-  type RemoveOrganizationAccountMcpProviderParams,
-  type ResendOrganizationAccountInvitationQuery,
   reconnectPersonalOrganizationAccountContract,
   removeOrganizationAccountMcpProviderContract,
+  type RemoveOrganizationAccountMcpProviderParams,
   resendOrganizationAccountInvitationContract,
+  type ResendOrganizationAccountInvitationQuery,
   revokeOrganizationAccountEnrollmentContract,
-  type StartOrganizationAccountConnectionBody,
   searchOrganizationAccountWorkspacesContract,
+  type StartOrganizationAccountConnectionBody,
   startOrganizationAccountConnectionContract,
   type UpdateOrganizationAccountsBody,
-  type UpdateOrganizationAccountWorkspaceAccessBody,
-  type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationAccountsContract,
+  type UpdateOrganizationAccountWorkspaceAccessBody,
   updateOrganizationAccountWorkspaceAccessContract,
+  type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
+import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
-import { personalSearchIntegrationKeys } from '@/hooks/queries/personal-search-integrations'
+import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 import {
   ORGANIZATION_ACCOUNTS_STALE_TIME,
   organizationAccountsKeys,
 } from '@/hooks/queries/utils/organization-accounts-keys'
+import { personalSearchIntegrationKeys } from '@/hooks/queries/utils/personal-search-integration-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
 import { slackSearchKeys } from '@/hooks/queries/utils/slack-search-keys'
+import { useConnectionAttempts } from '@/hooks/use-connection-attempts'
+
+/** Connections whose window looks closed. They can still finish, but hold up no other. */
+const windowClosedConnections = new WeakSet<object>()
 
 function useAccountConnectionMutation<Variables>(
   requestFor: (
@@ -72,17 +82,19 @@ function useAccountConnectionMutation<Variables>(
   ) => Extract<DesktopSourceRequest, { kind: 'organization-account' | 'reconnect-account' }>
 ) {
   const client = useQueryClient()
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
-  return useMutation({
+  const { pending, isWindowClosed, begin } = useConnectionAttempts()
+  const mutation = useMutation({
     mutationKey: organizationAccountsKeys.connection(),
     mutationFn: async (variables: Variables) => {
-      if (client.isMutating({ mutationKey: organizationAccountsKeys.connection() }) > 1) {
-        throw new Error('Finish or cancel your current account connection before starting another.')
+      const [connection, ...others] = client.getMutationCache().findAll({
+        mutationKey: organizationAccountsKeys.connection(),
+        status: 'pending',
+        predicate: (candidate) => !windowClosedConnections.has(candidate),
+      })
+      if (others.length) {
+        throw new Error('Finish or cancel your current account connection first.')
       }
-      pending.current?.abort()
-      const controller = new AbortController()
-      pending.current = controller
+      const { controller, onWindowClosedChange } = begin()
       const completionId = generateId()
       const input = requestFor(variables)
       const request =
@@ -106,12 +118,30 @@ function useAccountConnectionMutation<Variables>(
                   query: { oauthCompletionId: completionId },
                   signal,
                 }),
-          controller.signal
+          controller.signal,
+          (isClosed) => {
+            if (isClosed) windowClosedConnections.add(connection)
+            onWindowClosedChange(isClosed)
+          }
         )
       }
     },
-    onSettled: () => refreshConnectedAccounts(client),
+    /** Not waited for once the attempt is cut short, or it would hold up the next one. */
+    onSettled: () =>
+      waitWithAbort(refreshConnectedAccounts(client), pending.current?.signal).catch(
+        () => undefined
+      ),
   })
+  const { reset } = mutation
+  /**
+   * Ends the attempt and closes its window, and forgets it, so that the next can start at once. One
+   * whose window already looks closed is only forgotten, and refreshes the lists if it connects.
+   */
+  const cancel = useCallback(() => {
+    pending.current?.abort()
+    reset()
+  }, [reset])
+  return { ...mutation, isPending: mutation.isPending && !isWindowClosed, cancel }
 }
 
 export function useReconnectPersonalOrganizationAccount() {
@@ -164,6 +194,9 @@ export function useDisconnectPersonalOrganizationAccount() {
           queryKey: organizationAccountsKeys.detail(organizationId),
         }),
         queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.personal() }),
+        queryClient.invalidateQueries({
+          queryKey: gleanImportKeys.organization(organizationId),
+        }),
       ])
       router.refresh()
     },
@@ -217,6 +250,41 @@ export function useOrganizationDatabricksSetup(organizationId: string, enabled: 
   })
 }
 
+/** Refreshes everything that lists or connects the organization's managed MCP providers. */
+function invalidateOrganizationMcpProviders(queryClient: QueryClient, organizationId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.detail(organizationId) }),
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
+    queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    queryClient.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) }),
+    invalidateSelectorQueries(queryClient),
+  ])
+}
+
+export function useOrganizationHexSetup(organizationId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.hex(organizationId),
+    enabled,
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getOrganizationHexSetupContract, { params: { id: organizationId }, signal }),
+  })
+}
+
+export function useConfigureOrganizationHex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      ...body
+    }: { organizationId: string } & ConfigureOrganizationHexBody) =>
+      requestJson(configureOrganizationHexContract, { params: { id: organizationId }, body }),
+    onSuccess: (_, { organizationId }) =>
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
+  })
+}
+
 export function useConfigureOrganizationMcp() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -226,15 +294,7 @@ export function useConfigureOrganizationMcp() {
     }: { organizationId: string } & ConfigureOrganizationMcpBody) =>
       requestJson(configureOrganizationMcpContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 
@@ -281,6 +341,7 @@ export async function refreshConnectedAccounts(client: ReturnType<typeof useQuer
     client.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
     client.invalidateQueries({ queryKey: knowledgeKeys.searches() }),
     client.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    client.invalidateQueries({ queryKey: gleanImportKeys.all }),
     invalidateSelectorQueries(client),
   ])
 }
@@ -506,15 +567,7 @@ export function useAddOrganizationAccountMcpProvider() {
         body,
       }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 export function useRemoveOrganizationAccountMcpProvider() {
@@ -531,14 +584,6 @@ export function useRemoveOrganizationAccountMcpProvider() {
         params: { id: organizationId, connectorId },
       }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }

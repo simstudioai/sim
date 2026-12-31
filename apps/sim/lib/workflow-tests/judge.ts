@@ -8,15 +8,13 @@ import {
 } from '@/lib/billing/core/attribution'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
-import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
-import { EVALUATOR } from '@/executor/constants'
+import { assertPermissionsAllowed } from '@/lib/permission-groups/permission-check'
 import { executeProviderRequest } from '@/providers'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import { getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('WorkflowTestJudge')
-
-const JUDGE_MODEL = EVALUATOR.DEFAULT_MODEL
 
 const JUDGE_SYSTEM_PROMPT = [
   'You check one output against one requirement for an automated test.',
@@ -30,6 +28,8 @@ export type JudgeVerdict = z.infer<typeof verdictSchema>
 export interface JudgeRubricInput {
   workspaceId: string
   actorUserId: string
+  /** Whether the actor is the person acting, so their access grants or admin exemption count. */
+  grants: boolean
   value: string
   rubric: string
   abortSignal: AbortSignal
@@ -43,10 +43,16 @@ export async function judgeRubric(input: JudgeRubricInput): Promise<JudgeVerdict
   })
   const usage = await checkAttributedUsageLimits(billingAttribution)
   if (usage.isExceeded) throw new Error(usage.message || 'Usage limit exceeded')
-  await validateModelProvider(input.actorUserId, input.workspaceId, JUDGE_MODEL)
+  const model = resolveDeploymentDefaultModel()
+  await assertPermissionsAllowed({
+    userId: input.actorUserId,
+    workspaceId: input.workspaceId,
+    model,
+    grants: input.grants,
+  })
 
-  const response = await executeProviderRequest(getProviderFromModel(JUDGE_MODEL), {
-    model: JUDGE_MODEL,
+  const response = await executeProviderRequest(getProviderFromModel(model), {
+    model,
     systemPrompt: JUDGE_SYSTEM_PROMPT,
     messages: [
       {
@@ -81,7 +87,7 @@ export async function judgeRubric(input: JudgeRubricInput): Promise<JudgeVerdict
       {
         category: 'model',
         source: 'workflow-test',
-        description: JUDGE_MODEL,
+        description: model,
         cost: cost.total,
         sourceReference: `workflow-test-judge:${generateShortId()}`,
         metadata: {

@@ -20,13 +20,11 @@ export function isBYOKOnlyProvider(provider: string): provider is keyof typeof B
 }
 
 /**
- * Providers whose models `getApiKeyWithBYOK` serves on the workspace's BYOK key on hosted Sim for
- * every model that shows the API Key field (hosted catalogue models hide it): the BYOK-only
- * providers, Fireworks, Together AI, Baseten and Mistral. OpenAI, Anthropic, Google and the other
- * hosted providers consult BYOK only for their hosted models, so a model of theirs that shows the
- * field still needs a key typed there. Keep this in step with `getApiKeyWithBYOK`.
+ * Providers whose models `getApiKeyWithBYOK` serves on the workspace's BYOK key, hosted or
+ * self-hosted, for every model that shows the API Key field: the BYOK-only providers, Fireworks,
+ * Together AI, Baseten and Mistral. Keep both sets in step with `getApiKeyWithBYOK`.
  */
-const HOSTED_WORKSPACE_KEY_PROVIDERS: ReadonlySet<string> = new Set([
+const WORKSPACE_KEY_PROVIDERS: ReadonlySet<string> = new Set([
   ...Object.keys(BYOK_ONLY_PROVIDERS),
   'fireworks',
   'together',
@@ -34,7 +32,22 @@ const HOSTED_WORKSPACE_KEY_PROVIDERS: ReadonlySet<string> = new Set([
   'mistral',
 ])
 
-/** Whether a workspace BYOK key alone runs `provider`'s models on hosted Sim. */
-export function runsOnHostedWorkspaceKey(provider: string): boolean {
-  return HOSTED_WORKSPACE_KEY_PROVIDERS.has(provider)
+/**
+ * Providers whose hosted models run on Sim's own keys on hosted Sim, which consults BYOK for those
+ * models only: a model of theirs that shows the API Key field there needs a key typed into it.
+ * Self-hosted, every model of theirs runs on the workspace's BYOK key.
+ */
+const HOSTED_MODEL_PROVIDERS: ReadonlySet<string> = new Set([
+  'openai',
+  'anthropic',
+  'google',
+  'zai',
+  'xai',
+  'kimi',
+  'typesafe',
+])
+
+/** Whether a workspace BYOK key alone runs a model of `provider` that shows the API Key field. */
+export function runsOnWorkspaceKey(provider: string, hosted: boolean): boolean {
+  return WORKSPACE_KEY_PROVIDERS.has(provider) || (!hosted && HOSTED_MODEL_PROVIDERS.has(provider))
 }

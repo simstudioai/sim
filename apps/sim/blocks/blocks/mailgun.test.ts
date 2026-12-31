@@ -9,6 +9,7 @@ import { MailgunV2Block } from '@/blocks/blocks/mailgun'
 import type { BlockToolParamsContext } from '@/blocks/types'
 import { mailgunAddListMemberTool } from '@/tools/mailgun/add_list_member'
 import { mailgunGetMailingListTool } from '@/tools/mailgun/get_mailing_list'
+import { prepareToolRequest } from '@/tools/request-transport'
 import type { ToolConfig } from '@/tools/types'
 import { validateRequiredParametersAfterMerge } from '@/tools/utils'
 
@@ -25,14 +26,9 @@ function requestUrl(tool: ToolConfig, params: Record<string, unknown>): string {
   return typeof url === 'function' ? url(params) : url
 }
 
-function formFields(
-  params: Record<string, unknown>,
-  tool: ToolConfig = mailgunAddListMemberTool
-): Record<string, FormDataEntryValue> {
-  const build = tool.request.body
-  if (typeof build !== 'function') throw new Error('add_list_member has no request body')
-  const { body } = build(params) as { body: FormData }
-  return Object.fromEntries(body.entries())
+function formFields(params: Record<string, unknown>): Record<string, string> {
+  const { body } = prepareToolRequest(mailgunAddListMemberTool, params)
+  return Object.fromEntries(new URLSearchParams(body))
 }
 
 describe('Mailgun block add_list_member mapping', () => {

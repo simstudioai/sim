@@ -7,15 +7,20 @@ import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { copilotRequestPrincipal, isCopilotRequest } from '@/lib/api/server/routes/copilot-request'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { OAUTH_API_READ_SCOPE } from '@/lib/auth/oauth-provider'
 import {
   type ContentSource,
   noteContentDeliveryOperation,
   requireAdmittedContent,
 } from '@/lib/core/application'
+import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
+import { delegatedApiScopes } from '@/lib/core/application/delegated-api-scopes'
 import { assertWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { projectFileOperations } from '@/lib/projects/files/application/operations'
+import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
+import { toolExecutionOperations } from '@/lib/tool-execution/application/operations'
 import { fileCopyOperation } from '@/lib/workspace-files/application/copy-operation'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 
@@ -52,6 +57,10 @@ const scope = {
   workspaceId: 'workspace',
   ownerToken: 'owner',
   apiKeyHash: 'hash',
+  authority: {
+    secretActorUserId: 'user',
+    secretMountPolicy: { secretScope: 'all' as const, mountedSecrets: [] },
+  },
 }
 
 function request(path: string, init?: RequestInit) {
@@ -107,6 +116,31 @@ describe('private sandbox v2 resource transport', () => {
         effectId: expect.stringMatching(/^run:call:/),
       },
     ])
+  })
+
+  it.each([
+    ['a run with no caller of its own reads only', null, [OAUTH_API_READ_SCOPE]],
+    ['a run for its caller keeps its reach', 'user', undefined],
+  ])('enters Sim with the run authority: %s', async (_case, secretActorUserId, scopes) => {
+    const authority = { ...scope.authority, secretActorUserId }
+    readScope.mockResolvedValue({ ...scope, authority })
+    let reach: readonly string[] | undefined
+    let secrets: unknown
+    fetcher.mockImplementation(async (input: Request) => {
+      reach = delegatedApiScopes()
+      const principal = copilotRequestPrincipal(input, toolExecutionOperations.execute, {
+        operation: toolExecutionOperations.execute,
+        delegationAudience: TOOL_EXECUTION_DELEGATION_AUDIENCE,
+      })
+      secrets = principal && copilotInvocationSecretAuthority(principal)
+      return Response.json({ data: {} })
+    })
+    await proxySandboxResourceRequest(
+      request('/api/v2/tools/tool/execute', { method: 'POST' }),
+      token
+    )
+    expect(reach).toEqual(scopes)
+    expect(secrets).toEqual(authority)
   })
 
   it('returns the original API authorization failure without emitting effects', async () => {

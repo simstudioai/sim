@@ -1,4 +1,5 @@
 import { MintlifyIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 /** Default ceiling on indexed pages per sync when `maxPages` is not configured. */
@@ -26,6 +27,7 @@ export const mintlifyConnectorMeta: ConnectorMeta = {
     label: 'Access Token',
     placeholder: 'Only needed if your docs site requires a bearer token',
     optional: true,
+    keyDestination: ({ siteUrl }) => configuredOrigin(siteUrl),
   },
 
   configFields: [

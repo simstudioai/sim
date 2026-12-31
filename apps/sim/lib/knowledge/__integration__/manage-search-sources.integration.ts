@@ -40,8 +40,8 @@ import {
   listManagedSearchSources,
   readManagedSearchSource,
   updateManagedSearchSource,
-} from '@/lib/knowledge/application/manage-search-sources'
-import { prepareSearchSource } from '@/lib/knowledge/application/sim-search'
+} from '@/ee/sim-search/application/manage-search-sources'
+import { prepareSearchSource } from '@/ee/sim-search/application/sim-search'
 
 describe('organization Search source administration', () => {
   const owners: Awaited<ReturnType<typeof seedKnowledgeAclFixture>>[] = []

@@ -7,6 +7,7 @@ export const knowledgeDeleteChunkTool: InternalToolConfig<any, KnowledgeDeleteCh
   description: 'Delete a chunk from a document in a knowledge base',
   version: '1.0.0',
   effect: 'write',
+  contentUse: 'none',
 
   params: {
     knowledgeBaseId: {

@@ -8,7 +8,7 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import type { TableMetadata } from '@/lib/table'
 import { updateTableMetadata } from '@/lib/table'
 import { signalTableMetadataChanged, signalTableSchemaChanged } from '@/lib/table/events'
-import { accessError, checkAccess } from '@/app/api/table/utils'
+import { accessError, checkAccess, userTableAccessPrincipal } from '@/app/api/table/utils'
 
 const logger = createLogger('TableMetadataAPI')
 
@@ -35,7 +35,11 @@ export const PUT = withRouteHandler(async (request: NextRequest, context: TableR
     const { tableId } = parsed.data.params
     const validated = parsed.data.body
 
-    const result = await checkAccess(tableId, { kind: 'user', userId: authResult.userId }, 'write')
+    const result = await checkAccess(
+      tableId,
+      userTableAccessPrincipal(authResult, authResult.userId),
+      'write'
+    )
     if (!result.ok) return accessError(result, requestId, tableId)
 
     const { table } = result

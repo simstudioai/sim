@@ -10,7 +10,8 @@
  * Enable with `SIM_HELPERS_SMOKE=1`. Needs `isolated-vm` installed for the
  * running Node (prebuilds exist for 22/24 only; other versions source-build).
  */
-import { describe, expect, it } from 'vitest'
+import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { executeInIsolatedVM, type IsolatedVMBrokerHandler } from '@/lib/execution/isolated-vm'
 
 const smokeEnabled = process.env.SIM_HELPERS_SMOKE === '1'
@@ -70,7 +71,27 @@ function run(code: string, brokers: Record<string, IsolatedVMBrokerHandler>) {
   )
 }
 
+type StoredValues = { refs: ReturnType<typeof storedValue>[] }
+
+/** A stored value of `megabytes`, as the executor leaves it in a loop's results. */
+function storedValue(index: number, megabytes: number) {
+  return {
+    __simLargeValueRef: true,
+    version: 1,
+    id: `lv_${String(index).padStart(12, '0')}`,
+    kind: 'array',
+    size: megabytes * 1024 * 1024,
+    key: `execution/ws/wf/exec/large-value-lv_${String(index).padStart(12, '0')}.json`,
+    executionId: 'exec',
+  }
+}
+
 describe.skipIf(!smokeEnabled)('sim.* helpers in a real isolate', () => {
+  // The shared Redis mock reports every sandbox lease as over the limit.
+  beforeEach(() => {
+    redisConfigMockFns.mockGetRedisClient.mockReturnValue(null)
+  })
+
   it(
     'exposes sim.files reads to user code and returns their values',
     async () => {
@@ -131,6 +152,86 @@ describe.skipIf(!smokeEnabled)('sim.* helpers in a real isolate', () => {
 
       expect(result.error).toBeUndefined()
       expect(result.result).toEqual({ value: { rows: [1, 2, 3] }, rowCount: 2 })
+    },
+    CASE_TIMEOUT_MS
+  )
+
+  it(
+    'loads 32 MB of nested stored values, and refuses more before reading any',
+    async () => {
+      const reads: number[] = []
+      const brokers: Record<string, IsolatedVMBrokerHandler> = {
+        'sim.values.readMany': async (args) => {
+          const { refs } = args as StoredValues
+          reads.push(refs.length)
+          return refs.map((ref) => [{ text: 'x'.repeat(ref.size - 20) }])
+        },
+      }
+
+      const result = await run(
+        [
+          `const nested = (count) => Array.from({ length: count }, () => (${JSON.stringify(storedValue(1, 4))}))`,
+          'const pages = await sim.values.readNested(nested(8))',
+          'const refused = await sim.values.readNested(nested(9)).catch((error) => error.message)',
+          'return { sizes: pages.map(([page]) => page.text.length), refused }',
+        ].join('\n'),
+        brokers
+      )
+
+      expect(result.error).toBeUndefined()
+      expect(result.result).toEqual({
+        sizes: Array(8).fill(4 * 1024 * 1024 - 20),
+        refused: expect.stringContaining('36.0 MB; the limit is 32.0 MB'),
+      })
+      expect(reads).toEqual([2, 2, 2, 2])
+    },
+    CASE_TIMEOUT_MS
+  )
+
+  it.each([
+    { shape: 'one 9 MB string', sizes: [9], load: (bytes: number) => 'x'.repeat(bytes - 2) },
+    {
+      shape: '20 MB of short rows',
+      sizes: [4, 4, 4, 4, 4],
+      load: (bytes: number) => Array.from({ length: Math.floor(bytes / 13) }, () => ['abc', 1234]),
+    },
+  ])(
+    'loads $shape without exhausting the isolate',
+    async ({ sizes, load }) => {
+      const brokers: Record<string, IsolatedVMBrokerHandler> = {
+        'sim.values.readMany': async (args) =>
+          (args as StoredValues).refs.map((ref) => load(ref.size)),
+      }
+
+      const result = await run(
+        `const pages = await sim.values.readNested(${JSON.stringify(sizes.map((size, index) => [{ result: storedValue(index, size) }]))})
+         return pages.map(([page]) => page.result.length)`,
+        brokers
+      )
+
+      expect(result.error).toBeUndefined()
+      expect(result.result).toEqual(sizes.map((size) => load(size * 1024 * 1024).length))
+    },
+    CASE_TIMEOUT_MS
+  )
+
+  it(
+    'reports running out of memory while loading values as a memory limit, not a cancellation',
+    async () => {
+      const brokers: Record<string, IsolatedVMBrokerHandler> = {
+        'sim.values.readMany': async (args) =>
+          (args as StoredValues).refs.map((ref) =>
+            Array.from({ length: Math.floor(ref.size / 13) }, () => ['abc', 1234])
+          ),
+      }
+
+      const result = await run(
+        `return (await sim.values.readNested(${JSON.stringify([1, 2, 3, 4].map((index) => storedValue(index, 8)))})).length`,
+        brokers
+      )
+
+      expect(result.error?.name).toBe('MemoryLimitError')
+      expect(result.termination).toBeUndefined()
     },
     CASE_TIMEOUT_MS
   )

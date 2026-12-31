@@ -15,6 +15,7 @@ export const ADOPTION_SURFACES = [
   'search_mcp',
   'slack',
   'workflows',
+  'api',
 ] as const
 export type AdoptionSurface = (typeof ADOPTION_SURFACES)[number]
 
@@ -26,6 +27,7 @@ export const ADOPTION_SURFACE_LABELS: Record<AdoptionSurface, string> = {
   search_mcp: 'Search MCP',
   slack: 'Slack',
   workflows: 'Workflow runs',
+  api: 'Search API',
 }
 
 export const ADOPTION_MEMBER_SORTS = ['days', 'uses', 'recent', 'name'] as const
@@ -47,6 +49,8 @@ const surfaceCountsSchema = z.object({
   search_mcp: useCount,
   slack: useCount,
   workflows: useCount,
+  /** Defaulted so a new client tolerates an old server's response during rollout. */
+  api: useCount.default(0),
 }) satisfies z.ZodType<Record<AdoptionSurface, number>>
 
 const organizationAdoptionSummarySchema = z.object({
@@ -73,7 +77,7 @@ const organizationAdoptionSummarySchema = z.object({
         uses: z.number().int().nonnegative(),
       })
     )
-    .length(ADOPTION_SURFACES.length),
+    .max(ADOPTION_SURFACES.length),
   series: z
     .array(z.object({ timestamp: z.string(), activeMembers: z.number().int().nonnegative() }))
     .max(1000),

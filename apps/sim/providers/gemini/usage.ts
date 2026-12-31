@@ -10,6 +10,8 @@ export interface GeminiTokenSplit {
   input: number
   output: number
   cacheRead: number
+  /** The audio share of `input` and `cacheRead`, which some models price higher. */
+  audio?: { input: number; cacheRead: number }
 }
 
 /**
@@ -27,11 +29,21 @@ export function splitGeminiUsage(usage: GeminiUsage): GeminiTokenSplit {
   // Clamped to the prompt total: a payload reporting more cached tokens than it
   // processed would otherwise bill more input than the request contained.
   const cacheRead = Math.min(Math.max(0, usage.cachedContentTokenCount), prompt)
+  const input = prompt - cacheRead
+  // Each audio count is clamped to the bucket it is part of, for the same reason.
+  const audioCacheRead = Math.min(Math.max(0, usage.cachedAudioTokenCount ?? 0), cacheRead)
+  const audioInput = Math.min(
+    Math.max(0, (usage.audioPromptTokenCount ?? 0) - audioCacheRead),
+    input
+  )
 
   return {
-    input: prompt - cacheRead,
+    input,
     output: usage.candidatesTokenCount,
     cacheRead,
+    ...(audioInput + audioCacheRead > 0 && {
+      audio: { input: audioInput, cacheRead: audioCacheRead },
+    }),
   }
 }
 

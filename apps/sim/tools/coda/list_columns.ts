@@ -2,11 +2,11 @@ import type { CodaListColumnsParams, CodaListColumnsResponse } from '@/tools/cod
 import {
   buildCodaUrl,
   CODA_RETRY,
-  COLUMN_PROPERTIES,
   codaAuthParams,
   codaDocPath,
   codaHeaders,
   codaOAuth,
+  COLUMN_PROPERTIES,
   DOC_ID_PARAM,
   mapColumn,
   NEXT_PAGE_TOKEN_OUTPUT,

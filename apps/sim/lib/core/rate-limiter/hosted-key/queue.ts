@@ -128,9 +128,7 @@ export class HostedKeyQueue {
     try {
       const redis = getRedisClient()
       const result = (await redis.eval(CHECK_HEAD_SCRIPT, 1, listKey, hbPrefix, ticketId)) as
-        | 'head'
-        | 'waiting'
-        | 'missing'
+        'head' | 'waiting' | 'missing'
       return result
     } catch (error) {
       logger.warn(`Queue checkHead failed for ${listKey}`, { error: toError(error).message })

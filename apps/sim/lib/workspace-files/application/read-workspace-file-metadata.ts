@@ -32,8 +32,7 @@ interface ReadWorkspaceFileMetadataResult {
   share: ShareRecord | null
 }
 
-export interface ReadWorkspaceFileMetadataWithVersionResult
-  extends ReadWorkspaceFileMetadataResult {
+export interface ReadWorkspaceFileMetadataWithVersionResult extends ReadWorkspaceFileMetadataResult {
   file: VersionedWorkspaceFileRecord
 }
 

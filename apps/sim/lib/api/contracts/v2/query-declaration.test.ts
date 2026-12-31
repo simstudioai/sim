@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   rejectsUnknownKeys,
-  type SweptContractEntry,
   sweepV2Contracts,
+  type SweptContractEntry,
 } from '@/lib/api/contracts/v2/test-utils'
 
 /**

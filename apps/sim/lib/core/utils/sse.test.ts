@@ -354,6 +354,15 @@ describe('readSSELines', () => {
     expect(lines).toEqual(['a'])
   })
 
+  it('ends each event once, and none where the stream ends', async () => {
+    const onEventEnd = vi.fn()
+    await readSSELines(streamFromStringChunks(['data: a\n\ndata: b\n', '\n']), {
+      onData: () => {},
+      onEventEnd,
+    })
+    expect(onEventEnd).toHaveBeenCalledTimes(2)
+  })
+
   it('releases the lock for a stream source', async () => {
     const stream = streamFromStringChunks(['data: a\n\n'])
     await readSSELines(stream, { onData: () => {} })

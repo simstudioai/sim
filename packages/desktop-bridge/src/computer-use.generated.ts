@@ -37,11 +37,22 @@ const ObserveAfter = {
     ),
   includeScreenshot: IncludeScreenshot,
 };
+/** Pointer actions, batches and input sequences share one description: Anthropic flattens the union and anyOfs differing copies. */
+const ActivateFirst = {
+  activateFirst: z
+    .boolean()
+    .optional()
+    .describe(
+      "Bring this app to the foreground before acting. Defaults to false; leave omitted for background input, since an inactive app alone does not require activation. Set true when an error says the action needs the app in front or its target is covered, retrying with the same snapshot, or when the task requires foreground interaction. Never set it when the user requires background operation. Element, window and geometry checks still apply.",
+    ),
+};
 const InputSequenceStep = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("type_text"), text: z.string().max(32_000) }),
   z.strictObject({ action: z.literal("press_key"), key: z.string().min(1).max(128) }),
 ]);
 const ElementTarget = { bundleId: BundleId, snapshotId: SnapshotId, elementId: ElementId };
+/** Text input may leave out its element: it then goes to the field that holds keyboard focus in an observed window. */
+const TextTarget = { ...ElementTarget, elementId: ElementId.optional() };
 const PointTarget = {
   bundleId: BundleId,
   snapshotId: SnapshotId,
@@ -74,11 +85,18 @@ const ScrollOffsets = {
 
 const hasScrollDistance = (input: { deltaX?: number | undefined; deltaY?: number | undefined }) =>
   input.deltaX !== undefined || input.deltaY !== undefined;
-const TypedText = z.string().max(32_000).describe("Literal text to type into the observed editable element.");
+const TypedText = z
+  .string()
+  .max(32_000)
+  .describe(
+    "Literal text to type into the observed editable element, or without one into the field that holds keyboard focus.",
+  );
 const ReplacementValue = z
   .string()
   .max(32_000)
-  .describe("Replacement value for an accessibility-writable element.");
+  .describe(
+    "Replacement value for an accessibility-writable element, or the title of the option to choose in an AXPopUpButton.",
+  );
 const KeyChord = z
   .string()
   .min(1)
@@ -95,9 +113,29 @@ function batchStepTextLength(step: { action: string; text?: string; value?: stri
   return 0;
 }
 
+/** In place of elementId, a batch step can name an element that only appears once an earlier step runs. */
+const StepLabel = {
+  label: z
+    .string()
+    .min(1)
+    .max(512)
+    .describe(
+      "Instead of elementId: the label of the element as observations show it, such as a menu item an earlier step opens or a button in a sheet it opens. Found when the step runs; exactly one enabled element must have it.",
+    ),
+  role: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "With label: the element's role, such as AXButton, when the label alone matches more than one element. A label step matches only elements on screen unless the role is AXMenuItem, which also reaches the items of menus that are not open.",
+    ),
+};
+
 /** A batch step is the matching single action without its app, snapshot and observation fields, which the batch carries. */
 const BatchStep = z.union([
   z.strictObject({ action: z.literal("click"), elementId: ElementId, ...ClickOptions }),
+  z.strictObject({ action: z.literal("click"), ...StepLabel, ...ClickOptions }),
   z.strictObject({
     action: z.literal("click"),
     windowId: TargetWindowId,
@@ -106,7 +144,10 @@ const BatchStep = z.union([
     ...ClickOptions,
   }),
   z.strictObject({ action: z.literal("type_text"), elementId: ElementId, text: TypedText }),
+  z.strictObject({ action: z.literal("type_text"), ...StepLabel, text: TypedText }),
+  z.strictObject({ action: z.literal("type_text"), text: TypedText }),
   z.strictObject({ action: z.literal("set_value"), elementId: ElementId, value: ReplacementValue }),
+  z.strictObject({ action: z.literal("set_value"), ...StepLabel, value: ReplacementValue }),
   z.strictObject({
     action: z.literal("press_key"),
     windowId: TargetWindowId,
@@ -130,6 +171,11 @@ const BatchStep = z.union([
     elementId: ElementId,
     accessibilityAction: AccessibilityAction,
   }),
+  z.strictObject({
+    action: z.literal("perform_action"),
+    ...StepLabel,
+    accessibilityAction: AccessibilityAction,
+  }),
 ]);
 
 /** Strict branches require an observed, unambiguous target before native input. */
@@ -143,12 +189,24 @@ export const ComputerUseSchema = z.union([
     windowId: TargetWindowId,
     includeScreenshot: IncludeScreenshot,
   }),
-  z.strictObject({ action: z.literal("click"), ...ElementTarget, ...ObserveAfter, ...ClickOptions }),
-  z.strictObject({ action: z.literal("click"), ...PointTarget, ...ObserveAfter, ...ClickOptions }),
+  z.strictObject({
+    action: z.literal("click"),
+    ...ElementTarget,
+    ...ObserveAfter,
+    ...ActivateFirst,
+    ...ClickOptions,
+  }),
+  z.strictObject({
+    action: z.literal("click"),
+    ...PointTarget,
+    ...ObserveAfter,
+    ...ActivateFirst,
+    ...ClickOptions,
+  }),
   z.strictObject({
     action: z.literal("type_text"),
     ...ObserveAfter,
-    ...ElementTarget,
+    ...TextTarget,
     text: TypedText,
   }),
   z.strictObject({
@@ -161,15 +219,28 @@ export const ComputerUseSchema = z.union([
     key: KeyChord,
   }),
   z
-    .strictObject({ action: z.literal("scroll"), ...ElementTarget, ...ObserveAfter, ...ScrollOffsets })
+    .strictObject({
+      action: z.literal("scroll"),
+      ...ElementTarget,
+      ...ObserveAfter,
+      ...ActivateFirst,
+      ...ScrollOffsets,
+    })
     .refine(hasScrollDistance, "Scroll needs deltaX or deltaY."),
   z
-    .strictObject({ action: z.literal("scroll"), ...PointTarget, ...ObserveAfter, ...ScrollOffsets })
+    .strictObject({
+      action: z.literal("scroll"),
+      ...PointTarget,
+      ...ObserveAfter,
+      ...ActivateFirst,
+      ...ScrollOffsets,
+    })
     .refine(hasScrollDistance, "Scroll needs deltaX or deltaY."),
   z.strictObject({
     action: z.literal("drag"),
     ...PointTarget,
     ...ObserveAfter,
+    ...ActivateFirst,
     toX: Coordinate,
     toY: Coordinate,
   }),
@@ -181,14 +252,9 @@ export const ComputerUseSchema = z.union([
   }),
   z.strictObject({
     action: z.literal("input_sequence"),
-    ...ElementTarget,
+    ...TextTarget,
     ...ObserveAfter,
-    activateFirst: z
-      .boolean()
-      .optional()
-      .describe(
-        "Explicitly bring this app to the foreground before the sequence. Defaults to false; leave omitted for background input. An inactive app alone does not require activation. Do not set true when the user requires background operation. Editor, window, and geometry checks still apply.",
-      ),
+    ...ActivateFirst,
     steps: z
       .array(InputSequenceStep)
       .min(1)
@@ -214,16 +280,17 @@ export const ComputerUseSchema = z.union([
     bundleId: BundleId,
     snapshotId: SnapshotId,
     ...ObserveAfter,
+    ...ActivateFirst,
     steps: z
       .array(BatchStep)
-      .min(2)
+      .min(1)
       .max(8)
       .refine(
         (steps) => steps.reduce((total, step) => total + batchStepTextLength(step), 0) <= 32_000,
         "Combined batch text exceeds 32000 UTF-16 code units",
       )
       .describe(
-        "2–8 actions on this app planned from the same snapshot, run in order with that snapshot's references. The batch stops at the first step that fails and after any step that opens or closes a window, sheet, menu or popover; later steps do not run. Read sequence.completedSteps before continuing, and never automatically retry a partial batch.",
+        "1–8 actions on this app, run in order. Steps with an elementId or coordinates use this snapshot's references; a step can instead name its element by label (a single action by label, such as a menu command, is a batch of one step). The batch stops at the first step that fails. Once a step opens or closes a window, sheet, menu or popover, only label steps continue, and key presses after a label step has found its element; a step using this snapshot's references stops it. Read sequence.completedSteps before continuing, and never automatically retry a partial batch.",
       ),
   }),
 ]);
@@ -487,6 +554,12 @@ const ComputerUseNodeSchema = z.strictObject({
       "Accessibility focus within this app; does not imply the app is foreground or an item is selected.",
     ),
   editable: z.boolean().optional(),
+  selected: z.boolean().optional().describe("The element is selected, such as a row, tab or sidebar item."),
+  expanded: z
+    .boolean()
+    .optional()
+    .describe("True when a disclosure row, outline item, combo box or menu button is expanded."),
+  checked: z.boolean().optional().describe("The menu item shows a check mark (not a mixed-state mark)."),
   placeholder: z.string().max(1024).optional(),
   actions: z.array(z.string().max(128)).max(128),
   windowId: WindowId.optional(),
@@ -647,15 +720,11 @@ export const ComputerUseResultSchema = z.discriminatedUnion("kind", [
           path: ["sequence"],
           message: "Input sequences and batches require dispatch progress",
         });
-      if (
-        result.action === "batch" &&
-        result.sequence &&
-        (result.sequence.totalSteps < 2 || result.sequence.totalSteps > 8)
-      )
+      if (result.action === "batch" && result.sequence && result.sequence.totalSteps > 8)
         ctx.addIssue({
           code: "custom",
           path: ["sequence", "totalSteps"],
-          message: "A batch has 2 to 8 steps",
+          message: "A batch has 1 to 8 steps",
         });
       if (result.sequence && result.sequence.completedSteps > result.sequence.totalSteps)
         ctx.addIssue({

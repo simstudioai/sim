@@ -47,7 +47,7 @@ export const v2OperationReportSchema = z
       .describe('Type of committed workspace operation.'),
     applied: z
       .literal(true)
-      .describe('The business transaction committed, including when follow-up work fails.'),
+      .describe("The operation's changes were saved, including when follow-up work fails."),
     status: z
       .enum([
         'processing',
@@ -56,7 +56,7 @@ export const v2OperationReportSchema = z
         'requires_configuration',
         'failed',
       ])
-      .describe('Operation status; failed follow-up work does not undo the committed transaction.'),
+      .describe('Operation status; failed follow-up work does not undo the saved changes.'),
     resourceIds: z
       .array(z.string().min(1).max(256))
       .max(5000)
@@ -73,7 +73,7 @@ export const v2OperationReportSchema = z
       .array(z.string().max(256))
       .max(1000)
       .optional()
-      .describe('Exact deployment attempts admitted by the workspace operation.'),
+      .describe('Deployment attempts the workspace operation started.'),
     deployments: z
       .array(
         z.object({
@@ -85,14 +85,10 @@ export const v2OperationReportSchema = z
             .string()
             .max(256)
             .describe('Workflow affected by this issue or deployment attempt.'),
-          version: z
-            .number()
-            .int()
-            .min(1)
-            .describe('Deployment version number for this admitted attempt.'),
+          version: z.number().int().min(1).describe('Deployment version number for this attempt.'),
           status: z
             .enum(['preparing', 'activating', 'active', 'failed', 'superseded'])
-            .describe('Status of this exact admitted deployment attempt.'),
+            .describe('Status of this deployment attempt.'),
           ready: z
             .boolean()
             .describe(
@@ -106,7 +102,7 @@ export const v2OperationReportSchema = z
       )
       .max(1000)
       .optional()
-      .describe('Readiness of the exact admitted deployment attempts.'),
+      .describe('Readiness of the deployment attempts the operation started.'),
     triggerUrlChanges: z
       .array(forkTriggerUrlChangeSchema)
       .max(1000)

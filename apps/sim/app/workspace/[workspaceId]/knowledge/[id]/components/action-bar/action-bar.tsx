@@ -52,12 +52,12 @@ export function ActionBar({
         exit={{ opacity: 0, y: 10 }}
         transition={{ duration: 0.2 }}
         className={cn(
-          '-translate-x-1/2 fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-[var(--z-dropdown)] max-md:max-w-[calc(100%-2rem)]',
+          'fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-[var(--z-dropdown)] -translate-x-1/2 max-md:max-w-[calc(100%-2rem)]',
           className
         )}
       >
         <div className='flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-          <span className='px-1 text-[var(--text-secondary)] text-small'>
+          <span className='px-1 text-small text-[var(--text-secondary)]'>
             {isAllSelected ? totalCount : selectedCount} selected
             {showSelectAllOption && (
               <>

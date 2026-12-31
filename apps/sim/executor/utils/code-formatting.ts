@@ -82,6 +82,31 @@ export function escapeInertStringContent(
     .replace(/\u2029/g, '\\u2029')
 }
 
+/**
+ * Writes text as escape sequences alone, for a string literal in JavaScript or Python.
+ *
+ * Nothing is left as itself, so unlike {@link escapeInertStringContent} the result is a syntax
+ * error, never code, when it lands outside a string. Bytes literals take their text as UTF-8.
+ */
+export function escapeEveryCharacter(
+  text: string,
+  target: 'javascript' | 'python' | 'python-bytes' = 'javascript'
+): string {
+  const hex = (code: number, width: number) => code.toString(16).padStart(width, '0')
+  if (target === 'python-bytes') {
+    return Array.from(new TextEncoder().encode(text), (byte) => `\\x${hex(byte, 2)}`).join('')
+  }
+  // Python has no surrogate pairs, so it takes a whole code point where JavaScript takes two units.
+  const characters = target === 'python' ? Array.from(text) : text.split('')
+  return characters
+    .map((character) => {
+      const code = character.codePointAt(0) ?? 0
+      if (code <= 0xff) return `\\x${hex(code, 2)}`
+      return code <= 0xffff ? `\\u${hex(code, 4)}` : `\\U${hex(code, 8)}`
+    })
+    .join('')
+}
+
 export interface InertStringOptions {
   /** Leaves `{{NAME}}` placeholders intact; only for text an author wrote. */
   keepEnvPlaceholders?: boolean

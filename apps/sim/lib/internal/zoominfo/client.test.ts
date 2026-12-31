@@ -30,6 +30,48 @@ describe('ZoomInfo requests', () => {
     expect(options.headers.Authorization).toBe('Bearer minted-token')
   })
 
+  it('negotiates JSON:API with the data API and form encoding with the token endpoint', async () => {
+    mockSecureFetchWithValidation
+      .mockResolvedValueOnce(Response.json({ access_token: 'exchanged-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(Response.json({ data: [] }))
+
+    await requestZoomInfo(
+      { ...REQUEST, clientId: 'client-media-type', clientSecret: 'secret' },
+      'request-media-type'
+    )
+
+    const [tokenCall, apiCall] = mockSecureFetchWithValidation.mock.calls
+    expect(tokenCall[1].headers).toMatchObject({
+      Accept: 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded',
+    })
+    expect(apiCall[1].headers).toMatchObject({
+      Accept: 'application/vnd.api+json',
+      'Content-Type': 'application/vnd.api+json',
+    })
+  })
+
+  it.each([
+    [
+      'a detail without a title',
+      { title: '', detail: 'Unsupported media type.' },
+      'Unsupported media type.',
+    ],
+    [
+      'a title and a detail',
+      { title: 'Bad request', detail: 'Unknown field.' },
+      'Bad request: Unknown field.',
+    ],
+  ])('reports a provider error carrying %s', async (_case, error, message) => {
+    mockSecureFetchWithValidation.mockResolvedValue(
+      Response.json({ errors: [error] }, { status: 400 })
+    )
+
+    await expect(
+      requestZoomInfo({ ...REQUEST, accessToken: 'minted-token' }, 'request-error')
+    ).rejects.toMatchObject({ message, status: 400 })
+  })
+
   it('refuses a request carrying neither inline credentials nor a token, before any call', async () => {
     await expect(
       requestZoomInfo({ ...REQUEST, clientId: 'client-only' }, 'request-2')

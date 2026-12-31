@@ -23,7 +23,7 @@ function InvalidRequest() {
   return (
     <DesktopHandoffShell
       title='Nothing to return to'
-      description='This page finishes an account connection started from the Sim desktop app.'
+      description='Start the connection from the Sim desktop app.'
     />
   )
 }

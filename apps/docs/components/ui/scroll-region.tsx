@@ -38,7 +38,7 @@ export function ScrollRegion({
       aria-label={label}
       className={cn(
         docsScrollAreaClass,
-        'min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] focus-visible:outline-offset-2',
+        'min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--docs-link)]',
         className
       )}
     >

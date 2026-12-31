@@ -2,7 +2,7 @@ import { isRecordLike, toArray } from '@sim/utils/object'
 import type { CommandSpec } from '../contract/types'
 import type { V2OperationName } from '../generated/v2-api'
 import { SimApiError } from '../http/client'
-import { flagNameFor, flagSpecFor, PROFILE_INJECTED_FIELD, pathFlagNameFor } from './request'
+import { flagNameFor, flagSpecFor, pathFlagNameFor, PROFILE_INJECTED_FIELD } from './request'
 import type { OperationSpec } from './types'
 
 /**

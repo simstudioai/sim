@@ -38,11 +38,10 @@ interface MockForcedToolUsage {
  *   `undefined` tools/choice when none), `forcedTools: []`, `hasFilteredTools: false` — the real
  *   result when no tool has a usage control;
  * - `trackForcedToolUsage` / `checkForForcedToolUsageOpenAI` → nothing forced, used list unchanged;
- * - `enforceStrictSchema` and `filterBlacklistedModels` are identity; `isProviderBlacklisted`,
+ * - `enforceStrictSchema` and `filterBlacklistedModels` are identity;
  *   `shouldBillModelUsage` and every `supports*`/`is*Model` capability check → `false`;
  * - `getProviderFromModel` → `'openai'`;
  * - `generateSchemaInstructions` → `'SCHEMA_INSTRUCTIONS'`;
- * - `getApiKey` returns the user key, else the real `PROVIDER_PLACEHOLDER_KEY`;
  * - the `MODELS_WITH_*` catalog constants are empty arrays and `providers` is `{}`.
  *
  * @example
@@ -66,7 +65,6 @@ export const providersUtilsMockFns = {
   mockGetBaseModelProviders: vi.fn((): Record<string, string> => ({})),
   mockGetProviderFromModel: vi.fn((_model: string): string => 'openai'),
   mockGetAllProviderIds: vi.fn((): string[] => []),
-  mockIsProviderBlacklisted: vi.fn((_providerId: string): boolean => false),
   mockFilterBlacklistedModels: vi.fn((models: string[]): string[] => models),
   mockGenerateSchemaInstructions: vi.fn(
     (_schema: unknown, _schemaName?: string): string => 'SCHEMA_INSTRUCTIONS'
@@ -90,10 +88,6 @@ export const providersUtilsMockFns = {
   mockGetModelPricing: vi.fn((_modelId: string): unknown => null),
   mockFormatCost: vi.fn((_cost: number): string => '—'),
   mockShouldBillModelUsage: vi.fn((_model: string): boolean => false),
-  mockGetApiKey: vi.fn(
-    (_provider: string, _model: string, userProvidedKey?: string): string =>
-      userProvidedKey || 'provider-uses-own-credentials'
-  ),
   mockPrepareToolsWithUsageControl: vi.fn(
     (tools: unknown[] | undefined, ..._rest: unknown[]): MockPreparedTools => ({
       tools: tools?.length ? tools : undefined,
@@ -176,7 +170,6 @@ export const providersUtilsMock = {
   getBaseModelProviders: providersUtilsMockFns.mockGetBaseModelProviders,
   getProviderFromModel: providersUtilsMockFns.mockGetProviderFromModel,
   getAllProviderIds: providersUtilsMockFns.mockGetAllProviderIds,
-  isProviderBlacklisted: providersUtilsMockFns.mockIsProviderBlacklisted,
   filterBlacklistedModels: providersUtilsMockFns.mockFilterBlacklistedModels,
   generateSchemaInstructions: providersUtilsMockFns.mockGenerateSchemaInstructions,
   generateStructuredOutputInstructions:
@@ -189,7 +182,6 @@ export const providersUtilsMock = {
   getModelPricing: providersUtilsMockFns.mockGetModelPricing,
   formatCost: providersUtilsMockFns.mockFormatCost,
   shouldBillModelUsage: providersUtilsMockFns.mockShouldBillModelUsage,
-  getApiKey: providersUtilsMockFns.mockGetApiKey,
   prepareToolsWithUsageControl: providersUtilsMockFns.mockPrepareToolsWithUsageControl,
   isFunctionToolCall: providersUtilsMockFns.mockIsFunctionToolCall,
   trackForcedToolUsage: providersUtilsMockFns.mockTrackForcedToolUsage,

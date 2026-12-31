@@ -4,8 +4,8 @@ import { NextResponse } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 import {
-  type DeploymentAuthResource,
   deploymentAuthCookieName,
+  type DeploymentAuthResource,
   isEmailAllowed,
   readDeploymentAuthToken,
   setDeploymentAuthCookie,

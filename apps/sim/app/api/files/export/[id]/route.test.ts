@@ -1,23 +1,18 @@
-import { createMockRequest } from '@sim/testing'
+import { authMockFns, createMockRequest } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import {
-  filesAuthorizationMock,
-  filesAuthorizationMockFns,
-} from '@sim/testing/mocks/files-authorization.mock'
-import { hybridAuthMockFns } from '@sim/testing/mocks/hybrid-auth.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
-import {
-  uploadsMetadataMock,
-  uploadsMetadataMockFns,
-} from '@sim/testing/mocks/uploads-metadata.mock'
 import JSZip from 'jszip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NoWorkspaceAccessError } from '@/lib/core/application'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
 
-const { mockExtractEmbeddedFileRefs } = vi.hoisted(() => ({
+const { mockExtractEmbeddedFileRefs, mockDownloadRecord } = vi.hoisted(() => ({
   mockExtractEmbeddedFileRefs: vi.fn(),
+  mockDownloadRecord: vi.fn(),
 }))
 
 /** `embedded-image-refs.test.ts` covers the grammar itself. */
@@ -25,8 +20,9 @@ function embeds(...ids: string[]) {
   mockExtractEmbeddedFileRefs.mockReturnValue({ keys: [], ids })
 }
 
-vi.mock('@/lib/uploads/server/metadata', () => uploadsMetadataMock)
-vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
+vi.mock('@/lib/workspace-files/application/read-workspace-file-record', () => ({
+  downloadWorkspaceFileRecord: { execute: mockDownloadRecord },
+}))
 vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 vi.mock('@/lib/uploads/server/embedded-image-refs', () => ({
   extractEmbeddedFileRefs: mockExtractEmbeddedFileRefs,
@@ -37,9 +33,6 @@ vi.mock('@/lib/posthog/server', () => posthogServerMock)
 import { GET } from '@/app/api/files/export/[id]/route'
 
 const mockDownloadFile = storageServiceMockFns.mockDownloadFile
-const mockGetFileMetadataById = uploadsMetadataMockFns.mockGetFileMetadataById
-const mockVerifyFileAccess = filesAuthorizationMockFns.mockVerifyFileAccess
-const mockCheckAuth = hybridAuthMockFns.mockCheckSessionOrInternalAuth
 const mockRecordAudit = auditMockFns.mockRecordAudit
 
 const MB = 1024 * 1024
@@ -50,14 +43,13 @@ function request() {
   return createMockRequest('GET', undefined, {}, `http://localhost:3000/api/files/export/${DOC_ID}`)
 }
 
-function assetRecord(id: string, size: number | null) {
+function assetRecord(id: string, size: number) {
   return {
     id,
     key: `workspace/ws-1/${id}`,
-    originalName: `${id}.png`,
-    contentType: 'image/png',
-    context: 'workspace',
-    sizeBytes: size,
+    name: `${id}.png`,
+    type: 'image/png',
+    size,
     workspaceId: 'ws-1',
   }
 }
@@ -65,25 +57,48 @@ function assetRecord(id: string, size: number | null) {
 const DOC_RECORD = {
   id: DOC_ID,
   key: 'workspace/ws-1/doc.md',
-  originalName: 'doc.md',
-  contentType: 'text/markdown',
-  context: 'workspace',
-  sizeBytes: 1024,
+  name: 'doc.md',
+  type: 'text/markdown',
+  size: 1024,
   workspaceId: 'ws-1',
 }
 
 function assetsResolveTo(assetFor: (id: string) => unknown) {
-  mockGetFileMetadataById.mockImplementation(async (id: string) =>
-    id === DOC_ID ? DOC_RECORD : assetFor(id)
-  )
+  mockDownloadRecord.mockImplementation(async ({ input }: { input: { fileId: string } }) => ({
+    file: input.fileId === DOC_ID ? DOC_RECORD : assetFor(input.fileId),
+  }))
 }
 
 beforeEach(() => {
-  mockCheckAuth.mockResolvedValue({ success: true, userId: 'user-1' })
-  mockVerifyFileAccess.mockResolvedValue(true)
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: { id: 'user-1' },
+    session: { id: 'session-1' },
+  })
   assetsResolveTo((id) => assetRecord(id, 1 * MB))
   mockDownloadFile.mockResolvedValue(Buffer.from('# Doc\n'))
   embeds()
+})
+
+describe('markdown export authorization', () => {
+  it('refuses a member whose permission group withholds the Files module', async () => {
+    const refusal = capabilityRefusal('files.use')
+    mockDownloadRecord.mockRejectedValue(new OrchestrationError('forbidden', refusal))
+
+    const response = await GET(request(), context)
+
+    expect(response.status).toBe(403)
+    expect((await response.json()).error).toBe(refusal)
+    expect(mockDownloadFile).not.toHaveBeenCalled()
+  })
+
+  it('answers not found to a caller outside the workspace', async () => {
+    mockDownloadRecord.mockRejectedValue(new NoWorkspaceAccessError())
+
+    const response = await GET(request(), context)
+
+    expect(response.status).toBe(404)
+    expect(mockDownloadFile).not.toHaveBeenCalled()
+  })
 })
 
 describe('markdown export bundling', () => {
@@ -120,7 +135,7 @@ describe('markdown export bundling', () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(content)).toBe(true)
     expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
     expect(mockExtractEmbeddedFileRefs).not.toHaveBeenCalled()
-    expect(mockGetFileMetadataById).toHaveBeenCalledTimes(1)
+    expect(mockDownloadRecord).toHaveBeenCalledTimes(1)
     expect(mockDownloadFile).toHaveBeenCalledTimes(1)
   })
 
@@ -188,42 +203,6 @@ describe('markdown export bundling', () => {
     const zip = await JSZip.loadAsync(Buffer.from(await response.arrayBuffer()))
     expect(zip.file('assets/good.png')).not.toBeNull()
     expect(zip.file('assets/bad.png')).toBeNull()
-  })
-
-  /**
-   * The two id representations have to stay distinct: metadata resolves by the stored id, while the
-   * rewrite finds the embed by the spelling the document used. Collapsing them either drops the
-   * asset or bundles it behind a link still pointing at the API.
-   */
-  it('resolves and rewrites an embed whose id is percent-encoded in the document', async () => {
-    embeds('wf%5Fa')
-    assetsResolveTo((id) => (id === 'wf_a' ? assetRecord(id, 1 * MB) : null))
-    mockDownloadFile.mockImplementation(async ({ key }: { key: string }) =>
-      key.endsWith('doc.md')
-        ? Buffer.from('# Doc\n![x](/api/files/view/wf%5Fa)\n')
-        : Buffer.from('png-bytes')
-    )
-
-    const response = await GET(request(), context)
-
-    const zip = await JSZip.loadAsync(Buffer.from(await response.arrayBuffer()))
-    expect(zip.file('assets/wf_a.png')).not.toBeNull()
-    const md = await zip.file('doc.md')?.async('string')
-    expect(md).toContain('./assets/wf_a.png')
-    expect(md).not.toContain('/api/files/view/')
-  })
-
-  it('skips an asset the caller cannot read', async () => {
-    embeds('secret')
-    mockVerifyFileAccess.mockImplementation(async (key: string) => !key.endsWith('secret'))
-
-    const response = await GET(request(), context)
-
-    expect(response.status).toBe(200)
-    // Authorization is settled during metadata resolution, before any asset read.
-    expect(mockDownloadFile.mock.calls.some(([options]) => options.key.endsWith('secret'))).toBe(
-      false
-    )
   })
 })
 

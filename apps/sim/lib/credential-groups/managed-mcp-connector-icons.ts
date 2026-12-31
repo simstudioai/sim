@@ -6,6 +6,7 @@ import {
   HexIcon,
   HubspotIcon,
   LucidIcon,
+  McpIcon,
   NotionIcon,
   ZoomIcon,
 } from '@/components/icons'
@@ -21,6 +22,7 @@ const MANAGED_MCP_CONNECTOR_ICONS = {
   coda: CodaIcon,
   notion: NotionIcon,
   databricks: DatabricksIcon,
+  glean: McpIcon,
 } as const satisfies Record<ManagedMcpConnectorId, typeof FirefliesIcon>
 
 export function getManagedMcpConnectorIcon(connectorId: ManagedMcpConnectorId) {

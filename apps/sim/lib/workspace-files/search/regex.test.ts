@@ -135,13 +135,26 @@ describe('analyzeFileSearchRegex', () => {
           expect(analysis.candidateLiterals.some((seed) => match.includes(seed))).toBe(true)
           expect(
             analysis.candidateLiterals.every(
-              (seed) => [...seed].length === 3 && seed.isWellFormed()
+              (seed) => [...seed].length >= 3 && [...seed].length <= 512 && seed.isWellFormed()
             )
           ).toBe(true)
         }
       }
     })
   })
+
+  // A fragment is looked up by parts of its literal, so a shorter literal selects more of them.
+  it.each([
+    ['contract\\w*zq', ['contract']],
+    ['(alpha|omega)', ['alpha', 'omega']],
+    ['(?:ab){2,5}', ['abab']],
+    ['^import .*from', ['import ']],
+  ])(
+    'looks long lines up by the longest literal every match of %s contains',
+    (source, literals) => {
+      expect(analyzeFileSearchRegex(source).candidateLiterals).toEqual(literals)
+    }
+  )
 
   describe('accepted subset', () => {
     it.each([

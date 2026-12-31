@@ -13,21 +13,24 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const resolveGroupConfigMock = permissionGroupScopeMockFns.mockResolvePermissionGroupConfig
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
+const { mockEnableInbox } = vi.hoisted(() => ({ mockEnableInbox: vi.fn() }))
+
 vi.mock('@/lib/mothership/inbox/lifecycle', () => ({
   disableInbox: vi.fn(),
-  enableInbox: vi.fn(),
+  enableInbox: mockEnableInbox,
   updateInboxAddress: vi.fn(),
 }))
 
@@ -184,5 +187,52 @@ describe('Inbox inbox.use capability gate', () => {
       })
       expect(dbChainMockFns.set).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('Inbox on a deployment missing its keys', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: 'admin-1' },
+      session: { id: 'session' },
+    })
+    mockGetUserEntityPermissions.mockResolvedValue('admin')
+    mockHasWorkspaceInboxAccess.mockResolvedValue(true)
+    resolveGroupConfigMock.mockResolvedValue(null)
+    mockEnableInbox.mockRejectedValue(new Error('AGENTMAIL_API_KEY is not configured'))
+    queueTableRows(schemaMock.workspace, [
+      {
+        inboxEnabled: false,
+        inboxAddress: null,
+        inboxProviderId: null,
+        inboxSecretScope: 'all',
+        inboxMountedSecrets: [],
+      },
+    ])
+  })
+
+  afterEach(() => {
+    resetEnvFlagsMock()
+  })
+
+  it('refuses to enable it with a clear error when a key it needs is missing', async () => {
+    setEnvFlags({ isInboxConfigured: false })
+
+    const response = await PATCH(
+      createMockRequest(
+        'PATCH',
+        { enabled: true },
+        undefined,
+        'http://localhost:3000/api/workspaces/workspace-1/inbox'
+      ),
+      context
+    )
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toEqual({
+      error: 'Sim Mailer is not configured on this deployment',
+    })
+    expect(mockEnableInbox).not.toHaveBeenCalled()
   })
 })

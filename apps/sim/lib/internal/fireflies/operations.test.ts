@@ -21,7 +21,7 @@ const upstreamSuccess = {
 }
 
 function createContext(headers = new Headers()) {
-  return { headers, userId: 'user-1', requestId: 'request-1' }
+  return { headers, userId: 'user-1', workspaceId: 'workspace-1', requestId: 'request-1' }
 }
 
 describe('executeFirefliesUploadAudio', () => {
@@ -69,6 +69,7 @@ describe('executeFirefliesUploadAudio', () => {
         file: expect.objectContaining({ name: 'audio', size: 0 }),
         modelEgress: true,
         presignExpirySeconds: 3600,
+        workspaceId: 'workspace-1',
       })
     )
   })

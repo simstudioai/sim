@@ -11,8 +11,8 @@ import {
   type BaseResource,
   fingerprintOf,
   type KindCodec,
-  type ResourceFingerprint,
   resourceAddress,
+  type ResourceFingerprint,
   WORKSPACE_KIND_SPECS,
   type WorkspaceKind,
 } from '@sim/workspace-code'

@@ -6,7 +6,8 @@
  * Contracts are consumed in two modes (see `ApiRouteContract`). A boundary
  * contract is served by a route under `app/api/**` and fetched by a client. An
  * in-process contract is only an input/response schema bundle for a tool
- * operation in `lib/internal/<domain>/execute-tool.ts`, where `method` and
+ * operation in `lib/internal/<domain>/execute-tool.ts` (or an enterprise
+ * feature's `ee/<feature>/internal/execute-tool.ts`), where `method` and
  * `path` are vestigial.
  *
  * A vestigial path whose route segment no longer exists is harmless: a caller

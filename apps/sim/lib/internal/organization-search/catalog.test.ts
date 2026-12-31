@@ -9,7 +9,7 @@ import {
   ORGANIZATION_TOOL_NAMES,
   type OrganizationToolName,
 } from '@/lib/internal/organization-search/catalog'
-import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
+import { ORGANIZATION_TOOLS } from '@/ee/sim-search/application/organization-tool-registry'
 
 /** Inputs that steer a tool to each operation it can perform. */
 const INPUTS: Partial<Record<OrganizationToolName, unknown[]>> = {

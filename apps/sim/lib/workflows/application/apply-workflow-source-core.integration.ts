@@ -1,5 +1,5 @@
 /** `applyWorkflowSource` against real PostgreSQL: the get → edit → apply round trip, row-lock races and refusals. */
-import { db, runOutsideTransactionContext } from '@sim/db'
+import { db } from '@sim/db'
 import {
   webhook,
   workflow,
@@ -35,12 +35,12 @@ import {
   notifiedFor,
   ownerId,
   principal,
+  queueBehind,
   registerSourceApplyFixture,
   SCORE_CODE,
   seedWorkflow,
   settledAuditRows,
   snapshot,
-  waitForBlocked,
   workspaceId,
 } from '@/lib/workflows/application/apply-workflow-source.test-helpers'
 import { deployWorkflow } from '@/lib/workflows/application/deployments'
@@ -423,26 +423,20 @@ check('a one-field edit changes exactly that stored field and keeps every id', a
 check('a canvas write that commits while the apply waits on the row lock is a 409', async () => {
   const seeded = await seedWorkflow()
   const source = await getSource(seeded.workflowId)
-  let outcome: Promise<unknown> = Promise.resolve()
-  let settled = false
-
-  await db.transaction(async (tx) => {
-    const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+  const pending = await db.transaction(async (tx) => {
     await tx
       .select({ id: workflow.id })
       .from(workflow)
       .where(eq(workflow.id, seeded.workflowId))
       .for('update')
-    outcome = runOutsideTransactionContext(() =>
-      apply(source, edit(source.files, SCORE_CODE, 'return 8')).finally(() => {
-        settled = true
-      })
+    const queued = await queueBehind(tx, () =>
+      apply(source, edit(source.files, SCORE_CODE, 'return 8'))
     )
-    await waitForBlocked(Number(self?.pid), () => settled)
     await canvasSubBlockWrite(tx, seeded.scoreId, 'return 9')
+    return queued
   })
 
-  await expect(outcome).rejects.toMatchObject({ code: 'conflict' })
+  await expect(pending.outcome).rejects.toMatchObject({ code: 'conflict' })
   const after = await snapshot(seeded.workflowId)
   expect(after.state?.blocks[seeded.scoreId]?.subBlocks.code?.value).toBe('return 9')
 })
@@ -452,26 +446,20 @@ check(
   async () => {
     const seeded = await seedWorkflow()
     const source = await getSource(seeded.workflowId)
-    let outcome: Promise<unknown> = Promise.resolve()
-    let settled = false
-
-    await db.transaction(async (tx) => {
-      const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+    const pending = await db.transaction(async (tx) => {
       await tx
         .select({ id: workflow.id })
         .from(workflow)
         .where(eq(workflow.id, seeded.workflowId))
         .for('update')
-      outcome = runOutsideTransactionContext(() =>
-        apply(source, edit(source.files, SCORE_CODE, 'return 8')).finally(() => {
-          settled = true
-        })
+      const queued = await queueBehind(tx, () =>
+        apply(source, edit(source.files, SCORE_CODE, 'return 8'))
       )
-      await waitForBlocked(Number(self?.pid), () => settled)
       await canvasSubBlockSet(tx, seeded.scoreId, 'triggerPath', 'kept-webhook-path')
+      return queued
     })
 
-    await expect(outcome).rejects.toMatchObject({ code: 'conflict' })
+    await expect(pending.outcome).rejects.toMatchObject({ code: 'conflict' })
     const after = await snapshot(seeded.workflowId)
     const score = after.state?.blocks[seeded.scoreId]
     expect(score?.subBlocks.triggerPath?.value).toBe('kept-webhook-path')
@@ -482,29 +470,23 @@ check(
 check('a canvas drag committed under the row lock survives the apply', async () => {
   const seeded = await seedWorkflow()
   const source = await getSource(seeded.workflowId)
-  let outcome: Promise<unknown> = Promise.resolve()
-  let settled = false
-
-  await db.transaction(async (tx) => {
-    const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+  const pending = await db.transaction(async (tx) => {
     await tx
       .select({ id: workflow.id })
       .from(workflow)
       .where(eq(workflow.id, seeded.workflowId))
       .for('update')
-    outcome = runOutsideTransactionContext(() =>
-      apply(source, edit(source.files, SCORE_CODE, 'return 8')).finally(() => {
-        settled = true
-      })
+    const queued = await queueBehind(tx, () =>
+      apply(source, edit(source.files, SCORE_CODE, 'return 8'))
     )
-    await waitForBlocked(Number(self?.pid), () => settled)
     await tx
       .update(workflowBlocks)
       .set({ updatedAt: new Date(), positionX: '777', positionY: '333' })
       .where(eq(workflowBlocks.id, seeded.scoreId))
+    return queued
   })
 
-  await expect(outcome).resolves.toMatchObject({ applied: true })
+  await expect(pending.outcome).resolves.toMatchObject({ applied: true })
   const after = await snapshot(seeded.workflowId)
   expect(after.state?.blocks[seeded.scoreId]?.position).toEqual({ x: 777, y: 333 })
   expect(after.state?.blocks[seeded.scoreId]?.subBlocks.code?.value).toBe('return 8')
@@ -515,29 +497,23 @@ check(
   async () => {
     const seeded = await seedWorkflow()
     const source = await getSource(seeded.workflowId)
-    let outcome: Promise<unknown> = Promise.resolve()
-    let settled = false
-
-    await db.transaction(async (tx) => {
-      const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+    const pending = await db.transaction(async (tx) => {
       await tx
         .select({ id: workflow.id })
         .from(workflow)
         .where(eq(workflow.id, seeded.workflowId))
         .for('update')
-      outcome = runOutsideTransactionContext(() =>
-        apply(source, edit(source.files, SCORE_CODE, 'return 8')).finally(() => {
-          settled = true
-        })
+      const queued = await queueBehind(tx, () =>
+        apply(source, edit(source.files, SCORE_CODE, 'return 8'))
       )
-      await waitForBlocked(Number(self?.pid), () => settled)
       await tx
         .update(workflowBlocks)
         .set({ updatedAt: new Date(), horizontalHandles: false })
         .where(eq(workflowBlocks.id, seeded.scoreId))
+      return queued
     })
 
-    await expect(outcome).resolves.toMatchObject({ applied: true })
+    await expect(pending.outcome).resolves.toMatchObject({ applied: true })
     const after = await snapshot(seeded.workflowId)
     expect(after.state?.blocks[seeded.scoreId]?.horizontalHandles).toBe(false)
     expect(after.state?.blocks[seeded.scoreId]?.subBlocks.code?.value).toBe('return 8')
@@ -569,30 +545,24 @@ check(
       .select({ id: workflowEdges.id })
       .from(workflowEdges)
       .where(eq(workflowEdges.workflowId, seeded.workflowId))
-    let outcome: Promise<unknown> = Promise.resolve()
-    let settled = false
-
-    await db.transaction(async (tx) => {
-      const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+    const pending = await db.transaction(async (tx) => {
       await tx
         .select({ id: workflow.id })
         .from(workflow)
         .where(eq(workflow.id, seeded.workflowId))
         .for('update')
-      outcome = runOutsideTransactionContext(() =>
-        apply(source, edit(source.files, SCORE_CODE, 'return 8')).finally(() => {
-          settled = true
-        })
+      const queued = await queueBehind(tx, () =>
+        apply(source, edit(source.files, SCORE_CODE, 'return 8'))
       )
-      await waitForBlocked(Number(self?.pid), () => settled)
       // An in-place rewrite moves the row to the end of the heap, so the edges read reorders.
       await tx
         .update(workflowEdges)
         .set({ targetHandle: sql`${workflowEdges.targetHandle}` })
         .where(eq(workflowEdges.id, firstRead.id))
+      return queued
     })
 
-    await expect(outcome).resolves.toMatchObject({ applied: true })
+    await expect(pending.outcome).resolves.toMatchObject({ applied: true })
     const after = await snapshot(seeded.workflowId)
     expect(after.state?.blocks[seeded.scoreId]?.subBlocks.code?.value).toBe('return 8')
   }

@@ -725,33 +725,6 @@ export const PlatformEvents = {
   },
 
   /**
-   * Track webhook created
-   */
-  webhookCreated: (attrs: {
-    webhookId: string
-    workflowId: string
-    provider: string
-    workspaceId?: string
-  }) => {
-    trackPlatformEvent('platform.webhook.created', {
-      [TraceAttr.WebhookId]: attrs.webhookId,
-      [TraceAttr.WorkflowId]: attrs.workflowId,
-      [TraceAttr.WebhookProvider]: attrs.provider,
-      ...(attrs.workspaceId && { [TraceAttr.WorkspaceId]: attrs.workspaceId }),
-    })
-  },
-
-  /**
-   * Track webhook deleted
-   */
-  webhookDeleted: (attrs: { webhookId: string; workflowId: string }) => {
-    trackPlatformEvent('platform.webhook.deleted', {
-      [TraceAttr.WebhookId]: attrs.webhookId,
-      [TraceAttr.WorkflowId]: attrs.workflowId,
-    })
-  },
-
-  /**
    * Track webhook triggered
    */
   webhookTriggered: (attrs: {

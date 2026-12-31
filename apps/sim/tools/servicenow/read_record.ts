@@ -1,13 +1,17 @@
 import { createLogger } from '@sim/logger'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import {
+  listMetadataProperties,
+  SERVICENOW_CREDENTIAL_PARAMS,
+  SERVICENOW_TOOL_BASE,
+} from '@/tools/servicenow/params'
 import type { ServiceNowReadParams, ServiceNowReadResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseServiceNowResponse,
+  readListPaging,
   toRecordArray,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -19,7 +23,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
   description: 'Read records from a ServiceNow table',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     instanceUrl: {
@@ -154,6 +158,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
           records,
           metadata: {
             recordCount: records.length,
+            ...readListPaging(response),
           },
         },
       }
@@ -171,6 +176,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
     metadata: {
       type: 'json',
       description: 'Operation metadata',
+      properties: listMetadataProperties,
     },
   },
 }

@@ -38,8 +38,7 @@ async function requireInviterIdentity(userId: string): Promise<string> {
   return inviterName
 }
 
-export interface InviteCredentialGroupEnrollmentsSettingsInput
-  extends CredentialGroupEnrollmentSettingsInput {
+export interface InviteCredentialGroupEnrollmentsSettingsInput extends CredentialGroupEnrollmentSettingsInput {
   emails: string[]
 }
 
@@ -74,8 +73,7 @@ export const inviteCredentialGroupEnrollmentsSettings = defineAuthorizedWorkspac
   }),
 })
 
-export interface ResendCredentialGroupEnrollmentSettingsInput
-  extends CredentialGroupEnrollmentSettingsInput {
+export interface ResendCredentialGroupEnrollmentSettingsInput extends CredentialGroupEnrollmentSettingsInput {
   enrollmentId: string
 }
 
@@ -110,8 +108,7 @@ export const resendCredentialGroupEnrollmentSettings = defineAuthorizedWorkspace
   }),
 })
 
-export interface DeleteCredentialGroupEnrollmentSettingsInput
-  extends CredentialGroupEnrollmentSettingsInput {
+export interface DeleteCredentialGroupEnrollmentSettingsInput extends CredentialGroupEnrollmentSettingsInput {
   enrollmentId: string
 }
 

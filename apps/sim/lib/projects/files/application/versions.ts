@@ -24,8 +24,8 @@ import {
   recordProjectFileWriteEffects,
 } from '@/lib/projects/files/application/write-effects'
 import {
-  ContentVersionConflictError,
   commitFileContentInTx,
+  ContentVersionConflictError,
   discardStagedFileContent,
   mapFileRecord,
   type StagedFileContent,
@@ -33,8 +33,8 @@ import {
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import {
   snapshotWorkspaceFileSecretProvenanceInTx,
-  type WorkspaceFileSecretProvenanceSnapshot,
   workspaceFileSecretProvenanceFromSnapshot,
+  type WorkspaceFileSecretProvenanceSnapshot,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
   enqueueWorkspaceFileStorageCleanups,

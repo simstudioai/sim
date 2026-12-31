@@ -147,13 +147,11 @@ export const rateLimiterMockFns = {
       allowedResult()
   ),
   mockResetRateLimit: vi.fn(async (_rateLimitKey: string): Promise<void> => undefined),
-  mockGetRateLimit: vi.fn(
-    (_plan?: string, _type?: string): MockTokenBucketConfig => ({
-      maxTokens: 100,
-      refillRate: 50,
-      refillIntervalMs: 60_000,
-    })
-  ),
+  mockGetRateLimit: vi.fn((_plan?: string, _type?: string): MockTokenBucketConfig => ({
+    maxTokens: 100,
+    refillRate: 50,
+    refillIntervalMs: 60_000,
+  })),
   mockEnforceUserRateLimit: vi.fn(
     async (
       _bucketName: string,

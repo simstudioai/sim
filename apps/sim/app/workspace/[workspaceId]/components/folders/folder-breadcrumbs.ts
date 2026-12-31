@@ -72,8 +72,7 @@ interface FolderDetailBreadcrumbOptions extends FolderBreadcrumbItemsBase {
  * a union so passing both is a compile error instead of a handler that silently never fires.
  */
 export type FolderBreadcrumbItemsOptions =
-  | FolderListBreadcrumbOptions
-  | FolderDetailBreadcrumbOptions
+  FolderListBreadcrumbOptions | FolderDetailBreadcrumbOptions
 
 const NO_TRAILING_CRUMBS: BreadcrumbItem[] = []
 

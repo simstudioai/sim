@@ -1,10 +1,11 @@
 import {
   type DelegatedPrincipal,
   type OrganizationDelegatedPrincipal,
-  type Principal,
   parsePrincipal,
+  type Principal,
   resolvePrincipalExecutionActorUserId,
   resolvePrincipalSubjectUserId,
+  type WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 import { createLogger } from '@sim/logger'
@@ -29,19 +30,23 @@ import { listMcpServersUseCase } from '@/lib/mcp/application/use-cases'
 import { parseMcpToolTarget } from '@/lib/mcp/utils'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { buildIntegrationToolSchemas, type ToolSchema } from '@/lib/mothership/chat/payload'
+import { isStandInChat } from '@/lib/mothership/chat/stand-in'
 import type {
   IntegrationCatalogRequest,
   IntegrationCatalogResponse,
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
-import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const logger = createLogger('IntegrationCatalog')
 
@@ -324,12 +329,17 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   authorizationOptions: {
     delegation: { audience: INTEGRATION_CATALOG_AUDIENCE, isWithinScope: () => true },
   },
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
     let workspaceId = context.workspaceId
     if (context.organizationId && input.workspaceId) {
-      workspaceId = (await resolveInvocationWorkspace(context, input.workspaceId)).workspaceId
+      workspaceId = (
+        await resolveInvocationWorkspace(
+          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          input.workspaceId
+        )
+      ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
     const [tools, connectedProviderIds]: [ToolSchema[], string[]] = await Promise.all([
@@ -340,6 +350,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
             {
               schemaSurface: 'copilot',
               organizationId: context.organizationId,
+              grants: principalHoldsGrants(principal, context.userId),
               ...(context.mode === 'assistant' ? { personalAccountsOnly: true } : {}),
             },
             workspaceId
@@ -367,7 +378,14 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
     }
     try {
-      await assertPermissionsAllowed({ userId: context.userId, workspaceId, toolKind: 'mcp' })
+      await withoutExemptionListener(() =>
+        assertPermissionsAllowed({
+          userId: context.userId,
+          workspaceId,
+          toolKind: 'mcp',
+          grants: principalHoldsGrants(principal, context.userId),
+        })
+      )
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
@@ -416,10 +434,15 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       }
     }
     const executorContext = input.mcpExecution
-      ? catalogExecutorContext(input, context.userId, workspaceId)
+      ? await catalogExecutorContext(input, context.userId, workspaceId)
       : undefined
+    /**
+     * The worker's principal always counts as acting, so the chat's own record says whether it runs
+     * for its owner. Unused for a workflow run, whose context carries its own principal.
+     */
+    const userIsActing = !executorContext && !(await isStandInChat(context.chatId))
     const { tools: mcpTools, failures } = await buildMcpToolSchemas(
-      context.userId,
+      { userId: context.userId, userIsActing },
       workspaceId,
       { complete, bestEffort },
       executorContext
@@ -462,7 +485,11 @@ const catalogUseCase = defineAuthorizedChatUseCase({
  */
 async function listUsableMcpServerIds(userId: string, workspaceId: string): Promise<Set<string>> {
   const { servers } = await listMcpServersUseCase.execute({
-    principal: createCopilotChatPrincipal({ userId, workspaceId }, MCP_SERVER_DELEGATION_AUDIENCE),
+    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
+    principal: createCopilotChatPrincipal(
+      { userId, userIsActing: WORKER_TURN_IS_ACTING, workspaceId },
+      MCP_SERVER_DELEGATION_AUDIENCE
+    ),
     input: { workspaceId },
   })
   return new Set(
@@ -502,18 +529,35 @@ async function listConnectedProviderIds(
   }
 }
 
-/** Restore only the canonical nonsecret origin, never a bearer token from request state. */
-function catalogExecutorContext(
+/**
+ * The principal that started the run. A serialized Copilot principal does not say whether its turn
+ * was its user's own, and that decides whose secrets an MCP connection may use, so the chat's
+ * record answers.
+ */
+async function parseRunPrincipal(serialized: unknown): Promise<WorkflowExecutionPrincipal> {
+  const principal = parsePrincipal(serialized)
+  if (principal.kind !== 'delegated' || principal.serviceId !== 'copilot') return principal
+  return { ...principal, userIsActing: !(await isStandInChat(principal.resourceScope?.chatId)) }
+}
+
+/**
+ * Restore only the canonical nonsecret origin, never a bearer token from request state.
+ *
+ * Listing is not authorization: like a chat (`WORKER_TURN_IS_ACTING`), a Sim Chat block lists what
+ * its run's user could hold, and each call is decided by the run's own signed gate subject. The
+ * worker calls the catalog first, so a grant left out here would refuse the call before that.
+ */
+async function catalogExecutorContext(
   input: IntegrationCatalogRequest,
   userId: string,
   workspaceId: string
-): InternalToolOperationContext {
+): Promise<InternalToolOperationContext> {
   if (!input.mcpExecution)
     throw new OrchestrationError('forbidden', 'Executor catalog provenance required')
   const { principal: serialized, mcpBlockId, ...origin } = input.mcpExecution
   const executorDelegationOrigin = {
     ...origin,
-    ...(serialized !== undefined ? { principal: parsePrincipal(serialized) } : {}),
+    ...(serialized !== undefined ? { principal: await parseRunPrincipal(serialized) } : {}),
   }
   const subject = resolveExecutorOriginSubject(executorDelegationOrigin)
   if (subject && subject !== userId)
@@ -525,6 +569,8 @@ function catalogExecutorContext(
     executionId: origin.executionId,
     mcpBlockId,
     executorDelegationOrigin,
+    governedUserId: userId,
+    governedSubjectHoldsGrants: true,
   }
 }
 
@@ -550,7 +596,7 @@ async function catalogPrincipal(
   const userId = resolvePrincipalSubjectUserId(principal)
   if (!userId) throw new OrchestrationError('forbidden', 'Executor catalog actor required')
   const executor = await createExecutorPrincipalFromExecutionContext({
-    context: catalogExecutorContext(input, userId, principal.workspaceId),
+    context: await catalogExecutorContext(input, userId, principal.workspaceId),
     audience: INTEGRATION_CATALOG_AUDIENCE,
     expiresAt: principal.expiresAt,
   })

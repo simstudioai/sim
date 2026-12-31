@@ -12,15 +12,17 @@ import { NextResponse } from 'next/server'
 import { hasExternalApiCredentials } from '@/lib/api/server/credential-headers'
 import { getRateLimitHeaders } from '@/lib/api/server/rate-limit-context'
 import { ADMISSION_RETRY_AFTER_SECONDS } from '@/lib/core/admission/transient-failure'
-import { FILE_DELIVERY_CSP_PATH_PATTERN, getMainCSPPolicy } from '@/lib/core/security/csp'
+import { getMainCSPPolicy } from '@/lib/core/security/csp'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { maskPathCredential } from '@/lib/core/utils/logging'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { readResponseError } from '@/lib/core/utils/response-error'
 import { MAX_CALL_CHAIN_DEPTH, parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import { trackInFlightRequest } from '@/lib/monitoring/in-flight-requests'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 
-const fileDeliveryPath = new RegExp(`^${FILE_DELIVERY_CSP_PATH_PATTERN}$`)
+/** For API responses that set no policy of their own; `next.config.ts` covers every other path. */
+const API_CONTENT_SECURITY_POLICY = getMainCSPPolicy()
 
 const logger = createLogger('RouteHandler')
 
@@ -51,7 +53,10 @@ interface RouteHandlerOptions {
    * one is logged at info rather than as a client error.
    */
   expectedStatuses?: readonly number[]
-  /** Masks a credential in the URL before the path reaches logs, analytics, and monitoring. */
+  /**
+   * Masks a credential in the URL before the path reaches logs, analytics, and monitoring, where
+   * the built-in `maskPathCredential` does not cover the route.
+   */
   maskLoggedPath?: (pathname: string) => string
   clientAbortResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
   typedErrorResponse?: (context: RouteHandlerTypedErrorContext) => NextResponse | Response
@@ -123,10 +128,10 @@ function applyResponseHeaders(
   if (!response?.headers) return
   response.headers.set('x-request-id', requestId)
   if (
-    fileDeliveryPath.test(request.nextUrl?.pathname ?? '') &&
+    request.nextUrl?.pathname.startsWith('/api/') &&
     !response.headers.has('Content-Security-Policy')
   ) {
-    response.headers.set('Content-Security-Policy', getMainCSPPolicy())
+    response.headers.set('Content-Security-Policy', API_CONTENT_SECURITY_POLICY)
   }
   const rateLimit = getRateLimitHeaders(request)
   if (!rateLimit) return
@@ -217,7 +222,7 @@ export function withRouteHandler<T>(
     const method = request?.method ?? 'UNKNOWN'
     const pathname =
       request?.nextUrl?.pathname ?? new URL(request?.url ?? '/', 'http://localhost').pathname
-    const path = options.maskLoggedPath?.(pathname) ?? pathname
+    const path = options.maskLoggedPath?.(pathname) ?? maskPathCredential(pathname)
     const traceId = traceIdFromTraceparent(request?.headers?.get?.('traceparent'))
     const requestContext = {
       requestId,
@@ -226,6 +231,7 @@ export function withRouteHandler<T>(
       traceId,
       client: clientInfoFor(request),
       callChain: callChainFor(request),
+      headers: request?.headers,
     }
 
     const settleInFlight = trackInFlightRequest(requestId, method, path)
@@ -286,15 +292,18 @@ export function withRouteHandler<T>(
 
       const status = response?.status ?? 0
       const duration = Date.now() - startTime
+      const refusal = readResponseError(response)
 
       if (status >= 500 && options.degradedStatuses?.includes(status)) {
         logger.info('Degraded response', { status, duration })
       } else if (status >= 500) {
-        logger.error('Server error response', { status, duration, ...readResponseError(response) })
+        logger.error('Server error response', { status, duration, ...refusal })
       } else if (status >= 400 && options.expectedStatuses?.includes(status)) {
         logger.info('Expected client error response', { status, duration })
+      } else if (status >= 400 && refusal?.expected) {
+        logger.info('Expected client error response', { status, duration, ...refusal })
       } else if (status >= 400) {
-        logger.warn('Client error response', { status, duration, ...readResponseError(response) })
+        logger.warn('Client error response', { status, duration, ...refusal })
       } else if (status > 0) {
         logger.info('OK', { status, duration })
       }

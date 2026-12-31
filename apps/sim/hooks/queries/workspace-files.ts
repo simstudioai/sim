@@ -36,9 +36,20 @@ import {
   updateWorkspaceFileDimensionsContract,
   workspaceFileFolderStatsContract,
 } from '@/lib/api/contracts/workspace-files'
+import { FileDisplayError } from '@/lib/file-parsers/display-error'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
-import { FileTextSizeError, readFileText } from '@/lib/uploads/client/text-content'
+import {
+  type FileSampleKind,
+  type FileText,
+  type FileTextEncoding,
+  FileTextSizeError,
+  readFileText,
+  readResponseSample,
+  sampleKind,
+  TEXT_SAMPLE_BYTES,
+} from '@/lib/uploads/client/text-content'
 import type { UploadProgressEvent } from '@/lib/uploads/client/types'
+import { readZipListing, type ZipListing, ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { extractEmbeddedFileRef, storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import { storageKeyOfStoredValue } from '@/lib/uploads/utils/file'
@@ -66,13 +77,13 @@ import {
   WORKSPACE_FILE_LOOKUP_STALE_TIME,
   WORKSPACE_FILE_RECORD_STALE_TIME,
   WORKSPACE_FILE_SEARCH_STALE_TIME,
+  workspaceFileFolderQuery,
   type WorkspaceFileListPage,
   type WorkspaceFileListParams,
-  type WorkspaceFileLookupKind,
-  type WorkspaceFileSearchParams,
-  workspaceFileFolderQuery,
   workspaceFileListParams,
   workspaceFileListQuery,
+  type WorkspaceFileLookupKind,
+  type WorkspaceFileSearchParams,
   workspaceFilesKeys,
 } from '@/hooks/queries/utils/workspace-file-keys'
 import { createWorkspaceFileLookupBatcher } from '@/hooks/queries/utils/workspace-file-lookup-batcher'
@@ -83,6 +94,8 @@ const logger = createLogger('WorkspaceFilesQuery')
 
 const WORKSPACE_FILE_CONTENT_STALE_TIME = 30 * 1000
 const WORKSPACE_FILE_BINARY_STALE_TIME = 30 * 1000
+/** A storage key's bytes never change: a content write moves the file to a new key. */
+const WORKSPACE_FILE_SAMPLE_STALE_TIME = Number.POSITIVE_INFINITY
 /** Cloud storage (S3/Blob) is env-driven and does not change at runtime. */
 const CLOUD_STORAGE_CONFIGURED_STALE_TIME = Number.POSITIVE_INFINITY
 
@@ -755,9 +768,9 @@ export function useWorkspaceImageDimensionsAdapter(
  * much and logs it at `info`. Distinguished from a transport failure so {@link useStaleKeyRecovery}
  * can re-resolve the record instead of surfacing a dead end.
  */
-class StaleStorageKeyError extends Error {
+class StaleStorageKeyError extends FileDisplayError {
   constructor() {
-    super('File content is no longer at the requested storage key')
+    super('This file is no longer available.')
     this.name = 'StaleStorageKeyError'
   }
 }
@@ -839,7 +852,7 @@ export function useReresolveFileRecord(workspaceId: string, fileId: string): () 
 /**
  * Fetch file content as text via a content-source URL
  */
-async function fetchWorkspaceFileContent(url: string, signal?: AbortSignal): Promise<string> {
+async function fetchWorkspaceFileContent(url: string, signal?: AbortSignal): Promise<FileText> {
   // boundary-raw-fetch: binary/text download, response is not JSON
   const response = await fetch(url, { signal, cache: 'no-store' })
 
@@ -902,6 +915,115 @@ export function useWorkspaceFileContent(
     refetchInterval: options?.refetchInterval ?? false,
   })
   return {
+    data: query.data?.text,
+    encoding: query.data?.encoding,
+    ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
+  }
+}
+
+async function fetchSampleKind(url: string, signal?: AbortSignal): Promise<FileSampleKind> {
+  // boundary-raw-fetch: byte-range read of a file's first bytes, response is not JSON
+  const response = await fetch(url, {
+    signal,
+    cache: 'no-store',
+    headers: { Range: `bytes=0-${TEXT_SAMPLE_BYTES - 1}` },
+  })
+
+  if (response.status === 404) throw new StaleStorageKeyError()
+  if (!response.ok) {
+    throw new Error('Failed to fetch file content')
+  }
+
+  return sampleKind(await readResponseSample(response, TEXT_SAMPLE_BYTES))
+}
+
+/**
+ * What a file the viewer has no preview for is, judged from its first bytes: text, a zip archive,
+ * or other binary data. A source that ignores the range still sends only what is read before the
+ * rest is cancelled.
+ */
+export function useWorkspaceFileSampleKind(
+  workspaceId: string,
+  fileId: string,
+  key: string,
+  options?: { enabled?: boolean }
+) {
+  const source = useFileContentSource()
+  const recoverStaleKey = useStaleKeyRecovery(workspaceId, fileId)
+  const query = useQuery({
+    queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'sample', key),
+    queryFn: async ({ signal }) => {
+      try {
+        return await fetchSampleKind(source.buildUrl(key, { bust: true }), signal)
+      } catch (error) {
+        recoverStaleKey(error)
+        throw error
+      }
+    },
+    enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
+    staleTime: WORKSPACE_FILE_SAMPLE_STALE_TIME,
+    retry: (failureCount, error) => failureCount < 1 && !(error instanceof StaleStorageKeyError),
+  })
+  return {
+    data: query.data,
+    ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
+  }
+}
+
+/** Fetch bytes `start` through `end` of a file, inclusive. */
+async function fetchFileRange(
+  url: string,
+  start: number,
+  end: number,
+  signal?: AbortSignal
+): Promise<Uint8Array> {
+  // boundary-raw-fetch: byte-range read of an archive's table of contents, response is not JSON
+  const response = await fetch(url, {
+    signal,
+    cache: 'no-store',
+    headers: { Range: `bytes=${start}-${end}` },
+  })
+
+  if (response.status === 404) throw new StaleStorageKeyError()
+  if (response.status !== 206) {
+    await response.body?.cancel().catch(() => {})
+    throw new Error('Failed to fetch file content')
+  }
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+/**
+ * The files of a zip archive, read from its table of contents in two byte ranges, so an archive of
+ * any size is listed without downloading it or decompressing anything.
+ */
+export function useWorkspaceZipListing(
+  workspaceId: string,
+  fileId: string,
+  key: string,
+  size: number,
+  options?: { enabled?: boolean }
+) {
+  const source = useFileContentSource()
+  const recoverStaleKey = useStaleKeyRecovery(workspaceId, fileId)
+  const query = useQuery<ZipListing>({
+    queryKey: workspaceFilesKeys.content(workspaceId, fileId, 'listing', key),
+    queryFn: async ({ signal }) => {
+      const url = source.buildUrl(key, { bust: true })
+      try {
+        return await readZipListing((start, end) => fetchFileRange(url, start, end, signal), size)
+      } catch (error) {
+        recoverStaleKey(error)
+        throw error
+      }
+    },
+    enabled: !!workspaceId && !!fileId && !!key && size > 0 && (options?.enabled ?? true),
+    staleTime: WORKSPACE_FILE_SAMPLE_STALE_TIME,
+    retry: (failureCount, error) =>
+      failureCount < 1 &&
+      !(error instanceof StaleStorageKeyError) &&
+      !(error instanceof ZipListingError),
+  })
+  return {
     data: query.data,
     ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
   }
@@ -909,6 +1031,8 @@ export function useWorkspaceFileContent(
 
 export interface WorkspaceFileContentResult {
   data: string | undefined
+  /** How the bytes behind `data` are stored; set whenever `data` is. */
+  encoding: FileTextEncoding | undefined
   /** True while there is nothing to show yet — including the re-resolution window below. */
   isLoading: boolean
   /** The failure worth showing the reader, or `null` while the address is still being re-resolved. */
@@ -948,9 +1072,9 @@ function useStaleKeyRecoveryState(
  * failure so the binary query can keep retrying (and the preview keeps showing
  * its loading state) until the compiled artifact is ready.
  */
-class DocNotReadyError extends Error {
+class DocNotReadyError extends FileDisplayError {
   constructor() {
-    super('Document is still being generated')
+    super("This preview isn't ready. Reload the page shortly, or generate the file again.")
     this.name = 'DocNotReadyError'
   }
 }
@@ -979,6 +1103,33 @@ async function fetchWorkspaceFileBinary(
   if (response.status === 404) throw new StaleStorageKeyError()
   if (!response.ok) throw new Error('Failed to fetch file content')
   return response.arrayBuffer()
+}
+
+function hasEqualBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
+  if (a === b) return true
+  if (a.byteLength !== b.byteLength) return false
+  const wordCount = Math.floor(a.byteLength / Uint32Array.BYTES_PER_ELEMENT)
+  const aWords = new Uint32Array(a, 0, wordCount)
+  const bWords = new Uint32Array(b, 0, wordCount)
+  for (let i = 0; i < wordCount; i++) {
+    if (aWords[i] !== bWords[i]) return false
+  }
+  const aTail = new Uint8Array(a, aWords.byteLength)
+  const bTail = new Uint8Array(b, bWords.byteLength)
+  return aTail.every((byte, i) => byte === bTail[i])
+}
+
+/**
+ * Structural sharing for file bytes, which React Query's default does not compare: a refetch that
+ * returns the bytes already held keeps the same buffer, so a viewer that renders from the buffer's
+ * identity keeps the reader's place.
+ */
+function keepEqualBuffer(previous: unknown, next: unknown): unknown {
+  return previous instanceof ArrayBuffer &&
+    next instanceof ArrayBuffer &&
+    hasEqualBytes(previous, next)
+    ? previous
+    : next
 }
 
 /**
@@ -1023,7 +1174,9 @@ export function useWorkspaceFileBinary(
     // it's actually ready, instead of hammering the serve URL through generation.
     enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
     staleTime: WORKSPACE_FILE_BINARY_STALE_TIME,
+    // rq-lint-allow: an agent or another tab may rewrite the file while away; keepEqualBuffer keeps unchanged bytes' identity
     refetchOnWindowFocus: 'always',
+    structuralSharing: keepEqualBuffer,
     placeholderData: keepPreviousData,
     // While a generated doc is still compiling, serve returns 409. Poll (stay in
     // the loading state) until the artifact is ready instead of surfacing an
@@ -1149,6 +1302,63 @@ export function useUploadWorkspaceFile() {
   })
 }
 
+interface UploadFileBatchParams {
+  workspaceId: string
+  files: readonly File[]
+  folderId?: string | null
+  onProgress?: (event: UploadProgressEvent) => void
+  /** Runs as each upload settles, before the next one starts. */
+  onFileSettled?: (index: number, result: PromiseSettledResult<UploadFileResponse>) => void
+}
+
+/**
+ * Uploads files one at a time and refreshes the workspace's file reads once the batch settles,
+ * failures included (a lost response may follow a stored file). Refreshing per file would
+ * refetch every list, lookup, and folder size once per upload, a burst that trips the read rate
+ * limit on a large batch. Open file browsers, the uploader's included, still see each file
+ * land through the coalesced `workspace-files-changed` broadcast. It shows no toast per file:
+ * the caller reports the batch once from the returned results.
+ */
+export function useUploadWorkspaceFileBatch() {
+  const queryClient = useQueryClient()
+  const { mutateAsync: uploadFile } = useUploadWorkspaceFile()
+  return useCallback(
+    async ({
+      workspaceId,
+      files,
+      folderId,
+      onProgress,
+      onFileSettled,
+    }: UploadFileBatchParams): Promise<PromiseSettledResult<UploadFileResponse>[]> => {
+      const results: PromiseSettledResult<UploadFileResponse>[] = []
+      try {
+        for (const [index, file] of files.entries()) {
+          let result: PromiseSettledResult<UploadFileResponse>
+          try {
+            const value = await uploadFile({
+              workspaceId,
+              file,
+              folderId,
+              skipToast: true,
+              skipInvalidation: true,
+              onProgress,
+            })
+            result = { status: 'fulfilled', value }
+          } catch (reason) {
+            result = { status: 'rejected', reason }
+          }
+          results.push(result)
+          onFileSettled?.(index, result)
+        }
+      } finally {
+        if (files.length > 0) void invalidateAfterFileWrite(queryClient, workspaceId)
+      }
+      return results
+    },
+    [queryClient, uploadFile]
+  )
+}
+
 type CreateWorkspaceFileParams = CreateWorkspaceFileBody & {
   workspaceId: string
 }
@@ -1238,14 +1448,14 @@ export function useReloadWorkspaceFileContent() {
       const file = await queryClient.fetchQuery({ ...recordOptions, staleTime: 0 })
       if (!file) throw new Error('File no longer exists')
       if (!file.contentUpdatedAt) throw new Error('The latest file version is unavailable')
-      const content = await queryClient.fetchQuery({
+      const { text, encoding } = await queryClient.fetchQuery({
         queryKey: workspaceFilesKeys.content(workspaceId, fileId, raw ? 'raw' : 'text', file.key),
         queryFn: ({ signal }) =>
           fetchWorkspaceFileContent(source.buildUrl(file.key, { raw, bust: true }), signal),
         staleTime: 0,
         retry: false,
       })
-      return { file, content }
+      return { file, content: text, encoding }
     },
     retry: (failureCount, error) => failureCount < 1 && error instanceof StaleStorageKeyError,
   })

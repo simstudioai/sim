@@ -1,4 +1,6 @@
 import type { AirtableGetParams, AirtableGetResponse } from '@/tools/airtable/types'
+import { airtableRecordUrl } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableGetRecordTool: ToolConfig<AirtableGetParams, AirtableGetResponse> = {
@@ -7,6 +9,7 @@ export const airtableGetRecordTool: ToolConfig<AirtableGetParams, AirtableGetRes
   description: 'Retrieve a single record from an Airtable table by its ID',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -41,8 +44,7 @@ export const airtableGetRecordTool: ToolConfig<AirtableGetParams, AirtableGetRes
   },
 
   request: {
-    url: (params) =>
-      `https://api.airtable.com/v0/${params.baseId?.trim()}/${params.tableId?.trim()}/${params.recordId?.trim()}`,
+    url: airtableRecordUrl,
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

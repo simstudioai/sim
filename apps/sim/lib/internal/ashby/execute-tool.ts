@@ -1,6 +1,7 @@
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { executeAshbyDownload, executeAshbyUpload } from '@/lib/internal/ashby/operations'
 import { ashbyDownloadInputSchema, ashbyUploadInputSchema } from '@/lib/internal/ashby/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -36,6 +37,12 @@ export const executeAshbyTool: InternalToolOperationHandler<InternalToolOperatio
   return executeAshbyUpload(
     parsed.data,
     request.toolId === 'ashby_upload_resume' ? 'resume' : 'file',
-    { userId: request.context.userId, requestId: request.requestId, signal: request.signal }
+    {
+      userId: request.context.userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
+      requestId: request.requestId,
+      signal: request.signal,
+    }
   )
 }

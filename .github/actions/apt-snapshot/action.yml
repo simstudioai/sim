@@ -1,0 +1,38 @@
+name: apt snapshot
+description: Install a job's Ubuntu packages from archives saved by the apt-snapshots workflow, without a mirror. The job still runs its own install after this, which finds nothing to do or, without a usable snapshot, installs from the mirror.
+
+inputs:
+  set:
+    description: The package set, as apt-snapshots.yml names it (chromium or webkit).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Only main's snapshots are visible to every pull request and merge-queue run, and only the
+    # apt-snapshots workflow writes them.
+    - name: Prepare apt
+      id: apt
+      shell: bash
+      run: |
+        bash "$GITHUB_ACTION_PATH/ubuntu-sources-only.sh"
+        echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+        echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+    # The newest snapshot for this runner image, else for another image of the same Ubuntu
+    # release while a new one rolls out.
+    - name: Restore the package archives
+      id: snapshot
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+      with:
+        path: ~/apt-snapshot
+        key: apt-${{ inputs.set }}-${{ steps.apt.outputs.image }}-
+        restore-keys: |
+          apt-${{ inputs.set }}-${{ steps.apt.outputs.image }}-
+          apt-${{ inputs.set }}-${{ steps.apt.outputs.os }}-
+
+    # A restore that failed partway leaves files behind but reports no key.
+    - name: Install the package archives
+      if: steps.snapshot.outputs.cache-matched-key != ''
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/install.sh"

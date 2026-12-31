@@ -1,4 +1,4 @@
-import { project, type WorkspaceFileRow, workspace } from '@sim/db/schema'
+import { project, workspace, type WorkspaceFileRow } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'

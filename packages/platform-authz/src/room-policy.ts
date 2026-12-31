@@ -1,5 +1,5 @@
 import { ROOM_TYPES, type RoomType } from '@sim/realtime-protocol/rooms'
-import { isPermissionType, type PermissionType, permissionSatisfies } from './predicates'
+import { isPermissionType, permissionSatisfies, type PermissionType } from './predicates'
 
 /**
  * Realtime room membership policy: which workspace permission a user must hold to
@@ -26,6 +26,7 @@ export const ROOM_MEMBERSHIP_ACTIONS = {
   [ROOM_TYPES.WORKSPACE_WORKFLOWS]: 'read',
   [ROOM_TYPES.WORKSPACE_FILE_DOC]: 'read',
   [ROOM_TYPES.PROJECT_FILE_DOC]: 'read',
+  [ROOM_TYPES.MEETING_DOC]: 'read',
   [ROOM_TYPES.TABLE]: 'read',
 } as const satisfies Record<RoomType, PermissionType>
 

@@ -128,6 +128,6 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     resourceKind: null,
     typeChecked: [`${KIND_DIRS.deployment}/*.ts`],
     manifestKey: null,
-    guide: `\`${KIND_DIRS.deployment}/<workflow key>.ts\`: \`defineDeployment({ live: 'draft' | 'pinned', api?: { public? }, chat? })\` deploys \`${KIND_DIRS.workflow}/<workflow key>/\`, so its schedule, webhook, API and chat triggers run. \`live: 'draft'\` publishes the draft whenever it differs from the live version; \`'pinned'\` never redeploys and says when the draft differs. A chat password is \`env.NAME\` (or \`stored()\` to keep the stored one); chat outputs name a block by its name. Removing the file undeploys the workflow (needs \`--allow-delete\`). Deploying needs workspace admin, never a workspace API key. MCP publishing is not part of source.`,
+    guide: `\`${KIND_DIRS.deployment}/<workflow key>.ts\`: \`defineDeployment({ live: 'draft' | 'pinned', api?: { public? }, chat? })\` deploys \`${KIND_DIRS.workflow}/<workflow key>/\`, so its schedule, webhook, API and chat triggers run. \`live: 'draft'\` publishes the draft whenever it differs from the live version; \`'pinned'\` never redeploys and says when the draft differs. A chat password is \`env.NAME\` (or \`stored()\` to keep the stored one); chat outputs name a block by its name. Removing the file undeploys the workflow (needs \`--allow-delete\`). Deploying needs workspace Admin, never a workspace API key. MCP publishing is not part of source.`,
   },
 }

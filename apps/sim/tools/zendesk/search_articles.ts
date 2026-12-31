@@ -11,9 +11,9 @@ import {
   splitZendeskList,
   ZENDESK_ACCOUNT_PARAMS,
   type ZendeskAccountParams,
-  type ZendeskListResponse,
   zendeskJsonHeaders,
   zendeskListOutput,
+  type ZendeskListResponse,
 } from '@/tools/zendesk/types'
 
 const ARTICLE_RESULT_PROPERTIES = {

@@ -18,8 +18,8 @@ import type {
 import { tenantPrincipal } from '@/lib/credentials/principal'
 import {
   isTransientProviderStatus,
-  TokenServiceAccountValidationError,
   throttledRetryAfterMs,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 
 const TOKEN_PATH = '/services/rest/auth/oauth2/v1/token'

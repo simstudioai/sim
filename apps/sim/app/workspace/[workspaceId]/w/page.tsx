@@ -21,7 +21,7 @@ export default function WorkflowsPage() {
 
   const { data: workflows = [], isLoading, isError, isPlaceholderData } = useWorkflows(workspaceId)
   const { handleCreateWorkflow, isCreatingWorkflow } = useWorkflowOperations({ workspaceId })
-  const { canEdit, isLoading: permissionsLoading } = useUserPermissionsContext()
+  const { canEdit } = useUserPermissionsContext()
 
   // An id rather than the filtered array: `data` defaults to a fresh `[]` while
   // the query has no data, so an array dependency would re-fire this on every
@@ -49,7 +49,6 @@ export default function WorkflowsPage() {
    * longer a landing option, so it has to offer a way out rather than spin.
    */
   const isEmpty = !isResolving && !isError && !firstWorkflowId
-  const canCreate = !permissionsLoading && canEdit
 
   return (
     <div className='flex size-full flex-col overflow-hidden bg-[var(--bg)]'>
@@ -59,10 +58,7 @@ export default function WorkflowsPage() {
             // This is the landing route now, so a failed list fetch would
             // otherwise spin forever with nothing but a log line.
             <div className='flex flex-col items-center gap-3 text-center text-[var(--text-secondary)]'>
-              <div>
-                <p className='text-small'>Couldn't load workflows</p>
-                <p className='mt-1 text-caption'>Check your connection and try again.</p>
-              </div>
+              <p className='text-small'>Failed to load workflows</p>
               <Chip variant='primary' onClick={() => router.refresh()}>
                 Retry
               </Chip>
@@ -71,22 +67,20 @@ export default function WorkflowsPage() {
             <div className='flex flex-col items-center gap-3 text-center text-[var(--text-secondary)]'>
               <div>
                 <p className='text-small'>No workflows yet</p>
-                <p className='mt-1 text-caption'>
-                  {canCreate
-                    ? 'Create one to start building.'
-                    : 'Ask a workspace admin to create one.'}
-                </p>
+                {!canEdit && (
+                  <p className='mt-1 text-caption'>Ask a workspace admin to create one.</p>
+                )}
               </div>
               {/* The create mutation navigates optimistically, so offering it
                   without write access would strand a read-only member on a
                   workflow the server declined to create. */}
-              {canCreate && (
+              {canEdit && (
                 <Chip
                   variant='primary'
                   onClick={handleCreateWorkflow}
                   disabled={isCreatingWorkflow}
                 >
-                  {isCreatingWorkflow ? 'Creating…' : 'Create workflow'}
+                  {isCreatingWorkflow ? 'Creating...' : 'Create workflow'}
                 </Chip>
               )}
             </div>

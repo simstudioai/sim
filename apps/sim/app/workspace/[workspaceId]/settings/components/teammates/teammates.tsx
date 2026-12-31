@@ -8,9 +8,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import {
   RoleLockTooltip,
-  type WorkspaceRoleSource,
   workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
+  type WorkspaceRoleSource,
 } from '@/components/permissions'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
@@ -23,6 +23,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { CurrentWorkspaceBudget } from '@/app/workspace/[workspaceId]/settings/components/teammates/components/current-workspace-budget/current-workspace-budget'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useCancelWorkspaceInvitation,
@@ -203,6 +204,7 @@ export function Teammates() {
             : []
         }
       >
+        <CurrentWorkspaceBudget workspaceId={workspaceId} />
         <MemberSection
           label={`Teammates (${teammates.length})`}
           isEmpty={showNoResults}
@@ -313,7 +315,7 @@ export function Teammates() {
                                         toast.error("Couldn't remove teammate", {
                                           description: getErrorMessage(
                                             error,
-                                            'Please try again in a moment.'
+                                            'Try again in a moment.'
                                           ),
                                         })
                                       },

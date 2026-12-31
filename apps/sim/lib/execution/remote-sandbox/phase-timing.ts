@@ -5,15 +5,7 @@
  * after a launch refused a changed CLI. A reused machine verifies it inside `run`.
  */
 type SandboxPhase =
-  | 'resolve'
-  | 'access'
-  | 'lease'
-  | 'lookup'
-  | 'cli'
-  | 'prepare'
-  | 'run'
-  | 'collect'
-  | 'release'
+  'resolve' | 'access' | 'lease' | 'lookup' | 'cli' | 'prepare' | 'run' | 'collect' | 'release'
 
 /** Wall-clock milliseconds per phase; a phase that did not finish is absent. */
 export type SandboxPhaseTimings = Partial<Record<SandboxPhase, number>>

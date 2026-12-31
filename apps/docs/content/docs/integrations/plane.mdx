@@ -21,11 +21,11 @@ With the Plane block, you can:
 
 Create a personal access token in Plane's profile settings and enter it as the API token. API v2 is the default. For Community Edition or an older self-hosted instance, select API v1 in the advanced settings and set the instance origin on the Plane credential (the legacy block's advanced settings), optionally including its reverse-proxy path prefix. Omit `/api/v1` and `/api/v2` from the instance URL. The block exposes core workflow actions. Supported self-hosted actions use the same operation list. Resource availability depends on the instance's edition and version.
 
-Explicit empty strings, nulls, and empty arrays can be supplied through **Body Overrides** using the action's canonical input names. Clearing work item labels and assignees is verified through API v1 because Plane v2 can continue returning deleted relationship IDs. The update action returns the verified cleared state; subsequent v2 reads may still include those IDs. Use API v1 when reading active relationships after a clear.
+Explicit empty strings, nulls, and empty arrays can be supplied through **Body Overrides** using the action's input names. When you clear work item labels or assignees, the update action returns the cleared state, but later API v2 reads may still include the removed IDs. Use API v1 when reading active relationships after a clear.
 
-For webhooks, automatic registration requires API v2, an API token, and the workspace slug. Manual setup requires the webhook signing secret; it does not require an API token or workspace slug. On instances using API v1, create a webhook in Plane's settings and configure its signing secret in Sim. The trigger tables mark only unconditional requirements as required. Project-filtered legacy deletion events that omit their project cannot be matched and are skipped.
+For webhooks, automatic registration requires API v2, an API token, and the workspace slug. Manual setup requires the webhook signing secret; it does not require an API token or workspace slug. On instances using API v1, create a webhook in Plane's settings and configure its signing secret in Sim. A trigger filtered by project skips deletion events that don't include their project.
 
-The knowledge connector reads API v1 to include full descriptions. It preserves existing documents when a listing is capped and disables automatic deletion reconciliation because offset listings can shift during concurrent changes. Project pages require an edition that exposes the pages API.
+The knowledge base connection includes full work item descriptions. Work items and pages deleted in Plane are not removed from the knowledge base automatically; delete them there yourself. Project pages require an edition that exposes the pages API.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -2577,7 +2577,7 @@ List modules in Plane. Supports API v1 compatibility.
 |     ↳ `start_date` | string | Asset Id |
 |     ↳ `target_date` | string | Asset Id |
 |     ↳ `lead_id` | string | Asset Id |
-|     ↳ `member_ids` | array | Project members assigned to the module. Read-only in v2 — module membership is not yet writable through the v2 API. |
+|     ↳ `member_ids` | array | Project members assigned to the module. Read-only — module membership cannot be changed through API v2. |
 |     ↳ `sort_order` | number | Ordering weight used when modules are listed. Lower values sort first. |
 |     ↳ `logo_props` | json | View Props |
 |     ↳ `external_id` | string | Asset Id |
@@ -4450,15 +4450,15 @@ Trigger a workflow for any signed Plane event.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4489,15 +4489,15 @@ Trigger a workflow for Plane cycle archived events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4528,15 +4528,15 @@ Trigger a workflow for Plane cycle created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4567,15 +4567,15 @@ Trigger a workflow for Plane cycle deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4606,15 +4606,15 @@ Trigger a workflow for Plane cycle updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4645,15 +4645,15 @@ Trigger a workflow for Plane milestone created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4684,15 +4684,15 @@ Trigger a workflow for Plane milestone deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4723,15 +4723,15 @@ Trigger a workflow for Plane milestone updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4762,15 +4762,15 @@ Trigger a workflow for Plane module archived events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4801,15 +4801,15 @@ Trigger a workflow for Plane module created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4840,15 +4840,15 @@ Trigger a workflow for Plane module deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4879,15 +4879,15 @@ Trigger a workflow for Plane module updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4918,15 +4918,15 @@ Trigger a workflow for Plane page archived events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4957,15 +4957,15 @@ Trigger a workflow for Plane page comment created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -4996,15 +4996,15 @@ Trigger a workflow for Plane page comment deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5035,15 +5035,15 @@ Trigger a workflow for Plane page comment updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5074,15 +5074,15 @@ Trigger a workflow for Plane page created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5113,15 +5113,15 @@ Trigger a workflow for Plane page deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5152,15 +5152,15 @@ Trigger a workflow for Plane page updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5191,15 +5191,15 @@ Trigger a workflow for Plane project archived events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5230,15 +5230,15 @@ Trigger a workflow for Plane project created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5269,15 +5269,15 @@ Trigger a workflow for Plane project deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5308,15 +5308,15 @@ Trigger a workflow for Plane project updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5347,15 +5347,15 @@ Trigger a workflow for Plane work item archived events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5386,15 +5386,15 @@ Trigger a workflow for Plane work item attachment created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5425,15 +5425,15 @@ Trigger a workflow for Plane work item attachment deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5464,15 +5464,15 @@ Trigger a workflow for Plane work item attachment updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5503,15 +5503,15 @@ Trigger a workflow for Plane work item comment created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5542,15 +5542,15 @@ Trigger a workflow for Plane work item comment deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5581,15 +5581,15 @@ Trigger a workflow for Plane work item comment updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5620,15 +5620,15 @@ Trigger a workflow for Plane work item created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5659,15 +5659,15 @@ Trigger a workflow for Plane work item deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5698,15 +5698,15 @@ Trigger a workflow for Plane work item dependency created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5737,15 +5737,15 @@ Trigger a workflow for Plane work item dependency deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5776,15 +5776,15 @@ Trigger a workflow for Plane work item link created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5815,15 +5815,15 @@ Trigger a workflow for Plane work item link deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5854,15 +5854,15 @@ Trigger a workflow for Plane work item link updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5893,15 +5893,15 @@ Trigger a workflow for Plane work item page link created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5932,15 +5932,15 @@ Trigger a workflow for Plane work item page link deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -5971,15 +5971,15 @@ Trigger a workflow for Plane work item relation created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -6010,15 +6010,15 @@ Trigger a workflow for Plane work item relation deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -6049,15 +6049,15 @@ Trigger a workflow for Plane work item updated events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -6088,15 +6088,15 @@ Trigger a workflow for Plane work item vote created events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 
@@ -6127,15 +6127,15 @@ Trigger a workflow for Plane work item vote deleted events.
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `autoRegister` | boolean | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
-| `triggerApiKey` | string | No | API Token |
-| `triggerBaseUrl` | string | No | Instance URL |
-| `triggerWorkspaceSlug` | string | No | Workspace Slug |
-| `webhookSecret` | string | No | Webhook Secret |
-| `projectId` | string | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
-| `workspaceId` | string | No | Workspace ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Automatic Registration | Toggle | No | Requires the Plane v2 webhook API. Use manual setup for Community Edition. |
+| API Token | Text | No | Enter secret |
+| Instance URL | Text | No | https://api.plane.so |
+| Workspace Slug | Text | No | my-team |
+| Webhook Secret | Text | No | Enter secret |
+| Project ID | Text | No | Self-hosted v1 deletions without project information are skipped when this filter is set. |
+| Workspace ID | Text | No | Any workspace \(optional\) |
 
 #### Output
 

@@ -102,7 +102,7 @@ describe('resolveCredentialConnectionTarget', () => {
       'user-1',
       'workspace-1',
       'credentials.personal',
-      null
+      { grants: true, organizationId: null }
     )
 
     mocks.assertWorkspaceCapability.mockClear()

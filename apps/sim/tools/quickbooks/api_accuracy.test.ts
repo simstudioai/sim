@@ -69,7 +69,6 @@ describe('QuickBooks documented document operations', () => {
         quickBooksEnvironment: 'sandbox',
         transactionType: 'payment',
         transactionId: 'payment-1',
-        confirmSend: true,
       })
     ).toThrow('recipient is required')
   })
@@ -84,7 +83,6 @@ describe('QuickBooks documented document operations', () => {
           quickBooksEnvironment: 'sandbox',
           transactionType: 'invoice',
           transactionId: 'invoice-1',
-          confirmSend: true,
         }
       )
     ).rejects.toThrow('missing a valid Invoice')

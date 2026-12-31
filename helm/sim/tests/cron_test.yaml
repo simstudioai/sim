@@ -1,0 +1,158 @@
+suite: cron — one scheduler Deployment runs the background jobs
+templates:
+  - deployment-cron.yaml
+  # referenced by the scheduler's checksum/secret annotation
+  - secrets-app.yaml
+  - external-secret-app.yaml
+release:
+  name: t
+  namespace: sim
+chart:
+  appVersion: v9.9.9
+set:
+  app.env.BETTER_AUTH_SECRET: test-better-auth-secret-32-bytes
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  app.env.INTERNAL_API_SECRET: test-internal-api-secret-32-bytes
+  app.env.CRON_SECRET: test-cron-secret-32-bytes
+  postgresql.auth.password: testpassword
+tests:
+  - it: runs the cron image of the chart's release against the app Service with CRON_SECRET
+    template: deployment-cron.yaml
+    asserts:
+      - isKind: { of: Deployment }
+      - equal: { path: metadata.name, value: t-sim-cron }
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/cron:v9.9.9
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: SIM_URL
+              value: http://t-sim-app:3000
+            - name: CRON_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: t-sim-app-secrets
+                  key: CRON_SECRET
+
+  - it: keeps exactly one scheduler, also while rolling out
+    template: deployment-cron.yaml
+    asserts:
+      - equal: { path: spec.replicas, value: 1 }
+      - equal: { path: spec.strategy.type, value: Recreate }
+
+  - it: joins the pod group the app NetworkPolicy admits
+    template: deployment-cron.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["simstudio.ai/component-group"]
+          value: cronjob
+
+  - it: keeps the group label when podLabels sets the same key
+    template: deployment-cron.yaml
+    set:
+      podLabels:
+        simstudio.ai/component-group: other
+        team: platform
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["simstudio.ai/component-group"]
+          value: cronjob
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: platform
+
+  - it: runs on a read-only root filesystem
+    template: deployment-cron.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: reads CRON_SECRET from a pre-created app Secret
+    template: deployment-cron.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-app-secrets
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CRON_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: my-app-secrets
+                key: CRON_SECRET
+
+  - it: follows a pinned cron image tag
+    template: deployment-cron.yaml
+    set:
+      cron.image.tag: v1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/cron:v1.2.3
+
+  # A custom app build has no matching simstudioai/cron tag, so the scheduler keeps the release's.
+  - it: keeps the chart's release when only the app image is pinned
+    template: deployment-cron.yaml
+    set:
+      app.image.tag: my-build-123
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/cron:v9.9.9
+
+  # The Helm way to add, drop or reschedule jobs, like a mounted crontab on Compose.
+  - it: replaces the built-in schedule with cron.crontab
+    template: deployment-cron.yaml
+    set:
+      cron.crontab: |
+        # nightly-cleanup: Runs an operator-owned job
+        0 3 * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-tasks"
+    asserts:
+      - matchRegex:
+          path: data.crontab
+          pattern: "/api/cron/cleanup-tasks"
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: crontab
+            mountPath: /etc/sim/crontab
+            subPath: crontab
+            readOnly: true
+        documentSelector:
+          path: kind
+          value: Deployment
+      - equal:
+          path: spec.template.spec.volumes[0].configMap.name
+          value: t-sim-cron
+        documentSelector:
+          path: kind
+          value: Deployment
+
+  - it: runs the image's own schedule when cron.crontab is empty
+    template: deployment-cron.yaml
+    asserts:
+      - hasDocuments: { count: 1 }
+      - notExists:
+          path: spec.template.spec.volumes
+
+  - it: renders nothing with cron.enabled=false
+    template: deployment-cron.yaml
+    set:
+      cron.enabled: false
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: renders nothing with app.enabled=false, and does not require CRON_SECRET then
+    template: deployment-cron.yaml
+    set:
+      app.enabled: false
+      app.env.CRON_SECRET: ""
+    asserts:
+      - hasDocuments: { count: 0 }

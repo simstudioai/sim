@@ -9,8 +9,9 @@ import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { hasDesktopBackgroundExecutor } from '@/lib/desktop/executor/availability'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
-import { resolveOrganizationEntryPath } from '@/lib/navigation/resolve-app-entry'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { resolveOrganizationLanding } from '@/lib/organizations/surface'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'
@@ -100,7 +101,6 @@ async function WorkspaceContent({
   const [
     cookieStore,
     ,
-    modelSelectorEnabled,
     planModeEnabled,
     organizationHref,
     dashboardsEnabled,
@@ -118,9 +118,10 @@ async function WorkspaceContent({
       hostContext,
       activeOrganizationId
     ),
-    isMothershipModelSelectorEnabled(),
     isPlanModeEnabled(session.user.id).catch(() => false),
-    resolveOrganizationEntryPath(session),
+    resolveOrganizationLanding(session.user.id, activeOrganizationId).then((organizationId) =>
+      organizationId ? organizationRoutes(organizationId).root : null
+    ),
     isDashboardsEnabled(hostContext.hostOrganizationId),
     isWorkflowTestsEnabled(hostContext.hostOrganizationId),
     isChangelogEnabled(hostContext.hostOrganizationId),
@@ -139,7 +140,6 @@ async function WorkspaceContent({
           dashboards: dashboardsEnabled,
           'workflow-tests': workflowTestsEnabled,
           changelog: changelogEnabled,
-          'mothership-model-selector': modelSelectorEnabled,
           'mothership-plan-mode': planModeEnabled,
           projects: projectsEnabled,
         }}

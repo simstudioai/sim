@@ -73,12 +73,7 @@ type RequestSurface = SimSurface | UndeclaredSurface
 
 /** How the server established a request's client. */
 type ClientInfoSource =
-  | 'header'
-  | 'user_agent'
-  | 'fetch_metadata'
-  | 'credential'
-  | 'trigger'
-  | 'unidentified'
+  'header' | 'user_agent' | 'fetch_metadata' | 'credential' | 'trigger' | 'unidentified'
 
 export interface ResolvedClientInfo extends Omit<ClientInfo, 'surface'> {
   surface: RequestSurface

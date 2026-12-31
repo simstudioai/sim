@@ -398,8 +398,7 @@ export async function downloadFromBlob(
       )
     } catch (error) {
       const stream = downloadBlockBlobResponse.readableStreamBody as
-        | { destroy?: (error?: Error) => void }
-        | undefined
+        { destroy?: (error?: Error) => void } | undefined
       stream?.destroy?.(error instanceof Error ? error : undefined)
       throw error
     }
@@ -752,6 +751,24 @@ async function getBlockBlobClientFor(key: string, customConfig?: BlobConfig) {
   }
 
   return blockBlobClientIn(blobServiceClient.getContainerClient(containerName), key)
+}
+
+/**
+ * Copies a blob to another name of the same container inside Azure (`Copy Blob`), which the
+ * account's own credential authorizes. Waits until the copy has finished.
+ */
+export async function copyBlobObject(
+  sourceKey: string,
+  targetKey: string,
+  config: BlobConfig
+): Promise<void> {
+  const source = await getBlockBlobClientFor(sourceKey, config)
+  const target = await getBlockBlobClientFor(targetKey, config)
+  const poller = await target.beginCopyFromURL(source.url)
+  const { copyStatus } = await poller.pollUntilDone()
+  if (copyStatus !== 'success') {
+    throw new Error(`Blob copy to ${targetKey} is ${copyStatus ?? 'unknown'}`)
+  }
 }
 
 /**

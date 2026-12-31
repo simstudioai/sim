@@ -9,9 +9,9 @@ import {
 } from '@/lib/mothership/agent-cli/engines/scratch-file-read'
 import {
   type AgentCliEngine,
+  agentCliFail,
   type AgentCliFlags,
   type AgentCliRuntime,
-  agentCliFail,
 } from '@/lib/mothership/agent-cli/types'
 import { readChatAttachment } from '@/lib/mothership/chat/application/read-attachment'
 import { workspaceFileVfsPath } from '@/lib/uploads/contexts/workspace/file-manager'
@@ -126,7 +126,7 @@ export const fileViewCommand: AgentCliEngine = {
           { ...attachment, path: reference, source: 'upload' },
           { ...flags, render: true },
           {},
-          runtime.signal
+          runtime
         )
       }
       const { metadata, ...result } = await readFileVisual(reference, runtime, flags)

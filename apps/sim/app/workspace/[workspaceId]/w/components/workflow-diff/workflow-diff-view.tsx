@@ -4,9 +4,9 @@ import { useCallback, useMemo, useState } from 'react'
 import {
   cn,
   OverflowText,
-  Skeleton,
   scrollFadeAttributes,
   scrollFadeClass,
+  Skeleton,
   useScrollEdges,
 } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
@@ -30,7 +30,7 @@ export function WorkflowDiffSkeleton() {
       <Skeleton
         className={cn(
           CHANGE_LIST_WIDTH_CLASS,
-          'h-full rounded-none border-[var(--border)] border-l'
+          'h-full rounded-none border-l border-[var(--border)]'
         )}
       />
     </div>
@@ -112,7 +112,7 @@ export function WorkflowDiffView({
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <div className='flex h-[40px] shrink-0 items-center gap-3 border-[var(--border)] border-b px-4'>
+      <div className='flex h-[40px] shrink-0 items-center gap-3 border-b border-[var(--border)] px-4'>
         {baseLabel && targetLabel && (
           <div className='flex min-w-0 items-center gap-2 text-small'>
             <OverflowText label={baseLabel} className='text-[var(--text-secondary)]' />
@@ -154,7 +154,7 @@ export function WorkflowDiffView({
           className={cn(
             CHANGE_LIST_WIDTH_CLASS,
             scrollFadeClass,
-            'h-full shrink-0 overflow-y-auto border-[var(--border)] border-l bg-[var(--surface-1)]'
+            'h-full shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
           )}
           {...scrollFadeAttributes(listEdges)}
         >

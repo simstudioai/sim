@@ -9,17 +9,21 @@ import {
 } from '@/lib/permission-groups/block-access'
 
 interface FakeBlock {
+  type?: string
+  category?: 'blocks' | 'tools' | 'triggers'
   hideFromToolbar?: boolean
   sunset?: { status: 'legacy' | 'deprecated'; replacedBy?: string }
 }
 
 /**
- * Only `hideFromToolbar` is read from here: the successor half of the decision
- * comes from the generated map, so every id used below is a real one whose real
- * successor the assertion depends on.
+ * Only `type`, `category` and `hideFromToolbar` are read from here: the
+ * successor half of the decision comes from the generated map, so every id used
+ * below is a real one whose real successor the assertion depends on.
  */
 function registry(blocks: Record<string, FakeBlock>) {
-  mockGetBlockDisplay.mockImplementation((type: string) => blocks[type])
+  mockGetBlockDisplay.mockImplementation((type: string) =>
+    blocks[type] ? { type, ...blocks[type] } : undefined
+  )
 }
 
 describe('isBlockTypeAccessControlExempt', () => {
@@ -42,15 +46,20 @@ describe('isBlockTypeAccessControlExempt', () => {
     expect(isBlockTypeAccessControlExempt('slack')).toBe(false)
   })
 
-  /**
-   * A retired block with no successor has no row in the editor and nothing to
-   * be permitted as, so denying it would break older workflows an admin could
-   * not have rescued.
-   */
-  it('exempts a retired block with no successor', () => {
-    registry({ thinking: { hideFromToolbar: true } })
+  it('exempts a hidden utility block that is not an integration', () => {
+    registry({ thinking: { category: 'blocks', hideFromToolbar: true } })
 
     expect(isBlockTypeAccessControlExempt('thinking')).toBe(true)
+  })
+
+  /**
+   * The bypass this closes: a live integration hidden from the toolbar used to
+   * read as retired, so no allowlist could ever restrict it.
+   */
+  it('does not exempt a hidden integration that is still live', () => {
+    registry({ instagram: { category: 'tools', hideFromToolbar: true } })
+
+    expect(isBlockTypeAccessControlExempt('instagram')).toBe(false)
   })
 
   /**
@@ -93,9 +102,19 @@ describe('isAccessControlAllowlistRow', () => {
 
   /** Exempt block types are decided by no row at all. */
   it('is not a row for an exempt block', () => {
-    registry({ thinking: { hideFromToolbar: true }, start_trigger: {} })
+    registry({ thinking: { category: 'blocks', hideFromToolbar: true }, start_trigger: {} })
 
     expect(isAccessControlAllowlistRow('thinking')).toBe(false)
     expect(isAccessControlAllowlistRow('start_trigger')).toBe(false)
+  })
+
+  it('is a row for a hidden integration that is still live', () => {
+    registry({
+      instagram: { category: 'tools', hideFromToolbar: true },
+      spotify: { category: 'tools', hideFromToolbar: true },
+    })
+
+    expect(isAccessControlAllowlistRow('instagram')).toBe(true)
+    expect(isAccessControlAllowlistRow('spotify')).toBe(true)
   })
 })

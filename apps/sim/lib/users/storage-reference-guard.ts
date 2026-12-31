@@ -7,14 +7,14 @@ import {
   oauthClient,
   organization,
   user,
+  workspace as workspaceTable,
   workspaceFile,
   workspaceFiles,
   workspaceFileVersion,
-  workspace as workspaceTable,
 } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
-import { and, gt, inArray, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, gt, inArray, or, type SQL, sql, type SQLWrapper } from 'drizzle-orm'
 import { extractStorageKey, isPublicStorageKey } from '@/lib/uploads/utils/file'
 import { keysUnderLiveWorkspaces } from '@/lib/users/workspace-storage'
 

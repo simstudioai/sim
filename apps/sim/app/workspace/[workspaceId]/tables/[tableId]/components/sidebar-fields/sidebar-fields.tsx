@@ -15,7 +15,7 @@ export function RequiredLabel({
   children: React.ReactNode
 }) {
   return (
-    <Label htmlFor={htmlFor} className='flex items-baseline gap-1.5 whitespace-nowrap pl-0.5'>
+    <Label htmlFor={htmlFor} className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>
       {children}
       <span className='ml-0.5'>*</span>
     </Label>
@@ -26,5 +26,5 @@ export function RequiredLabel({
  * Inline validation error rendered under a sidebar field.
  */
 export function FieldError({ message }: { message: string }) {
-  return <p className='pl-0.5 text-[var(--text-error)] text-caption'>{message}</p>
+  return <p className='pl-0.5 text-caption text-[var(--text-error)]'>{message}</p>
 }

@@ -209,6 +209,7 @@ function delegated(
   return {
     kind: 'resource_delegated',
     serviceId: 'copilot',
+    userIsActing: true,
     subjectUserId: userId,
     audience: 'sim:project-files',
     delegationId: generateId(),
@@ -862,7 +863,6 @@ describe('Project file authority at the database boundary', () => {
         createdBy: f.ownerId,
         name: 'Files disabled',
         config: { hideFilesTab: true },
-        membershipMode: 'inherit',
       })
       await db.insert(permissionGroupWorkspace).values({
         id: generateId(),

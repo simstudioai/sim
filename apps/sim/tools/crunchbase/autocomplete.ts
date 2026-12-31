@@ -4,12 +4,12 @@ import type {
   CrunchbaseAutocompleteResponse,
 } from '@/tools/crunchbase/types'
 import {
-  AUTOCOMPLETE_LIMIT_MAX,
   appendCsvParam,
   assertCollections,
+  AUTOCOMPLETE_LIMIT_MAX,
+  clampLimit,
   CRUNCHBASE_API_BASE,
   CRUNCHBASE_COLLECTIONS,
-  clampLimit,
   crunchbaseError,
   crunchbaseHeaders,
   parseIdListParam,

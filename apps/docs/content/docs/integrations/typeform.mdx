@@ -263,12 +263,12 @@ Trigger workflow when a Typeform submission is received
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `formId` | string | Yes | The unique identifier for your Typeform. Find it in the form URL or form settings. |
-| `apiKey` | string | Yes | Required to automatically register the webhook with Typeform. Get yours at https://admin.typeform.com/account#/section/tokens |
-| `secret` | string | No | A secret string used to verify webhook authenticity. Highly recommended for security. Generate a secure random string \(min 20 characters recommended\). |
-| `includeDefinition` | boolean | No | Include the complete form structure \(questions, fields, endings\) in your workflow variables. Note: Typeform always sends this data, but enabling this makes it accessible in your workflow. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Form ID | Text | Yes | The unique identifier for your Typeform. Find it in the form URL or form settings. |
+| Personal Access Token | Text | Yes | Required to automatically register the webhook with Typeform. Get yours at https://admin.typeform.com/account#/section/tokens |
+| Webhook Secret | Text | No | A secret string used to verify webhook authenticity. Highly recommended for security. Generate a secure random string \(min 20 characters recommended\). |
+| Include Form Definition | Toggle | No | Include the complete form structure \(questions, fields, endings\) in your workflow variables. Note: Typeform always sends this data, but enabling this makes it accessible in your workflow. |
 
 #### Output
 

@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 import { permissionGroupsResolveMockFns } from './permission-groups-resolve.mock'
 
-/** Mirrors `ProviderNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `ProviderNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockProviderNotAllowedError extends Error {
   constructor(providerId: string, model: string) {
     super(
@@ -11,7 +11,7 @@ export class MockProviderNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `ModelNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `ModelNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockModelNotAllowedError extends Error {
   constructor(model: string) {
     super(`Model "${model}" is not allowed based on your permission group settings`)
@@ -19,7 +19,15 @@ export class MockModelNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `IntegrationNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `ModelVendorNotAllowedError` from `@/lib/permission-groups/permission-check`. */
+class MockModelVendorNotAllowedError extends Error {
+  constructor(vendor: string) {
+    super(`${vendor} is not allowed based on your permission group settings`)
+    this.name = 'ModelVendorNotAllowedError'
+  }
+}
+
+/** Mirrors `IntegrationNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockIntegrationNotAllowedError extends Error {
   constructor(blockType: string, reason?: string) {
     super(
@@ -31,7 +39,7 @@ export class MockIntegrationNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `ToolNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `ToolNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockToolNotAllowedError extends Error {
   constructor(toolId: string) {
     super(`Tool "${toolId}" is not allowed based on your permission group settings`)
@@ -39,7 +47,7 @@ export class MockToolNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `McpToolsNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `McpToolsNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockMcpToolsNotAllowedError extends Error {
   constructor() {
     super('MCP tools are not allowed based on your permission group settings')
@@ -47,7 +55,7 @@ export class MockMcpToolsNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `CustomToolsNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `CustomToolsNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockCustomToolsNotAllowedError extends Error {
   constructor() {
     super('Custom tools are not allowed based on your permission group settings')
@@ -55,7 +63,7 @@ export class MockCustomToolsNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `SkillsNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `SkillsNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockSkillsNotAllowedError extends Error {
   constructor() {
     super('Skills are not allowed based on your permission group settings')
@@ -63,7 +71,7 @@ export class MockSkillsNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `InvitationsNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `InvitationsNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockInvitationsNotAllowedError extends Error {
   constructor() {
     super('Invitations are not allowed based on your permission group settings')
@@ -71,7 +79,7 @@ export class MockInvitationsNotAllowedError extends Error {
   }
 }
 
-/** Mirrors `PublicApiNotAllowedError` from `@/ee/access-control/utils/permission-check`. */
+/** Mirrors `PublicApiNotAllowedError` from `@/lib/permission-groups/permission-check`. */
 export class MockPublicApiNotAllowedError extends Error {
   constructor() {
     super('Public API access is not allowed based on your permission group settings')
@@ -80,7 +88,7 @@ export class MockPublicApiNotAllowedError extends Error {
 }
 
 /**
- * Controllable mock functions for `@/ee/access-control/utils/permission-check`.
+ * Controllable mock functions for `@/lib/permission-groups/permission-check`.
  *
  * Every validator is a bare `vi.fn()` resolving `undefined`, which is the real "allowed / access
  * control does not apply" outcome. Make one refuse with
@@ -108,11 +116,11 @@ export const permissionCheckMockFns = {
 }
 
 /**
- * Static mock module for `@/ee/access-control/utils/permission-check`, with faithful error classes.
+ * Static mock module for `@/lib/permission-groups/permission-check`, with faithful error classes.
  *
  * @example
  * ```ts
- * vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+ * vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
  * ```
  */
 export const permissionCheckMock = {
@@ -124,6 +132,7 @@ export const permissionCheckMock = {
   resolveWorkspaceGroup: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
   ProviderNotAllowedError: MockProviderNotAllowedError,
   ModelNotAllowedError: MockModelNotAllowedError,
+  ModelVendorNotAllowedError: MockModelVendorNotAllowedError,
   IntegrationNotAllowedError: MockIntegrationNotAllowedError,
   ToolNotAllowedError: MockToolNotAllowedError,
   McpToolsNotAllowedError: MockMcpToolsNotAllowedError,

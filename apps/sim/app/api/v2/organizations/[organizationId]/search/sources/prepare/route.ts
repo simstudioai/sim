@@ -2,7 +2,7 @@ import { v2PrepareSearchSourcesContract } from '@/lib/api/contracts/v2/search-so
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { prepareSearchSource } from '@/lib/knowledge/application/sim-search'
+import { prepareSearchSource } from '@/ee/sim-search/application/sim-search'
 
 export const POST = defineV2JsonRoute({
   contract: v2PrepareSearchSourcesContract,

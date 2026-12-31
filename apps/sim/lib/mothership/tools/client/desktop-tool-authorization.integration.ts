@@ -138,6 +138,7 @@ describe('desktop tool calls the server no longer admits', () => {
       messageId: generateId(),
       accumulatedContent: '',
       finalAssistantContent: '',
+      answerBreaks: new Map(),
       sawMainToolCall: false,
       contentBlocks: [],
       toolCalls: new Map(),

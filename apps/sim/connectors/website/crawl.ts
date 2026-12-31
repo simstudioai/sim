@@ -166,7 +166,7 @@ export async function crawlSitePages<T>(
       continue
     }
     // Advances by the pages actually read, so canonical pages appended to the level are read too.
-    for (let offset = 0; offset < level.length; ) {
+    for (let offset = 0; offset < level.length;) {
       if (
         limits.signal?.aborted ||
         (limits.endsAt !== undefined && Date.now() >= limits.endsAt) ||
@@ -219,7 +219,7 @@ export async function crawlSitePages<T>(
             // Follow the chain of hand-offs from the canonical page; one leading back here is a cycle.
             const visited = new Set([self])
             let target = canonicalId
-            for (let after = handedOff.get(target); after && !visited.has(target); ) {
+            for (let after = handedOff.get(target); after && !visited.has(target);) {
               visited.add(target)
               target = after
               after = handedOff.get(target)

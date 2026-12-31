@@ -6,8 +6,8 @@ import { eq } from 'drizzle-orm'
 import JSZip from 'jszip'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  FIXTURE_SECRET,
   type Fixture,
+  FIXTURE_SECRET,
   provenanceSuite,
   seed,
 } from '@/lib/knowledge/__integration__/execution-archive-provenance.test-helpers'

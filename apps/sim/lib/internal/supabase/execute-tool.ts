@@ -1,4 +1,5 @@
 import { getValidationErrorMessage } from '@/lib/api/server'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { executeSupabaseStorageUpload } from '@/lib/internal/supabase/operations'
 import { executeStorageGetPublicUrlOperation } from '@/lib/internal/supabase/operations/storage-get-public-url'
 import { executeStorageUpdateBucketOperation } from '@/lib/internal/supabase/operations/storage-update-bucket'
@@ -35,6 +36,8 @@ export const executeSupabaseTool: InternalToolOperationHandler = async (request)
 
   return executeSupabaseStorageUpload(parsed.data, {
     userId: request.context.userId,
+    workspaceId: request.context.workspaceId,
+    fileReader: createToolFileReader(request.context),
     requestId: request.requestId,
     signal: request.signal,
   })

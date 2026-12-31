@@ -15,7 +15,8 @@ export class MockV2ApiKeyUnauthenticatedError extends Error {
 }
 
 /**
- * Shared knobs for the v2 route modules: `authenticate` backs `authenticateV2ApiKey`,
+ * Shared knobs for the v2 route modules: `authenticate` backs `authenticateV2ApiKey` and
+ * `authenticateV2Credential`,
  * `preauthRate` backs `RateLimiter#checkRateLimitDirect`, `operationRate` backs
  * `RateLimiter#checkRateLimitDirectOrThrow`.
  */
@@ -36,6 +37,7 @@ export const v2RouteMocks = {
  */
 export const v2ApiKeyAuthModuleMock = {
   authenticateV2ApiKey: v2RouteMocks.authenticate,
+  authenticateV2Credential: v2RouteMocks.authenticate,
   V2ApiKeyUnauthenticatedError: MockV2ApiKeyUnauthenticatedError,
 }
 

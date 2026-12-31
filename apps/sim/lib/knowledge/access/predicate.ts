@@ -16,7 +16,10 @@ import { EXTERNAL_GROUP_STALE_AFTER_MS } from '@/lib/knowledge/access/external-g
 import { SOURCE_ACL_MAX_AGE_MS } from '@/lib/knowledge/access/freshness'
 import { confluenceReaderGroupCondition } from '@/lib/knowledge/access/group-membership'
 import type { KnowledgeAccessScope, SystemAccessScope } from '@/lib/knowledge/access/types'
-import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'
+import {
+  connectorShowsDocuments,
+  documentConnectorIsActive,
+} from '@/lib/knowledge/documents/connector-lifecycle'
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
@@ -235,11 +238,25 @@ function documentHasWorkspaceAcl(): SQL {
   return sql`${document.acl} = ARRAY['ws']::text[]`
 }
 
+/**
+ * A document whose readability every predicate here decides from its knowledge base and
+ * connector alone: its ACL is exactly the workspace token and it has no requirement clauses.
+ * The columns that differ between such documents (`acl_verified_at`, the document's own
+ * observations) are read only behind `documentHasMirroredAcl`, which it never passes. Counts
+ * rely on this to check one document per connector; a clause that reads another per-document
+ * column for these documents must narrow this condition, and the partial index in
+ * `packages/db/schema.ts` that mirrors it.
+ */
+export function documentAccessFollowsConnector(): SQL {
+  return sql`(${documentHasWorkspaceAcl()} AND ${document.aclRequirements} = '[]'::jsonb)`
+}
+
 /** A document carrying mirrored source permissions rather than the workspace token. */
 function documentHasMirroredAcl(): SQL {
   return sql`${document.acl} <> ARRAY['ws']::text[]`
 }
 
+/** Keep {@link documentAccessFollowsConnector} true of every clause added here. */
 function storedKnowledgeAccessCondition(
   scope: KnowledgeAccessScope | SystemAccessScope,
   liveSourceAccess: SQL
@@ -256,8 +273,7 @@ function storedKnowledgeAccessCondition(
       OR EXISTS (
         SELECT 1 FROM ${knowledgeConnector}
         WHERE ${knowledgeConnector.id} = ${document.connectorId}
-          AND ${knowledgeConnector.deletedAt} IS NULL
-          AND ${knowledgeConnector.archivedAt} IS NULL
+          AND ${connectorShowsDocuments()}
           AND ${knowledgeConnector.accessRewritePending} = false
           AND ${searchIntegrationAccessCondition()}
           AND ${liveSourceAccess}

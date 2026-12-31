@@ -24,10 +24,7 @@ export const jiraIssueUpdatedTrigger: TriggerConfig = {
     triggerId: 'jira_issue_updated',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('jira:issue_updated'),
-    extraFields: buildJiraExtraFields(
-      'jira_issue_updated',
-      'Filter which issue updates trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_issue_updated', true),
   }),
 
   outputs: buildIssueUpdatedOutputs(),

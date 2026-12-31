@@ -61,9 +61,7 @@ export async function prefetchWorkspaceAccess(
   await queryClient.prefetchQuery({
     queryKey: accessRequestKeys.discovery(query),
     queryFn: async () => {
-      const { discoverAccessRequests } = await import(
-        '@/ee/access-requests/lib/application/requests'
-      )
+      const { discoverAccessRequests } = await import('@/lib/access-requests/application/requests')
       return discoverAccessRequestsContract.response.schema.parse(
         await discoverAccessRequests.execute({ principal, input: query })
       )

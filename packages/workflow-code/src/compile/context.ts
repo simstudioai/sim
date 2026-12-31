@@ -201,10 +201,17 @@ export interface CompileContext {
    */
   refusedBranches: Map<BlockKey, Set<string>>
   /**
-   * Names of consts refused for holding a value rather than a block, so a reference to one says to
-   * write the value there instead of offering a did-you-mean.
+   * Names of consts refused for holding a value rather than a block, with why a const of literals
+   * was not written at its reads (`null` for any other value), so a reference to one says that
+   * instead of offering a did-you-mean.
    */
-  valueConsts: Set<string>
+  valueConsts: Map<string, string | null>
+  /**
+   * Why each const statement of literals was not written at its reads (a name bound more than
+   * once, a name its template reads bound more than once or nowhere, or a top-level template
+   * reading outputs): the hint of its refusal.
+   */
+  declinedConsts: ReadonlyMap<Node, string>
 }
 
 /** A `<Name.path>` in literal text whose head is no declared block's key. */
@@ -385,7 +392,7 @@ export function reportUnresolvedIdentifier(
 /** The fix for an identifier nothing binds. */
 function unresolvedHint(ctx: CompileContext, scope: Scope, name: string): string | undefined {
   if (ctx.valueConsts.has(name)) {
-    return `${name} is a const that holds a value, which a workflow file cannot name: write the value here.`
+    return ctx.valueConsts.get(name) ?? `${name} names a value, not a block: write the value here.`
   }
   if (name === 'undefined') return 'Write null to store the param absent, or leave the param out.'
   if (name === 'NaN' || name === 'Infinity') {

@@ -401,3 +401,42 @@ describe('tavily-errors', () => {
     expect(redactErrorData({ status: 401, data: json }, ErrorExtractorId.TAVILY_ERRORS)).toBe(json)
   })
 })
+
+describe('OneNote errors', () => {
+  const extract = (errorInfo: ErrorInfo) =>
+    extractErrorMessage(errorInfo, ErrorExtractorId.MICROSOFT_ONENOTE_ERRORS)
+
+  it('explains a full section, which Graph reports as 507 with no OneNote code', () => {
+    const message = extract({
+      status: 507,
+      data: { error: { message: 'Exceeded the maximum number of pages allowed per section' } },
+    })
+    expect(message).toMatch(/section is full/i)
+    expect(message).toContain('Exceeded the maximum number of pages allowed per section')
+  })
+
+  it('explains a request over the 4 MB limit even when the body is not JSON', () => {
+    expect(extract({ status: 413, data: 'request too large' })).toMatch(/4 MB/)
+  })
+
+  it('explains throttling from the OneNote code even without a 429', () => {
+    expect(
+      extract({ status: 503, data: { error: { code: '20166', message: 'Too many' } } })
+    ).toMatch(/120 requests per minute/)
+  })
+
+  it('points a too-many-sections failure at listing pages per section', () => {
+    expect(
+      extract({
+        status: 400,
+        data: { error: { code: '20266', message: 'The maximum number of sections is exceeded' } },
+      })
+    ).toMatch(/one section at a time/i)
+  })
+
+  it('returns the Graph message unchanged for codes it has no advice for', () => {
+    expect(
+      extract({ status: 404, data: { error: { code: '20102', message: 'Resource missing' } } })
+    ).toBe('Resource missing')
+  })
+})

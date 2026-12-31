@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BrowserPanelSnapshot } from '@sim/browser-protocol'
+import type { BrowserPanelBounds } from '@sim/browser-protocol'
 import type { SimDesktopApi } from '@sim/desktop-bridge'
 import {
   Button,
@@ -25,7 +25,7 @@ interface BrowserChromeFixtureProps {
     visible: boolean,
     getHostRect: () => DOMRect | null
   ) => {
-    snapshot: BrowserPanelSnapshot | null
+    snapshot: { src: string; viewportBounds?: BrowserPanelBounds } | null
     snapshotLayer: 'modal' | 'popover'
     onSnapshotError: () => void
   }
@@ -172,7 +172,7 @@ function BrowserChromeFixture({ useOcclusion }: BrowserChromeFixtureProps) {
         createPortal(
           <img
             id='snapshot'
-            src={snapshot.dataUrl}
+            src={snapshot.src}
             width={snapshot.viewportBounds?.width}
             height={snapshot.viewportBounds?.height}
             onError={onSnapshotError}

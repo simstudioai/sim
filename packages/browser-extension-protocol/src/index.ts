@@ -157,3 +157,41 @@ export function simLinkDraftDestination(value: string): string | null {
     return null
   }
 }
+
+/** Where the extension sends who Google Meet showed speaking, while its owner records the call. */
+export const MEET_SPEAKERS_PATH = '/api/meetings/meet-speakers'
+
+/** The longest name Sim keeps for a speaker. */
+export const MEET_SPEAKER_NAME_MAX_LENGTH = 100
+
+/** Turns per request, as many as one recording upload carries. */
+export const MEET_SPEAKER_TURNS_MAX = 1_000
+
+/** Epoch milliseconds on Sim's clock, which each answer tells. */
+const epochMs = z.number().int().nonnegative()
+
+/** Someone Meet showed speaking, alone, from `startAt` to `endAt`. */
+export const meetSpeakerTurnSchema = z.object({
+  name: z
+    .string()
+    .transform((name) => name.replaceAll('\u0000', '').trim())
+    .pipe(z.string().min(1).max(MEET_SPEAKER_NAME_MAX_LENGTH)),
+  startAt: epochMs,
+  endAt: epochMs,
+})
+
+export type MeetSpeakerTurn = z.input<typeof meetSpeakerTurnSchema>
+
+/**
+ * Turns to keep. Sent again with the same times, as when the answer was lost, each is kept once.
+ * An empty list only asks whether Sim takes turns now.
+ */
+export const meetSpeakersSchema = z.object({
+  turns: z.array(meetSpeakerTurnSchema).max(MEET_SPEAKER_TURNS_MAX),
+})
+
+/**
+ * Whether the sender is recording a meeting, and so whether to keep sending; and Sim's clock, for
+ * the sender to put its turns on however far its own is off.
+ */
+export const meetSpeakersAnswerSchema = z.object({ recording: z.boolean(), now: epochMs })

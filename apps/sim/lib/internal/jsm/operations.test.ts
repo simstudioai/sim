@@ -158,6 +158,18 @@ describe('JSM operations', () => {
     }
   )
 
+  it('lists every ownership explicitly for a stored ALL_REQUESTS, which Atlassian deprecated', async () => {
+    mocks.client.json.mockResolvedValueOnce({ values: [], size: 0, isLastPage: true })
+    await executeJsmGetRequests({
+      ...BASE,
+      requestOwnership: 'ALL_REQUESTS',
+      requestStatus: 'OPEN_REQUESTS',
+    })
+    expect(mocks.client.json.mock.calls.at(-1)?.[0]).toBe(
+      'service:/request?requestOwnership=OWNED_REQUESTS&requestOwnership=PARTICIPATED_REQUESTS&requestOwnership=ALL_ORGANIZATIONS&requestOwnership=APPROVER&requestStatus=OPEN_REQUESTS'
+    )
+  })
+
   it('does not split an order by inside an escaped quote', async () => {
     mocks.client.json.mockResolvedValueOnce({ values: [], total: 0, isLast: 'true' })
     await executeJsmSearchObjectsAql({

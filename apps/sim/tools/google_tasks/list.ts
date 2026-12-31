@@ -3,8 +3,8 @@ import {
   mapTaskLinks,
   TASK_ASSIGNMENT_INFO_OUTPUT,
   TASK_LINKS_OUTPUT,
-  TASKS_API_BASE,
   taskListPath,
+  TASKS_API_BASE,
 } from '@/tools/google_tasks/types'
 import type { ToolConfig } from '@/tools/types'
 

@@ -72,6 +72,10 @@ describe('member sync queue', () => {
     mockIsTriggerAvailable.mockReturnValue(true)
     mockResolveRegion.mockResolvedValue('us')
     mockExecuteMemberSync.mockResolvedValue({})
+    /** Each claim, and each explanation of a refused one, finds the knowledge base in place. */
+    for (let read = 0; read < 4; read++) {
+      queueTableRows(schemaMock.knowledgeBase, [{ id: 'kb-1' }])
+    }
   })
 
   it('does not dispatch a live Search source to member indexing', async () => {

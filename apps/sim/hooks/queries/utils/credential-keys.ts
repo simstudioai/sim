@@ -26,6 +26,17 @@ export const workspaceCredentialKeys = {
   members: (credentialId?: string) =>
     [...workspaceCredentialKeys.detail(credentialId), 'members'] as const,
   /**
+   * Outside `detail` on purpose: disconnecting invalidates the detail subtree while the dialog is
+   * still open, and a refetch then would read the just-cleared references as "no usage".
+   */
+  workflowUsage: (credentialId?: string, workspaceId?: string) =>
+    [
+      ...workspaceCredentialKeys.all,
+      'workflowUsage',
+      credentialId ?? 'none',
+      workspaceId ?? 'none',
+    ] as const,
+  /**
    * Keyed by name and scope rather than credential id: the usage trail is recorded against
    * the secret's name, so it survives a credential row being recreated for the same key.
    */

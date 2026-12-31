@@ -10,8 +10,9 @@ import { isRetryableTransactionError } from '@/lib/db/transaction'
 import { InvitationNotPendingError } from '@/lib/invitations/errors'
 import { WorkspaceInvitationError } from '@/lib/invitations/workspace-invitations'
 import { CAPABILITY_RULES, capabilityRefusal } from '@/lib/permission-groups/capabilities'
+import { InvitationsNotAllowedError } from '@/lib/permission-groups/permission-check'
+import { RetiredItemsNotMovableError } from '@/lib/workspaces/retirement/move/errors'
 import { v2CaughtOrchestrationError, v2Error } from '@/app/api/v2/lib/response'
-import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
 
 export const internalOrganizationErrorPolicy = extendInternalErrorPolicy(
   internalOrchestrationErrorPolicy,
@@ -36,6 +37,8 @@ export const internalOrganizationErrorPolicy = extendInternalErrorPolicy(
         error: capabilityRefusal('invitations.send'),
         details: { code: CAPABILITY_RULES['invitations.send'].detailCode },
       })
+    if (error instanceof RetiredItemsNotMovableError)
+      return internalErrorResponse(409, { error: error.message, details: error.details })
     if (isRetryableTransactionError(error))
       return internalErrorResponse(409, { error: 'The organization is busy; retry in a moment' })
     return null
@@ -65,6 +68,8 @@ export const v2OrganizationErrorPolicy: V2ErrorPolicy = {
         })
       return v2Error('BAD_REQUEST', error.message)
     }
+    if (error instanceof RetiredItemsNotMovableError)
+      return v2Error('CONFLICT', error.message, { details: error.details })
     if (isRetryableTransactionError(error))
       return v2Error('SERVICE_UNAVAILABLE', 'The organization is busy; retry in a moment')
     return v2CaughtOrchestrationError(error)

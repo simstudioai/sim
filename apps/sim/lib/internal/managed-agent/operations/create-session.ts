@@ -1,8 +1,8 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import type { InternalToolOperationImplementation } from '@/lib/internal/tool-operations/types'
 import {
-  type CreateSessionInput,
   createSession,
+  type CreateSessionInput,
   getEnvironmentType,
 } from '@/lib/managed-agents/session-client'
 import {

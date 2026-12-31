@@ -28,7 +28,7 @@ export async function bindExecutorManagedOAuthDelegation(
     return await createExecutorPrincipalFromDelegationOrigin(
       origin,
       MANAGED_OAUTH_DELEGATION_AUDIENCE,
-      { credentialId }
+      { resourceScope: { credentialId } }
     )
   } catch (error) {
     if (error instanceof InvalidInternalDelegationBindingError) {

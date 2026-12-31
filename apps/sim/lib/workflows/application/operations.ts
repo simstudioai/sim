@@ -465,7 +465,7 @@ export const workflowOperations = {
    * A workflow run's executor delegation may too, as it could before this
    * moved onto the use case.
    *
-   * permission-group-exempt: `triggers.webhook` is asserted inside the use case and only for enabling a webhook-table row, because a group that withholds inbound webhooks must still let a member switch a live one off
+   * permission-group-exempt: `triggers.webhook` is asserted inside the use case and only for enabling a Generic Webhook row, because a group that withholds generic webhook triggers must still let a member switch a live one off
    */
   setTriggerEnabled: defineWorkspaceOperation({
     id: 'workflows.triggers.set_enabled',
@@ -538,6 +538,7 @@ export const workflowOperations = {
   // permission-group-exempt: an export returns the graph its reader can already open; logs.export withholds execution logs, not definitions
   export: defineWorkspaceOperation({
     id: 'workflows.export',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',
@@ -673,6 +674,7 @@ export const workflowOperations = {
   // permission-group-exempt: a run's own output bytes belong to the run its reader may already open; files.bulk_download withholds the workspace file store, and logs.trace_spans withholds the run's listed fields — including readRun's file list — not the right to fetch one named file
   downloadRunFile: defineWorkspaceOperation({
     id: 'workflows.download_run_file',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',

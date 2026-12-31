@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { toError } from '@sim/utils/errors'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
@@ -8,7 +9,9 @@ import { NextResponse } from 'next/server'
 import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
+import { IdempotencyService } from '@/lib/core/idempotency/service'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { decryptSecretJson, encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { credentialGroupOAuthAttemptPrincipal } from '@/lib/credential-groups/application/enrollment-auth'
 import { completePublicCredentialGroupMcpOAuth } from '@/lib/credential-groups/application/public-enrollment'
@@ -27,9 +30,10 @@ import {
   clearVerifier,
   loadOauthRowByState,
   loadPreregisteredClient,
-  type McpOauthCallbackReason,
   makeTimedStep,
   mcpAuthGuarded,
+  type McpOauthCallbackReason,
+  McpOauthSignInRefusedError,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import { mcpService } from '@/lib/mcp/service'
@@ -42,6 +46,13 @@ const logger = createLogger('McpOauthCallbackAPI')
 const timedStep = makeTimedStep(logger)
 
 export const dynamic = 'force-dynamic'
+
+/** Answers are kept as long as a sign-in may take; a claim, for as long as a slow provider needs. */
+const managedMcpCallbacks = new IdempotencyService({
+  namespace: 'managed-mcp-oauth-callback',
+  ttlSeconds: 10 * 60,
+  inProgressTtlSeconds: 5 * 60,
+})
 
 function escapeHtml(value: string): string {
   return value
@@ -86,12 +97,57 @@ function htmlClose(
   })
 }
 
-async function completeManagedMcpCallback(params: {
+interface ManagedMcpCallback {
   request: NextRequest
   state: string
   code?: string
+  iss?: string
   error?: string
-}): Promise<NextResponse> {
+}
+
+interface ManagedMcpCallbackAnswer {
+  status: number
+  headers: [string, string][]
+  body: string
+}
+
+/**
+ * Gives a repeated callback the first one's answer. A provider's page stays up while Sim finishes
+ * the sign-in, and a click on it there sends the person back again: the browser drops the first
+ * answer and shows only the second, which would find the state used and report a sign-in that
+ * worked as expired. Only the same signed-in person gets the answer, which is stored encrypted
+ * because it can carry their invitation token.
+ */
+async function answerManagedMcpCallback(params: ManagedMcpCallback): Promise<NextResponse> {
+  const session = await getSession()
+  if (!session?.user?.id) return completeManagedMcpCallback(params)
+  let own = undefined as NextResponse | undefined
+  let repeated: string
+  try {
+    repeated = await managedMcpCallbacks.executeWithIdempotency(
+      session.user.id,
+      sha256Hex(params.state),
+      async () => {
+        own = await completeManagedMcpCallback(params)
+        const answer: ManagedMcpCallbackAnswer = {
+          status: own.status,
+          headers: [...own.headers],
+          body: await own.clone().text(),
+        }
+        return (await encryptSecret(JSON.stringify(answer))).encrypted
+      }
+    )
+  } catch (error) {
+    // The sign-in is over, so failing to keep its answer for a repeat must not hide it.
+    if (own) return own
+    throw error
+  }
+  if (own) return own
+  const { status, headers, body } = (await decryptSecretJson(repeated)) as ManagedMcpCallbackAnswer
+  return new NextResponse(body || null, { status, headers })
+}
+
+async function completeManagedMcpCallback(params: ManagedMcpCallback): Promise<NextResponse> {
   let attempt
   try {
     attempt = await consumeCredentialGroupMcpOAuthAttempt(params.state)
@@ -149,7 +205,7 @@ async function completeManagedMcpCallback(params: {
     const principal = await credentialGroupOAuthAttemptPrincipal(attempt)
     const result = await completePublicCredentialGroupMcpOAuth.execute({
       principal,
-      input: { attempt, code: params.code },
+      input: { attempt, code: params.code, iss: params.iss },
       request: params.request,
     })
     if (attempt.completionId)
@@ -174,12 +230,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   if (!parsed.success) {
     return htmlClose('Malformed authorization callback.', false, 'missing_params')
   }
-  const { state, code, error: errorParam } = parsed.data.query
+  const { state, code, iss, error: errorParam } = parsed.data.query
 
   if (state && isCredentialGroupMcpOAuthState(state)) {
     const limited = await enforcePublicCredentialGroupIpRateLimit(request, 'oauth-callback')
     if (limited) return limited
-    return completeManagedMcpCallback({ request, state, code, error: errorParam })
+    return answerManagedMcpCallback({ request, state, code, iss, error: errorParam })
   }
 
   // Echo the flow's `state` on every result so the opener can correlate a broadcast back to
@@ -205,7 +261,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       await timedStep('clearState(provider_error)', 10_000, () =>
         clearState(initialRow.id, 'callback:provider_error')
       ).catch(() => {})
-    return respond(`Authorization failed: ${errorParam}`, false, 'provider_error', stateRowServerId)
+    return respond(
+      `Authorization failed: ${errorParam}`,
+      false,
+      errorParam === 'access_denied' ? 'provider_denied' : 'provider_error',
+      stateRowServerId
+    )
   }
   if (!state || !code) {
     return respond(
@@ -280,27 +341,37 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     )
 
     const preregistered = await timedStep('loadPreregisteredClient', 15_000, () =>
-      loadPreregisteredClient(server.id)
+      loadPreregisteredClient(server.id, serverUrl)
     )
     const provider = new SimMcpOauthProvider({ row, serverUrl, preregistered })
     let result: Awaited<ReturnType<typeof mcpAuthGuarded>>
     try {
-      // An egress refusal of a URL the server named is the server's configuration, not a
-      // Sim fault: returned as a value so timedStep does not error-log it.
+      // An egress refusal of a URL the server named, or a code that is not that server's, is not
+      // a Sim fault: returned as a value so timedStep does not error-log it.
       const outcome = await withResourceOutboundScope({ workspaceId: serverWorkspaceId }, () =>
         timedStep('mcpAuthGuarded', 120_000, () =>
-          mcpAuthGuarded(provider, { serverUrl, authorizationCode: code }).catch((e: unknown) => {
-            if (isMcpUrlRefusal(e)) return e
+          mcpAuthGuarded(provider, {
+            serverUrl,
+            authorizationResponse: { code, state, iss },
+          }).catch((e: unknown) => {
+            if (isMcpUrlRefusal(e) || e instanceof McpOauthSignInRefusedError) return e
             throw e
           })
         )
       )
-      if (isMcpUrlRefusal(outcome)) {
-        logger.warn('MCP OAuth token exchange URL refused by egress policy', {
+      if (outcome instanceof Error) {
+        logger.warn('MCP OAuth code exchange refused', {
           serverId: server.id,
           error: outcome.message,
         })
-        return respond(outcome.message, false, 'token_exchange_failed', server.id)
+        return respond(
+          outcome.message,
+          false,
+          outcome instanceof McpOauthSignInRefusedError
+            ? 'sign_in_refused'
+            : 'token_exchange_failed',
+          server.id
+        )
       }
       result = outcome
     } catch (e) {
@@ -327,7 +398,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       // forceRefresh: skip any stale cache from before re-auth.
       await timedStep('discoverServerTools', 60_000, () =>
         withResourceOutboundScope({ workspaceId: serverWorkspaceId }, () =>
-          mcpService.discoverServerTools(session.user.id, server.id, serverWorkspaceId, 'force')
+          mcpService.discoverServerTools(
+            { userId: session.user.id, workspaceSecretsOnly: false },
+            server.id,
+            serverWorkspaceId,
+            'force'
+          )
         )
       )
     } catch (e) {

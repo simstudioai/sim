@@ -1,9 +1,9 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
-import { workspaceForkingLineageMock } from '@sim/testing/mocks/workspace-forking-lineage.mock'
 import {
   workspaceForkingLineageRootMock,
   workspaceForkingLineageRootMockFns,
 } from '@sim/testing/mocks/workspace-forking-lineage-root.mock'
+import { workspaceForkingLineageMock } from '@sim/testing/mocks/workspace-forking-lineage.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLineageMock)

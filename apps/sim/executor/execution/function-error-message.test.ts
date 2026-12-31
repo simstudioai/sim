@@ -13,7 +13,7 @@ vi.mock('@/lib/execution/cancellation', () => ({
   subscribeToExecutionCancellation: vi.fn(async () => () => {}),
   isExecutionCancelled: vi.fn(async () => false),
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/tools', () => toolsMock)
 
 const REAL_BLOCKS: Record<string, unknown> = { function: FunctionBlock, response: ResponseBlock }

@@ -43,7 +43,7 @@ export const netsuiteBatchUpsertRecordsTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status returned by NetSuite' },
     data: {
       type: 'json',
-      description: 'Empty for the documented HTTP 202 Accepted submission response',
+      description: 'Empty: NetSuite accepts the batch and processes it asynchronously',
       nullable: true,
     },
     location: {

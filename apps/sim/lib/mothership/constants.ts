@@ -42,6 +42,9 @@ export const PERMISSION_WAIT_TIMEOUT_MS = 60 * 60 * 1000
 /** How long a client-executed tool (browser or desktop app) may take to report its result. */
 export const CLIENT_TOOL_RESULT_TIMEOUT_MS = 60 * 60 * 1000
 
+/** How long a client wait lasts at least: enough to read a result the client already saved. */
+export const STORED_RESULT_READ_MS = 5_000
+
 /** Extra slack the resume gate allows past the slowest pending tool's watchdog. */
 export const TOOL_WATCHDOG_RESUME_GRACE_MS = 30_000
 

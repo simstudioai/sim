@@ -19,6 +19,8 @@ const CORE_VALUES = {
   ENCRYPTION_KEY: 'b'.repeat(64),
   INTERNAL_API_SECRET: 'c'.repeat(32),
   REDIS_URL: 'redis://localhost:6379',
+  API_ENCRYPTION_KEY: 'd'.repeat(64),
+  CRON_SECRET: 'e'.repeat(32),
 }
 
 describe('setup status', () => {

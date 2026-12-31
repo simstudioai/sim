@@ -69,8 +69,8 @@ vi.mock('@/lib/execution/event-buffer', () => ({
 import { cancelWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
 import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  type CancelWorkflowExecutionInput,
   cancelWorkflowExecution,
+  type CancelWorkflowExecutionInput,
   WorkflowExecutionNotFoundError,
 } from '@/lib/execution/cancel-workflow-execution'
 import { WorkflowRunAlreadyTerminalError } from '@/lib/execution/workflow-run-already-terminal-error'

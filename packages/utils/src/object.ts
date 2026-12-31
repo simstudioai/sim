@@ -107,6 +107,23 @@ export function sortObjectKeysDeep(value: unknown): unknown {
   return value
 }
 
+/**
+ * Copies {@link value} without the record entries `shouldOmit` picks, at any depth, recursing
+ * into arrays and record-like objects. Other values are returned unchanged.
+ */
+export function omitKeysDeep(
+  value: unknown,
+  shouldOmit: (key: string, value: unknown) => boolean
+): unknown {
+  if (Array.isArray(value)) return value.map((entry) => omitKeysDeep(entry, shouldOmit))
+  if (!isRecordLike(value)) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => !shouldOmit(key, entry))
+      .map(([key, entry]) => [key, omitKeysDeep(entry, shouldOmit)])
+  )
+}
+
 /** Reads a dot-and-bracket path such as `items[0].name`; missing segments return undefined. */
 export function getValueAtPath(source: unknown, path: string): unknown {
   if (source === null || source === undefined || !path) return source

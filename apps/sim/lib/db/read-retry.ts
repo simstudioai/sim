@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { getPostgresErrorCode } from '@sim/utils/errors'
+import { getPostgresCancellationReason, getPostgresErrorCode } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
 
@@ -41,6 +41,16 @@ export class DatabaseReadDeadlineError extends Error {
 export function isTransientDatabaseReadError(error: unknown): boolean {
   const code = getPostgresErrorCode(error)
   return code !== undefined && TRANSIENT_READ_CODES.has(code)
+}
+
+/**
+ * Whether a read ran out of time (its deadline, a statement timeout or a transaction timeout) or
+ * failed with a transient code. Never true for a permanent error.
+ */
+export function isTimeoutOrTransientDatabaseReadError(error: unknown): boolean {
+  if (error instanceof DatabaseReadDeadlineError || isTransientDatabaseReadError(error)) return true
+  const cancellationReason = getPostgresCancellationReason(error)
+  return cancellationReason === 'statement_timeout' || cancellationReason === 'transaction_timeout'
 }
 
 /**

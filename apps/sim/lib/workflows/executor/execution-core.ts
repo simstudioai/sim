@@ -23,6 +23,10 @@ import {
   getTimeoutErrorMessage,
   isTimeoutAbortReason,
 } from '@/lib/core/execution-limits'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  isMemoryLimitAbortReason,
+} from '@/lib/core/execution-limits/memory'
 import { isOutboundRoutingEnabled } from '@/lib/core/network/config.server'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
@@ -32,15 +36,16 @@ import {
 } from '@/lib/environment/utils'
 import { clearExecutionCancellation } from '@/lib/execution/cancellation'
 import { getStoredFileReferenceScope, processInputFileFields } from '@/lib/execution/files'
+import { waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { warmLargeValueRefs } from '@/lib/execution/payloads/hydration'
 import { parseLargeExecutionValue } from '@/lib/execution/payloads/large-execution-value'
 import { connectExecutionSignalHub } from '@/lib/execution/signal'
+import { readRunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-values'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
-import { waitForChildRuns } from '@/lib/workflows/custom-blocks/child-execution'
 import { getCustomBlockRowsForWorkspace } from '@/lib/workflows/custom-blocks/operations'
 import { resolveStartBlockRunIdentity } from '@/lib/workflows/executor/start-run-identity'
 import {
@@ -132,7 +137,7 @@ function describeErrorCause(error: unknown): Record<string, unknown> | undefined
 
 /** An execution environment together with the identities it was resolved for. */
 export interface PreloadedExecutionEnvironment {
-  personalUserId: string | undefined
+  personalUserId: string | null
   workspaceUserId: string
   workspaceId: string
   snapshot: EnvironmentResolutionSnapshot
@@ -396,12 +401,19 @@ async function finalizeExecutionOutcome(params: {
   )
   const endedAt = new Date().toISOString()
 
+  const stopReason = abortSignal?.reason
+  const stopErrorMessage = isTimeoutAbortReason(stopReason)
+    ? getTimeoutErrorMessage()
+    : isMemoryLimitAbortReason(stopReason)
+      ? EXECUTION_MEMORY_LIMIT_ERROR
+      : undefined
+
   try {
-    if (result.status === 'cancelled' && isTimeoutAbortReason(abortSignal?.reason)) {
+    if (result.status === 'cancelled' && stopErrorMessage) {
       await loggingSession.safeCompleteWithError({
         endedAt,
         totalDurationMs: totalDuration || 0,
-        error: { message: getTimeoutErrorMessage() },
+        error: { message: stopErrorMessage },
         traceSpans: traceSpans || [],
         workflowInput,
         executionState: result.executionState,
@@ -505,8 +517,8 @@ async function finalizeExecutionError(params: {
 }
 
 interface ExecutionEnvironmentIdentities {
-  /** Undefined for an anonymous public-API run, which lends no personal namespace. */
-  personalEnvUserId: string | undefined
+  /** Null when nobody lends one: an anonymous public-API run, or a stand-in owner. */
+  personalEnvUserId: string | null
   workspaceEnvUserId: string
 }
 
@@ -523,7 +535,8 @@ function resolveExecutionEnvironmentIdentities(
    *
    * The workflow owner remains the fallback for a workspace API key, schedule,
    * or webhook. Someone in the workspace configured each of those, and a
-   * deployed workflow is routinely authored against its owner's personal keys.
+   * deployed workflow is routinely authored against its owner's personal keys. An
+   * owner Sim filled in authored nothing, so `workflowUserId` is null and none are lent.
    *
    * An anonymous public-API run resolves no personal variables at all. Anyone
    * can call that endpoint, so there is no caller to read as and no person whose
@@ -535,10 +548,10 @@ function resolveExecutionEnvironmentIdentities(
     (metadata.enforceCredentialAccess ? metadata.userId : undefined)
 
   const personalEnvUserId = metadata.isPublicApiAccess
-    ? undefined
+    ? null
     : identifiedCallerUserId || metadata.workflowUserId
 
-  if (!metadata.isPublicApiAccess && !personalEnvUserId) {
+  if (!personalEnvUserId && personalEnvUserId !== null) {
     throw new Error('Missing workflowUserId in execution metadata')
   }
 
@@ -752,11 +765,10 @@ async function executeWorkflowCoreImpl(
     while (pendingLifecycleCallbacks.size > 0) {
       await Promise.allSettled([...pendingLifecycleCallbacks])
     }
-    // A custom block's child is a separate execution with its own log row, and
-    // the engine does not drain in-flight nodes on cancel/timeout — await it here
-    // (bounded) so the row is not left `running` when this run finishes or the
-    // worker exits.
-    await waitForChildRuns(executionId)
+    // The engine does not drain in-flight nodes on cancel/timeout, so await here
+    // (bounded) what must outlive them: a custom block's child, whose log row would
+    // be left `running`, and a hosted generation whose cost is still to be billed.
+    await waitForInFlightWork(executionId)
   }
 
   try {
@@ -1298,6 +1310,7 @@ async function executeWorkflowCoreImpl(
       : resolvedSecretTraceRegistry.exportCommittedProvenanceForValue(processedInput)
 
     const principalSubject = resolvePrincipalSubject(metadata.principal)
+    const personClaim = readRunPersonClaim(metadata)
     const contextExtensions: ContextExtensions = {
       stream: !!onStream,
       selectedOutputs,
@@ -1320,6 +1333,7 @@ async function executeWorkflowCoreImpl(
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
         ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
+        ...(personClaim ? { personClaim } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

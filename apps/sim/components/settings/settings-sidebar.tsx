@@ -3,14 +3,14 @@
 import { type ComponentType, useRef } from 'react'
 import {
   Chip,
-  ChipTag,
   chipContentIconClass,
+  ChipTag,
   chipVariants,
   cn,
   OverflowText,
-  SimWordmark,
   scrollFadeAttributes,
   scrollFadeClass,
+  SimWordmark,
   useScrollEdges,
 } from '@sim/emcn'
 import { ArrowUpRight, ChevronLeft } from '@sim/emcn/icons'
@@ -41,8 +41,9 @@ interface SettingsNavigationGroup {
   title: string
 }
 
-interface SidebarSettingsItem<Section extends SettingsSection>
-  extends SettingsNavigationItem<Section> {
+interface SidebarSettingsItem<
+  Section extends SettingsSection,
+> extends SettingsNavigationItem<Section> {
   locked?: boolean
 }
 
@@ -139,7 +140,7 @@ export function SettingsSidebar<Section extends SettingsSection>({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-y-auto overflow-x-hidden'
+          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >

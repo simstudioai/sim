@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from '@babel/parser'
 import { describe, expect, it } from 'vitest'
+import { REMOTE_WORKER_MAX_MESSAGE_BYTES } from '@/lib/execution/isolated-vm-limits'
 
 /** What the worker may load: the isolate runtime, and fs/path to read its checked-in bundles. */
 const ALLOWED_WORKER_MODULES = new Set(['isolated-vm', 'node:fs', 'node:path'])
@@ -158,6 +159,26 @@ function hostAllowedInboundTypes(program: AstNode): Set<string> {
   return members ?? new Set()
 }
 
+/** Evaluates a numeric literal or a product of them, the only shapes a size constant takes. */
+function numericProduct(node: AstNode): number {
+  if (node.type === 'NumericLiteral') return node.value as number
+  if (node.type === 'BinaryExpression' && node.operator === '*') {
+    return numericProduct(node.left as AstNode) * numericProduct(node.right as AstNode)
+  }
+  throw new Error(`Expected a numeric product, found ${node.type}`)
+}
+
+/** The value of the host's `const <name> = <numeric product>`. */
+function hostNumericConstant(program: AstNode, name: string): number | null {
+  let value: number | null = null
+  walk(program, (node) => {
+    if (node.type !== 'VariableDeclarator') return
+    const id = node.id as AstNode
+    if (id.type === 'Identifier' && id.name === name) value = numericProduct(node.init as AstNode)
+  })
+  return value
+}
+
 describe('isolated-vm worker boundary', () => {
   const worker = parseSource('isolated-vm-worker.cjs')
 
@@ -172,5 +193,10 @@ describe('isolated-vm worker boundary', () => {
   it('handles exactly the inbound message types the remote host relays', () => {
     const host = parseSource('isolated-vm-host.cjs')
     expect(hostAllowedInboundTypes(host)).toEqual(handledInboundTypes(worker))
+  })
+
+  it('accepts on the host every frame the app is willing to send it', () => {
+    const host = parseSource('isolated-vm-host.cjs')
+    expect(hostNumericConstant(host, 'MAX_MESSAGE_BYTES')).toBe(REMOTE_WORKER_MAX_MESSAGE_BYTES)
   })
 })

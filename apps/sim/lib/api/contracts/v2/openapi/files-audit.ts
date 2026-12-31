@@ -52,10 +52,10 @@ import {
   V2_BINARY_DOWNLOAD_HEADERS,
   V2_COMMON_HEADERS,
   V2_ERROR_SCHEMA,
-  WORKSPACE_API_KEY_DENIED,
-  WORKSPACE_ERRORS,
   withErrorExamples,
   withRequestBodyErrors,
+  WORKSPACE_API_KEY_DENIED,
+  WORKSPACE_ERRORS,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   defineOpenApiDocument,
@@ -63,10 +63,10 @@ import {
   type OpenApiOperationMetadata,
   type OpenApiSuccessMetadata,
 } from '@/lib/api/openapi/types'
-import { auditLogOperations } from '@/lib/audit-logs/application/operations'
 import { fileCopyOperation } from '@/lib/workspace-files/application/copy-operation'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { MAX_ZIP_DOWNLOAD_FILES } from '@/lib/workspace-files/limits'
+import { auditLogOperations } from '@/ee/audit-logs/application/operations'
 
 const FILE_EXAMPLE = {
   id: 'wf_V1StGXR8z5jdHi6BmyT91',
@@ -80,6 +80,7 @@ const FILE_EXAMPLE = {
   uploadedByEmail: 'jane@example.com',
   uploadedAt: '2026-01-15T10:30:00Z',
   updatedAt: '2026-01-15T10:30:00Z',
+  lastUsedAt: null,
   deletedAt: null,
 } as const
 
@@ -112,14 +113,19 @@ const SHARE_EXAMPLE = {
 const AUDIT_LOG_EXAMPLE = {
   id: 'audit_2c3d4e5f6g',
   workspaceId: 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64',
+  actorId: 'user-123',
   actorName: 'Jane Smith',
   actorEmail: 'jane@example.com',
   action: 'file.uploaded',
+  outcome: 'success',
   resourceType: 'file',
   resourceId: FILE_EXAMPLE.id,
   resourceName: FILE_EXAMPLE.name,
   description: 'Uploaded file "data.csv" via API',
   metadata: { fileSize: 1024, fileType: 'text/csv' },
+  ipAddress: '203.0.113.10',
+  userAgent: 'Mozilla/5.0',
+  surface: 'web',
   createdAt: '2026-01-15T10:30:00Z',
 } as const
 
@@ -207,7 +213,7 @@ const declaredRoutes = [
         'V2FileListResponse',
         'File list response',
         'A cursor-paginated page of workspace files.',
-        [{ data: [FILE_EXAMPLE], nextCursor: null }]
+        [{ data: [{ ...FILE_EXAMPLE, lastUsedAt: '2026-01-20T14:05:00Z' }], nextCursor: null }]
       ),
     }
   ),

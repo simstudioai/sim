@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/server/routes'
 import { readProjectInlineFile } from '@/lib/projects/files/application'
 import { presentFileDelivery, workspaceFileCacheControl } from '@/lib/uploads/server/delivery'
+import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
 
 export const GET = defineInternalBinaryRoute({
   contract: getInlineProjectFileContract,
@@ -25,7 +26,7 @@ export const GET = defineInternalBinaryRoute({
     presentFileDelivery({
       body: stream,
       filename: file.name,
-      contentType: file.type,
+      contentType: resolveEffectiveMimeType(file.type, file.name),
       contentLength,
       cacheControl: workspaceFileCacheControl(contentAddressed),
     }),

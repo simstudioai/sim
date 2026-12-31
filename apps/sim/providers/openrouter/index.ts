@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import { bindConversationGenerationContextWindow } from '@/providers/conversation-generation'
@@ -59,7 +60,7 @@ export const openRouterProvider: ProviderConfig = {
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
     if (!request.apiKey) {
-      throw new Error('API key is required for OpenRouter')
+      throw new UserFailure('API key is required for OpenRouter')
     }
 
     if (getConversationRequestContext(request)?.agentConversation) {

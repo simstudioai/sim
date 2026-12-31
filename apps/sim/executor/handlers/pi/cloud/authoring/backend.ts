@@ -2,9 +2,9 @@
  * Cloud authoring backend: runs the Pi CLI inside an E2B sandbox against a
  * cloned GitHub repo, then either opens a PR from a new branch or updates an
  * existing branch. Secrets are isolated per command (S2/KTD10): the GitHub token
- * is present only for the clone and push commands (and stripped from the cloned
- * remote), while the Pi loop runs with a BYOK model key only. The model key is
- * never a Sim-owned hosted key (S1).
+ * is present only for the clone, which finishes before the agent starts, and for
+ * the push, which runs in a separate sandbox (see `cloud/push.ts`). The Pi loop
+ * runs with a BYOK model key only, never a Sim-owned hosted key (S1).
  *
  * Untrusted text (the assembled prompt, which folds in workspace-shared skills
  * and memory, and the commit message) is never placed on a shell command line.
@@ -39,6 +39,7 @@ import {
   findOpenPrForBranch,
   setPullRequestDraftState,
 } from '@/executor/handlers/pi/cloud/github-pr'
+import { pushAgentCommits } from '@/executor/handlers/pi/cloud/push'
 import {
   buildPiScript,
   CLONE_TIMEOUT_MS,
@@ -46,15 +47,12 @@ import {
   DIFF_PATH,
   extractMarkerValues,
   FINALIZE_TIMEOUT_MS,
-  GIT_CONFIG_DIGEST_LINE,
   MAX_DIFF_BYTES,
   PREPARE_SCRIPT,
   PROMPT_PATH,
-  PUSH_ERR_PATH,
   PUSH_ERROR_MAX,
-  PUSH_SCRIPT,
-  REPO_DIR,
   raceAbort,
+  REPO_DIR,
   resolvePiTimeoutMs,
   scrubGitSecrets,
   toolResultError,
@@ -70,8 +68,8 @@ import { buildPiPrompt } from '@/executor/handlers/pi/core/context'
 import {
   applyPiEvent,
   createPiTotals,
-  type PiRunTotals,
   parseJsonLine,
+  type PiRunTotals,
 } from '@/executor/handlers/pi/core/events'
 import { mapThinkingLevel, providerApiKeyEnvVar } from '@/executor/handlers/pi/core/keys'
 import { createScrubbedPiError, scrubPiEvent } from '@/executor/handlers/pi/core/redaction'
@@ -120,8 +118,7 @@ git rev-parse HEAD | sed "s/^/__BASE_SHA__=/"
 DEFAULT_BRANCH=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed "s#^origin/##" || true)
 echo "__DEFAULT_BRANCH__=$DEFAULT_BRANCH"
 git checkout -b "$BRANCH"
-git remote set-url origin "https://github.com/$REPO_OWNER/$REPO_NAME.git"
-${GIT_CONFIG_DIGEST_LINE}`
+git remote set-url origin "https://github.com/$REPO_OWNER/$REPO_NAME.git"`
 
 const UPDATE_BRANCH_CLONE_SCRIPT = `set -e
 rm -rf ${REPO_DIR}
@@ -134,8 +131,7 @@ if [ "$CURRENT_BRANCH" != "$BRANCH" ]; then
   exit 1
 fi
 git rev-parse HEAD | sed "s/^/__BASE_SHA__=/"
-git remote set-url origin "https://github.com/$REPO_OWNER/$REPO_NAME.git"
-${GIT_CONFIG_DIGEST_LINE}`
+git remote set-url origin "https://github.com/$REPO_OWNER/$REPO_NAME.git"`
 
 function buildPrBody(task: string, finalText: string): string {
   const summary = finalText.trim()
@@ -182,7 +178,7 @@ async function openPullRequest(
       draft,
       apiKey: params.githubToken,
     },
-    { signal }
+    { signal, auditRun: params.auditRun }
   )
 
   if (!result.success) {
@@ -260,7 +256,7 @@ async function updatePullRequest(
         ...(base ? { base } : {}),
         apiKey: params.githubToken,
       },
-      { signal }
+      { signal, auditRun: params.auditRun }
     )
     if (!result.success) {
       throw toolResultError(`PR update failed for branch ${params.targetBranch}`, result)
@@ -563,31 +559,22 @@ async function runCloudAuthoringPi(
           return { totals, changedFiles, diff }
         }
       } else {
-        // PUSH is the only command that carries the token, hardened against any
-        // git-config program execution the agent may have planted.
-        const push = await raceAbort(
-          runner.run(PUSH_SCRIPT, {
-            envs: {
-              GITHUB_TOKEN: params.githubToken,
-              GIT_CONFIG_NOSYSTEM: '1',
-              GIT_CONFIG_GLOBAL: '/dev/null',
-              REPO_OWNER: params.owner,
-              REPO_NAME: params.repo,
-              BRANCH: branch,
-            },
-            timeoutMs: FINALIZE_TIMEOUT_MS,
-          }),
-          context.signal
-        )
-        if (!push.stdout.includes('__PUSHED__=1')) {
-          let reason = push.stderr?.trim()
-          try {
-            const pushErr = (await runner.readFile(PUSH_ERR_PATH)).trim()
-            if (pushErr) reason = pushErr
-          } catch {}
-          const scrubbed = scrubGitSecrets(reason || 'unknown error', params.githubToken)
-          throw new Error(`git push failed: ${truncate(scrubbed, PUSH_ERROR_MAX)}`)
+        const newSha = extractMarkerValues(prepare.stdout, '__NEW_SHA__=')[0]
+        if (!newSha) {
+          throw new Error('Pi finalize did not report the commit to push')
         }
+        await pushAgentCommits(
+          runner,
+          {
+            owner: params.owner,
+            repo: params.repo,
+            githubToken: params.githubToken,
+            branch,
+            baseSha,
+            newSha,
+          },
+          { ...context, lifetimeMs: resolvePiRunLifetimeMs(context.signal) }
+        )
       }
 
       let pullRequest: OpenedPullRequest
@@ -667,6 +654,7 @@ async function runCloudAuthoringPi(
       reviewMentions: params.babysit.reviewMentions,
       ...(params.babysit.executionId ? { executionId: params.babysit.executionId } : {}),
       executionBudgetMs: Math.min(remainingExecutionMs, sandboxBudgetMs),
+      auditRun: params.auditRun,
     },
     context
   )

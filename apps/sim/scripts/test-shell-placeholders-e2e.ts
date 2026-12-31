@@ -8,8 +8,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   CodePlaceholderCompileError,
-  type CompiledCodePlaceholders,
   compileCodePlaceholders,
+  type CompiledCodePlaceholders,
 } from '@/lib/execution/code-placeholders'
 import { CodeLanguage } from '@/lib/execution/languages'
 
@@ -81,9 +81,9 @@ try {
     'if \\\n [[ "{{KEY}}" -eq 0 ]]; then :; fi',
     '[\\\n[ "{{KEY}}" -eq 0 ]]',
     '[[ "{{KEY}}" -e\\\nq 0 ]]',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    // eslint-disable-next-line no-template-curly-in-string -- shell parameter expansion
     '[[ ${missing:- {{KEY}}} -eq 0 ]]',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    // eslint-disable-next-line no-template-curly-in-string -- shell parameter expansion
     '[[ ${missing:-"${other:- {{KEY}}}"} -eq 0 ]]',
 
     '[[ "{{KEY}}" -eq 0 ]]',
@@ -130,7 +130,7 @@ try {
       'printf "%s\\n" "{{KEY}}"',
       "cat <<'EOF'\n{{KEY}}\nEOF",
       'cat <<EOF\n{{KEY}}\nEOF',
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+      // eslint-disable-next-line no-template-curly-in-string -- shell parameter expansion
       'printf "%s\\n" "${missing:-{{KEY}}}"',
     ]) {
       await check(`literal value ${JSON.stringify(value)} in ${code}`, async () => {
@@ -141,9 +141,9 @@ try {
   }
 
   for (const code of [
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    // eslint-disable-next-line no-template-curly-in-string -- shell parameter expansion
     'printf "%s\\n" "${missing:-\'{{KEY}}\'}"',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    // eslint-disable-next-line no-template-curly-in-string -- shell parameter expansion
     "cat <<EOF\n${missing:-'{{KEY}}'}\nEOF",
   ]) {
     await check(`preserves quoted parameter defaults: ${code}`, async () => {
@@ -156,7 +156,7 @@ try {
     '[[ "{{KEY}}" < \\\n  -eq ]] || printf "%s\\n" ok',
     'time -p printf "%s\\n" "{{KEY}}" >/dev/null; printf "%s\\n" ok',
     'if (( BASH_VERSINFO[0] >= 4 )); then coproc printf "%s\\n" "{{KEY}}" [[ -eq 0 ]]; wait; fi; printf "%s\\n" ok',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
+    // eslint-disable-next-line no-template-curly-in-string -- shell parameter expansion
     'printf %s ${missing:- } [[ "{{KEY}}" -eq 0 ]] >/dev/null; printf "%s\\n" ok',
     'printf %s &>/dev/null [[ "{{KEY}}" -eq 0 ]]; printf "%s\\n" ok',
     '[[ "{{KEY}}" == -eq ]] || printf "%s\\n" ok',

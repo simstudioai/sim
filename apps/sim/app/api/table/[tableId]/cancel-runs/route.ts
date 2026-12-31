@@ -9,7 +9,12 @@ import { TableQueryValidationError } from '@/lib/table/errors'
 import { signalTableRowsChanged } from '@/lib/table/events'
 import { toLegacyFilter } from '@/lib/table/query-builder/converters'
 import { cancelWorkflowGroupRuns } from '@/lib/table/workflow-columns'
-import { accessError, checkAccess, tableFilterError } from '@/app/api/table/utils'
+import {
+  accessError,
+  checkAccess,
+  tableFilterError,
+  userTableAccessPrincipal,
+} from '@/app/api/table/utils'
 
 const logger = createLogger('TableCancelRunsAPI')
 
@@ -40,7 +45,11 @@ export const POST = withRouteHandler(async (request: NextRequest, { params }: Ro
     // legacy Filter the runners/persisted payloads still compile.
     const filter = toLegacyFilter(wireFilter)
 
-    const result = await checkAccess(tableId, { kind: 'user', userId: authResult.userId }, 'write')
+    const result = await checkAccess(
+      tableId,
+      userTableAccessPrincipal(authResult, authResult.userId),
+      'write'
+    )
     if (!result.ok) return accessError(result, requestId, tableId)
     const { table } = result
 

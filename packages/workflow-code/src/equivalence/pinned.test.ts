@@ -7,9 +7,9 @@
  */
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { describe, expect, it } from 'vitest'
+import { canonicalDigests } from '.'
 import { canonicalize } from '../canonicalize'
 import type { BlockCatalog, CatalogBlock, CatalogSubBlock } from '../catalog/types'
-import { canonicalDigests } from '.'
 
 function block(
   type: string,

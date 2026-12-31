@@ -64,8 +64,7 @@ export type AsyncConfirmationStatus =
 export type AsyncTerminalConfirmationStatus = AsyncConfirmationStatus
 
 type AsyncConfirmationProgressStatus =
-  | typeof ASYNC_TOOL_STATUS.pending
-  | typeof ASYNC_TOOL_STATUS.running
+  typeof ASYNC_TOOL_STATUS.pending | typeof ASYNC_TOOL_STATUS.running
 
 export type AsyncEphemeralConfirmationStatus = typeof ASYNC_TOOL_CONFIRMATION_STATUS.background
 

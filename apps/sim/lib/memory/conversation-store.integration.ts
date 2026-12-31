@@ -24,6 +24,7 @@ vi.mock('@sim/db', () => ({
 }))
 vi.mock('@sim/platform-authz/workspace', () => ({
   resolveEffectiveWorkspacePermission: async () => 'write',
+  resolveEffectiveWorkspaceAccess: async () => ({ permission: 'write', retired: false }),
   permissionSatisfies: () => true,
 }))
 vi.mock('@/lib/internal/principals/executor', () => ({

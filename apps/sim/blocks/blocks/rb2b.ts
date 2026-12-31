@@ -1,7 +1,7 @@
 import { RB2BIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { blockFieldOrToolArg, mapperOperation, withSavedCredential } from '@/blocks/utils'
 
 const EMAIL_OPERATIONS = [
   'hem_to_business_profile',
@@ -210,8 +210,11 @@ export const RB2BBlock: BlockConfig = {
     ],
     config: {
       tool: (params) => `rb2b_${params.operation}`,
-      params: (params) => {
-        const email = params.email ?? params.emailAddress
+      params: (params, context) => {
+        const email =
+          mapperOperation(params, context) === 'email_to_activity'
+            ? blockFieldOrToolArg(context, params.emailAddress, params.email)
+            : params.email
         return email !== undefined ? { email } : {}
       },
     },

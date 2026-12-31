@@ -19,8 +19,10 @@ import { cn } from '../../lib/cn'
  * </Expandable>
  * ```
  */
-interface ExpandableProps
-  extends Omit<React.ComponentPropsWithoutRef<typeof CollapsiblePrimitive.Root>, 'open'> {
+interface ExpandableProps extends Omit<
+  React.ComponentPropsWithoutRef<typeof CollapsiblePrimitive.Root>,
+  'open'
+> {
   /** Whether the content is expanded */
   expanded: boolean
 }

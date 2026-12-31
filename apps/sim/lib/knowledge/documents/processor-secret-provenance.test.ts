@@ -144,6 +144,8 @@ describe('knowledge document model-input provenance', () => {
   })
   it('bounds Azure OCR admission and response reading with one overall deadline', async () => {
     vi.useFakeTimers()
+    const setTimer = vi.spyOn(globalThis, 'setTimeout')
+    const clearTimer = vi.spyOn(globalThis, 'clearTimeout')
     mockDownloadFileFromUrl.mockResolvedValue(Buffer.from('synthetic image'))
     mockAdmit.mockImplementationOnce(() => interruptibleSleep(90_000))
     const cancelBody = vi.fn()
@@ -173,6 +175,11 @@ describe('knowledge document model-input provenance', () => {
     await rejected
     expect(cancelBody).toHaveBeenCalledOnce()
     expect(mockAdmit).toHaveBeenCalledOnce()
-    expect(vi.getTimerCount()).toBe(0)
+    /** Only this call's deadline timers: other work in the worker may hold fake timers too. */
+    const deadlineTimers = setTimer.mock.results.filter(
+      (_, index) => setTimer.mock.calls[index][1] === 120_000
+    )
+    expect(deadlineTimers).not.toHaveLength(0)
+    for (const timer of deadlineTimers) expect(clearTimer).toHaveBeenCalledWith(timer.value)
   })
 })

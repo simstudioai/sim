@@ -40,13 +40,19 @@ beforeAll(async () => {
       id text PRIMARY KEY, organization_id text REFERENCES organization(id) ON DELETE CASCADE
     );
     CREATE TABLE user_stats (user_id text PRIMARY KEY, storage_used_bytes bigint NOT NULL);
+    CREATE TABLE workspace_usage_budget (workspace_id text PRIMARY KEY, organization_id text);
+    CREATE TABLE organization_member_usage_limit (
+      organization_id text, user_id text, usage_limit numeric
+    );
     CREATE TABLE workspace (
       id text PRIMARY KEY, name text, owner_id text, organization_id text, workspace_mode text,
       project_id text NOT NULL REFERENCES project(id) ON DELETE RESTRICT,
       forked_from_workspace_id text,
       billed_account_user_id text, allow_personal_api_keys boolean DEFAULT true,
       archived_at timestamp, organization_assigned_at timestamp, updated_at timestamp,
-      storage_used_bytes bigint NOT NULL
+      storage_used_bytes bigint NOT NULL, member_user_id text, retired_at timestamp,
+      managed_by_organization boolean NOT NULL DEFAULT false, external_ref text,
+      external_request_fingerprint text
     );
     CREATE TABLE permissions (
       id text PRIMARY KEY, user_id text, entity_type text, entity_id text, permission_type text,
@@ -61,13 +67,20 @@ beforeAll(async () => {
     CREATE TABLE knowledge_connector (
       knowledge_base_id text, detached_at timestamp, detach_reserved_bytes bigint NOT NULL DEFAULT 0
     );
+    CREATE TABLE organization_webhook_endpoint (
+      LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS
+    );
+    CREATE TABLE permission_access_request (
+      id text PRIMARY KEY, organization_id text, requester_id text, workspace_id text, status text,
+      decision_reason text, decided_by text, decided_at timestamp, updated_at timestamp
+    );
   `)
 })
 
 beforeEach(async () => {
   await connection.unsafe(`
     TRUNCATE member, organization, project, permission_group, invitation, user_stats, workspace, permissions,
-      workspace_files, knowledge_base, document, knowledge_connector;
+      workspace_files, knowledge_base, document, knowledge_connector, permission_access_request;
     INSERT INTO member VALUES ('owner-membership', 'org', 'org-owner', 'owner');
     INSERT INTO organization VALUES ('org', 40);
     INSERT INTO project (id, owner_id, organization_id) VALUES ('project', 'workspace-owner', 'org');

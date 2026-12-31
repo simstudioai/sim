@@ -1,6 +1,4 @@
 import { z } from 'zod'
-import { updateWorkspaceApiKeyBodySchema } from '@/lib/api/contracts/api-keys'
-import { deleteByokKeyBodySchema } from '@/lib/api/contracts/byok-keys'
 import { deleteOrganizationByokKey } from '@/lib/api-key/application/organization-byok-keys'
 import { revokePersonalApiKey } from '@/lib/api-key/application/personal-api-keys'
 import {
@@ -8,6 +6,8 @@ import {
   revokeWorkspaceApiKey,
 } from '@/lib/api-key/application/workspace-api-keys'
 import { deleteWorkspaceByokKey } from '@/lib/api-key/application/workspace-byok-keys'
+import { updateWorkspaceApiKeyBodySchema } from '@/lib/api/contracts/api-keys'
+import { deleteByokKeyBodySchema } from '@/lib/api/contracts/byok-keys'
 import {
   settingsOperation,
   settingsOrganizationId,

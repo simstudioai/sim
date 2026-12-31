@@ -1,7 +1,8 @@
 {
   "title": "Alibaba Cloud",
-  "pages": ["qwen4-max", "qwen3-7-plus", "qwen3-8-flash", "qwen3-8-27b"],
+  "pages": ["qwen4-35b-a3b", "qwen4-max", "qwen3-7-plus", "qwen3-8-flash", "qwen3-8-27b"],
   "labels": {
+    "qwen4-35b-a3b": "Qwen 4 35B A3B",
     "qwen4-max": "Qwen 4 Max",
     "qwen3-7-plus": "Qwen 3.7 Plus",
     "qwen3-8-flash": "Qwen 3.8 Flash",

@@ -55,7 +55,7 @@ function StatusBarInner({
   return (
     <div className='relative'>
       <div
-        className='flex select-none items-stretch gap-0.5'
+        className='flex items-stretch gap-0.5 select-none'
         onMouseLeave={() => setHoverIndex(null)}
       >
         {segments.map((segment, i) => {
@@ -112,7 +112,7 @@ function StatusBarInner({
 
       {hoverIndex !== null && segments[hoverIndex] && (
         <div
-          className={`-translate-x-1/2 pointer-events-none absolute z-20 w-max whitespace-nowrap rounded-lg border border-[var(--border-1)] bg-[var(--surface-1)] px-2 py-1.5 text-center text-xs shadow-lg ${
+          className={`pointer-events-none absolute z-20 w-max -translate-x-1/2 rounded-lg border border-[var(--border-1)] bg-[var(--surface-1)] px-2 py-1.5 text-center text-xs whitespace-nowrap shadow-lg ${
             preferBelow ? '' : '-translate-y-full'
           }`}
           style={{

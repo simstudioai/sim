@@ -2,18 +2,18 @@ import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { McpError as McpSdkError } from '@modelcontextprotocol/sdk/types.js'
 import { generateShortId } from '@sim/utils/id'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { NextResponse } from 'next/server'
 import { DEFAULT_EXECUTION_TIMEOUT_MS, isTimeoutError } from '@/lib/core/execution-limits'
-import {
-  McpDnsResolutionError,
-  McpDomainNotAllowedError,
-  McpSsrfError,
-} from '@/lib/mcp/domain-check'
+import { isMcpEgressRefusal, McpDnsResolutionError } from '@/lib/mcp/domain-check'
 import {
   type McpApiResponse,
   McpConnectionError,
+  McpMissingEnvVarsError,
   McpOauthAuthorizationRequiredError,
+  McpOauthTimeoutError,
   McpServerCooldownError,
+  McpServerUrlRefusedError,
 } from '@/lib/mcp/types'
 import { isMcpTool, MCP } from '@/executor/constants'
 
@@ -157,8 +157,14 @@ export function categorizeMcpServerError(
   if (error instanceof McpDnsResolutionError) {
     return { message: 'Server hostname could not be resolved', status: 502 }
   }
-  if (error instanceof McpSsrfError || error instanceof McpDomainNotAllowedError) {
+  if (isMcpEgressRefusal(error) || error instanceof McpServerUrlRefusedError) {
     return { message: 'Server URL is not allowed by egress policy', status: 403 }
+  }
+  if (error instanceof McpMissingEnvVarsError) {
+    return { message: error.message, status: 400 }
+  }
+  if (error instanceof McpOauthTimeoutError) {
+    return { message: 'Authorization server timed out', status: 504 }
   }
   return null
 }
@@ -291,10 +297,10 @@ export function isSameMcpServerDestination(a: string, b: string): boolean {
 function normalizeUrlForHashing(url: string): string {
   try {
     const parsed = new URL(url)
-    const normalized = `${parsed.origin}${parsed.pathname}`.toLowerCase().replace(/\/+$/, '')
+    const normalized = stripTrailingSlashes(`${parsed.origin}${parsed.pathname}`.toLowerCase())
     return normalized
   } catch {
-    return url.toLowerCase().trim().replace(/\/+$/, '')
+    return stripTrailingSlashes(url.toLowerCase().trim())
   }
 }
 

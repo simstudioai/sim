@@ -14,6 +14,7 @@ import { isChatEnabled } from '@/lib/core/config/env-flags'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { tableOperations } from '@/lib/table/application/operations'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
@@ -82,7 +83,10 @@ export const listRecentlyDeleted = defineAuthorizedWorkspaceUseCase({
             principal.userId,
             context.workspaceId,
             capability,
-            context.workspaceOrganizationId
+            {
+              grants: principalHoldsGrants(principal, principal.userId),
+              organizationId: context.workspaceOrganizationId,
+            }
           )
           if (isWithheld) withheld.add(capability)
         }

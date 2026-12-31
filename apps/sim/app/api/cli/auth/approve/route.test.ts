@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createMockRequest } from '@sim/testing'
+import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import {
   organizationMembershipMock,
@@ -31,10 +32,13 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
 import { POST } from '@/app/api/cli/auth/approve/route'
 
+const approve = (request: Parameters<typeof POST>[0]) => POST(request, createRouteContext({}))
+
 const mockEnforceUserRateLimit = rateLimiterMockFns.mockEnforceUserRateLimit
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
 const mockGetOrgPermissionConfig =
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
+const mockResolvePersonalKeyAccess = permissionGroupsResolveMockFns.mockResolvePersonalKeyAccess
 const mockGetPermissions = permissionsMockFns.mockGetUserEntityPermissions
 const mockGetUserOrganization = organizationMembershipMockFns.mockGetUserOrganization
 const mockGetSession = authMockFns.mockGetSession
@@ -56,7 +60,7 @@ describe('POST /api/cli/auth/approve', () => {
   it('refuses an approver whose permission group disables CLI access', async () => {
     mockGetOrgPermissionConfig.mockResolvedValue({ disableCliAccess: true })
 
-    const response = await POST(
+    const response = await approve(
       createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE })
     )
 
@@ -66,7 +70,7 @@ describe('POST /api/cli/auth/approve', () => {
 
   it("records a non-admin's pick as a default without binding the key to it", async () => {
     mockGetPermissions.mockResolvedValue('write')
-    const response = await POST(
+    const response = await approve(
       createMockRequest('POST', {
         request: REQUEST,
         challenge: CHALLENGE,
@@ -85,7 +89,7 @@ describe('POST /api/cli/auth/approve', () => {
 
   it('refuses to bind a key to a workspace the approver is not admin of', async () => {
     mockGetPermissions.mockResolvedValue('write')
-    const response = await POST(
+    const response = await approve(
       createMockRequest('POST', {
         request: REQUEST,
         challenge: CHALLENGE,
@@ -99,7 +103,7 @@ describe('POST /api/cli/auth/approve', () => {
   })
 
   it('refuses a workspace binding on the copilot scope', async () => {
-    const response = await POST(
+    const response = await approve(
       createMockRequest('POST', {
         request: REQUEST,
         challenge: CHALLENGE,
@@ -112,14 +116,13 @@ describe('POST /api/cli/auth/approve', () => {
   })
 
   it('refuses a read-only or expiring key on the copilot scope', async () => {
-    const response = await POST(
+    const response = await approve(
       createMockRequest('POST', {
         request: REQUEST,
         challenge: CHALLENGE,
         scope: 'copilot',
         access: 'read',
-      }),
-      { params: Promise.resolve({}) }
+      })
     )
     expect(response.status).toBe(400)
     expect(mockCreateApproval).not.toHaveBeenCalled()
@@ -136,7 +139,7 @@ describe('POST /api/cli/auth/approve', () => {
     it('refuses to record a workspace-bound approval when the workspace group withholds it', async () => {
       mockGetUserPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
 
-      const response = await POST(
+      const response = await approve(
         createMockRequest('POST', {
           request: REQUEST,
           challenge: CHALLENGE,
@@ -151,22 +154,43 @@ describe('POST /api/cli/auth/approve', () => {
       expect(mockCreateApproval).not.toHaveBeenCalled()
     })
 
-    it('refuses a personal platform approval when the organization group withholds it', async () => {
-      mockGetOrgPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
+    it('refuses a personal platform approval when no group that applies allows API keys', async () => {
+      mockResolvePersonalKeyAccess.mockResolvedValueOnce({
+        config: null,
+        searchApiGranted: false,
+        generalScopesGranted: false,
+      })
 
-      const response = await POST(
+      const response = await approve(
         createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE, scope: 'platform' })
       )
 
       expect(response.status).toBe(403)
       await expect(response.json()).resolves.toEqual({ error: REFUSAL })
+      expect(mockResolvePersonalKeyAccess).toHaveBeenCalledWith('user-1', 'org-1')
       expect(mockCreateApproval).not.toHaveBeenCalled()
+    })
+
+    it('approves a personal platform key that a group naming the person allows, though the default withholds it', async () => {
+      mockGetOrgPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
+      mockResolvePersonalKeyAccess.mockResolvedValueOnce({
+        config: { hideApiKeysTab: true },
+        searchApiGranted: false,
+        generalScopesGranted: true,
+      })
+
+      const response = await approve(
+        createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE, scope: 'platform' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(mockCreateApproval).toHaveBeenCalled()
     })
 
     it('leaves a copilot approval alone — a separate key space the API-keys surface never manages', async () => {
       mockGetOrgPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
 
-      const response = await POST(
+      const response = await approve(
         createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE, scope: 'copilot' })
       )
 
@@ -178,7 +202,7 @@ describe('POST /api/cli/auth/approve', () => {
       mockGetPermissions.mockResolvedValue('write')
       mockGetUserPermissionConfig.mockResolvedValue({ hideApiKeysTab: true })
 
-      const response = await POST(
+      const response = await approve(
         createMockRequest('POST', {
           request: REQUEST,
           challenge: CHALLENGE,
@@ -196,7 +220,7 @@ describe('POST /api/cli/auth/approve', () => {
   })
 
   it('ignores a user id supplied in the body', async () => {
-    await POST(
+    await approve(
       createMockRequest('POST', { request: REQUEST, challenge: CHALLENGE, userId: 'attacker' })
     )
     expect(mockCreateApproval).toHaveBeenCalledWith('user-1', REQUEST, CHALLENGE, expect.anything())

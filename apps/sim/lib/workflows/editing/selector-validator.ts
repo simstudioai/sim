@@ -11,6 +11,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { documentConnectorIsActive } from '@/lib/knowledge/documents/connector-lifecycle'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('SelectorValidator')
@@ -210,7 +211,6 @@ export async function validateSelectorIds(
       }
 
       case 'document-selector': {
-        // Documents in knowledge bases - check if they exist and are not deleted
         const results = await db
           .select({ id: document.id })
           .from(document)
@@ -219,7 +219,8 @@ export async function validateSelectorIds(
               inArray(document.id, idsArray),
               eq(document.userExcluded, false),
               isNull(document.archivedAt),
-              isNull(document.deletedAt)
+              isNull(document.deletedAt),
+              documentConnectorIsActive()
             )
           )
         existingIds = results.map((r) => r.id)

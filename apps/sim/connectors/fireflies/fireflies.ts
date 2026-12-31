@@ -5,16 +5,16 @@ import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError, readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import {
   isRetryableError,
-  type RetryOptions,
   resolveRetryDelayMs,
+  type RetryOptions,
   retryWithExponentialBackoff,
   VALIDATE_RETRY_OPTIONS,
 } from '@/lib/knowledge/documents/utils'
 import { firefliesConnectorMeta } from '@/connectors/fireflies/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
-  ConnectorFileTooLargeError,
   computeContentHash,
+  ConnectorFileTooLargeError,
   markSkipped,
   parseOptionalUnlimitedSafeInteger,
   parseTagDate,

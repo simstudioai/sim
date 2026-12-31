@@ -5,8 +5,8 @@ import {
   mapAccount,
   UPTIMEROBOT_API_BASE,
   type UptimeRobotAccountResponse,
-  type UptimeRobotGetAccountParams,
   uptimeRobotError,
+  type UptimeRobotGetAccountParams,
   uptimeRobotHeaders,
 } from '@/tools/uptimerobot/types'
 

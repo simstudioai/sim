@@ -16,14 +16,14 @@ Use [Help Scout](https://www.helpscout.com/) to manage support conversations and
 
 Connect through OAuth, or save your own Help Scout app as a credential. For an app credential, open **Your Profile > My Apps**, create an app, and save its **App ID** and **App Secret** in Sim. The client-credentials flow does not use the redirect URL. The connected user needs **Access API** permission. See [Help Scout authentication](https://developer.helpscout.com/mailbox-api/overview/authentication/).
 
-Triggers require an OAuth connection. Select the account and, optionally, an inbox, then deploy the workflow. Sim creates a webhook with a signing secret, validates each delivery's `X-HelpScout-Signature`, and removes the webhook when the workflow is undeployed.
+Triggers require an OAuth credential. Select the account and, optionally, an inbox, then deploy the workflow. Sim creates a webhook with a signing secret, validates each delivery's `X-HelpScout-Signature`, and removes the webhook when the workflow is undeployed.
 
 To make past support history searchable, add Help Scout as a [knowledge base source](/knowledgebase/connectors). Sync conversations and threads from one inbox or all inboxes, with internal notes included only when selected.
 {/* MANUAL-CONTENT-END */}
 
 ## OAuth scopes [#oauth-scopes]
 
-Sim requests no OAuth scopes for Help Scout. For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
+For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
 
 | Setting | Value |
 | ------- | ----- |
@@ -1348,11 +1348,10 @@ Trigger workflow when an agent replies to a Help Scout conversation (auto replie
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1398,11 +1397,10 @@ Trigger workflow when a Help Scout conversation is assigned
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1448,11 +1446,10 @@ Trigger workflow when a conversation is created in Help Scout
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1498,11 +1495,10 @@ Trigger workflow when a Help Scout conversation is deleted
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1522,11 +1518,10 @@ Trigger workflow when Help Scout conversations are merged
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1572,11 +1567,10 @@ Trigger workflow when a Help Scout conversation is moved to another inbox
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1622,11 +1616,10 @@ Trigger workflow when the status of a Help Scout conversation changes
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1672,11 +1665,10 @@ Trigger workflow when the tags on a Help Scout conversation change
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1722,9 +1714,9 @@ Trigger workflow when a customer is created in Help Scout (fires for every inbox
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1766,11 +1758,10 @@ Trigger workflow when a customer replies to a Help Scout conversation
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1816,9 +1807,9 @@ Trigger workflow when a Help Scout customer is updated
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1860,11 +1851,10 @@ Trigger workflow when a note is added to a Help Scout conversation
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 
@@ -1910,11 +1900,10 @@ Trigger on every supported Help Scout conversation and customer event
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
-| `triggerMailboxSelector` | project-selector | No | Only receive events for conversations in this inbox. Leave empty for every inbox. |
-| `triggerMailboxId` | string | No | Inbox ID |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Help Scout Account | Credential | Yes | Sim creates the Help Scout webhook with this account and deletes it when the workflow is undeployed. |
+| Inbox | Selector or manual entry | No | Only receive events for conversations in this inbox. Leave empty for every inbox. Manual entry: Defaults to all inboxes |
 
 #### Output
 

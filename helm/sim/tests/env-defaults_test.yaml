@@ -5,6 +5,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -22,23 +23,36 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
+            name: IVM_POOL_SIZE
+            value: "4"
+
+  # The app picks the Vertex region per model, and a self-host never reads the Sim Cloud
+  # plan limits, so neither is preset.
+  - it: presets no Vertex region or Sim Cloud plan limits
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VERTEX_LOCATION
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
             name: BILLING_CONCURRENCY_LIMIT_FREE
-            value: "10"
-      - contains:
+          any: true
+      - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BILLING_CONCURRENCY_LIMIT_PRO
-            value: "50"
-      - contains:
+            name: EXECUTION_TIMEOUT_PRO
+          any: true
+      - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BILLING_CONCURRENCY_LIMIT_TEAM
-            value: "200"
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: BILLING_CONCURRENCY_LIMIT_ENTERPRISE
-            value: "1000"
+            name: PRO_TABLES_LIMIT
+          any: true
 
   - it: inline mode renders localhost envDefaults on the realtime pod
     template: deployment-realtime.yaml
@@ -128,6 +142,7 @@ tests:
       externalSecrets.secretStoreRef.name: store
       externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: sim/app/better-auth-secret
       externalSecrets.remoteRefs.app.ENCRYPTION_KEY: sim/app/encryption-key
+      externalSecrets.remoteRefs.app.API_ENCRYPTION_KEY: sim/app/api-encryption-key
       externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: sim/app/internal-api-secret
       externalSecrets.remoteRefs.app.CRON_SECRET: sim/app/cron-secret
       externalSecrets.remoteRefs.app.NEXT_PUBLIC_APP_URL: sim/app/public-url
@@ -325,3 +340,19 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: OLLAMA_URL, value: "http://ollama.example:11434" }
+
+  - it: lists a default once when extraEnvVars sets it
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      extraEnvVars:
+        - name: LOG_LEVEL
+          value: WARN
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: LOG_LEVEL, value: WARN }
+          count: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: LOG_LEVEL, value: INFO }

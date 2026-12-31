@@ -4,9 +4,10 @@ import {
   knowledgeConnectorPermissionImport,
   knowledgeConnectorPermissionImportGrant,
   knowledgeConnectorPermissionImportIdentity,
+  knowledgeConnectorPermissionImportReaders,
   knowledgeConnectorPermissionSnapshot,
 } from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, countDistinct, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
@@ -21,27 +22,19 @@ export interface ConnectorPermissionData {
   groups: readonly { groupKey: string; subjects: readonly string[] }[]
 }
 
-/** Both formats expose the active snapshot only; staged and superseded imports never grant access. */
+/** All formats expose the active snapshot only; staged and superseded imports never grant access. */
 export function activeConnectorPermissionGrants() {
   const legacy = knowledgeConnectorPermissionGrant
   const snapshot = knowledgeConnectorPermissionSnapshot
   const imports = knowledgeConnectorPermissionImport
   const grants = knowledgeConnectorPermissionImportGrant
   const identities = knowledgeConnectorPermissionImportIdentity
-  return unionAll(
-    db
-      .select({
-        connectorId: legacy.connectorId,
-        groupKey: legacy.groupKey,
-        subjectToken: legacy.subjectToken,
-      })
-      .from(legacy)
-      .innerJoin(snapshot, eq(snapshot.connectorId, legacy.connectorId))
-      .where(sql`${snapshot.payload} ->> 'importId' is null`),
+  const readers = knowledgeConnectorPermissionImportReaders
+  const activeIdentities = (groupKey: typeof grants.groupKey | typeof readers.groupKey) =>
     db
       .select({
         connectorId: snapshot.connectorId,
-        groupKey: sql<string>`${grants.groupKey}`.as('group_key'),
+        groupKey: sql<string>`${groupKey}`.as('group_key'),
         subjectToken: identities.subjectToken,
       })
       .from(snapshot)
@@ -54,11 +47,29 @@ export function activeConnectorPermissionGrants() {
         )
       )
       .innerJoin(identities, eq(identities.importId, imports.id))
+  return unionAll(
+    db
+      .select({
+        connectorId: legacy.connectorId,
+        groupKey: legacy.groupKey,
+        subjectToken: legacy.subjectToken,
+      })
+      .from(legacy)
+      .innerJoin(snapshot, eq(snapshot.connectorId, legacy.connectorId))
+      .where(sql`${snapshot.payload} ->> 'importId' is null`),
+    activeIdentities(grants.groupKey)
       .innerJoin(
         grants,
         and(eq(grants.importId, identities.importId), eq(grants.userId, identities.userId))
       )
-      .where(isNotNull(grants.groupKey))
+      .where(isNotNull(grants.groupKey)),
+    activeIdentities(readers.groupKey).innerJoin(
+      readers,
+      and(
+        eq(readers.importId, identities.importId),
+        sql`${readers.userIds} @> ARRAY[${identities.userId}]`
+      )
+    )
   ).as('active_connector_permission_grants')
 }
 
@@ -103,6 +114,22 @@ export async function connectorsGrantingSubject(
     for (const row of rows) granted.add(row.connectorId)
   }
   return granted
+}
+
+/**
+ * How many distinct collections the connectors among `connectorIds` grant the reader's subject
+ * together, so a collection granted through several of them counts once.
+ */
+export async function countGrantedCollections(
+  connectorIds: readonly string[],
+  subjectToken: string
+): Promise<number> {
+  const table = activeConnectorPermissionGrants()
+  const [row] = await db
+    .select({ granted: countDistinct(table.groupKey) })
+    .from(table)
+    .where(and(eq(table.subjectToken, subjectToken), inArray(table.connectorId, [...connectorIds])))
+  return row?.granted ?? 0
 }
 
 /** Returns grants only for the bounded, canonical collections requested by the authorized caller. */
@@ -170,6 +197,35 @@ export async function readConnectorPermissionMetadata(
     )
   }
   return result
+}
+
+/**
+ * The length of one array field of each connector's snapshot metadata, without returning it. A
+ * connector whose field is missing or not an array is left out, so callers treat its size as unknown.
+ */
+export async function countConnectorMetadataItems(
+  connectorIds: readonly string[],
+  field: string
+): Promise<Map<string, number>> {
+  const table = knowledgeConnectorPermissionSnapshot
+  const value = sql`${table.metadata} -> ${field}::text`
+  const counts = new Map<string, number>()
+  for (let offset = 0; offset < connectorIds.length; offset += 1000) {
+    const rows = await db
+      .select({
+        connectorId: table.connectorId,
+        items: sql<number>`jsonb_array_length(${value})`,
+      })
+      .from(table)
+      .where(
+        and(
+          inArray(table.connectorId, connectorIds.slice(offset, offset + 1000)),
+          sql`jsonb_typeof(${value}) = 'array'`
+        )
+      )
+    for (const row of rows) counts.set(row.connectorId, Number(row.items))
+  }
+  return counts
 }
 
 /** The caller holds the connector row lock and commits configuration, credentials and grants together. */

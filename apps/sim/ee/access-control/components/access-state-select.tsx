@@ -1,5 +1,5 @@
 import { ChipDropdown } from '@sim/emcn'
-import type { PermissionGroupAccessState } from '@/ee/access-requests/lib/targets'
+import type { PermissionGroupAccessState } from '@/lib/access-requests/targets'
 
 const ACCESS_OPTIONS = [
   { value: 'allowed', label: 'Allowed' },
@@ -53,7 +53,7 @@ export function BulkAccessSelect({ onChange, disabled, canRequest = true }: Bulk
   return (
     <ChipDropdown
       aria-label='Set shown permissions to'
-      placeholder='Set shown to…'
+      placeholder='Set shown to...'
       value=''
       onChange={(next) => onChange(next as PermissionGroupAccessState)}
       options={

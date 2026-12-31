@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { cn } from '@sim/emcn'
-import { CircleAlert, Globe, Loader } from '@sim/emcn/icons'
+import { CircleAlert, Globe, Loader, Volume2, VolumeX } from '@sim/emcn/icons'
 import { ThinkingLoader } from '@/components/ui'
 import { browserTabHostname, shouldShowBrowserTabSpinner } from '@/lib/browser-agent/tab-label'
 import { faviconSrc } from '@/lib/favicon/url'
@@ -21,7 +21,8 @@ interface BrowserTabIconProps {
  * one, a spinner while it is still loading without one, the globe otherwise.
  * While the agent is working in this tab the favicon gives way to the
  * thinking loader, so the strip shows where the agent is without pulling the
- * user's selection there.
+ * user's selection there. A page playing sound, or one the user muted, shows a
+ * speaker instead, as a marker only: the toolbar menu's Mute Tab is the control.
  */
 export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProps) {
   const tab = useBrowserSessionStore((state) =>
@@ -31,8 +32,8 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
     const session = scopeId ? state.sessions[scopeId] : undefined
     return Boolean(
       session &&
-        session.automationTabId === tabId &&
-        (session.automationActive || session.agentRunIds.length > 0)
+      session.automationTabId === tabId &&
+      (session.automationActive || session.agentRunIds.length > 0)
     )
   })
   /** Outcome of the favicon request for one hostname; the image remounts per host. */
@@ -56,6 +57,14 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
         <ThinkingLoader size={14} startVariant='corners' />
       ) : tab?.issue ? (
         <CircleAlert className='size-[12px] text-[var(--text-icon)]' />
+      ) : tab?.audible || tab?.muted ? (
+        <span
+          aria-hidden
+          title={tab.muted ? 'Muted' : 'Playing audio'}
+          className='flex size-full items-center justify-center text-[var(--text-icon)]'
+        >
+          {tab.muted ? <VolumeX className='size-[14px]' /> : <Volume2 className='size-[14px]' />}
+        </span>
       ) : (
         <>
           {hostname && !faviconFailed && (

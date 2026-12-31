@@ -27,8 +27,8 @@ vi.mock('ioredis', () => ({
 import {
   acquireLock,
   CONNECT_TIMEOUT_MS,
-  DISCONNECT_TIMEOUT_MS,
   describeRedisConnection,
+  DISCONNECT_TIMEOUT_MS,
   extendLock,
   getRedisClient,
   onRedisReconnect,
@@ -166,8 +166,7 @@ describe('redis config', () => {
       getRedisClient()
       const handler = (event: string) =>
         mockRedisInstance.on.mock.calls.find((c: unknown[]) => c[0] === event)?.[1] as
-          | (() => void)
-          | undefined
+          (() => void) | undefined
 
       handler('connect')?.()
       handler('ready')?.()

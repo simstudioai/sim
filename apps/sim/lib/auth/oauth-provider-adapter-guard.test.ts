@@ -56,7 +56,6 @@ describe('guardOAuthProviderWrites', () => {
   beforeEach(() => {
     resetDbChainMock()
     mocks.isCapabilityWithheldForUser.mockResolvedValue(false)
-    mocks.delete.mockReturnValue({ where: vi.fn(async () => undefined) })
   })
 
   it('atomically upserts consent with a generated id and the nullable natural key', async () => {
@@ -160,7 +159,8 @@ describe('guardOAuthProviderWrites', () => {
       ).rejects.toMatchObject({ body: { error: 'invalid_grant' } })
       expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith(
         'token-owner',
-        'oauth_apps.use'
+        'oauth_apps.use',
+        { grants: true }
       )
       expect(base.create).not.toHaveBeenCalled()
     }

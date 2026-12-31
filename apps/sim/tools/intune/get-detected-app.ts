@@ -31,7 +31,9 @@ export const intuneGetDetectedAppTool: ToolConfig<
   },
   request: {
     url: (params) =>
-      buildIntuneResourceUrl(buildIntuneResourcePath('detectedApps', params.detectedAppId)),
+      buildIntuneResourceUrl(
+        buildIntuneResourcePath('deviceManagement/detectedApps', params.detectedAppId)
+      ),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),

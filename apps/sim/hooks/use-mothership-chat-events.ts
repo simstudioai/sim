@@ -3,6 +3,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
+import { LRUCache } from 'lru-cache'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { getDesktopBridge } from '@/lib/desktop'
 import { suspendDesktopChatScopes } from '@/lib/desktop/chat-scope'
@@ -10,9 +11,10 @@ import { createRotatingEventSource } from '@/lib/events/rotating-event-source'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import {
   type MothershipChatHistory,
+  mothershipChatKeys,
   type MothershipChatMetadata,
   type MothershipChatOwner,
-  mothershipChatKeys,
+  refreshMothershipChatLists,
 } from '@/hooks/queries/mothership-chats'
 import { desktopActivityKeys } from '@/hooks/queries/utils/desktop-activity-keys'
 import { useMothershipQueueStore } from '@/stores/mothership-queue/store'
@@ -25,6 +27,7 @@ const everSubscribed = new Set<string>()
 const CHAT_STATUS_TYPES = [
   'started',
   'completed',
+  'waiting',
   'created',
   'deleted',
   'renamed',
@@ -37,6 +40,8 @@ interface ChatStatusEventPayload {
   chatId?: string
   type?: ChatStatusEventType
   streamId?: string
+  /** `waiting` only: the call that waits. */
+  toolCallId?: string
   /** Whether the chat is the viewer's own; absent when the server could not tell. */
   ownChat?: boolean
 }
@@ -104,6 +109,7 @@ function parseChatStatusEventPayload(data: unknown): ChatStatusEventPayload | nu
     ...(typeof record.chatId === 'string' ? { chatId: record.chatId } : {}),
     ...(isChatStatusEventType(record.type) ? { type: record.type } : {}),
     ...(typeof record.streamId === 'string' ? { streamId: record.streamId } : {}),
+    ...(typeof record.toolCallId === 'string' ? { toolCallId: record.toolCallId } : {}),
     ...(typeof record.ownChat === 'boolean' ? { ownChat: record.ownChat } : {}),
   }
 }
@@ -120,7 +126,7 @@ export function handleMothershipChatStatusEvent(
   }
 
   /** Delete and restore move chats between active and archived owner lists. */
-  queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
+  refreshMothershipChatLists(queryClient, owner)
   if (!payload.chatId) return
   if (payload.type === 'deleted') {
     // A task may be deleted from another window, browser, or device. Stop its
@@ -187,7 +193,7 @@ export function resyncMothershipChatCaches(
   queryClient: Pick<QueryClient, 'invalidateQueries'>,
   owner: MothershipChatOwner
 ): void {
-  queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
+  refreshMothershipChatLists(queryClient, owner)
 }
 
 /** The chat route a page shows, so a notification never repeats what is on screen. */
@@ -195,6 +201,42 @@ function chatRoute(owner: MothershipChatOwner, chatId: string): string {
   return typeof owner === 'string'
     ? `/workspace/${owner}/chat/${chatId}`
     : `/o/${owner.organizationId}/chat/${chatId}`
+}
+
+/** Waits this window already announced, by call id. */
+const announcedWaits = new LRUCache<string, true>({ max: 200 })
+
+/**
+ * Tells the user a chat of theirs waits on them in the browser. The desktop app holds the
+ * notification back only while the focused window shows that chat, so this covers a chat on
+ * screen in an unfocused window and one the user navigated away from alike.
+ */
+function announceWaitForUser(
+  queryClient: Pick<QueryClient, 'invalidateQueries'>,
+  owner: MothershipChatOwner,
+  payload: ChatStatusEventPayload,
+  announce: boolean
+): void {
+  if (payload.ownChat !== true || !payload.chatId) return
+  queryClient.invalidateQueries({ queryKey: desktopActivityKeys.lists() })
+  if (!announce) return
+  // A takeover re-hands the same wait; the user already heard about it.
+  if (payload.toolCallId) {
+    if (announcedWaits.has(payload.toolCallId)) return
+    announcedWaits.set(payload.toolCallId, true)
+  }
+  void getDesktopBridge()
+    ?.settings?.notify({
+      title: 'Waiting for you',
+      body: 'Finish in the browser to continue.',
+      route: chatRoute(owner, payload.chatId),
+      background: true,
+    })
+    .catch((error) =>
+      logger.warn('Could not show a waiting-for-you notification', {
+        error: getErrorMessage(error),
+      })
+    )
 }
 
 /**
@@ -211,6 +253,10 @@ export function reflectBackgroundChatStatus(
   announceCompletions: boolean
 ): void {
   const payload = parseChatStatusEventPayload(data)
+  if (payload?.type === 'waiting') {
+    announceWaitForUser(queryClient, owner, payload, announceCompletions)
+    return
+  }
   if (payload?.type !== 'started' && payload?.type !== 'completed') return
   // A teammate's turn never runs on this user's desktop, so it changes nothing here.
   if (payload.ownChat === false) return

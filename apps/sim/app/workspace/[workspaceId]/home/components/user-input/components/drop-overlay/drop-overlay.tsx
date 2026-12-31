@@ -32,9 +32,9 @@ interface DropOverlayProps {
 
 export const DropOverlay = memo(function DropOverlay({ imagesOnly = false }: DropOverlayProps) {
   return (
-    <div className='pointer-events-none absolute inset-[6px] z-10 flex items-center justify-center rounded-[14px] border-[1.5px] border-[var(--border-1)] border-dashed bg-[var(--white)] dark:bg-[var(--surface-4)]'>
+    <div className='pointer-events-none absolute inset-[6px] z-10 flex items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[var(--border-1)] bg-[var(--white)] dark:bg-[var(--surface-4)]'>
       <div className='flex flex-col items-center gap-2'>
-        <span className='text-[var(--text-secondary)] text-small'>
+        <span className='text-small text-[var(--text-secondary)]'>
           {imagesOnly ? 'Drop images' : 'Drop files'}
         </span>
         <div className='flex items-center gap-2 text-[var(--text-icon)]'>

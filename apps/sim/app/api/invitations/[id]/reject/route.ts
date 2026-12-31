@@ -36,6 +36,7 @@ export const POST = withRouteHandler(
         'already-processed': 400,
         expired: 400,
         'email-mismatch': 403,
+        'email-not-verified': 403,
       }
       const status = statusMap[result.kind] ?? 500
       logger.warn('Invitation reject rejected', { invitationId: id, reason: result.kind })

@@ -9,8 +9,8 @@ import { isPlainRecord, toRecord } from '@sim/utils/object'
 import {
   admitContent,
   admitWrittenContent,
+  capabilityGovernedPrincipalSubject,
   ContentRefusedError,
-  capabilityGovernedPrincipalUserId,
   isCopilotPrincipal,
   mustClassifyContent,
   type WorkspaceUseCaseAuditRollup,
@@ -31,8 +31,8 @@ import type {
   TableDefinition,
   TablePredicate,
   TableRow,
-  TableRowSecretProvenanceWrite,
   TableRowsCursor,
+  TableRowSecretProvenanceWrite,
   WorkflowGroup,
 } from '@/lib/table'
 import {
@@ -502,8 +502,7 @@ function tableFilterToStorage(
 
 async function throwValidationResponse(
   validation:
-    | { valid: true }
-    | { valid: false; response: { clone(): { json(): Promise<unknown> } } }
+    { valid: true } | { valid: false; response: { clone(): { json(): Promise<unknown> } } }
 ): Promise<void> {
   if (validation.valid) return
   const body = (await validation.response.clone().json()) as {
@@ -961,7 +960,7 @@ export const createTableRows = defineAuthorizedTableUseCase({
           workspaceId: context.workspaceId,
           data,
           userId,
-          capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+          ...capabilityGovernedPrincipalSubject(principal),
           position: input.position,
           afterRowId: input.afterRowId,
           beforeRowId: input.beforeRowId,
@@ -1025,7 +1024,7 @@ export const createTableRows = defineAuthorizedTableUseCase({
         workspaceId: context.workspaceId,
         rows,
         userId,
-        capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+        ...capabilityGovernedPrincipalSubject(principal),
         orderKeys: input.orderKeys,
         secretProvenance,
       },
@@ -1374,7 +1373,7 @@ export const updateTableRow = defineAuthorizedTableUseCase({
         rowId: input.rowId,
         data,
         actorUserId: actorUserId(principal, context.billedAccountUserId),
-        capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+        ...capabilityGovernedPrincipalSubject(principal),
         secretProvenance,
       },
       context.table,
@@ -1458,7 +1457,7 @@ export const updateTableRows = defineAuthorizedTableUseCase({
           data,
           limit: input.limit,
           actorUserId: actorUserId(principal, context.billedAccountUserId),
-          capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+          ...capabilityGovernedPrincipalSubject(principal),
           secretProvenance,
         },
         requestId(input),
@@ -1563,7 +1562,7 @@ export const batchUpdateTableRows = defineAuthorizedTableUseCase({
         updates,
         workspaceId: context.workspaceId,
         actorUserId: actorUserId(principal, context.billedAccountUserId),
-        capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+        ...capabilityGovernedPrincipalSubject(principal),
         secretProvenanceByRowId: Object.fromEntries(
           updates.flatMap((update, index) => {
             const stamp = secretProvenance[index]
@@ -1758,7 +1757,7 @@ export const upsertTableRow = defineAuthorizedTableUseCase({
         data,
         conflictTarget,
         userId: actorUserId(principal, context.billedAccountUserId),
-        capabilityGovernedUserId: capabilityGovernedPrincipalUserId(principal),
+        ...capabilityGovernedPrincipalSubject(principal),
         secretProvenance,
       },
       context.table,

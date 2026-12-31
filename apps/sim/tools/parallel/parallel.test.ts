@@ -67,8 +67,12 @@ describe('parallel_search request', () => {
 })
 
 describe('parallel_search pricing', () => {
-  const getCost = (searchTool.hosting?.pricing as { getCost: (p: unknown, o: unknown) => unknown })
-    .getCost
+  const getCost = (params: unknown, output: unknown) => {
+    const pricing = searchTool.hosting?.pricing as
+      { getCost: (p: unknown, o: unknown) => unknown } | undefined
+    if (!pricing) throw new Error('parallel_search has no hosted pricing')
+    return pricing.getCost(params, output)
+  }
 
   it('charges the cheaper base for turbo and fast modes', () => {
     expect(getCost({ mode: 'turbo' }, { results: [] })).toMatchObject({ cost: 0.001 })

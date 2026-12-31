@@ -129,6 +129,7 @@ export function AssistantAccountIntegrations({
                   connectionPending={connect.isPending || reconnect.isPending}
                   connecting={
                     connect.isPending &&
+                    connect.variables !== undefined &&
                     'optionId' in connect.variables &&
                     connect.variables.optionId === option.id
                   }

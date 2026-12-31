@@ -7,6 +7,7 @@ release:
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.API_ENCRYPTION_KEY: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
@@ -93,7 +94,7 @@ tests:
               - protocol: TCP
                 port: 4318
 
-  - it: app NetworkPolicy allows ingress from cron pods when cronjobs.enabled=true
+  - it: app NetworkPolicy allows ingress from the cron scheduler when cron.enabled=true
     set:
       <<: *defaults
     documentIndex: 0
@@ -111,10 +112,10 @@ tests:
               - protocol: TCP
                 port: 3000
 
-  - it: cron→app ingress rule is omitted when cronjobs.enabled=false
+  - it: cron→app ingress rule is omitted when cron.enabled=false
     set:
       <<: *defaults
-      cronjobs.enabled: false
+      cron.enabled: false
     documentIndex: 0
     asserts:
       - notContains:
@@ -253,3 +254,54 @@ tests:
             ports:
               - protocol: TCP
                 port: 3000
+
+  - it: app policy admits the ingress controller when only the internal Ingress is enabled
+    set:
+      <<: *defaults
+      ingress.enabled: false
+      ingressInternal.enabled: true
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            ports:
+              - protocol: TCP
+                port: 3000
+
+  - it: realtime policy admits the ingress controller when only the internal Ingress is enabled
+    set:
+      <<: *defaults
+      ingress.enabled: false
+      ingressInternal.enabled: true
+    documentIndex: 1
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            ports:
+              - protocol: TCP
+                port: 3002
+
+  - it: telemetry collector policy appends the custom egress rules, so in-cluster exporters work
+    set:
+      <<: *defaults
+      telemetry.enabled: true
+      networkPolicy.egress:
+        - to:
+            - namespaceSelector: {}
+          ports:
+            - protocol: TCP
+              port: 4317
+    documentSelector:
+      path: metadata.name
+      value: t-sim-otel-collector
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: {}
+            ports:
+              - protocol: TCP
+                port: 4317

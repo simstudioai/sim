@@ -13,6 +13,7 @@ const NOW = new Date('2026-10-03T12:00:00Z')
 const principal = {
   kind: 'resource_delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'acting-user',
   delegationId: 'tool-call',
   audience: 'sim:files',
@@ -49,7 +50,11 @@ describe('resource delegation authorization', () => {
     ).toBe('acting-user')
     expect(resolvePrincipalAuditAttribution(principal)).toMatchObject({
       actorId: 'acting-user',
-      actor: { kind: 'resource_delegated', serviceId: 'copilot', delegationId: 'tool-call' },
+      actor: {
+        kind: 'resource_delegated',
+        serviceId: 'copilot',
+        delegationId: 'tool-call',
+      },
     })
   })
 
@@ -206,7 +211,7 @@ describe('resource delegation authorization', () => {
     ).toThrow('Resource delegation is no longer valid')
     expect(() =>
       requireResourceDelegation(
-        { ...observer, serviceId: 'copilot', invocation: principal.invocation },
+        { ...observer, serviceId: 'copilot', userIsActing: true, invocation: principal.invocation },
         { ...observation, services: ['copilot'] }
       )
     ).toThrow('Resource delegation is no longer valid')

@@ -29,6 +29,7 @@ function params(overrides: Partial<Params> = {}): Params {
   return {
     selectionText: '',
     linkURL: '',
+    linkText: '',
     isEditable: false,
     editFlags: EDIT_FLAGS,
     misspelledWord: '',
@@ -53,6 +54,7 @@ describe('attachAgentContextMenu', () => {
       ...navigationHost,
       addToChat: vi.fn(),
       openTab: vi.fn(),
+      searchWeb: vi.fn(),
       defaultZoomFactor: () => BASE_ZOOM_FACTOR,
     })
     const listeners = vi.mocked(contents.on).mock.calls as unknown as [
@@ -77,6 +79,7 @@ describe('attachAgentContextMenu', () => {
         ...navigationHost,
         addToChat: vi.fn(),
         openTab: vi.fn(),
+        searchWeb: vi.fn(),
         defaultZoomFactor: () => BASE_ZOOM_FACTOR,
       })
       const listeners = vi.mocked(contents.on).mock.calls as unknown as [

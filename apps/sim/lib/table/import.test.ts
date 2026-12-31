@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { sniffCsvDelimiterFromStream } from '@/lib/table/csv-delimiter-stream'
 import {
   buildAutoMapping,
-  CSV_DELIMITER_SNIFF_BYTES,
-  CSV_MAX_RECORD_SIZE_BYTES,
-  CsvImportValidationError,
   coerceRowsForTable,
   coerceValue,
   createCsvRejectionCollector,
+  CSV_DELIMITER_SNIFF_BYTES,
+  CSV_MAX_RECORD_SIZE_BYTES,
+  CsvImportValidationError,
   detectCsvDelimiter,
   inferSchemaFromCsv,
   MAX_REJECTED_SAMPLES,

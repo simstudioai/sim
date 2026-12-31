@@ -20,9 +20,9 @@ import {
   type CursorKey,
   encodeKeyset,
   INVALID_CURSOR_MESSAGE,
-  type KeysetKey,
   keysetAfter,
   keysetColumns,
+  type KeysetKey,
   listOrderBy,
   searchFilter,
   textKey,
@@ -936,7 +936,7 @@ export async function renameTable(
         )
       )
       // `workspaceId` is selected for the live-list notify below, not for an audit —
-      // the audit moved up to `performRenameTable`.
+      // the audit is the caller's, projected from the operation that renamed.
       .returning({ id: userTableDefinitions.id, workspaceId: userTableDefinitions.workspaceId })
 
     if (result.length === 0) {
@@ -1059,36 +1059,43 @@ export async function moveTableToFolder(
 }
 
 /**
- * Applies a partial lock change to a table. The caller authorizes (admin-only);
- * this function does the write.
+ * Applies a partial lock change to a table inside the caller's {@link TableWriteTx}. The caller
+ * authorizes (admin-only); this function does the write.
  *
- * Writes inside `withLockedTable` so the toggle is serialized against schema
- * mutations on the same table — a lock can't be flipped in the middle of a
- * concurrent column change, closing the check-then-act window on the mutators
- * that assert under that same advisory lock. Deliberately asserts NO lock on
- * itself, so a fully-locked table stays togglable (the reversibility carve-out).
- * Emits a `definition` SSE event so other open viewers refresh their lock state.
+ * Writes under the table's schema lock so the toggle is serialized against schema mutations on the
+ * same table — a lock can't be flipped in the middle of a concurrent column change, closing the
+ * check-then-act window on the mutators that assert under that same advisory lock. Deliberately
+ * asserts NO lock on itself, so a fully-locked table stays togglable (the reversibility carve-out).
+ * Emits a `definition` SSE event once the transaction commits, so other open viewers refresh their
+ * lock state.
  */
 export async function updateTableLocks(
   tableId: string,
   partial: Partial<TableLocks>,
-  requestId: string
+  requestId: string,
+  tx: TableWriteTx
 ): Promise<{ table: TableDefinition; previousLocks: TableLocks }> {
   let previousLocks: TableLocks = UNLOCKED_TABLE_LOCKS
-  const updated = await withLockedTable(tableId, async (table, trx) => {
-    previousLocks = table.locks
-    const nextLocks: TableLocks = { ...table.locks, ...partial }
-    const now = new Date()
-    await trx
-      .update(userTableDefinitions)
-      .set({ ...nextLocks, updatedAt: now })
-      .where(eq(userTableDefinitions.id, tableId))
-    return { ...table, locks: nextLocks, updatedAt: now }
-  })
+  const updated = await withLockedTable(
+    tableId,
+    async (table, trx) => {
+      previousLocks = table.locks
+      const nextLocks: TableLocks = { ...table.locks, ...partial }
+      const now = new Date()
+      await trx
+        .update(userTableDefinitions)
+        .set({ ...nextLocks, updatedAt: now })
+        .where(eq(userTableDefinitions.id, tableId))
+      return { ...table, locks: nextLocks, updatedAt: now }
+    },
+    { tx }
+  )
 
-  await appendTableEvent({ kind: 'definition', tableId, reason: 'locks' }).catch((error) => {
-    logger.warn(`Failed to emit lock-change event for table ${tableId}`, { requestId, error })
-  })
+  tx.afterCommit(() =>
+    appendTableEvent({ kind: 'definition', tableId, reason: 'locks' }).catch((error) => {
+      logger.warn(`Failed to emit lock-change event for table ${tableId}`, { requestId, error })
+    })
+  )
 
   logger.info(`Updated locks for table ${tableId}`, { requestId })
   return { table: updated, previousLocks }

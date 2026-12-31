@@ -1,4 +1,8 @@
 import type {
+  AccessRequestApplyOutcome,
+  AccessRequestGrantPlace,
+} from '@/lib/access-requests/schemas'
+import type {
   AccessRequestScope,
   AccessRequestStatus,
   DiscoverAccessRequestsQuery,
@@ -26,6 +30,12 @@ export const accessRequestKeys = {
     [...accessRequestKeys.details(), organizationId] as const,
   preview: (organizationId: string, requestId: string) =>
     [...accessRequestKeys.organizationDetails(organizationId), requestId] as const,
+  previewFor: (
+    organizationId: string,
+    requestId: string,
+    outcome: AccessRequestApplyOutcome,
+    appliesIn?: AccessRequestGrantPlace
+  ) => [...accessRequestKeys.preview(organizationId, requestId), outcome, appliesIn ?? ''] as const,
   settings: (organizationId: string) =>
     [...accessRequestKeys.all, 'settings', organizationId] as const,
 }
@@ -35,6 +45,16 @@ export function workspaceFeatureDiscoveryQuery(workspaceId: string) {
     kind: 'workspace',
     workspaceId,
     targetKind: 'feature',
+    limit: 100,
+    offset: 0,
+  } as const satisfies DiscoverAccessRequestsQuery
+}
+
+/** Every connector with its state, under one key for the picker and the controls that open it. */
+export function knowledgeConnectorDiscoveryQuery(scope: AccessRequestScope) {
+  return {
+    ...scope,
+    targetKind: 'knowledge_connector',
     limit: 100,
     offset: 0,
   } as const satisfies DiscoverAccessRequestsQuery

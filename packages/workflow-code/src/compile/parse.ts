@@ -1,4 +1,4 @@
-import { type ParserOptions, parse } from '@babel/parser'
+import { parse, type ParserOptions } from '@babel/parser'
 import type { File, Node } from '@babel/types'
 import { utf8ByteLength } from '@sim/utils/paste'
 import { type BabelErrorShape, babelErrorShape, babelMessage, childNodes } from '../babel'

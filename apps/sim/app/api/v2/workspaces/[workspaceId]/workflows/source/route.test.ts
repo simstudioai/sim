@@ -30,7 +30,12 @@ const WORKFLOW_ID = '66666666-7777-4888-9999-000000000000'
 const FINGERPRINT = `sf1:${'c'.repeat(64)}`
 
 const auth = {
-  principal: { kind: 'personal_api_key' as const, userId: 'user-1', keyId: 'key-2' },
+  principal: {
+    kind: 'personal_api_key' as const,
+    userId: 'user-1',
+    keyId: 'key-2',
+    access: 'write' as const,
+  },
   rateLimitSubjectIds: ['api-key:key-2'] as const,
   rateLimitSubscription: null,
   keyType: 'personal' as const,

@@ -7,16 +7,29 @@ import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/hooks/queries/skills', () => ({ useSkills: () => ({ data: [] }) }))
-vi.mock('@/hooks/queries/mcp', () => ({ useMcpToolServers: () => ({ data: [] }) }))
+const workspaceSkills = vi.hoisted(() => ({
+  current: { data: [] as { id: string; name: string }[], isLoading: false, failureCount: 0 },
+}))
+
+vi.mock('@/hooks/queries/skills', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSkills: () => workspaceSkills.current,
+}))
+const workspaceMcpServers = vi.hoisted(() => ({
+  current: [] as { id: string; name: string; enabled: boolean; workspaceId: string }[],
+}))
+
+vi.mock('@/hooks/queries/mcp', () => ({
+  useMcpToolServers: () => ({ data: workspaceMcpServers.current }),
+}))
 vi.mock('@/blocks/integration-matcher', () => integrationMatcherMock)
 
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
 import { SIM_SELECTION_MIME } from '@/lib/mothership/chat/selection-clipboard'
 import {
-  type UsePromptEditorProps,
   usePromptEditor,
+  type UsePromptEditorProps,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor/use-prompt-editor'
 import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-prompt-history'
 import type { ChatMessage } from '@/app/workspace/[workspaceId]/home/types'
@@ -560,6 +573,123 @@ it('re-chipifies a seeded draft once skills load', () => {
     ])
   } finally {
     act(() => root.unmount())
+  }
+})
+
+it('re-chipifies a seeded draft once organization skills finish loading after the built-ins', () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const builtin = { id: 'builtin-research', name: 'research', workspaceId: null }
+  const review = { id: 'skill-a', name: 'review', workspaceId: 'workspace-a' }
+  let latest: ReturnType<typeof usePromptEditor> | undefined
+  function Editor({ loading }: { loading: boolean }) {
+    latest = usePromptEditor({
+      workspaceId: '',
+      organizationId: 'organization-a',
+      availableSkills: loading ? [builtin] : [builtin, review],
+      availableSkillsLoading: loading,
+      initialValue: '/review the draft',
+    })
+    return null
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    act(() => root.render(<Editor loading />))
+    act(() => root.render(<Editor loading={false} />))
+    expect(latest?.getActiveContexts()).toEqual([
+      { kind: 'skill', skillId: 'skill-a', label: 'review', workspaceId: 'workspace-a' },
+    ])
+  } finally {
+    act(() => root.unmount())
+  }
+})
+
+/** Mounts a workspace editor whose Enter submits, with the skills and MCP servers it loads. */
+function renderSubmittingEditor() {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const onSubmit = vi.fn()
+  let latest: ReturnType<typeof usePromptEditor> | undefined
+  function Editor() {
+    const editor = usePromptEditor({ workspaceId: 'ws-1' })
+    latest = editor
+    return (
+      <textarea
+        ref={editor.textareaRef}
+        value={editor.value}
+        onChange={editor.handleInputChange}
+        onKeyDown={(event) => editor.handleKeyDown(event, { onSubmit })}
+      />
+    )
+  }
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const rerender = () => act(() => root.render(<Editor />))
+  rerender()
+  return {
+    onSubmit,
+    editor: () => {
+      if (!latest) throw new Error('Missing editor')
+      return latest
+    },
+    rerender,
+    enter: () =>
+      act(() => {
+        container
+          .querySelector('textarea')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      }),
+    unmount: () => {
+      workspaceSkills.current = { data: [], isLoading: false, failureCount: 0 }
+      workspaceMcpServers.current = []
+      act(() => root.unmount())
+      container.remove()
+    },
+  }
+}
+
+it('holds Enter on a seeded skill while the workspace skills load, then chips and sends it', () => {
+  workspaceSkills.current = { data: [], isLoading: true, failureCount: 0 }
+  const view = renderSubmittingEditor()
+  try {
+    act(() => view.editor().setValue('/review the draft', { seed: true }))
+    expect(view.editor().skillsResolving).toBe(true)
+    view.enter()
+    expect(view.onSubmit).not.toHaveBeenCalled()
+
+    workspaceSkills.current = {
+      data: [{ id: 'review', name: 'review' }],
+      isLoading: false,
+      failureCount: 0,
+    }
+    view.rerender()
+    expect(view.editor().skillsResolving).toBe(false)
+    expect(view.editor().getActiveContexts()).toEqual([
+      { kind: 'skill', skillId: 'review', label: 'review' },
+    ])
+    view.enter()
+    expect(view.onSubmit).toHaveBeenCalledOnce()
+  } finally {
+    view.unmount()
+  }
+})
+
+it.each([
+  ['sends a loaded MCP server', '/github list my issues', true],
+  ['holds a name that may still be a skill', '/github-review list my issues', false],
+])('%s while the workspace skills load', (_name, text, sent) => {
+  workspaceSkills.current = { data: [], isLoading: true, failureCount: 0 }
+  workspaceMcpServers.current = [
+    { id: 'mcp-github', name: 'GitHub', enabled: true, workspaceId: 'ws-1' },
+  ]
+  const view = renderSubmittingEditor()
+  try {
+    act(() => view.editor().setValue(text, { chipify: false }))
+    view.enter()
+    expect(view.onSubmit).toHaveBeenCalledTimes(sent ? 1 : 0)
+  } finally {
+    view.unmount()
   }
 })
 

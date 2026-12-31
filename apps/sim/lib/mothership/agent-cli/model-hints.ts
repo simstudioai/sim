@@ -28,6 +28,7 @@ export function withModelHints(detail: MothershipBlockDetail): MothershipBlockDe
             ...option,
             ...(model?.recommended ? { recommended: true as const } : {}),
             ...(model?.speedOptimized ? { speedOptimized: true as const } : {}),
+            ...(model?.capabilities.evaluation ? { decision: true as const } : {}),
             ...(model?.sunset ? { sunset: { ...model.sunset } } : {}),
           }
         }),

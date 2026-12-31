@@ -78,6 +78,8 @@ interface V2DocumentSummarySource {
   characterCount: number
   enabled: boolean
   uploadedAt: Date | string | null | undefined
+  /** Absent on a document just created, which no one has used yet. */
+  lastUsedAt?: Date | string | null
 }
 
 /**
@@ -98,12 +100,12 @@ export function toV2DocumentSummary(document: V2DocumentSummarySource): V2Knowle
     characterCount: document.characterCount,
     enabled: document.enabled,
     createdAt: serializeDate(document.uploadedAt),
+    lastUsedAt: serializeDate(document.lastUsedAt),
   }
 }
 
 interface V2TaggedDocumentSource
-  extends V2DocumentSummarySource,
-    Partial<Record<AllTagSlot, unknown>> {}
+  extends V2DocumentSummarySource, Partial<Record<AllTagSlot, unknown>> {}
 
 /** Serializes a document summary with its tag values keyed by display name. */
 export function toV2TaggedDocument(

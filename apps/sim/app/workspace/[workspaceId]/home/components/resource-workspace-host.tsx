@@ -57,7 +57,7 @@ function LoadedResourceWorkspaceHost({
   ) {
     const Tag = inline ? 'span' : 'div'
     return (
-      <Tag role='status' className='text-[var(--text-muted)] text-sm'>
+      <Tag role='status' className='text-sm text-[var(--text-muted)]'>
         This resource is unavailable or you no longer have access.
       </Tag>
     )

@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { signOut } from '@/lib/auth/client'
+import { getDesktopBridge } from '@/lib/desktop'
 import { clearUserData } from '@/stores'
 
 const logger = createLogger('SignOut')
@@ -13,6 +14,7 @@ export async function signOutAndRedirect(
   href = '/login?fromLogout=true'
 ): Promise<void> {
   let canNavigateInApp = false
+  getDesktopBridge()?.signingOut?.()
 
   try {
     const [, inMemoryResetSucceeded] = await Promise.all([signOut(), clearUserData()])

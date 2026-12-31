@@ -177,7 +177,10 @@ describe('draining another dispatch’s pre-stamped marker', () => {
       byRowId: {},
     })
     mocks.runEnrichment.mockResolvedValue({ result: { out: 'x' }, cost: 0, detail: {} })
-    mocks.readStampedCapabilitySubject.mockResolvedValue('requesting-member')
+    mocks.readStampedCapabilitySubject.mockResolvedValue({
+      capabilityGovernedUserId: 'requesting-member',
+      capabilityGovernedHoldsGrants: true,
+    })
     // group-1 completes, then group-2 is picked up carrying an unclaimed marker.
     mocks.getRowById.mockResolvedValue({
       id: 'row-1',

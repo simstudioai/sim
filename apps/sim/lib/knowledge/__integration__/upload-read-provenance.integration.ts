@@ -12,8 +12,8 @@ import {
   organization,
   user,
   workspace,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
@@ -147,7 +147,7 @@ afterAll(async () => {
   await db.$client.end()
 })
 
-describe('chat upload reads racing with save_upload', () => {
+describe('chat upload reads racing with saving the upload to the workspace', () => {
   it.each(['creator', 'workspace'] as const)(
     'keeps byte-identical forked files usable with anonymized encrypted origins across a different %s',
     async (kind) => {

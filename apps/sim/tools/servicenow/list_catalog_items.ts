@@ -1,4 +1,4 @@
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowCatalogItem,
   ServiceNowListCatalogItemsParams,
@@ -11,7 +11,6 @@ import {
   toRecordArray,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const listCatalogItemsTool: ToolConfig<
@@ -24,7 +23,7 @@ export const listCatalogItemsTool: ToolConfig<
     'Browse or search the ServiceNow service catalog. Returns each item with its sys_id, name, description, type, category, and catalogs, which is what Order ServiceNow Catalog Item needs.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

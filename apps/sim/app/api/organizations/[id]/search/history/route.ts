@@ -14,7 +14,7 @@ import {
   listSearchHistory,
   recordSearchHistory,
   searchHistoryOperations,
-} from '@/lib/knowledge/application/search-history'
+} from '@/ee/sim-search/application/search-history'
 
 export const GET = defineInternalJsonRoute({
   contract: listSearchHistoryContract,

@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { randomInt } from '@sim/utils/random'
-import { type UsageSegment, usageHourKey } from '@/lib/billing/core/usage-analytics'
+import { usageHourKey, type UsageSegment } from '@/lib/billing/core/usage-analytics'
 import { getRedisClient } from '@/lib/core/config/redis'
 
 const logger = createLogger('UsageSegmentCache')
@@ -100,17 +100,22 @@ interface ReadThroughSegmentsArgs<T> {
    * change — it is how long anything the settle lag missed can survive.
    */
   ttlMs: number
+  /**
+   * The longest span one `fetchRange` may cover. A longer gap is read in several, one after
+   * another, so one gap never takes more than one connection.
+   */
+  maxRangeMs?: number
 }
 
 /**
  * Aggregates for a window, from the cache where a segment has settled and the
  * ledger otherwise, as `[day, value]` entries — a day can appear more than once.
  *
- * Every segment the cache cannot answer is read in as few ranges as possible:
- * adjacent segments merge, so a cold load is still one scan of the window rather
- * than one per day. Each fetched hour is returned exactly once, under its own day,
- * whichever segment it is cached in. A cache failure costs a ledger read, never a
- * page.
+ * Every segment the cache cannot answer is read in as few ranges as `maxRangeMs` allows:
+ * adjacent segments merge, so a cold load is a few scans of the window rather than one per
+ * day. Each range is stored as soon as it is read, so a retry after a failed load resumes
+ * from the ranges that succeeded. Each fetched hour is counted exactly once, under its own
+ * day, whichever segment it is cached in. A cache failure costs a ledger read, never a page.
  */
 export async function readThroughSegments<T>({
   namespace,
@@ -120,6 +125,7 @@ export async function readThroughSegments<T>({
   isFinal = () => true,
   empty,
   ttlMs,
+  maxRangeMs = Number.POSITIVE_INFINITY,
 }: ReadThroughSegmentsArgs<T>): Promise<[string, T][]> {
   const keyOf = (segmentKey: string) => `usage-segment:${KEY_VERSION}:${namespace}:${segmentKey}`
   const settled = segments.filter((segment) => segment.settled)
@@ -169,43 +175,58 @@ export async function readThroughSegments<T>({
     run = []
   }
 
-  const ranges: { from: Date; to: Date }[] = []
+  writeStored(writes)
+
+  /** Reads one contiguous range, stores its settled segments, and returns its days. */
+  const readRange = async (range: UsageSegment[]): Promise<Map<string, T>> => {
+    const byHour = await fetchRange(range[0].from, range[range.length - 1].to)
+    const hoursByDay = new Map<string, T[]>()
+    for (const [hour, value] of byHour) {
+      const day = hour.slice(0, 10)
+      const hours = hoursByDay.get(day)
+      if (hours) hours.push(value)
+      else hoursByDay.set(day, [value])
+    }
+    const byDay = new Map([...hoursByDay].map(([day, hours]) => [day, combine(hours)]))
+    writeStored(
+      range.flatMap((segment) => {
+        if (!segment.settled || cached.has(segment)) return []
+        const isDay = segment.key === segment.day
+        const parts = isDay
+          ? (hoursByDay.get(segment.day) ?? [])
+          : [byHour.get(segment.key) ?? empty]
+        if (!parts.every(isFinal)) return []
+        return {
+          key: keyOf(segment.key),
+          value: JSON.stringify(isDay ? (byDay.get(segment.day) ?? combine([])) : parts[0]),
+          ttlMs: isDay ? ttlMs : HOUR_TTL_MS,
+        }
+      })
+    )
+    return byDay
+  }
+
+  /** Contiguous stretches to read, each already cut into the ranges it is read in. */
+  const gaps: UsageSegment[][][] = []
+  let previous: UsageSegment | undefined
   for (const segment of segments) {
     if (!readAnyway.has(segment)) continue
-    const last = ranges[ranges.length - 1]
-    if (last && last.to.getTime() === segment.from.getTime()) last.to = segment.to
-    else ranges.push({ from: segment.from, to: segment.to })
+    const gap = gaps[gaps.length - 1]
+    const range = gap?.[gap.length - 1]
+    if (!range || previous?.to.getTime() !== segment.from.getTime()) gaps.push([[segment]])
+    else if (segment.to.getTime() - range[0].from.getTime() <= maxRangeMs) range.push(segment)
+    else gap.push([segment])
+    previous = segment
   }
-  const hours = (
-    await Promise.all(ranges.map((range) => fetchRange(range.from, range.to)))
-  ).flatMap((fetched) => [...fetched])
 
   const entries: [string, T][] = []
   for (const [segment, value] of cached) {
     if (!readAnyway.has(segment)) entries.push([segment.day, value])
   }
-  const byHour = new Map(hours)
-  const byDay = new Map<string, T[]>()
-  for (const [hour, value] of hours) {
-    entries.push([hour.slice(0, 10), value])
-    const day = hour.slice(0, 10)
-    const values = byDay.get(day)
-    if (values) values.push(value)
-    else byDay.set(day, [value])
-  }
-
-  for (const segment of readAnyway) {
-    if (!segment.settled || cached.has(segment)) continue
-    const isDay = segment.key === segment.day
-    const parts = isDay ? (byDay.get(segment.day) ?? []) : [byHour.get(segment.key) ?? empty]
-    if (!parts.every(isFinal)) continue
-    const value = isDay ? combine(parts) : (parts[0] ?? empty)
-    writes.push({
-      key: keyOf(segment.key),
-      value: JSON.stringify(value),
-      ttlMs: isDay ? ttlMs : HOUR_TTL_MS,
+  await Promise.all(
+    gaps.map(async (gap) => {
+      for (const range of gap) entries.push(...(await readRange(range)))
     })
-  }
-  writeStored(writes)
+  )
   return entries
 }

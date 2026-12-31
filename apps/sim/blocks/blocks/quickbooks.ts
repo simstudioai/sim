@@ -956,18 +956,6 @@ export const QuickBooksBlock: BlockConfig = {
       },
     },
     {
-      id: 'confirmSend',
-      title: 'Confirm Send',
-      type: 'dropdown',
-      options: [
-        { label: 'No', id: 'no' },
-        { label: 'Yes', id: 'yes' },
-      ],
-      condition: { field: 'operation', value: EMAIL_TRANSACTION_OPERATION },
-      required: { field: 'operation', value: EMAIL_TRANSACTION_OPERATION },
-      value: () => 'no',
-    },
-    {
       id: 'recipientOverride',
       title: 'Recipient',
       type: 'short-input',
@@ -2429,36 +2417,6 @@ export const QuickBooksBlock: BlockConfig = {
       condition: { field: 'operation', value: [...CREATE_OPERATIONS] },
       mode: 'advanced',
     },
-    {
-      id: 'confirmVoid',
-      title: 'Confirm Void',
-      type: 'dropdown',
-      options: [
-        { label: 'No', id: 'no' },
-        { label: 'Yes', id: 'yes' },
-      ],
-      condition: { field: 'operation', value: [...VOID_OPERATIONS] },
-      required: { field: 'operation', value: [...VOID_OPERATIONS] },
-      value: () => 'no',
-    },
-    {
-      id: 'confirmPosting',
-      title: 'Confirm Posting',
-      type: 'dropdown',
-      options: [
-        { label: 'No', id: 'no' },
-        { label: 'Yes', id: 'yes' },
-      ],
-      condition: {
-        field: 'operation',
-        value: ['quickbooks_create_journal_entry', 'quickbooks_update_journal_entry'],
-      },
-      required: {
-        field: 'operation',
-        value: ['quickbooks_create_journal_entry', 'quickbooks_update_journal_entry'],
-      },
-      value: () => 'no',
-    },
     ...getQuickBooksTriggerSubBlocks(),
   ],
   triggers: {
@@ -2545,7 +2503,6 @@ export const QuickBooksBlock: BlockConfig = {
             transactionType: pick(params.documentTransactionType, 'transactionType'),
             transactionId: pick(params.documentTransactionId, 'transactionId'),
             recipient: pick(params.recipientOverride, 'recipient'),
-            confirmSend: parseConfirmation(params.confirmSend, 'confirmSend'),
           }
         }
         if (operation === DOWNLOAD_TRANSACTION_PDF_OPERATION) {
@@ -2789,7 +2746,6 @@ export const QuickBooksBlock: BlockConfig = {
             credential: oauthCredentialValue,
             transactionId: optionalValue(params.transactionId),
             syncToken: optionalValue(params.syncToken),
-            confirmVoid: parseConfirmation(params.confirmVoid, 'confirmVoid'),
           }
         }
         if (
@@ -2958,9 +2914,6 @@ export const QuickBooksBlock: BlockConfig = {
                 : isCreate
                   ? parseJsonArrayInput(pick(params.depositLines, 'lines'), 'lines')
                   : undefined,
-            confirmPosting: isJournalEntry
-              ? parseConfirmation(params.confirmPosting, 'confirmPosting')
-              : undefined,
             depositAccountId: !isJournalEntry ? optionalValue(params.depositAccountId) : undefined,
             transactionDate: optionalValue(params.transactionDate),
             documentNumber: isJournalEntry ? optionalValue(params.documentNumber) : undefined,
@@ -3355,14 +3308,6 @@ export const QuickBooksBlock: BlockConfig = {
       type: 'string',
       description: 'Optional Intuit idempotency request ID',
     },
-    confirmVoid: {
-      type: 'boolean',
-      description: 'Explicit confirmation for a void operation',
-    },
-    confirmPosting: {
-      type: 'boolean',
-      description: 'Explicit confirmation before posting a journal entry',
-    },
     documentTransactionType: {
       type: 'string',
       description: 'Supported transaction type for email or PDF download',
@@ -3370,10 +3315,6 @@ export const QuickBooksBlock: BlockConfig = {
     documentTransactionId: {
       type: 'string',
       description: 'QuickBooks transaction ID for email or PDF download',
-    },
-    confirmSend: {
-      type: 'boolean',
-      description: 'Explicit confirmation before sending email',
     },
     recipientOverride: {
       type: 'string',
@@ -3787,7 +3728,7 @@ export const QuickBooksBlockMeta = {
       name: 'record-quickbooks-accounting-adjustments',
       description: 'Post approved balanced journal entries, record deposits, and review transfers.',
       content:
-        '# Record QuickBooks Accounting Adjustments\n\n## Steps\n1. Read the approved account IDs from Master Data.\n2. For a journal entry, verify that positive debit and credit lines balance and require explicit posting confirmation; for a deposit, verify the destination and source account IDs.\n3. Store the returned `recordId` and `recordVersion`; connect `recordVersion` to the Sync Token input for later updates, and use Read Accounting Transactions to review journal entries, deposits, or read-only transfers.\n4. Run an approved Trial Balance or financial statement on cash or accrual basis when an accountant requests post-adjustment review.\n\n## Output\nReturn the native accounting transaction and identifiers plus the native report hierarchy when requested. Do not claim to create transfers, replace transaction lines, or administer currencies.',
+        '# Record QuickBooks Accounting Adjustments\n\n## Steps\n1. Read the approved account IDs from Master Data.\n2. For a journal entry, verify that positive debit and credit lines balance; for a deposit, verify the destination and source account IDs.\n3. Store the returned `recordId` and `recordVersion`; connect `recordVersion` to the Sync Token input for later updates, and use Read Accounting Transactions to review journal entries, deposits, or read-only transfers.\n4. Run an approved Trial Balance or financial statement on cash or accrual basis when an accountant requests post-adjustment review.\n\n## Output\nReturn the native accounting transaction and identifiers plus the native report hierarchy when requested. Do not claim to create transfers, replace transaction lines, or administer currencies.',
     },
     {
       name: 'prepare-quickbooks-estimates',

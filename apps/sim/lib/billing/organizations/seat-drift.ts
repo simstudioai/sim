@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq, inArray, isNotNull, isNull, like, or, sql } from 'drizzle-orm'
+import { memberSeatCount } from '@/lib/billing/organizations/seat-usage'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -42,8 +43,9 @@ export async function reconcileTeamSeatDrift(): Promise<SeatDriftSweepResult> {
 
   /**
    * The filter runs entirely in SQL: only Team plans (`team` or `team_*`), with
-   * a usable status and a Stripe id, whose stored `seats` differs from their
-   * live member count (`HAVING`). Non-Team orgs are never materialized. A
+   * a usable status and a Stripe id, whose stored `seats` differs from the
+   * seats their members use now (`HAVING`), counted as the reconcile counts them.
+   * Non-Team orgs are never materialized. A
    * sponsored Team's seats are a cap an admin set, not a member count, so it is
    * left out rather than counted as drift every run.
    */
@@ -67,7 +69,7 @@ export async function reconcileTeamSeatDrift(): Promise<SeatDriftSweepResult> {
       )
     )
     .groupBy(subscription.referenceId, subscription.plan, subscription.seats)
-    .having(sql`coalesce(${subscription.seats}, 1) <> count(${member.id})`)
+    .having(sql`coalesce(${subscription.seats}, 1) <> greatest(${memberSeatCount}, 1)`)
     .orderBy(sql`random()`)
 
   const batch = driftedRows.slice(0, MAX_RECONCILES_PER_RUN)

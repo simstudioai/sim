@@ -155,6 +155,7 @@ describe('organization application operations', () => {
       organizationId: 'org',
       userId: 'actor',
       actorUserId: 'actor',
+      auditActor: expect.objectContaining({ actorId: 'actor' }),
       spareSessionId: 'current-session',
     })
   })

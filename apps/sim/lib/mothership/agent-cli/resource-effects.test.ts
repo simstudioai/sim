@@ -73,6 +73,7 @@ describe('confirmed CLI resource effects', () => {
         uploadedByEmail: 'audit@example.com',
         uploadedAt: table.createdAt,
         updatedAt: table.updatedAt,
+        lastUsedAt: null,
         deletedAt: null,
       }
       expect(await effectsFor('files/file', 'PATCH', file)).toEqual([

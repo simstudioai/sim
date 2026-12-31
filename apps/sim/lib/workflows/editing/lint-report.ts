@@ -1,9 +1,10 @@
 import { db } from '@sim/db'
 import { workflow, workflowBlocks, workflowDeploymentVersion, workflowEdges } from '@sim/db/schema'
+import { openSealedJsonValue } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
-import { type AnyColumn, and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, type AnyColumn, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getTableById } from '@/lib/table/service'
 import { getDynamicHandleSubblockId } from '@/lib/workflows/dynamic-handle-topology'
 import {
@@ -148,6 +149,7 @@ async function loadChildDraftGraphs(
         type: workflowBlocks.type,
         enabled: workflowBlocks.enabled,
         parentId: sql<string | null>`${workflowBlocks.data}->>'parentId'`,
+        // sealed-json-sql: conditions and routes are never secret fields (generate:secret-fields)
         branchRows: sql<unknown>`coalesce(${workflowBlocks.subBlocks}->'conditions'->'value', ${workflowBlocks.subBlocks}->'routes'->'value')`,
       })
       .from(workflowBlocks)
@@ -199,7 +201,10 @@ async function loadChildDeployedGraphs(
       workflowId: workflowDeploymentVersion.workflowId,
       blocks: sql<
         WorkflowResponseGraph['blocks'] | null
-      >`${workflowDeploymentVersion.state}->'blocks'`,
+      >`${workflowDeploymentVersion.state}->'blocks'`.mapWith(
+        openSealedJsonValue<WorkflowResponseGraph['blocks'] | null>
+      ),
+      // sealed-json-sql: edges are structural and never hold a secret leaf
       edges: sql<
         WorkflowResponseGraph['edges'] | null
       >`${workflowDeploymentVersion.state}->'edges'`,

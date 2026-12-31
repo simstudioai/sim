@@ -37,8 +37,7 @@ interface ActivityRun {
 }
 
 export type MainLaneEntry =
-  | { type: 'run'; run: ActivityRun }
-  | { type: 'item'; item: AgentGroupItem; index: number }
+  { type: 'run'; run: ActivityRun } | { type: 'item'; item: AgentGroupItem; index: number }
 
 /**
  * How the main lane lays out its items: consecutive calls form runs,

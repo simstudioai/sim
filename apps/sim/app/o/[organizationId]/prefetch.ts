@@ -4,8 +4,8 @@ import { listOrganizationChats } from '@/lib/mothership/chat/organization-chats'
 import { prefetchUserProfile } from '@/lib/users/prefetch-user-profile'
 import { seedWorkspaceList } from '@/lib/workspaces/seed-workspace-list'
 import {
-  MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mapChat,
+  MOTHERSHIP_CHAT_LIST_STALE_TIME,
   mothershipChatKeys,
 } from '@/hooks/queries/mothership-chats'
 

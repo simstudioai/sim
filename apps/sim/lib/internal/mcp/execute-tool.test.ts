@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/blocks', () => ({ ...blocksMock, getBlock: createMockGetBlock({ mcp: McpBlock }) }))
 vi.mock('@/tools/utils', () => toolsUtilsMock)
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mocks.discover,
+  discoverMcpToolsForOperation: mocks.discover,
 }))
 
 vi.mock('@/lib/internal/principals/executor', () => executorPrincipalMock)

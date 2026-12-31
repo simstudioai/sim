@@ -3,8 +3,8 @@ import {
   environmentUtilsMockFns,
   executionPreprocessingMock,
   executionPreprocessingMockFns,
-  LoggingSessionMock,
   loggerMock,
+  LoggingSessionMock,
   loggingSessionMock,
   loggingSessionMockFns,
   redisConfigMockFns,
@@ -64,8 +64,6 @@ const {
  * `getExecutionEnvironment` rather than the single-identity snapshot reader.
  */
 const mockGetExecutionEnvironment = environmentUtilsMockFns.mockGetExecutionEnvironment
-
-afterAll(resetEnvironmentUtilsMock)
 
 vi.mock('@/lib/core/network/resource-scope.server', () => ({
   withResourceOutboundScope: mockWithResourceOutboundScope,
@@ -180,7 +178,10 @@ const actualRefreshExecutionSlotExpiry = usageReservation.refreshExecutionSlotEx
 let mockRefreshExecutionSlotExpiry: MockInstance<typeof usageReservation.refreshExecutionSlotExpiry>
 let mockReleaseExecutionSlot: MockInstance<typeof usageReservation.releaseExecutionSlot>
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetEnvironmentUtilsMock()
+})
 
 const webhookExecutionLoggerCallIndex = loggerMock.createLogger.mock.calls.findIndex(
   ([name]) => name === 'TriggerWebhookExecution'

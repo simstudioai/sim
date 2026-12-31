@@ -1,6 +1,6 @@
 import { createMockRequest } from '@sim/testing'
-import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { authBanMock, authBanMockFns } from '@sim/testing/mocks/auth-ban.mock'
+import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import {
   mothershipAsyncRunsMock,
   mothershipAsyncRunsMockFns,

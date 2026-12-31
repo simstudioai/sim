@@ -312,7 +312,7 @@ export function Preview({
               <div className='flex h-[28px] max-w-[200px] items-center rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 shadow-xs'>
                 <OverflowText
                   label={currentWorkflowName}
-                  className='text-[var(--text-secondary)] text-caption'
+                  className='text-caption text-[var(--text-secondary)]'
                 />
               </div>
             )}

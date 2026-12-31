@@ -93,6 +93,7 @@ const session = createSessionPrincipal()
 const copilot = {
   kind: 'delegated' as const,
   serviceId: 'copilot' as const,
+  userIsActing: true,
   subjectUserId: 'user-1',
   workspaceId: context.workspaceId,
   delegationId: 'tool-call-1',

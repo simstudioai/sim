@@ -82,7 +82,7 @@ export function ConsentPreferences({ onChange, disabled = false }: ConsentPrefer
           <li key={type.name} className='flex items-start justify-between gap-3'>
             <div className='flex min-w-0 flex-col gap-1'>
               <Label htmlFor={inputId}>{copy?.title ?? type.name}</Label>
-              <p className='text-[var(--text-muted)] text-caption leading-4'>
+              <p className='text-caption leading-4 text-[var(--text-muted)]'>
                 {copy?.description ?? type.description}
               </p>
             </div>

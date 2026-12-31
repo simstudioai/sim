@@ -32,7 +32,7 @@ export const PATCH = defineV2JsonRoute({
   errorPolicy: v2PermissionGroupErrorPolicy,
   mapInput: ({ params, body }) => ({ ...params, changes: body }),
   useCase: updatePermissionGroup,
-  present: (group) => ({ data: presentPermissionGroup(group) }),
+  present: ({ group }) => ({ data: presentPermissionGroup(group) }),
 })
 
 export const DELETE = defineV2JsonRoute({

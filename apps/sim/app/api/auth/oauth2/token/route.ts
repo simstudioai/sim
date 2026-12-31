@@ -5,11 +5,14 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import {
   buildDelegatedOAuthRequest,
+  DELEGATED_OAUTH_ERROR_CODES,
+  describeOAuthRefusal,
   isValidOAuthCodeVerifier,
   missingOAuthParameterResponse,
   normalizeDelegatedOAuthTokenResponse,
   oauthErrorResponse,
   oauthProtocolErrorResponse,
+  type OAuthRefusalError,
   parseOAuthFormRequest,
   parseRequestedScopes,
   unsupportedGrantResponse,
@@ -39,6 +42,16 @@ const TOKEN_RATE_LIMIT: TokenBucketConfig = {
   refillIntervalMs: 60_000,
 }
 
+/** Reads the OAuth error code of a refused delegated exchange without consuming its body. */
+async function delegatedErrorCode(response: Response): Promise<OAuthRefusalError> {
+  try {
+    const payload = (await response.clone().json()) as { error?: unknown } | null
+    return DELEGATED_OAUTH_ERROR_CODES.find((code) => code === payload?.error) ?? 'unrecognized'
+  } catch {
+    return 'unrecognized'
+  }
+}
+
 /**
  * Delegates authorization-code exchange to Better Auth and owns refresh
  * rotation, whose per-login replay containment requires one PostgreSQL
@@ -52,6 +65,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     )
   }
 
+  let grantType: string | null = null
   try {
     const rateLimited = await enforceIpRateLimit('oauth-provider-token', request, TOKEN_RATE_LIMIT)
     if (rateLimited) {
@@ -60,27 +74,64 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       return rateLimited
     }
     const parsed = await parseOAuthFormRequest(request)
-    if (!parsed.success) return parsed.response
-    const grantType = parsed.value.form.get('grant_type')
-    if (!grantType) return missingOAuthParameterResponse('grant_type')
+    if (!parsed.success) {
+      return describeOAuthRefusal(parsed.response, {
+        grantType: null,
+        error: parsed.error,
+        reason: parsed.reason,
+      })
+    }
+    grantType = parsed.value.form.get('grant_type')
+    if (!grantType) {
+      return describeOAuthRefusal(missingOAuthParameterResponse('grant_type'), {
+        grantType: null,
+        error: 'invalid_request',
+        reason: 'missing_grant_type',
+      })
+    }
     if (grantType !== 'authorization_code' && grantType !== 'refresh_token') {
-      return unsupportedGrantResponse(grantType)
+      return describeOAuthRefusal(unsupportedGrantResponse(grantType), {
+        grantType,
+        error: 'unsupported_grant_type',
+        reason: 'unsupported_grant',
+      })
     }
     const resource = parseOAuthResource(parsed.value.form.get('resource'))?.url ?? null
     if (grantType === 'authorization_code') {
       const codeVerifier = parsed.value.form.get('code_verifier')
       if (codeVerifier !== null && !isValidOAuthCodeVerifier(codeVerifier)) {
-        return oauthErrorResponse('invalid_grant', 'Code verifier is invalid.')
+        return describeOAuthRefusal(
+          oauthErrorResponse('invalid_grant', 'Code verifier is invalid.'),
+          {
+            grantType,
+            error: 'invalid_grant',
+            reason: 'invalid_code_verifier',
+          }
+        )
       }
       if (!parsed.value.credentials) {
-        return oauthErrorResponse('invalid_client', 'Client authentication is required.')
+        return describeOAuthRefusal(
+          oauthErrorResponse('invalid_client', 'Client authentication is required.'),
+          {
+            grantType,
+            error: 'invalid_client',
+            reason: 'missing_client_auth',
+          }
+        )
       }
       const authenticated = await validateOAuthClientCredentials(parsed.value.credentials)
       if (!authenticated.success) {
-        return oauthProtocolErrorResponse(
-          authenticated.error,
-          authenticated.description,
-          parsed.value.credentials.method
+        return describeOAuthRefusal(
+          oauthProtocolErrorResponse(
+            authenticated.error,
+            authenticated.description,
+            parsed.value.credentials.method
+          ),
+          {
+            grantType,
+            error: authenticated.error,
+            reason: authenticated.reason,
+          }
         )
       }
       /** The verified issuance hook owns audience binding for the provider's opaque-token path. */
@@ -96,26 +147,56 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
           )
         )
       )
-      return normalizeDelegatedOAuthTokenResponse(response, parsed.value.credentials.method)
+      const normalized = await normalizeDelegatedOAuthTokenResponse(
+        response,
+        parsed.value.credentials.method
+      )
+      if (normalized.status >= 500) {
+        describeOAuthRefusal(normalized, {
+          grantType,
+          error: 'server_error',
+          reason: 'code_exchange_failed',
+        })
+      } else if (normalized.status >= 400) {
+        describeOAuthRefusal(normalized, {
+          grantType,
+          error: await delegatedErrorCode(normalized),
+          reason: 'code_exchange_refused',
+        })
+      }
+      return normalized
     }
 
     if (!parsed.value.credentials) {
-      return oauthErrorResponse('invalid_client', 'Client authentication is required.')
+      return describeOAuthRefusal(
+        oauthErrorResponse('invalid_client', 'Client authentication is required.'),
+        { grantType, error: 'invalid_client', reason: 'missing_client_auth' }
+      )
     }
     const refreshToken = parsed.value.form.get('refresh_token')
-    if (!refreshToken) return missingOAuthParameterResponse('refresh_token')
+    if (!refreshToken) {
+      return describeOAuthRefusal(missingOAuthParameterResponse('refresh_token'), {
+        grantType,
+        error: 'invalid_request',
+        reason: 'missing_refresh_token',
+      })
+    }
 
     const result = await rotateOAuthRefreshToken({
       credentials: parsed.value.credentials,
       refreshToken,
       requestedScopes: parseRequestedScopes(parsed.value.form),
       ...(resource !== null && { resource }),
+      request,
     })
     if (!result.success) {
-      return oauthProtocolErrorResponse(
-        result.error,
-        result.description,
-        parsed.value.credentials.method
+      return describeOAuthRefusal(
+        oauthProtocolErrorResponse(
+          result.error,
+          result.description,
+          parsed.value.credentials.method
+        ),
+        { grantType, error: result.error, reason: result.reason }
       )
     }
 
@@ -132,7 +213,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     )
   } catch (error) {
     if (error instanceof InvalidOAuthResourceError) {
-      return oauthErrorResponse('invalid_target', error.message)
+      return describeOAuthRefusal(oauthErrorResponse('invalid_target', error.message), {
+        grantType,
+        error: 'invalid_target',
+        reason: 'invalid_resource',
+      })
     }
     logger.error('OAuth token endpoint failed', { error: toError(error) })
     return oauthErrorResponse('server_error', 'Token endpoint failed.', 500)

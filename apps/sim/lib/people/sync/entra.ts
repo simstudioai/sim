@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import type { PeopleSyncConfig } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  microsoftConfigurationError,
+  microsoftGraphOrigin,
+  microsoftGraphUrl,
+  microsoftLoginOrigin,
+} from '@/lib/credentials/microsoft-endpoints'
 import { externalDirectoryUsers } from '@/lib/people/provider-import'
 import { GRAPH_BATCH_SIZE, MAX_REPORTS_PER_PAGE } from '@/lib/people/sync/limits'
 import {
@@ -15,8 +21,6 @@ import type {
   DirectoryReportRequest,
   DirectoryReportResult,
 } from '@/lib/people/sync/types'
-
-const GRAPH_BASE = 'https://graph.microsoft.com/v1.0'
 
 const tokenResponse = z.object({
   access_token: z
@@ -70,12 +74,12 @@ async function readReportPages(
   const pages = items.map(({ managerId, cursor }, index) => {
     if (!/^[A-Za-z0-9_-]{1,512}$/.test(managerId))
       throw new OrchestrationError('validation', 'Microsoft returned an invalid directory user ID.')
-    const endpoint = new URL(`${GRAPH_BASE}/users/${managerId}/directReports`)
+    const endpoint = new URL(microsoftGraphUrl(`/v1.0/users/${managerId}/directReports`))
     endpoint.searchParams.set('$select', 'id')
     const url = cursor === null ? endpoint : checkedDirectoryNextLink(cursor, endpoint)
     return { id: String(index + 1), managerId, endpoint, url }
   })
-  const { data } = await readDirectoryResponse(new URL(`${GRAPH_BASE}/$batch`), {
+  const { data } = await readDirectoryResponse(new URL(microsoftGraphUrl('/v1.0/$batch')), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -138,15 +142,17 @@ export async function openEntraReader(
   config: Extract<PeopleSyncConfig, { source: 'entra' }>
 ): Promise<DirectoryReader> {
   const tenantId = config.tenantId.toLowerCase()
+  const configurationError = microsoftConfigurationError()
+  if (configurationError) throw new OrchestrationError('validation', configurationError)
   const { data } = await readDirectoryResponse(
-    new URL(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`),
+    new URL(`${microsoftLoginOrigin()}/${tenantId}/oauth2/v2.0/token`),
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         client_id: config.clientId,
         client_secret: config.clientSecret,
-        scope: 'https://graph.microsoft.com/.default',
+        scope: `${microsoftGraphOrigin()}/.default`,
         grant_type: 'client_credentials',
       }).toString(),
     },
