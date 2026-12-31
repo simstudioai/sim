@@ -244,6 +244,24 @@ describe('GitLab text search', () => {
   })
 })
 
+describe('GitLab date filters', () => {
+  it('leaves undated code out of a dated search without a kind, rather than failing on it', async () => {
+    const { client } = gitlab({
+      '/api/v4/projects/42/issues': () => [],
+      '/api/v4/projects/42/merge_requests': () => [],
+    })
+    const page = await searchGitLab(client, {
+      query: 'cache',
+      limit: 10,
+      scopes: [],
+      filters: { startDate: '2026-11-15T00:00:00Z' },
+      native: { provider: 'gitlab', query: 'cache', project: '42' },
+    })
+    expect(page.partial).toBe(false)
+    expect(page.message).toContain('no dates')
+  })
+})
+
 describe('GitLab merge request reads', () => {
   const MR = {
     iid: 9,

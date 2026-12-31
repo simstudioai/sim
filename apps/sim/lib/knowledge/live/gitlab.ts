@@ -56,6 +56,11 @@ export const GITLAB_AUTHORED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKi
 const GITLAB_NO_AUTHOR =
   'GitLab code and wiki have no author and are excluded from person-filtered searches; use kind issues, merge_requests or commits.'
 
+/** Collections whose items carry no date, so a date-bounded search cannot filter them. */
+export const GITLAB_UNDATED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>(['code', 'wiki'])
+export const GITLAB_NO_DATES =
+  'GitLab code and wiki have no dates and are excluded from date-filtered searches; use kind issues, merge_requests or commits.'
+
 /** Collections searched only when a search names them, whatever else a source serves. */
 export const GITLAB_OPT_IN_KINDS: readonly GitLabSearchKind[] = ['commits']
 
@@ -633,7 +638,9 @@ export async function searchGitLab(
     }
     const result = await collectNativePages(
       pages,
-      'Searched your GitLab projects. Use a project ID or path to narrow the search and paginate.'
+      `Searched your GitLab projects. Use a project ID or path to narrow the search and paginate.${
+        !input.native?.kind && !person && hasDateBounds(input.filters) ? ` ${GITLAB_NO_DATES}` : ''
+      }`
     )
     return {
       ...result,
@@ -644,23 +651,29 @@ export async function searchGitLab(
           : result.message,
     }
   }
-  if (!input.native?.kind)
+  if (!input.native?.kind) {
+    const dated = hasDateBounds(input.filters)
     return collectNativePages(
-      GITLAB_DEFAULT_KINDS.filter((kind) => !person || GITLAB_AUTHORED_KINDS.has(kind)).map(
+      GITLAB_DEFAULT_KINDS.filter(
         (kind) =>
-          searchGitLab(
-            client,
-            {
-              ...input,
-              native: { provider: 'gitlab', query: input.query, ...input.native, kind },
-            },
-            searchScope
-          )
+          (!person || GITLAB_AUTHORED_KINDS.has(kind)) && !(dated && GITLAB_UNDATED_KINDS.has(kind))
+      ).map((kind) =>
+        searchGitLab(
+          client,
+          {
+            ...input,
+            native: { provider: 'gitlab', query: input.query, ...input.native, kind },
+          },
+          searchScope
+        )
       ),
       person
         ? `Searched GitLab issues and merge requests involving the person. ${GITLAB_NO_AUTHOR}`
-        : 'Searched GitLab issues, merge requests, and code.'
+        : dated
+          ? `Searched GitLab issues and merge requests. ${GITLAB_NO_DATES}`
+          : 'Searched GitLab issues, merge requests, and code.'
     )
+  }
   const kind = input.native?.kind ?? 'issues'
   const scope = Object.hasOwn(GITLAB_SCOPES, kind)
     ? GITLAB_SCOPES[kind as GitLabSearchKind]
@@ -681,7 +694,7 @@ export async function searchGitLab(
     Number(page) > 10_000
   )
     throw new NativeRefusal('invalid_cursor', 'Invalid GitLab page.')
-  if (['code', 'wiki'].includes(kind) && hasDateBounds(input.filters))
+  if (GITLAB_UNDATED_KINDS.has(kind) && hasDateBounds(input.filters))
     throw new NativeRefusal(
       'date_filter_unsupported',
       'GitLab code/wiki search does not provide modification dates. Use issues or merge_requests for date-filtered search.'
