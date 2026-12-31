@@ -15,7 +15,7 @@ interface ChatPanelLayoutProps {
   panel: ReactNode
   collapsed: boolean
   /** The panel takes the whole chat area and the conversation steps aside. */
-  expanded: boolean
+  fullscreen: boolean
   /** The panel holds nothing; on a phone, where the navigation toggle already sits above, its opener hides. */
   empty?: boolean
   activityCount?: number
@@ -36,7 +36,7 @@ export function ChatPanelLayout({
   header,
   panel,
   collapsed,
-  expanded,
+  fullscreen,
   empty = false,
   activityCount = 0,
   onOpen,
@@ -56,7 +56,7 @@ export function ChatPanelLayout({
       <div
         className={cn(
           header ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'contents',
-          !collapsed && (expanded ? 'hidden' : 'max-md:hidden')
+          !collapsed && (fullscreen ? 'hidden' : 'max-md:hidden')
         )}
       >
         {header && <div className={RESOURCE_HEADER_CLASSES.content}>{header}</div>}
@@ -98,9 +98,9 @@ export function ChatPanelLayout({
 }
 
 interface ChatPanelControlsProps {
-  expanded: boolean
+  fullscreen: boolean
   /** Absent where the chat area has no room for a split, so the panel stays whole. */
-  onToggleExpanded?: () => void
+  onToggleFullscreen?: () => void
   onClose: () => void
 }
 
@@ -108,16 +108,20 @@ interface ChatPanelControlsProps {
  * The open panel's own commands at the end of its tab row: expand to the whole chat area (or
  * back to half) and close. Below `md` the panel already covers the chat, so expand hides.
  */
-export function ChatPanelControls({ expanded, onToggleExpanded, onClose }: ChatPanelControlsProps) {
+export function ChatPanelControls({
+  fullscreen,
+  onToggleFullscreen,
+  onClose,
+}: ChatPanelControlsProps) {
   return (
     <>
-      {onToggleExpanded && (
+      {onToggleFullscreen && (
         <TabStripAction
-          aria-label={expanded ? 'Restore split panel' : 'Expand panel'}
-          onClick={onToggleExpanded}
+          aria-label={fullscreen ? 'Restore split panel' : 'Expand panel'}
+          onClick={onToggleFullscreen}
           className='max-md:hidden'
         >
-          {expanded ? (
+          {fullscreen ? (
             <Shrink className={RESOURCE_TAB_ICON_CLASS} />
           ) : (
             <Expand className={RESOURCE_TAB_ICON_CLASS} />
@@ -134,28 +138,28 @@ export function ChatPanelControls({ expanded, onToggleExpanded, onClose }: ChatP
 interface ChatPanelContentProps {
   children: ReactNode
   collapsed: boolean
-  expanded: boolean
+  fullscreen: boolean
   className?: string
   onInteraction?: () => void
 }
 
 /**
- * The panel's own box: half the chat area beside the conversation, or all of it when expanded.
- * `data-expanded` tells the browser session which share of the window the panel follows. Expanded,
+ * The panel's own box: half the chat area beside the conversation, or all of it when fullscreen.
+ * `data-expanded` tells the browser session which share of the window the panel follows. Fullscreen,
  * the panel's start is where the chat header's was, so its tabs clear the navigation toggle that
  * overlays that corner on narrower screens.
  */
 export function ChatPanelContent({
   children,
   collapsed,
-  expanded,
+  fullscreen,
   className,
   onInteraction,
 }: ChatPanelContentProps) {
   return (
     <div
       data-mothership-panel=''
-      data-expanded={(!collapsed && expanded) || undefined}
+      data-expanded={(!collapsed && fullscreen) || undefined}
       onPointerDownCapture={onInteraction}
       onKeyDownCapture={onInteraction}
       inert={collapsed}
@@ -164,7 +168,7 @@ export function ChatPanelContent({
         'relative z-10 flex h-full flex-none flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:absolute max-md:inset-0 max-md:w-full! max-md:border-l-0 max-md:transition-none',
         collapsed
           ? 'w-0 border-l-0 max-md:hidden'
-          : expanded
+          : fullscreen
             ? 'w-full [--resource-panel-inline-start:var(--mobile-navigation-reserve,var(--resource-header-end-inset))]'
             : 'w-1/2 border-l',
         '[--workspace-content-title-bar-inset:0px]',

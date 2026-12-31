@@ -21,7 +21,7 @@ const SCOPE = 'chat-panel-fixture'
 function ChatPanelFixture() {
   const host = useRef<HTMLDivElement>(null)
   const [collapsed, setCollapsed] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
   const [browsing, setBrowsing] = useState(false)
 
   useEffect(() => {
@@ -48,21 +48,21 @@ function ChatPanelFixture() {
   }
   const close = () => {
     setCollapsed(true)
-    setExpanded(false)
+    setFullscreen(false)
   }
 
   return (
     <div className='h-[600px]'>
       <ChatPanelLayout
         collapsed={collapsed}
-        expanded={expanded}
+        fullscreen={fullscreen}
         onOpen={() => setCollapsed(false)}
         panel={
-          <ChatPanelContent collapsed={collapsed} expanded={expanded}>
+          <ChatPanelContent collapsed={collapsed} fullscreen={fullscreen}>
             <div className='flex h-12 items-center justify-end px-2'>
               <ChatPanelControls
-                expanded={expanded}
-                onToggleExpanded={() => setExpanded(!expanded)}
+                fullscreen={fullscreen}
+                onToggleFullscreen={() => setFullscreen(!fullscreen)}
                 onClose={close}
               />
             </div>
