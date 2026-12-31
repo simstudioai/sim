@@ -48,6 +48,7 @@ import {
   AzureIcon,
   BambooHRIcon,
   BitbucketIcon,
+  BitpontIcon,
   BoxCompanyIcon,
   BrandfetchIcon,
   BrexIcon,
@@ -1774,6 +1775,71 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'engineering',
       tags: ['project-management', 'automation'],
       alsoIntegrations: ['jira'],
+    },
+  ],
+  bitpont: [
+    {
+      icon: BitpontIcon,
+      title: 'SOL sale estimate',
+      prompt:
+        'When I enter a SOL amount, get a Bitpont quote and return the estimated USDC, minimum USDC, fee and quote time in a table.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['finance', 'quotes'],
+    },
+    {
+      icon: BitpontIcon,
+      title: 'SOL purchase budget',
+      prompt:
+        'On a manual run, quote my USDC budget for SOL with Bitpont. Compare the minimum SOL output to a target I enter and show the difference in SOL.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['finance', 'budgeting'],
+    },
+    {
+      icon: BitpontIcon,
+      title: 'Daily swap estimate log',
+      prompt:
+        'Each morning, quote the same SOL amount with Bitpont and append the UTC time, input, estimated USDC, minimum USDC and fee to a Sim table. Skip unavailable quotes.',
+      modules: ['scheduled', 'workflows', 'tables'],
+      category: 'operations',
+      tags: ['monitoring', 'quotes'],
+    },
+    {
+      icon: BitpontIcon,
+      title: 'Quote comparison by size',
+      prompt:
+        'When I supply two SOL amounts, get a separate Bitpont quote for each. Show the minimum USDC per SOL for each size using decimal arithmetic and include both quote times.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['comparison', 'finance'],
+    },
+    {
+      icon: BitpontIcon,
+      title: 'USDC contractor payment review',
+      prompt:
+        'On demand, review a two-column payment CSV with Bitpont using the public sender address and run ID I provide. Compare the total USDC and recipient count with my approved figures. Return only totals and discrepancies.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['payments', 'reconciliation'],
+    },
+    {
+      icon: BitpontIcon,
+      title: 'Payout batch checklist',
+      prompt:
+        'When I supply a Solana sender, run ID and payment CSV, review the plan with Bitpont. Return one checklist row per batch with its number, USDC total and recipient count. Exclude addresses.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['payments', 'review'],
+    },
+    {
+      icon: BitpontIcon,
+      title: 'Payout reserve check',
+      prompt:
+        'On a manual run, compare the Bitpont payment plan total from my sender, run ID and CSV to my USDC balance less a reserve I specify. Return a surplus or shortfall in USDC. Keep SOL network fees separate.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['budgeting', 'payments'],
     },
   ],
   box: [

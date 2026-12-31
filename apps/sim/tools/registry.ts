@@ -653,6 +653,7 @@ import {
   bitbucketStopPipelineTool,
   bitbucketTriggerPipelineTool,
 } from '@/tools/bitbucket'
+import { bitpontPlanTool, bitpontQuoteTool } from '@/tools/bitpont'
 import {
   boxCopyFileTool,
   boxCreateFolderTool,
@@ -8292,6 +8293,8 @@ export const tools: Record<string, ExecutableToolConfig> = {
   bitbucket_request_pull_request_changes: bitbucketRequestPullRequestChangesTool,
   bitbucket_stop_pipeline: bitbucketStopPipelineTool,
   bitbucket_trigger_pipeline: bitbucketTriggerPipelineTool,
+  bitpont_plan: bitpontPlanTool,
+  bitpont_quote: bitpontQuoteTool,
   box_copy_file: boxCopyFileTool,
   box_create_folder: boxCreateFolderTool,
   box_delete_file: boxDeleteFileTool,

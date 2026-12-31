@@ -607,6 +607,8 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   bitbucket_request_pull_request_changes: 'bitbucket',
   bitbucket_stop_pipeline: 'bitbucket',
   bitbucket_trigger_pipeline: 'bitbucket',
+  bitpont_plan: 'bitpont',
+  bitpont_quote: 'bitpont',
   box_copy_file: 'box',
   box_create_folder: 'box',
   box_delete_file: 'box',

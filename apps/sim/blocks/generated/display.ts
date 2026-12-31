@@ -40,6 +40,7 @@ import {
   AzureIcon,
   BambooHRIcon,
   BitbucketIcon,
+  BitpontIcon,
   BoxCompanyIcon,
   BrainIcon,
   BrandfetchIcon,
@@ -631,6 +632,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     iconColor: '#2684FF',
     icon: BitbucketIcon,
+  },
+  bitpont: {
+    type: 'bitpont',
+    name: 'Bitpont',
+    category: 'tools',
+    bgColor: '#072E2C',
+    iconColor: '#16805B',
+    icon: BitpontIcon,
   },
   box: {
     type: 'box',

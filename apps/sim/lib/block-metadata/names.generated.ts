@@ -29,6 +29,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   azure_devops_v2: 'Azure DevOps',
   bamboohr: 'BambooHR',
   bitbucket: 'Bitbucket',
+  bitpont: 'Bitpont',
   box_v2: 'Box',
   brandfetch: 'Brandfetch',
   brex_v2: 'Brex',

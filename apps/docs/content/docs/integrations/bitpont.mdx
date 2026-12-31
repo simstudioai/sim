@@ -1,0 +1,90 @@
+---
+title: Bitpont
+description: Quote Solana swaps and review USDC payouts
+integration:
+  type: "bitpont"
+  color: "#072E2C"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+Use [Bitpont](https://www.bitpont.com/) to check Solana swap estimates or review USDC payments before opening your wallet. Both actions work without an API key.
+
+- **Get Solana Swap Quote** estimates a trade between SOL and USDC. Select the asset to sell and enter up to nine decimal places for SOL or six for USDC. Compare the estimate, minimum output and fee in the output asset. Only quotes with a verified output fee are shown. Check `servedAt` and request a fresh quote before signing.
+- **Review Solana USDC Payouts** checks each recipient and amount against an unsigned plan. Enter a public sender address and a unique review ID with 16 to 64 lowercase letters, digits or hyphens. Paste plain text with the header `address,amount` followed by one line per recipient. Use 1 to 500 distinct public addresses and decimal USDC amounts, such as `12.000001`. Omit quotes and additional columns.
+
+Check `totalUsdc` and each batch against your records. Open `reviewUrl` and import the same CSV again on Bitpont. The link carries no recipient data.
+
+Bitpont receives the public addresses, amounts and review ID during planning. Sim may retain them in workflow history. Only use data you may share. Never include a private key, recovery phrase or payroll notes.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Get a SOL or USDC swap estimate or compare a payment CSV with an unsigned Solana USDC plan. This block never signs or submits a transaction.
+
+## Actions
+
+### Get Solana Swap Quote
+
+Estimate a SOL to USDC or USDC to SOL swap with 50 basis points of slippage tolerance. No trade is submitted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `asset` | string | Yes | Asset to sell on Solana, SOL or USDC |
+| `amount` | string | Yes | Positive decimal amount to sell in the input asset |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `inputAsset` | string | Asset sold |
+| `inputAmount` | string | Decimal input quantity |
+| `outputAsset` | string | Asset received |
+| `estimated` | string | Estimated output quantity |
+| `minimum` | string | Minimum output quantity |
+| `outputFee` | string | Fee in the output asset |
+| `feeBps` | number | Output fee in basis points |
+| `slippageBps` | number | Slippage tolerance in basis points |
+| `servedAt` | string | Time the quote was served in UTC |
+| `submitted` | boolean | Always false for quotes |
+| `reviewUrl` | string | Open the pair on Bitpont to request a fresh quote |
+
+</ReferenceDetails>
+
+### Review Solana USDC Payouts
+
+Check a CSV against an unsigned Solana USDC payment plan. Public addresses and amounts go to Bitpont. No funds are transferred.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `wallet` | string | Yes | Public Solana address of the sender |
+| `runId` | string | Yes | Unique review ID with 16 to 64 lowercase letters, digits or hyphens |
+| `csv` | string | Yes | Plain CSV with address,amount header and 1 to 500 distinct recipients. Use decimal USDC amounts. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `recipients` | number | Number of verified recipients |
+| `totalUsdc` | string | Total decimal USDC amount |
+| `batches` | array | Checked payment groups |
+|   ↳ `batch` | number | One-based group number |
+|   ↳ `recipients` | number | Recipient count for this group |
+|   ↳ `usdc` | string | Decimal USDC total for this group |
+| `submitted` | boolean | Always false for payment plans |
+| `servedAt` | string | Time the plan was served in UTC |
+| `reviewUrl` | string | Open Bitpont to review the same CSV |
+
+</ReferenceDetails>
+
+
