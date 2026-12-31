@@ -45,7 +45,7 @@ export default function ResetPasswordPage() {
   if (!token) {
     return (
       <AuthStatusContent
-        title='Reset link invalid'
+        title='Invalid reset link'
         description='This reset link is incomplete. Request a new one from sign in.'
       >
         <AuthLinkButton href='/login' variant='primary'>
