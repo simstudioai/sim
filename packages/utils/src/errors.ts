@@ -22,14 +22,6 @@ export function getErrorMessage(value: unknown, fallback?: string): string {
   return fallback ?? String(value)
 }
 
-/** The `message` (or `error`) string an error response body carries, if it has one. */
-export function readErrorBodyMessage(body: unknown): string | undefined {
-  if (!body || typeof body !== 'object') return undefined
-  const record = body as Record<string, unknown>
-  const message = record.message ?? record.error
-  return typeof message === 'string' && message.length > 0 ? message : undefined
-}
-
 /**
  * Returns PostgreSQL error code (e.g. `23505` for unique_violation) when present on a thrown value.
  * Normalizes common Drizzle / `postgres` driver shapes and walks `cause` chains.
