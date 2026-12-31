@@ -14,7 +14,10 @@ import { MoreHorizontal, Plus, Task } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { requestNewMothershipChat } from '@/lib/mothership/events'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
+import {
+  type OrganizationChat,
+  organizationChatDeleteRedirect,
+} from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
@@ -116,12 +119,8 @@ export function ChatsSection({
   const actions = useSidebarChatActions({
     owner: { organizationId },
     chats,
-    getDeleteRedirect: (deletedChat) => {
-      const routes = organizationRoutes(organizationId)
-      return deletedChat.href.startsWith(`${routes.searchChats}/`)
-        ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
-        : routes.home
-    },
+    getDeleteRedirect: (deletedChat) =>
+      organizationChatDeleteRedirect(organizationId, deletedChat.href),
   })
   const { hover, rename, selectedChats, menuOpenChatId } = actions
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')

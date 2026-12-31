@@ -388,6 +388,28 @@ export function useChatResourcePanel(
     [addResource, showResourceFromUser]
   )
 
+  /**
+   * A resource added from the composer (+ Add resources, a mention). Where the panel would cover
+   * the chat, it marks the opener instead, as the agent's resource events do, so the person keeps
+   * typing; beside the chat it opens as any other resource the user asks for.
+   */
+  const addResourceFromComposer = useCallback(
+    (resource: MothershipResource) => {
+      const keepChatVisible =
+        isResourceCollapsedRef.current && (isMobileViewport() || !panelFitsRef.current)
+      if (!keepChatVisible) {
+        addResourceFromUser(resource)
+        return
+      }
+      const resourceId = getChatResourceSelectionId(resource)
+      resourceSelectionOwnedByUserRef.current = true
+      addResource(resource)
+      selectResourceFromUser(resourceId)
+      setResourceActivityIds((current) => new Set(current).add(resourceId))
+    },
+    [addResource, addResourceFromUser, selectResourceFromUser]
+  )
+
   const handleResourceInteraction = useCallback(() => {
     resourceSelectionOwnedByUserRef.current = true
   }, [])
@@ -472,6 +494,7 @@ export function useChatResourcePanel(
     openPanel,
     selectResourceFromUser,
     addResourceFromUser,
+    addResourceFromComposer,
     handleResourceInteraction,
     prepareResourceViewForAgentTurn,
   }

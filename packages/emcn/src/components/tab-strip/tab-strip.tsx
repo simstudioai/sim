@@ -23,6 +23,7 @@ import {
 } from 'framer-motion'
 import { Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { horizontalWheelPosition } from '../../lib/horizontal-wheel'
 import { Button } from '../button/button'
 import { forcedColorsSelectedClass } from '../chip/chrome'
 import { OverflowText } from '../overflow-text/overflow-text'
@@ -242,22 +243,6 @@ interface TabStripBaseProps {
  */
 export function tabStripItemSelector(id: string): string {
   return `[data-tab-strip-item="${CSS.escape(id)}"]`
-}
-
-/** Final horizontal position for a wheel gesture, or null when it cannot move the strip. */
-function tabStripWheelPosition(
-  scrollLeft: number,
-  scrollWidth: number,
-  clientWidth: number,
-  deltaX: number,
-  deltaY: number
-): number | null {
-  const maxScrollLeft = Math.max(0, scrollWidth - clientWidth)
-  if (maxScrollLeft === 0) return null
-  const delta = Math.abs(deltaX) >= Math.abs(deltaY) ? deltaX : deltaY
-  if (delta === 0) return null
-  const next = Math.max(0, Math.min(maxScrollLeft, scrollLeft + delta))
-  return next === scrollLeft ? null : next
 }
 
 /**
@@ -693,7 +678,7 @@ export function TabStrip({
     const handleWheel = (event: WheelEvent) => {
       const node = scrollNodeRef.current
       if (!node) return
-      const next = tabStripWheelPosition(
+      const next = horizontalWheelPosition(
         node.scrollLeft,
         node.scrollWidth,
         node.clientWidth,

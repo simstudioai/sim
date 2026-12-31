@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  bindHorizontalWheelScroll,
   Button,
   Chip,
   chipIconSlotClass,
@@ -147,6 +148,7 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   // that was still empty when the hook first ran.
   const [row, setRow] = useState<HTMLDivElement | null>(null)
   const edges = useScrollEdges(row, { axis: 'x' })
+  useEffect(() => (row ? bindHorizontalWheelScroll(row) : undefined), [row])
   const reads = [...(searchOrganizationId ? [history] : []), ...(chatsEnabled ? [chats] : [])]
   // Recents keeps its place from the first paint, its row blank until both reads settle, so the
   // sections under it never move.

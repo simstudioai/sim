@@ -1,5 +1,6 @@
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationMothershipChats } from '@/hooks/queries/mothership-chats'
 
 export interface OrganizationChat {
@@ -18,6 +19,17 @@ export function organizationChatHref(organizationId: string, chat: { id: string;
   return chat.mode === 'assistant'
     ? organizationRoutes(organizationId).searchChat(chat.id)
     : organizationRoutes(organizationId).chat(chat.id)
+}
+
+/**
+ * Where the page goes when the chat open at `href` is deleted: Home, in Assistant mode for an
+ * Assistant chat.
+ */
+export function organizationChatDeleteRedirect(organizationId: string, href: string) {
+  const routes = organizationRoutes(organizationId)
+  return href.startsWith(`${routes.searchChats}/`)
+    ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
+    : routes.home
 }
 
 /** Lists only the current member's private organization conversations. */
