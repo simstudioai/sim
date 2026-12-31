@@ -115,8 +115,12 @@ export function createReferenceCapture({
   async function capture(sessionId: string, requestId: string) {
     if (requests.has(requestId)) return
     requests.set(requestId, true)
-    if (!navigator.userActivation.isActive || !enabled) {
+    if (!enabled) {
       replyError(sessionId, requestId, 'Turn on Reference current page and send again.')
+      return
+    }
+    if (!navigator.userActivation.isActive) {
+      replyError(sessionId, requestId, "Couldn't attach the page. Send again.")
       return
     }
     const manualError = manualCaptureError()
