@@ -532,12 +532,16 @@ it('bills only the execution fee when the caller and the approver both send a co
   expect(billed).toEqual([{ category: 'fixed', description: 'execution_fee' }])
 })
 
-it('resumes a run holding a large value its child workflow stored', async () => {
-  const largeOutputChars = LARGE_VALUE_THRESHOLD_BYTES + 1
-  const childWorkflowId = await deployChain([
+const LARGE_OUTPUT_CHARS = LARGE_VALUE_THRESHOLD_BYTES + 1
+
+const deployLargeOutputChild = () =>
+  deployChain([
     createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
-    code(generateId(), 'Big', `return 'x'.repeat(${largeOutputChars})`),
+    code(generateId(), 'Big', `return 'x'.repeat(${LARGE_OUTPUT_CHARS})`),
   ])
+
+it('resumes a run holding a large value its child workflow stored', async () => {
+  const childWorkflowId = await deployLargeOutputChild()
   const workflowId = await deployChain([
     createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
     callWorkflow(generateId(), childWorkflowId),
@@ -554,6 +558,44 @@ it('resumes a run holding a large value its child workflow stored', async () => 
   expect(resumed).toMatchObject({
     kind: 'sync',
     success: true,
-    output: { result: largeOutputChars },
+    output: { result: LARGE_OUTPUT_CHARS },
   })
+})
+
+it('streams a large value a child workflow stores after the resume', async () => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    approval(generateId()),
+    callWorkflow(generateId(), await deployLargeOutputChild()),
+  ])
+  const started = await executeWorkflowOperation.execute({
+    principal: createSessionPrincipal({ userId: starterId, sessionId: generateId() }),
+    input: {
+      workflowId,
+      requestId: generateId(),
+      input: {},
+      mode: 'stream',
+      selectedOutputs: ['child.result.result'],
+      requestHeaders: new Headers(),
+    },
+  })
+  if (!started.ok || !('stream' in started)) throw new Error('Expected the run to stream')
+  await started.stream.text()
+  const { executionId, contextId } = await pausedPoint(started.executionId)
+
+  const resumed = await resumeWorkflowRun.execute({
+    principal: createPersonalApiKeyPrincipal({ userId: starterId, keyId: generateId() }),
+    input: {
+      workflowId,
+      runId: executionId,
+      contextId,
+      resumeInput: { approved: true },
+      surface: 'legacy',
+    },
+    request: new NextRequest('http://localhost:3000/api/resume', { method: 'POST' }),
+  })
+  if (resumed.kind !== 'stream') throw new Error('Expected the resume to stream')
+  const frames = await new Response(resumed.stream).text()
+  expect(frames.match(/"event":"error".{0,200}/)?.[0]).toBeUndefined()
+  expect(frames.length).toBeGreaterThan(LARGE_OUTPUT_CHARS)
 })
