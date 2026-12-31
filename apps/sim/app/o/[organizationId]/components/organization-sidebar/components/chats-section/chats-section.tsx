@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Button,
   chipVariants,
   cn,
   MenuLoadingRow,
@@ -9,10 +10,13 @@ import {
   rowActionsGroupClass,
   Section,
 } from '@sim/emcn'
-import { MoreHorizontal, Task } from '@sim/emcn/icons'
+import { MoreHorizontal, Plus, Task } from '@sim/emcn/icons'
+import { useRouter } from 'next/navigation'
+import { requestNewMothershipChat } from '@/lib/mothership/events'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
+import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import {
@@ -121,6 +125,17 @@ export function ChatsSection({
   })
   const { hover, rename, selectedChats, menuOpenChatId } = actions
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
+  const router = useRouter()
+  const { mothershipAvailable, canBuild } = useOrganizationContext()
+  /** An open Home starts over in its own mode; anywhere else opens Home's default chat mode. */
+  const startNewChat = () => {
+    if (requestNewMothershipChat()) return
+    router.push(
+      serializeOrganizationHome(organizationRoutes(organizationId).home, {
+        mode: mothershipAvailable && canBuild ? 'agent' : 'assistant',
+      })
+    )
+  }
   const saveRename = () => {
     void rename.submitRename()
   }
@@ -132,6 +147,13 @@ export function ChatsSection({
         empty={null}
         collapse={collapse}
         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
+        actions={
+          isCollapsed ? undefined : (
+            <Button aria-label='New chat' variant='quiet' size='icon-sm' onClick={startNewChat}>
+              <Plus className='size-4' />
+            </Button>
+          )
+        }
       >
         {isCollapsed ? (
           <div className='px-2'>

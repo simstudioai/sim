@@ -529,10 +529,14 @@ try {
   await check('New chat stays in Assistant and starts with a fresh draft', async () => {
     await page.goto(`${baseUrl.origin}${root}/search/chat/${assistantId}`)
     await expect(page.getByText(answer, { exact: true })).toBeVisible()
-    // A chat carries one top bar (its name and New), not the Home mode tabs.
+    // A chat's top bar carries only its name, not the Home mode tabs; New chat is beside the
+    // sidebar's Chats.
     await expect(page.getByRole('navigation', { name: 'Home modes' })).toHaveCount(0)
     await capture('assistant-conversation-desktop')
-    await page.getByRole('button', { name: 'New chat', exact: true }).click()
+    await page
+      .getByRole('complementary', { name: 'Organization sidebar' })
+      .getByRole('button', { name: 'New chat', exact: true })
+      .click()
     await expect(page).toHaveURL(`${baseUrl.origin}${root}/home?mode=assistant`)
     await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('')
     await expect(
@@ -672,7 +676,10 @@ try {
         assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
         assert.equal(new URL(page.url()).searchParams.get('updated'), '7d')
         await composer.fill('An unsent follow-up')
-        await page.getByRole('button', { name: 'New chat', exact: true }).click()
+        await page
+          .getByRole('complementary', { name: 'Organization sidebar' })
+          .getByRole('button', { name: 'New chat', exact: true })
+          .click()
         await expect(page).toHaveURL(`${baseUrl.origin}${root}/home?mode=assistant`)
         await expect(composer).toHaveValue('')
         await composer.fill('A distinct new conversation')

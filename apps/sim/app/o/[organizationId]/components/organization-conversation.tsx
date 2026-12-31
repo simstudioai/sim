@@ -13,7 +13,6 @@ import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
@@ -41,7 +40,6 @@ import { organizationDraftKey } from '@/app/o/[organizationId]/home/drafts'
 import {
   organizationHomeParsers,
   organizationHomeUrlKeys,
-  serializeOrganizationHome,
 } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-header'
@@ -111,11 +109,8 @@ interface OrganizationConversationProps {
   userName?: string
   chatId?: string
   requestMode: ChatRequestMode
-  /** Home's top bar over the landing: the mode tabs and New. A chat shows its title instead. */
+  /** Home's top bar over the landing: the mode tabs. A chat shows its title instead. */
   header?: ReactNode
-  /** Starts over from a chat's top bar; without it, New opens this mode's Home. */
-  onNew?: () => void
-  newPending?: boolean
   panelOptions?: {
     /** The Chrome new tab's Home layout, with the new tab extension's origins for Most visited. */
     homeLayout?: { origins: readonly string[] }
@@ -159,8 +154,6 @@ function OrganizationConversationContent({
   chatId,
   requestMode: destinationMode,
   header,
-  onNew,
-  newPending = false,
   active = true,
   summaryRequest,
   onSummaryConsumed,
@@ -171,7 +164,6 @@ function OrganizationConversationContent({
     canBuild,
     viewer: { userId },
   } = useOrganizationContext()
-  const router = useRouter()
   const embedded = Boolean(panelOptions)
   const compact = embedded && !panelOptions?.homeLayout
   const planEnabled = useFeatureFlag('mothership-plan-mode')
@@ -253,16 +245,6 @@ function OrganizationConversationContent({
       <ChatHeader
         owner={{ organizationId: organization.id }}
         chatId={chat.resolvedChatId ?? chatId}
-        newPending={newPending}
-        onNew={
-          onNew ??
-          (() =>
-            router.push(
-              serializeOrganizationHome(organizationRoutes(organization.id).home, {
-                mode: destinationMode === 'assistant' ? 'assistant' : 'agent',
-              })
-            ))
-        }
       />
     ) : undefined
   const assistantSearchLevel = 'fast'
