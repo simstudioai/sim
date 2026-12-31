@@ -61,6 +61,9 @@ describe('refusedFileContent', () => {
   })
 
   it('refuses bytes that are not the format the declared type names', () => {
+    expect(refusedFileContent('upload', HTML, 'application/x-pdf')).toMatch(
+      /valid application\/x-pdf/
+    )
     expect(refusedFileContent('avatar', HTML, 'image/png; charset=utf-8')).toMatch(
       /valid image\/png/
     )

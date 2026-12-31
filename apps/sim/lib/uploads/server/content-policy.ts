@@ -159,6 +159,14 @@ const SIGNATURE_BY_EXTENSION = new Map<string, (head: Buffer) => boolean>([
   ['avif', isIsoMedia],
 ])
 
+/** Declared types that name a checked format under another spelling. */
+const TYPE_ALIASES = new Map([['application/x-pdf', 'pdf']])
+
+function declaredTypeExtension(declaredType: string): string | null {
+  const type = declaredType.split(';')[0].trim().toLowerCase()
+  return TYPE_ALIASES.get(type) ?? getExtensionFromMimeType(type)
+}
+
 /** Why a file with this name may not be stored, known before any of its bytes arrive; null if it may. */
 export function refusedFileName(name: string): string | null {
   const extension = getFileExtension(name)
@@ -171,11 +179,12 @@ export function refusedFileName(name: string): string | null {
  * Why Sim will not store a file, judged on the server from its name and leading bytes
  * ({@link CONTENT_CHECK_BYTES} of them), never from its size or declared type alone; null if it
  * will. Programs and installers are refused by extension and by executable header. A file whose
- * extension or declared type names a format with a reliable signature must look like that kind of
- * file: an image extension needs a raster image, an Office extension a ZIP or OLE container or the
- * source text Sim compiles generated documents from, a video extension a video container. Every
- * other file, from code to 3D and game assets, is stored as it is, since stored files are only ever
- * served as downloads or type-checked previews.
+ * extension or declared type names one of the formats in {@link SIGNATURE_BY_EXTENSION} (images,
+ * PDF, Office and OpenDocument files, ZIP and EPUB archives, audio and video) must look like that
+ * kind of file: an image extension needs a raster image, an Office extension a ZIP or OLE
+ * container or the source text Sim compiles generated documents from. Every other file, from code
+ * to 3D and game assets, is stored as it is, since stored files are only ever served as downloads
+ * or type-checked previews.
  */
 export function refusedFileContent(
   name: string,
@@ -191,7 +200,7 @@ export function refusedFileContent(
   if (SIGNATURE_BY_EXTENSION.get(extension)?.(head) === false) {
     return `${name} isn't a valid .${extension} file`
   }
-  const typeExtension = declaredType ? getExtensionFromMimeType(declaredType) : null
+  const typeExtension = declaredType ? declaredTypeExtension(declaredType) : null
   if (typeExtension && SIGNATURE_BY_EXTENSION.get(typeExtension)?.(head) === false) {
     return `${name} isn't a valid ${declaredType} file`
   }
