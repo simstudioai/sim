@@ -830,7 +830,7 @@ const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
   'knowledge-graphs': { label: 'Knowledge graphs', icon: Brain },
   'recently-deleted': { label: 'Recently deleted', icon: Trash },
   integrations: { label: 'Search sources', icon: Integration },
-  meetings: { label: 'Meeting notes', icon: Mic },
+  meetings: { label: 'Meetings', icon: Mic },
   workspaces: { label: 'Workspaces', icon: Workspaces },
   grants: { label: 'Grants', icon: Hand },
   'api-keys': { label: 'API keys', icon: TerminalWindow },

@@ -12,7 +12,7 @@ interface DeleteMeetingModalProps {
   onDeleted?: () => void
 }
 
-/** Asks before moving a meeting to Recently deleted, from its page or the list. */
+/** Asks before moving a meeting to Recently deleted in Settings, from its page or the list. */
 export function DeleteMeetingModal({
   organizationId,
   meeting,
@@ -25,7 +25,7 @@ export function DeleteMeetingModal({
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Delete ${meeting.title}`}
-      text='People you shared it with lose access. You can restore it from Recently deleted'
+      text='People you shared it with lose access. You can restore it from Recently deleted in Settings'
       confirm={{
         label: 'Delete',
         pendingLabel: 'Deleting…',

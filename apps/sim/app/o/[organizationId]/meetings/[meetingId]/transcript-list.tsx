@@ -20,6 +20,9 @@ import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search
 import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 
+/** The timestamp column, which a line still being spoken also leaves blank at the same width. */
+export const TIMESTAMP_COLUMN = 'w-14 shrink-0'
+
 const ROW_HEIGHT_ESTIMATE = 64
 const ROW_OVERSCAN = 8
 
@@ -72,7 +75,10 @@ function TranscriptRowContent({
     >
       <Button
         variant='ghost'
-        className='h-5 w-14 shrink-0 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
+        className={cn(
+          TIMESTAMP_COLUMN,
+          'h-5 justify-start self-start p-0 text-caption leading-5 whitespace-nowrap tabular-nums focus-visible:underline'
+        )}
         aria-label={`Go to ${time}`}
         onClick={() => onSelect(line.seq)}
       >

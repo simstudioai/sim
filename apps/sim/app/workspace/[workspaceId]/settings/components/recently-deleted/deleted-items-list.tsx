@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import { ActivityRow, ChipTabs, cn } from '@sim/emcn'
-import { Undo } from '@sim/emcn/icons'
+import { Mic, Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -10,7 +10,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
-import type { RecentlyDeletedFilter } from '@/lib/api/contracts/recently-deleted'
+import type { RecentlyDeletedItem } from '@/lib/api/contracts/recently-deleted'
 import {
   type ColumnOption,
   type SortConfig,
@@ -19,21 +19,13 @@ import {
 import { RESOURCE_REGISTRY } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/types'
 
-export type DeletedResourceType =
-  | 'workflow'
-  | 'table'
-  | 'knowledge'
-  | 'file'
-  | 'folder'
-  | 'workspace_folder'
-  | 'knowledge_folder'
-  | 'table_folder'
-  | 'chat'
+/** A workspace's deleted kinds, and the organization's meetings. */
+type DeletedResourceType = RecentlyDeletedItem['type'] | 'meeting'
 
-export interface DeletedResource {
+export interface DeletedResource<Type extends DeletedResourceType = DeletedResourceType> {
   id: string
   name: string
-  type: DeletedResourceType
+  type: Type
   /** Absent when the source doesn't record it; the row then omits the date. */
   deletedAt?: Date
   /** The parent folder, for a folder row. */
@@ -48,7 +40,7 @@ const SORT_OPTIONS: ColumnOption[] = [
 
 const ICON_CLASS = 'size-4 shrink-0'
 
-const RESOURCE_TYPE_TO_MOTHERSHIP: Record<DeletedResourceType, MothershipResourceType> = {
+const RESOURCE_TYPE_TO_MOTHERSHIP: Record<RecentlyDeletedItem['type'], MothershipResourceType> = {
   workflow: 'workflow',
   folder: 'folder',
   workspace_folder: 'filefolder',
@@ -60,17 +52,6 @@ const RESOURCE_TYPE_TO_MOTHERSHIP: Record<DeletedResourceType, MothershipResourc
   chat: 'task',
 }
 
-/** Labels for {@link RECENTLY_DELETED_FILTERS}, which owns the order. */
-const TABS: { value: RecentlyDeletedFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'chat', label: 'Chats' },
-  { value: 'table', label: 'Tables' },
-  { value: 'file', label: 'Files' },
-  { value: 'knowledge', label: 'Knowledge bases' },
-  { value: 'workflow', label: 'Workflows' },
-  { value: 'folder', label: 'Folders' },
-]
-
 const TYPE_LABEL: Record<DeletedResourceType, string> = {
   workflow: 'Workflow',
   folder: 'Folder',
@@ -81,6 +62,7 @@ const TYPE_LABEL: Record<DeletedResourceType, string> = {
   knowledge: 'Knowledge base',
   file: 'File',
   chat: 'Chat',
+  meeting: 'Meeting',
 }
 
 interface ResourceIconProps {
@@ -88,6 +70,8 @@ interface ResourceIconProps {
 }
 
 function ResourceIcon({ resource }: ResourceIconProps) {
+  if (resource.type === 'meeting')
+    return <Mic className={cn(ICON_CLASS, 'text-[var(--text-icon)]')} />
   const mothershipType = RESOURCE_TYPE_TO_MOTHERSHIP[resource.type]
   const config = RESOURCE_REGISTRY[mothershipType]
   return config.renderTabIcon(
@@ -109,12 +93,16 @@ function ResourceIcon({ resource }: ResourceIconProps) {
  */
 const PAUSED_AUTOMATION_TYPES = new Set<DeletedResourceType>(['workflow', 'folder'])
 
-interface DeletedItemsListProps {
+interface DeletedItemsListProps<Item extends DeletedResource, Tab extends string> {
   search: { value: string; onChange: (value: string) => void; placeholder: string }
   sort: Omit<SortConfig, 'options'>
-  /** The type tabs; omitted where only one type can be deleted. */
-  tabs?: { value: RecentlyDeletedFilter; onChange: (tab: RecentlyDeletedFilter) => void }
-  items: DeletedResource[]
+  /** The type tabs, `All` first; omitted where only one type can be deleted. */
+  tabs?: {
+    options: readonly { value: Tab; label: string }[]
+    value: Tab
+    onChange: (tab: Tab) => void
+  }
+  items: Item[]
   /** What the items are, plural and lowercase, for the empty and load-error lines. */
   noun?: string
   isLoading: boolean
@@ -131,9 +119,9 @@ interface DeletedItemsListProps {
   restoringIds: ReadonlySet<string>
   restoredIds: ReadonlySet<string>
   /** Whether the viewer may restore this item. Defaults to every item. */
-  canRestore?: (resource: DeletedResource) => boolean
-  onRestore: (resource: DeletedResource) => void
-  onView: (resource: DeletedResource) => void
+  canRestore?: (resource: Item) => boolean
+  onRestore: (resource: Item) => void
+  onView: (resource: Item) => void
 }
 
 /**
@@ -141,7 +129,7 @@ interface DeletedItemsListProps {
  * View once it is back. The workspace and the organization pages both render it from their own
  * data.
  */
-export function DeletedItemsList({
+export function DeletedItemsList<Item extends DeletedResource, Tab extends string>({
   search,
   sort,
   tabs,
@@ -160,7 +148,7 @@ export function DeletedItemsList({
   canRestore = () => true,
   onRestore,
   onView,
-}: DeletedItemsListProps) {
+}: DeletedItemsListProps<Item, Tab>) {
   return (
     <SettingsPanel
       search={{
@@ -178,7 +166,7 @@ export function DeletedItemsList({
         tabs && (
           <ChipTabs
             aria-label='Deleted item types'
-            options={TABS}
+            options={tabs.options}
             value={tabs.value}
             onChange={tabs.onChange}
           />

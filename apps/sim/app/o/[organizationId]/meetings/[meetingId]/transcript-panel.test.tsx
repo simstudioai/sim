@@ -13,6 +13,7 @@ import type { TranscriptRow } from '@/app/o/[organizationId]/meetings/[meetingId
 
 /** The real list draws only the rows in view, and there is no view here. */
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-list', () => ({
+  TIMESTAMP_COLUMN: 'w-14 shrink-0',
   TranscriptList: ({ rows }: { rows: TranscriptRow[] }) => (
     <ol>
       {rows.map((row) => (

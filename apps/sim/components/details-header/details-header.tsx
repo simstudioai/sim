@@ -15,8 +15,8 @@ interface DetailsSubject {
   /** The muted data line under the title: date, length, owner, description. */
   detail?: ReactNode
   /**
-   * What a command list cannot express, first on the row: the subject's `⋯` (`RowActionsMenu`),
-   * a link elsewhere (`ChipLink`), or a picker (`ChipDropdown`).
+   * What a command list cannot express, first on the row: a link elsewhere (`ChipLink`), a picker
+   * (`ChipDropdown`), or a page's panel toggles. The subject's own commands go in `actions`.
    */
   controls?: ReactNode
   /**

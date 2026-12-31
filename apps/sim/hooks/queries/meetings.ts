@@ -99,9 +99,15 @@ export function isRefused(error: unknown): boolean {
 const retry = (failures: number, error: Error) => !isRefused(error) && failures < 1
 
 /** One view of the viewer's meetings, newest first; with a `search`, those whose title or summary holds it. */
-export function useMeetings(organizationId: string, view: MeetingView, search = '') {
+export function useMeetings(
+  organizationId: string,
+  view: MeetingView,
+  search = '',
+  { enabled = true }: { enabled?: boolean } = {}
+) {
   return useInfiniteQuery({
     queryKey: meetingKeys.list(organizationId, view, search),
+    enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ signal, pageParam }) =>
       requestJson(listMeetingsContract, {
