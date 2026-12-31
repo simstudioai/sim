@@ -11,9 +11,11 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  toast,
 } from '@sim/emcn'
 import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import type { SimLink, SimLinkBody } from '@/lib/api/contracts/sim-links'
+import { simLinkUrl } from '@/lib/navigation/paths'
 import {
   isVariableSimLinkUrl,
   SIM_LINK_DESCRIPTION_MAX_LENGTH,
@@ -21,6 +23,8 @@ import {
   simLinkFieldsSchema,
   toSimLinkName,
 } from '@/lib/sim-links/validation'
+import { SIM_LINK_ACCESS_LABELS } from '@/app/o/[organizationId]/links/columns'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCreateSimLink, useUpdateSimLink } from '@/hooks/queries/sim-links'
 
 type Field = 'name' | 'url' | 'defaultUrl' | 'description'
@@ -77,6 +81,16 @@ export function SimLinkModal({
     if (mutation.isError) mutation.reset()
   }
 
+  const announceCreated = (name: string) => {
+    toast.success('Link created', {
+      action: {
+        label: 'Copy link',
+        onClick: () => void copyWithToast(simLinkUrl(window.location.origin, name), 'link'),
+      },
+    })
+    onClose()
+  }
+
   const save = () => {
     const parsed = simLinkFieldsSchema.safeParse({
       ...draft,
@@ -91,7 +105,10 @@ export function SimLinkModal({
       return
     }
     if (link) update.mutate({ linkId: link.id, body: parsed.data }, { onSuccess: onClose })
-    else create.mutate(parsed.data, { onSuccess: onSaved ?? onClose })
+    else
+      create.mutate(parsed.data, {
+        onSuccess: onSaved ?? (() => announceCreated(parsed.data.name)),
+      })
   }
 
   const missingRequired = !draft.url.trim() || !draft.name.trim()
@@ -174,7 +191,9 @@ export function SimLinkModal({
                 disabled={!canManage || mutation.isPending}
                 onCheckedChange={(checked) => change('unlisted', checked === true)}
               >
-                <span className='text-sm text-[var(--text-primary)]'>Hide from Links</span>
+                <span className='text-sm text-[var(--text-primary)]'>
+                  {SIM_LINK_ACCESS_LABELS.unlisted}
+                </span>
               </CheckboxRow>
               <CheckboxRow
                 id={restrictEditId}
@@ -184,7 +203,7 @@ export function SimLinkModal({
                 onCheckedChange={(checked) => change('restrictEdit', checked === true)}
               >
                 <span className='text-sm text-[var(--text-primary)]'>
-                  Only the creator and admins can edit
+                  {SIM_LINK_ACCESS_LABELS.restrictEdit}
                 </span>
               </CheckboxRow>
             </div>

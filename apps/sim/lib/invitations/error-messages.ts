@@ -27,7 +27,7 @@ const INVITATION_ERROR_MESSAGES: Record<string, string> = {
     'External collaborators need their own paid plan. Upgrade, or ask the organization to invite you as a member, which uses one of their seats.',
   'disclosure-outdated':
     'This invitation changed. Reopen your invitations to review it, then accept again.',
-  'workspace-not-found': 'Workspace not found.',
+  'workspace-not-found': "The workspace for this invitation couldn't be found.",
   'server-error': "Couldn't process invitation. Try again.",
 }
 

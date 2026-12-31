@@ -629,7 +629,10 @@ describe('Search-only members in PostgreSQL', () => {
       })
     const pending = await getInvitationById(invited.invitationId)
     if (!pending) throw new Error('Expected the invitation')
-    expect(await getInvitationJoinPreview(memberId, pending)).toMatchObject({ outcome: 'blocked' })
+    expect(await getInvitationJoinPreview(memberId, pending)).toMatchObject({
+      outcome: 'blocked',
+      blockedReason: 'search-only-member',
+    })
     expect(await accept()).toEqual({ success: false, kind: 'search-only-member' })
     expect(await grantsOf(memberId)).toEqual([])
     expect((await getInvitationById(invited.invitationId))?.status).toBe('pending')

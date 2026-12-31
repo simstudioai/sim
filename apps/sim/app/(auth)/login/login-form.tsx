@@ -130,7 +130,10 @@ export default function LoginPage({
     isValidCallbackUrl &&
     isCredentialGroupConnectCallback(callbackUrl, new URL(getBaseUrl()).origin)
 
-  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
+  /** `?forgot=true` opens here, as an expired reset link's Request a new link does. */
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(
+    () => searchParams?.get('forgot') === 'true'
+  )
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState('')
   const [isSubmittingReset, setIsSubmittingReset] = useState(false)
   const [resetStatus, setResetStatus] = useState<{

@@ -14,6 +14,7 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   INSTALL_EXTENSION_ACTION,
   NEW_SIM_LINK_ACTION,
+  SIM_LINK_ACCESS_LABELS,
   SIM_LINK_COLUMNS,
   SIM_LINKS_SEARCH_PLACEHOLDER,
 } from '@/app/o/[organizationId]/links/columns'
@@ -46,11 +47,20 @@ const SORT_OPTIONS = [
   { id: 'popular', label: 'Most opened' },
 ] as const
 
-/** How the link is shared beyond the default: open to everyone and editable by any member. */
+/**
+ * The link's limits beyond the default (listed, and editable by any member), in the
+ * same words as the form's Access options.
+ */
 function accessLabel(link: SimLink): string | null {
-  const limits = [link.unlisted && 'Unlisted', link.restrictEdit && 'Restricted'].filter(Boolean)
-  return limits.length ? limits.join(', ') : null
+  const limits = [
+    link.unlisted && SIM_LINK_ACCESS_LABELS.unlisted,
+    link.restrictEdit && SIM_LINK_ACCESS_LABELS.restrictEdit,
+  ].filter(Boolean)
+  return limits.length ? limits.join(' · ') : null
 }
+
+/** Access stays out of the table until a loaded link has a limit, so it's never a blank column. */
+const SIM_LINK_COLUMNS_WITHOUT_ACCESS = SIM_LINK_COLUMNS.filter((column) => column.id !== 'access')
 
 function openLink(name: string) {
   window.open(simLinkPath(name), '_blank', 'noopener,noreferrer')
@@ -148,6 +158,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
   const showEmptyState = Boolean(data) && !links.error
+  const hasAccessLimits = loaded.some((link) => link.unlisted || link.restrictEdit)
 
   return (
     <Resource>
@@ -171,7 +182,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
         <QueryLoadError query={links} fallback="Couldn't load links" />
       )}
       <Resource.Table
-        columns={SIM_LINK_COLUMNS}
+        columns={hasAccessLimits ? SIM_LINK_COLUMNS : SIM_LINK_COLUMNS_WITHOUT_ACCESS}
         rows={rows}
         virtualized
         onRowClick={openRow}
