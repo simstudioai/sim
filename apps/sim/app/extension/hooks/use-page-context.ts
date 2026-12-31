@@ -46,7 +46,7 @@ function reduceCaptures(state: CaptureState, action: CaptureAction): CaptureStat
     snapshots.map((snapshot) => ({ kind: 'browser_page', snapshot }))
   )
   return error
-    ? { ...state, error: `${error}. Remove a page and try again.` }
+    ? { ...state, error: `${error}. Remove a page and try again` }
     : { ...state, snapshots, error: undefined }
 }
 
@@ -214,13 +214,13 @@ export function usePageContext(origins: string[], scopeKey: string) {
     const bridge = bridgeRef.current
     if (!bridge) return Promise.resolve(null)
     if (pending.current)
-      return Promise.reject(new Error('Still reading the previous page. Try again in a moment.'))
+      return Promise.reject(new Error('Still reading the previous page. Try again in a moment'))
     const requestId = generateId()
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
         if (pending.current?.requestId !== requestId) return
         pending.current = null
-        reject(new Error("The page didn't respond. Try again or turn off Reference current page."))
+        reject(new Error("The page didn't respond. Try again or turn off Reference current page"))
       }, PAGE_REFERENCE_TIMEOUT_MS)
       pending.current = { requestId, sessionId: bridge.sessionId, resolve, reject, timer }
       const message: AppToExtensionMessage = {

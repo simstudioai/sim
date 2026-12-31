@@ -19,7 +19,7 @@ function LinkDraftSignIn() {
   return (
     <ExtensionNotice
       title='Sign in to create a link'
-      description={needsSeparateTab ? 'Sign in, then return here and reload the draft.' : undefined}
+      description={needsSeparateTab ? 'Sign in, then return here and reload the draft' : undefined}
       action={
         needsSeparateTab ? (
           <>
