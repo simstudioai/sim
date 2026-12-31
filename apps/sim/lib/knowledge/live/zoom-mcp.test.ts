@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { matchesSourceDates } from '@/lib/knowledge/live/dates'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
-import type { NativePage } from '@/lib/knowledge/live/types'
+import type { NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
 import {
   withSearchDiagnostics,
@@ -196,6 +196,27 @@ describe('searchZoomMcp', () => {
         INPUT
       )
     ).rejects.toBe(aborted)
+  })
+})
+
+describe('searchZoomMcp refusals', () => {
+  const refusalOf = (client: ManagedSearchMcpClient, input: NativeSearchInput) =>
+    searchZoomMcp(client, input).catch((error: unknown) => error)
+
+  it('names a selector Zoom cannot apply as unsupported', async () => {
+    const refusal = await refusalOf(
+      zoomClient(() => undefined),
+      {
+        ...INPUT,
+        native: { provider: 'zoom', query: 'roadmap', project: 'team' },
+      }
+    )
+    expect(refusal).toMatchObject({ status: 'unavailable', refusal: 'selector_unsupported' })
+  })
+
+  it('names a meeting page it cannot use as an invalid response', async () => {
+    const client: ManagedSearchMcpClient = { call: async () => ({ meetings: 'unexpected' }) }
+    expect(await refusalOf(client, INPUT)).toMatchObject({ refusal: 'invalid_response' })
   })
 })
 

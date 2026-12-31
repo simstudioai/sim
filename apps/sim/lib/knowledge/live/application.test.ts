@@ -92,6 +92,8 @@ vi.mock('@/lib/knowledge/live/accounts', () => ({
 vi.mock('@/lib/knowledge/live/providers', async (original) => ({
   hasModifiedDate: (await original<typeof import('@/lib/knowledge/live/providers')>())
     .hasModifiedDate,
+  searchesWithoutTerms: (await original<typeof import('@/lib/knowledge/live/providers')>())
+    .searchesWithoutTerms,
   filtersByPerson: (provider: string) => provider !== 'notion',
   liveSearchGuidance: (providers: string[]) => `Live coverage: ${[...new Set(providers)]}`,
   searchNativeProvider: mocks.search,
@@ -285,6 +287,33 @@ describe('authorized live retrieval', () => {
         }
       }
     )
+    it('names why it refuses a cursor it did not sign, or one issued for another search', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(new Date('2026-09-01T12:00:00Z'))
+        const first = await searchLiveKnowledge.execute({ principal, input: listing })
+        const cursor = first.live?.accounts[0]?.nextCursor
+        expect(cursor).toBeTruthy()
+        /** The diagnostics a continuation of `query` from `continued` logs. */
+        const loggedFor = async (query: string, continued: string) => {
+          diagnosticsLogger.info.mockClear()
+          await searchLiveKnowledge.execute({
+            principal,
+            input: {
+              ...listing,
+              nativeQueries: [
+                { provider: 'zoom' as const, accountId: connected.id, query, cursor: continued },
+              ],
+            },
+          })
+          return JSON.stringify(diagnosticsLogger.info.mock.calls)
+        }
+        expect(await loggedFor('', `${cursor}x`)).toContain('"refusal":"invalid_cursor"')
+        expect(await loggedFor('launch', String(cursor))).toContain('"refusal":"cursor_stale"')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
     it.each(['provider window', 'local date filtering'] as const)(
       'continues the original inferred cutoff after time advances: %s',
       async (stage) => {
@@ -1747,6 +1776,37 @@ describe('authorized live retrieval', () => {
         searchLiveKnowledge.execute({ principal, input: { ...input, involving: 'Jane Doe' } })
       ).rejects.toThrow()
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
+    })
+  })
+  describe('a search without terms reaching a source that needs them', () => {
+    const lucid = {
+      ...account,
+      id: 'lucid-account',
+      provider: 'lucid' as const,
+      providerId: 'mcp:lucid',
+      type: 'managed_mcp' as const,
+      displayName: 'Diagrams',
+    }
+    const dated = { startDate: '2026-09-01T00:00:00Z', endDate: '2026-10-01T00:00:00Z' }
+    beforeEach(() => {
+      mocks.accounts.mockResolvedValue([account, lucid])
+      mocks.resolveAccount.mockImplementation(async (_owner, _userId, id) => ({
+        account: id === lucid.id ? lucid : account,
+        accessToken: 'token',
+      }))
+      mocks.mcpCall.mockReset().mockResolvedValue({ results: [] })
+    })
+    it('reports it as not searched, not as unavailable, and searches the rest', async () => {
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, query: '', filters: dated },
+      })
+      expect(mocks.mcpCall).not.toHaveBeenCalled()
+      expect(result.live?.accounts.find((row) => row.accountId === lucid.id)).toMatchObject({
+        status: 'ok',
+        message: expect.stringContaining('needs search terms'),
+      })
+      expect(result.retrieval.status).toBe('complete')
     })
   })
   describe('an updated-date filter reaching a source without updated dates', () => {

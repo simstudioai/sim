@@ -90,6 +90,8 @@ interface ManagedMcpProvider {
   transport: 'managed_mcp'
   /** Items carry no modification time, so an updated-date filter matches none of them. */
   noModifiedDate?: true
+  /** Search refuses a query without terms, whatever its filters. */
+  requiresTerms?: true
 }
 
 /** Native providers implement both reads; managed MCP retrieval is dispatched by account-session. */
@@ -108,6 +110,7 @@ const LIVE_SEARCH_PROVIDERS = {
   },
   lucid: {
     transport: 'managed_mcp',
+    requiresTerms: true,
     guide: {
       syntax:
         'Nonempty document-title keywords, at most 400 characters. Results are relevance-ranked, not guaranteed literal title matches. The provider returns at most 200 relevance-ranked candidates; Sim verifies metadata for at most 10. Title search has no continuation. To discover available documents without guessing keywords, use native query {provider: lucid, query: empty string, browse: folder}; omit project for the root folder, or pass a returned numeric folder ID. Each page lists direct children, with child folders in account coverage; follow the cursor with the same account, mode, project, filters and topK. Do not claim recursive or whole-account completeness.',
@@ -463,6 +466,11 @@ export function filtersByPerson(
 /** True when the provider's items carry a modification time that an updated-date filter can match. */
 export function hasModifiedDate(provider: LiveSearchProviderId): boolean {
   return !('noModifiedDate' in LIVE_SEARCH_PROVIDERS[provider])
+}
+
+/** True when the provider can search without terms, as a date-only search or a listing does. */
+export function searchesWithoutTerms(provider: LiveSearchProviderId): boolean {
+  return !('requiresTerms' in LIVE_SEARCH_PROVIDERS[provider])
 }
 
 /** True when the provider's plain-text search matches only items containing every query word. */

@@ -7,7 +7,7 @@ import {
   nativeText,
   withinSourceDates,
 } from '@/lib/knowledge/live/dates'
-import { NativeSearchError, object } from '@/lib/knowledge/live/http'
+import { NativeRefusal, NativeSearchError, object } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { isMcpToolError } from '@/lib/knowledge/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
@@ -36,8 +36,8 @@ const RECURRENCE_HINT_KEYS: readonly ZoomRecurrenceHintKey[] = [
   'type',
 ]
 
-function invalid(message: string): never {
-  throw new NativeSearchError('unavailable', message)
+function invalid(refusal: string, message: string): never {
+  throw new NativeRefusal(refusal, message)
 }
 
 /** Numeric meeting numbers identify a recurring series, not the historical occurrence. */
@@ -101,7 +101,10 @@ function rowStart(row: Record<string, unknown>): number | undefined {
 
 async function assets(client: ManagedSearchMcpClient, id: string) {
   if (!occurrence(id))
-    invalid('Zoom reads require a historical meeting UUID, not a meeting number.')
+    invalid(
+      'invalid_reference',
+      'Zoom reads require a historical meeting UUID, not a meeting number.'
+    )
   // Zoom requires double encoding only for these ambiguous UUID path segments.
   const meetingId =
     id.startsWith('/') || id.includes('//') ? encodeURIComponent(encodeURIComponent(id)) : id
@@ -130,12 +133,12 @@ async function searchPage(
     })
   )
   if (!Array.isArray(result.meetings) || result.meetings.length > 300)
-    invalid('Zoom returned an unsupported or oversized meeting page.')
+    invalid('invalid_response', 'Zoom returned an unsupported or oversized meeting page.')
   if (
     result.next_page_token !== undefined &&
     (typeof result.next_page_token !== 'string' || result.next_page_token.length > 2048)
   )
-    invalid('Zoom returned an unsupported continuation token.')
+    invalid('invalid_response', 'Zoom returned an unsupported continuation token.')
   // Each candidate's row start, kept to check it against the start its assets report.
   const candidates = new Map<string, number | undefined>()
   let dropped = false
@@ -209,7 +212,7 @@ export async function searchZoomMcp(
   const query = nativeText(input)
   const filters = input.filters
   if (!query && !filters?.startDate && !filters?.endDate)
-    invalid('Zoom requires search terms or meeting start-date bounds.')
+    invalid('query_required', 'Zoom requires search terms or meeting start-date bounds.')
   if (
     input.native?.project ||
     (input.native?.kind && input.native.kind !== 'meeting') ||
@@ -220,6 +223,7 @@ export async function searchZoomMcp(
     filters?.modifiedBefore
   )
     invalid(
+      'selector_unsupported',
       'Zoom supports plain terms, meeting kind and start dates; other selectors are unsupported.'
     )
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
@@ -312,23 +316,28 @@ function assetContent(row: Record<string, unknown>): string {
   const append = (value: string) => {
     bytes += Buffer.byteLength(value, 'utf8') + (output.length ? 1 : 0)
     if (bytes > MAX_CONTENT_BYTES)
-      invalid('Zoom meeting exceeds the complete text limit of 512 KiB. Open the meeting in Zoom.')
+      invalid(
+        'content_too_large',
+        'Zoom meeting exceeds the complete text limit of 512 KiB. Open the meeting in Zoom.'
+      )
     output.push(value)
   }
   const text = (value: unknown): string => {
     if (value === undefined || value === null) return ''
-    if (typeof value !== 'string') invalid('Zoom returned unsupported meeting text.')
+    if (typeof value !== 'string')
+      invalid('invalid_response', 'Zoom returned unsupported meeting text.')
     return value
   }
   const section = (value: unknown): Record<string, unknown> => {
     if (value === undefined || value === null) return {}
-    if (!isRecordLike(value)) invalid('Zoom returned an unsupported meeting asset.')
+    if (!isRecordLike(value))
+      invalid('invalid_response', 'Zoom returned an unsupported meeting asset.')
     return value
   }
   const list = (value: unknown, maximum: number): unknown[] => {
     if (value === undefined || value === null) return []
     if (!Array.isArray(value) || value.length > maximum)
-      invalid('Zoom meeting assets exceed the supported structure limit.')
+      invalid('content_too_large', 'Zoom meeting assets exceed the supported structure limit.')
     return value
   }
   const transcript = (value: unknown, label: string, recording = false) => {
@@ -336,7 +345,7 @@ function assetContent(row: Record<string, unknown>): string {
     const items = list(recording ? source.timeline : source.transcript_items, MAX_TRANSCRIPT_ITEMS)
     transcriptItems += items.length
     if (transcriptItems > MAX_TRANSCRIPT_ITEMS)
-      invalid('Zoom meeting exceeds the transcript item limit.')
+      invalid('content_too_large', 'Zoom meeting exceeds the transcript item limit.')
     if (!items.length) return
     append(`\n${label}${source.primary_language ? ` (${text(source.primary_language)})` : ''}`)
     for (const value of items) {
@@ -344,7 +353,7 @@ function assetContent(row: Record<string, unknown>): string {
       const start = recording ? item.ts : item.start
       const end = recording ? item.end_ts : item.end
       if (typeof item.text !== 'string' || typeof start !== 'string' || typeof end !== 'string')
-        invalid('Zoom returned an incomplete transcript item.')
+        invalid('invalid_response', 'Zoom returned an incomplete transcript item.')
       const speaker = typeof item.speaker === 'string' ? item.speaker.trim() : ''
       append(`[${start} – ${end}] ${speaker ? `${speaker}: ` : ''}${item.text}`)
     }
@@ -398,10 +407,16 @@ export async function readZoomMcp(
   const row = await assets(client, id)
   const document = metadata(row, id)
   if (!document)
-    invalid('Zoom meeting metadata is incomplete or does not match this historical occurrence.')
+    invalid(
+      'invalid_response',
+      'Zoom meeting metadata is incomplete or does not match this historical occurrence.'
+    )
   const content = assetContent(row)
   const revision = sha256Hex(content)
   if (expectedRevision && expectedRevision !== revision)
-    invalid('Zoom meeting content changed since this result. Search again before reading.')
+    invalid(
+      'document_changed',
+      'Zoom meeting content changed since this result. Search again before reading.'
+    )
   return { ...document, content, revision }
 }

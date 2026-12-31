@@ -77,7 +77,7 @@ import {
   searchFirstParty,
 } from '@/lib/knowledge/live/first-party'
 import { adminGitLabAccountsHolding } from '@/lib/knowledge/live/gitlab-admin'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NativeRefusal, NativeSearchError } from '@/lib/knowledge/live/http'
 import { integrationOutcomes } from '@/lib/knowledge/live/integration-outcomes'
 import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/lib/knowledge/live/links'
 import { isManagedSearchMcpProvider } from '@/lib/knowledge/live/managed-mcp-config'
@@ -88,6 +88,7 @@ import {
   filtersByPerson,
   hasModifiedDate,
   liveSearchGuidance,
+  searchesWithoutTerms,
 } from '@/lib/knowledge/live/providers'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
@@ -176,8 +177,8 @@ function readBoundContinuation(provider: BoundProvider, value: string): BoundCon
       throw new Error('Invalid HubSpot continuation')
     return continuation
   } catch {
-    throw new NativeSearchError(
-      'unavailable',
+    throw new NativeRefusal(
+      'invalid_cursor',
       `Invalid ${provider} cursor. Restart this search without a cursor.`
     )
   }
@@ -342,6 +343,8 @@ export const LIVE_NO_PERSON_FILTER_MESSAGE =
 /** Account status when an updated-date filter reaches a source whose items carry no updated date. */
 const LIVE_NO_MODIFIED_DATE_MESSAGE =
   "No matches: this source's items have no updated date, so updated-date filters match none of them."
+/** Account status when a search without terms reaches a source that searches only by terms. */
+const LIVE_NO_TERMS_MESSAGE = 'Not searched: this source needs search terms.'
 /** Previews center on the query's longest matching term, like indexed passages. */
 const PREVIEW_CHARACTERS = 1800
 /**
@@ -734,9 +737,16 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       queries || filters?.source || !(filters?.modifiedAfter || filters?.modifiedBefore)
         ? []
         : reachable.filter((account) => !hasModifiedDate(account.provider))
-    const dated = reachable.filter((account) => !undated.includes(account))
+    /** A search without terms or a target skips sources that refuse one without terms. */
+    const termless =
+      queries || filters?.source || input.query.trim()
+        ? []
+        : reachable.filter((account) => !searchesWithoutTerms(account.provider))
+    const searchable = reachable.filter(
+      (account) => !undated.includes(account) && !termless.includes(account)
+    )
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
-    const eligible = dated.filter(
+    const eligible = searchable.filter(
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
@@ -808,8 +818,8 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             (continuation.listingEndDate && !allowsListingBound) ||
             (allowsListingBound && !native.query && !continuation.listingEndDate)
           )
-            throw new NativeSearchError(
-              'unavailable',
+            throw new NativeRefusal(
+              'cursor_stale',
               'The cursor does not match this account, query, kind, or filters. Restart without a cursor.'
             )
           listingEndDate = continuation.listingEndDate
@@ -1293,11 +1303,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     const unsearched: [LiveAccount[], string, 'ok' | 'unavailable'][] = [
       [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE, 'unavailable'],
       [
-        dated.filter((account) => !eligible.includes(account)),
+        searchable.filter((account) => !eligible.includes(account)),
         LIVE_NO_PERSON_FILTER_MESSAGE,
         'unavailable',
       ],
       [undated, LIVE_NO_MODIFIED_DATE_MESSAGE, 'ok'],
+      [termless, LIVE_NO_TERMS_MESSAGE, 'ok'],
     ]
     for (const [skipped, message, status] of unsearched)
       for (const account of skipped)
