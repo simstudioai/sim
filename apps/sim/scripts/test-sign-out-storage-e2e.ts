@@ -111,7 +111,7 @@ async function check(name: string, page: Page | undefined, run: () => Promise<vo
   try {
     await run()
     checks.push({ name, status: 'passed', durationMs: Math.round(performance.now() - started) })
-    logger.info(`PASS ${name}`)
+    logger.info('Check passed', { name })
   } catch (error) {
     const failure = page
       ? await screenshot(page, `${checks.length + 1}.png`).catch(() => undefined)
