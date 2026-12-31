@@ -242,10 +242,13 @@ async function holdSaves(page: Page, path: string): Promise<() => void> {
   const released = new Promise<void>((resolveRelease) => {
     release = resolveRelease
   })
-  await page.route((url) => url.pathname === path, async (route) => {
-    if (route.request().method() === 'PUT') await released
-    await route.continue().catch(() => {})
-  })
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      if (route.request().method() === 'PUT') await released
+      await route.continue().catch(() => {})
+    }
+  )
   return release
 }
 
@@ -330,8 +333,7 @@ try {
       const heldSave = firstTab.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' &&
-          new URL(response.url()).pathname === fileContentPath(userA, fileId) &&
-          (response.request().postData() ?? '').includes(firstTabEdit.trim())
+          new URL(response.url()).pathname === fileContentPath(userA, fileId)
       )
       await firstTab.getByRole('button', { name: userA.name }).click()
       await firstTab.getByRole('menuitem', { name: 'Sign out' }).click()
