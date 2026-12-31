@@ -19,7 +19,7 @@ Before running the example, upload `report.pdf` to workspace **Files** and choos
 
 Read returns `files`, an array of file objects. Reference the first file as `<file.files[0]>`, or the array as `<file.files>`. Each object carries its ID, name, URL, byte size, MIME type, and storage key. See the [file object fields](/files/passing-files#file-objects).
 
-In advanced mode, Read can take a canonical workspace file ID. Use that for a file saved earlier in the same run. If another block already returned the file object you need, pass that object directly to a compatible input.
+With **Switch to manual ID**, Read takes a workspace file ID. Use that for a file saved earlier in the same run. If another block already returned the file object you need, pass that object directly to a compatible input.
 
 ## Summarize with Agent [#processing-the-file]
 

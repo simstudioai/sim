@@ -26,7 +26,7 @@ The saved file appears in workspace **Files**. Write returns:
 | `version` | Content version recorded by the write |
 | `revision` | Opaque token identifying the written content |
 
-The content type is inferred from the extension: `.md` becomes `text/markdown`, and `.csv` becomes `text/csv`. **Content Type** in advanced mode overrides it. Setting `application/pdf` on a text string does not render a PDF; use an actual PDF file for that format.
+The content type is inferred from the extension: `.md` becomes `text/markdown`, and `.csv` becomes `text/csv`. **Content Type**, under **Additional fields**, overrides it. Setting `application/pdf` on a text string does not render a PDF; use an actual PDF file for that format.
 
 A [Function](/workflows/blocks/function) can build text deterministically, such as CSV or JSON. Use `<function.result>` as **Content** when the returned value is the text you want to store. See [Using files in workflows](/files/using-in-workflows) for the full read → summarize → save example.
 

@@ -86,7 +86,7 @@ See [data flow](/workflows/data-flow) for references between blocks.
 
 ## Retrieval mode
 
-**Retrieval Mode** is available in advanced mode:
+**Retrieval Mode** is under **Additional fields**:
 
 | Setting | Behavior |
 | --- | --- |
@@ -102,7 +102,7 @@ Try Hybrid for error codes, ticket keys such as `PROJ-1234`, SKUs, or rare names
 
 Enable **Rerank Results** when retrieval finds relevant passages but puts them in an unhelpful order. Select a **Rerank Model**; self-hosted deployments also supply a **Cohere API Key**.
 
-Reranking sends candidates to a relevance model for a second pass. By default, Sim retrieves up to four times **Number of Results**, capped at 100 candidates. In advanced mode, **Documents Sent to Reranker** lets you choose the candidate count; Sim uses at least the requested result count and at most 100. These candidates are chunks, rather than whole source files.
+Reranking sends candidates to a relevance model for a second pass. By default, Sim retrieves up to four times **Number of Results**, capped at 100 candidates. **Documents Sent to Reranker**, under **Additional fields**, sets the candidate count; Sim uses at least the requested result count and at most 100. These candidates are chunks, rather than whole source files.
 
 A reranker model call adds latency. Completed calls using a hosted key are metered as one search unit; with your own key, the provider bills your account. See [Costs](/platform/costs) for the deployment's billing policy.
 
