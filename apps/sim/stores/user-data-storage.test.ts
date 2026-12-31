@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const idb = vi.hoisted(() => ({ store: new Map<string, unknown>(), clearFails: false }))
+const idb = vi.hoisted(() => ({ store: new Map<string, unknown>(), clearFails: false, clears: 0 }))
 
 vi.mock('idb-keyval', () => ({
   get: async (key: string) => idb.store.get(key),
@@ -14,6 +14,7 @@ vi.mock('idb-keyval', () => ({
     idb.store.set(key, updater(idb.store.get(key)))
   },
   clear: async () => {
+    idb.clears++
     if (idb.clearFails) throw new Error('IndexedDB unavailable')
     idb.store.clear()
   },
@@ -28,6 +29,7 @@ describe('userDataStorage', () => {
   beforeEach(() => {
     idb.store.clear()
     idb.clearFails = false
+    idb.clears = 0
   })
 
   it('writes nothing back after the erase, whatever queues the write', async () => {
@@ -52,5 +54,14 @@ describe('userDataStorage', () => {
 
     expect(await userDataStorage.get('code-undo-redo-store')).toBeUndefined()
     expect(idb.store.has('terminal-console-store')).toBe(false)
+  })
+
+  it('leaves a browser with no user data without a database it never had', async () => {
+    const { eraseUserDataStorage } = await loadStorage()
+    vi.stubGlobal('indexedDB', { databases: async () => [{ name: 'another-app', version: 1 }] })
+
+    await eraseUserDataStorage()
+
+    expect(idb.clears).toBe(0)
   })
 })

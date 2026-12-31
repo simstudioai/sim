@@ -2,6 +2,9 @@
 
 import { clear, del, get, set, update } from 'idb-keyval'
 
+/** The database idb-keyval's default store lives in. */
+const USER_DATA_DATABASE = 'keyval-store'
+
 /** Whether this page erased the store; it then reads and writes nothing until a full load. */
 let erased = false
 
@@ -31,5 +34,8 @@ export const userDataStorage = {
  */
 export async function eraseUserDataStorage(): Promise<void> {
   erased = true
+  // Clearing opens the database, which would create one for a visitor who never had any.
+  const databases = await globalThis.indexedDB?.databases?.().catch(() => undefined)
+  if (databases && !databases.some((database) => database.name === USER_DATA_DATABASE)) return
   await clear()
 }
