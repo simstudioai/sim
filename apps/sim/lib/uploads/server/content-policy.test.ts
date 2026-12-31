@@ -98,6 +98,7 @@ describe('refusedFileContent', () => {
 
   it('checks the other raster formats, and FLAC behind an ID3 tag with a footer', () => {
     expect(refusedFileContent('scan.tiff', Buffer.from('II*\0\x08\0\0\0', 'latin1'))).toBeNull()
+    expect(refusedFileContent('big.tif', Buffer.from('MM\0+\0\x08\0\0', 'latin1'))).toBeNull()
     expect(refusedFileContent('scan.bmp', HTML)).toMatch(/valid \.bmp/)
     expect(refusedFileContent('photo.heic', Buffer.from('\0\0\0\x18ftypheic', 'latin1'))).toBeNull()
     expect(refusedFileContent('favicon.ico', Buffer.from('\0\0\x01\0\x01\0', 'latin1'))).toBeNull()

@@ -95,7 +95,9 @@ const isIsoMedia = (head: Buffer) =>
     startsWith(head, box, 4)
   )
 const isBmp = (head: Buffer) => startsWith(head, 'BM')
-const isTiff = (head: Buffer) => startsWith(head, 'II*\0') || startsWith(head, 'MM\0*')
+/** Classic TIFF or BigTIFF, in either byte order. */
+const isTiff = (head: Buffer) =>
+  ['II*\0', 'MM\0*', 'II+\0', 'MM\0+'].some((signature) => startsWith(head, signature))
 const isIcon = (head: Buffer) => startsWith(head, '\0\0\x01\0') || startsWith(head, '\0\0\x02\0')
 const isAvi = (head: Buffer) => startsWith(head, 'RIFF') && startsWith(head, 'AVI ', 8)
 const isMatroska = (head: Buffer) => startsWith(head, '\x1a\x45\xdf\xa3')

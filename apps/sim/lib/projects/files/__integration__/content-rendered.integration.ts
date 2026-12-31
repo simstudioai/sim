@@ -518,6 +518,7 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
         const sourceBytes = Buffer.alloc(16)
         sourceBytes.writeUInt32BE(16, 0)
         sourceBytes.write('ftypheic', 4, 'ascii')
+        const replacementBytes = Buffer.concat([sourceBytes, Buffer.from('revised')])
         const source = await createProjectFile.execute({
           principal: f.principal,
           input: {
@@ -535,8 +536,9 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
               input: {
                 projectId: f.projectId,
                 fileId: source.file.id,
-                content: 'replacement source',
-                encoding: 'utf-8',
+                // A new revision of the same HEIC, so the replacement is still a valid `.heic`.
+                content: replacementBytes.toString('base64'),
+                encoding: 'base64',
               },
             })
           }
@@ -564,7 +566,7 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
           input: { projectId: f.projectId, fileId: source.file.id },
         })
         expect(current.content).toEqual(
-          failure === 'size rejection' ? sourceBytes : Buffer.from('replacement source')
+          failure === 'size rejection' ? sourceBytes : replacementBytes
         )
       }
     )
