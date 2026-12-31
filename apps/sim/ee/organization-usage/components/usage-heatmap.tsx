@@ -13,13 +13,13 @@ import type { OrganizationUsageCalendar } from '@/lib/api/contracts/organization
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
 import { formatMonth, formatWeekday } from '@/lib/core/utils/date-display'
 
-/** All sources' credits as one series, in the first plot hue; four steps to full ink. */
+/** Every source's credits, so the theme's blue rather than one source's color; four steps to full ink. */
 const LEVEL_CLASSES = [
   'bg-[var(--surface-active)]',
-  'bg-[color-mix(in_srgb,var(--plot-1)_25%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--plot-1)_50%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--plot-1)_75%,var(--surface-2))]',
-  'bg-[var(--plot-1)]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_25%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_50%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_75%,var(--surface-2))]',
+  'bg-[var(--brand-blue)]',
 ] as const
 const WEEKDAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] as const
 const ARROW_OFFSETS: Record<string, number> = {
