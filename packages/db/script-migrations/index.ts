@@ -22,6 +22,7 @@ import { sealIdTokensAndInboxSecretsMigration } from '@sim/db/script-migrations/
 import { sealWebhookConfigsMigration } from '@sim/db/script-migrations/0041_seal_webhook_configs'
 import { sealMcpHeadersAndSsoConfigsMigration } from '@sim/db/script-migrations/0042_seal_mcp_headers_and_sso_configs'
 import { fillAuditOrganizationsMigration } from '@sim/db/script-migrations/0043_fill_audit_organizations'
+import { markStandInWorkflowOwnersMigration } from '@sim/db/script-migrations/0044_mark_stand_in_workflow_owners'
 import { createLogger } from '@sim/logger'
 import type { Sql } from 'postgres'
 import { backfillTableOrderKeys } from './0001_backfill_table_order_keys'
@@ -93,6 +94,7 @@ export const scriptMigrations: readonly ScriptMigration[] = [
   sealMcpHeadersAndSsoConfigsMigration,
   /** Never defers: the release that ships it reads the organization stored with each entry. */
   fillAuditOrganizationsMigration,
+  markStandInWorkflowOwnersMigration,
 ]
 
 /**

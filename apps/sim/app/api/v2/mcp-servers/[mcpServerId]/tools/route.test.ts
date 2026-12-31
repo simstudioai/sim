@@ -204,7 +204,12 @@ describe('/api/v2/mcp-servers/[mcpServerId]/tools', () => {
     ],
     [
       'a config referencing environment variables that are not set',
-      () => new McpMissingEnvVarsError(['OPENAI_API_KEY_1']),
+      () =>
+        new McpMissingEnvVarsError(
+          ['OPENAI_API_KEY_1'],
+          { configuredBy: 'user-1' },
+          { userId: 'user-1', workspaceSecretsOnly: false }
+        ),
       'MCP_SERVER_ENV_VARS_MISSING',
       'OPENAI_API_KEY_1',
     ],

@@ -11,6 +11,7 @@ import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { createTimeoutAbortController, getTimeoutErrorMessage } from '@/lib/core/execution-limits'
 import { SSE_HEADERS } from '@/lib/core/utils/sse'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { personalEnvLender } from '@/lib/environment/utils'
 import { validateCallChain } from '@/lib/execution/call-chain'
 import {
   registerManualExecutionAborter,
@@ -656,6 +657,7 @@ export async function executeWorkflowService(
          * resolve the actor where the JSON path resolves the owner.
          */
         userId: workflow.userId,
+        ownerIsStandIn: workflow.ownerIsStandIn,
         workspaceId,
         isDeployed: workflow.isDeployed,
         variables: workflowVariables,
@@ -752,7 +754,7 @@ export async function executeWorkflowService(
       userId: actorUserId,
       principal,
       billingAttribution,
-      workflowUserId: workflow.userId,
+      workflowUserId: personalEnvLender(workflow),
       triggerType,
       triggerBlockId,
       useDraftState,

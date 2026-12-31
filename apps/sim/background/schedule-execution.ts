@@ -32,6 +32,7 @@ import {
 } from '@/lib/core/execution-limits'
 import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { DbOrTx } from '@/lib/db/types'
+import { personalEnvLender } from '@/lib/environment/utils'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
@@ -688,7 +689,7 @@ async function runWorkflowExecution({
       },
       billingAttribution,
       sessionUserId: undefined,
-      workflowUserId: workflowRecord.userId,
+      workflowUserId: personalEnvLender(workflowRecord),
       triggerType: 'schedule',
       triggerBlockId: payload.blockId || undefined,
       useDraftState: false,

@@ -3,7 +3,7 @@ import { assertFolderMutable, FolderLockedError } from '@sim/platform-authz/work
 import { type NextRequest, NextResponse } from 'next/server'
 import { createWorkflowContract, workflowListQuerySchema } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
-import { checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -125,6 +125,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       sortOrder: providedSortOrder,
       deduplicate,
       userId,
+      ownerIsStandIn: capabilityGovernedAuthUserId(auth) === null,
       requestId,
     })
 

@@ -36,6 +36,15 @@ export interface McpServerConfig {
   updatedAt?: string
 }
 
+/** A server config whose `{{NAME}}` references are still to be resolved. */
+export interface AuthoredMcpServerConfig extends McpServerConfig {
+  /**
+   * The person who last changed `url` or a header, null when a workspace API key did. They chose
+   * where a secret is sent, so a reference resolves only to one they may use.
+   */
+  configuredBy: string | null
+}
+
 export interface McpVersionInfo {
   supported: string[]
   preferred: string
@@ -216,21 +225,43 @@ export interface McpCredentialIdentity {
   workspaceSecretsOnly: boolean
 }
 
+function missingVarsRemedy(
+  plural: boolean,
+  configuredBy: string | null,
+  { userId, workspaceSecretsOnly }: McpCredentialIdentity
+): string {
+  const variables = plural ? 'these variables' : 'this variable'
+  if (configuredBy === null) {
+    return `Please set ${variables} as workspace secrets. Nobody is recorded as having set up this server, so it can't use personal secrets.`
+  }
+  if (configuredBy !== userId) {
+    return `This server's URL and headers were last set by someone else, so they can use only workspace secrets that person may use. To fix it, set ${variables} as workspace secrets, then have someone who may use them add any extra header to the server and save. They can remove that header afterwards.`
+  }
+  return workspaceSecretsOnly
+    ? `Please set ${variables} as workspace secrets. MCP servers use personal secrets only when their owner is running the workflow or chatting.`
+    : `Please set ${variables} in your workspace or personal environment settings.`
+}
+
 /**
  * The server's stored config references environment variables the workspace or its owner has not
  * set. The author fixes it by setting them, so it is a {@link UserFailure}.
  */
 export class McpMissingEnvVarsError extends UserFailure {
-  constructor(missingVars: string[], { workspaceSecretsOnly = false } = {}) {
+  /** Another person may still reach the server, so this must not mark it failing for everyone. */
+  readonly callerSpecific: boolean
+
+  constructor(
+    missingVars: string[],
+    { configuredBy }: Pick<AuthoredMcpServerConfig, 'configuredBy'>,
+    identity: McpCredentialIdentity
+  ) {
     const plural = missingVars.length > 1
-    const variables = plural ? 'these variables' : 'this variable'
-    const remedy = workspaceSecretsOnly
-      ? `Please set ${variables} as workspace secrets. MCP servers use personal secrets only when their owner is running the workflow or chatting.`
-      : `Please set ${variables} in your workspace or personal environment settings.`
+    const remedy = missingVarsRemedy(plural, configuredBy, identity)
     super(
       `Missing required environment variable${plural ? 's' : ''}: ${missingVars.join(', ')}. ${remedy}`
     )
     this.name = 'McpMissingEnvVarsError'
+    this.callerSpecific = identity.workspaceSecretsOnly || configuredBy !== identity.userId
   }
 }
 

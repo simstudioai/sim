@@ -9,6 +9,7 @@ import { isEqual } from 'es-toolkit'
 import type { NextRequest } from 'next/server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { sanitizeUrlForLog } from '@/lib/core/utils/logging'
+import type { DbOrTx } from '@/lib/db/types'
 import {
   McpDnsResolutionError,
   McpDomainNotAllowedError,
@@ -18,6 +19,7 @@ import {
 } from '@/lib/mcp/domain-check'
 import { detectMcpAuthType, oauthCredsChanged, revokeMcpOauthTokens } from '@/lib/mcp/oauth'
 import { mcpService } from '@/lib/mcp/service'
+import { sanitizeForHttp } from '@/lib/mcp/shared'
 import type { McpAuthType } from '@/lib/mcp/types'
 import { generateMcpServerId, isSameMcpServerDestination } from '@/lib/mcp/utils'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -38,6 +40,8 @@ interface ActorMetadata {
 export interface PerformCreateMcpServerParams extends ActorMetadata {
   workspaceId: string
   userId: string
+  /** The person choosing the URL and headers; null when no person is. */
+  configuredBy: string | null
   name: string
   description?: string | null
   transport?: McpServerTransport
@@ -58,6 +62,8 @@ export interface PerformCreateMcpServerParams extends ActorMetadata {
 export interface PerformUpdateMcpServerParams extends ActorMetadata {
   workspaceId: string
   userId: string
+  /** The person making the change; null when no person is. Recorded only if they change the URL or a header. */
+  configuredBy: string | null
   serverId: string
   /**
    * Whether the caller may point the server at a different host or path.
@@ -178,6 +184,55 @@ function savedSecretOutcome({
   return authType === 'oauth' && oauthClientId ? 'reenter' : 'clear'
 }
 
+interface McpDestination {
+  url?: string | null
+  headers?: unknown
+}
+
+/** Headers as the settings form sends them: cleaned, without the ones that end up empty. */
+function cleanedHeaders(headers: unknown): [name: string, value: string][] {
+  return Object.entries(headers ?? {})
+    .map(([name, value]): [string, string] => [
+      sanitizeForHttp(name),
+      typeof value === 'string' ? sanitizeForHttp(value) : '',
+    ])
+    .filter(([name, value]) => name !== '' && value !== '')
+}
+
+/**
+ * Whether `next` has a URL or a header that `current` lacks. Whoever makes that change becomes the
+ * server's author. Headers without a reference count too, because one like `Host` can redirect the
+ * others.
+ *
+ * A dropped header or character must not count. The settings form tests and saves every server it
+ * opens, and drops some on the way, so a server stored with one of those would otherwise make each
+ * person who opens it vouch for references they never chose.
+ */
+function changesConnection(current: McpDestination, next: McpDestination): boolean {
+  if (sanitizeForHttp(current.url ?? '') !== sanitizeForHttp(next.url ?? '')) return true
+  const stored = cleanedHeaders(current.headers)
+  return cleanedHeaders(next.headers).some(
+    (header) => !stored.some((existing) => isEqual(existing, header))
+  )
+}
+
+/**
+ * Locks the server and reports whether its URL and headers are still what the caller read. Compared
+ * here and not in the `UPDATE`, because header values are sealed in the table.
+ */
+async function lockIfUnchanged(
+  tx: DbOrTx,
+  serverId: string,
+  read: McpDestination
+): Promise<boolean> {
+  const [locked] = await tx
+    .select({ url: mcpServers.url, headers: mcpServers.headers })
+    .from(mcpServers)
+    .where(eq(mcpServers.id, serverId))
+    .for('update')
+  return locked !== undefined && locked.url === read.url && isEqual(locked.headers, read.headers)
+}
+
 export async function createMcpServer(
   params: Omit<PerformCreateMcpServerParams, keyof ActorMetadata | 'source'>
 ): Promise<PerformMcpServerResult> {
@@ -295,6 +350,8 @@ export async function createMcpServer(
       // Turning OAuth off orphans its tokens; revoke and delete them, mirroring the update path.
       const oauthDisabled = existingServer.authType === 'oauth' && resolvedAuthType !== 'oauth'
       const shouldClearOauth = urlChanged || credsChanged || isRevival || oauthDisabled
+      const destinationOrHeadersChanged =
+        isRevival || urlChanged || !isEqual(existingServer.headers ?? {}, params.headers || {})
       /**
        * Everything a connection is established from. `name`, `description`,
        * `timeout`, `retries`, and `enabled` are deliberately absent: none of
@@ -302,12 +359,10 @@ export async function createMcpServer(
        * must not invalidate a status a real discovery earned.
        */
       const connectionInputsChanged =
-        isRevival ||
-        urlChanged ||
+        destinationOrHeadersChanged ||
         credsChanged ||
         existingServer.transport !== transport ||
-        (existingServer.authType ?? 'headers') !== resolvedAuthType ||
-        !isEqual(existingServer.headers ?? {}, params.headers || {})
+        (existingServer.authType ?? 'headers') !== resolvedAuthType
 
       if (shouldClearOauth) await revokeMcpOauthTokens(serverId, params.workspaceId)
 
@@ -319,14 +374,20 @@ export async function createMcpServer(
           name: params.name,
           description: params.description,
           transport,
-          url: params.url,
           authType: resolvedAuthType,
-          headers: params.headers || {},
           timeout,
           retries,
           enabled,
           updatedAt: new Date(),
           deletedAt: null,
+        }
+        if (destinationOrHeadersChanged) {
+          if (!(await lockIfUnchanged(tx, serverId, existingServer))) return false
+          updateValues.url = params.url
+          updateValues.headers = params.headers || {}
+          if (isRevival || changesConnection(existingServer, params)) {
+            updateValues.configuredBy = params.configuredBy
+          }
         }
         /**
          * A re-registration must never stamp `connected` itself: the former
@@ -416,6 +477,7 @@ export async function createMcpServer(
       id: serverId,
       workspaceId: params.workspaceId,
       createdBy: params.userId,
+      configuredBy: params.configuredBy,
       name: params.name,
       description: params.description,
       transport,
@@ -459,6 +521,35 @@ export async function createMcpServer(
   }
 }
 
+/**
+ * Whose references a connection test would resolve. Testing what a stored server already says keeps
+ * its author, so opening someone else's server and testing it cannot send them the tester's
+ * secrets. Anything else is the tester's own choice; null when no person is testing.
+ *
+ * Reads every server on purpose: past a limit, a matching server would count as the tester's own.
+ */
+export async function findMcpConfigAuthor(params: {
+  workspaceId: string
+  url: string | undefined
+  headers: Record<string, string> | undefined
+  personUserId: string | null
+}): Promise<string | null> {
+  const servers = await db
+    .select({
+      url: mcpServers.url,
+      headers: mcpServers.headers,
+      configuredBy: mcpServers.configuredBy,
+    })
+    .from(mcpServers)
+    .where(and(eq(mcpServers.workspaceId, params.workspaceId), isNull(mcpServers.deletedAt)))
+  const authors = servers
+    .filter((server) => !changesConnection(server, params))
+    .map((server) => server.configuredBy)
+  return authors.length === 0 || authors.includes(params.personUserId)
+    ? params.personUserId
+    : authors[0]
+}
+
 export async function updateMcpServer(
   params: Omit<PerformUpdateMcpServerParams, keyof ActorMetadata>
 ): Promise<PerformMcpServerResult> {
@@ -476,8 +567,6 @@ export async function updateMcpServer(
   if (params.name !== undefined) updateData.name = params.name
   if (params.description !== undefined) updateData.description = params.description
   if (params.transport !== undefined) updateData.transport = params.transport
-  if (params.url !== undefined) updateData.url = params.url
-  if (params.headers !== undefined) updateData.headers = params.headers
   if (params.timeout !== undefined) updateData.timeout = params.timeout
   if (params.retries !== undefined) updateData.retries = params.retries
   if (params.enabled !== undefined) updateData.enabled = params.enabled
@@ -531,6 +620,18 @@ export async function updateMcpServer(
     }
 
     const urlChanged = params.url !== undefined && currentServer.url !== params.url
+    const headersChanged =
+      params.headers !== undefined && !isEqual(currentServer.headers ?? {}, params.headers)
+    if (urlChanged) updateData.url = params.url
+    if (headersChanged) updateData.headers = params.headers
+    if (
+      changesConnection(currentServer, {
+        url: params.url ?? currentServer.url,
+        headers: params.headers ?? currentServer.headers,
+      })
+    ) {
+      updateData.configuredBy = params.configuredBy
+    }
     const resolvedAuthType = (updateData.authType ?? currentServer.authType) as McpAuthType
     const savedSecret = savedSecretOutcome({
       urlChanged,
@@ -562,10 +663,7 @@ export async function updateMcpServer(
      * `connected`. Header revocation never revokes the OAuth grant, so this
      * stays out of `shouldClearOauth`.
      */
-    const headersInvalidateAuth =
-      resolvedAuthType === 'headers' &&
-      params.headers !== undefined &&
-      !isEqual(currentServer.headers ?? {}, params.headers)
+    const headersInvalidateAuth = resolvedAuthType === 'headers' && headersChanged
     // An auth-type flip (either direction) or OAuth creds/URL change invalidates the connection: reset and clear stale state.
     if (
       authTypeChanged ||
@@ -582,6 +680,12 @@ export async function updateMcpServer(
     /** A new URL or secret is accepted only for the URL the checks above read. */
     const pinsUrl = params.url !== undefined || params.oauthClientSecretProvided
     const server = await db.transaction(async (tx) => {
+      if (
+        (urlChanged || headersChanged) &&
+        !(await lockIfUnchanged(tx, params.serverId, currentServer))
+      ) {
+        return null
+      }
       const [updated] = await tx
         .update(mcpServers)
         .set(updateData)
@@ -610,7 +714,7 @@ export async function updateMcpServer(
     })
 
     if (!server) {
-      return pinsUrl
+      return pinsUrl || headersChanged
         ? {
             success: false,
             error: 'The MCP server changed while saving; reload and try again',

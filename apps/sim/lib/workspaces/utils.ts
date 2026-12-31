@@ -457,8 +457,9 @@ export async function transferWorkspaceOwnershipToBilledAccountForMemberRemovalT
 /**
  * Reassigns workflows owned by a user who is about to lose access to one or more workspaces.
  *
- * Workflow execution, webhook provider config, and environment variables intentionally resolve
- * through `workflow.userId`, so that identity must remain an active workspace identity. The
+ * Custom blocks and workflow ownership resolve through `workflow.userId`, so that identity must
+ * remain an active workspace identity. The new owner is marked a stand-in: they made none of
+ * these workflows, so runs with no caller stop reading personal variables. The
  * replacement is the workspace billed account: the same stable identity used for server-side
  * billing/permission actor resolution, and one the member-removal routes protect from removal.
  */
@@ -530,6 +531,7 @@ export async function reassignWorkflowOwnershipForWorkspaceMemberRemovalTx({
           from ${workspaceTable}
           where ${workspaceTable.id} = ${workflow.workspaceId}
         )`,
+        ownerIsStandIn: true,
         updatedAt: new Date(),
       })
       .where(

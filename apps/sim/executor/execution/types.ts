@@ -44,7 +44,8 @@ export interface ExecutionMetadata {
   /** Immutable actor/payer decision captured before execution. */
   billingAttribution?: BillingAttributionSnapshot
   sessionUserId?: string
-  workflowUserId?: string
+  /** Whose personal variables a run with no caller reads; null when the workflow lends none. */
+  workflowUserId?: string | null
   triggerType: string
   triggerBlockId?: string
   useDraftState: boolean

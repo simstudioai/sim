@@ -597,6 +597,8 @@ export async function copyForkResourceContainers(
         id: childId,
         workspaceId: childWorkspaceId,
         createdBy: userId,
+        // Still the source's author, not whoever forks: copying headers is not choosing what they send.
+        configuredBy: row.configuredBy,
         url: typeof row.url === 'string' ? rewriteEnv(row.url) : row.url,
         headers,
         // Normalize legacy `http`/`sse` transports to the only supported value so a

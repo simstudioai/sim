@@ -35,7 +35,10 @@ describe('resolveBackgroundWebhookEnv', () => {
   it('splits the workflow owner from the workspace billing account', async () => {
     mockGetWorkspaceBilledAccountUserId.mockResolvedValue('billing-1')
 
-    const env = await resolveBackgroundWebhookEnv('owner-1', 'workspace-1')
+    const env = await resolveBackgroundWebhookEnv(
+      { userId: 'owner-1', ownerIsStandIn: false },
+      'workspace-1'
+    )
 
     expect(mockGetExecutionEnvironment).toHaveBeenCalledWith('owner-1', 'billing-1', 'workspace-1')
     expect(env).toEqual({ OWNER_KEY: 'owner-value', WORKSPACE_KEY: 'workspace-value' })
@@ -50,7 +53,10 @@ describe('resolveBackgroundWebhookEnv', () => {
       workspaceDecrypted: { SHARED: 'workspace' },
     })
 
-    const env = await resolveBackgroundWebhookEnv('owner-1', 'workspace-1')
+    const env = await resolveBackgroundWebhookEnv(
+      { userId: 'owner-1', ownerIsStandIn: false },
+      'workspace-1'
+    )
 
     expect(env).toEqual({ SHARED: 'workspace' })
   })
@@ -62,7 +68,10 @@ describe('resolveBackgroundWebhookEnv', () => {
       workspaceDecrypted: {},
     })
 
-    const env = await resolveBackgroundWebhookEnv('suspended-owner')
+    const env = await resolveBackgroundWebhookEnv({
+      userId: 'suspended-owner',
+      ownerIsStandIn: false,
+    })
 
     expect(mockGetExecutionEnvironment).toHaveBeenCalledWith(
       'suspended-owner',

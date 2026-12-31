@@ -34,8 +34,7 @@ const mocks = {
 }
 
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
-const mockSaveWorkflowToNormalizedTables =
-  workflowsPersistenceUtilsMockFns.mockSaveWorkflowToNormalizedTables
+const mockSaveAdmittedWorkflowState = workflowsPersistenceUtilsMockFns.mockSaveAdmittedWorkflowState
 
 function block(id: string, type: string) {
   return {
@@ -62,6 +61,7 @@ function params(workflowPayload: Record<string, unknown>) {
   return {
     workspaceId: 'workspace-1',
     userId: 'user-1',
+    ownerIsStandIn: false,
     capabilityUserId: 'user-1',
     capabilityHoldsGrants: true,
     requestId: 'request-1',
@@ -86,7 +86,7 @@ describe('importWorkflowIntoWorkspace block access', () => {
         updatedAt: new Date(),
       },
     })
-    mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
+    mockSaveAdmittedWorkflowState.mockResolvedValue({ success: true })
     mocks.extractAndPersistCustomTools.mockResolvedValue({ saved: 0, errors: [] })
   })
 
@@ -113,7 +113,7 @@ describe('importWorkflowIntoWorkspace block access', () => {
     await importWorkflowIntoWorkspace(params(payload(block('b1', 'gmail'))))
 
     expect(mocks.performCreateWorkflow).not.toHaveBeenCalled()
-    expect(mockSaveWorkflowToNormalizedTables).not.toHaveBeenCalled()
+    expect(mockSaveAdmittedWorkflowState).not.toHaveBeenCalled()
   })
 
   /**

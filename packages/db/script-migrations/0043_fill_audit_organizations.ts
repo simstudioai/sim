@@ -1,8 +1,6 @@
+import { retryTransientBatch } from '@sim/db/script-migrations/retry'
 import type { ScriptMigration } from '@sim/db/script-migrations/types'
 import { createLogger } from '@sim/logger'
-import { getTransientDatabaseFailure } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
-import { backoffWithJitter } from '@sim/utils/retry'
 import type { Sql } from 'postgres'
 
 const logger = createLogger('FillAuditOrganizations', { enabled: true, logLevel: 'INFO' })
@@ -17,28 +15,6 @@ interface FillResult {
 interface Position {
   writtenAt: string
   id: string
-}
-
-const MAX_BATCH_ATTEMPTS = 5
-
-/**
- * Deleting a user or workspace clears its entries' references in an order of its own, which can
- * deadlock with a batch, and a busy table can time a batch out. A batch Postgres cancelled wrote
- * nothing, so it runs again whole.
- */
-async function retryTransient<T>(batch: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await batch()
-    } catch (error) {
-      const failure = getTransientDatabaseFailure(error)
-      if (attempt >= MAX_BATCH_ATTEMPTS || (failure !== 'capacity' && failure !== 'conflict')) {
-        throw error
-      }
-      logger.warn('Audit organization batch failed transiently, retrying', { attempt, failure })
-      await sleep(backoffWithJitter(attempt, null, { baseMs: 200, maxMs: 5_000 }))
-    }
-  }
 }
 
 /**
@@ -133,12 +109,12 @@ async function fillBatch(
  */
 export async function fillAuditOrganizations(sql: Sql, batchSize = 2_000): Promise<FillResult> {
   const result: FillResult = { read: 0, updated: 0 }
-  let before: Position = (await retryTransient(() => firstStoredEntry(sql))) ?? {
+  let before: Position = (await retryTransientBatch(() => firstStoredEntry(sql))) ?? {
     writtenAt: 'infinity',
     id: '',
   }
   for (;;) {
-    const batch = await retryTransient(() => fillBatch(sql, before, batchSize))
+    const batch = await retryTransientBatch(() => fillBatch(sql, before, batchSize))
     if (!batch) return result
     result.read += batch.read
     result.updated += batch.updated

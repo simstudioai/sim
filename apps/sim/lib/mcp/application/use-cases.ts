@@ -267,6 +267,7 @@ async function saveMcpServer(args: {
   const result = await createMcpServer({
     workspaceId: args.context.workspaceId,
     userId: attribution.attributedUserId,
+    configuredBy: attribution.isStandIn ? null : attribution.attributedUserId,
     name: args.input.name,
     description: args.input.description,
     transport: args.input.transport,
@@ -411,6 +412,7 @@ async function updateMcpServer(args: {
   const result = await updateMcpServerRecord({
     workspaceId: args.context.workspaceId,
     userId: attribution.attributedUserId,
+    configuredBy: attribution.isStandIn ? null : attribution.attributedUserId,
     serverId: args.context.server.id,
     allowDestinationChange: changesDestination,
     name: args.input.name,

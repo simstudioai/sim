@@ -966,6 +966,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           targetWorkflowId: item.targetWorkflowId,
           targetWorkspaceId,
           userId,
+          ownerIsStandIn: !params.userHoldsGrants,
           mode: item.mode,
           now,
           sourceState,

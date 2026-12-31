@@ -75,6 +75,7 @@ function selectWebhooksForCleanup(workflowIds: string[]) {
       workflow: {
         id: workflow.id,
         userId: workflow.userId,
+        ownerIsStandIn: workflow.ownerIsStandIn,
         workspaceId: workflow.workspaceId,
       },
     })

@@ -299,6 +299,7 @@ describe('workflow_source_meta against real Postgres', () => {
       duplicateWorkflow({
         sourceWorkflowId: workflowId,
         userId: ownerId,
+        ownerIsStandIn: false,
         name: 'Code meta copy',
         workspaceId,
         tx,
@@ -334,6 +335,7 @@ describe('workflow_source_meta against real Postgres', () => {
 
     await db.transaction(async (tx) => {
       await copyWorkflowStateIntoTarget({
+        ownerIsStandIn: false,
         tx,
         targetWorkflowId,
         targetWorkspaceId: forkWorkspaceId,

@@ -279,6 +279,7 @@ export class WorkflowBlockHandler implements BlockHandler {
 
     let workflowId = inputs.workflowId
     let loadUserId = ctx.userId
+    let ownerPersonalEnvUserId: string | null = null
     let exposedOutputs: CustomBlockOutput[] = []
     let requiredInputIds: string[] = []
     if (isCustomBlock) {
@@ -299,6 +300,7 @@ export class WorkflowBlockHandler implements BlockHandler {
       }
       workflowId = authority.workflowId
       loadUserId = authority.ownerUserId
+      ownerPersonalEnvUserId = authority.personalEnvUserId
       exposedOutputs = authority.exposedOutputs
       requiredInputIds = authority.requiredInputIds
       traceChildRuns = authority.traceChildRuns
@@ -619,7 +621,7 @@ export class WorkflowBlockHandler implements BlockHandler {
          * source workflow at all.
          */
         const ownerEnv = await getExecutionEnvironment(
-          loadUserId,
+          ownerPersonalEnvUserId,
           childBillingAttribution.billedAccountUserId,
           sourceWorkspaceId
         )

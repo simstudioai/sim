@@ -661,13 +661,14 @@ describe('principal actors', () => {
     ).toEqual({
       actor: { kind: 'workspace_api_key', keyId: 'key-1', workspaceId: 'workspace-1' },
       attributedUserId: 'billing-owner-1',
+      isStandIn: true,
     })
   })
 
   it('attributes user-backed principals to their human subject', () => {
     expect(
       resolvePrincipalAttribution({ kind: 'session', userId: 'user-1', sessionId: 'session-1' })
-    ).toMatchObject({ attributedUserId: 'user-1' })
+    ).toMatchObject({ attributedUserId: 'user-1', isStandIn: false })
     expect(
       resolvePrincipalAttribution({
         kind: 'personal_api_key',
@@ -675,7 +676,7 @@ describe('principal actors', () => {
         access: 'write',
         userId: 'user-2',
       })
-    ).toMatchObject({ attributedUserId: 'user-2' })
+    ).toMatchObject({ attributedUserId: 'user-2', isStandIn: false })
     expect(
       resolvePrincipalAttribution({
         kind: 'delegated',
@@ -688,7 +689,7 @@ describe('principal actors', () => {
         issuedAt: new Date('2026-01-01T00:00:00Z'),
         expiresAt: new Date('2026-01-01T00:05:00Z'),
       })
-    ).toMatchObject({ attributedUserId: 'user-3' })
+    ).toMatchObject({ attributedUserId: 'user-3', isStandIn: false })
   })
 
   it('uses the workspace billing owner only for actorless execution attribution', () => {
@@ -726,6 +727,7 @@ describe('principal actors', () => {
         workflowId: 'workflow-1',
       },
       attributedUserId: 'billing-owner-1',
+      isStandIn: true,
     })
     expect(resolvePrincipalSubject(principal)).toBeNull()
     expect(() => resolvePrincipalAttribution(principal)).toThrow(PrincipalSubjectUserRequiredError)

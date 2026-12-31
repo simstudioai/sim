@@ -861,6 +861,7 @@ describe('copyForkResourceContainers external MCP server copy', () => {
         id: 'mcp-1',
         workspaceId: 'src-ws',
         createdBy: 'src-user',
+        configuredBy: 'src-author',
         name: 'Linear MCP',
         transport: 'streamable-http',
         url: 'https://mcp.linear.app/mcp',
@@ -902,6 +903,8 @@ describe('copyForkResourceContainers external MCP server copy', () => {
     expect(child.id).not.toBe('mcp-1')
     expect(child.workspaceId).toBe('child-ws')
     expect(child.createdBy).toBe('user-1')
+    // Whoever forks must not vouch for headers they did not write.
+    expect(child.configuredBy).toBe('src-author')
     // Config copies verbatim - url/headers ({{ENV}} refs resolve against the child's env).
     expect(child.url).toBe('https://mcp.linear.app/mcp')
     expect(child.headers).toEqual({ Authorization: 'Bearer {{LINEAR_KEY}}' })

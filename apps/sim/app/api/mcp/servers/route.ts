@@ -68,7 +68,7 @@ export const POST = withRouteHandler(
   withMcpAuth(
     'write',
     'mcp_tools.use'
-  )(async (request: NextRequest, { userId, userName, userEmail, workspaceId, requestId }) => {
+  )(async (request, { userId, personUserId, userName, userEmail, workspaceId, requestId }) => {
     try {
       const rawBody = await readMcpJsonBodyWithLimit(request)
       const parsedBody = createMcpServerBodySchema.safeParse(rawBody)
@@ -99,6 +99,7 @@ export const POST = withRouteHandler(
       const result = await performCreateMcpServer({
         workspaceId,
         userId,
+        configuredBy: personUserId,
         actorName: userName,
         actorEmail: userEmail,
         name: body.name,

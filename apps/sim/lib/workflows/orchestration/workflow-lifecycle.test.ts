@@ -40,6 +40,7 @@ const uniqueViolation = (constraintName: string) =>
 
 const createParams = {
   userId: 'user-1',
+  ownerIsStandIn: false,
   workspaceId: 'workspace-1',
   name: 'My Workflow',
 }

@@ -16,6 +16,7 @@ import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled, isCustomBlocksEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
+import { personalEnvLender } from '@/lib/environment/utils'
 import { extractInputFieldsFromBlocks, type WorkflowInputField } from '@/lib/workflows/input-format'
 import { loadDeployedWorkflowState } from '@/lib/workflows/persistence/utils'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
@@ -269,10 +270,10 @@ export async function getCustomBlockManageContext(id: string): Promise<{
  * orphaned block. `null` when no enabled block matches the type.
  *
  * `ownerUserId` carries further than the owner does on any other trigger. It is
- * the child run's actor, the personal-variable identity, and the subject of its
- * delegated tool calls, because a custom block publishes a fixed behavior to
- * consumers who can see none of its internals and the publisher's own
- * integrations and personal keys are part of that behavior.
+ * the child run's actor and the subject of its delegated tool calls, because a
+ * custom block publishes a fixed behavior to consumers who can see none of its
+ * internals and the publisher's own integrations and personal keys are part of
+ * that behavior. The keys come from `personalEnvUserId`: null for a stand-in owner.
  *
  * It is NOT the identity for the two things a workspace owns. Workspace
  * variables authorize against the source workspace's billing account, and that
@@ -288,6 +289,8 @@ export async function getCustomBlockAuthority(
   workflowId: string
   organizationId: string
   ownerUserId: string
+  /** Whose personal variables the child run reads; null when the owner is a stand-in. */
+  personalEnvUserId: string | null
   exposedOutputs: CustomBlockOutput[]
   /** Start-field ids (form keys) the publisher marked required. May reference removed fields. */
   requiredInputIds: string[]
@@ -315,6 +318,7 @@ export async function getCustomBlockAuthority(
       inputs: customBlock.inputs,
       traceChildRuns: customBlock.traceChildRuns,
       ownerUserId: workflow.userId,
+      ownerIsStandIn: workflow.ownerIsStandIn,
     })
     .from(customBlock)
     .innerJoin(workflow, eq(workflow.id, customBlock.workflowId))
@@ -326,6 +330,10 @@ export async function getCustomBlockAuthority(
     workflowId: row.workflowId,
     organizationId: row.organizationId,
     ownerUserId: row.ownerUserId,
+    personalEnvUserId: personalEnvLender({
+      userId: row.ownerUserId,
+      ownerIsStandIn: row.ownerIsStandIn,
+    }),
     exposedOutputs: row.outputs ?? [],
     requiredInputIds: (row.inputs ?? []).filter((i) => i.required).map((i) => i.id),
     traceChildRuns: row.traceChildRuns,

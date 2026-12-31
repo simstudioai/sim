@@ -70,6 +70,7 @@ export const duplicateWorkflow = defineAuthorizedWorkflowUseCase({
         duplicateWorkflowRecord({
           sourceWorkflowId: context.workflowId,
           userId: attribution.attributedUserId,
+          ownerIsStandIn: attribution.isStandIn,
           workspaceId: context.workspaceId,
           folderId: resolution.folderId,
           name: input.name ?? context.workflow.name,
