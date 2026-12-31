@@ -65,6 +65,7 @@ import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('DeployModal')
 
+const EMPTY_CHAT_FORM_REASON = 'Add a URL'
 interface DeployModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -123,8 +124,10 @@ export function DeployModal({
   const [deployError, setDeployError] = useState<string | null>(null)
   const [isFinalizingDeploy, setIsFinalizingDeploy] = useState(false)
   const [isActivatingVersion, setIsActivatingVersion] = useState(false)
-  const [isChatFormValid, setIsChatFormValid] = useState(false)
-  const [chatDisabledReason, setChatDisabledReason] = useState<string | null>(null)
+  /** Starts at the empty form's reason, so Launch chat stays off until the form reports. */
+  const [chatDisabledReason, setChatDisabledReason] = useState<string | null>(
+    EMPTY_CHAT_FORM_REASON
+  )
   const [selectedStreamingOutputs, setSelectedStreamingOutputs] = useState<string[]>([])
 
   const [undeployTargetWorkflowId, setUndeployTargetWorkflowId] = useState<string | null>(null)
@@ -492,8 +495,7 @@ export function DeployModal({
     if (workflowId) releaseDeployAction(workflowId)
     setActiveTab('general')
     setChatSubmitting(false)
-    setIsChatFormValid(false)
-    setChatDisabledReason(null)
+    setChatDisabledReason(EMPTY_CHAT_FORM_REASON)
     setChatSuccess(false)
     setMcpToolSubmitting(false)
     setMcpToolCanSave(false)
@@ -609,7 +611,6 @@ export function DeployModal({
               onRefetchChat={handleRefetchChat}
               chatSubmitting={chatSubmitting}
               setChatSubmitting={setChatSubmitting}
-              onValidationChange={setIsChatFormValid}
               onDisabledReasonChange={setChatDisabledReason}
               onDeploymentComplete={handleCloseModal}
               onDeployed={handleChatDeployed}
@@ -687,7 +688,7 @@ export function DeployModal({
               label: chatActionLabel,
               type: 'submit',
               form: 'chat-deploy-form',
-              disabled: chatSubmitting || !isChatFormValid,
+              disabled: chatSubmitting || chatDisabledReason !== null,
               disabledReason: chatSubmitting ? undefined : (chatDisabledReason ?? undefined),
             }}
           />
