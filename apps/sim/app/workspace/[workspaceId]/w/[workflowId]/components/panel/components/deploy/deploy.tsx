@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, Chip, toast } from '@sim/emcn'
+import { Badge, Chip, toast, Tooltip } from '@sim/emcn'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -202,7 +202,7 @@ interface DeployStatusProps {
 }
 
 /**
- * The deployment status, read-only, for a member who can't deploy: Live, or Update available
+ * The deployment status, read-only, for a member who can't deploy: Live, or Changes not live
  * when the draft differs from the live version. Nothing while the workflow is undeployed or its
  * status is unknown.
  */
@@ -225,9 +225,14 @@ export function DeployStatus({ activeWorkflowId }: DeployStatusProps) {
   }
   if (status === 'changed') {
     return (
-      <Badge variant='amber' dot className='self-center'>
-        Update available
-      </Badge>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <Badge variant='amber' dot className='cursor-default self-center'>
+            Changes not live
+          </Badge>
+        </Tooltip.Trigger>
+        <Tooltip.Content>A workspace admin deploys changes</Tooltip.Content>
+      </Tooltip.Root>
     )
   }
   return null

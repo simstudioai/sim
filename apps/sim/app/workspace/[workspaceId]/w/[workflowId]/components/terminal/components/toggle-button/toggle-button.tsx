@@ -20,7 +20,7 @@ export const ToggleButton = memo(function ToggleButton({ isExpanded, onClick }: 
       size='icon-sm'
       mobileCompact
       onClick={onClick}
-      aria-label='Toggle terminal'
+      aria-label={isExpanded ? 'Hide logs' : 'Show logs'}
       aria-expanded={isExpanded}
     >
       <ChevronDown

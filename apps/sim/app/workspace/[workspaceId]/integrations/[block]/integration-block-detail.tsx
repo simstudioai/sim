@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ActivityRow, ChipDropdown, EmptyLine } from '@sim/emcn'
-import { Plus } from '@sim/emcn/icons'
+import { Blimp, Plus } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
@@ -289,7 +289,12 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
           onSelect: noop,
         }
       : !oauthService && chatEnabled
-        ? { id: 'connect', label: 'Add to Sim', icon: Plus, onSelect: handleAddInChat }
+        ? {
+            id: 'connect',
+            label: `Ask Sim about ${integration.name}`,
+            icon: Blimp,
+            onSelect: handleAddInChat,
+          }
         : undefined
 
   return (

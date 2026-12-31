@@ -13,11 +13,13 @@ import {
   EmptyLine,
   OverflowText,
   Switch,
+  textLinkClass,
   toast,
   UploadPreviewButton,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { compareStrings } from '@sim/utils/string'
+import Link from 'next/link'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -482,7 +484,16 @@ export function CustomBlockDetail({
                 label='Workflow'
                 error={notDeployed && 'Redeploy this workflow so the block can run'}
               >
-                {existing.workflowName}
+                {existing.workspaceId && workspaces.some((w) => w.id === existing.workspaceId) ? (
+                  <Link
+                    href={`/workspace/${existing.workspaceId}/w/${existing.workflowId}`}
+                    className={textLinkClass}
+                  >
+                    {existing.workflowName}
+                  </Link>
+                ) : (
+                  existing.workflowName
+                )}
               </SettingsField>
             </>
           )}
