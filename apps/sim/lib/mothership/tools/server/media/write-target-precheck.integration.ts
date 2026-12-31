@@ -75,21 +75,32 @@ function billsThen(media: Record<string, unknown>) {
   }
 }
 
+/** Generated media carries its format's header, as stored files must; the rest is placeholder. */
+const GENERATED_PNG = Buffer.from('\x89PNG\r\n\x1a\nimage', 'latin1')
+const GENERATED_MP3 = Buffer.from('ID3audio')
+const GENERATED_MP4 = Buffer.from('\0\0\0\x18ftypmp42video', 'latin1')
+
 beforeEach(() => {
   mockGenerateContent.mockReset().mockResolvedValue({
     candidates: [
-      { content: { parts: [{ inlineData: { data: 'aW1hZ2U=', mimeType: 'image/png' } }] } },
+      {
+        content: {
+          parts: [
+            { inlineData: { data: GENERATED_PNG.toString('base64'), mimeType: 'image/png' } },
+          ],
+        },
+      },
     ],
   })
   mockGenerateFalAudio
     .mockReset()
     .mockImplementation(
-      billsThen({ buffer: Buffer.from('audio'), contentType: 'audio/mpeg', model: 'tts' })
+      billsThen({ buffer: GENERATED_MP3, contentType: 'audio/mpeg', model: 'tts' })
     )
   mockGenerateFalVideo
     .mockReset()
     .mockImplementation(
-      billsThen({ buffer: Buffer.from('video'), contentType: 'video/mp4', model: 'veo' })
+      billsThen({ buffer: GENERATED_MP4, contentType: 'video/mp4', model: 'veo' })
     )
 })
 

@@ -221,6 +221,8 @@ describe('the folder', () => {
 })
 
 describe('a document Glean gives as a file', () => {
+  /** A ZIP local-file signature, so the archive passes the upload content check. */
+  const ZIP_HEADER = 'PK\x03\x04'
   const slides = (bytes: string, comments: GleanArtifactItem['comments'] = []) =>
     ({
       ...document('deck', { title: 'Kickoff', artifactType: 'slide' }),
@@ -257,7 +259,7 @@ describe('a document Glean gives as a file', () => {
     const withFiles = (version: string, comments: GleanArtifactItem['comments']) => ({
       ...slides(version, comments),
       otherFiles: {
-        bytes: Buffer.from(`pictures ${version}`),
+        bytes: Buffer.from(`${ZIP_HEADER}pictures ${version}`),
         fileName: 'files.zip',
         mimeType: 'application/zip',
       },
@@ -273,7 +275,11 @@ describe('a document Glean gives as a file', () => {
     // A version without comments must not lose track of the comments file.
     const second = await importNow(withFiles('v2', []))
     expect(second.map(({ id }) => id)).toEqual(first.map(({ id }) => id))
-    expect(second.map(({ text }) => text)).toEqual([first[0].text, 'pictures v2', 'v2'])
+    expect(second.map(({ text }) => text)).toEqual([
+      first[0].text,
+      `${ZIP_HEADER}pictures v2`,
+      'v2',
+    ])
 
     await deleteWorkspaceFile(workspaceId, second[1].id)
     const third = await importNow(withFiles('v3', [comment, { ...comment, text: 'Ship it' }]))

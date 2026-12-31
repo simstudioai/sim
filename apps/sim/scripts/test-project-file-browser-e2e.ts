@@ -96,14 +96,17 @@ try {
     ).id
   )
   const created = new Map<string, string>()
+  // Every file gets the same bytes, so the size-ordering check below sees equal keys; they open
+  // with the PNG signature because a `.png` must carry it to be stored.
+  const content = Buffer.from('\x89PNG\r\n\x1a\nx', 'latin1').toString('base64')
   for (const name of ['a.txt', 'b.txt', 'c.txt', 'y.png', 'z.png']) {
     const file = toRecord(
       json(
         await request('POST', prefix, {
           name,
-          content: 'x',
+          content,
           contentType: 'application/octet-stream',
-          encoding: 'utf-8',
+          encoding: 'base64',
           folderId,
         }),
         201

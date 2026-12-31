@@ -167,6 +167,20 @@ function createInput(projectId: string, content = 'Project architecture') {
   }
 }
 
+/** Fixture text behind a PNG signature, as a `.png` must start to be stored. */
+const pngBytes = (text: string) =>
+  Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(text)])
+
+/** {@link createInput} for an image whose bytes are {@link pngBytes}. */
+function createImageInput(projectId: string, text: string) {
+  return {
+    ...createInput(projectId, pngBytes(text).toString('base64')),
+    encoding: 'base64' as const,
+    name: 'image.png',
+    contentType: 'image/png',
+  }
+}
+
 describe('Project file content against PostgreSQL and the local object store', () => {
   for (const code of ['55P03', '25P04']) {
     check(`Project search classifies delivery contention ${code} as retryable`, async () => {
@@ -566,9 +580,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
         const asset = await createProjectFile.execute({
           principal: f.principal,
           input: {
-            ...createInput(f.projectId, 'image'),
+            ...createImageInput(f.projectId, 'image'),
             name: 'logo.png',
-            contentType: 'image/png',
           },
         })
         const source = await createProjectFile.execute({
@@ -640,9 +653,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
       const asset = await createProjectFile.execute({
         principal: f.principal,
         input: {
-          ...createInput(f.projectId, 'private image bytes'),
+          ...createImageInput(f.projectId, 'private image bytes'),
           name: 'diagram.png',
-          contentType: 'image/png',
           secretProvenance: secret,
         },
       })
@@ -659,7 +671,7 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
       const rendered = await readProjectFileArtifact.execute({ principal: f.principal, input })
       expect(rendered.contentType).toBe('text/html')
       expect(rendered.buffer.toString()).toContain(
-        `data:image/png;base64,${Buffer.from('private image bytes').toString('base64')}`
+        `data:image/png;base64,${pngBytes('private image bytes').toString('base64')}`
       )
       expect(rendered.secretProvenance).toEqual(secret)
       await expect(
@@ -673,8 +685,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
         input: {
           projectId: f.projectId,
           fileId: asset.file.id,
-          content: 'public image bytes',
-          encoding: 'utf-8',
+          content: pngBytes('public image bytes').toString('base64'),
+          encoding: 'base64',
           expectedUpdatedAt: asset.file.contentUpdatedAt,
         },
       })
@@ -683,9 +695,7 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
         input: { ...input, forModel: true },
       })
       expect(clean.secretProvenance).toEqual({ status: 'exact', entries: [] })
-      expect(clean.buffer.toString()).toContain(
-        Buffer.from('public image bytes').toString('base64')
-      )
+      expect(clean.buffer.toString()).toContain(pngBytes('public image bytes').toString('base64'))
     }
   )
 
@@ -817,9 +827,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
       const asset = await createProjectFile.execute({
         principal: foreign.principal,
         input: {
-          ...createInput(foreign.projectId, 'foreign bytes'),
+          ...createImageInput(foreign.projectId, 'foreign bytes'),
           name: 'private.png',
-          contentType: 'image/png',
         },
       })
       const page = await createProjectFile.execute({
@@ -877,9 +886,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
       const asset = await createProjectFile.execute({
         principal: f.principal,
         input: {
-          ...createInput(f.projectId, 'before'),
+          ...createImageInput(f.projectId, 'before'),
           name: 'diagram.png',
-          contentType: 'image/png',
         },
       })
       const page = await createProjectFile.execute({
@@ -904,8 +912,8 @@ describe('Project rendered artifacts against PostgreSQL and private storage', ()
             input: {
               projectId: f.projectId,
               fileId: asset.file.id,
-              content: 'after',
-              encoding: 'utf-8',
+              content: pngBytes('after').toString('base64'),
+              encoding: 'base64',
               expectedUpdatedAt: asset.file.contentUpdatedAt,
               secretProvenance: { status: 'unknown' },
             },
