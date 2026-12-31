@@ -5834,6 +5834,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "hubspot_update_ticket"\
 ,\
+"hubspot_upsert_contacts"\
+,\
 "huggingface_chat"\
 ,\
 "hunter_companies_find"\
