@@ -5,10 +5,10 @@ import { cn, OverflowText, RowActionsTrigger } from '@sim/emcn'
 import {
   organizationChatDeleteRedirect,
   organizationChatHref,
-} from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
-import { SidebarChatMenus } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
+} from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
+import { SidebarChatMenus } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-chat-menus'
 import { SidebarRenameInput } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
-import { useSidebarChatActions } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
+import { useSidebarChatActions } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-sidebar-chat-actions'
 import { type MothershipChatOwner, useMothershipChatName } from '@/hooks/queries/mothership-chats'
 
 interface ChatHeaderProps {
