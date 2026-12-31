@@ -204,10 +204,11 @@ export async function mapLargeArrayManifest(
   for (const { count } of manifest.chunks) {
     const items = await readLargeArrayManifestSlice(manifest, start, count, contexts.read)
     start += count
-    mapped = await appendLargeArrayManifest(mapped, await mapItems(items), contexts.write)
-  }
-  if (mapped.totalCount !== manifest.totalCount) {
-    throw new Error('Mapped large array item count does not match its source.')
+    const mappedItems = await mapItems(items)
+    if (mappedItems.length !== count) {
+      throw new Error('Mapped large array item count does not match its source.')
+    }
+    mapped = await appendLargeArrayManifest(mapped, mappedItems, contexts.write)
   }
   return mapped
 }

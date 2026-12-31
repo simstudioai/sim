@@ -711,7 +711,10 @@ it('hands a child workflow a file from the run it was restarted from', async () 
     requestHeaders: new Headers(),
   }
   const read = { output: { result: { result: data } } }
-  const source = await executeManualWorkflowOperation.execute({ principal, input: request })
+  const source = await executeManualWorkflowOperation.execute({
+    principal,
+    input: { ...request, sample: false },
+  })
   if (!source.ok || !('executionId' in source)) throw new Error('Expected the source run to finish')
   expect(source).toMatchObject(read)
 
