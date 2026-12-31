@@ -197,13 +197,17 @@ export interface Settled {
 
 const NEWER: Settled = { next: () => new Date(Date.now() + MINUTE_MS), changes: {} }
 const REFUSED: Settled = { next: () => new Date(Date.now() + REFUSED_RETRY_MS), changes: {} }
-const MISSING: Settled = { next: () => new Date(), changes: UNDELIVERED }
+const MISSING: Settled = {
+  next: () => new Date(),
+  changes: { deliveredVersion: null, deliveredAccess: null },
+}
 
 /**
  * What becomes of an item after the memory's answer to a change of it, the one place that decides
  * it. `stale`: it holds something newer, so the record stays and the item is looked at again in a
  * minute. `refused`: the record stays, and the change is tried again in an hour. `missing`: it holds
- * nothing of the document, which is saved again at once. Anything else took the change: `taken`.
+ * nothing of the document, or would not say its copy is gone, so the document is saved again at once
+ * and its parts stay on record until then. Anything else took the change: `taken`.
  */
 export function afterAnswer(outcome: SourceOutcome | undefined, taken: Settled): Settled {
   if (outcome === 'stale') return NEWER
@@ -264,7 +268,7 @@ export async function retag(
       refused.map((row) => removalOf(row, observedAt)),
       batch
     )
-    /** A save the memory refuses too keeps its parts on record, and their removal goes again. */
+    /** Whether or not the copy went: its parts stay on record, so their removal can go again. */
     for (const row of refused) outcomes.set(row.id, 'missing')
   }
   return outcomes

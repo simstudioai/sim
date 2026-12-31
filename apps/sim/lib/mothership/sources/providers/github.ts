@@ -1,6 +1,6 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
-import { MAX_READ_CHARACTERS } from '@/lib/mothership/sources/content'
+import { MAX_READ_CHARACTERS, MORE_COMMENTS_NOTE } from '@/lib/mothership/sources/content'
 import {
   GLOBAL_TENANT,
   type SourceNode,
@@ -54,14 +54,15 @@ async function comments(session: SourceSession, toolId: string, params: Record<s
       page,
     })
     const found = toArray(toRecord(output.metadata).comments).map(toRecord)
+    /** One page past the last kept only tells whether there is more. */
+    if (page > MAX_COMMENT_PAGES) return found.length ? [...lines, MORE_COMMENTS_NOTE] : lines
     for (const comment of found) {
       const body = toStringOrNull(comment.body)
       if (!body) continue
       lines.push(`${toStringOrNull(toRecord(comment.user).login) ?? 'Unknown'}: ${body}`)
       characters += body.length
     }
-    if (found.length < PAGE_SIZE || page === MAX_COMMENT_PAGES || characters >= MAX_READ_CHARACTERS)
-      return lines
+    if (found.length < PAGE_SIZE || characters >= MAX_READ_CHARACTERS) return lines
   }
 }
 

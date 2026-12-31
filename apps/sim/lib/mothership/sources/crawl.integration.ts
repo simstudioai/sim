@@ -2347,6 +2347,37 @@ describe('delivering to the memory service', () => {
     expect(Object.keys(memory.readableBy(ada.token))).toEqual(['other'])
   })
 
+  it('takes away a deleted document whose new access and removal the memory both refused before', async () => {
+    const [ada, grace] = [await addLinear(), await addLinear()]
+    const deals = linear.addTeam({
+      id: 'deals',
+      name: 'Deals',
+      members: [ada.credentialId, grace.credentialId],
+    })
+    const issue = linear.addIssue({ team: 'deals', title: 'Price?' })
+    await list(ada, grace)
+    await refresh()
+    expect(Object.keys(memory.readableBy(grace.token))).toEqual([issue.id])
+    /** Grace leaves, and the issue is deleted before it can be saved again for Ada alone. */
+    deals.members = [ada.credentialId]
+    issue.trashed = true
+    memory.refuse = ({ action }) => action === 'retag' || action === 'remove'
+    await list(grace, grace)
+    memory.requests = []
+    await refresh()
+    const sent = memory.requests.flatMap(({ items }) => items).map(({ action }) => action)
+    expect(sent.slice(0, 2)).toEqual(['retag', 'remove'])
+    expect(Object.keys(memory.readableBy(grace.token))).toEqual([issue.id])
+    memory.refuse = undefined
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61 * 60_000 })
+    try {
+      await refresh()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(memory.readableBy(ada.token, grace.token)).toEqual({})
+  })
+
   it('reads no more of a document whose save and removal the memory both refuse', async () => {
     const ada = await addLinear()
     linear.addTeam({ id: 'eng', name: 'Engineering' })
