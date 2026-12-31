@@ -242,7 +242,7 @@ async function holdSaves(page: Page, path: string): Promise<() => void> {
   const released = new Promise<void>((resolveRelease) => {
     release = resolveRelease
   })
-  await page.route(`**${path}`, async (route) => {
+  await page.route((url) => url.pathname === path, async (route) => {
     if (route.request().method() === 'PUT') await released
     await route.continue().catch(() => {})
   })
