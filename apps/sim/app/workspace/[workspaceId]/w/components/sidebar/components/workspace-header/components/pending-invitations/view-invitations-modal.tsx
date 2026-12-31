@@ -132,6 +132,8 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
         ) : (
           invitations.map((inv, index) => {
             const isDisclosureMissing = inv.membershipIntent === 'internal' && !inv.joinPreview
+            // A blocked invitation says why above; Accept would only fail with the same reason.
+            const isBlocked = inv.joinPreview?.outcome === 'blocked'
             const singleWorkspaceGrant =
               inv.kind === 'workspace' && inv.grants.length === 1 ? inv.grants[0] : null
             const showJoinNotice = inv.joinPreview
@@ -149,14 +151,16 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                 >
                   Decline
                 </Chip>
-                <Chip
-                  variant='primary'
-                  disabled={isBusy || isDisclosureMissing}
-                  disabledReason={isBusy ? busyReason : 'Refresh invitation first'}
-                  onClick={() => void handleAccept(inv)}
-                >
-                  Accept
-                </Chip>
+                {!isBlocked && (
+                  <Chip
+                    variant='primary'
+                    disabled={isBusy || isDisclosureMissing}
+                    disabledReason={isBusy ? busyReason : 'Refresh invitation first'}
+                    onClick={() => void handleAccept(inv)}
+                  >
+                    Accept
+                  </Chip>
+                )}
               </div>
             )
             return (
