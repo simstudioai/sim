@@ -1,7 +1,7 @@
 'use client'
 
 import { type ComponentProps, memo, type ReactNode, useCallback, useRef } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
@@ -10,6 +10,7 @@ import {
   getChatResourceSelectionId,
   getChatResourceWorkspaceId,
 } from '@/lib/mothership/resources/types'
+import { openTerminalTab } from '@/lib/terminal/transport'
 import {
   ChatPanelContent,
   ChatPanelControls,
@@ -129,7 +130,14 @@ export const MothershipView = memo(function MothershipView({
   const active = resources.find((r) => getChatResourceSelectionId(r) === activeResourceId) ?? null
   const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
   const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
-  const { removeResource } = useMothershipResources()
+  const { removeResource, selectResource } = useMothershipResources()
+  // A blank browser tab offers a terminal only where the strip's + does.
+  const canOpenTabs = allowBuildControls ?? !organizationId
+  const openTerminal = useCallback(() => {
+    void openTerminalTab(desktopScopeId, selectResource).catch(() =>
+      toast.error("Couldn't open terminal")
+    )
+  }, [desktopScopeId, selectResource])
 
   const registerBrowserOverlayController = useCallback(
     (controller: BrowserPanelOverlayController | null) => {
@@ -243,6 +251,7 @@ export const MothershipView = memo(function MothershipView({
                   onSummarize={onSummarize}
                   visible={panelVisible}
                   onBrowserOverlayControllerChange={registerBrowserOverlayController}
+                  onOpenTerminal={canOpenTabs ? openTerminal : undefined}
                 />
               </div>
             )
@@ -302,6 +311,7 @@ function ScopedResourceContent({
           visible={props.visible ?? true}
           addsToChat={!organizationId}
           onOverlayControllerChange={props.onBrowserOverlayControllerChange}
+          onOpenTerminal={props.onOpenTerminal}
         />
       )
     if (props.resource.type === 'terminal')

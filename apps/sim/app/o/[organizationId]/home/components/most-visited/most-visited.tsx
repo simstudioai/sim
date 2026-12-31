@@ -28,12 +28,15 @@ interface SiteTilesProps {
   onOpen?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void
 }
 
-/** Chrome-style site tiles: the site's icon on a round tile over its name, up to eight in a row. */
+/**
+ * Chrome-style site tiles: the site's icon on a round tile over its name, up to eight in a row once
+ * the section is wide enough, so a narrow panel's tiles keep their room as a phone's do.
+ */
 function SiteTiles({ label, sites, target, onOpen }: SiteTilesProps) {
   if (sites.length === 0) return null
   return (
     <Section label={label} empty={null}>
-      <div className='grid grid-cols-4 gap-1 sm:grid-cols-8'>
+      <div className='grid grid-cols-4 gap-1 @min-[32rem]/section:grid-cols-8'>
         {sites.map((site) => (
           <a
             key={site.url}
@@ -64,17 +67,33 @@ function SiteTiles({ label, sites, target, onOpen }: SiteTilesProps) {
   )
 }
 
+interface DesktopRecentlyVisitedProps {
+  /**
+   * Opens a site where the tiles are, as the built-in browser's new tab does with its own page. A
+   * modified click still opens a tab of its own.
+   */
+  onOpenSite?: (url: string) => void
+}
+
 /**
  * The sites the desktop app's built-in browser visited last. The shell keeps when each site was
- * last visited, not how often, so the section says Recently visited. A tile opens in that browser.
+ * last visited, not how often, so the section says Recently visited. A tile opens in that browser:
+ * in a new tab of it, or in place when `onOpenSite` takes it.
  */
-export function DesktopRecentlyVisited() {
+export function DesktopRecentlyVisited({ onOpenSite }: DesktopRecentlyVisitedProps) {
   const { data } = useDesktopRecentSites()
   return (
     <SiteTiles
       label='Recently visited'
       target='_blank'
-      onOpen={handleExternalLinkClick}
+      onOpen={(event, url) => {
+        if (onOpenSite && !(event.metaKey || event.ctrlKey || event.shiftKey || event.button)) {
+          event.preventDefault()
+          onOpenSite(url)
+          return
+        }
+        handleExternalLinkClick(event, url)
+      }}
       sites={(data ?? []).map(({ hostname, insecure }) => {
         const url = `${insecure ? 'http' : 'https'}://${hostname}/`
         return { url, name: linkSiteName(url) }

@@ -114,6 +114,7 @@ import {
   mutationsTouchNativeSurfaceOcclusion,
   useBrowserPanelOcclusion,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
+import { BrowserStartPage } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-start-page'
 import { BrowserThemeNotice } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-theme-notice'
 import {
   buildOmniboxSuggestions,
@@ -383,6 +384,8 @@ interface BrowserSessionProps {
   /** Whether a composer takes the page as context; without one, Ask about this page is not offered. */
   addsToChat?: boolean
   onOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
+  /** Opens a terminal tab from a blank tab's page; without it the page offers none. */
+  onOpenTerminal?: () => void
 }
 
 /** A suspended scope never leases native compositor bounds. */
@@ -430,6 +433,7 @@ export function BrowserSession({
   scopeId,
   addsToChat = true,
   onOverlayControllerChange,
+  onOpenTerminal,
 }: BrowserSessionProps) {
   const { theme } = useTheme()
   const [themeNoticeVersion, setThemeNoticeVersion] = useState(0)
@@ -1598,12 +1602,7 @@ export function BrowserSession({
           </div>
         )}
         {showEmptyState && (
-          <section
-            aria-label='New tab'
-            className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
-          >
-            <EmptyState title='Browse the web' inset='page' />
-          </section>
+          <BrowserStartPage onOpenSite={navigateTo} onOpenTerminal={onOpenTerminal} />
         )}
         {pageState?.issue && (
           <BrowserPageIssueView

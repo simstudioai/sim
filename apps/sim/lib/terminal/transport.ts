@@ -21,6 +21,8 @@ import type {
   TerminalToolArgs,
 } from '@sim/terminal-protocol'
 import { getDesktopBridge, isTerminalEnabled } from '@/lib/desktop'
+import { requestTerminalFocus } from '@/lib/terminal/focus'
+import { terminalResourceId } from '@/lib/terminal/resource-id'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
 
 let initialized = false
@@ -256,6 +258,20 @@ export async function openTerminal(
     return terminal.start({ cols: 80, rows: 24 }, scopeId)
   }
   return terminal.openTerminal(cwd, scopeId)
+}
+
+/**
+ * Opens a shell in `scopeId` from a control the user pressed: `show` selects its tab, and the shell
+ * takes the keyboard once its panel is on screen.
+ */
+export async function openTerminalTab(
+  scopeId: string,
+  show: (resourceId: string) => void
+): Promise<void> {
+  const state = await openTerminal(undefined, scopeId)
+  if (!state.activeTerminalId) return
+  show(terminalResourceId(state.activeTerminalId))
+  requestTerminalFocus(state.activeTerminalId)
 }
 
 /** Shows a terminal; `claim: false` mirrors a strip selection without claiming the shell. */
