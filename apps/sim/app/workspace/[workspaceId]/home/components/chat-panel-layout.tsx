@@ -137,7 +137,6 @@ interface ChatPanelContentProps {
   children: ReactNode
   collapsed: boolean
   fullscreen: boolean
-  className?: string
   onInteraction?: () => void
 }
 
@@ -151,7 +150,6 @@ export function ChatPanelContent({
   children,
   collapsed,
   fullscreen,
-  className,
   onInteraction,
 }: ChatPanelContentProps) {
   return (
@@ -163,14 +161,13 @@ export function ChatPanelContent({
       inert={collapsed}
       aria-hidden={collapsed || undefined}
       className={cn(
-        'relative z-10 flex h-full flex-none flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)] transition-[width,border-width] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none max-md:transition-none',
+        'relative z-10 flex h-full flex-none flex-col overflow-hidden border-[var(--border)] bg-[var(--bg)]',
         collapsed
           ? 'w-0 border-l-0'
           : fullscreen
             ? 'w-full [--resource-panel-inline-start:var(--mobile-navigation-reserve,var(--resource-header-end-inset))]'
             : 'w-1/2 border-l',
-        '[--workspace-content-title-bar-inset:0px]',
-        className
+        '[--workspace-content-title-bar-inset:0px]'
       )}
     >
       {children}
