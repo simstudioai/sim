@@ -15,7 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
-import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
+import { ChatFallback, EmptyChatHeading, HomeFallback, HomeFrame } from '@/components/home'
 import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -547,9 +547,7 @@ function OrganizationConversationContent({
         </AssistantActionReviewProvider>
       ) : compact ? (
         <>
-          <div className='flex flex-1 items-center justify-center px-5'>
-            <h1 className='text-lg font-medium'>How can I help?</h1>
-          </div>
+          <EmptyChatHeading />
           <ComposerScrollArea className='px-3 pb-3'>{composer}</ComposerScrollArea>
         </>
       ) : (
