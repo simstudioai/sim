@@ -286,12 +286,9 @@ export function DeployModal({
     setChatSuccess(false)
 
     const currentOutputs = selectedStreamingOutputsRef.current
-    if (currentOutputs.length > 0) {
-      const blocks = Object.values(
-        deploymentInfo?.isPublicApi && deployedState
-          ? deployedState.blocks
-          : useWorkflowStore.getState().blocks
-      )
+    /** The API tab checks a public workflow's selection itself, against the live version. */
+    if (currentOutputs.length > 0 && !deploymentInfo?.isPublicApi) {
+      const blocks = Object.values(useWorkflowStore.getState().blocks)
       const validOutputs = currentOutputs.filter((outputId) => {
         if (startsWithUuid(outputId)) {
           const underscoreIndex = outputId.indexOf('_')
