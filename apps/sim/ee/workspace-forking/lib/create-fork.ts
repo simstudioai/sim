@@ -383,6 +383,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       tx,
       sourceWorkspaceId: source.id,
       childWorkspaceId,
+      newWorkspaceOrganizationId: policy.organizationId,
       userId,
       userHoldsGrants: params.userHoldsGrants,
       now,
