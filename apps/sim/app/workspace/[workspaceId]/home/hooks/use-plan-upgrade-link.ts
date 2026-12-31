@@ -65,11 +65,11 @@ export function usePlanUpgradeLink(data: PlanUpgradeLinkInput): PlanUpgradeLink 
     : "manage this workspace's usage limits"
   const unavailableMessage = organizationContext
     ? planRequired
-      ? "Ask your admin to upgrade this organization's plan."
-      : 'Ask your admin to manage usage limits.'
+      ? "Ask your admin to upgrade this organization's plan"
+      : 'Ask your admin to manage usage limits'
     : hostContext?.hostOrganizationId
-      ? `Ask your admin to ${action}.`
-      : `Only the workspace owner can ${action}.`
+      ? `Ask your admin to ${action}`
+      : `Only the workspace owner can ${action}`
 
   return {
     href,
