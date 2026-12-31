@@ -808,7 +808,15 @@ const CellContent = memo(function CellContent({
       </span>
     )
   }
-  if (content) return <>{content}</>
+  if (content) {
+    if (!icon) return <>{content}</>
+    return (
+      <span className={cn('flex min-w-0 items-center', chipContentGap)}>
+        <span className={cellIconNodeClass}>{icon}</span>
+        {content}
+      </span>
+    )
+  }
   // An empty cell stays blank, as in the design: no dash or placeholder.
   if (!label && !icon) return null
   return (
