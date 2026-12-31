@@ -43,8 +43,8 @@ interface WorkspaceHomeSectionsProps extends SectionsProps {
 }
 
 /**
- * Home's sections under workspace Home's composer for the organization's members: its Get started,
- * Recents with the workspace's chats, and widgets.
+ * Home's sections under workspace Home's composer for the organization's members: Recents with
+ * the workspace's chats, and widgets.
  */
 export function WorkspaceHomeSections({ context, workspaceId }: WorkspaceHomeSectionsProps) {
   return (

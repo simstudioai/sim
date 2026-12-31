@@ -25,14 +25,9 @@ export const oauthProviderKeys = {
 
 const AUTHORIZED_APPS_STALE_TIME = 30 * 1000
 
-interface UseAuthorizedAppsOptions {
-  enabled?: boolean
-}
-
-export function useAuthorizedApps(search = '', { enabled = true }: UseAuthorizedAppsOptions = {}) {
+export function useAuthorizedApps(search = '') {
   return useInfiniteQuery({
     queryKey: oauthProviderKeys.authorizedAppsList(search),
-    enabled,
     queryFn: ({ signal, pageParam }) =>
       requestJson(listAuthorizedAppsContract, {
         query: { search, ...(pageParam ? { cursor: pageParam } : {}) },
