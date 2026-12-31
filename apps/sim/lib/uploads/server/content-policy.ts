@@ -89,7 +89,13 @@ const isIsoMedia = (head: Buffer) =>
 const isAvi = (head: Buffer) => startsWith(head, 'RIFF') && startsWith(head, 'AVI ', 8)
 const isMatroska = (head: Buffer) => startsWith(head, '\x1a\x45\xdf\xa3')
 const isOgg = (head: Buffer) => startsWith(head, 'OggS')
-const isFlac = (head: Buffer) => startsWith(head, 'fLaC') || startsWith(head, 'ID3')
+/** A FLAC stream, after an ID3 tag if it carries one; a tag longer than the head is let through. */
+function isFlac(head: Buffer): boolean {
+  if (!startsWith(head, 'ID3')) return startsWith(head, 'fLaC')
+  if (head.length < 10) return false
+  const tagEnd = 10 + ((head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9])
+  return tagEnd + 4 > head.length || startsWith(head, 'fLaC', tagEnd)
+}
 /** An ID3 tag, or an MPEG audio frame sync. */
 const isMp3 = (head: Buffer) =>
   startsWith(head, 'ID3') || (head.length >= 2 && head[0] === 0xff && (head[1] & 0xe0) === 0xe0)

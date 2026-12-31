@@ -53,7 +53,10 @@ describe('refusedFileContent', () => {
     expect(refusedFileContent('deck.pptx', source, 'text/x-pptxgenjs')).toBeNull()
     expect(refusedFileContent('report.pdf', source, 'application/pdf')).toBeNull()
     expect(refusedFileContent('take.wav', Buffer.from('RF64\0\0\0\0WAVEds64', 'latin1'))).toBeNull()
-    expect(refusedFileContent('song.flac', Buffer.from('ID3\x04\0\0\0\0', 'latin1'))).toBeNull()
+    const taggedFlac = Buffer.from('ID3\x04\0\0\0\0\0\x02..fLaC', 'latin1')
+    expect(refusedFileContent('song.flac', taggedFlac)).toBeNull()
+    const taggedMp3 = Buffer.from('ID3\x04\0\0\0\0\0\x02..\xff\xfb\x90\x64', 'latin1')
+    expect(refusedFileContent('song.flac', taggedMp3)).toMatch(/valid \.flac/)
     expect(refusedFileContent('clip.mp4', Buffer.from('\0\0\0\x08freeftyp', 'latin1'))).toBeNull()
   })
 
