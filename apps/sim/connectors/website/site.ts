@@ -258,6 +258,7 @@ async function siteGet(
       return secureFetchWithRetry(url, fetchOptions, {
         timeout,
         maxResponseBytes: maxBytes,
+        readAheadBytes: backoff.readAheadBytes,
         maxRetries: 0,
         signal: deadline,
       })
@@ -349,7 +350,7 @@ export async function fetchRobotsText({
         url,
         headers: requestHeaders,
         accept: 'text/plain',
-        retryOptions,
+        retryOptions: { ...retryOptions, readAheadBytes: ROBOTS_PARSE_BYTES },
         profile: onSite ? 'configuredEndpoint' : 'contentFetch',
       },
       // Uncapped in transport, which would fail the fetch: the read stops at ROBOTS_PARSE_BYTES.

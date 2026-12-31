@@ -278,7 +278,8 @@ describe('fetchWithRetry rate-limit handling', () => {
       return controller.signal
     })
     const server = createServer((_request, response) => {
-      response.writeHead(200, { 'content-type': 'text/plain' })
+      /** Too long to be read ahead, so the caller reads it. */
+      response.writeHead(200, { 'content-length': 64 * 1024 * 1024 })
       response.write('partial')
     })
     const dispatcher = new Agent()

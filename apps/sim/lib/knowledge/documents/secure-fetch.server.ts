@@ -11,9 +11,58 @@ import {
   retryWithExponentialBackoff,
 } from '@/lib/knowledge/documents/utils'
 
+/**
+ * How much of a response body an attempt reads before returning it. Covers a provider's JSON pages;
+ * the rest of a larger body streams to the caller, so a file download is never held whole.
+ */
+const DEFAULT_READ_AHEAD_BYTES = 8 * 1024 * 1024
+
+/**
+ * Reads `body` inside the attempt that requested it, so a connection dropped partway through throws
+ * where it can still be retried instead of in the caller. A body past `maxBytes` is returned with
+ * the rest still unread, and a drop in that rest is the caller's to handle. So is an error no retry
+ * fixes, such as a body over the caller's size cap: it is raised where the caller reads, which is
+ * where a connector turns it into a skipped file.
+ */
+async function readAhead(
+  body: ReadableStream<Uint8Array>,
+  headers: { get(name: string): string | null },
+  maxBytes = DEFAULT_READ_AHEAD_BYTES
+): Promise<ReadableStream<Uint8Array>> {
+  if (Number(headers.get('content-length')) > maxBytes) return body
+
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let bytes = 0
+  let done = false
+  try {
+    while (!done && bytes <= maxBytes) {
+      const result = await reader.read()
+      done = result.done
+      if (result.value) {
+        chunks.push(result.value)
+        bytes += result.value.byteLength
+      }
+    }
+  } catch (error) {
+    if (isRetryableError(error)) throw error
+  }
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const chunk = chunks.shift() ?? (done ? undefined : (await reader.read()).value)
+      if (chunk) controller.enqueue(chunk)
+      else controller.close()
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+}
+
 export interface SecureFetchRetryOptions extends RetryOptions {
   timeout?: number
   maxResponseBytes?: number
+  /** Lower this for a caller that stops reading early, so no attempt waits for more than it needs. */
+  readAheadBytes?: number
 }
 
 /**
@@ -31,7 +80,8 @@ export async function secureFetchWithRetry(
   options: SecureFetchOptions,
   retryOptions: SecureFetchRetryOptions = {}
 ): Promise<SecureFetchResponse> {
-  const { timeout, maxResponseBytes, ...retry } = retryOptions
+  const { timeout, maxResponseBytes, readAheadBytes, ...backoff } = retryOptions
+  const retry = { ...backoff, signal: backoff.signal ?? options.signal }
   return retryWithExponentialBackoff(async () => {
     const response = await secureFetchWithValidation(
       url,
@@ -54,8 +104,16 @@ export async function secureFetchWithRetry(
     if (!response.ok && isRetryableError({ status: response.status, headers: response.headers })) {
       throw await createRetryableHttpError(response)
     }
+    if (!response.ok || !response.body) return response
 
-    return response
+    const buffered = new Response(await readAhead(response.body, response.headers, readAheadBytes))
+    return {
+      ...response,
+      body: buffered.body,
+      text: () => buffered.text(),
+      json: () => buffered.json(),
+      arrayBuffer: () => buffered.arrayBuffer(),
+    }
   }, retry)
 }
 
@@ -93,8 +151,9 @@ export async function fetchWithRetry(
       ) {
         throw await createRetryableHttpError(response)
       }
+      if (!response.ok || !response.body) return response
 
-      return response
+      return new Response(await readAhead(response.body, response.headers), response)
     },
     {
       ...retryOptions,

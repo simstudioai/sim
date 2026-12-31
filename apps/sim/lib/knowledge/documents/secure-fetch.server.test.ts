@@ -1,8 +1,11 @@
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import {
   inputValidationMock,
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetch as realFetch } from 'undici/index.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   route: vi.fn(),
@@ -15,7 +18,9 @@ vi.mock('@/lib/core/network/context.server', () => ({
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 import { OutboundRoutingError } from '@/lib/core/network/routing'
-import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
+import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { fetchWithRetry, secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
+import { readBodyWithLimit } from '@/connectors/utils'
 
 inputValidationMockFns.mockCreateSsrfGuardedFetchWithDispatcher.mockImplementation(() => ({
   fetch: mocks.gatewayFetch,
@@ -54,5 +59,128 @@ describe('connector request routing', () => {
       code: 'GATEWAY_UNAVAILABLE',
     })
     expect(mocks.directFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('a connection dropped while the body is read', () => {
+  const retries = { maxRetries: 2, initialDelayMs: 1, retryBudgetMs: 10_000 }
+  const servers: http.Server[] = []
+
+  afterEach(() => {
+    for (const server of servers.splice(0)) {
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+
+  /** Serves `body`, cutting the socket halfway through the first `drops` responses. */
+  async function startServer(body: Buffer, drops: number) {
+    let requests = 0
+    const server = http.createServer((_req, res) => {
+      requests++
+      res.writeHead(200, { 'content-type': 'application/json', 'x-attempt': String(requests) })
+      if (requests <= drops) {
+        res.write(body.subarray(0, body.length / 2), () => res.destroy())
+      } else {
+        res.end(body)
+      }
+    })
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    return {
+      origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      requests: () => requests,
+    }
+  }
+
+  it('is retried like one dropped while sending the request', async () => {
+    mocks.directFetch.mockImplementation(realFetch)
+    const server = await startServer(Buffer.from(JSON.stringify({ pages: [1, 2, 3] })), 1)
+
+    const response = await fetchWithRetry(server.origin, {}, retries)
+
+    expect(await response.json()).toEqual({ pages: [1, 2, 3] })
+    expect(response.headers.get('x-attempt')).toBe('2')
+    expect(server.requests()).toBe(2)
+  })
+
+  it('fails once its retries are spent', async () => {
+    mocks.directFetch.mockImplementation(realFetch)
+    const server = await startServer(Buffer.from(JSON.stringify({ pages: [1, 2, 3] })), 10)
+
+    await expect(fetchWithRetry(server.origin, {}, retries)).rejects.toThrow()
+    expect(server.requests()).toBe(3)
+  })
+
+  it('hands over a body too large to hold without losing or reordering bytes', async () => {
+    mocks.directFetch.mockImplementation(realFetch)
+    const body = Buffer.alloc(20 * 1024 * 1024)
+    for (let offset = 0; offset < body.length; offset += 4) body.writeUInt32LE(offset, offset)
+    const server = await startServer(body, 0)
+
+    const response = await fetchWithRetry(server.origin, {}, retries)
+
+    expect(Buffer.from(await response.arrayBuffer()).equals(body)).toBe(true)
+  })
+
+  it('does not pull a large body into memory before the caller reads it', async () => {
+    const chunk = new Uint8Array(1024 * 1024)
+    let pulled = 0
+    const cancelled = vi.fn()
+    mocks.directFetch.mockResolvedValue(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            pulled++
+            controller.enqueue(chunk)
+          },
+          cancel: cancelled,
+        })
+      )
+    )
+
+    const response = await fetchWithRetry(url, {}, retries)
+    expect(pulled).toBeLessThan(16)
+    await response.body?.cancel()
+    expect(cancelled).toHaveBeenCalledOnce()
+  })
+
+  function secureResponse(body: ReadableStream<Uint8Array>) {
+    const response = new Response(body)
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: response.headers,
+      body: response.body,
+      text: () => response.text(),
+      json: () => response.json(),
+      arrayBuffer: () => response.arrayBuffer(),
+    }
+  }
+
+  it('leaves a body over the size cap for the caller to skip, without retrying it', async () => {
+    const tooLarge = new PayloadSizeLimitError({ label: 'response body', maxBytes: 4 })
+    inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValue(
+      secureResponse(new ReadableStream({ pull: (controller) => controller.error(tooLarge) }))
+    )
+
+    const response = await secureFetchWithRetry(url, { profile: 'configuredEndpoint' }, retries)
+
+    expect(await readBodyWithLimit(response, 1024)).toBeNull()
+    expect(inputValidationMockFns.mockSecureFetchWithValidation).toHaveBeenCalledOnce()
+  })
+
+  it('is retried for a user-controlled host too', async () => {
+    const dropped = Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' })
+    inputValidationMockFns.mockSecureFetchWithValidation
+      .mockResolvedValueOnce(
+        secureResponse(new ReadableStream({ pull: (controller) => controller.error(dropped) }))
+      )
+      .mockResolvedValueOnce(secureResponse(new Blob(['{"projects":[7]}']).stream()))
+
+    const response = await secureFetchWithRetry(url, { profile: 'configuredEndpoint' }, retries)
+
+    expect(await response.json()).toEqual({ projects: [7] })
   })
 })
