@@ -357,13 +357,23 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
                 // Centred on the title, so a phone's taller touch chip stays level with it.
                 dataLine ? 'items-start' : 'items-center',
                 // A phone's top bar already names a top-level page, so its heading stays for
-                // screen readers only, and a row holding nothing else takes no room.
-                !back && !actions?.length && 'max-md:sr-only'
+                // screen readers only, and a row holding nothing else takes no room. A page with
+                // no app chrome around it (`data-settings-unframed`) has no top bar, so it keeps both.
+                !back &&
+                  !actions?.length &&
+                  'max-md:sr-only max-md:[[data-settings-unframed]_&]:not-sr-only'
               )}
             >
               <div className='flex min-w-0 flex-1 basis-40 flex-col gap-2'>
                 {title && (
-                  <h1 className={cn(pageHeadingClassName, !back && 'max-md:sr-only')}>{title}</h1>
+                  <h1
+                    className={cn(
+                      pageHeadingClassName,
+                      !back && 'max-md:sr-only max-md:[[data-settings-unframed]_&]:not-sr-only'
+                    )}
+                  >
+                    {title}
+                  </h1>
                 )}
                 {dataLine && (
                   <p className='text-control leading-5 text-[var(--text-muted)]'>{dataLine}</p>
