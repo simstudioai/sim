@@ -210,11 +210,12 @@ export function useConnectOAuthService() {
       }
 
       const scopes = getPerRequestOAuthLinkScopes(providerId)
-      await client.oauth2.link({
+      const { error } = await client.oauth2.link({
         providerId,
         callbackURL: stateCallbackUrl.toString(),
         ...(scopes && { scopes }),
       })
+      if (error) throw new Error(error.message || 'Failed to start the connection.')
 
       return { success: true }
     },
