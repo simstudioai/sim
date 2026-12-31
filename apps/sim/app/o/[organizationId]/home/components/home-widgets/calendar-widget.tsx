@@ -212,7 +212,7 @@ export function CalendarWidget({
       emptyLabel={offset === 0 ? 'No meetings today' : 'No meetings this day'}
     >
       {schedule && schedule.events.length > 0 && (
-        <div aria-busy={stale} className={cn('transition-opacity', stale && 'opacity-60')}>
+        <div aria-busy={stale} className={cn('transition-opacity', stale && 'opacity-50')}>
           <CalendarTimeline calendar={schedule} timeZone={timeZone} now={now} />
         </div>
       )}

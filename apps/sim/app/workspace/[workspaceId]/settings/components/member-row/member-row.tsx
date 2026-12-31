@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ActivityRow, Avatar, OverflowText } from '@sim/emcn'
+import { ActivityRow, Avatar, cn, OverflowText, titleLinkClass } from '@sim/emcn'
 import Link from 'next/link'
 import {
   type RowAction,
@@ -97,11 +97,7 @@ export function MemberRow({
   const shared = {
     leading: <Avatar size='sm' name={displayName} src={image ?? null} aria-hidden />,
     title: nameHref ? (
-      <Link
-        href={nameHref}
-        prefetch={false}
-        className='block min-w-0 focus-visible:underline hover-hover:underline'
-      >
+      <Link href={nameHref} prefetch={false} className={cn('block min-w-0', titleLinkClass)}>
         <OverflowText label={displayName} focusTarget='nearest-interactive' />
       </Link>
     ) : (

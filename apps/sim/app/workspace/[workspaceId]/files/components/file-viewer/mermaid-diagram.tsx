@@ -69,7 +69,7 @@ function MermaidSourcePreview({
         {error}
       </FieldError>
       <div className='code-editor-theme bg-[var(--surface-5)]'>
-        <pre className='m-0 overflow-x-auto p-4 font-mono text-control leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
+        <pre className='m-0 overflow-x-auto p-4 font-mono text-control leading-5 whitespace-pre text-[var(--text-primary)]'>
           <code>{definition}</code>
         </pre>
       </div>

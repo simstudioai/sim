@@ -26,6 +26,8 @@ export {
   disclosureChevronClass,
   focusRingClass,
   focusRingOutsetClass,
+  textLinkClass,
+  titleLinkClass,
 } from './chip/chrome'
 export { ChipCombobox } from './chip-combobox/chip-combobox'
 export { ChipCopyInput } from './chip-copy-input/chip-copy-input'
@@ -122,7 +124,7 @@ export {
   overflowTextClipClass,
   overflowTextFadeClass,
 } from './overflow-text/overflow-text'
-export { pageHeadingClassName } from './page-heading/page-heading'
+export { pageHeadingClassName, sectionTitleClassName } from './page-heading/page-heading'
 export { POPOVER_ANIMATION_CLASSES } from './popover/animation'
 export { PanelResizer, type PanelResizerKey, stepPanelSize } from './panel-resizer/panel-resizer'
 export {

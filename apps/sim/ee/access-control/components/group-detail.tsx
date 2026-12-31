@@ -9,6 +9,7 @@ import {
   ChipTabs,
   EmptyLine,
   Switch,
+  textLinkClass,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
@@ -692,7 +693,7 @@ export function GroupDetail({
                     To give specific people more access, use{' '}
                     <SettingsGuardedLink
                       href={organizationRoutes(organizationId).settingsSection('grants')}
-                      className='text-[var(--text-primary)] hover:underline'
+                      className={textLinkClass}
                     >
                       Grants
                     </SettingsGuardedLink>

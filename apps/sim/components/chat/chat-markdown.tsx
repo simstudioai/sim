@@ -18,11 +18,11 @@ import {
   overflowFadeSizeClass,
   scrollFadeAttributes,
   scrollFadeXClass,
+  textLinkClass,
   Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
 import { remarkPlainText } from '@/components/chat/remark-plain-text'
-import { PROSE_LINK_CLASS } from '@/components/chat/source-link'
 import { extractTextContent } from '@/lib/core/utils/react-node-text'
 
 /**
@@ -213,7 +213,7 @@ function PlainLink({ children, href }: PlainLinkProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <a href={href} className={PROSE_LINK_CLASS} target='_blank' rel='noopener noreferrer'>
+        <a href={href} className={textLinkClass} target='_blank' rel='noopener noreferrer'>
           {children}
         </a>
       </Tooltip.Trigger>

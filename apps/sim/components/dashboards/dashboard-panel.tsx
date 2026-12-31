@@ -4,6 +4,7 @@ import {
   cn,
   DashboardMetric,
   EmptyLine,
+  sectionTitleClassName,
   Table,
   TableBody,
   TableCell,
@@ -176,7 +177,8 @@ export function DashboardPanel({
       ) : (
         <h2
           className={cn(
-            'text-lg leading-tight font-medium tracking-title text-[var(--text-primary)]',
+            sectionTitleClassName,
+            'text-[var(--text-primary)]',
             timeSeries ? 'mb-3' : 'mb-5'
           )}
         >

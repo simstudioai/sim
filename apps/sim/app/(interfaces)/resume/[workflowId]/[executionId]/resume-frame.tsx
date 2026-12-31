@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { textLinkClass } from '@sim/emcn'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { PublicPageHeader, PublicPageLogo } from '@/components/public-page'
 import { LoadingStatus } from '@/components/ui'
@@ -17,11 +18,8 @@ export function ResumeFrame({ children }: ResumeFrameProps) {
         <PublicPageLogo />
       </PublicPageHeader>
       <main className='flex flex-1 flex-col'>{children}</main>
-      <footer className='pb-8 text-center text-caption leading-relaxed text-[var(--text-muted)]'>
-        <a
-          href={`mailto:${SIM_SUPPORT_EMAIL}`}
-          className='text-[var(--text-muted)] underline-offset-4 transition-colors hover-hover:text-[var(--text-primary)] hover-hover:underline'
-        >
+      <footer className='pb-8 text-center text-caption text-[var(--text-muted)]'>
+        <a href={`mailto:${SIM_SUPPORT_EMAIL}`} className={textLinkClass}>
           Contact support
         </a>
       </footer>

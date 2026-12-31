@@ -14,7 +14,7 @@ function SpinningRefreshIcon(props: RefreshIconProps) {
 function NewLogsIndicator({ className }: RefreshIconProps) {
   return (
     <span className={cn(className, 'inline-flex items-center justify-center')} aria-hidden='true'>
-      <span className='size-1.5 rounded-full bg-[var(--brand-blue)]' />
+      <span className='size-2 rounded-full bg-[var(--brand-blue)]' />
     </span>
   )
 }

@@ -22,12 +22,9 @@ import { chipFilledFillTokens, focusRingOutsetClass } from '../chip/chrome'
  * - **Content tags** (`mono`, `field`, `workflow`, `brand`): body-size text that sits in
  *   line with prose or inside a field. `mono` is a value in body ink; `field` is
  *   `mono` stepped one level away from the form-field surface so it stays legible on an
- *   input. `workflow` pairs with `tone` for the workflow renderer's fixed brand type cues
- *   (one value in both modes; `neutral` is the only outlined tone). Its tones are literal
- *   hex rather than tokens because they never change with the theme and the renderer also
- *   draws them in the docs site, which loads none of the app's tokens. `brand` paints a
- *   provider colour supplied through `brandColor`, with `brandForeground` choosing the
- *   label ink.
+ *   input. `workflow` pairs with `tone` for the workflow renderer's fixed type cues
+ *   ({@link WORKFLOW_TONE_STYLES}). `brand` paints a provider colour supplied through
+ *   `brandColor`, with `brandForeground` choosing the label ink.
  */
 const badgeVariants = cva(
   'inline-flex min-h-5.5 items-center gap-1.5 rounded-md px-1.75 text-caption leading-4.5 transition-colors forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:outline-solid',
@@ -45,18 +42,6 @@ const badgeVariants = cva(
         field: 'bg-[var(--surface-field-tag)] text-[var(--text-primary)]',
         workflow: '',
         brand: '',
-      },
-      tone: {
-        neutral: '',
-        inverse: '',
-        ash: '',
-        orange: '',
-        blue: '',
-        green: '',
-        yellow: '',
-        purple: '',
-        identity: '',
-        content: '',
       },
       brandForeground: {
         light: '',
@@ -76,31 +61,35 @@ const badgeVariants = cva(
         invalid: true,
         className: 'bg-[var(--badge-error-bg)] text-[var(--badge-error-text)]',
       },
-      {
-        variant: 'workflow',
-        tone: 'neutral',
-        /* The only outlined tone: an inset ring, not a border, keeps it the size of every filled sibling. */
-        className: 'bg-white text-[#1A1A1A] shadow-[inset_0_0_0_1px_#C3C3C3]',
-      },
-      { variant: 'workflow', tone: 'inverse', className: 'bg-[#3B3B3B] text-[#F8F8F8]' },
-      { variant: 'workflow', tone: 'ash', className: 'bg-[#E6E6E6] text-[#1A1A1A]' },
-      { variant: 'workflow', tone: 'orange', className: 'bg-[#FF4C00] text-[#F8F8F8]' },
-      { variant: 'workflow', tone: 'blue', className: 'bg-[#0062FF] text-[#F8F8F8]' },
-      { variant: 'workflow', tone: 'green', className: 'bg-[#188F00] text-[#F8F8F8]' },
-      { variant: 'workflow', tone: 'yellow', className: 'bg-[#FFEF08] text-[#1A1A1A]' },
-      { variant: 'workflow', tone: 'purple', className: 'bg-[#AA00FF] text-[#F8F8F8]' },
-      { variant: 'workflow', tone: 'identity', className: 'bg-[#8B5CF6] text-[#F8F8F8]' },
-      { variant: 'workflow', tone: 'content', className: 'bg-[#007E80] text-white' },
       { variant: 'brand', brandForeground: 'light', className: 'text-white' },
       { variant: 'brand', brandForeground: 'dark', className: 'text-black' },
     ],
     defaultVariants: {
       variant: 'gray',
-      tone: 'neutral',
       brandForeground: 'light',
     },
   }
 )
+
+/**
+ * The `workflow` variant's fills: the workflow renderer's type cues, one value in both themes.
+ * They are literal colours, not tokens, because the renderer also draws in the docs site, which
+ * loads none of the app's tokens, so like a `brand` fill they are data applied through `style`.
+ * `neutral` is the only outlined tone: an inset ring, not a border, keeps it the size of every
+ * filled sibling.
+ */
+const WORKFLOW_TONE_STYLES = {
+  neutral: { background: '#FFFFFF', color: '#1A1A1A', boxShadow: 'inset 0 0 0 1px #C3C3C3' },
+  inverse: { background: '#3B3B3B', color: '#F8F8F8' },
+  ash: { background: '#E6E6E6', color: '#1A1A1A' },
+  orange: { background: '#FF4C00', color: '#F8F8F8' },
+  blue: { background: '#0062FF', color: '#F8F8F8' },
+  green: { background: '#188F00', color: '#F8F8F8' },
+  yellow: { background: '#FFEF08', color: '#1A1A1A' },
+  purple: { background: '#AA00FF', color: '#F8F8F8' },
+  identity: { background: '#8B5CF6', color: '#F8F8F8' },
+  content: { background: '#007E80', color: '#FFFFFF' },
+} satisfies Record<string, CSSProperties>
 
 type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>['variant']>
 
@@ -133,6 +122,8 @@ interface BadgeProps
   onRightIconClick?: MouseEventHandler<HTMLButtonElement>
   /** Accessible label for the right-icon button; defaults to "Remove". */
   rightIconLabel?: string
+  /** The `workflow` variant's type cue; `neutral` when unset. */
+  tone?: keyof typeof WORKFLOW_TONE_STYLES
   /** Provider fill for the `brand` variant. */
   brandColor?: CSSProperties['background']
   /** Paints a `field` tag in the error tint, at the field geometry, for a value that failed validation. */
@@ -168,11 +159,16 @@ function Badge({
     'size-3.5 shrink-0',
     ICON_INK_VARIANTS.has(resolvedVariant) && !invalid && 'text-[var(--text-icon)]'
   )
-  const resolvedStyle = resolvedVariant === 'brand' ? { ...style, background: brandColor } : style
+  const resolvedStyle =
+    resolvedVariant === 'brand'
+      ? { ...style, background: brandColor }
+      : resolvedVariant === 'workflow'
+        ? { ...WORKFLOW_TONE_STYLES[tone ?? 'neutral'], ...style }
+        : style
 
   return (
     <span
-      className={cn(badgeVariants({ variant, tone, brandForeground, invalid }), className)}
+      className={cn(badgeVariants({ variant, brandForeground, invalid }), className)}
       style={resolvedStyle}
       {...props}
     >

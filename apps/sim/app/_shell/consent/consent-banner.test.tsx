@@ -16,7 +16,6 @@ vi.mock('@c15t/nextjs/headless', () => ({
 }))
 
 vi.mock('@/app/_shell/consent/consent-preferences', () => ({
-  CONSENT_LINK_CLASS: 'link',
   ConsentPreferences: () => <span data-testid='preferences' />,
 }))
 

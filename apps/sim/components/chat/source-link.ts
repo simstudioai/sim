@@ -1,5 +1,4 @@
 import type { MouseEvent } from 'react'
-import { focusRingOutsetClass } from '@sim/emcn'
 import { openInBrowserPanel, shouldOpenInBrowserPanel } from '@/lib/browser-agent/open-in-panel'
 
 /**
@@ -20,12 +19,6 @@ export function externalLinkHostname(href?: string): string | null {
 export function linkSiteName(url: string, siteName?: string | null): string {
   return siteName?.trim() || (externalLinkHostname(url) ?? url).replace(/^www\./, '')
 }
-
-/**
- * A link in a reply. The prose stylesheet gives it the platform blue; inline text takes the outset
- * keyboard ring so it never sits on the glyphs.
- */
-export const PROSE_LINK_CLASS = `rounded-sm ${focusRingOutsetClass}`
 
 /**
  * In the desktop app, a plain click diverts into the embedded Sim browser

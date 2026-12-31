@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, cn, Download, FieldError, focusRingClass, Spinner } from '@sim/emcn'
+import { Button, cn, Download, FieldError, focusRingClass, Spinner, textLinkClass } from '@sim/emcn'
 import { DefaultFileIcon, Music } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
@@ -193,7 +193,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
                 download={file.name}
                 target='_blank'
                 rel='noopener noreferrer'
-                className='underline'
+                className={textLinkClass}
               >
                 Download directly
               </a>
