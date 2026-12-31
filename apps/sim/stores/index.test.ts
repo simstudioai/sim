@@ -1,12 +1,17 @@
 /**
  * @vitest-environment jsdom
  */
+import { flushMacrotask } from '@sim/testing'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockModuleLoaded, mockResetAllStores } = vi.hoisted(() => ({
+const { mockAnnounce, mockModuleLoaded, mockResetAllStores } = vi.hoisted(() => ({
+  mockAnnounce: vi.fn(),
   mockModuleLoaded: vi.fn(),
   mockResetAllStores: vi.fn(),
 }))
+
+vi.mock('@/stores/identity-boundary', () => ({ announceIdentityBoundary: mockAnnounce }))
 
 vi.mock('@/stores/reset-all-stores', () => {
   mockModuleLoaded()
@@ -14,11 +19,7 @@ vi.mock('@/stores/reset-all-stores', () => {
 })
 
 import { desktopToolSession } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
-import {
-  clearUserData,
-  followIdentityBoundariesInOtherTabs,
-  RECENT_IMPERSONATIONS_STORAGE_KEY,
-} from '@/stores'
+import { clearUserData, RECENT_IMPERSONATIONS_STORAGE_KEY } from '@/stores'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 expect(mockModuleLoaded).not.toHaveBeenCalled()
@@ -130,59 +131,24 @@ describe('clearUserData', () => {
   })
 })
 
-describe('identity boundaries across tabs', () => {
+describe('telling other tabs', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', new EnumerableStorage())
     vi.stubGlobal('sessionStorage', new EnumerableStorage())
     mockResetAllStores.mockReset()
+    mockAnnounce.mockClear()
   })
 
-  it('tells other tabs without following its own notice', async () => {
-    const otherTab = new BroadcastChannel('sim-identity-boundary')
-    const received = new Promise<unknown>((resolve) => {
-      otherTab.onmessage = (event) => resolve(event.data)
-    })
-    const unfollow = followIdentityBoundariesInOtherTabs()
+  it('tells other tabs once, and only after the session has ended', async () => {
+    const sessionEnded = createDeferred<void>()
 
-    await clearUserData({ preserveRecentImpersonations: true })
-
-    expect(await received).toEqual({ preserveRecentImpersonations: true })
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(mockResetAllStores).toHaveBeenCalledOnce()
-    unfollow()
-    otherTab.close()
-  })
-
-  it('tells other tabs only once the session has ended', async () => {
-    const otherTab = new BroadcastChannel('sim-identity-boundary')
-    const notices: unknown[] = []
-    otherTab.onmessage = (event) => notices.push(event.data)
-    let endSession = () => {}
-    const sessionEnded = new Promise<void>((resolve) => {
-      endSession = resolve
-    })
-
-    const cleared = clearUserData({ notifyOtherTabsAfter: sessionEnded })
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(mockResetAllStores).toHaveBeenCalledOnce()
-    expect(notices).toEqual([])
-
-    endSession()
-    await cleared
-    await vi.waitFor(() => expect(notices).toHaveLength(1))
-    otherTab.close()
-  })
-
-  it("clears this tab's data when another tab crosses a boundary", async () => {
-    localStorage.setItem('private-cache', 'remove-me')
-    const unfollow = followIdentityBoundariesInOtherTabs()
-    const otherTab = new BroadcastChannel('sim-identity-boundary')
-
-    otherTab.postMessage({ preserveRecentImpersonations: false })
-
+    const cleared = clearUserData({ notifyOtherTabsAfter: sessionEnded.promise })
     await vi.waitFor(() => expect(mockResetAllStores).toHaveBeenCalledOnce())
-    expect(localStorage.getItem('private-cache')).toBeNull()
-    unfollow()
-    otherTab.close()
+    await flushMacrotask()
+    expect(mockAnnounce).not.toHaveBeenCalled()
+
+    sessionEnded.resolve()
+    await cleared
+    expect(mockAnnounce).toHaveBeenCalledOnce()
   })
 })

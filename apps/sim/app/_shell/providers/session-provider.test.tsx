@@ -15,7 +15,9 @@ const storage = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/stores/user-data-storage', () => ({ eraseUserDataStorage: storage.erase }))
-vi.mock('@/stores', () => ({ followIdentityBoundariesInOtherTabs: storage.follow }))
+vi.mock('@/stores/identity-boundary', () => ({
+  followIdentityBoundariesInOtherTabs: storage.follow,
+}))
 
 import type { AppSession } from '@/lib/auth/session-response'
 import {

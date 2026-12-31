@@ -1,12 +1,19 @@
 /**
  * @vitest-environment jsdom
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+await vi.hoisted(async () => {
+  const { useInMemoryBroadcastChannel } = await import('@/stores/broadcast-channel.test-helpers')
+  useInMemoryBroadcastChannel()
+})
+
+import { InMemoryBroadcastChannel } from '@/stores/broadcast-channel.test-helpers'
 import { registerUnsavedWork, saveUnsavedWork } from '@/stores/unsaved-work-registry'
 
 /** Another tab of this browser whose editor needs `saveMs` to save. */
-function otherTabSaving(saveMs: number | null): BroadcastChannel {
-  const tab = new BroadcastChannel('sim-unsaved-work')
+function otherTabSaving(saveMs: number | null): InMemoryBroadcastChannel {
+  const tab = new InMemoryBroadcastChannel('sim-unsaved-work')
   tab.onmessage = (event: MessageEvent<{ type: string; requestId: string }>) => {
     if (event.data.type !== 'save') return
     const { requestId } = event.data
@@ -19,7 +26,7 @@ function otherTabSaving(saveMs: number | null): BroadcastChannel {
 }
 
 describe('saveUnsavedWork', () => {
-  const opened: Array<BroadcastChannel | (() => void)> = []
+  const opened: Array<InMemoryBroadcastChannel | (() => void)> = []
 
   afterEach(() => {
     for (const item of opened.splice(0)) {

@@ -12,6 +12,7 @@ import {
 } from '@/lib/auth/session-response'
 import { sessionKeys, useSessionQuery } from '@/hooks/queries/session'
 import { usePostHog } from '@/hooks/use-posthog'
+import { followIdentityBoundariesInOtherTabs } from '@/stores/identity-boundary'
 import { eraseUserDataStorage } from '@/stores/user-data-storage'
 
 export type SessionHookResult = {
@@ -143,15 +144,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       })
       return
     }
-    let cancelled = false
-    let unsubscribe: (() => void) | undefined
-    void import('@/stores').then(({ followIdentityBoundariesInOtherTabs }) => {
-      if (!cancelled) unsubscribe = followIdentityBoundariesInOtherTabs()
-    })
-    return () => {
-      cancelled = true
-      unsubscribe?.()
-    }
+    return followIdentityBoundariesInOtherTabs()
   }, [isPending, error, userId])
 
   const value = useMemo<SessionHookResult>(
