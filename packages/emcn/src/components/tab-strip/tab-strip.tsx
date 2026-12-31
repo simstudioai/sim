@@ -294,6 +294,13 @@ interface TabProps {
    * shape already does the dividing.
    */
   showDivider: boolean
+  /**
+   * The tab is cut by the scroller's left or right edge. Its icon (start) and
+   * close button would otherwise poke out of the edge fade as an orphaned "›"
+   * or "×", so they hide until the tab scrolls fully into view.
+   */
+  clippedStart: boolean
+  clippedEnd: boolean
   onSelect: (
     id: string,
     source?: TabStripSelectionSource,
@@ -317,6 +324,8 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     tab,
     variant,
     showDivider,
+    clippedStart,
+    clippedEnd,
     onSelect,
     onClose,
     onKeyDown,
@@ -370,7 +379,9 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       onClick={(event) => onSelect(tab.id, 'pointer', event)}
       onKeyDown={(event) => onKeyDown(event, tab.id)}
     >
-      {tab.icon}
+      {tab.icon && (
+        <span className={cn('flex shrink-0', clippedStart && 'invisible')}>{tab.icon}</span>
+      )}
       {!tab.pinned && (
         <span className='min-w-0 flex-1 text-left select-none'>
           <OverflowText
@@ -466,7 +477,10 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
               />
             ) : undefined
           }
-          className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
+          className={cn(
+            'absolute top-1/2 right-0.5 z-20 -translate-y-1/2',
+            (clippedStart || clippedEnd) && 'invisible'
+          )}
         >
           <Button
             type='button'
@@ -532,6 +546,8 @@ export function TabStrip({
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
+  const [clippedStartId, setClippedStartId] = useState<string | null>(null)
+  const [clippedEndId, setClippedEndId] = useState<string | null>(null)
   const reduceMotion = useReducedMotion() ?? false
   const reorderable = Boolean(onReorder)
   const pinnedTabs = useMemo(() => tabs.filter((tab) => tab.pinned), [tabs])
@@ -548,11 +564,27 @@ export function TabStrip({
     if (!node) {
       setCanScrollLeft(false)
       setCanScrollRight(false)
+      setClippedStartId(null)
+      setClippedEndId(null)
       return
     }
     const maxScrollLeft = Math.max(0, node.scrollWidth - node.clientWidth)
     setCanScrollLeft(node.scrollLeft > 1)
     setCanScrollRight(node.scrollLeft < maxScrollLeft - 1)
+    const nodeRect = node.getBoundingClientRect()
+    let startId: string | null = null
+    let endId: string | null = null
+    for (const element of node.querySelectorAll<HTMLElement>('[data-tab-strip-item]')) {
+      const rect = element.getBoundingClientRect()
+      if (rect.left < nodeRect.left - 1 && rect.right > nodeRect.left + 1) {
+        startId = element.dataset.tabStripItem ?? null
+      }
+      if (rect.left < nodeRect.right - 1 && rect.right > nodeRect.right + 1) {
+        endId = element.dataset.tabStripItem ?? null
+      }
+    }
+    setClippedStartId(startId)
+    setClippedEndId(endId)
   }, [])
 
   const stopRevealScroll = useCallback(() => {
@@ -853,6 +885,8 @@ export function TabStrip({
         tab={tab}
         variant={variant}
         showDivider={dividers && variant === 'floating' && isBareTab(tab) && isBareTab(previous)}
+        clippedStart={clippedStartId === tab.id}
+        clippedEnd={clippedEndId === tab.id}
         draggable={reorderable || Boolean(onTabDragStart)}
         dragging={draggedId === tab.id}
         focusable={tab.active || (activeIndex < 0 && index === 0)}
