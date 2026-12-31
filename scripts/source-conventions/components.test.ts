@@ -256,9 +256,25 @@ describe('hand-rolled-progress', () => {
     ])
   })
 
+  it('flags a shared Progress restyled past its size and tone', () => {
+    const source = [
+      "import { Progress } from '@/components/ui/progress'",
+      "const a = <Progress value={p} className='h-2 w-full' indicatorClassName='bg-[var(--text-primary)]' />",
+      "const b = <Progress value={p} className={cn('w-16', over && 'bg-[var(--text-error)]')} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hand-rolled-progress')).toEqual([
+      '<Progress> indicatorClassName',
+      '<Progress> h-2',
+      '<Progress> bg-[var(--text-error)]',
+    ])
+    const other = "import { Progress } from './bar'\nconst a = <Progress className='h-2' />"
+    expect(hits(COMPONENT, other, 'hand-rolled-progress')).toEqual([])
+  })
+
   it('leaves the shared Progress, other roles and the indeterminate browser bar alone', () => {
     const source = [
-      "const a = <Progress size='sm' value={used} max={limit} />",
+      "import { Progress } from '@/components/ui/progress'",
+      "const a = <Progress size='sm' tone='error' className='w-16 shrink-0' value={used} max={limit} />",
       "const b = <div role='status'>{notice}</div>",
     ].join('\n')
     expect(hits(COMPONENT, source, 'hand-rolled-progress')).toEqual([])

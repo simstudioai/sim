@@ -49,7 +49,8 @@
  *   `role='progressbar'` or `role='meter'`. A bar or meter is the shared `Progress`
  *   (`components/ui/progress.tsx`, `size` and `tone`), so every one has the same track, fill and
  *   motion. The browser pane's indeterminate loading bar ({@link PROGRESS_OWNERS}) is not a bar of
- *   a value and keeps its own.
+ *   a value and keeps its own. A shared `Progress` that passes `indicatorClassName`, or an `h-*` or
+ *   `bg-*` class in its `className`, is restyled by hand too: `size` and `tone` are the way.
  * - `loading-state` (`sim-styling.md` "The sanctioned forms"; no skeletons): an `animate-pulse`
  *   class, a JSX element whose name ends in `Skeleton`, or a DOM element whose own text opens
  *   `Loading` and is not `sr-only`. Loading is `LoadingStatus` or a `Spinner`.
@@ -136,7 +137,7 @@ const FIXES = {
   'alert-owner':
     "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'hand-rolled-progress':
-    "Use the shared `Progress` (`@/components/ui/progress`): `value` of `max`, `size='sm'` for a 4px bar beside a figure or in a row, `tone='error'` for a meter past its limit, `aria-label` naming what it measures (.claude/rules/sim-styling.md \"The sanctioned forms\").",
+    "Use the shared `Progress` (`@/components/ui/progress`): `value` of `max`, `size='sm'` for a 4px bar beside a figure or in a row, `tone='error'` for a meter past its limit, `aria-label` naming what it measures; never `indicatorClassName` or an `h-*`/`bg-*` class (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'loading-state':
     'Show loading as `LoadingStatus` (`@/components/ui`), a `Spinner`, or the shared `ResourceChromeFallback`, never a skeleton or `animate-pulse` placeholder; an unworded busy region keeps its text in `sr-only` (.claude/rules/sim-styling.md "The sanctioned forms").',
   'hover-open':
@@ -430,11 +431,47 @@ const PROGRESS_OWNERS = [
 
 const PROGRESS_ROLES = new Set(['progressbar', 'meter'])
 
-/** A hand-built `role='progressbar'` or `role='meter'`: the shared `Progress` owns the role. */
+/** Where the shared `Progress` is imported from. */
+const PROGRESS_SOURCE = /^@\/components\/ui(?:\/progress)?$/
+
+/** A height or fill on the shared `Progress`'s `className`: its `size` and `tone` set those. */
+const PROGRESS_RESTYLE = /^(?:h|bg)-/
+
+/**
+ * A hand-built `role='progressbar'` or `role='meter'`: the shared `Progress` owns the role. And a
+ * shared `Progress` restyled past its `size` and `tone`: an `indicatorClassName`, or an `h-*` or
+ * `bg-*` class.
+ */
 function findHandProgress(file: string, program: Node): Violation[] {
+  const imports = importBindings(program)
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    const binding = name ? imports.get(name) : undefined
+    if (binding?.imported === 'Progress' && PROGRESS_SOURCE.test(binding.source)) {
+      if (attributeNamed(node, 'indicatorClassName')) {
+        violations.push({
+          rule: 'hand-rolled-progress',
+          file,
+          line: lineOf(node),
+          detail: `<${name}> indicatorClassName`,
+        })
+      }
+      const className = attributeNamed(node, 'className')
+      for (const { text, line } of className ? stringChunks(className) : []) {
+        for (const { token, line: tokenLine } of classTokens(text, line)) {
+          if (!PROGRESS_RESTYLE.test(utilityOf(token))) continue
+          violations.push({
+            rule: 'hand-rolled-progress',
+            file,
+            line: tokenLine,
+            detail: `<${name}> ${token}`,
+          })
+        }
+      }
+      return
+    }
     const role = attributeNamed(node, 'role')
     if (!role || !PROGRESS_ROLES.has(jsxAttributeText(role) ?? '')) return
     violations.push({
@@ -1035,7 +1072,7 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     wants: (f) =>
       f.ui &&
       f.tsx &&
-      /role=['"{]+(?:progressbar|meter)/.test(f.source) &&
+      /role=['"{]+(?:progressbar|meter)|<Progress\b/.test(f.source) &&
       !PROGRESS_OWNERS.includes(f.path),
     find: (f, program) => findHandProgress(f.path, program),
   },

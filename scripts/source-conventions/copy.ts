@@ -80,8 +80,10 @@
  *   outcome of a conditional or `??`/`||`, a template's tail or, when it ends in an interpolation,
  *   that value's end, a segmented body's last segment), a local named for its copy
  *   (`seatLimitReason`, `emptyLabel`: a camelCase name ending in `Hint`, `Reason`, `Description`,
- *   `Placeholder`, `Fallback`, `Label`, `Title` or `Error`), what a copy helper returns (a camelCase
- *   function named for its copy: `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`,
+ *   `Placeholder`, `Fallback`, `Label`, `Title`, `Error` or `Message`) or a key named for it
+ *   (`unavailableMessage`, `lockReason`: ending in `Message`, `Reason`, `Label`, `Description` or
+ *   `Hint`; not `ariaLabel`), each unless its value has a line break, what a copy helper returns
+ *   (a camelCase function named for its copy: `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`,
  *   `…Title`, `…Description` or `…Error`), each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`,
  *   `…_TEXT`, `…_HINTS`, `…_NOTICES`, `…_TITLES`, `…_DESCRIPTIONS`, singular too), the fallback of
  *   `getUserFacingErrorMessage`/`getErrorMessage`, a `set…Error(…)` argument, and the own text of
@@ -119,6 +121,9 @@
  *   warning whose title reports `${a} of ${b}` (a partial result), and a `toast.success`
  *   title that reads as a sentence (`is now`, `has been`, `was`, `is off`). A toast's `duration` is
  *   not read.
+ * - `column-header` (`sim-ui-copy.md` "Wording"): in a `…columns.ts` file under `apps/sim/app`, a
+ *   column whose literal `id` is `owner`, `updated` or `name` and whose literal `header` is not
+ *   `Owner`, `Last updated` or `Name`, so every list heads the same column the same way.
  * - `hand-rolled-state` (`sim-ui-copy.md` "Empty line", "Inline error", "Loading"): in a UI module,
  *   a `<p>` or `<div>` whose own text opens `No ` and whose class holds `text-[var(--text-muted)]`
  *   (an `EmptyLine`); a `ResourceLoadError` whose `onRetry` only refetches one query and whose
@@ -177,6 +182,8 @@ const FIXES = {
     'Raise a partial result (`N of M …`) as `toast.warning`, and word a success toast `<Noun> <past participle>` (.claude/rules/sim-ui-copy.md "Toast").',
   'hand-rolled-state':
     'Render an empty line with `EmptyLine` from `@sim/emcn` (`MENU_STYLES.empty` inside a menu), and a failed read with `<QueryLoadError query={query} fallback=…>` (.claude/rules/sim-ui-copy.md "Empty line" and "Inline error").',
+  'column-header':
+    "Head the column as every other list does: `owner` is 'Owner', `updated` is 'Last updated', `name` is 'Name' (.claude/rules/sim-ui-copy.md \"Wording\").",
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
 }
@@ -949,6 +956,40 @@ function findFailureArticles(file: string, program: Node): Violation[] {
 
 const LOCALE_METHODS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
 
+/** A list's column file: `columns.ts`, `file-columns.ts`, … under `apps/sim/app`. */
+const COLUMNS_FILE = /^apps\/sim\/app\/.*columns\.ts$/
+
+/** The one header a shared column id takes in every list. */
+const COLUMN_HEADERS: ReadonlyMap<string, string> = new Map([
+  ['owner', 'Owner'],
+  ['updated', 'Last updated'],
+  ['name', 'Name'],
+])
+
+/** A column object (`{ id: 'owner', header: 'Created by' }`) whose header differs from its id's. */
+function findColumnHeaders(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'ObjectExpression') return
+    const values = new Map<string, Node>()
+    for (const property of node.properties as Node[]) {
+      const key = property.type === 'ObjectProperty' ? propertyKeyName(property) : undefined
+      if (key === 'id' || key === 'header') values.set(key, property.value as Node)
+    }
+    const id = stringValue(unwrap(values.get('id')))
+    const header = stringValue(unwrap(values.get('header')))
+    const expected = id === undefined ? undefined : COLUMN_HEADERS.get(id)
+    if (!expected || header === undefined || header === expected) return
+    violations.push({
+      rule: 'column-header',
+      file,
+      line: lineOf(node),
+      detail: `${id} '${header}' → '${expected}'`,
+    })
+  })
+  return violations
+}
+
 /**
  * `x.toLocaleString(…)`, `new Intl.DateTimeFormat(…)` and `date-fns` imports in a UI module. With
  * `hostLocaleOnly` (emcn and the shells), only a `toLocale*String()` with no arguments, which
@@ -1051,10 +1092,37 @@ const ONE_LINE_PROPS = new Set([
 
 /**
  * A local named for the one line of copy it holds: `seatLimitReason`, `emailsHint`, `emptyLabel`,
- * `creationUrlError`. Only text is read, so a local holding an `Error` adds nothing.
+ * `creationUrlError`, `unavailableMessage`. Only text is read, so a local holding an `Error` adds
+ * nothing.
  */
 const ONE_LINE_BINDING =
-  /^[a-z][A-Za-z0-9]*(?:Hint|Reason|Description|Placeholder|Fallback|Label|Title|Error)$/
+  /^[a-z][A-Za-z0-9]*(?:Hint|Reason|Description|Placeholder|Fallback|Label|Title|Error|Message)$/
+
+/**
+ * A key named for the one line of copy it holds: `unavailableMessage`, `lockReason`,
+ * `emptyDescription`. `ariaLabel` is an accessible name, not shown copy.
+ */
+const ONE_LINE_KEY = /^(?!ariaLabel$)[a-z][A-Za-z0-9]*(?:Message|Reason|Label|Description|Hint)$/
+
+/**
+ * A local or key named for one line of copy ({@link ONE_LINE_BINDING}, {@link ONE_LINE_KEY}) whose
+ * value is not written across lines: a value with a line break (`copilotMessage`, a prompt) is
+ * not one line of copy.
+ */
+function namedOneLine(name: string, binding: boolean, value: Node | undefined): boolean {
+  if (!(binding ? ONE_LINE_BINDING : ONE_LINE_KEY).test(name)) return false
+  let multiline = false
+  walk(value, (node) => {
+    const text =
+      node.type === 'StringLiteral'
+        ? (node.value as string)
+        : node.type === 'TemplateElement'
+          ? (node.value as { cooked: string }).cooked
+          : ''
+    if (text.includes('\n')) multiline = true
+  })
+  return !multiline
+}
 
 /** Elements whose own text is one line of copy: an inline error, an empty line, a status. */
 const ONE_LINE_ELEMENTS = new Set([
@@ -1306,12 +1374,13 @@ function findCopyPeriods(file: string, program: Node, oneLine: boolean): Violati
       }
     } else if (node.type === 'VariableDeclarator') {
       const id = node.id as Node
-      if (id.type === 'Identifier' && ONE_LINE_BINDING.test(id.name as string)) {
+      if (id.type === 'Identifier' && namedOneLine(id.name as string, true, node.init as Node)) {
         flag(node, id.name as string, copyEnds(node.init as Node))
       }
     } else if (node.type === 'ObjectProperty') {
       const prop = propertyKeyName(node)
-      if (prop && ONE_LINE_PROPS.has(prop) && !midBody.has(node)) {
+      const named = prop && namedOneLine(prop, false, node.value as Node)
+      if (prop && (ONE_LINE_PROPS.has(prop) || named) && !midBody.has(node)) {
         flag(node, prop, copyEnds(node.value as Node))
       }
     } else if (node.type === 'CallExpression') {
@@ -1466,13 +1535,14 @@ function findCopyVoice(file: string, program: Node): Violation[] {
       if (prop && ONE_LINE_PROPS.has(prop)) flag(node, prop, node.value as Node)
     } else if (node.type === 'VariableDeclarator') {
       const id = node.id as Node
-      if (id.type === 'Identifier' && ONE_LINE_BINDING.test(id.name as string)) {
+      if (id.type === 'Identifier' && namedOneLine(id.name as string, true, node.init as Node)) {
         flag(node, id.name as string, node.init as Node)
       }
     } else if (node.type === 'ObjectProperty') {
       const prop = propertyKeyName(node)
       const value = unwrap(node.value as Node)
-      if (prop && ONE_LINE_PROPS.has(prop) && !(value && toastTitles.has(value))) {
+      const named = prop && namedOneLine(prop, false, value)
+      if (prop && (ONE_LINE_PROPS.has(prop) || named) && !(value && toastTitles.has(value))) {
         flag(node, prop, value)
       }
     } else if (node.type === 'CallExpression') {
@@ -1906,6 +1976,10 @@ const CHECKS: Array<Check<CopyRule>> = [
   {
     wants: (f) => (f.chrome || f.styled) && f.source.includes('...'),
     find: (f, program) => findAsciiEllipses(f.path, program),
+  },
+  {
+    wants: (f) => !f.test && COLUMNS_FILE.test(f.path),
+    find: (f, program) => findColumnHeaders(f.path, program),
   },
   {
     wants: (f) =>

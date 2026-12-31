@@ -370,8 +370,16 @@ describe('selection-colour', () => {
       "const a = cn('selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]', 'md:selection:bg-[var(--brand-blue)]')"
     expect(hits(COMPONENT, source, 'selection-colour')).toEqual([
       'selection:bg-[var(--selection-bg)]',
+      'selection:text-[var(--text-primary)]',
       'md:selection:bg-[var(--brand-blue)]',
     ])
+    expect(
+      hits(
+        COMPONENT,
+        "const a = 'selection:bg-[var(--selection-muted)] selection:text-white'",
+        'selection-colour'
+      )
+    ).toEqual(['selection:text-white'])
     expect(
       hits(
         'packages/emcn/src/components/code/code.tsx',
@@ -382,7 +390,8 @@ describe('selection-colour', () => {
   })
 
   it('leaves the shared token, plain fills and non-UI modules alone', () => {
-    const source = "const a = 'selection:bg-[var(--selection-muted)] bg-[var(--selection-bg)]'"
+    const source =
+      "const a = 'selection:bg-[var(--selection-muted)] bg-[var(--selection-bg)] text-[var(--text-primary)]'"
     expect(hits(COMPONENT, source, 'selection-colour')).toEqual([])
     const override = "const a = 'selection:bg-[var(--selection-bg)]'"
     expect(hits('apps/sim/lib/feature/theme.ts', override, 'selection-colour')).toEqual([])

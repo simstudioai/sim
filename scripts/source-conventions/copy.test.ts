@@ -488,6 +488,26 @@ describe('copy-period', () => {
     expect(lines(COMPONENT, options, 'copy-period')).toEqual([1])
   })
 
+  it('reads every branch of a copy-named local or key, nested conditionals included', () => {
+    const source = [
+      'const unavailableMessage = org',
+      "  ? plan ? 'Ask your admin to upgrade.' : 'Ask your admin to manage limits.'",
+      '  : host ? `Ask your admin to ${action}.` : `Only the owner can ${action}`',
+      "const a = { lockReason: locked ? 'Locked by an admin.' : null }",
+      "const b = { emptyDescription: 'Nothing here yet.', statusLabel: 'Done' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-period')).toEqual([1, 1, 1, 4, 5])
+  })
+
+  it('leaves multi-line values, aria labels and unshown keys alone', () => {
+    const source = [
+      'const copilotMessage = `${error}\\n\\nError in ${name}.\\n\\nFix this.`',
+      "const a = { ariaLabel: 'Opens a menu.', helpMessage: `Step one.\\nStep two.` }",
+      "const b = { href: '/x.', errorCount: 'n.' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'copy-period')).toEqual([])
+  })
+
   it('reads inline error text: an error prop or key, an *Error local and an *Error helper', () => {
     const source = [
       "const a = <ChipModalField error={tooLong ? 'Descriptions must be shorter.' : undefined} />",
@@ -1024,5 +1044,38 @@ describe('product copy in the extension and desktop shells', () => {
     const source = "const a = <Notice description='Ask your admin to turn on Links.' />"
     expect(hits('apps/extension/src/site-access.test.tsx', source, 'copy-period')).toEqual([])
     expect(hits('apps/desktop/src/main/updater.ts', source, 'copy-period')).toEqual([])
+  })
+})
+
+describe('column-header', () => {
+  const COLUMNS = 'apps/sim/app/workspace/[workspaceId]/files/file-columns.ts'
+
+  it('flags a shared column id headed differently, in a const or a list', () => {
+    const source = [
+      "const OWNER = { id: 'owner', header: 'Created by' }",
+      'export const COLUMNS = [',
+      "  { id: 'name', header: 'Title' },",
+      "  { id: 'updated', header: 'Modified', dropOrder: 2 },",
+      ']',
+    ].join('\n')
+    expect(hits(COLUMNS, source, 'column-header')).toEqual([
+      "owner 'Created by' → 'Owner'",
+      "name 'Title' → 'Name'",
+      "updated 'Modified' → 'Last updated'",
+    ])
+  })
+
+  it('leaves the shared headers, other ids and files outside app/ alone', () => {
+    const source = [
+      "export const COLUMNS = [{ id: 'name', header: 'Name' }, { id: 'owner', header: 'Owner' }]",
+      "const TITLE = { id: 'title', header: 'Name' }",
+      "const UPDATED = { id: 'updated', header: 'Last updated' }",
+    ].join('\n')
+    expect(hits(COLUMNS, source, 'column-header')).toEqual([])
+    const renamed = "const A = { id: 'owner', header: 'Created by' }"
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/files/files.tsx', renamed, 'column-header')
+    ).toEqual([])
+    expect(hits('apps/sim/lib/table/columns.ts', renamed, 'column-header')).toEqual([])
   })
 })
