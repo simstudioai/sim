@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { cn, EmptyLine, Label, OverflowText, RowActionsMenu } from '@sim/emcn'
+import { Avatar, cn, EmptyLine, Label, OverflowText, RowActionsMenu } from '@sim/emcn'
 import { Columns2, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -218,9 +218,12 @@ export function Versions({
                 </div>
 
                 <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS, 'min-w-0')}>
-                  <span className='block truncate text-caption text-[var(--text-muted)]'>
-                    {v.deployedBy || 'Unknown'}
-                  </span>
+                  {v.deployedBy && (
+                    <span className={cn('flex min-w-0 items-center gap-1.5', ROW_TEXT_CLASS)}>
+                      <Avatar size='xs' name={v.deployedBy} aria-hidden />
+                      <span className='truncate'>{v.deployedBy}</span>
+                    </span>
+                  )}
                 </div>
 
                 <div className={cn(COLUMN_WIDTHS.TIMESTAMP, 'min-w-0')}>

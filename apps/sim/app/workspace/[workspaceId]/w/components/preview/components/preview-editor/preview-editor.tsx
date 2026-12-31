@@ -39,6 +39,7 @@ import {
   SUBFLOW_ITERATIONS_HINT,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/subflow-editor/subflow-fields'
 import { useConnectionsResize } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks'
+import { PanelSectionHeader } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/panel-section-header'
 import { ChildWorkflowPreview } from '@/app/workspace/[workspaceId]/w/components/preview/components/child-workflow-preview'
 import { PreviewContextMenu } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-context-menu'
 import { PreviewScope } from '@/app/workspace/[workspaceId]/w/components/preview/preview-scope'
@@ -574,13 +575,13 @@ function PreviewEditorContent({
     return (
       <div className='relative flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
         {/* Header - styled like subflow header */}
-        <div className='-mx-px flex shrink-0 items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+        <PanelSectionHeader topBorder={false}>
           <BlockTile blockType={block.type} size='lg' />
           <OverflowText label={subflowName} className='flex-1 text-sm text-[var(--text-primary)]' />
           <Button aria-label='Close preview' variant='quiet' size='icon-sm' onClick={onClose}>
             <X className='size-3.5' />
           </Button>
-        </div>
+        </PanelSectionHeader>
 
         {/* Subflow Configuration */}
         <div className='flex flex-1 flex-col overflow-hidden'>
@@ -598,12 +599,12 @@ function PreviewEditorContent({
   if (!blockConfig) {
     return (
       <div className='flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
-        <div className='-mx-px flex items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+        <PanelSectionHeader topBorder={false}>
           <div className='size-4.5 rounded-md bg-[var(--surface-3)]' />
           <span className='text-sm text-[var(--text-primary)]'>
             {block.name || 'Unknown block'}
           </span>
-        </div>
+        </PanelSectionHeader>
         <EmptyState inset='panel' title='Block not found' />
       </div>
     )
@@ -642,7 +643,7 @@ function PreviewEditorContent({
   return (
     <div className='relative flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
       {/* Header - styled like editor */}
-      <div className='-mx-px flex shrink-0 items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+      <PanelSectionHeader topBorder={false}>
         {block.type !== 'note' && <BlockTile blockType={block.type} size='lg' />}
         <OverflowText
           label={block.name || blockConfig.name}
@@ -651,7 +652,7 @@ function PreviewEditorContent({
         <Button aria-label='Close preview' variant='quiet' size='icon-sm' onClick={onClose}>
           <X className='size-3.5' />
         </Button>
-      </div>
+      </PanelSectionHeader>
 
       {/* Content area */}
       <div className='flex flex-1 flex-col overflow-hidden'>

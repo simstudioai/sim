@@ -18,7 +18,6 @@ import {
   MenuActionItems,
   MoreHorizontal,
   PanelResizer,
-  Spinner,
   toast,
   Trash,
 } from '@sim/emcn'
@@ -26,8 +25,9 @@ import {
   BubbleChatDelay,
   Download,
   MessageSquareText,
-  Play,
+  PlayOutline,
   Plus,
+  Square,
   TypeJson,
   X,
 } from '@sim/emcn/icons'
@@ -75,6 +75,7 @@ import {
   Editor,
   Toolbar,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components'
+import { PanelSectionHeader } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/panel-section-header'
 import {
   useCopilotChatSync,
   usePanelResize,
@@ -851,14 +852,7 @@ export const Panel = memo(function Panel() {
                   onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
                   disabled={!isExecuting && isUsageGateLoading}
                   aria-label={isExecuting ? 'Stop' : 'Run'}
-                  leftAdornment={
-                    <span
-                      aria-hidden='true'
-                      className='inline-flex size-5 shrink-0 items-center justify-center overflow-visible'
-                    >
-                      {isExecuting ? <Spinner /> : <Play className='size-2.5' />}
-                    </span>
-                  }
+                  leftIcon={isExecuting ? Square : PlayOutline}
                 >
                   <span className='inline-grid'>
                     <span aria-hidden='true' className='invisible col-start-1 row-start-1'>
@@ -898,7 +892,7 @@ export const Panel = memo(function Panel() {
                 data-tab-content='copilot'
               >
                 {/* Copilot Header */}
-                <div className='-mx-px flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+                <PanelSectionHeader>
                   <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                     {copilotChatTitle || 'New chat'}
                   </h2>
@@ -969,7 +963,7 @@ export const Panel = memo(function Panel() {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                </div>
+                </PanelSectionHeader>
 
                 <MothershipChat
                   className='min-h-0 flex-1'
