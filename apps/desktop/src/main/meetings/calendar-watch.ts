@@ -151,18 +151,15 @@ export class CalendarWatch {
         // leaves out those of a calendar it cannot reach.
         clearTimeout(watched.timer)
         this.watched.delete(key)
-        continue
       }
-      // A timer may have slept through what was due.
-      this.arm(key, watched)
     }
     for (const [key, event] of found) {
-      if (this.watched.has(key)) continue
-      const watched: Watched = { event, due: false, offered: key === this.recorded?.meetingKey }
-      this.watched.set(key, watched)
-      this.arm(key, watched)
+      if (!this.watched.has(key)) this.watched.set(key, { event, due: false, offered: false })
     }
+    // Before any offer comes due, so the meeting recorded is not offered.
     this.findRecorded()
+    // A timer may have slept through what was due.
+    for (const [key, watched] of this.watched) this.arm(key, watched)
   }
 
   /**
@@ -171,8 +168,8 @@ export class CalendarWatch {
    */
   private findRecorded(): void {
     const { recorded } = this
-    if (!recorded || recorded.meetingKey !== undefined) return
-    recorded.meetingKey = this.meetingRecorded(recorded)
+    if (!recorded) return
+    if (recorded.meetingKey === undefined) recorded.meetingKey = this.meetingRecorded(recorded)
     const watched = recorded.meetingKey && this.watched.get(recorded.meetingKey)
     if (watched) watched.offered = true
   }

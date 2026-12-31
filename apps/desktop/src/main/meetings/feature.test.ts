@@ -859,6 +859,20 @@ describe('meetings on the calendar', () => {
     expect(offered()).toBeNull()
   })
 
+  it('is not offered once recorded, though the calendar could first be read after the recording stopped', async () => {
+    const meeting = meetingIn(3)
+    fake.upcoming = new Error('offline')
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    show({ phase: 'stopped' })
+    const reads = fake.calendarReads
+    fake.upcoming = [meeting]
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(fake.calendarReads).toBeGreaterThan(reads)
+    expect(offered()).toBeNull()
+  })
+
   it('offers the meeting after the one recorded, though offers were turned off and on once Sim stopped listing it', async () => {
     fake.upcoming = [meetingIn(1), meetingIn(12, 'standup', 'Standup')]
     allow(true)
