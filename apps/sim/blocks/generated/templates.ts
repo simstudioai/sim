@@ -263,6 +263,7 @@ import {
   SmartleadIcon,
   SmtpIcon,
   SnowflakeIcon,
+  SpicrawlIcon,
   SplunkIcon,
   SportmonksIcon,
   SpotifyIcon,
@@ -17925,6 +17926,72 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'operations',
       tags: ['reporting', 'analysis'],
       alsoIntegrations: ['slack'],
+    },
+  ],
+  spicrawl: [
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl page summarizer',
+      prompt:
+        'Build a workflow that takes a URL, scrapes it to markdown with Spicrawl, and has an agent write a short summary with the key facts.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['research', 'content'],
+    },
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl pricing watcher',
+      prompt:
+        'Build a scheduled workflow that scrapes competitor pricing pages with Spicrawl each morning, compares them with the last saved copy in a table, and posts changes to Slack.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['monitoring', 'research'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl docs knowledge base',
+      prompt:
+        'Build a workflow that crawls a documentation site with Spicrawl and saves every page as markdown into a knowledge base an agent can answer questions from.',
+      modules: ['knowledge-base', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['engineering', 'content'],
+    },
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl lead researcher',
+      prompt:
+        'Build a workflow that reads company websites from a table, scrapes each homepage with Spicrawl, and writes what the company sells and who it sells to back to the row.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'research'],
+    },
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl site inventory',
+      prompt:
+        'Build a workflow that maps a website with Spicrawl and writes every URL to a table so the team can review which pages exist.',
+      modules: ['tables', 'workflows'],
+      category: 'operations',
+      tags: ['seo', 'analysis'],
+    },
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl content gap report',
+      prompt:
+        'Build a workflow that maps my website and a competitor website with Spicrawl, compares the URL lists, and has an agent write a report of topics the competitor covers that I do not.',
+      modules: ['agent', 'files', 'workflows'],
+      category: 'marketing',
+      tags: ['seo', 'content'],
+    },
+    {
+      icon: SpicrawlIcon,
+      title: 'Spicrawl ticket page reader',
+      prompt:
+        'Build a workflow that takes a link a customer sent, scrapes it with Spicrawl, and has an agent draft a support reply that refers to what the page says.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support'],
     },
   ],
   splunk: [

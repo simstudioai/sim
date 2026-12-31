@@ -6455,6 +6455,7 @@ import {
   snowflakeUpdateRowsTool,
   snowflakeUpsertRowsTool,
 } from '@/tools/snowflake'
+import { spicrawlCrawlTool, spicrawlMapTool, spicrawlScrapeTool } from '@/tools/spicrawl'
 import {
   splunkCancelSearchJobTool,
   splunkCreateSearchJobTool,
@@ -8894,6 +8895,9 @@ export const tools: Record<string, ExecutableToolConfig> = {
   snowflake_unload_data: snowflakeUnloadDataTool,
   snowflake_update_rows: snowflakeUpdateRowsTool,
   snowflake_upsert_rows: snowflakeUpsertRowsTool,
+  spicrawl_crawl: spicrawlCrawlTool,
+  spicrawl_map: spicrawlMapTool,
+  spicrawl_scrape: spicrawlScrapeTool,
   splunk_cancel_search_job: splunkCancelSearchJobTool,
   splunk_create_search_job: splunkCreateSearchJobTool,
   splunk_dispatch_saved_search: splunkDispatchSavedSearchTool,

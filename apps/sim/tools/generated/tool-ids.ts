@@ -12080,6 +12080,12 @@ const toolIds: string[] = JSON.parse(
 ,\
 "snowflake_upsert_rows"\
 ,\
+"spicrawl_crawl"\
+,\
+"spicrawl_map"\
+,\
+"spicrawl_scrape"\
+,\
 "splunk_cancel_search_job"\
 ,\
 "splunk_create_search_job"\

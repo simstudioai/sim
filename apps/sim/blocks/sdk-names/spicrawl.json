@@ -1,0 +1,13 @@
+{
+  "namespace": "spicrawl",
+  "methods": {
+    "spicrawl_crawl": "crawl",
+    "spicrawl_map": "map",
+    "spicrawl_scrape": "scrape"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

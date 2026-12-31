@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-28",
   "integrations": [
     {
       "type": "onepassword",
@@ -30444,6 +30444,39 @@
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics", "cloud"],
       "updatedAt": "2026-12-09"
+    },
+    {
+      "type": "spicrawl",
+      "slug": "spicrawl",
+      "name": "Spicrawl",
+      "description": "Scrape, map, and crawl websites",
+      "longDescription": "Turn any web page into markdown, list the URLs of a website, or crawl a whole site and read every page as markdown.",
+      "bgColor": "#000000",
+      "iconName": "SpicrawlIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/spicrawl",
+      "operations": [
+        {
+          "name": "Scrape",
+          "description": "Fetch one URL with Spicrawl and return the page as markdown."
+        },
+        {
+          "name": "Map",
+          "description": "List the URLs of a website from its sitemaps and start page, without fetching their content."
+        },
+        {
+          "name": "Crawl",
+          "description": "Crawl a website from a start URL, wait for the crawl to finish, and return its pages as markdown."
+        }
+      ],
+      "operationCount": 3,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "spicrawl",
+      "category": "tools",
+      "integrationType": "search",
+      "tags": ["web-scraping", "automation"],
+      "updatedAt": "2026-12-28"
     },
     {
       "type": "splunk_v2",

@@ -849,6 +849,19 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     extract: explainGoogleCalendarOwnerError,
   },
   {
+    id: 'spicrawl-errors',
+    description: 'Spicrawl RFC 7807 problems: the stable error code with its detail or title',
+    examples: ['Spicrawl'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const data = errorInfo?.data
+      if (!data || typeof data !== 'object') return undefined
+      const message = data.detail || data.title
+      if (!data.code) return message
+      return message ? `${data.code}: ${message}` : data.code
+    },
+  },
+  {
     id: 'http-status-text',
     description: 'HTTP response status text fallback',
     examples: ['Generic HTTP errors'],
@@ -959,5 +972,6 @@ export const ErrorExtractorId = {
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',
+  SPICRAWL_ERRORS: 'spicrawl-errors',
   HTTP_STATUS_TEXT: 'http-status-text',
 } as const
