@@ -1,6 +1,6 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
-import { MAX_READ_CHARACTERS } from '@/lib/mothership/sources/content'
+import { MAX_READ_CHARACTERS, MORE_COMMENTS_NOTE } from '@/lib/mothership/sources/content'
 import { versionOf } from '@/lib/mothership/sources/providers/version'
 import {
   GLOBAL_TENANT,
@@ -136,6 +136,7 @@ export const linearSource: SourceProvider = {
       pages < MAX_COMMENT_PAGES &&
       characters < MAX_READ_CHARACTERS
     )
+    if (after) comments.push(MORE_COMMENTS_NOTE)
     const status = toStringOrNull(toRecord(issue.state).name)
     const assignee = toStringOrNull(toRecord(issue.assignee).name)
     return {

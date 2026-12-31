@@ -6,6 +6,8 @@ const PART_LENGTH = 100_000
 /** A document is kept up to this many full parts' worth of text, and says where it was cut. */
 const MAX_PARTS = 10
 const CUT_NOTE = '\n[The rest is too long to keep]'
+/** Ends a discussion with more comments than are read, which its length alone does not show. */
+export const MORE_COMMENTS_NOTE = '[There are more comments, which are not kept here]'
 const REDACTED = '[REDACTED]'
 
 /** Each shape a credential can have by itself, wherever in a sentence it was pasted. */
