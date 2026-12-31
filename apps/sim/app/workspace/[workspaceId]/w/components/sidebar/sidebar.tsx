@@ -988,6 +988,9 @@ export const Sidebar = memo(function Sidebar({
 
   const chatsCollapsedIcon = <Task className='size-4 shrink-0 text-[var(--text-icon)]' />
 
+  /** Back on `/home`, useChat clears a chat started there, so New chat is navigation alone. */
+  const startNewChat = () => router.push(`/workspace/${workspaceId}/home`)
+
   const workflowsCollapsedIcon = <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
 
   const workflowsPrimaryAction = {
@@ -1404,7 +1407,7 @@ export const Sidebar = memo(function Sidebar({
                               aria-label='New chat'
                               variant='quiet'
                               size='icon-sm'
-                              onClick={() => router.push(`/workspace/${workspaceId}/home`)}
+                              onClick={startNewChat}
                             >
                               <Plus className='size-4' />
                             </Button>
@@ -1418,6 +1421,7 @@ export const Sidebar = memo(function Sidebar({
                               hover={chatsHover}
                               ariaLabel='Chats'
                               isEditing={!!chatFlyoutRename.editingId}
+                              primaryAction={{ label: 'New chat', onSelect: startNewChat }}
                             >
                               {chatsLoading ? (
                                 <MenuLoadingRow />
