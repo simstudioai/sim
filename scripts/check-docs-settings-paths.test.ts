@@ -15,7 +15,7 @@ describe('settings labels', () => {
     ])
     expect(
       sectionLabelsIn("{ label: 'Preferences' }, { key: 'x', title: 'Enterprise' }, desc: 'No'")
-    ).toEqual(['Preferences', 'Enterprise'])
+    ).toEqual(['Preferences'])
   })
 })
 
@@ -31,6 +31,20 @@ describe('docs settings paths', () => {
       'Inbox → Secrets: Inbox,Secrets',
       'Integrations: Integrations',
     ])
+  })
+
+  it('flags a sidebar group heading used as a step', () => {
+    const sections = new Set(
+      sectionLabelsIn("{ key: 'org', title: 'Organization' }, { label: 'Members' }")
+    )
+    expect(
+      findStalePaths(
+        'apps/docs/content/docs/platform/x.mdx',
+        '**Settings → Organization → Members**',
+        new Set(['Members', 'Organization']),
+        sections
+      ).map(({ missing }) => missing)
+    ).toEqual([['Organization']])
   })
 
   it('accepts current paths, unbolded or other-app paths, and listed third-party paths', () => {
