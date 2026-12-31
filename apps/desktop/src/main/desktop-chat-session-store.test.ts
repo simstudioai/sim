@@ -40,6 +40,16 @@ const BROWSER: BrowserSessionSnapshot = {
       savePath: '/Users/ada/Downloads/report.csv',
       accountData: true,
     },
+    {
+      id: 'download-2',
+      filename: 'invoice.pdf',
+      state: 'completed',
+      receivedBytes: 1_024,
+      totalBytes: 1_024,
+      startedAt: '2026-07-31T11:00:00.000Z',
+      savePath: '/Users/ada/Downloads/invoice.pdf',
+      accountData: false,
+    },
   ],
 }
 const TERMINAL: TerminalSessionSnapshot = {
