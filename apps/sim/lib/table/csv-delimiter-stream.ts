@@ -1,4 +1,6 @@
 import { Readable } from 'node:stream'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { sniffFileKind } from '@/lib/file-parsers/sniff'
 import {
   CSV_DELIMITER_SNIFF_BYTES,
   type CsvDelimiter,
@@ -15,8 +17,8 @@ export interface SniffedCsvStream {
 }
 
 /**
- * Reads the head of a CSV/TSV stream, sniffs its field separator, then returns a
- * stream that replays the buffered head followed by the untouched remainder.
+ * Reads the head of a CSV/TSV stream, refuses it unless it is text, sniffs its field separator,
+ * then returns a stream that replays the buffered head followed by the untouched remainder.
  *
  * Memory is bounded: it buffers only the source chunks needed to reach the
  * {@link CSV_DELIMITER_SNIFF_BYTES} window (one chunk past it, at worst), and the
@@ -53,6 +55,11 @@ export async function sniffCsvDelimiterFromStream(
   // Copy at most the sniff window for detection — `Buffer.concat`'s length arg truncates,
   // so an oversized final chunk can't inflate this allocation past CSV_DELIMITER_SNIFF_BYTES.
   const sample = Buffer.concat(chunks, Math.min(size, CSV_DELIMITER_SNIFF_BYTES))
+  // Every table import reads its head here, so a file that is not CSV or TSV text stops here.
+  if (sample.length > 0 && sniffFileKind(sample, 'csv') !== 'text') {
+    source.destroy()
+    throw new OrchestrationError('validation', 'The file is not CSV or TSV text')
+  }
   // `exhausted` (the loop stopped on end-of-stream, never on exceeding the window) means the whole
   // file fit in the window, so its last row must count even without a trailing newline. Otherwise
   // the sample is a truncated prefix whose final line may be partial and should be dropped.

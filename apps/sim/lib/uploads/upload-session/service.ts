@@ -27,6 +27,11 @@ import { generateWorkspaceFileKey } from '@/lib/uploads/contexts/workspace'
 import type { WorkspaceFileSecretProvenance } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { buildStorageKeySegment } from '@/lib/uploads/core/storage-key'
 import {
+  assertFileContentAllowed,
+  assertFileNameAllowed,
+  CONTENT_CHECK_BYTES,
+} from '@/lib/uploads/server/content-policy'
+import {
   ASSISTANT_IMAGE_MAX_BYTES,
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
@@ -55,6 +60,7 @@ import {
   headProviderObject,
   initiateMultipartProviderUpload,
   listMultipartProviderParts,
+  readProviderObjectHead,
   type UploadPartUrl,
   uploadStorageProvider,
 } from '@/lib/uploads/upload-session/provider'
@@ -979,6 +985,11 @@ export async function completeUploadSession<T>(params: {
       assertObjectIdentity(claimed, finalObject, 'Completed')
     }
 
+    // A recovered finalization passed this check before it reached the finalizing phase.
+    if (!recoveringFinalization && checksContent(claimed.purpose)) {
+      await assertUploadedContentAllowed(claimed)
+    }
+
     phase = 'finalizing'
     const [finalizingRow] = await db
       .update(uploadSession)
@@ -1497,6 +1508,33 @@ async function deleteOwnedFinalObject(session: UploadSessionRecord): Promise<voi
   })
 }
 
+/**
+ * Whether uploads for `purpose` must pass the file content policy. A workflow run's input files
+ * are the workflow's to judge: a run may take any file, including a program for a scanner to read.
+ */
+function checksContent(purpose: UploadSessionPurpose): boolean {
+  return purpose !== 'execution_attachment'
+}
+
+/**
+ * Refuses an uploaded object its name or leading bytes do not allow, before any purpose can use
+ * it. The refused object is deleted, so completing the session again cannot publish it.
+ */
+async function assertUploadedContentAllowed(session: UploadSessionRecord): Promise<void> {
+  const head = await readProviderObjectHead({
+    provider: session.storageProvider,
+    key: session.finalKey,
+    context: session.storageContext,
+    length: Math.min(session.fileSize, CONTENT_CHECK_BYTES),
+  })
+  try {
+    assertFileContentAllowed(session.fileName, head, session.contentType)
+  } catch (error) {
+    await discardIncompleteProviderState(session)
+    throw new UploadSessionError('validation', getErrorMessage(error))
+  }
+}
+
 async function discardIncompleteProviderState(session: UploadSessionRecord): Promise<void> {
   const object = await headProviderObject({
     provider: session.storageProvider,
@@ -1539,6 +1577,13 @@ function assertNotExpired(session: UploadSessionRecord): void {
 function validateFile(params: CreateUploadSessionParams): void {
   if (!params.fileName.trim()) {
     throw new UploadSessionError('validation', 'fileName must not be empty')
+  }
+  if (checksContent(params.purpose)) {
+    try {
+      assertFileNameAllowed(params.fileName)
+    } catch (error) {
+      throw new UploadSessionError('validation', getErrorMessage(error))
+    }
   }
   if (!params.contentType.trim()) {
     throw new UploadSessionError('validation', 'contentType must not be empty')

@@ -4,6 +4,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { v1ListFilesContract, v1UploadFileFormFieldsSchema } from '@/lib/api/contracts/v1/files'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import {
   isMultipartFieldValidationError,
   isPayloadSizeLimitError,
@@ -212,6 +213,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     if (isDuplicate) {
       return NextResponse.json({ error: errorMessage }, { status: 409 })
+    }
+
+    if (asOrchestrationError(error)?.code === 'validation') {
+      return NextResponse.json({ error: errorMessage }, { status: 400 })
     }
 
     logger.error('Error uploading file:', error)

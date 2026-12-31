@@ -40,6 +40,7 @@ vi.mock('@/lib/uploads/upload-session/provider', () => ({
     uploadId: 'upload',
     version: 'version-1',
   }),
+  readProviderObjectHead: async () => Buffer.from('text'),
 }))
 
 const source = {

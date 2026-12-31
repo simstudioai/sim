@@ -132,6 +132,7 @@ import {
   uploadFile,
 } from '@/lib/uploads/core/storage-service'
 import { finishFileContentEffects } from '@/lib/uploads/server/content-effects'
+import { assertFileContentAllowed, CONTENT_CHECK_BYTES } from '@/lib/uploads/server/content-policy'
 import { enqueueFileLiveDocReconciliation } from '@/lib/uploads/server/live-doc-outbox'
 import { getWorkspaceFileSize, MAX_WORKSPACE_FILE_SIZE } from '@/lib/uploads/shared/types'
 import {
@@ -591,10 +592,15 @@ export async function stageFileContent(args: {
    * it, so that nothing is left behind by a process that died in between.
    */
   deleteIfAbandoned?: boolean
+  /** Bytes of a file Sim already stores, being copied or restored; they keep working as they are. */
+  copiedFromStoredFile?: boolean
   signal?: AbortSignal
 }): Promise<StagedFileContent> {
   args.signal?.throwIfAborted()
   const name = normalizeWorkspaceFileItemName(args.name, 'File')
+  if (!args.copiedFromStoredFile) {
+    assertFileContentAllowed(name, args.content.subarray(0, CONTENT_CHECK_BYTES), args.contentType)
+  }
   const owner = Object.freeze({ ...args.owner })
   const storageName = args.storageName ?? name
   const key =
