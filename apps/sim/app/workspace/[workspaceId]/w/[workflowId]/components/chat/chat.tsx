@@ -817,10 +817,7 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
       return
     }
 
-    if (missingStartReservedFields.length === 0) {
-      toast({ message: 'Start already has the chat inputs' })
-      return
-    }
+    if (missingStartReservedFields.length === 0) return
 
     try {
       const normalizedExisting = normalizeInputFormatValue(startBlockInputFormat)
@@ -945,8 +942,9 @@ export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
                     {
                       label: 'Add chat inputs to Start',
                       icon: Plus,
-                      disabled: Boolean(editPausedReason),
-                      disabledReason: editPausedReason,
+                      disabled:
+                        Boolean(editPausedReason) || missingStartReservedFields.length === 0,
+                      disabledReason: editPausedReason ?? 'Start already has the chat inputs',
                       onSelect: handleConfigureStartInputs,
                     },
                   ]
