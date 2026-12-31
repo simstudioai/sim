@@ -20,7 +20,7 @@ The shell owns, so a page never hand-rolls:
 
 - the 48px top bar (`PAGE_HEADER_BAR` from `@/components/page-header-bar`) with a bottom divider, holding only the `Settings / Page` breadcrumb, or `Back` on a detail sub-view;
 - the scroll region and the 700px column (`SETTINGS_COLUMN_CLASS` with `SETTINGS_FRAME_ATTRIBUTE`, from `@/components/settings/settings-frame`), 32px under the bar, 24px between the title, the search and each section;
-- the title row: `<h1 className={pageHeadingClassName}>` (24/32, the same on a detail sub-view) with the page's actions on its right;
+- the title row: `<h1 className={pageHeadingClassName}>` (24/32, the same on a detail sub-view) with the page's actions on its right; on a phone a top-level page's heading is screen-reader only, since the top bar names the page;
 - the page search: a 240px field with any filter or sort after it, each quiet (`ChipDropdown variant='ghost'`, `DateRangeFilter variant='ghost'`, the bare sort chip).
 
 Page copy follows `sim-ui-copy.md`: no page description, no section heading that repeats the page title, and a row description only when it informs.
