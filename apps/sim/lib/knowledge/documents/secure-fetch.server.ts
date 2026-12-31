@@ -129,7 +129,10 @@ export async function secureFetchWithRetry(
     const readBytes = () => (bytes ??= buffered.arrayBuffer())
     const readText = async () => Buffer.from(await readBytes()).toString('utf-8')
     return {
-      ...response,
+      ok: response.ok,
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
       body: buffered.body,
       text: readText,
       json: async () => JSON.parse(await readText()),
