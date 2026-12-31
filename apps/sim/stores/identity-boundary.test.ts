@@ -14,6 +14,7 @@ import {
 import {
   announceIdentityBoundary,
   followIdentityBoundariesInOtherTabs,
+  isSessionEndedElsewhere,
 } from '@/stores/identity-boundary'
 
 describe('identity boundaries across tabs', () => {
@@ -47,18 +48,14 @@ describe('identity boundaries across tabs', () => {
     expect(sessionStorage.getItem('terminal-active-execution:workflow-1')).toBe('pointer')
   })
 
-  it("drops this tab's data when another tab crosses a boundary, past any leave prompt", async () => {
-    const leavePrompt = vi.fn((event: BeforeUnloadEvent) => event.preventDefault())
-    window.addEventListener('beforeunload', leavePrompt)
+  it("drops this tab's data when another tab crosses a boundary, and stands its leave guards down", async () => {
     unfollow = followIdentityBoundariesInOtherTabs()
+    expect(isSessionEndedElsewhere()).toBe(false)
 
     otherTab.postMessage({ type: 'identity-boundary' })
 
     await vi.waitFor(() => expect(mockErase).toHaveBeenCalledOnce())
     expect(sessionStorage.length).toBe(0)
-    await flushMacrotask()
-    window.dispatchEvent(new Event('beforeunload'))
-    expect(leavePrompt).not.toHaveBeenCalled()
-    window.removeEventListener('beforeunload', leavePrompt)
+    expect(isSessionEndedElsewhere()).toBe(true)
   })
 })

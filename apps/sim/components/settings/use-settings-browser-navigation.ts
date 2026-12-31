@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import { isSessionEndedElsewhere } from '@/stores/identity-boundary'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 const HISTORY_INDEX = '__simSettingsIndex'
@@ -209,7 +210,7 @@ export function useSettingsBrowserNavigation() {
     if (!shouldBlock) return
     const preventUnload = (event: BeforeUnloadEvent) => {
       const { isDirty, navigationBlocked } = useSettingsDirtyStore.getState()
-      if (isDirty || navigationBlocked) event.preventDefault()
+      if ((isDirty || navigationBlocked) && !isSessionEndedElsewhere()) event.preventDefault()
     }
     window.addEventListener('beforeunload', preventUnload)
     return () => window.removeEventListener('beforeunload', preventUnload)

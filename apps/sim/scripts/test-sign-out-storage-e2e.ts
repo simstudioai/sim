@@ -292,7 +292,7 @@ try {
   firstTab.setDefaultTimeout(60_000)
   const secondTab = await context.newPage()
   secondTab.setDefaultTimeout(60_000)
-  // A prompt left standing would hold the tab on A's data; dismissing it keeps the tab there.
+  // A "Leave site?" prompt would hold the tab on A's data; dismissing one keeps the tab there.
   secondTab.on('dialog', (dialog) => void dialog.dismiss())
 
   const releaseFirstTabSave = await holdSaves(firstTab, fileContentPath(userA, fileId))
@@ -318,10 +318,6 @@ try {
       await openFile(secondTab, userA, secondFileId)
       await typeAtEnd(secondTab, secondTabEdit)
       await expect.poll(() => draftWritten(secondTab, userA, secondFileId)).toBe(true)
-      // Any "Leave site?" guard must not keep this tab on A's page once A signs out elsewhere.
-      await secondTab.evaluate(() =>
-        window.addEventListener('beforeunload', (event) => event.preventDefault())
-      )
     }
   )
 

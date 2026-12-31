@@ -35,6 +35,7 @@ import * as syncProtocol from 'y-protocols/sync'
 import * as Y from 'yjs'
 import { AGENT_STREAM_ORIGIN } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown'
 import { PendingFileDocUpdateJournal } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/pending-update-journal'
+import { isSessionEndedElsewhere } from '@/stores/identity-boundary'
 import { registerUnsavedWork } from '@/stores/unsaved-work-registry'
 
 /**
@@ -1004,6 +1005,7 @@ export class FileDocProvider extends ObservableV2<FileDocProviderEvents> {
   }
 
   private handleBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (isSessionEndedElsewhere()) return
     event.preventDefault()
     event.returnValue = ''
   }
