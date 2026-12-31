@@ -535,10 +535,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
           <InviteStatusCard
             title='Already in an organization'
             description={error.message}
-            actions={[
-              { label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) },
-              { label: 'Back to Sim', onClick: returnHome },
-            ]}
+            actions={[{ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) }]}
           />
         </InviteLayout>
       )

@@ -169,11 +169,7 @@ function UnavailableSearchConnection({
         title='Connection unavailable'
         description="Ask an admin to check this source's connected account settings, then start a new connection."
       />
-      <CredentialGroupLinkActions
-        slackHref={slackHref}
-        align='end'
-        className='au:mt-[var(--auth-group-gap)]'
-      >
+      <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-[var(--auth-group-gap)]'>
         {!slackHref && <AuthLinkButton href={returnHref}>{returnLabel}</AuthLinkButton>}
       </CredentialGroupLinkActions>
     </PageShell>
@@ -469,7 +465,6 @@ export default async function CredentialGroupEnrollmentPage({
           <CredentialGroupLinkActions
             slackHref={slackHref}
             connected={focusedConnected}
-            align='end'
             className='au:mt-[var(--auth-group-gap)]'
           >
             {!slackHref && focusedOrigin !== 'connect' && (
@@ -484,7 +479,7 @@ export default async function CredentialGroupEnrollmentPage({
             method='post'
             className='au:mt-[var(--auth-group-gap)]'
           >
-            <CredentialGroupLinkActions slackHref={slackHref} align='end'>
+            <CredentialGroupLinkActions slackHref={slackHref}>
               <AuthButton
                 type='submit'
                 variant='primary'

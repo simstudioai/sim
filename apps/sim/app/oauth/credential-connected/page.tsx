@@ -33,9 +33,11 @@ export default async function CredentialConnectedPage({
               : 'Return to the app that started the connection and try again.'
         }
       >
-        <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
-          Open Sim
-        </AuthLinkButton>
+        {connected ? null : (
+          <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
+            Open Sim
+          </AuthLinkButton>
+        )}
       </AuthStatusContent>
     </AuthShell>
   )

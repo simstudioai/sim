@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthButton, AuthLinkButton } from '@sim/auth-ui'
+import { AuthButton, AuthFormMessage, AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import { redirect } from 'next/navigation'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
@@ -40,49 +40,50 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
     return <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection…</p>
   if (status.isError)
     return (
-      <div className='au:flex au:flex-col au:gap-4'>
-        <h1 className='au:text-2xl'>{"Couldn't open question"}</h1>
-        <p className='au:text-[var(--auth-error)] au:text-body'>
-          {getUserFacingErrorMessage(status.error, "Couldn't check your connection. Try again.")}
-        </p>
+      <AuthStatusContent
+        title="Couldn't open question"
+        description={getUserFacingErrorMessage(
+          status.error,
+          "Couldn't check your connection. Try again."
+        )}
+      >
         {refresh}
-      </div>
+      </AuthStatusContent>
     )
   const data = status.data
   if (!('organizationId' in data))
     return (
-      <div className='au:flex au:flex-col au:gap-4'>
-        <h1 className='au:text-2xl'>Finish your Sim account setup</h1>
-        <p className='au:text-[var(--auth-secondary)] au:text-body'>
-          {ACCOUNT_STATUS_COPY[data.status]}
-        </p>
-        <div className='au:flex au:flex-wrap au:gap-2'>
-          <AuthButton
-            disabled={switchAccount.isPending}
-            onClick={() =>
-              switchAccount.mutate(undefined, {
-                onSuccess: () =>
-                  window.location.assign(
-                    buildAuthCrossLink('/login', { callbackUrl, isInviteFlow: false })
-                  ),
-              })
-            }
-          >
-            Sign in again
-          </AuthButton>
-          {data.status === 'membership_required' && (
-            <AuthLinkButton href={`/sso?${new URLSearchParams({ callbackUrl })}`}>
-              Sign in with SSO
-            </AuthLinkButton>
-          )}
-          {refresh}
-        </div>
-        {switchAccount.isError && (
-          <p className='au:text-[var(--auth-error)] au:text-body'>
-            {getUserFacingErrorMessage(switchAccount.error, "Couldn't sign out. Try again.")}
-          </p>
+      <AuthStatusContent
+        title='Finish your Sim account setup'
+        description={ACCOUNT_STATUS_COPY[data.status]}
+        detail={
+          switchAccount.isError && (
+            <AuthFormMessage type='error'>
+              {getUserFacingErrorMessage(switchAccount.error, "Couldn't sign out. Try again.")}
+            </AuthFormMessage>
+          )
+        }
+      >
+        <AuthButton
+          disabled={switchAccount.isPending}
+          onClick={() =>
+            switchAccount.mutate(undefined, {
+              onSuccess: () =>
+                window.location.assign(
+                  buildAuthCrossLink('/login', { callbackUrl, isInviteFlow: false })
+                ),
+            })
+          }
+        >
+          Sign in again
+        </AuthButton>
+        {data.status === 'membership_required' && (
+          <AuthLinkButton href={`/sso?${new URLSearchParams({ callbackUrl })}`}>
+            Sign in with SSO
+          </AuthLinkButton>
         )}
-      </div>
+        {refresh}
+      </AuthStatusContent>
     )
   redirect(slackSearchIntegrationsPath(data.organizationId, token))
 }
