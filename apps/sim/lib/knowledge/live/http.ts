@@ -16,6 +16,7 @@ import {
 } from '@/lib/knowledge/search/diagnostics'
 import {
   isGoogleDownloadPolicyReason,
+  isGoogleExportSizeReason,
   isGoogleQuotaReason,
   safeGoogleErrorReasons,
 } from '@/connectors/google-workspace/api-errors'
@@ -227,6 +228,7 @@ export function createNativeClient(input: {
           /** Reading the small error body also returns a pooled connection for reuse. */
           let quotaExceeded = false
           let downloadRestricted = false
+          let exportTooLarge = false
           let providerMessages: string[] = []
           if (response.status === 403 && url.hostname.endsWith('.googleapis.com')) {
             const body = await response.json().catch(() => null)
@@ -238,6 +240,7 @@ export function createNativeClient(input: {
             quotaExceeded =
               error.status === 'RESOURCE_EXHAUSTED' || reasons.some(isGoogleQuotaReason)
             downloadRestricted = reasons.some(isGoogleDownloadPolicyReason)
+            exportTooLarge = reasons.some(isGoogleExportSizeReason)
             record({ providerReasons: safeGoogleErrorReasons(reasons) })
           } else if (
             (response.status === 400 || response.status === 422) &&
@@ -265,6 +268,14 @@ export function createNativeClient(input: {
             )
           }
           if (downloadRestricted) throw googleDownloadRefusal(response.status)
+          if (exportTooLarge)
+            throw new NativeSearchError(
+              'unavailable',
+              'This file is too large for Google to export (over 10 MB). Open the source.',
+              undefined,
+              response.status,
+              'provider_http_error'
+            )
           if (response.status === 401 || response.status === 403)
             throw new NativeSearchError(
               'reconnect',

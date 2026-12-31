@@ -199,6 +199,23 @@ describe('native search network boundary', () => {
       diagnosticCode: 'provider_policy',
     })
   })
+  it('reports a file too large for Google to export as unavailable rather than a reconnect', async () => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValue(
+      new Response(JSON.stringify({ error: { errors: [{ reason: 'exportSizeLimitExceeded' }] } }), {
+        status: 403,
+      })
+    )
+    const client = createNativeClient({
+      origin: 'https://www.googleapis.com',
+      accessToken: 'private',
+      signal: new AbortController().signal,
+    })
+    await expect(client.text('/drive/v3/files/a/export')).rejects.toMatchObject({
+      status: 'unavailable',
+      httpStatus: 403,
+      message: expect.stringContaining('too large for Google to export'),
+    })
+  })
   it('does not issue any request after cancellation', async () => {
     const controller = new AbortController()
     controller.abort()

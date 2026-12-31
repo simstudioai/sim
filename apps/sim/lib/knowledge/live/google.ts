@@ -307,6 +307,26 @@ export async function readDrive(
   return document
 }
 
+/** Sheets one spreadsheet read covers, and the rows and columns it reads of each. */
+const SHEET_MAX_READ = 20
+const SHEET_MAX_ROWS = 1000
+const SHEET_MAX_COLUMNS = 52
+
+/** A sheet's row or column count, at most `max`; `max` when Sheets reports none. */
+function gridBound(count: unknown, max: number): number {
+  return typeof count === 'number' && Number.isInteger(count) && count > 0
+    ? Math.min(count, max)
+    : max
+}
+
+/** A 1-based column number as its A1 letters (`1` is `A`, `27` is `AA`). */
+function columnLetters(column: number): string {
+  let letters = ''
+  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26))
+    letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters
+  return letters
+}
+
 /** The text a Drive read returns for the file's kind, without its comments. */
 async function readDriveBody(
   client: NativeClient,
@@ -330,17 +350,27 @@ async function readDriveBody(
     const metadata = object(
       await client.json(`/v4/spreadsheets/${segment(id)}`, {
         service: 'sheets',
-        query: { fields: 'sheets.properties.title' },
+        query: {
+          fields: 'sheets.properties(title,sheetType,gridProperties(rowCount,columnCount))',
+        },
       })
     )
-    const titles = array(metadata.sheets).map((sheet) => string(object(sheet.properties).title))
+    // Chart and data source sheets hold no cells, and a range past a sheet's grid is refused.
+    const ranges = array(metadata.sheets)
+      .map((sheet) => object(sheet.properties))
+      .filter((properties) => properties.sheetType === undefined || properties.sheetType === 'GRID')
+      .slice(0, SHEET_MAX_READ)
+      .map((properties) => {
+        const grid = object(properties.gridProperties)
+        const rows = gridBound(grid.rowCount, SHEET_MAX_ROWS)
+        const columns = gridBound(grid.columnCount, SHEET_MAX_COLUMNS)
+        return `'${string(properties.title).replace(/'/g, "''")}'!A1:${columnLetters(columns)}${rows}`
+      })
+    if (!ranges.length) return 'This spreadsheet has no sheets with cell values. Open the source.'
     const values = object(
       await client.json(`/v4/spreadsheets/${segment(id)}/values:batchGet`, {
         service: 'sheets',
-        query: {
-          ranges: titles.slice(0, 20).map((title) => `'${title.replace(/'/g, "''")}'!A1:AZ1000`),
-          valueRenderOption: 'FORMATTED_VALUE',
-        },
+        query: { ranges, valueRenderOption: 'FORMATTED_VALUE' },
       })
     )
     return `Spreadsheet values (up to 20 sheets, first 1,000 rows and 52 columns each; formulas are shown as formatted values):\n${array(
