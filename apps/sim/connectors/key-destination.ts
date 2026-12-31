@@ -1,16 +1,31 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { ConnectorKeyDestination } from '@/connectors/types'
+
+/** A configured address as a URL, or as typed when it does not parse. */
+function parseConfiguredAddress(value: unknown, defaultHost: string): URL | string {
+  const address = (typeof value === 'string' && value.trim()) || defaultHost
+  const url = /^https?:\/\//i.test(address) ? address : `https://${address}`
+  return URL.canParse(url) ? new URL(url) : address
+}
 
 /** The origin a configured address names; one that does not parse stands for itself. */
 export function configuredOrigin(value: unknown, defaultHost = ''): string {
-  const address = (typeof value === 'string' && value.trim()) || defaultHost
-  const url = /^https?:\/\//i.test(address) ? address : `https://${address}`
-  return URL.canParse(url) ? new URL(url).origin : address
+  const address = parseConfiguredAddress(value, defaultHost)
+  return typeof address === 'string' ? address : address.origin
+}
+
+/** {@link configuredOrigin} plus the path, for services whose installs can share a host under different paths. */
+export function configuredBaseUrl(value: unknown, defaultHost = ''): string {
+  const address = parseConfiguredAddress(value, defaultHost)
+  return typeof address === 'string'
+    ? address
+    : stripTrailingSlashes(`${address.origin}${address.pathname}`)
 }
 
 /** {@link configuredOrigin} for connectors that ignore a typed scheme and always use HTTPS. */
 export function configuredHttpsOrigin(value: unknown, defaultHost: string): string {
   const host = typeof value === 'string' ? value.trim().replace(/^https?:\/\//i, '') : ''
-  return configuredOrigin(host, defaultHost)
+  return configuredOrigin(stripTrailingSlashes(host), defaultHost)
 }
 
 /**

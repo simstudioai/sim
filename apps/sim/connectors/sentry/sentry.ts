@@ -1,15 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { stripTrailingSlashes } from '@sim/utils/string'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
-import { DEFAULT_QUERY, sentryConnectorMeta } from '@/connectors/sentry/meta'
+import { DEFAULT_QUERY, normalizeSentryHost, sentryConnectorMeta } from '@/connectors/sentry/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import { parseTagDate } from '@/connectors/utils'
 
 const logger = createLogger('SentryConnector')
 
-const DEFAULT_HOST = 'sentry.io'
 const ISSUES_PER_PAGE = 100
 
 /**
@@ -131,24 +129,10 @@ interface SentrySourceConfig {
 }
 
 /**
- * Normalizes the host config value: trims whitespace, strips any protocol prefix,
- * trailing slashes, and a pasted `/api` or `/api/0` suffix (the connector appends
- * `/api/0` itself), and falls back to sentry.io when empty. Genuine path prefixes
- * (e.g. `company.com/sentry` for subpath self-hosted installs) are preserved.
- */
-function normalizeHost(rawHost: unknown): string {
-  const host = typeof rawHost === 'string' ? rawHost.trim() : ''
-  if (!host) return DEFAULT_HOST
-  return stripTrailingSlashes(
-    stripTrailingSlashes(host.replace(/^https?:\/\//i, '')).replace(/\/api(\/0)?$/i, '')
-  ).trim()
-}
-
-/**
  * Reads and normalizes the connector source configuration once per call.
  */
 function readSourceConfig(sourceConfig: Record<string, unknown>): SentrySourceConfig {
-  const host = normalizeHost(sourceConfig.baseUrl)
+  const host = normalizeSentryHost(sourceConfig.baseUrl)
   const organization =
     typeof sourceConfig.organization === 'string' ? sourceConfig.organization.trim() : ''
   const project = typeof sourceConfig.project === 'string' ? sourceConfig.project.trim() : ''

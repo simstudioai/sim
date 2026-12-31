@@ -1330,6 +1330,9 @@ describe('stored connector key destination', () => {
     ['gitlab', { host: 'http://gitlab.example.com' }, { host: 'gitlab.example.com:80' }],
     ['sentry', {}, { baseUrl: 'attacker.example' }],
     ['plane', {}, { baseUrl: 'https://attacker.example' }],
+    ['plane', { baseUrl: 'https://h.example/a' }, { baseUrl: 'https://h.example/b' }],
+    ['obsidian', { vaultUrl: 'https://h.example/a' }, { vaultUrl: 'https://h.example/b' }],
+    ['sentry', { baseUrl: 'h.example/a' }, { baseUrl: 'h.example/b' }],
     ['obsidian', { vaultUrl: 'https://vault.example' }, { vaultUrl: 'https://attacker.example' }],
     ['mintlify', { siteUrl: 'docs.example' }, { siteUrl: 'attacker.example' }],
     ['website', { siteUrl: 'https://site.example' }, { siteUrl: 'http://site.example' }],
@@ -1341,7 +1344,7 @@ describe('stored connector key destination', () => {
       { workspaceHost: 'b.cloud.databricks.com' },
     ],
     ['zendesk', { subdomain: 'acme' }, { subdomain: 'attacker' }],
-    ['s3', { bucket: 'b' }, { bucket: 'b', endpoint: 'https://attacker.example' }],
+    ['s3', { bucket: 'b' }, { bucket: 'b', endpoint: 'https://amazonaws.com' }],
     ['sftp', sftp, { ...sftp, host: 'attacker.example' }],
     ['sftp', sftp, { ...sftp, port: '2222' }],
   ])('refuses to send a saved %s key from %j to %j', async (type, stored, next) => {
@@ -1352,6 +1355,10 @@ describe('stored connector key destination', () => {
 
   it.each([
     ['gitlab', {}, { host: 'https://gitlab.com/', project: 'g/p' }],
+    ['gitlab', { host: '/' }, { host: 'gitlab.com' }],
+    ['plane', { baseUrl: 'https://h.example/a' }, { baseUrl: 'https://H.example/a/' }],
+    ['sentry', { baseUrl: 'http://h.example/a/api/0/' }, { baseUrl: 'h.example/a' }],
+    ['sentry', { baseUrl: '/' }, { baseUrl: 'https://sentry.io/api/0' }],
     ['mintlify', { siteUrl: 'https://docs.example/a' }, { siteUrl: 'docs.example/b/' }],
     ['gitlab', { host: 'http://gitlab.example.com' }, { host: 'gitlab.example.com' }],
     ['zendesk', { subdomain: 'Acme ' }, { subdomain: 'acme' }],
