@@ -93,7 +93,10 @@ describe('POST /api/workspaces capability refusal', () => {
    * exists.
    */
   it('answers a default-workspace insert for a deleted user with 401', async () => {
-    mockGetSession.mockResolvedValue({ user: { id: 'user-1', name: 'Gone' } })
+    mockGetSession.mockResolvedValue({
+      user: { id: 'user-1', name: 'Gone' },
+      session: { id: 'session-1' },
+    })
     vi.mocked(listWorkspacesForViewer).mockResolvedValue({
       workspaces: [],
       lastActiveWorkspaceId: null,

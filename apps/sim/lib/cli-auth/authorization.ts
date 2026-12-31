@@ -31,7 +31,9 @@ export interface CliHandoffRefusal {
  *
  * The approve route asks while the person is present, and the poll asks again
  * just before it mints, so a role or permission group changed after approval
- * stops the key instead of minting it from the stored consent.
+ * stops the key instead of minting it from the stored consent. The approval
+ * mints nothing, so only the poll's check records an admin exemption it lets
+ * through.
  *
  * permission-group-enforced: cli.use, api_keys.manage — a device-auth handoff owns no workspace resource for the authorization funnel to authorize.
  */
