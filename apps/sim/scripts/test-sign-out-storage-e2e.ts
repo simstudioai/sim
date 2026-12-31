@@ -262,10 +262,31 @@ async function openFile(page: Page, user: Fixture, id: string) {
   })
 }
 
+/** Whether the code editor's content surface (inside its shadow root) holds the keyboard. */
+async function editorHasFocus(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () => document.activeElement?.shadowRoot?.activeElement?.hasAttribute('data-content') === true
+  )
+}
+
+/** Types at the end of the file once the editor holds focus, and waits until it shows the text. */
 async function typeAtEnd(page: Page, text: string) {
-  await page.locator('[data-code-editor] [data-content] [data-line]').last().click()
+  const lastLine = page.locator('[data-code-editor] [data-content] [data-line]').last()
+  await expect
+    .poll(async () => {
+      await lastLine.click()
+      return editorHasFocus(page)
+    })
+    .toBe(true)
   await page.keyboard.press('End')
   await page.keyboard.type(text)
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-code-editor] [data-content] [data-line]')
+        .evaluateAll((lines) => lines.map((line) => line.textContent ?? '').join('\n'))
+    )
+    .toContain(text.trim())
 }
 
 async function draftWritten(page: Page, user: Fixture, id: string): Promise<boolean> {
