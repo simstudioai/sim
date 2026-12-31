@@ -998,11 +998,11 @@ function findLocaleFormatting(
  * Auth and public pages, whose descriptions are sentences that end in a period
  * (`sim-ui-copy.md` "Auth subtitle"): the auth group, deployed chats and forms, public files,
  * invites, offers, the desktop, CLI and OAuth hand-offs, credential-group links, the GitHub and
- * marketplace setup pages, unsubscribe, the extension's pages, access requests, and the app's root
+ * marketplace setup pages, unsubscribe, access requests, and the app's root
  * error and not-found pages.
  */
 const PUBLIC_PAGE =
-  /^apps\/sim\/app\/(?:(?:\(auth\)|\(interfaces\)|f|invite|offers|desktop|oauth|oauth-error|cli|credential-groups|knowledge\/github\/setup|marketplace|unsubscribe|extension|access-requests)\/|(?:global-error|not-found)\.tsx$)/
+  /^apps\/sim\/app\/(?:(?:\(auth\)|\(interfaces\)|f|invite|offers|desktop|oauth|oauth-error|cli|credential-groups|knowledge\/github\/setup|marketplace|unsubscribe|access-requests)\/|(?:global-error|not-found)\.tsx$)/
 
 /**
  * A public page: under {@link PUBLIC_PAGE}, or a module built from `@sim/auth-ui`, which is auth-page
@@ -1784,25 +1784,33 @@ function isClientCode(f: {
   source: string
   test: boolean
   ui: boolean
+  shell: boolean
   inSim: boolean
 }): boolean {
   return (
     f.ui ||
     isClientState(f.path, f.test) ||
+    (f.shell && !f.test) ||
     (f.inSim && !f.test && /^['"]use client['"]|from '@sim\/emcn'/m.test(f.source))
   )
 }
 
+/**
+ * Modules whose strings are product copy: the app's UI and client state, plus the extension and
+ * desktop shells' own windows, which show the same voice to the same people.
+ */
+function isProductCopy(f: { path: string; test: boolean; ui: boolean; shell: boolean }): boolean {
+  return f.ui || isClientState(f.path, f.test) || (f.shell && !f.test)
+}
+
 const CHECKS: Array<Check<CopyRule>> = [
   {
-    wants: (f) =>
-      (f.ui || isClientState(f.path, f.test)) &&
-      /\.(?:['"`]|\s*<\/|\$\{)|description|subtitle/.test(f.source),
+    wants: (f) => isProductCopy(f) && /\.(?:['"`]|\s*<\/|\$\{)|description|subtitle/.test(f.source),
     find: (f, program) =>
       findCopyPeriods(
         f.path,
         program,
-        (f.ui || isClientState(f.path, f.test)) &&
+        isProductCopy(f) &&
           !isPublicPage(f.path, f.source) &&
           !METADATA_MODULE.test(f.path) &&
           !f.path.startsWith(EMAIL_TEMPLATES)
@@ -1810,7 +1818,7 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      (f.ui || isClientState(f.path, f.test)) &&
+      isProductCopy(f) &&
       !isPublicPage(f.path, f.source) &&
       !METADATA_MODULE.test(f.path) &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
@@ -1866,7 +1874,7 @@ const CHECKS: Array<Check<CopyRule>> = [
   },
   {
     wants: (f) =>
-      f.inSim &&
+      (f.inSim || f.shell) &&
       !f.test &&
       /Couldn(?:\\?'|&apos;|&#0*39;|&#x0*27;)t /i.test(f.source) &&
       !isPublicPage(f.path, f.source),

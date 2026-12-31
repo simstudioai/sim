@@ -25,12 +25,12 @@ import { createReferenceCapture, PAGE_ATTACHMENT_PENDING_MESSAGE } from '@/refer
 import { PageAccessButton, SiteAccessDialog } from '@/site-access'
 import '@/shell.css'
 
-const PAGE_ATTACHMENT_EXPIRED_MESSAGE = 'The page attachment expired. Attach it again.'
+const PAGE_ATTACHMENT_EXPIRED_MESSAGE = 'The page attachment expired. Attach it again'
 const BLOCKED_SELECTION =
-  'Select readable text, attach the page, or turn off Reference current page.'
+  'Select readable text, attach the page, or turn off Reference current page'
 const KEYBOARD_FOCUS_HINT = navigator.platform.startsWith('Mac')
-  ? 'Click the message field, or press ⌘⌥↑ to move focus.'
-  : 'Click the message field, or press F6 to move focus.'
+  ? 'Click the message field, or press ⌘⌥↑ to move focus'
+  : 'Click the message field, or press F6 to move focus'
 
 interface SidePanelProps {
   origin: string
@@ -113,7 +113,7 @@ function SidePanel({ origin }: SidePanelProps) {
     setStatus((status) => (typeof status === 'string' ? status : ''))
     intentCutoffRef.current = Date.now()
     setAccessOpen(false)
-    if (pendingRef.current || busyRef.current) setStatus('The chat changed. Attach the page again.')
+    if (pendingRef.current || busyRef.current) setStatus('The chat changed. Attach the page again')
     captureGenerationRef.current++
     pendingRef.current = null
     deliveredRef.current = null
@@ -254,7 +254,7 @@ function SidePanel({ origin }: SidePanelProps) {
         for (const key of keys) manualIntents.delete(key)
         const intent = intents[0]
         if (intent && intent.createdAt <= intentCutoffRef.current) {
-          if (!disposed) setStatus('The chat changed. Attach the page again.')
+          if (!disposed) setStatus('The chat changed. Attach the page again')
           return
         }
         if (disposed || !intent) return
@@ -270,7 +270,7 @@ function SidePanel({ origin }: SidePanelProps) {
           }
         } else await capture(intent.kind, intent)
       } catch {
-        if (!disposed) setStatus("Couldn't attach the page. Try again.")
+        if (!disposed) setStatus("Couldn't attach page. Try again")
       } finally {
         processingManual = false
         consumingIntent = false

@@ -124,7 +124,7 @@ export function useExtensionComposer(scopeKey: string) {
               active={referenceEnabled}
               leftIcon={Globe}
               aria-description={
-                referenceEnabled ? 'The active page is sent with each message.' : undefined
+                referenceEnabled ? 'The active page is sent with each message' : undefined
               }
               onClick={() => requestAction('capture-page')}
               aria-label='Attach current page'
@@ -134,7 +134,7 @@ export function useExtensionComposer(scopeKey: string) {
           </Tooltip.Trigger>
           <Tooltip.Content>
             {referenceEnabled
-              ? 'Sent with each message. Click to attach it now.'
+              ? 'Sent with each message. Click to attach it now'
               : 'Attach current page'}
           </Tooltip.Content>
         </Tooltip.Root>
