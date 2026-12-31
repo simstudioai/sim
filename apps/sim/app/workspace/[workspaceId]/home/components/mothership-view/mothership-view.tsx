@@ -93,8 +93,8 @@ interface MothershipViewProps {
   activeResourceId: string | null
   activityResourceIds?: ReadonlySet<string>
   isCollapsed: boolean
-  isExpanded: boolean
-  onToggleExpanded?: () => void
+  isFullscreen: boolean
+  onToggleFullscreen?: () => void
   onClose: () => void
   className?: string
   previewSession?: FilePreviewSession | null
@@ -117,8 +117,8 @@ export const MothershipView = memo(function MothershipView({
   activeResourceId,
   activityResourceIds,
   isCollapsed,
-  isExpanded,
-  onToggleExpanded,
+  isFullscreen,
+  onToggleFullscreen,
   onClose,
   className,
   previewSession,
@@ -178,7 +178,7 @@ export const MothershipView = memo(function MothershipView({
   return (
     <ChatPanelContent
       collapsed={isCollapsed}
-      expanded={isExpanded}
+      fullscreen={isFullscreen}
       onInteraction={onUserInteraction}
       // The native page follows every width the panel passes through, so animating a
       // collapse would squeeze it down to a sliver and leave it laid out that way while hidden.
@@ -210,8 +210,8 @@ export const MothershipView = memo(function MothershipView({
           onAddResourceClose={closeAddResource}
           panelControls={
             <ChatPanelControls
-              expanded={isExpanded}
-              onToggleExpanded={onToggleExpanded}
+              fullscreen={isFullscreen}
+              onToggleFullscreen={onToggleFullscreen}
               onClose={onClose}
             />
           }

@@ -140,10 +140,10 @@ function Fixture() {
     <div className='h-screen' data-ready={ready || undefined}>
       <ChatPanelLayout
         collapsed={false}
-        expanded={false}
+        fullscreen={false}
         onOpen={() => undefined}
         panel={
-          <ChatPanelContent collapsed={false} expanded={false}>
+          <ChatPanelContent collapsed={false} fullscreen={false}>
             {ready && (
               <div className='flex min-h-0 flex-1 flex-col'>
                 <BrowserTabStrip />

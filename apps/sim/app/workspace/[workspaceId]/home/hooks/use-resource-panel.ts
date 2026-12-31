@@ -304,15 +304,15 @@ export function useChatResourcePanel(
     onDesktopTabEvent,
   } = controller
   /** Whether the open panel takes the whole chat area; every open starts at half. */
-  const [isResourceExpanded, setResourceExpanded] = useState(false)
+  const [isFullscreen, setFullscreen] = useState(false)
   effectiveActiveResourceIdRef.current = activeResourceId
   const resourceAttentionChatIdRef = useRef(resolvedChatId)
 
-  const collapseResource = useCallback(() => {
+  const closePanel = useCallback(() => {
     setResourceCollapseOwnedByUser(true)
     resourceSelectionOwnedByUserRef.current = true
     setResourceCollapsed(true)
-    setResourceExpanded(false)
+    setFullscreen(false)
   }, [setResourceCollapsed, setResourceCollapseOwnedByUser])
 
   useEffect(() => {
@@ -320,16 +320,16 @@ export function useChatResourcePanel(
     // Listens without claiming the event: the composer claims it.
     const showConversation = () => {
       if (isResourceCollapsedRef.current) return
-      if (panelFitsRef.current && !isMobileViewport()) setResourceExpanded(false)
-      else collapseResource()
+      if (panelFitsRef.current && !isMobileViewport()) setFullscreen(false)
+      else closePanel()
     }
     window.addEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, showConversation)
     return () => window.removeEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, showConversation)
-  }, [receivesAddedContext, collapseResource])
+  }, [receivesAddedContext, closePanel])
 
-  const toggleResourceExpanded = useCallback(() => {
+  const togglePanelFullscreen = useCallback(() => {
     resourceSelectionOwnedByUserRef.current = true
-    setResourceExpanded((expanded) => !expanded)
+    setFullscreen((fullscreen) => !fullscreen)
   }, [])
 
   const clearResourceActivity = useCallback((resourceId: string) => {
@@ -341,7 +341,7 @@ export function useChatResourcePanel(
     })
   }, [])
 
-  const expandResource = () => {
+  const openPanel = () => {
     setResourceCollapseOwnedByUser(false)
     resourceSelectionOwnedByUserRef.current = true
     const activeResourceId = effectiveActiveResourceIdRef.current
@@ -409,7 +409,7 @@ export function useChatResourcePanel(
       setResourceCollapsed(true)
     }
     if (!resolvedChatId || (previousChatId && previousChatId !== resolvedChatId)) {
-      setResourceExpanded(false)
+      setFullscreen(false)
       setResourceCollapseOwnedByUser(false)
       resourceSelectionOwnedByUserRef.current = false
       setResourceActivityIds(new Set())
@@ -448,7 +448,7 @@ export function useChatResourcePanel(
   useEffect(() => {
     if (resources.length === 0 && !isResourceCollapsedRef.current) {
       setResourceCollapsed(true)
-      setResourceExpanded(false)
+      setFullscreen(false)
     }
   }, [resources, setResourceCollapsed])
 
@@ -473,10 +473,10 @@ export function useChatResourcePanel(
       isResourceCollapsed,
     desktopTabResourceOptions,
     // Without room for a split, the open panel takes the whole chat area and offers no Restore.
-    isResourceExpanded: !isResourceCollapsed && (isResourceExpanded || !panelFits),
-    toggleResourceExpanded: panelFits ? toggleResourceExpanded : undefined,
-    collapseResource,
-    expandResource,
+    isPanelFullscreen: !isResourceCollapsed && (isFullscreen || !panelFits),
+    togglePanelFullscreen: panelFits ? togglePanelFullscreen : undefined,
+    closePanel,
+    openPanel,
     selectResourceFromUser,
     addResourceFromUser,
     handleResourceInteraction,

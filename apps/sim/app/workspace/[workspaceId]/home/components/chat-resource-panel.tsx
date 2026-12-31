@@ -74,14 +74,14 @@ export function ChatResourcePanel({
   } = chat
   const {
     isResourceCollapsed,
-    isResourceExpanded,
-    toggleResourceExpanded,
+    isPanelFullscreen,
+    togglePanelFullscreen,
     skipResourceTransition,
     resourceActivityIds,
     selectResourceFromUser,
     addResourceFromUser,
-    collapseResource,
-    expandResource,
+    closePanel,
+    openPanel,
     chatAreaRef,
     handleResourceInteraction,
   } = panel
@@ -96,7 +96,7 @@ export function ChatResourcePanel({
     [chatAreaRef]
   )
   const openFromUser = () => {
-    expandResource()
+    openPanel()
     requestAnimationFrame(() => {
       const controls = chatAreaElementRef.current?.querySelectorAll<HTMLButtonElement>(
         '[data-mothership-panel] button:not(:disabled)'
@@ -107,12 +107,12 @@ export function ChatResourcePanel({
     })
   }
   const closeFromUser = useCallback(() => {
-    collapseResource()
+    closePanel()
     // Without an opener (nothing the panel can hold), focus returns to the composer.
     requestAnimationFrame(() =>
       (openerRef.current ?? chatAreaElementRef.current?.querySelector('textarea'))?.focus()
     )
-  }, [collapseResource])
+  }, [closePanel])
   const summarize = useCallback(
     (message: string, filters: WorkspaceSearchFilters) => {
       if (onSummarize) onSummarize(message, filters)
@@ -125,7 +125,7 @@ export function ChatResourcePanel({
       ref={chatArea}
       header={header}
       collapsed={isResourceCollapsed}
-      expanded={isResourceExpanded}
+      fullscreen={isPanelFullscreen}
       empty={resources.length === 0}
       activityCount={resourceActivityIds.size}
       onOpen={resources.length > 0 || allowBuildControls ? openFromUser : undefined}
@@ -149,8 +149,8 @@ export function ChatResourcePanel({
               activeResourceId={activeResourceId}
               activityResourceIds={resourceActivityIds}
               isCollapsed={isResourceCollapsed}
-              isExpanded={isResourceExpanded}
-              onToggleExpanded={toggleResourceExpanded}
+              isFullscreen={isPanelFullscreen}
+              onToggleFullscreen={togglePanelFullscreen}
               onClose={closeFromUser}
               previewSession={previewSession}
               isAgentResponding={isSending}
@@ -160,7 +160,7 @@ export function ChatResourcePanel({
               notice={
                 pendingWait && (
                   // Below md the open panel always covers the conversation; above it, only when whole.
-                  <div className={cn('px-4 pb-2', !isResourceExpanded && 'md:hidden')}>
+                  <div className={cn('px-4 pb-2', !isPanelFullscreen && 'md:hidden')}>
                     <WaitForUserCard
                       toolCallId={pendingWait.id}
                       reason={waitForUserReason(pendingWait.params)}
