@@ -1398,6 +1398,18 @@ export const Sidebar = memo(function Sidebar({
                         empty={null}
                         collapse={sectionCollapse('Chats')}
                         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
+                        actions={
+                          isCollapsed ? undefined : (
+                            <Button
+                              aria-label='New chat'
+                              variant='quiet'
+                              size='icon-sm'
+                              onClick={() => router.push(`/workspace/${workspaceId}/home`)}
+                            >
+                              <Plus className='size-4' />
+                            </Button>
+                          )
+                        }
                       >
                         {isCollapsed ? (
                           <div className='px-2'>

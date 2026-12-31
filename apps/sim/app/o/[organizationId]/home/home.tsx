@@ -18,6 +18,7 @@ import { HomeFallback } from '@/components/home'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { BrowserStorage } from '@/lib/core/utils/browser-storage'
 import {
+  MOTHERSHIP_NEW_CHAT_EVENT,
   MOTHERSHIP_SEND_MESSAGE_EVENT,
   type MothershipSendMessageDetail,
 } from '@/lib/mothership/events'
@@ -133,6 +134,28 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     return () => window.removeEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, claimSummary)
   }, [claimsSummaries])
 
+  /**
+   * The sidebar's New chat, claimed here because a chat started in place stays mounted under its
+   * new URL, so navigating to Home alone would keep it. Search starts the default chat mode.
+   */
+  const claimNewChat = useEffectEvent((event: Event) => {
+    const mode =
+      activeMode === 'agent' || activeMode === 'assistant'
+        ? activeMode
+        : available.agent
+          ? 'agent'
+          : available.assistant
+            ? 'assistant'
+            : null
+    if (!mode) return
+    event.preventDefault()
+    startNew(mode)
+  })
+  useEffect(() => {
+    window.addEventListener(MOTHERSHIP_NEW_CHAT_EVENT, claimNewChat)
+    return () => window.removeEventListener(MOTHERSHIP_NEW_CHAT_EVENT, claimNewChat)
+  }, [])
+
   if ((activeMode === 'agent' || activeMode === 'assistant') && !opened[activeMode])
     setOpened((current) => ({ ...current, [activeMode]: true }))
 
@@ -148,26 +171,23 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     if (next !== 'agent') BrowserStorage.setItem(preferenceKey, next)
     changeMode(next)
   }
-  const startNew = () => {
+  /** Starts over in `mode`: a fresh conversation, or Search with no query. */
+  const startNew = (mode: HomeMode) => {
     setSummaries([])
     const { clearDraft } = useMothershipDraftsStore.getState()
     const draftKey = (surface: string) => organizationDraftKey(userId, organization.id, surface)
-    if (activeMode === 'assistant') clearDraft(draftKey('search-assistant'))
-    if (activeMode === 'search') {
+    if (mode === 'assistant') clearDraft(draftKey('search-assistant'))
+    if (mode === 'search') {
       clearDraft(draftKey('search'))
       // Only the empty query's draft: each committed query keeps its own, which Back restores.
       clearDraft(draftKey(SEARCH_QUERY_DRAFT_SURFACE))
     }
     startNewTransition(() => {
-      if (activeMode === 'agent' || activeMode === 'assistant')
-        setConversationInstance((current) => ({
-          ...current,
-          [activeMode]: current[activeMode] + 1,
-        }))
+      if (mode === 'agent' || mode === 'assistant')
+        setConversationInstance((current) => ({ ...current, [mode]: current[mode] + 1 }))
       if (pathname === routes.home)
-        void setParams({ q: null, mode: activeMode }, { history: 'push', scroll: false })
-      else
-        router.push(serializeOrganizationHome(routes.home, { mode: activeMode }), { scroll: false })
+        void setParams({ q: null, mode }, { history: 'push', scroll: false })
+      else router.push(serializeOrganizationHome(routes.home, { mode }), { scroll: false })
     })
   }
   const summarize = (message: string, assistantSearch: WorkspaceSearchFilters) => {
@@ -175,10 +195,9 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     changeMode('assistant')
   }
 
-  const newLabel = activeMode === 'search' ? 'New search' : 'New chat'
-  const showNew = Boolean(conversationMode) || (activeMode === 'search' && Boolean(q.trim()))
+  const showNewSearch = activeMode === 'search' && Boolean(q.trim())
   const header =
-    modes.length > 1 || showNew ? (
+    modes.length > 1 || showNewSearch ? (
       <>
         {modes.length > 1 && activeMode && (
           <ChipTabs
@@ -188,19 +207,17 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
             onChange={pickMode}
           />
         )}
-        {showNew && (
+        {showNewSearch && (
           <div className='ml-auto flex'>
             <Chip
               leftIcon={Plus}
-              aria-label={newLabel}
-              onClick={startNew}
+              aria-label='New search'
+              onClick={() => startNew('search')}
               disabled={isStartingNew}
-              disabledReason={
-                activeMode === 'search' ? 'Starting a new search' : 'Starting a new chat'
-              }
+              disabledReason='Starting a new search'
               mobileCompact
             >
-              <span className='hidden md:inline'>{newLabel}</span>
+              <span className='hidden md:inline'>New search</span>
               <span className='md:hidden'>New</span>
             </Chip>
           </div>
@@ -225,8 +242,6 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
           userName={userName}
           chatId={routedChat(requestMode)?.id}
           header={header}
-          onNew={startNew}
-          newPending={isStartingNew}
           active={activeMode === requestMode}
           {...(requestMode === 'assistant'
             ? { summaryRequest: summaries[0], onSummaryConsumed: consumeSummary }

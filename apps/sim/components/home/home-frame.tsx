@@ -9,7 +9,7 @@ interface HomeFrameProps {
   firstName?: string
   /** One control on the heading's right, such as Customize Home. */
   action?: ReactNode
-  /** Home's top bar: the mode tabs and New chat or New search. */
+  /** Home's top bar: the mode tabs and New search. */
   header?: ReactNode
   children: ReactNode
 }

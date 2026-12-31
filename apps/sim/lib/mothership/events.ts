@@ -138,3 +138,20 @@ export function addMothershipContexts(contexts: ChatContext[]): boolean {
   logger.info('Dispatched mothership add-context event', { count: contexts.length, consumed })
   return consumed
 }
+
+/**
+ * Custom-event name the sidebar's New chat dispatches. A mounted Home whose chat cannot reset by
+ * navigating (organization Home keeps a chat started in place mounted under its new URL) claims it
+ * and starts over itself.
+ */
+export const MOTHERSHIP_NEW_CHAT_EVENT = 'mothership-new-chat'
+
+/**
+ * Asks a mounted Home to start a new chat.
+ *
+ * @returns `true` when a mounted Home started one, `false` when none claimed it and the caller
+ * should navigate to Home instead.
+ */
+export function requestNewMothershipChat(): boolean {
+  return dispatchClaimable<null>(MOTHERSHIP_NEW_CHAT_EVENT, null)
+}
