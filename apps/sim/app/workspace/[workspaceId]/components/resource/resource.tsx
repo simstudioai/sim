@@ -328,9 +328,9 @@ function useVisibleColumns(
  * column narrowing, so the scroll region (its wheel area and scrollbar) and the panels that slide in
  * from the edge still span the page. `100%` resolves where the gutter is read, against that
  * element's containing block, so anything narrower than the cap (a side panel) keeps the plain 3rem
- * gutter.
+ * gutter. The chat resource panel applies it too, so its simpler bodies cap the same way.
  */
-const RESOURCE_MAX_CONTENT_GUTTER_CLASS =
+export const RESOURCE_MAX_CONTENT_GUTTER_CLASS =
   '[--spacing-page-inline:max(3rem,calc((100%_-_100rem)/2))]'
 
 interface ResourceProps {

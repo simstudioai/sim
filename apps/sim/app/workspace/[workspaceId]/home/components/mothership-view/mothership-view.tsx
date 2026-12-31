@@ -11,6 +11,7 @@ import {
   getChatResourceWorkspaceId,
 } from '@/lib/mothership/resources/types'
 import { openTerminalTab } from '@/lib/terminal/transport'
+import { RESOURCE_MAX_CONTENT_GUTTER_CLASS } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   ChatPanelContent,
   ChatPanelControls,
@@ -212,7 +213,12 @@ export const MothershipView = memo(function MothershipView({
           }
         />
         {notice}
-        <div className='relative min-h-0 flex-1 overflow-hidden'>
+        <div
+          className={cn(
+            'relative min-h-0 flex-1 overflow-hidden',
+            RESOURCE_MAX_CONTENT_GUTTER_CLASS
+          )}
+        >
           {/*
               The browser and terminal panels stay mounted while another
               resource is showing. Both are backed by state the renderer
