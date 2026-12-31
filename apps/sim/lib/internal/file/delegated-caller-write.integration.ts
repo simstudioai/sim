@@ -49,10 +49,13 @@ function toolExecutionPrincipal(subjectUserId: string, workspaceId: string) {
   })
 }
 
+/** A RIFF/WEBP header, so the stored copy passes the upload content check. */
+const WEBP_HEADER = Buffer.from('RIFF\0\0\0\0WEBP', 'latin1')
+
 /** A generated image as `image_generate` stores it outside a workflow run. */
 async function generatedImage(ownerId: string) {
   return uploadCopilotFile({
-    buffer: Buffer.from(`image bytes ${generateId()}`),
+    buffer: Buffer.concat([WEBP_HEADER, Buffer.from(`image bytes ${generateId()}`)]),
     fileName: `${generateId()}.webp`,
     contentType: 'image/webp',
     userId: ownerId,

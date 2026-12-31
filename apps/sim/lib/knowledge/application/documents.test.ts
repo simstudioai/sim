@@ -393,6 +393,28 @@ describe('knowledge document application use cases', () => {
     )
   })
 
+  it('refuses a program named as a document before storing or recording anything', async () => {
+    const program = Buffer.alloc(0x100)
+    program.write('MZ', 0, 'latin1')
+    program.writeUInt32LE(0x80, 0x3c)
+    program.write('PE\0\0', 0x80, 'latin1')
+
+    await expect(
+      uploadKnowledgeDocument.execute({
+        principal: createWorkspaceApiKeyPrincipal(),
+        input: {
+          knowledgeBaseId: 'knowledge-1',
+          assertedWorkspaceId: 'workspace-1',
+          file: { ...uploadFile, buffer: program, fileSize: program.byteLength },
+          source: 'v2',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+
+    expect(uploadsMetadataMockFns.mockRecordKnowledgeBaseFileOwnership).not.toHaveBeenCalled()
+    expect(storageServiceMockFns.mockUploadFile).not.toHaveBeenCalled()
+  })
+
   it('leaves only a sweepable knowledge-base binding when final authorization fails', async () => {
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
       .mockResolvedValueOnce('write')
