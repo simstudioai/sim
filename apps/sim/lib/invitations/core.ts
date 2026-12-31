@@ -34,6 +34,7 @@ import {
   needsInvitationApproval,
   readInvitationApproval,
 } from '@/lib/access-requests/invitation-approval'
+import type { InvitationBlockedReason } from '@/lib/api/contracts/invitations'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -436,10 +437,12 @@ export interface InvitationJoinPreviewResult {
    * - `already-member` — they are in the organization already; only workspace
    *   access changes, so neither the join nor the external copy is true.
    * - `external`      — workspaces only, never a seat, nothing of theirs moves.
-   * - `blocked`       — acceptance will fail (`upgrade-required`,
-   *   `workspace-not-found`, `search-only-member`). Nothing is promised, because nothing happens.
+   * - `blocked`       — acceptance will fail with `blockedReason`. Nothing is
+   *   promised, because nothing happens.
    */
   outcome: InvitationJoinOutcome
+  /** The accept failure a `blocked` outcome predicts; set only when blocked. */
+  blockedReason?: InvitationBlockedReason
   /**
    * Name of the organization acceptance will actually join. For a workspace
    * invite this is the granted workspace's LIVE organization, which can differ
@@ -473,6 +476,10 @@ export async function getInvitationJoinPreview(
     workspacesToMove: [],
     workspaceIdsToMove: [],
   })
+  const blocked = (blockedReason: InvitationBlockedReason): InvitationJoinPreviewResult => ({
+    ...withOutcome('blocked'),
+    blockedReason,
+  })
 
   const primaryGrantWorkspaceId = inv.grants[0]?.workspaceId
   const primaryWorkspace = primaryGrantWorkspaceId
@@ -502,7 +509,7 @@ export async function getInvitationJoinPreview(
     inv.grants.length > 0 &&
     isSearchOnlySeat(existingMembership.seatClass)
   ) {
-    return withOutcome('blocked')
+    return blocked('search-only-member')
   }
 
   if (inv.membershipIntent === 'external') {
@@ -519,7 +526,7 @@ export async function getInvitationJoinPreview(
       workspaceOrganizationId &&
       (await getInvitePlanCategoryForUser(inviteeUserId)) === 'free'
     ) {
-      return withOutcome('blocked')
+      return blocked('external-requires-paid-plan')
     }
     return withOutcome('external')
   }
@@ -537,13 +544,15 @@ export async function getInvitationJoinPreview(
      * with no grants) hard-fails with `already-in-organization`, so promising
      * external access there would be a disclosure the accept can never honour.
      */
-    return withOutcome(inv.kind === 'workspace' && inv.grants.length > 0 ? 'external' : 'blocked')
+    return inv.kind === 'workspace' && inv.grants.length > 0
+      ? withOutcome('external')
+      : blocked('already-in-organization')
   }
 
   if (!(await stampedOrganizationAllowsEscalation(inv, workspaceOrganizationId)))
     return withOutcome('external')
 
-  if (!(await hasLiveGrantInStampedOrganization(inv))) return withOutcome('blocked')
+  if (!(await hasLiveGrantInStampedOrganization(inv))) return blocked('workspace-not-found')
 
   /**
    * Mirror acceptance's billing gates: an unusable organization subscription
@@ -554,7 +563,9 @@ export async function getInvitationJoinPreview(
   if (isBillingEnabled) {
     if (workspaceOrganizationId) {
       const orgSub = await getOrganizationSubscription(workspaceOrganizationId)
-      if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return withOutcome('blocked')
+      if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) {
+        return blocked('upgrade-required')
+      }
     } else {
       const payerUserId = billedAccountUserId ?? inv.inviterId
       const personalSub = await getHighestPriorityPersonalSubscription(payerUserId)
@@ -564,7 +575,7 @@ export async function getInvitationJoinPreview(
         isTrialingSubscription(personalSub) ||
         !(isPro(personalSub.plan) || isTeam(personalSub.plan))
       ) {
-        return withOutcome('blocked')
+        return blocked('upgrade-required')
       }
     }
   }

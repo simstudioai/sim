@@ -11,6 +11,12 @@ export const SIM_LINK_COLUMNS = [
   { id: 'updated', header: 'Last updated', dropOrder: 4 },
 ] as const satisfies readonly ResourceColumn[]
 
+/** One wording for a link's access limits, in the form's options and the list's Access column. */
+export const SIM_LINK_ACCESS_LABELS = {
+  unlisted: 'Hidden from Links',
+  restrictEdit: 'Only the creator and admins can edit',
+} as const
+
 export const SIM_LINKS_SEARCH_PLACEHOLDER = 'Search links…'
 
 export const INSTALL_EXTENSION_ACTION = { label: 'Install Sim for Chrome', icon: Globe } as const

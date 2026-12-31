@@ -367,6 +367,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
   )
   const isDisclosureMissing = invitation?.membershipIntent === 'internal' && !joinPreview
+  /** The preview already shows why acceptance would fail, so Accept isn't offered. */
+  const isBlocked = joinPreview?.outcome === 'blocked'
   const isLoading = Boolean(session?.user) && (!isTokenResolved || invitationQuery.isPending)
 
   const fetchError = invitationQuery.error
@@ -635,25 +637,29 @@ export default function Invite({ registrationDisabled }: InviteProps) {
             )}
           </AuthStack>
         }
-        actions={[
-          {
-            label: 'Accept invitation',
-            onClick: handleAcceptInvitation,
-            disabled: isAccepting || isDisclosureMissing,
-            loading: isAccepting,
-            loadingLabel: 'Accepting…',
-          },
-          ...(isDisclosureMissing
-            ? [
+        actions={
+          isBlocked
+            ? [{ label: 'Back to Sim', onClick: returnHome }]
+            : [
                 {
-                  label: 'Refresh invitation',
-                  onClick: () => void invitationQuery.refetch(),
-                  disabled: invitationQuery.isFetching,
+                  label: 'Accept invitation',
+                  onClick: handleAcceptInvitation,
+                  disabled: isAccepting || isDisclosureMissing,
+                  loading: isAccepting,
+                  loadingLabel: 'Accepting…',
                 },
+                ...(isDisclosureMissing
+                  ? [
+                      {
+                        label: 'Refresh invitation',
+                        onClick: () => void invitationQuery.refetch(),
+                        disabled: invitationQuery.isFetching,
+                      },
+                    ]
+                  : []),
+                { label: 'Back to Sim', onClick: returnHome },
               ]
-            : []),
-          { label: 'Back to Sim', onClick: returnHome },
-        ]}
+        }
       />
     </InviteLayout>
   )

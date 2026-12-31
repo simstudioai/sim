@@ -1,6 +1,10 @@
 import { AuthResourceIdentity, AuthResourceRow } from '@sim/auth-ui'
 import type { InvitationDetails, MyInvitation } from '@/lib/api/contracts/invitations'
+import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
+
+const BLOCKED_FALLBACK_MESSAGE =
+  "You can't join this organization yet. Ask the person who invited you."
 
 interface InvitationDisclosureProps {
   invitation: InvitationDetails
@@ -83,8 +87,9 @@ export function InvitationDisclosure({
       )}
       {outcome === 'blocked' && (
         <p>
-          You can't join this organization yet. Accept to see why, or ask the person who invited
-          you.
+          {joinPreview?.blockedReason
+            ? getInvitationErrorMessage(joinPreview.blockedReason, BLOCKED_FALLBACK_MESSAGE)
+            : BLOCKED_FALLBACK_MESSAGE}
         </p>
       )}
       {outcome === null && (
