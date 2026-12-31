@@ -122,12 +122,16 @@ export async function secureFetchWithRetry(
         isRetryable: retry.retryCondition,
       })
     )
+    /** Read once and kept, so a caller can read the body more than once, as from the original. */
+    let bytes: Promise<ArrayBuffer> | undefined
+    const readBytes = () => (bytes ??= buffered.arrayBuffer())
+    const readText = async () => Buffer.from(await readBytes()).toString('utf-8')
     return {
       ...response,
       body: buffered.body,
-      text: () => buffered.text(),
-      json: () => buffered.json(),
-      arrayBuffer: () => buffered.arrayBuffer(),
+      text: readText,
+      json: async () => JSON.parse(await readText()),
+      arrayBuffer: readBytes,
     }
   }, retry)
 }
@@ -162,12 +166,15 @@ export async function fetchWithRetry(
       }
       if (!response.ok || !response.body) return response
 
-      return new Response(
+      const buffered = new Response(
         await readAhead(response.body, response.headers, {
           isRetryable: retryOptions.retryCondition,
         }),
         response
       )
+      Object.defineProperty(buffered, 'url', { value: response.url })
+      Object.defineProperty(buffered, 'redirected', { value: response.redirected })
+      return buffered
     },
     {
       ...retryOptions,

@@ -101,6 +101,7 @@ describe('a connection dropped while the body is read', () => {
 
     expect(await response.json()).toEqual({ pages: [1, 2, 3] })
     expect(response.headers.get('x-attempt')).toBe('2')
+    expect(response.url).toBe(`${server.origin}/`)
     expect(server.requests()).toBe(2)
   })
 
@@ -184,6 +185,7 @@ describe('a connection dropped while the body is read', () => {
     const response = await secureFetchWithRetry(url, { profile: 'configuredEndpoint' }, retries)
 
     expect(await response.json()).toEqual({ projects: [7] })
+    expect(await response.text()).toBe('{"projects":[7]}')
   })
 
   it('follows the caller’s own rule for what to retry', async () => {
@@ -217,7 +219,7 @@ describe('a connection dropped while the body is read', () => {
         { profile: 'configuredEndpoint', signal: request.signal },
         { ...retries, signal: new AbortController().signal }
       )
-    ).rejects.toBeDefined()
+    ).rejects.toMatchObject({ name: 'AbortError' })
     expect(inputValidationMockFns.mockSecureFetchWithValidation).toHaveBeenCalledOnce()
   })
 })
