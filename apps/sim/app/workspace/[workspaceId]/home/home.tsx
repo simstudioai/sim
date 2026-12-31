@@ -202,12 +202,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   } = chat
   useChatErrorToast({ error })
   const panel = useChatResourcePanel(chat, controller, { receivesAddedContext: true })
-  const {
-    isResourceCollapsed,
-    skipResourceTransition,
-    addResourceFromUser,
-    prepareResourceViewForAgentTurn,
-  } = panel
+  const { isResourceCollapsed, addResourceFromUser, prepareResourceViewForAgentTurn } = panel
 
   useEffect(() => {
     wasSendingRef.current = false
@@ -462,10 +457,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
               // and the chip takes the standard end inset itself.
               isResourceCollapsed
                 ? RESOURCE_HEADER_CLASSES.adjacentEndPosition
-                : RESOURCE_HEADER_CLASSES.endPosition,
-              skipResourceTransition
-                ? 'transition-none'
-                : 'transition-[right] duration-200 [transition-timing-function:cubic-bezier(0.25,0.1,0.25,1)]'
+                : RESOURCE_HEADER_CLASSES.endPosition
             )}
           >
             <CreditsChip />

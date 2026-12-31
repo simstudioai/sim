@@ -75,7 +75,6 @@ export function ChatResourcePanel({
     isResourceCollapsed,
     isPanelFullscreen,
     togglePanelFullscreen,
-    skipResourceTransition,
     resourceActivityIds,
     selectResourceFromUser,
     addResourceFromUser,
@@ -155,7 +154,6 @@ export function ChatResourcePanel({
               isAgentResponding={isSending}
               onSummarize={summarize}
               onUserInteraction={handleResourceInteraction}
-              className={skipResourceTransition ? 'transition-none!' : undefined}
               notice={
                 pendingWait &&
                 isPanelFullscreen && (

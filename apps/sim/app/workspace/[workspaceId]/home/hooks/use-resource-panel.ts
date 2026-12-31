@@ -126,7 +126,6 @@ export function useResourcePanelController({
   )
   const effectiveActiveResourceIdRef = useRef<string | null>(null)
   const [isResourceCollapsed, setIsResourceCollapsedState] = useState(true)
-  const [skipResourceTransition, setSkipResourceTransition] = useState(false)
   const [resourceActivityIds, setResourceActivityIds] = useState<Set<string>>(new Set())
   const isResourceCollapsedRef = useRef(isResourceCollapsed)
   const setResourceCollapsed = useCallback((collapsed: boolean) => {
@@ -232,8 +231,6 @@ export function useResourcePanelController({
     setActiveResourceUrl,
     isResourceCollapsed,
     setResourceCollapsed,
-    skipResourceTransition,
-    setSkipResourceTransition,
     resourceActivityIds,
     setResourceActivityIds,
     isResourceCollapsedRef,
@@ -289,8 +286,6 @@ export function useChatResourcePanel(
     activeResourceParamRef,
     isResourceCollapsed,
     setResourceCollapsed,
-    skipResourceTransition,
-    setSkipResourceTransition,
     resourceActivityIds,
     setResourceActivityIds,
     isResourceCollapsedRef,
@@ -433,9 +428,6 @@ export function useChatResourcePanel(
     if (effectiveActiveResourceIdRef.current) {
       clearResourceActivity(effectiveActiveResourceIdRef.current)
     }
-    setSkipResourceTransition(true)
-    const id = requestAnimationFrame(() => setSkipResourceTransition(false))
-    return () => cancelAnimationFrame(id)
   }, [
     isCompactLayout,
     panelFits,
@@ -466,7 +458,6 @@ export function useChatResourcePanel(
   return {
     chatAreaRef,
     isResourceCollapsed,
-    skipResourceTransition,
     resourceActivityIds,
     initialScrollBlocked:
       resources.length > 0 &&
