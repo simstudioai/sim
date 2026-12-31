@@ -66,6 +66,7 @@ import type { WorkflowState } from '@/stores/workflows/workflow/types'
 const logger = createLogger('DeployModal')
 
 const EMPTY_CHAT_FORM_REASON = 'Add a URL'
+
 interface DeployModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
