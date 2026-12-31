@@ -104,7 +104,7 @@ async function transformPlan(response: Response, params?: PlanParams) {
       batches,
       servedAt,
       submitted: data.submitted,
-      reviewUrl: 'https://www.bitpont.com/treasury/solana-bulk-payments/',
+      reviewUrl: 'https://www.bitpont.com/treasury/solana-workspace/',
     },
   }
 }
