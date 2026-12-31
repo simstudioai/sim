@@ -1094,7 +1094,6 @@
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal/add-connector-modal.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields.test.tsx": 7,
     "apps/sim/app/workspace/[workspaceId]/providers/workspace-host-provider.test.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/settings/components/mcp/components/mcp-server-form-modal/mcp-server-form-modal.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/skills/components/utils.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/cells/inline-editors.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/data-row.tsx": 27,
