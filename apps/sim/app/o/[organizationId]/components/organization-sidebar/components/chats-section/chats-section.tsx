@@ -149,7 +149,13 @@ export function ChatsSection({
         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
         actions={
           isCollapsed ? undefined : (
-            <Button aria-label='New chat' variant='quiet' size='icon-sm' onClick={startNewChat}>
+            <Button
+              aria-label='New chat'
+              data-closes-navigation
+              variant='quiet'
+              size='icon-sm'
+              onClick={startNewChat}
+            >
               <Plus className='size-4' />
             </Button>
           )
