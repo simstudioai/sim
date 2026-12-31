@@ -34,6 +34,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   brex_v2: 'Brex',
   brightdata_v2: 'Bright Data',
   browser_use_v2: 'Browser Use',
+  browserless: 'Browserless',
   buffer_v2: 'Buffer',
   calcom: 'Cal.com',
   calendly_v2: 'Calendly',

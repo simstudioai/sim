@@ -52,6 +52,7 @@ import {
   BrandfetchIcon,
   BrexIcon,
   BrightDataIcon,
+  BrowserlessIcon,
   BrowserUseIcon,
   BufferIcon,
   CalComIcon,
@@ -2135,6 +2136,74 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['scheduled', 'tables', 'agent', 'workflows'],
       category: 'marketing',
       tags: ['marketing', 'monitoring'],
+    },
+  ],
+  browserless: [
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless competitor pricing tracker',
+      prompt:
+        'Build a scheduled workflow that reads competitor pricing page URLs from a Sim table, scrapes each page with Browserless Smart Scrape as JSON with the plan names and monthly prices, compares them with the last saved prices, and saves the new prices and any change to the row.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['competitive-intelligence', 'monitoring'],
+      featured: true,
+    },
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless docs to knowledge base',
+      prompt:
+        'Create a workflow that starts a Browserless crawl of a documentation site, checks the crawl until it completes, reads each crawled page as markdown, and adds every page to a Sim knowledge base with its title and URL.',
+      modules: ['knowledge-base', 'workflows'],
+      category: 'engineering',
+      tags: ['documentation', 'rag'],
+    },
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless research brief',
+      prompt:
+        'Build a workflow that takes a topic, searches the web and news with Browserless and scrapes the top results as markdown, then has an agent write a one-page brief with a source link for every claim.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['research', 'content'],
+    },
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless lead enrichment from websites',
+      prompt:
+        'Create a workflow that reads company website URLs from a Sim table, scrapes each homepage and about page with Browserless Smart Scrape, has an agent extract the industry, product, and team size, and writes them back to the row.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'sales',
+      tags: ['enrichment', 'prospecting'],
+    },
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless site audit',
+      prompt:
+        'Build a workflow that maps every URL on a website with Browserless, scrapes each page for its title, meta description, and status code, and saves pages with a missing title or description, or an error status, to a Sim table.',
+      modules: ['tables', 'workflows'],
+      category: 'marketing',
+      tags: ['seo', 'audit'],
+    },
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless page change alerts',
+      prompt:
+        'Create a scheduled workflow that scrapes a list of policy and changelog pages with Browserless Smart Scrape as markdown, compares each with the copy saved in workspace files, saves the new copy, and posts a summary of anything that changed to Slack.',
+      modules: ['scheduled', 'files', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['monitoring', 'alerts'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BrowserlessIcon,
+      title: 'Browserless news digest',
+      prompt:
+        'Build a scheduled workflow that searches Browserless news results from the past day for a list of company names, has an agent group the stories by company and summarize each in two sentences, and emails the digest every morning.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['news', 'monitoring'],
+      alsoIntegrations: ['gmail'],
     },
   ],
   buffer: [

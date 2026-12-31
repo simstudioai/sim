@@ -722,6 +722,14 @@ import {
 } from '@/tools/brightdata'
 import { browserUseRunTaskTool } from '@/tools/browser_use'
 import {
+  browserlessGetCrawlTool,
+  browserlessListCrawlsTool,
+  browserlessMapTool,
+  browserlessSearchTool,
+  browserlessSmartScrapeTool,
+  browserlessStartCrawlTool,
+} from '@/tools/browserless'
+import {
   bufferCreateIdeaTool,
   bufferCreatePostTool,
   bufferDeletePostTool,
@@ -8190,6 +8198,12 @@ export const tools: Record<string, ExecutableToolConfig> = {
   brightdata_serp_search: brightDataSerpSearchTool,
   brightdata_snapshot_status: brightDataSnapshotStatusTool,
   brightdata_sync_scrape: brightDataSyncScrapeTool,
+  browserless_get_crawl: browserlessGetCrawlTool,
+  browserless_list_crawls: browserlessListCrawlsTool,
+  browserless_map: browserlessMapTool,
+  browserless_search: browserlessSearchTool,
+  browserless_smart_scrape: browserlessSmartScrapeTool,
+  browserless_start_crawl: browserlessStartCrawlTool,
   azure_data_explorer_query: azureDataExplorerQueryTool,
   azure_data_explorer_management: azureDataExplorerManagementTool,
   azure_data_explorer_list_databases: azureDataExplorerListDatabasesTool,

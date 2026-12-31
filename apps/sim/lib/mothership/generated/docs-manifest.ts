@@ -104,6 +104,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/brex.mdx',
   'integrations/brightdata.mdx',
   'integrations/browser_use.mdx',
+  'integrations/browserless.mdx',
   'integrations/buffer.mdx',
   'integrations/calcom-service-account.mdx',
   'integrations/calcom.mdx',

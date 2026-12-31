@@ -20,6 +20,7 @@ import {
   BoxCompanyIcon,
   BrexIcon,
   BrightDataIcon,
+  BrowserlessIcon,
   BrowserUseIcon,
   BufferIcon,
   CalComIcon,
@@ -4239,6 +4240,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'harmonic',
+  },
+  browserless: {
+    name: 'Browserless',
+    icon: BrowserlessIcon,
+    services: {
+      browserless: {
+        name: 'Browserless',
+        description: 'Scrape, search, map, and crawl websites with Browserless cloud browsers.',
+        providerId: 'browserless',
+        serviceAccountProviderId: 'browserless-service-account',
+        icon: BrowserlessIcon,
+        baseProviderIcon: BrowserlessIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'browserless',
   },
   monaco: {
     name: 'Monaco',
