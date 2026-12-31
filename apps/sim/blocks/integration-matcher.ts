@@ -112,7 +112,7 @@ function mentionifyIntegrations(text: string): string {
 }
 
 /**
- * Stores a CURATED prompt (a template or an integration page's Add to Sim prompt — never
+ * Stores a CURATED prompt (a template or an integration page's Ask Sim prompt — never
  * free-form user prose) for the home chat input to consume after navigation,
  * running it through {@link mentionifyIntegrations} first so its integration
  * names chip with brand icons on arrival.

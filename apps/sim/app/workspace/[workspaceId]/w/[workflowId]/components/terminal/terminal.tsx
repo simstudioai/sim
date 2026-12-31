@@ -539,7 +539,7 @@ function TerminalHeightResizer() {
   return (
     <PanelResizer
       orientation='horizontal'
-      aria-label='Resize terminal'
+      aria-label='Resize logs'
       value={height}
       aria-valuemin={minHeight}
       aria-valuemax={Math.round(maxHeight)}
@@ -1110,7 +1110,7 @@ export const Terminal = memo(function Terminal() {
       onFocus={handleTerminalFocus}
       onBlur={handleTerminalBlur}
       tabIndex={-1}
-      aria-label='Terminal'
+      aria-label='Logs'
     >
       <TerminalHeightResizer />
 

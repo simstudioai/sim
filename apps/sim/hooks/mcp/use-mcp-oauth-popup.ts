@@ -226,7 +226,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
         }
         pendingFlows.set(state, flow)
         // Best-effort label clear when the user closes the popup: under COOP `closed` can
-        // misreport true, so this only clears the "Waiting for authorization…" share of
+        // misreport true, so this only clears the "Waiting for sign-in…" share of
         // the count — the flow entry stays registered, and a completion that still arrives
         // over the BroadcastChannel is honored (settleFlow skips the double-decrement).
         flow.poll = window.setInterval(() => {

@@ -44,6 +44,8 @@ interface GeneralDeployProps {
   versionsLoading: boolean
   isPromotingVersion: boolean
   deployReadiness: DeployReadiness
+  /** The draft differs from live, so loading a version discards edits that aren't deployed. */
+  needsRedeployment: boolean
   onPromoteToLive: (version: number) => Promise<void>
   onLoadDeploymentComplete: () => void
 }
@@ -62,6 +64,7 @@ export function GeneralDeploy({
   versionsLoading,
   isPromotingVersion,
   deployReadiness,
+  needsRedeployment,
   onPromoteToLive,
   onLoadDeploymentComplete,
 }: GeneralDeployProps) {
@@ -252,6 +255,7 @@ export function GeneralDeploy({
             bold: true,
           },
           ' replaces your current workflow',
+          ...(needsRedeployment ? [". Changes you haven't deployed are lost"] : []),
         ]}
         confirm={{
           label: 'Load deployment',

@@ -54,18 +54,18 @@ export const TerminalActions = memo(function TerminalActions({
               size='icon-sm'
               destructiveHover
               onClick={onClear}
-              aria-label='Clear console'
+              aria-label='Clear logs'
             >
               <Trash className='size-3.5' />
             </Button>
           </Tooltip.Trigger>
           <Tooltip.Content>
-            <Tooltip.Shortcut keys={formatShortcut('D')}>Clear console</Tooltip.Shortcut>
+            <Tooltip.Shortcut keys={formatShortcut('D')}>Clear logs</Tooltip.Shortcut>
           </Tooltip.Content>
         </Tooltip.Root>
       )}
       <RowActionsMenu
-        label='Terminal actions'
+        label='Logs actions'
         actions={() => [
           {
             id: 'sort',
