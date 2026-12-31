@@ -10,9 +10,11 @@ import {
   type ChartLegendItem,
   cn,
   formatChartCompactNumber,
+  metricFigureClassName,
 } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
+import { Progress } from '@/components/ui/progress'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationUsageOverview } from '@/lib/api/contracts/organization-usage'
 import {
@@ -122,10 +124,8 @@ export function UsageCredits({
         />
       )}
       <div className='flex flex-col gap-1.5'>
-        <div className='flex h-7 items-baseline gap-2 whitespace-nowrap'>
-          <span className='text-md text-[var(--text-primary)] tabular-nums'>
-            {current ? formatCount(used) : '—'}
-          </span>
+        <div className='flex h-8 items-baseline gap-2 whitespace-nowrap'>
+          <span className={metricFigureClassName}>{current ? formatCount(used) : '—'}</span>
           <span className='text-caption text-[var(--text-muted)]'>
             {used === 1 ? 'credit' : 'credits'}
           </span>
@@ -143,22 +143,14 @@ export function UsageCredits({
         </div>
         {limit !== null && (
           <div className='flex items-center gap-2'>
-            <div
-              className='h-1 w-30 overflow-hidden rounded-full bg-[var(--border)]'
-              role='meter'
+            <Progress
+              size='sm'
+              tone={used > limit ? 'error' : 'default'}
+              className='w-30'
               aria-label='Share of the organization allowance used'
-              aria-valuemin={0}
-              aria-valuemax={limit}
-              aria-valuenow={Math.min(used, limit)}
-            >
-              <div
-                className={cn(
-                  'h-full rounded-full',
-                  used > limit ? 'bg-[var(--text-error)]' : 'bg-[var(--brand-blue)]'
-                )}
-                style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
-              />
-            </div>
+              value={used}
+              max={limit}
+            />
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
               {`${Math.round((used / limit) * 100)}% of ${formatCount(limit)}`}
             </span>

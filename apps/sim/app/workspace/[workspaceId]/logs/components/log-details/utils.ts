@@ -68,7 +68,11 @@ export function getBlockIconAndColor(
     return { icon: LoopTool.icon, bgColor: LoopTool.bgColor }
   if (lowerType === 'parallel' || lowerType === 'parallel-iteration')
     return { icon: ParallelTool.icon, bgColor: ParallelTool.bgColor }
-  if (lowerType === 'workflow') return { icon: WorkflowIcon, bgColor: '#6366F1' }
+  if (lowerType === 'workflow')
+    return {
+      icon: WorkflowIcon,
+      bgColor: getBlockDisplay('workflow')?.bgColor ?? DEFAULT_BLOCK_TILE_COLOR,
+    }
   if (lowerType === 'model' && provider) {
     const providerDef = PROVIDER_DEFINITIONS[provider]
     if (providerDef?.icon)

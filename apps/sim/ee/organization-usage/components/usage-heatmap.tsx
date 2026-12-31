@@ -13,13 +13,13 @@ import type { OrganizationUsageCalendar } from '@/lib/api/contracts/organization
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
 import { formatMonth, formatWeekday } from '@/lib/core/utils/date-display'
 
-/** Every source's credits, so the theme's blue rather than one source's color; four steps to full ink. */
+/** All sources' credits as one series, in the first plot hue; four steps to full ink. */
 const LEVEL_CLASSES = [
   'bg-[var(--surface-active)]',
-  'bg-[color-mix(in_srgb,var(--brand-blue)_25%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--brand-blue)_50%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--brand-blue)_75%,var(--surface-2))]',
-  'bg-[var(--brand-blue)]',
+  'bg-[color-mix(in_srgb,var(--plot-1)_25%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--plot-1)_50%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--plot-1)_75%,var(--surface-2))]',
+  'bg-[var(--plot-1)]',
 ] as const
 const WEEKDAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] as const
 const ARROW_OFFSETS: Record<string, number> = {
@@ -70,7 +70,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
       >
         <div className='min-w-160 p-1'>
           <div
-            className='mb-2 ml-8 grid gap-0.75 text-caption text-[var(--text-muted)]'
+            className='mb-2 ml-8 grid gap-0.75 text-xs text-[var(--text-muted)]'
             style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
             aria-hidden='true'
           >
@@ -82,7 +82,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
           </div>
           <div className='relative'>
             <div
-              className='absolute inset-y-0 left-0 grid w-6 grid-rows-7 gap-0.75 text-caption text-[var(--text-muted)]'
+              className='absolute inset-y-0 left-0 grid w-6 grid-rows-7 gap-0.75 text-xs text-[var(--text-muted)]'
               aria-hidden='true'
             >
               {WEEKDAY_LABELS.map((label, index) => (

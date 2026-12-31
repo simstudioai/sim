@@ -39,6 +39,7 @@ import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { Progress } from '@/components/ui/progress'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   OrganizationUsageBreakdown,
@@ -110,15 +111,12 @@ function UsageFigure({ share, value }: UsageFigureProps) {
       {share === undefined ? (
         <span className='w-16 shrink-0' aria-hidden='true' />
       ) : (
-        <span
-          className='h-1 w-16 shrink-0 overflow-hidden rounded-full bg-[var(--border)]'
+        <Progress
+          size='sm'
+          className='w-16 shrink-0'
           aria-hidden='true'
-        >
-          <span
-            className='block h-full rounded-full bg-[var(--brand-blue)]'
-            style={{ width: `${Math.max(2, Math.round(share * 100))}%` }}
-          />
-        </span>
+          value={Math.max(2, Math.round(share * 100))}
+        />
       )}
       <span className='w-18 shrink-0 text-right tabular-nums'>{value}</span>
     </>

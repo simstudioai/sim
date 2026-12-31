@@ -257,6 +257,33 @@ describe('arbitrary-radius-shadow', () => {
   })
 })
 
+describe('selection-colour', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/editor.tsx'
+
+  it('flags a selection fill naming another token, in the app and in emcn', () => {
+    const source =
+      "const a = cn('selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]', 'md:selection:bg-[var(--brand-blue)]')"
+    expect(hits(COMPONENT, source, 'selection-colour')).toEqual([
+      'selection:bg-[var(--selection-bg)]',
+      'md:selection:bg-[var(--brand-blue)]',
+    ])
+    expect(
+      hits(
+        'packages/emcn/src/components/code/code.tsx',
+        "const a = 'selection:bg-[var(--selection-bg)]'",
+        'selection-colour'
+      )
+    ).toEqual(['selection:bg-[var(--selection-bg)]'])
+  })
+
+  it('leaves the shared token, plain fills and non-UI modules alone', () => {
+    const source = "const a = 'selection:bg-[var(--selection-muted)] bg-[var(--selection-bg)]'"
+    expect(hits(COMPONENT, source, 'selection-colour')).toEqual([])
+    const override = "const a = 'selection:bg-[var(--selection-bg)]'"
+    expect(hits('apps/sim/lib/feature/theme.ts', override, 'selection-colour')).toEqual([])
+  })
+})
+
 describe('arbitrary-spacing', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
 

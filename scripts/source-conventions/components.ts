@@ -45,6 +45,11 @@
  *   `FieldError` (or a field's `error`) beside a field, `ResourceLoadError` for a failed read. Not
  *   read: auth pages (files importing `@sim/auth-ui`) and `components/resource-states/`, which
  *   implements the load-failure part.
+ * - `hand-rolled-progress` (`sim-styling.md` "The sanctioned forms"): a JSX element with a literal
+ *   `role='progressbar'` or `role='meter'`. A bar or meter is the shared `Progress`
+ *   (`components/ui/progress.tsx`, `size` and `tone`), so every one has the same track, fill and
+ *   motion. The browser pane's indeterminate loading bar ({@link PROGRESS_OWNERS}) is not a bar of
+ *   a value and keeps its own.
  * - `loading-state` (`sim-styling.md` "The sanctioned forms"; no skeletons): an `animate-pulse`
  *   class, a JSX element whose name ends in `Skeleton`, or a DOM element whose own text opens
  *   `Loading` and is not `sr-only`. Loading is `LoadingStatus` or a `Spinner`.
@@ -130,6 +135,8 @@ const FIXES = {
     "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare text chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Component catalogue\").",
   'alert-owner':
     "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
+  'hand-rolled-progress':
+    "Use the shared `Progress` (`@/components/ui/progress`): `value` of `max`, `size='sm'` for a 4px bar beside a figure or in a row, `tone='error'` for a meter past its limit, `aria-label` naming what it measures (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'loading-state':
     'Show loading as `LoadingStatus` (`@/components/ui`), a `Spinner`, or the shared `ResourceChromeFallback`, never a skeleton or `animate-pulse` placeholder; an unworded busy region keeps its text in `sr-only` (.claude/rules/sim-styling.md "The sanctioned forms").',
   'hover-open':
@@ -410,6 +417,31 @@ function findHandAlerts(file: string, program: Node): Violation[] {
       file,
       line: lineOf(node),
       detail: `<${jsxElementName(node) ?? '?'}>`,
+    })
+  })
+  return violations
+}
+
+/** The shared bar, and the browser pane's indeterminate loading bar, which shows no value. */
+const PROGRESS_OWNERS = [
+  'apps/sim/components/ui/progress.tsx',
+  'apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-loading-bar.tsx',
+]
+
+const PROGRESS_ROLES = new Set(['progressbar', 'meter'])
+
+/** A hand-built `role='progressbar'` or `role='meter'`: the shared `Progress` owns the role. */
+function findHandProgress(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const role = attributeNamed(node, 'role')
+    if (!role || !PROGRESS_ROLES.has(jsxAttributeText(role) ?? '')) return
+    violations.push({
+      rule: 'hand-rolled-progress',
+      file,
+      line: lineOf(node),
+      detail: `<${jsxElementName(node) ?? '?'} role='${jsxAttributeText(role)}'>`,
     })
   })
   return violations
@@ -998,6 +1030,14 @@ const CHECKS: Array<Check<ComponentsRule>> = [
       !f.path.startsWith('apps/sim/components/resource-states/') &&
       !f.source.includes('@sim/auth-ui'),
     find: (f, program) => findHandAlerts(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.ui &&
+      f.tsx &&
+      /role=['"{]+(?:progressbar|meter)/.test(f.source) &&
+      !PROGRESS_OWNERS.includes(f.path),
+    find: (f, program) => findHandProgress(f.path, program),
   },
   {
     wants: (f) => f.chrome && /animate-pulse|Skeleton|Loading/.test(f.source),
