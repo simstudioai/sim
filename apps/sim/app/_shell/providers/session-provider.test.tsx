@@ -266,7 +266,6 @@ describe('SessionProvider browser data', () => {
     await flushUntil(() => storage.erase.mock.calls.length > 0)
 
     expect(storage.erase).toHaveBeenCalledOnce()
-    expect(storage.follow).not.toHaveBeenCalled()
     h.unmount()
   })
 
@@ -284,14 +283,13 @@ describe('SessionProvider browser data', () => {
     h.unmount()
   })
 
-  it("follows other tabs' sign-outs while signed in", async () => {
-    mockGetSession.mockResolvedValue({ data: FRESH_SESSION })
+  it("follows other tabs' sign-outs even once this tab's session has gone", async () => {
+    mockGetSession.mockResolvedValue({ data: null })
 
     const h = renderProvider()
-    await flushUntil(() => storage.follow.mock.calls.length > 0)
+    await flushUntil(() => storage.erase.mock.calls.length > 0)
 
     expect(storage.follow).toHaveBeenCalledOnce()
-    expect(storage.erase).not.toHaveBeenCalled()
     h.unmount()
   })
 })

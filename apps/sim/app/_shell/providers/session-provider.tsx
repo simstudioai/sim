@@ -132,20 +132,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [data, isPending, posthog])
 
-  const userId = data?.user?.id
+  // Independent of this tab's own session read, which another tab's sign-out can settle first.
+  useEffect(() => followIdentityBoundariesInOtherTabs(), [])
+
+  const signedOut = !isPending && !error && !data?.user
 
   useEffect(() => {
-    if (isPending || error) return
-    if (!userId) {
-      // No session, including one that expired without a sign-out: its browser data goes now,
-      // before anyone else signs in on this browser.
-      eraseUserDataStorage().catch((error) => {
-        logger.error('Failed to erase the previous session data', { error })
-      })
-      return
-    }
-    return followIdentityBoundariesInOtherTabs()
-  }, [isPending, error, userId])
+    if (!signedOut) return
+    // No session, including one that expired without a sign-out: its browser data goes now,
+    // before anyone else signs in on this browser.
+    eraseUserDataStorage().catch((error) => {
+      logger.error('Failed to erase the previous session data', { error })
+    })
+  }, [signedOut])
 
   const value = useMemo<SessionHookResult>(
     () => ({
