@@ -24,7 +24,6 @@ import { toRecord } from '@sim/utils/object'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AuthorizedAppsPage } from '@/lib/api/contracts/user'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
 const mocks = vi.hoisted(() => ({
@@ -35,9 +34,6 @@ const mocks = vi.hoisted(() => ({
   renderer: vi.fn(),
   markRead: vi.fn(),
   send: vi.fn(),
-  apiKeys: vi.fn(),
-  authorizedApps: vi.fn(),
-  fetchNextPage: vi.fn(),
   addResource: vi.fn(),
   selectResource: vi.fn(),
   activeResource: null as string | null,
@@ -81,8 +77,6 @@ vi.mock('@/app/o/[organizationId]/home/components/home-sections', () => ({
   HomeSections: () => null,
 }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
-vi.mock('@/hooks/queries/api-keys', () => ({ useApiKeys: mocks.apiKeys }))
-vi.mock('@/hooks/queries/oauth-provider', () => ({ useAuthorizedApps: mocks.authorizedApps }))
 vi.mock('@/app/workspace/[workspaceId]/home/components/mothership-chat', () => ({
   MothershipChat: mocks.renderer,
 }))
@@ -112,10 +106,8 @@ beforeEach(() => {
     searchAccess: { memberScoped: true },
     mothershipAvailable: true,
     canBuild: true,
-    viewer: { userId: 'reader', isAdmin: false, canUseSearchMcp: true },
+    viewer: { userId: 'reader', isAdmin: false },
   })
-  mocks.apiKeys.mockReturnValue({ data: { personalKeys: [] } })
-  mockAuthorizedApps([{ apps: [], nextCursor: null }])
   mocks.chat.mockReturnValue({
     messages: [],
     resources: [],
@@ -144,20 +136,6 @@ function composerProps(): ComponentProps<typeof UserInput> {
   const call = mocks.composer.mock.lastCall
   if (!call) throw new Error('Composer has not rendered')
   return call[0]
-}
-
-function mockAuthorizedApps(
-  pages: AuthorizedAppsPage[],
-  state: { isFetching?: boolean; isError?: boolean } = {}
-) {
-  mocks.authorizedApps.mockReturnValue({
-    data: { pages },
-    fetchNextPage: mocks.fetchNextPage,
-    hasNextPage: Boolean(pages.at(-1)?.nextCursor),
-    isFetching: false,
-    isError: false,
-    ...state,
-  })
 }
 
 it('isolates saved drafts by user, organization, and conversation', async () => {
