@@ -1,5 +1,6 @@
 import { type Editor, Extension } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { normalizeLinkHref } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-fidelity'
 import {
   hasMarkdownFormatting,
@@ -153,9 +154,7 @@ export const MarkdownPaste = Extension.create<Record<string, never>, MarkdownPas
               storage.pasteWithoutFormatting =
                 !event.isComposing &&
                 event.keyCode !== 229 &&
-                event.key.toLowerCase() === 'v' &&
-                (event.metaKey || event.ctrlKey) &&
-                event.shiftKey
+                matchesShortcut(event, 'v', { shift: true })
               return false
             },
             keyup: () => {

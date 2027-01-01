@@ -232,6 +232,7 @@ export default function Logs() {
   const selectedLogIdRef = useRef<string | null>(null)
   const isSidebarOpenRef = useRef(false)
   const shouldScrollIntoViewRef = useRef(false)
+  const shouldFocusRowRef = useRef(false)
   const resourceTableRef = useRef<ResourceTableHandle>(null)
   const logsRefetchRef = useRef<() => Promise<unknown>>(async () => {})
   const activeLogRefetchRef = useRef<() => void>(() => {})
@@ -439,6 +440,8 @@ export default function Logs() {
     dispatch({ type: 'CLOSE_SIDEBAR' })
     writeExecutionId(null)
     activeLogTabRef.current = 'overview'
+    // The closing panel goes inert and drops focus; the run it showed takes it back.
+    if (selectedLogIdRef.current) resourceTableRef.current?.focusRow(selectedLogIdRef.current)
   }, [writeExecutionId])
 
   /**
@@ -530,7 +533,9 @@ export default function Logs() {
     if (!selectedLogId || !shouldScrollIntoViewRef.current) return
     shouldScrollIntoViewRef.current = false
     // Route through the virtualizer; a querySelector would miss windowed-out rows.
-    resourceTableRef.current?.scrollToRow(selectedLogId)
+    if (shouldFocusRowRef.current) resourceTableRef.current?.focusRow(selectedLogId)
+    else resourceTableRef.current?.scrollToRow(selectedLogId)
+    shouldFocusRowRef.current = false
   }, [selectedLogId, selectedLogIndex])
 
   const effectiveSidebarOpen = isSidebarOpen && (selectedLogIndex !== -1 || !!selectedDetail)
@@ -582,16 +587,20 @@ export default function Logs() {
       const currentLogs = logsRef.current
       const currentIndex = selectedLogIndexRef.current
       if (currentLogs.length === 0) return
+      // Focus follows the highlight off a focused row, so Enter opens the row the arrows reached.
+      const rowFocused = Boolean(target?.closest('[data-resource-row]'))
 
       if (currentIndex === -1 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault()
         shouldScrollIntoViewRef.current = true
+        shouldFocusRowRef.current = rowFocused
         dispatch({ type: 'SELECT_LOG', logId: currentLogs[0].id })
         return
       }
 
       if (e.key === 'ArrowUp' && !e.metaKey && !e.ctrlKey && currentIndex > 0) {
         e.preventDefault()
+        shouldFocusRowRef.current = rowFocused
         handleNavigatePrevEvent()
       }
 
@@ -602,6 +611,7 @@ export default function Logs() {
         currentIndex < currentLogs.length - 1
       ) {
         e.preventDefault()
+        shouldFocusRowRef.current = rowFocused
         handleNavigateNextEvent()
       }
 

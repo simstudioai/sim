@@ -27,6 +27,7 @@ import {
   cn,
   EmptyLine,
   focusRingClass,
+  isOverlayOpen,
   scrollFadeAttributes,
   scrollFadeClass,
   Spinner,
@@ -378,6 +379,13 @@ function ResourceRoot({ children, onContextMenu }: ResourceProps) {
 export interface ResourceTableHandle {
   /** Scroll the row with the given id into view via the virtualizer (works even when the row is not in the DOM). */
   scrollToRow: (rowId: string) => void
+  /** Scroll the row with the given id into view and move keyboard focus to it. */
+  focusRow: (rowId: string) => void
+}
+
+/** Whether focus has nowhere to be: dropped to the page, as when its element left the DOM. */
+function isFocusLost(): boolean {
+  return !document.activeElement || document.activeElement === document.body
 }
 
 interface ResourceTableProps {
@@ -550,6 +558,29 @@ const ResourceTable = memo(function ResourceTable({
     getItemKey: (index) => rows[index].id,
   })
 
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+
+  /** Focuses a row, first scrolling a windowed-out one into the DOM. */
+  const focusRow = useCallback(
+    (rowId: string) => {
+      const findRow = () =>
+        tableRef.current?.querySelector<HTMLElement>(
+          `[data-resource-row][data-row-id="${CSS.escape(rowId)}"]`
+        )
+      const row = findRow()
+      if (row) {
+        row.focus()
+        return
+      }
+      const index = rowsRef.current.findIndex((candidate) => candidate.id === rowId)
+      if (index < 0) return
+      rowVirtualizer.scrollToIndex(index, { align: 'auto' })
+      requestAnimationFrame(() => findRow()?.focus())
+    },
+    [rowVirtualizer]
+  )
+
   useImperativeHandle(
     apiRef,
     () => ({
@@ -557,9 +588,51 @@ const ResourceTable = memo(function ResourceTable({
         const index = rows.findIndex((row) => row.id === rowId)
         if (index >= 0) rowVirtualizer.scrollToIndex(index, { align: 'auto' })
       },
+      focusRow,
     }),
-    [rows, rowVirtualizer]
+    [rows, rowVirtualizer, focusRow]
   )
+
+  /** The row that last held focus, so focus can move on when that row is deleted. */
+  const focusedRowRef = useRef<{ id: string; index: number } | null>(null)
+  const handleTableFocus = useCallback((e: React.FocusEvent<HTMLDivElement>) => {
+    const rowId = (e.target as Element).closest('[data-resource-row]')?.getAttribute('data-row-id')
+    const index = rowId ? rowsRef.current.findIndex((row) => row.id === rowId) : -1
+    focusedRowRef.current = rowId && index >= 0 ? { id: rowId, index } : null
+  }, [])
+
+  /**
+   * When the focused row leaves the list (deleted, moved), focus would drop to the page and a
+   * keyboard user would start over from the top. It moves to the row that took its place, the
+   * new last row, or the list itself when no row is left. A confirm dialog still open over the
+   * list is waited out: its close hands focus back to the row that is gone. A list that shares no
+   * row with the last one (a folder opened, a page turned) is a new list, not a deletion.
+   */
+  const previousRowIdsRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const previousRowIds = previousRowIdsRef.current
+    previousRowIdsRef.current = new Set(rows.map((row) => row.id))
+    const lost = focusedRowRef.current
+    if (!lost || previousRowIdsRef.current.has(lost.id)) return
+    if (rows.length > 0 && !rows.some((row) => previousRowIds.has(row.id))) {
+      focusedRowRef.current = null
+      return
+    }
+    let frame = 0
+    const moveFocus = () => {
+      if (isOverlayOpen()) {
+        frame = requestAnimationFrame(moveFocus)
+        return
+      }
+      focusedRowRef.current = null
+      if (!isFocusLost()) return
+      const next = rows[Math.min(lost.index, rows.length - 1)]
+      if (next) focusRow(next.id)
+      else scrollRef.current?.focus({ preventScroll: true })
+    }
+    moveFocus()
+    return () => cancelAnimationFrame(frame)
+  }, [rows, focusRow])
 
   const virtualRows = rowVirtualizer.getVirtualItems()
   const totalSize = rowVirtualizer.getTotalSize()
@@ -569,7 +642,9 @@ const ResourceTable = memo(function ResourceTable({
       <div
         ref={scrollRef}
         data-scroll-region=''
-        className='min-h-0 flex-1 overflow-y-auto overscroll-none'
+        tabIndex={-1}
+        className='min-h-0 flex-1 overflow-y-auto overscroll-none outline-hidden'
+        onFocus={handleTableFocus}
         onDragOver={bodyDrop?.onDragOver}
         onDragLeave={bodyDrop?.onDragLeave}
         onDrop={bodyDrop?.onDrop}

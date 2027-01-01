@@ -11,6 +11,7 @@ import {
 import { highlight, languages } from '@sim/emcn/prism'
 import { createLogger } from '@sim/logger'
 import Editor from 'react-simple-code-editor'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { CodeLanguage } from '@/lib/execution/languages'
 import {
   isLikelyReferenceSegment,
@@ -583,10 +584,8 @@ export const Code = memo(function Code({
         setShowEnvVars(false)
       }
       if (!isFunctionCode) return
-      const isUndo = (e.key === 'z' || e.key === 'Z') && (e.metaKey || e.ctrlKey) && !e.shiftKey
-      const isRedo =
-        ((e.key === 'z' || e.key === 'Z') && (e.metaKey || e.ctrlKey) && e.shiftKey) ||
-        (e.key === 'y' && (e.metaKey || e.ctrlKey))
+      const isUndo = matchesShortcut(e, 'z')
+      const isRedo = matchesShortcut(e, 'z', { shift: true }) || matchesShortcut(e, 'y')
       if (isUndo) {
         e.preventDefault()
         e.stopPropagation()

@@ -11,6 +11,7 @@ import {
   Square,
 } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import {
   deleteAction,
   disabledBy,
@@ -213,6 +214,7 @@ export function ContextMenu({
           label: 'Insert row below',
           icon: ArrowDown,
           onSelect: onInsertBelow,
+          shortcut: formatShortcut('Enter', { shift: true, primary: false }),
           ...disabledBy(insertLockedReason),
         },
         canEdit && {

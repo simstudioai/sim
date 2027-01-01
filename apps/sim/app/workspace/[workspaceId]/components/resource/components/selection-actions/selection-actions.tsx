@@ -9,8 +9,10 @@ import {
   DropdownMenuTrigger,
   MenuActionItems,
   type MenuCommand,
+  Tooltip,
 } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {
   deleteAction,
@@ -51,7 +53,8 @@ interface ResourceSelectionActionsProps {
  *
  * Actions mirror the row menu's order: the list's own actions, then Download, Move to, and
  * Delete last. Each is opt-in: a list that cannot perform one omits its handler, and a reader
- * omits the ones they lack permission for.
+ * omits the ones they lack permission for. Delete shows its key, which every list passing
+ * `onDelete` binds through `useResourceRowSelection`.
  */
 export function ResourceSelectionActions({
   selectedCount,
@@ -76,20 +79,37 @@ export function ResourceSelectionActions({
         : undefined
   const commands = [...(actions ?? []), onDownload && downloadAction(onDownload)]
   const move = moveToAction(moveOptions, onMove)
-  const commandChip = (action: MenuCommand | false | undefined) =>
-    action && (
+  const commandChip = (action: MenuCommand | false | undefined) => {
+    if (!action) return null
+    const disabled = Boolean(actionsDisabledReason) || action.disabled
+    const disabledReason = actionsDisabledReason ?? action.disabledReason
+    const chip = (
       <Chip
         key={action.id ?? action.label}
         leftIcon={action.icon}
         mobileIconOnly
         onClick={action.onSelect}
-        disabled={Boolean(actionsDisabledReason) || action.disabled}
-        disabledReason={actionsDisabledReason ?? action.disabledReason}
+        disabled={disabled}
+        disabledReason={disabledReason}
         destructiveHover={action.destructive}
       >
         {action.label}
       </Chip>
     )
+    if (!action.shortcut) return chip
+    return (
+      <Tooltip.Root key={action.id ?? action.label}>
+        <Tooltip.Trigger asChild>{chip}</Tooltip.Trigger>
+        <Tooltip.Content>
+          {disabled && disabledReason ? (
+            disabledReason
+          ) : (
+            <Tooltip.Shortcut keys={action.shortcut}>{action.label}</Tooltip.Shortcut>
+          )}
+        </Tooltip.Content>
+      </Tooltip.Root>
+    )
+  }
 
   return (
     <div role='group' aria-label='Selection actions' className='flex min-w-0 items-center gap-1'>
@@ -122,7 +142,12 @@ export function ResourceSelectionActions({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {commandChip(onDelete && deleteAction(onDelete))}
+      {commandChip(
+        onDelete && {
+          ...deleteAction(onDelete),
+          shortcut: formatShortcut('Delete', { primary: false }),
+        }
+      )}
     </div>
   )
 }
