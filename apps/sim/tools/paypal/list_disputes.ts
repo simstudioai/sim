@@ -33,7 +33,7 @@ export const paypalListDisputesTool: ToolConfig<
   id: 'paypal_list_disputes',
   name: 'PayPal List Disputes',
   description:
-    'List disputes from the last 180 days, one page at a time. Filter by creation time or a transaction, state and update time.',
+    'List disputes from the last 180 days, newest first, one page at a time. Filter by creation time or a transaction, state and update time.',
   version: '1.0.0',
   effect: 'read',
   oauth: PAYPAL_OAUTH,
@@ -45,7 +45,19 @@ export const paypalListDisputesTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Only disputes created since this time, within the last 180 days, such as 2025-01-01T00:00:00.000Z. Not with disputedTransactionId',
+        'Deprecated by PayPal: use createTimeAfter. Only disputes created since this time, within the last 180 days. Not with disputedTransactionId',
+    },
+    createTimeAfter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only disputes created after this time, such as 2025-01-01T00:00:00.000Z',
+    },
+    createTimeBefore: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only disputes created before this time, such as 2025-01-31T23:59:59.000Z',
     },
     disputedTransactionId: {
       type: 'string',
@@ -72,6 +84,12 @@ export const paypalListDisputesTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Only disputes updated before this time, within the last 180 days',
     },
+    page: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Page number, from 1 to 50 (default 1)',
+    },
     pageSize: {
       type: 'number',
       required: false,
@@ -82,7 +100,8 @@ export const paypalListDisputesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'nextPageToken from the previous call, to get the next page',
+      description:
+        'Deprecated by PayPal: use page. nextPageToken from the previous call, to get the next page',
     },
   },
   request: {
@@ -101,6 +120,9 @@ export const paypalListDisputesTool: ToolConfig<
           .join(','),
         update_time_after: paypalText(params.updateTimeAfter),
         update_time_before: paypalText(params.updateTimeBefore),
+        create_time_after: paypalText(params.createTimeAfter),
+        create_time_before: paypalText(params.createTimeBefore),
+        page: paypalBoundedNumber(params.page, 'page', 1, 50),
         page_size: paypalBoundedNumber(params.pageSize, 'pageSize', 1, 50),
         next_page_token: paypalText(params.nextPageToken),
       })
@@ -113,6 +135,7 @@ export const paypalListDisputesTool: ToolConfig<
       output: {
         disputes: pickPaypalList(data.items, PAYPAL_DISPUTE_SUMMARY_PROPERTIES),
         nextPageToken: nextPageToken(data.links),
+        hasMore: paypalLinkHref(data.links, 'next') !== null,
       },
     }
   },
@@ -124,8 +147,13 @@ export const paypalListDisputesTool: ToolConfig<
     },
     nextPageToken: {
       type: 'string',
-      description: 'Token for the next page, or null on the last page',
+      description:
+        'next_page_token from the next link, or null on the last page or when PayPal pages by page number',
       nullable: true,
+    },
+    hasMore: {
+      type: 'boolean',
+      description: 'Whether PayPal returned a next link, so another page follows',
     },
   },
 }

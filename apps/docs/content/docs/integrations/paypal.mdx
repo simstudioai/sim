@@ -18,7 +18,7 @@ With the PayPal block, you can:
 - **Invoice customers**: create, send, remind, cancel and delete invoices, record payments received by cash, check, PayPal or other methods, and search invoices by recipient, status or date
 - **Pay people**: send payout batches by email, phone or PayPal ID and track or cancel each payout
 - **Run subscriptions**: manage catalog products and billing plans, and create, suspend, reactivate or cancel subscriptions and list their payments
-- **Report and resolve**: search transactions, read balances, and review disputes with their messages and deadlines
+- **Report and resolve**: search transactions, read balances, review disputes with their messages and deadlines, and answer them with messages, offers, evidence, appeals or by accepting the claim
 
 Connect PayPal with the client ID and secret of a REST app from the PayPal Developer Dashboard (Apps & Credentials), and choose Live or Sandbox to match the app.
 
@@ -27,7 +27,7 @@ In Sim, the PayPal block lets your agents refund orders from support tickets, ch
 
 ## Use the block [#usage-instructions]
 
-Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.
+Create and capture PayPal Checkout orders, capture, void and refund payments, create, send and track invoices, send payouts, manage catalog products, billing plans and subscriptions, search transactions and balances, and review and respond to disputes. Select a saved PayPal credential created from a PayPal REST app client ID and secret, in the Live or Sandbox environment.
 
 ## Actions
 
@@ -2082,7 +2082,7 @@ List subscription billing plans, optionally for one product, one page at a time.
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `productId` | string | No | Only plans for this catalog product ID |
-| `page` | number | No | Page number, from 1 to 100000 \(default 1\) |
+| `page` | number | No | Page number, from 1 to 10000000 \(default 1\) |
 | `pageSize` | number | No | Results per page, from 1 to 20 \(default 10\) |
 | `totalRequired` | boolean | No | Also return totalItems and totalPages |
 
@@ -2439,7 +2439,7 @@ List the payments made on a subscription between two times.
 
 ### PayPal List Disputes
 
-List disputes from the last 180 days, one page at a time. Filter by creation time or a transaction, state and update time.
+List disputes from the last 180 days, newest first, one page at a time. Filter by creation time or a transaction, state and update time.
 
 <ReferenceDetails>
 
@@ -2447,13 +2447,16 @@ List disputes from the last 180 days, one page at a time. Filter by creation tim
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `startTime` | string | No | Only disputes created since this time, within the last 180 days, such as 2025-01-01T00:00:00.000Z. Not with disputedTransactionId |
+| `startTime` | string | No | Deprecated by PayPal: use createTimeAfter. Only disputes created since this time, within the last 180 days. Not with disputedTransactionId |
+| `createTimeAfter` | string | No | Only disputes created after this time, such as 2025-01-01T00:00:00.000Z |
+| `createTimeBefore` | string | No | Only disputes created before this time, such as 2025-01-31T23:59:59.000Z |
 | `disputedTransactionId` | string | No | Only disputes on this transaction ID. Not with startTime |
 | `disputeState` | string | No | Only these states, comma-separated: OPEN_INQUIRIES, REQUIRED_ACTION, REQUIRED_OTHER_PARTY_ACTION, UNDER_PAYPAL_REVIEW, APPEALABLE, RESOLVED |
 | `updateTimeAfter` | string | No | Only disputes updated after this time, within the last 180 days |
 | `updateTimeBefore` | string | No | Only disputes updated before this time, within the last 180 days |
+| `page` | number | No | Page number, from 1 to 50 \(default 1\) |
 | `pageSize` | number | No | Disputes per page, from 1 to 50 \(default 10\) |
-| `nextPageToken` | string | No | nextPageToken from the previous call, to get the next page |
+| `nextPageToken` | string | No | Deprecated by PayPal: use page. nextPageToken from the previous call, to get the next page |
 
 #### Output
 
@@ -2477,7 +2480,8 @@ List disputes from the last 180 days, one page at a time. Filter by creation tim
 |   ↳ `create_time` | string | When it was created |
 |   ↳ `update_time` | string | When it was last updated |
 |   ↳ `dispute_state` | string | Your side of the dispute: OPEN_INQUIRIES, REQUIRED_ACTION, REQUIRED_OTHER_PARTY_ACTION, UNDER_PAYPAL_REVIEW, APPEALABLE or RESOLVED |
-| `nextPageToken` | string | Token for the next page, or null on the last page |
+| `nextPageToken` | string | next_page_token from the next link, or null on the last page or when PayPal pages by page number |
+| `hasMore` | boolean | Whether PayPal returned a next link, so another page follows |
 
 </ReferenceDetails>
 
@@ -2520,12 +2524,268 @@ Read a dispute by ID, with the disputed transactions, messages, evidence, offers
 |   ↳ `messages` | array | Messages: posted_by, time_posted, content |
 |   ↳ `evidences` | array | Evidence: evidence_type, notes, source, date, documents |
 |   ↳ `offer` | json | Offer: buyer_requested_amount, seller_offered_amount, offer_type, history |
-|   ↳ `refund_details` | json | allowed_refund_amount |
+|   ↳ `refund_details` | json | allowed_refund_amount, and transactions for refunds already made |
 |   ↳ `extensions` | json | Category-specific dispute details |
 |   ↳ `adjudications` | array | PayPal decisions: type, adjudication_time, reason |
 |   ↳ `fund_movements` | array | Money moved by the dispute: party, amount, type, reason |
 |   ↳ `supporting_info` | array | Supporting information: notes, source, provided_time, documents |
 |   ↳ `allowed_response_options` | json | Response options open to you: accept_claim, make_offer, acknowledge_return_item |
+
+</ReferenceDetails>
+
+### PayPal Accept Dispute Claim
+
+Accept liability for a dispute so it closes in the buyer's favor and PayPal refunds them from your balance. The accept types open to you are in the dispute's allowed_response_options.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `note` | string | Yes | Your note about accepting the claim, up to 2000 characters. PayPal sees it; the buyer does not |
+| `acceptClaimType` | string | No | How to settle: REFUND, REFUND_WITH_RETURN or PARTIAL_REFUND \(with refundAmount\) |
+| `acceptClaimReason` | string | No | Why you accept: DID_NOT_SHIP_ITEM, TOO_TIME_CONSUMING, LOST_IN_MAIL, NOT_ABLE_TO_WIN, COMPANY_POLICY or REASON_NOT_SET |
+| `refundAmount` | string | No | Amount you agree to refund, as a decimal such as 10.00, with currencyCode. Less than the buyer asked for waits for the buyer to accept |
+| `currencyCode` | string | No | Three-letter currency code of refundAmount, such as USD |
+| `invoiceId` | string | No | Your own invoice ID to attach to the refund, up to 127 characters |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Make Dispute Offer
+
+Offer the buyer a refund, return or replacement to resolve a dispute in the INQUIRY stage. PayPal refunds automatically if the buyer accepts. The offer types open to you are in the dispute's allowed_response_options.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `note` | string | Yes | Your note about the offer, up to 2000 characters |
+| `offerType` | string | Yes | REFUND, REFUND_WITH_RETURN, REFUND_WITH_REPLACEMENT or REPLACEMENT_WITHOUT_REFUND |
+| `offerAmount` | string | No | Amount offered, as a decimal such as 10.00, with currencyCode |
+| `currencyCode` | string | No | Three-letter currency code of offerAmount, such as USD |
+| `invoiceId` | string | No | Your own invoice ID to attach to the refund, up to 127 characters |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Send Dispute Message
+
+Send the buyer a message on a dispute in the INQUIRY stage. Only possible when the dispute's links include send-message.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `message` | string | Yes | Message to the buyer, up to 2000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Escalate Dispute
+
+Escalate a dispute in the INQUIRY stage to a PayPal claim, so PayPal reviews it and decides.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `note` | string | No | Your note about why you escalate, up to 2000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+
+</ReferenceDetails>
+
+### PayPal Acknowledge Returned Item
+
+Tell PayPal whether the buyer's returned item arrived, on a MERCHANDISE_OR_SERVICE_NOT_AS_DESCRIBED dispute. The acknowledgement types open to you are in the dispute's allowed_response_options.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `acknowledgementType` | string | No | ITEM_RECEIVED, ITEM_NOT_RECEIVED, DAMAGED, EMPTY_PACKAGE_OR_DIFFERENT or MISSING_ITEMS |
+| `note` | string | No | Your note, up to 2000 characters. PayPal sees it; the buyer does not |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Provide Dispute Evidence
+
+Send evidence on a dispute waiting for your response, such as proof of delivery with a tracking number or proof of refund with a refund ID. Only possible when the dispute's links include provide-evidence.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `evidences` | json | Yes | Evidence objects, at most 100: \[\{"evidence_type": "PROOF_OF_FULFILLMENT", "evidence_info": \{"tracking_info": \[\{"carrier_name": "UPS", "tracking_number": "1Z999AA10123456784"\}\]\}, "notes": "Delivered on 2025-01-03"\}\]. Use refund_ids in evidence_info for PROOF_OF_REFUND |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Appeal Dispute
+
+Appeal a dispute decided against you, with new evidence. Only possible when the dispute's links include appeal.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `evidences` | json | Yes | Evidence objects, at most 100: \[\{"evidence_type": "PROOF_OF_FULFILLMENT", "evidence_info": \{"tracking_info": \[\{"carrier_name": "UPS", "tracking_number": "1Z999AA10123456784"\}\]\}, "notes": "Delivered on 2025-01-03"\}\]. Use refund_ids in evidence_info for PROOF_OF_REFUND |
+| `returnShippingAddress` | json | No | Where the buyer returns the item, when a return is needed: \{"address_line_1": "173 Drury Lane", "admin_area_2": "San Jose", "admin_area_1": "CA", "postal_code": "95131", "country_code": "US"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
+
+</ReferenceDetails>
+
+### PayPal Provide Dispute Supporting Info
+
+Send PayPal notes in your defense on a dispute in the CHARGEBACK, PRE_ARBITRATION or ARBITRATION stage. Only possible when the dispute's links include provide-supporting-info.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `disputeId` | string | Yes | Dispute ID, such as PP-D-27803 |
+| `notes` | string | Yes | Notes that describe your defense, up to 2000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `disputeId` | string | ID of the dispute acted on |
+| `links` | array | HATEOAS links to the dispute, such as self to read it again |
+|   ↳ `href` | string | Link URL |
+|   ↳ `rel` | string | Link relation, such as self, approve or capture |
+|   ↳ `method` | string | HTTP method of the linked call |
+| `warnings` | array | Non-blocking warnings PayPal returned, such as document checks |
+|   ↳ `issue` | string | Warning code |
+|   ↳ `description` | string | What the warning means |
+|   ↳ `field` | string | Field the warning is about |
+|   ↳ `value` | string | Value the warning is about |
+|   ↳ `location` | string | body, path or query |
 
 </ReferenceDetails>
 

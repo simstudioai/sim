@@ -1,5 +1,6 @@
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import {
+  givenContacts,
   LIST_MEMBERSHIP_OUTPUTS,
   LIST_MEMBERSHIP_PARAMS,
   membershipBody,
@@ -37,7 +38,7 @@ export const brevoRemoveContactsFromListTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Remove every contact from the list instead of the ones given; runs as a background process',
+        'Remove every contact from the list; runs as a background process. Not with emails, ids or extIds',
     },
   },
   request: {
@@ -45,7 +46,13 @@ export const brevoRemoveContactsFromListTool: ToolConfig<
       brevoUrl(`/contacts/lists/${brevoId(params.listId, 'listId')}/contacts/remove`),
     method: 'POST',
     headers: brevoJsonHeaders,
-    body: (params) => (toBooleanFromInput(params.all) ? { all: true } : membershipBody(params)),
+    body: (params) => {
+      if (!toBooleanFromInput(params.all)) return membershipBody(params)
+      if (givenContacts(params).length > 0) {
+        throw new Error('Give all or the contacts to remove (emails, ids or extIds), not both')
+      }
+      return { all: true }
+    },
   },
   transformResponse: async (response) => ({
     success: true,

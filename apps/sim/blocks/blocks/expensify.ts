@@ -39,7 +39,7 @@ export const ExpensifyBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/expensify',
   category: 'tools',
   integrationType: IntegrationType.Commerce,
-  bgColor: '#0185FF',
+  bgColor: '#03D47C',
   icon: ExpensifyIcon,
   authMode: AuthMode.OAuth,
   canvasPresentation: {
@@ -635,6 +635,7 @@ export const ExpensifyBlock: BlockConfig = {
       title: 'Template',
       type: 'long-input',
       placeholder: 'FreeMarker template; defaults to one row per expense',
+      dependsOn: ['operation'],
       condition: {
         field: 'operation',
         value: ['expensify_export_reports', 'expensify_export_reconciliation'],
@@ -646,6 +647,7 @@ export const ExpensifyBlock: BlockConfig = {
       title: 'Email Recipients',
       type: 'short-input',
       placeholder: 'Comma-separated emails',
+      dependsOn: ['operation'],
       condition: {
         field: 'operation',
         value: [

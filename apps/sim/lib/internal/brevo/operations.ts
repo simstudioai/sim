@@ -56,7 +56,8 @@ export async function executeBrevoSendEmail(
   const body = { ...input.body }
   const attachment = [...toArray(body.attachment)]
   const inlineBytes = inlineAttachmentBytes(attachment)
-  const messageBytes = Buffer.byteLength(JSON.stringify(body))
+  let payload = JSON.stringify(body)
+  const messageBytes = Buffer.byteLength(payload)
   if (inlineBytes > MAX_ATTACHMENT_BYTES || messageBytes > MAX_MESSAGE_BYTES) return tooLarge()
 
   if (input.files?.length) {
@@ -84,12 +85,15 @@ export async function executeBrevoSendEmail(
       attachment.push({ name: file.name, content: file.buffer.toString('base64') })
     }
     body.attachment = attachment
+    // The file budget leaves out each attachment's JSON wrapping, so the final body is rechecked.
+    payload = JSON.stringify(body)
+    if (Buffer.byteLength(payload) > MAX_MESSAGE_BYTES) return tooLarge()
   }
 
   const response = await outboundFetch(brevoUrl('/smtp/email'), {
     method: 'POST',
     headers: brevoJsonHeaders(input),
-    body: JSON.stringify(body),
+    body: payload,
     redirect: 'error',
     signal: context.signal,
   })

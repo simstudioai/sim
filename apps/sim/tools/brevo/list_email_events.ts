@@ -5,6 +5,7 @@ import {
   BREVO_AUTH_PARAMS,
   BREVO_OAUTH,
   BREVO_READ,
+  brevoDateRange,
   brevoPageParams,
   brevoPageQuery,
   brevoUrl,
@@ -97,14 +98,18 @@ export const brevoListEmailEventsTool: ToolConfig<
       const event = params.event?.trim()
       if (event && !EVENTS.has(event))
         throw new Error(`event must be one of ${[...EVENTS].join(', ')}`)
+      const days = parseIntegerParam(params.days, 'days', { min: 1, max: 90 })
+      const dates = brevoDateRange(params)
+      if (days !== undefined && dates.startDate) {
+        throw new Error('Give days or startDate and endDate, not both')
+      }
       return brevoUrl('/smtp/statistics/events', {
         event,
         email: params.email?.trim(),
         messageId: params.messageId?.trim(),
         templateId: parseIntegerParam(params.templateId, 'templateId', { min: 1 }),
-        days: parseIntegerParam(params.days, 'days', { min: 1, max: 90 }),
-        startDate: params.startDate?.trim(),
-        endDate: params.endDate?.trim(),
+        days,
+        ...dates,
         ...brevoPageQuery(params, 5000),
       })
     },

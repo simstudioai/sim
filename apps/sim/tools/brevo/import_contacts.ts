@@ -41,7 +41,7 @@ export const brevoImportContactsTool: ToolConfig<BrevoImportContactsParams, Brev
         required: false,
         visibility: 'user-or-llm',
         description:
-          'Contacts as a JSON array, such as [{"email": "ada@example.com", "attributes": {"FIRSTNAME": "Ada"}}]. Up to 10 MB. Give jsonBody, fileBody or fileUrl',
+          'Contacts as a JSON array, such as [{"email": "ada@example.com", "attributes": {"FIRSTNAME": "Ada"}}]. Up to 10 MB. Give one of jsonBody, fileBody or fileUrl',
       },
       fileBody: {
         type: 'string',
@@ -98,7 +98,7 @@ export const brevoImportContactsTool: ToolConfig<BrevoImportContactsParams, Brev
         required: false,
         visibility: 'user-or-llm',
         description:
-          'Let empty values in the import erase existing attribute values (default false)',
+          'Let empty values in the import erase existing attribute values (default false); needs updateExistingContacts on',
       },
       emailBlacklist: {
         type: 'boolean',
@@ -127,12 +127,17 @@ export const brevoImportContactsTool: ToolConfig<BrevoImportContactsParams, Brev
         const jsonBody = brevoArray(params.jsonBody, 'jsonBody')
         const fileBody = params.fileBody?.trim() ? params.fileBody : undefined
         const fileUrl = params.fileUrl?.trim()
-        if (!jsonBody && !fileBody && !fileUrl) {
-          throw new Error('Give the contacts as jsonBody, fileBody or fileUrl')
+        if ([jsonBody, fileBody, fileUrl].filter(Boolean).length !== 1) {
+          throw new Error('Give the contacts as exactly one of jsonBody, fileBody or fileUrl')
         }
         const listIds = brevoIdList(params.listIds, 'listIds')
         const list = newList(params)
         if (!listIds && !list) throw new Error('Give listIds or a newListName to import into')
+        const updateExistingContacts = toBooleanFromInput(params.updateExistingContacts)
+        const emptyContactsAttributes = toBooleanFromInput(params.emptyContactsAttributes)
+        if (emptyContactsAttributes && updateExistingContacts === false) {
+          throw new Error('emptyContactsAttributes needs updateExistingContacts on')
+        }
         return brevoBody({
           jsonBody,
           fileBody,
@@ -141,8 +146,8 @@ export const brevoImportContactsTool: ToolConfig<BrevoImportContactsParams, Brev
           newList: list,
           consentGroupIds: brevoIdList(params.consentGroupIds, 'consentGroupIds'),
           notifyUrl: params.notifyUrl?.trim(),
-          updateExistingContacts: toBooleanFromInput(params.updateExistingContacts),
-          emptyContactsAttributes: toBooleanFromInput(params.emptyContactsAttributes),
+          updateExistingContacts,
+          emptyContactsAttributes,
           emailBlacklist: toBooleanFromInput(params.emailBlacklist),
           smsBlacklist: toBooleanFromInput(params.smsBlacklist),
           disableNotification: toBooleanFromInput(params.disableNotification),

@@ -290,7 +290,7 @@ export const TableauBlock: BlockConfig = {
       wandConfig: {
         enabled: true,
         prompt:
-          'Generate a Tableau REST API filter expression from the request: field:operator:value terms joined with commas, using operators such as eq, in, gt, gte, lt, lte, and has, and UTC timestamps like 2026-01-01T00:00:00Z. Return ONLY the filter expression.',
+          'Generate a Tableau REST API filter expression from the request: field:operator:value terms joined with commas, using operators such as eq, cieq, in, gt, gte, lt, lte, and like (has works only for List Jobs), and UTC timestamps like 2026-01-01T00:00:00Z. Return ONLY the filter expression.',
         placeholder: 'Describe what to filter by...',
       },
     },

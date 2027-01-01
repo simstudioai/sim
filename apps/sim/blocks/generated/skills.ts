@@ -6235,9 +6235,9 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
     {
       name: 'respond-to-paypal-disputes',
       description:
-        'Review PayPal disputes that need a response and prepare what to send before the deadline.',
+        'Review PayPal disputes that need a response and answer them with evidence, a message or an offer before the deadline.',
       content:
-        '# Respond to PayPal Disputes\n\nKeep on top of disputes waiting for you.\n\n## Steps\n1. Run List Disputes with dispute state REQUIRED_ACTION.\n2. For each, run Get Dispute and read the reason, disputed_transactions, messages, seller_response_due_date and allowed_response_options.\n3. Draft a response and list the evidence to gather, such as proof of delivery with the tracking number.\n\n## Output\nFor each dispute return its ID, amount, reason, response deadline, and the recommended response with the evidence needed.',
+        '# Respond to PayPal Disputes\n\nKeep on top of disputes waiting for you.\n\n## Steps\n1. Run List Disputes with dispute state REQUIRED_ACTION.\n2. For each, run Get Dispute and read the reason, disputed_transactions, messages, seller_response_due_date and allowed_response_options.\n3. Pick the response the dispute allows now, from its links and allowed_response_options: Send Dispute Message or Make Dispute Offer while it is an INQUIRY, Provide Dispute Evidence (such as PROOF_OF_FULFILLMENT with the carrier and tracking number) when it waits for you, or Accept Dispute Claim when the buyer is right.\n4. Before any action that refunds money (Accept Dispute Claim, or an offer the buyer accepts), get a person to approve it.\n\n## Output\nFor each dispute return its ID, amount, reason, response deadline, the action taken or recommended, and the evidence sent or still needed.',
     },
     {
       name: 'pay-out-with-paypal',

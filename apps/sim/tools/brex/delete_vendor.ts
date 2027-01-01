@@ -38,7 +38,7 @@ export const brexDeleteVendorTool: ToolConfig<BrexGetVendorParams, BrexDeleteVen
     await parseBrexOptionalJson(response)
     return {
       success: true,
-      output: { id: params?.vendorId?.trim() ?? '', deleted: true },
+      output: { id: String(params?.vendorId ?? '').trim(), deleted: true },
     }
   },
 

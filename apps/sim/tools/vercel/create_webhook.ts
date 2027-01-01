@@ -1,3 +1,4 @@
+import { splitList } from '@/tools/shared/list'
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import type { VercelCreateWebhookParams, VercelCreateWebhookResponse } from '@/tools/vercel/types'
@@ -61,11 +62,10 @@ export const vercelCreateWebhookTool: ToolConfig<
     body: (params: VercelCreateWebhookParams) => {
       const body: Record<string, any> = {
         url: params.url.trim(),
-        events: params.events.split(',').map((e) => e.trim()),
+        events: splitList(params.events),
       }
-      if (params.projectIds) {
-        body.projectIds = params.projectIds.split(',').map((p) => p.trim())
-      }
+      const projectIds = splitList(params.projectIds)
+      if (projectIds.length > 0) body.projectIds = projectIds
       return body
     },
   },
