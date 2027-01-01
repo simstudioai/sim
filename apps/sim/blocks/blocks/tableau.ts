@@ -187,12 +187,6 @@ export const TableauBlock: BlockConfig = {
       placeholder: '{ publishedDatasources { name downstreamWorkbooks { name } } }',
       condition: { field: 'operation', value: 'metadata_query' },
       required: { field: 'operation', value: 'metadata_query' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a GraphQL query for the Tableau Metadata API from the request. Use its objects such as workbooks, publishedDatasources, embeddedDatasources, databases, databaseTables, columns, and fields, and their relationships such as downstreamWorkbooks, upstreamTables, and owner. Return ONLY the GraphQL query.',
-        placeholder: 'Describe the content or lineage to look up...',
-      },
     },
     {
       id: 'variables',
@@ -202,13 +196,6 @@ export const TableauBlock: BlockConfig = {
       placeholder: '{ "name": "Superstore" }',
       condition: { field: 'operation', value: 'metadata_query' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of GraphQL variable values for the query. Return ONLY the JSON object.',
-        placeholder: 'Describe the variable values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'viewFilters',
@@ -218,13 +205,6 @@ export const TableauBlock: BlockConfig = {
       placeholder: '{ "Region": "West", "Year": "2025,2026" }',
       condition: { field: 'operation', value: RENDER_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping Tableau view field names to the values to filter on. Separate several values for one field with commas in one string. Return ONLY the JSON object.',
-        placeholder: 'Describe how to filter the view...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'resolution',
@@ -287,12 +267,6 @@ export const TableauBlock: BlockConfig = {
       placeholder: 'name:eq:Sales',
       condition: { field: 'operation', value: FILTERED_LIST_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Tableau REST API filter expression from the request: field:operator:value terms joined with commas, using operators such as eq, cieq, in, gt, gte, lt, lte, and like for supported name fields only (has works only for List Jobs), and UTC timestamps like 2026-01-01T00:00:00Z. Return ONLY the filter expression.',
-        placeholder: 'Describe what to filter by...',
-      },
     },
     {
       id: 'sort',
@@ -301,12 +275,6 @@ export const TableauBlock: BlockConfig = {
       placeholder: 'name:asc',
       condition: { field: 'operation', value: SORTED_LIST_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Tableau REST API sort expression from the request: field:asc or field:desc terms joined with commas, such as updatedAt:desc,name:asc. Return ONLY the sort expression.',
-        placeholder: 'Describe how to order the results...',
-      },
     },
     {
       id: 'pageSize',
