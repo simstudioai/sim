@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Badge, Chip, ChipCopyInput, ChipDropdown, EmptyLine, Switch, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
-import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
+import { SEAT_CLASS_LABELS, SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsRow } from '@/components/settings/settings-row'
@@ -173,7 +173,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         title='Access tokens'
         noun='token'
         empty='No tokens yet'
-        revokeConsequence='Your identity provider stops syncing with it. To rotate, issue a new token first.'
+        revokeConsequence='Your identity provider stops syncing with it. To rotate, issue a new token first'
         keys={connection.credentials.map((credential) => ({
           id: credential.id,
           name: `${credential.tokenPrefix}…`,
@@ -225,7 +225,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         {!instanceOrganization && (
           <SettingsRow
             label='Access for new members'
-            description='Search-only members have Sim Search and use no seat'
+            description={`${SEAT_CLASS_LABELS.search} members have Sim Search and don't use a seat`}
           >
             <div className='w-45'>
               <ChipDropdown

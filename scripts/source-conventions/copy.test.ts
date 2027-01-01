@@ -669,6 +669,63 @@ describe('copy-voice', () => {
   })
 })
 
+describe('ui-internal-terms', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags an implementation term in product copy, in every copy sink', () => {
+    const source = [
+      "const a = <Field hint='Runs through the Mothership' />",
+      "const b = { description: 'The principal must be an admin' }",
+      "setNameError('Use case not allowed')",
+      'const c = <EmptyLine>No matches in partial results</EmptyLine>',
+      "toast.error('Couldn\\'t hydrate chat')",
+      "const ROLE_LABELS = { search: 'Seat class: search' }",
+      "const d = <Banner text='Send the payload again' />",
+      "const e = { revokeConsequence: 'Its workspace key stops working' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-internal-terms')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('allows the product names that contain a term, and strings that are not copy', () => {
+    const allowed = [
+      "const a = { label: 'Service principal' }",
+      "const b = { description: 'Sign in to GitHub Copilot' }",
+      "const c = { description: 'Principles for review' }",
+      "logger.info('Mothership payload hydrated')",
+      "const d = <Chip aria-label='Copilot' />",
+      "const url = '/api/copilot/chat'",
+    ].join('\n')
+    expect(hits(COMPONENT, allowed, 'ui-internal-terms')).toEqual([])
+  })
+
+  it('reads product copy and emcn: not lib, API routes or tests', () => {
+    const copy = "const a = { description: 'Routed by the orchestrator' }"
+    expect(hits('apps/sim/hooks/use-chat.ts', copy, 'ui-internal-terms')).toHaveLength(1)
+    expect(
+      hits('packages/emcn/src/components/combobox/combobox.tsx', copy, 'ui-internal-terms')
+    ).toHaveLength(1)
+    expect(hits('apps/sim/lib/x/y.ts', copy, 'ui-internal-terms')).toEqual([])
+    expect(hits('apps/sim/app/api/x/route.ts', copy, 'ui-internal-terms')).toEqual([])
+    expect(hits('apps/sim/app/workspace/files.test.tsx', copy, 'ui-internal-terms')).toEqual([])
+  })
+})
+
+describe('copy-period on a consequence', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('reads a *Consequence prop, key and local', () => {
+    const source = [
+      "const a = <KeysList revokeConsequence='It stops syncing.' />",
+      "const b = { deleteConsequence: 'Its runs stop.' }",
+      "const removeConsequence = 'Access ends.'",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-period')).toEqual([1, 2, 3])
+    expect(
+      hits(COMPONENT, "const a = <KeysList revokeConsequence='It stops syncing' />", 'copy-period')
+    ).toEqual([])
+  })
+})
+
 describe('copy returned by a copy helper or held in a copy map', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 

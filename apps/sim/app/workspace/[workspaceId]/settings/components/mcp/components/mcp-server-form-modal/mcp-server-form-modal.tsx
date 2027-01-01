@@ -132,12 +132,12 @@ export function McpServerFormModal({
       if (parsed.mcpServers && typeof parsed.mcpServers === 'object') {
         const entries = Object.entries(parsed.mcpServers)
         if (entries.length === 0) {
-          setJsonError('No servers found in mcpServers')
+          setJsonError('No servers in mcpServers')
           return null
         }
         if (entries.length > 1) {
           setJsonError(
-            `Only the first server ("${entries[0][0]}") will be imported. Paste each config separately to add others`
+            `Only the first server ("${entries[0][0]}") is imported. Paste each config separately to add others`
           )
         }
         const [name, config] = entries[0] as [string, Record<string, unknown>]

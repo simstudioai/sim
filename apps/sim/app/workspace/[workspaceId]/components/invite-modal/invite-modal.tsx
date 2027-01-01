@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ChipDropdown, type ChipDropdownOption, ChipModalField, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { SEAT_CLASS_LABELS } from '@/components/permissions'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -30,7 +31,7 @@ const MEMBERSHIP_OPTIONS = [
   { value: 'member', label: 'Member' },
   { value: 'admin', label: 'Admin' },
   { value: 'external', label: 'External' },
-  { value: 'search', label: 'Search-only' },
+  { value: 'search', label: SEAT_CLASS_LABELS.search },
 ] as const
 
 type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']

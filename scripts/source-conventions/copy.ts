@@ -80,10 +80,11 @@
  *   outcome of a conditional or `??`/`||`, a template's tail or, when it ends in an interpolation,
  *   that value's end, a segmented body's last segment), a local named for its copy
  *   (`seatLimitReason`, `emptyLabel`: a camelCase name ending in `Hint`, `Reason`, `Description`,
- *   `Placeholder`, `Fallback`, `Label`, `Title`, `Error` or `Message`) or a key named for it
- *   (`unavailableMessage`, `lockReason`: ending in `Message`, `Reason`, `Label`, `Description` or
- *   `Hint`; not `ariaLabel`), each unless its value has a line break, what a copy helper returns
- *   (a camelCase function named for its copy: `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`,
+ *   `Placeholder`, `Fallback`, `Label`, `Title`, `Error`, `Message` or `Consequence`) or a key named
+ *   for it (`unavailableMessage`, `lockReason`, `revokeConsequence`: ending in `Message`, `Reason`,
+ *   `Label`, `Description`, `Hint` or `Consequence`; not `ariaLabel`), a `…Consequence` prop,
+ *   each unless its value has a line break, what a copy helper returns (a camelCase function
+ *   named for its copy: `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`,
  *   `…Title`, `…Description` or `…Error`), each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`,
  *   `…_TEXT`, `…_HINTS`, `…_NOTICES`, `…_TITLES`, `…_DESCRIPTIONS`, singular too), the fallback of
  *   `getUserFacingErrorMessage`/`getErrorMessage`, a `set…Error(…)` argument, and the own text of
@@ -102,6 +103,11 @@
  *   or `lets you`, or opens a sentence `You can` (but `You can restore …`, a delete confirm's
  *   reassurance). Each literal piece is read on its own, so nothing matches across a template's
  *   interpolation. A tooltip's content, an `aria-label` and other strings are not read.
+ * - `ui-internal-terms` (`sim-ui-copy.md` "Voice"): copy in the sinks `copy-voice` reads, in
+ *   product modules, public pages and emcn (not the email templates), that names an
+ *   implementation term: `Mothership`, `Copilot` (not `GitHub Copilot`), `principal` (not
+ *   `Service principal`), `use case`, `seat class`, `workspace key`, `orchestrat…`, `subblock`,
+ *   `hydrat…`, `payload`, `enum`, `UUID`, `tag slot`, `partial results` or `loaded options`.
  * - `page-description-period` (`sim-ui-copy.md` "Auth subtitle", "Error or public page"): the
  *   `description` (or `subtitle`) of an `AuthHeader`, `AuthStatusContent`, `DesktopHandoffShell`,
  *   `PublicFileAuthShell`, `ErrorShell` or `WorkspaceStatusCard` that does not end in `.` or `…`.
@@ -172,6 +178,8 @@ const FIXES = {
     'Drop the trailing period: one-line copy (a description, hint, label, placeholder, fallback, inline error, empty line or toast) is not a sentence. Only auth and public page descriptions end in one (.claude/rules/sim-ui-copy.md "Wording").',
   'copy-voice':
     'Reword the copy the detail line quotes as .claude/rules/sim-ui-copy.md "Voice" says: split two thoughts into two short sentences (no semicolon, no `, so` chain), and cut `please`, `in order to`, `lets you` and an opening `You can` (keep `You can restore …` in a delete confirm).',
+  'ui-internal-terms':
+    'Name what the person sees (`Assistant`, `Search`, `Admin`, `No matching options`), never an implementation term such as Mothership, principal, use case, seat class, payload or tag slot (.claude/rules/sim-ui-copy.md "Voice").',
   'page-description-period':
     'End the description with a period: an auth, public or error page description is written as a sentence (.claude/rules/sim-ui-copy.md "Auth subtitle").',
   'client-error-copy':
@@ -1096,13 +1104,22 @@ const ONE_LINE_PROPS = new Set([
  * nothing.
  */
 const ONE_LINE_BINDING =
-  /^[a-z][A-Za-z0-9]*(?:Hint|Reason|Description|Placeholder|Fallback|Label|Title|Error|Message)$/
+  /^[a-z][A-Za-z0-9]*(?:Hint|Reason|Description|Placeholder|Fallback|Label|Title|Error|Message|Consequence)$/
 
 /**
  * A key named for the one line of copy it holds: `unavailableMessage`, `lockReason`,
- * `emptyDescription`. `ariaLabel` is an accessible name, not shown copy.
+ * `emptyDescription`, `revokeConsequence`. `ariaLabel` is an accessible name, not shown copy.
  */
-const ONE_LINE_KEY = /^(?!ariaLabel$)[a-z][A-Za-z0-9]*(?:Message|Reason|Label|Description|Hint)$/
+const ONE_LINE_KEY =
+  /^(?!ariaLabel$)[a-z][A-Za-z0-9]*(?:Message|Reason|Label|Description|Hint|Consequence)$/
+
+/** A prop named for the consequence a confirm states (`revokeConsequence`): one line of copy. */
+const CONSEQUENCE_PROP = /^[a-z][A-Za-z0-9]*Consequence$/
+
+/** A JSX prop whose value is one line of copy: a copy prop, or a `…Consequence`. */
+function isOneLineProp(prop: string): boolean {
+  return ONE_LINE_PROPS.has(prop) || CONSEQUENCE_PROP.test(prop)
+}
 
 /**
  * A local or key named for one line of copy ({@link ONE_LINE_BINDING}, {@link ONE_LINE_KEY}) whose
@@ -1369,7 +1386,7 @@ function findCopyPeriods(file: string, program: Node, oneLine: boolean): Violati
     if (!oneLine) return
     if (node.type === 'JSXAttribute') {
       const prop = jsxAttributeName(node)
-      if (prop && ONE_LINE_PROPS.has(prop) && !shellProps.has(node)) {
+      if (prop && isOneLineProp(prop) && !shellProps.has(node)) {
         flag(node, prop, copyEnds(node.value as Node))
       }
     } else if (node.type === 'VariableDeclarator') {
@@ -1497,21 +1514,39 @@ function copyPieces(node: Node | undefined): string[] {
 }
 
 /**
- * Product copy worded against the voice, in the sinks `copy-period` reads (copy props and keys,
- * copy-named locals, copy helpers and maps, error fallbacks and setters) plus JSX text and a
- * toast's title. A tooltip's `content` and an `aria-label` are not read.
+ * Implementation terms product copy never shows (`sim-ui-copy.md` "Voice"): the names a person
+ * sees are the product's (`Assistant`, `Search`, `Admin`), never the code's. `Service principal`
+ * (Databricks) and `GitHub Copilot` are third-party product names and stay.
  */
-function findCopyVoice(file: string, program: Node): Violation[] {
+const INTERNAL_TERM_PATTERNS: Array<{ pattern: RegExp; fix: string }> = [
+  {
+    pattern:
+      /\b(?:mothership|(?<!GitHub )copilot|(?<!Service )principals?|use[- ]cases?|seat[- ]class(?:es)?|workspace[- ]keys?|orchestrat\w*|sub-?blocks?|hydrat\w*|payloads?|enums?|uuids?|tag slots?|partial results|loaded options)\b/i,
+    fix: 'name what the person sees, not how the code works',
+  },
+]
+
+/**
+ * Product copy that matches a wording rule's patterns, in the sinks `copy-period` reads (copy
+ * props and keys, copy-named locals, copy helpers and maps, error fallbacks and setters) plus JSX
+ * text and a toast's title. A tooltip's `content` and an `aria-label` are not read.
+ */
+function findCopyWording(
+  file: string,
+  program: Node,
+  rule: 'copy-voice' | 'ui-internal-terms',
+  patterns: Array<{ pattern: RegExp; unless?: RegExp; fix: string }>
+): Violation[] {
   const violations: Violation[] = []
   // A plain `toast({ message })`'s title is its `message` key: read once, as the title.
   const toastTitles = new Set<Node>()
   const flag = (node: Node, where: string, value: Node | undefined) => {
     for (const piece of copyPieces(value)) {
       const text = piece.trim()
-      for (const { pattern, unless, fix } of VOICE_PATTERNS) {
+      for (const { pattern, unless, fix } of patterns) {
         if (!pattern.test(text) || unless?.test(text)) continue
         violations.push({
-          rule: 'copy-voice',
+          rule,
           file,
           line: lineOf(node),
           detail: `${where} '${text}' → ${fix}`,
@@ -1532,7 +1567,7 @@ function findCopyVoice(file: string, program: Node): Violation[] {
       flag(node, 'JSX text', node)
     } else if (node.type === 'JSXAttribute') {
       const prop = jsxAttributeName(node)
-      if (prop && ONE_LINE_PROPS.has(prop)) flag(node, prop, node.value as Node)
+      if (prop && isOneLineProp(prop)) flag(node, prop, node.value as Node)
     } else if (node.type === 'VariableDeclarator') {
       const id = node.id as Node
       if (id.type === 'Identifier' && namedOneLine(id.name as string, true, node.init as Node)) {
@@ -1896,7 +1931,15 @@ const CHECKS: Array<Check<CopyRule>> = [
       !METADATA_MODULE.test(f.path) &&
       !f.path.startsWith(EMAIL_TEMPLATES) &&
       /; |, so |[Pp]lease\b|in order to|You can |lets you/i.test(f.source),
-    find: (f, program) => findCopyVoice(f.path, program),
+    find: (f, program) => findCopyWording(f.path, program, 'copy-voice', VOICE_PATTERNS),
+  },
+  {
+    wants: (f) =>
+      (isProductCopy(f) || f.chrome) &&
+      !f.path.startsWith(EMAIL_TEMPLATES) &&
+      INTERNAL_TERM_PATTERNS.some(({ pattern }) => pattern.test(f.source)),
+    find: (f, program) =>
+      findCopyWording(f.path, program, 'ui-internal-terms', INTERNAL_TERM_PATTERNS),
   },
   {
     wants: (f) => isClientCode(f) && /Error\(/.test(f.source),

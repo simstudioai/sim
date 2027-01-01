@@ -4,6 +4,6 @@ import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceI
 
 export default function HomeError({ error, reset }: ErrorBoundaryProps) {
   return (
-    <ErrorState error={error} reset={reset} title="Couldn't load home" loggerName='HomeError' />
+    <ErrorState error={error} reset={reset} title="Couldn't load Home" loggerName='HomeError' />
   )
 }

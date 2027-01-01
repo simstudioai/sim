@@ -49,6 +49,9 @@ const comboboxVariants = cva(
 
 const VIRTUALIZE_OPTION_THRESHOLD = 100
 
+/** Shown when a `truncated` list holds only some of its options and none can be loaded. */
+const TRUNCATED_NOTICE = 'Not all options are shown'
+
 /**
  * Represents a selectable option in the combobox
  */
@@ -749,11 +752,11 @@ const Combobox = memo(
       const isLoadingContinuation = isLoadingMore || isLoadingAll
       const resolvedEmptyMessage =
         truncated && hasActiveSearch
-          ? 'No matches in partial results'
+          ? `No matching options. ${TRUNCATED_NOTICE}`
           : hasMore && hasActiveSearch
-            ? 'No matches in loaded options'
+            ? 'No matching options'
             : hasMore
-              ? 'No options loaded'
+              ? 'No options'
               : emptyMessage ||
                 (searchQuery || (editable && value) ? 'No matching options' : 'No options')
       const retryContinuation = onRetry ?? (hasMore ? continuationAction : undefined)
@@ -791,7 +794,7 @@ const Combobox = memo(
           </Button>
         ) : truncated && filteredOptions.length > 0 ? (
           <div className='py-2 text-center text-caption text-[var(--text-muted)]'>
-            Showing partial results
+            {TRUNCATED_NOTICE}
           </div>
         ) : null
 
