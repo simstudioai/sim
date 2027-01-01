@@ -8,8 +8,11 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
+  freshserviceNextPage,
   freshserviceNumber,
+  freshservicePage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -34,12 +37,14 @@ export const freshserviceListServiceCategoriesTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Workspace ID; the primary workspace when omitted',
     },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(params.domain, '/service_catalog/categories', {
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
+        ...freshservicePage(params),
       }),
   },
   transformResponse: async (response) => {
@@ -50,14 +55,20 @@ export const freshserviceListServiceCategoriesTool: ToolConfig<
         serviceCategories: toArray(data.service_categories).map((entry) =>
           mapFreshservice(entry, FRESHSERVICE_SERVICE_CATEGORY_PROPERTIES)
         ),
+        nextPage: freshserviceNextPage(response),
       },
     }
   },
   outputs: {
     serviceCategories: {
       type: 'array',
-      description: 'Service categories',
+      description: 'Service categories on this page',
       items: { type: 'object', properties: FRESHSERVICE_SERVICE_CATEGORY_PROPERTIES },
+    },
+    nextPage: {
+      type: 'number',
+      description: 'Page to ask for next, or null on the last page',
+      nullable: true,
     },
   },
 }

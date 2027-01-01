@@ -25,7 +25,7 @@ import { describeAirtableError } from '@/tools/airtable/errors'
 import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { describeBambooHRError } from '@/tools/bamboohr/errors'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
-import { describeFreshserviceError } from '@/tools/freshservice/errors'
+import { describeFreshsalesError } from '@/tools/freshsales/errors'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
@@ -37,6 +37,7 @@ import { describeMailchimpError } from '@/tools/mailchimp/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
+import { describeFreshworksError } from '@/tools/shared/freshworks-errors'
 import { describeTableauError } from '@/tools/tableau/errors'
 
 export interface ErrorInfo {
@@ -821,11 +822,18 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
-    id: 'freshservice-errors',
-    description: 'Freshservice errors, naming the request field each one is about',
-    examples: ['Freshservice'],
+    id: 'freshsales-errors',
+    description: 'Freshsales errors: { errors: { code, message } }',
+    examples: ['Freshsales'],
     explicitOnly: true,
-    extract: (errorInfo) => describeFreshserviceError(errorInfo?.data) ?? errorInfo?.statusText,
+    extract: (errorInfo) => describeFreshsalesError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'freshworks-errors',
+    description: 'Freshdesk and Freshservice errors, naming the request field each one is about',
+    examples: ['Freshdesk', 'Freshservice'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeFreshworksError(errorInfo?.data) ?? errorInfo?.statusText,
   },
   {
     id: 'figma-errors',
@@ -989,6 +997,8 @@ export const ErrorExtractorId = {
   PLAIN_TEXT_DATA: 'plain-text-data',
   FRESHSERVICE_ERRORS: 'freshservice-errors',
   FIGMA_ERRORS: 'figma-errors',
+  FRESHSALES_ERRORS: 'freshsales-errors',
+  FRESHWORKS_ERRORS: 'freshworks-errors',
   IRU_ERRORS: 'iru-errors',
   MAILCHIMP_ERRORS: 'mailchimp-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',

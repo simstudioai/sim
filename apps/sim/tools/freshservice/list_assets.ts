@@ -45,7 +45,7 @@ export const freshserviceListAssetsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: "Filter, such as asset_state:'IN STOCK' AND created_at:>'2026-01-01'",
+      description: "Filter, such as asset_state:'In Stock' AND created_at:>'2026-01-01'",
     },
     includeTypeFields: {
       type: 'boolean',
@@ -63,7 +63,7 @@ export const freshserviceListAssetsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'id, created_at or updated_at',
+      description: 'id, created_at, updated_at or name',
     },
     orderType: {
       type: 'string',

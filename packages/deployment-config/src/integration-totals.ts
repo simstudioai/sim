@@ -4,8 +4,8 @@
  * apart from the catalog itself so claims import the counts, not the list.
  */
 export const INTEGRATION_TOTALS = {
-  integrations: 298,
-  actions: 6934,
+  integrations: 300,
+  actions: 7055,
   triggers: 591,
   integrationsWithTriggers: 73,
 } as const

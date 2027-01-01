@@ -870,7 +870,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["spreadsheet", "automation"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "algolia_v2",
@@ -1946,7 +1946,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-02"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "athena_v2",
@@ -2387,7 +2387,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "enrichment"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "appconfig_v2",
@@ -3394,7 +3394,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "microsoft-365"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "azure_data_explorer_v2",
@@ -3572,7 +3572,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd", "project-management"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bamboohr",
@@ -3777,7 +3777,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bitbucket",
@@ -4014,7 +4014,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd", "automation"],
-      "updatedAt": "2026-08-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "bitpont",
@@ -4803,7 +4803,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "calendly_v2",
@@ -4921,7 +4921,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "cbinsights_v2",
@@ -5443,7 +5443,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring", "identity", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "circleback_v2",
@@ -5560,7 +5560,7 @@
       "category": "tools",
       "integrationType": "ai",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "managed_agent",
@@ -5877,7 +5877,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "clickhouse",
@@ -6320,7 +6320,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing", "automation"],
-      "updatedAt": "2026-11-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "cloudflare_v2",
@@ -7527,7 +7527,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["knowledge-base", "content-management", "note-taking"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "context_dev",
@@ -9997,7 +9997,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "enrich_v2",
@@ -10295,7 +10295,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "figma",
@@ -10683,7 +10683,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "fivetran",
@@ -10921,7 +10921,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics", "webhooks", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "flint_v2",
@@ -11070,11 +11070,469 @@
       "updatedAt": "2026-12-17"
     },
     {
+      "type": "freshdesk",
+      "slug": "freshdesk",
+      "name": "Freshdesk",
+      "description": "Manage tickets, contacts, companies and knowledge base articles in Freshdesk",
+      "longDescription": "Create, find, update, merge and forward Freshdesk tickets, reply to customers and add notes with attachments, send outbound emails, track time, manage contacts and companies, look up agents and groups, use canned responses, and write knowledge base articles. What you can reach depends on your Freshdesk plan and the role of the agent whose API key you connect; agents, groups, products and canned responses need an admin.",
+      "bgColor": "#FFFFFF",
+      "iconName": "FreshdeskIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/freshdesk",
+      "operations": [
+        {
+          "name": "Create Ticket",
+          "description": "Create a ticket, optionally with files attached. Give the requester by email, contact ID, phone, Twitter handle, Facebook ID or external ID."
+        },
+        {
+          "name": "Get Ticket",
+          "description": "Read a ticket by ID."
+        },
+        {
+          "name": "List Tickets",
+          "description": "List tickets, newest first. Only tickets created in the past 30 days are returned unless updatedSince is set, and at most 300 pages."
+        },
+        {
+          "name": "Search Tickets",
+          "description": "Find tickets with a filter query on ticket fields and custom fields. Archived tickets are left out, and new changes take a few minutes to show."
+        },
+        {
+          "name": "Update Ticket",
+          "description": "Change the fields of a ticket, such as its status, priority, assignee or custom fields. Only the fields given are changed; the subject and description of outbound tickets cannot be changed."
+        },
+        {
+          "name": "Delete Ticket",
+          "description": "Move a ticket to the trash. Restore Ticket brings it back."
+        },
+        {
+          "name": "Restore Ticket",
+          "description": "Bring a deleted ticket back from the trash."
+        },
+        {
+          "name": "Create Outbound Email",
+          "description": "Email a customer first, as a new ticket. It is assigned to the sending agent and closed by default, and its subject and description cannot be changed later."
+        },
+        {
+          "name": "Forward Ticket",
+          "description": "Forward a ticket by email to people outside the helpdesk."
+        },
+        {
+          "name": "Merge Tickets",
+          "description": "Merge duplicate tickets into a primary ticket, which keeps the conversations of the others."
+        },
+        {
+          "name": "List Watchers",
+          "description": "List the agents watching a ticket."
+        },
+        {
+          "name": "Add Watcher",
+          "description": "Make an agent a watcher of a ticket, so they are emailed about its updates."
+        },
+        {
+          "name": "Unwatch Ticket",
+          "description": "Stop watching a ticket as the agent whose API key the credential uses, so they are no longer emailed about its updates."
+        },
+        {
+          "name": "List Ticket Fields",
+          "description": "List the built-in and custom ticket fields with their names and allowed values, for use in custom fields and filter queries."
+        },
+        {
+          "name": "List Conversations",
+          "description": "List the replies and notes on a ticket, oldest first."
+        },
+        {
+          "name": "Reply to Ticket",
+          "description": "Send a reply to the requester of a ticket by email, optionally with files attached."
+        },
+        {
+          "name": "Add Note",
+          "description": "Add a note to a ticket, private to agents by default, optionally notifying people and attaching files."
+        },
+        {
+          "name": "Update Note",
+          "description": "Change the text of a note. Only public and private notes can be edited, not replies."
+        },
+        {
+          "name": "Delete Conversation",
+          "description": "Delete a reply or note from a ticket."
+        },
+        {
+          "name": "Create Contact",
+          "description": "Add a contact (customer). Give a name and at least one of email, phone, mobile, Twitter handle or external ID."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Read a contact by ID."
+        },
+        {
+          "name": "List Contacts",
+          "description": "List contacts in alphabetical order, optionally by email, phone, company, state or type. Blocked and deleted contacts only show with that state."
+        },
+        {
+          "name": "Search Contacts",
+          "description": "Find contacts by the start of a word in their name, ignoring case. \"jon\" finds John Jonz, \"hn\" does not."
+        },
+        {
+          "name": "Filter Contacts",
+          "description": "Find contacts with a filter query on contact fields and custom fields. Deleted contacts are left out, and new changes take a few minutes to show."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Change the details of a contact. Only the fields given are changed."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Soft-delete a contact. Restore Contact brings it back."
+        },
+        {
+          "name": "Permanently Delete Contact",
+          "description": "Erase a contact and all of their tickets for good, such as for a GDPR request. The contact must be soft-deleted first unless force is set. This cannot be undone."
+        },
+        {
+          "name": "Restore Contact",
+          "description": "Bring back a soft-deleted contact."
+        },
+        {
+          "name": "Merge Contacts",
+          "description": "Merge duplicate contacts into a primary contact. When both have a phone, mobile, Twitter handle or external ID, say which one to keep."
+        },
+        {
+          "name": "Send Contact Invite",
+          "description": "Email a contact an activation link so they can sign in to the customer portal."
+        },
+        {
+          "name": "List Contact Fields",
+          "description": "List the built-in and custom contact fields with their names and allowed values, for use in custom fields and Filter Contacts queries."
+        },
+        {
+          "name": "Create Company",
+          "description": "Add a company, so the tickets of its contacts can be grouped under it."
+        },
+        {
+          "name": "Get Company",
+          "description": "Read a company by ID."
+        },
+        {
+          "name": "List Companies",
+          "description": "List companies, optionally only those updated since a time."
+        },
+        {
+          "name": "Search Companies",
+          "description": "Find companies by the start of a word in their name, ignoring case. \"acme\" finds Acme Inc., \"cme\" does not."
+        },
+        {
+          "name": "Filter Companies",
+          "description": "Find companies with a filter query on company fields and custom fields. Deleted companies are left out, and new changes take a few minutes to show."
+        },
+        {
+          "name": "Update Company",
+          "description": "Change the details of a company. Only the fields given are changed."
+        },
+        {
+          "name": "Delete Company",
+          "description": "Delete a company for good. Its contacts are kept but no longer linked to it. This cannot be undone."
+        },
+        {
+          "name": "List Company Fields",
+          "description": "List the built-in and custom company fields with their names and allowed values, for use in custom fields and Filter Companies queries."
+        },
+        {
+          "name": "List Agents",
+          "description": "List agents in alphabetical order, optionally by email, phone or full-time or occasional. Needs an admin API key."
+        },
+        {
+          "name": "Get Agent",
+          "description": "Read an agent by user ID. Needs an admin API key."
+        },
+        {
+          "name": "Get Current Agent",
+          "description": "Read the agent whose API key the credential uses."
+        },
+        {
+          "name": "Search Agents",
+          "description": "Find agents by the start of a word in their name or email, ignoring case. Needs an admin API key."
+        },
+        {
+          "name": "List Groups",
+          "description": "List agent groups. Needs an admin API key."
+        },
+        {
+          "name": "Get Group",
+          "description": "Read an agent group, including the IDs of its agents. Needs an admin API key."
+        },
+        {
+          "name": "List Time Entries",
+          "description": "List time logged on one ticket, or across the helpdesk filtered by company, agent, date or billable. The filters apply only without a ticket ID."
+        },
+        {
+          "name": "Create Time Entry",
+          "description": "Log time on a ticket. Without timeSpent, or with a startTime, a timer starts instead unless timerRunning is false."
+        },
+        {
+          "name": "Update Time Entry",
+          "description": "Change a time entry. The start time and agent cannot change while its timer runs, and timerRunning must differ from its current value."
+        },
+        {
+          "name": "Start or Stop Timer",
+          "description": "Start the timer of a time entry when it is stopped, or stop it when it runs."
+        },
+        {
+          "name": "Delete Time Entry",
+          "description": "Delete a time entry for good. This cannot be undone."
+        },
+        {
+          "name": "List Canned Response Folders",
+          "description": "List the folders of canned responses (saved reply templates). Needs an admin API key."
+        },
+        {
+          "name": "List Canned Responses",
+          "description": "List the canned responses in a folder, with their content. Needs an admin API key."
+        },
+        {
+          "name": "Get Canned Response",
+          "description": "Read a canned response. Its content keeps placeholders such as {{ticket.agent.name}}, which Freshdesk fills in only when an agent uses it in the helpdesk."
+        },
+        {
+          "name": "Create Canned Response",
+          "description": "Save a new canned response (reply template) in a folder. Needs an admin API key."
+        },
+        {
+          "name": "List Solution Categories",
+          "description": "List the knowledge base categories."
+        },
+        {
+          "name": "List Solution Folders",
+          "description": "List the knowledge base folders in a category."
+        },
+        {
+          "name": "List Articles",
+          "description": "List the knowledge base articles in a folder."
+        },
+        {
+          "name": "Get Article",
+          "description": "Read a knowledge base article by ID."
+        },
+        {
+          "name": "Create Article",
+          "description": "Write a knowledge base article in a folder, as a draft or published."
+        },
+        {
+          "name": "Update Article",
+          "description": "Change a knowledge base article. Only the fields given are changed; setting only status 1 unpublishes it."
+        },
+        {
+          "name": "Delete Article",
+          "description": "Delete a knowledge base article and all its translations. This cannot be undone."
+        },
+        {
+          "name": "Search Articles",
+          "description": "Search knowledge base articles by keyword."
+        },
+        {
+          "name": "List Products",
+          "description": "List the products the helpdesk supports. Needs an admin API key."
+        }
+      ],
+      "operationCount": 63,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "freshdesk",
+      "category": "tools",
+      "integrationType": "support",
+      "tags": ["ticketing", "customer-support", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
+      "type": "freshsales",
+      "slug": "freshsales",
+      "name": "Freshsales",
+      "description": "Manage contacts, accounts, deals and sales activities in Freshsales",
+      "longDescription": "Create, find, update, upsert and delete Freshsales contacts, accounts and deals; list them from saved views; search by name or email and look up contacts by an exact field value; add notes; create and complete tasks; schedule appointments; log sales activities; and read contact timelines and field definitions. Connects with a Freshsales API key and bundle alias; the key sees only what its user can.",
+      "bgColor": "#FFFFFF",
+      "iconName": "FreshsalesIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/freshsales",
+      "operations": [
+        {
+          "name": "Create Contact",
+          "description": "Create a contact. Freshsales needs an email, an emails list, a mobile number or an external ID to identify them."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Get a contact by ID."
+        },
+        {
+          "name": "List Contacts",
+          "description": "List the contacts in a view, 25 per page. Use List Views to find the view ID, such as All Contacts."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Update a contact. Only the fields given change."
+        },
+        {
+          "name": "Upsert Contact",
+          "description": "Update the contact whose uniqueField matches uniqueValue, or create it when none does."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Delete a contact."
+        },
+        {
+          "name": "List Contact Activities",
+          "description": "List the timeline of a contact: stage changes, appointments, emails and other activity."
+        },
+        {
+          "name": "Lookup Contacts",
+          "description": "Find contacts whose email, name or custom field exactly matches a value, such as every contact with one email address."
+        },
+        {
+          "name": "Create Account",
+          "description": "Create an account (a company you sell to)."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get an account by ID."
+        },
+        {
+          "name": "List Accounts",
+          "description": "List the accounts in a view, 25 per page. Use List Views to find the view ID, such as All Accounts."
+        },
+        {
+          "name": "Update Account",
+          "description": "Update an account. Only the fields given change."
+        },
+        {
+          "name": "Upsert Account",
+          "description": "Update the account whose uniqueField matches uniqueValue, or create it when none does. Creating one needs a name: set name, or match on name."
+        },
+        {
+          "name": "Delete Account",
+          "description": "Delete an account, and optionally its contacts and open deals."
+        },
+        {
+          "name": "Create Deal",
+          "description": "Create a deal. Link it to an existing account by salesAccountId, or create one by salesAccountName."
+        },
+        {
+          "name": "Get Deal",
+          "description": "Get a deal by ID."
+        },
+        {
+          "name": "List Deals",
+          "description": "List the deals in a view, 25 per page. Use List Views to find the view ID, such as Open Deals."
+        },
+        {
+          "name": "Update Deal",
+          "description": "Update a deal. Only the fields given change. Use dealStageId to move it through the pipeline."
+        },
+        {
+          "name": "Upsert Deal",
+          "description": "Update the deal whose uniqueField matches uniqueValue, or create it when none does."
+        },
+        {
+          "name": "Delete Deal",
+          "description": "Delete a deal."
+        },
+        {
+          "name": "List Views",
+          "description": "List the saved views of contacts, accounts or deals, such as All Contacts or Open Deals, to get the view ID the List tools need."
+        },
+        {
+          "name": "List Fields",
+          "description": "List the fields of contacts, accounts, deals or sales activities, with internal names for custom fields and the choices of dropdowns."
+        },
+        {
+          "name": "Create Note",
+          "description": "Add a note to a contact, account or deal."
+        },
+        {
+          "name": "Update Note",
+          "description": "Update the text of a note, or move it to another record."
+        },
+        {
+          "name": "Delete Note",
+          "description": "Delete a note."
+        },
+        {
+          "name": "Create Task",
+          "description": "Create a task on a contact, account or deal and assign it to a user."
+        },
+        {
+          "name": "Get Task",
+          "description": "Get a task by ID."
+        },
+        {
+          "name": "List Tasks",
+          "description": "List tasks that match one filter, such as open tasks."
+        },
+        {
+          "name": "Update Task",
+          "description": "Update a task. Set status to 1 to mark it done."
+        },
+        {
+          "name": "Delete Task",
+          "description": "Delete a task."
+        },
+        {
+          "name": "Create Appointment",
+          "description": "Create an appointment, optionally on a contact, account or deal, and invite users and contacts."
+        },
+        {
+          "name": "Get Appointment",
+          "description": "Get an appointment by ID."
+        },
+        {
+          "name": "List Appointments",
+          "description": "List appointments that match one filter: open for upcoming ones or complete for past ones."
+        },
+        {
+          "name": "Update Appointment",
+          "description": "Update an appointment. Only the fields given change."
+        },
+        {
+          "name": "Delete Appointment",
+          "description": "Delete an appointment."
+        },
+        {
+          "name": "Create Sales Activity",
+          "description": "Log a sales activity, such as a meeting or demo, on a contact, account or deal."
+        },
+        {
+          "name": "Get Sales Activity",
+          "description": "Get a sales activity by ID."
+        },
+        {
+          "name": "List Sales Activities",
+          "description": "List sales activities, such as meetings, demos and calls that were logged."
+        },
+        {
+          "name": "Update Sales Activity",
+          "description": "Update a sales activity. Only the fields given change."
+        },
+        {
+          "name": "Delete Sales Activity",
+          "description": "Delete a sales activity."
+        },
+        {
+          "name": "Search",
+          "description": "Search contacts, accounts, deals and users by name or email. Returns up to 100 matches with their type and ID."
+        }
+      ],
+      "operationCount": 41,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "freshsales",
+      "category": "tools",
+      "integrationType": "sales",
+      "tags": ["sales-engagement", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "freshservice",
       "slug": "freshservice",
       "name": "Freshservice",
       "description": "Manage tickets, assets, changes and requests in Freshservice",
-      "longDescription": "Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, look after requesters and agents, write knowledge articles, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.",
+      "longDescription": "Create, find and update Freshservice tickets, reply to requesters, add notes and tasks, attach and download files, order from the service catalog, ask for approval, manage problems, changes and releases, keep assets and their relationships current, add and look after requesters and agents, reuse canned responses, read satisfaction survey responses, write knowledge articles, keep custom object records current, and raise onboarding and offboarding requests. Approvals are decided by the approvers in Freshservice. A Freshservice workflow can also start a Sim workflow. What you can reach depends on your Freshservice plan and the role of the agent whose API key you connect.",
       "bgColor": "#FFFFFF",
       "iconName": "FreshserviceIcon",
       "docsUrl": "https://docs.sim.ai/integrations/freshservice",
@@ -11093,7 +11551,7 @@
         },
         {
           "name": "Search Tickets",
-          "description": "Find tickets with a filter query. Returns 30 per page."
+          "description": "Find tickets with a filter query, 30 per page unless perPage says otherwise."
         },
         {
           "name": "Update Ticket",
@@ -11140,6 +11598,26 @@
           "description": "Edit a note on a ticket. Replies cannot be edited."
         },
         {
+          "name": "Delete Conversation",
+          "description": "Delete a reply or note from a ticket. Deleting a reply does not recall the email the requester received."
+        },
+        {
+          "name": "Get CSAT Response",
+          "description": "Read the requester's satisfaction survey response on a ticket."
+        },
+        {
+          "name": "List Canned Response Folders",
+          "description": "List the folders of canned responses."
+        },
+        {
+          "name": "List Canned Responses",
+          "description": "List canned responses, the saved replies agents reuse, from one folder or the whole workspace."
+        },
+        {
+          "name": "Get Canned Response",
+          "description": "Read a canned response, with its HTML content and attachments."
+        },
+        {
           "name": "Create Task",
           "description": "Add a task to a ticket, problem, change or release."
         },
@@ -11152,12 +11630,16 @@
           "description": "Change a task on a ticket, problem, change or release."
         },
         {
+          "name": "Delete Task",
+          "description": "Permanently delete a task from a ticket, problem, change or release. It cannot be restored."
+        },
+        {
           "name": "List Time Entries",
           "description": "List the time logged on a ticket."
         },
         {
           "name": "Create Time Entry",
-          "description": "Log time an agent spent on a ticket."
+          "description": "Log time an agent spent on a ticket, or start a timer for it."
         },
         {
           "name": "Get Time Entry",
@@ -11276,6 +11758,14 @@
           "description": "Change the fields of a release. Fields left out stay as they are."
         },
         {
+          "name": "Delete Problem, Change or Release",
+          "description": "Move a problem, change or release to the trash; Restore Problem, Change or Release brings it back. Deleting a problem unlinks its incidents, changes and assets."
+        },
+        {
+          "name": "Restore Problem, Change or Release",
+          "description": "Restore a deleted problem, change or release from the trash. Links removed when a problem was deleted are not restored."
+        },
+        {
           "name": "List Record Fields",
           "description": "List the fields of problems, changes or releases, with the names and allowed values of custom fields."
         },
@@ -11337,7 +11827,7 @@
         },
         {
           "name": "Delete Relationships",
-          "description": "Delete relationships by ID."
+          "description": "Delete up to 100 relationships by ID. When only some can be deleted, failed lists the others."
         },
         {
           "name": "List IT Asset Management Records",
@@ -11349,7 +11839,7 @@
         },
         {
           "name": "List Requesters",
-          "description": "List requesters, or find them with a query. Queries return 30 per page and stop at page 40; results can lag recent changes by a few minutes."
+          "description": "List requesters, or find them with a query. A query ignores the other filters and the order, stops at page 40, and can lag recent changes by a few minutes."
         },
         {
           "name": "Create Requester",
@@ -11373,7 +11863,7 @@
         },
         {
           "name": "Convert Requester to Agent",
-          "description": "Turn a requester into an occasional agent with the SD Agent role and no group memberships, keeping the same user ID."
+          "description": "Turn a requester into an occasional agent with no group memberships, keeping the same user ID; the roles they get are in the result. The requester needs a primary email, and their secondary emails are removed."
         },
         {
           "name": "Forget Requester",
@@ -11381,11 +11871,19 @@
         },
         {
           "name": "List Agents",
-          "description": "List agents, or find them with a query. Queries return 30 per page and stop at page 40. Needs the Manage Agents permission."
+          "description": "List agents, or find them with a query. A query ignores email, state and externalId and stops at page 40. Needs the Manage Agents permission."
         },
         {
           "name": "Get Agent",
           "description": "Read an agent by user ID, including whether the account is active. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Create Agent",
+          "description": "Add an agent, full-time by default. To make an existing requester an agent, use Convert Requester to Agent. Needs the Manage Agents permission."
+        },
+        {
+          "name": "Update Agent",
+          "description": "Change an agent's details, roles or groups. Fields left out stay as they are; roles, groups, departments and workspaces sent replace the current ones. Needs the Manage Agents permission."
         },
         {
           "name": "Deactivate Agent",
@@ -11406,6 +11904,10 @@
         {
           "name": "List Agent Groups",
           "description": "List agent groups in a workspace."
+        },
+        {
+          "name": "List Roles",
+          "description": "List agent and admin roles, to find the role IDs for Create or Update Agent. Needs the View Roles permission."
         },
         {
           "name": "List Requester Groups",
@@ -11457,7 +11959,7 @@
         },
         {
           "name": "Create Article",
-          "description": "Write a solution article."
+          "description": "Write a solution article, as a draft unless a status is given."
         },
         {
           "name": "Update Article",
@@ -11482,9 +11984,33 @@
         {
           "name": "List Lifecycle Tickets",
           "description": "List the tickets of an onboarding or offboarding request."
+        },
+        {
+          "name": "List Custom Objects",
+          "description": "List the custom objects of the account, to find their IDs."
+        },
+        {
+          "name": "Get Custom Object",
+          "description": "Read a custom object with its fields and dropdown choices, to know what a record takes."
+        },
+        {
+          "name": "List Custom Object Records",
+          "description": "List the records of a custom object, optionally filtered by a query."
+        },
+        {
+          "name": "Create Custom Object Record",
+          "description": "Add a record to a custom object."
+        },
+        {
+          "name": "Update Custom Object Record",
+          "description": "Change fields of a custom object record. Fields left out stay as they are."
+        },
+        {
+          "name": "Delete Custom Object Record",
+          "description": "Delete a record from a custom object."
         }
       ],
-      "operationCount": 101,
+      "operationCount": 118,
       "triggers": [
         {
           "id": "freshservice_webhook",
@@ -11498,7 +12024,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["ticketing", "customer-support", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gamma_v2",
@@ -12209,7 +12735,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gitlab_v2",
@@ -12521,7 +13047,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gmail_v2",
@@ -12680,7 +13206,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["google-workspace", "messaging"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "gong_v2",
@@ -12828,7 +13354,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["meeting", "sales-engagement", "speech-to-text"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_ads",
@@ -13121,7 +13647,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["calendar", "scheduling", "google-workspace"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_contacts",
@@ -13458,7 +13984,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["cloud", "google-workspace", "document-processing"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_forms",
@@ -13521,7 +14047,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["google-workspace", "forms", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_groups",
@@ -13906,7 +14432,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["spreadsheet", "google-workspace", "data-analytics"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "google_slides_v2",
@@ -14571,7 +15097,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "granola_v2",
@@ -14649,7 +15175,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "greenhouse_v2",
@@ -14911,7 +15437,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-10-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "greptile",
@@ -15251,7 +15777,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "webhooks"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "hex_v2",
@@ -15640,7 +16166,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["marketing", "sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "huggingface_v2",
@@ -16039,7 +16565,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "infisical_v2",
@@ -16266,7 +16792,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "intercom_v3",
@@ -16442,7 +16968,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "messaging"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "iru",
@@ -17033,7 +17559,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "monitoring", "automation"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jina",
@@ -17370,7 +17896,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jira_service_management",
@@ -17589,7 +18115,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jotform_v2",
@@ -17788,7 +18314,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["forms", "automation", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "jumpcloud",
@@ -18910,7 +19436,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["sales-engagement", "email-marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "linear_v2",
@@ -19515,7 +20041,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "linkedin",
@@ -19756,7 +20282,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "logfire_v2",
@@ -20064,7 +20590,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "luma_v2",
@@ -21464,7 +21990,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "microsoft-365"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "microsoft_word",
@@ -22186,7 +22712,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "automation", "agentic"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "monday",
@@ -22325,7 +22851,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mongodb",
@@ -22879,7 +23405,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["note-taking", "knowledge-base", "content-management"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "obsidian",
@@ -23268,7 +23794,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "onedrive",
@@ -23830,7 +24356,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["meeting", "note-taking", "speech-to-text"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "outlook",
@@ -24001,7 +24527,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["microsoft-365", "messaging", "automation"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "pagerduty_v2",
@@ -24113,7 +24639,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "palantir_foundry",
@@ -25574,7 +26100,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "planetscale_v2",
@@ -26885,7 +27411,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "automation", "data-analytics"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "quiver_v3",
@@ -27741,7 +28267,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "messaging"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "revenuecat",
@@ -27832,7 +28358,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "subscriptions"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "rippling_v2",
@@ -28716,7 +29242,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "s3_v2",
@@ -29210,7 +29736,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "customer-support"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sap_concur",
@@ -29929,7 +30455,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "webhooks"],
-      "updatedAt": "2026-08-18"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sendgrid_v2",
@@ -30113,7 +30639,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["error-tracking", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "serper",
@@ -30492,7 +31018,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "sftp_v2",
@@ -31311,7 +31837,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-12-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "smartlead_v2",
@@ -33151,7 +33677,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "subscriptions", "webhooks"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "supabase_v2",
@@ -33702,7 +34228,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "temporal",
@@ -34083,7 +34609,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["marketing", "content-management"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "tinybird_v2",
@@ -34707,7 +35233,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "twilio_voice_v2",
@@ -34746,7 +35272,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "text-to-speech"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "typeform_v2",
@@ -34805,7 +35331,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["forms", "data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "upstash_v2",
@@ -35573,7 +36099,7 @@
       "category": "tools",
       "integrationType": "marketing",
       "tags": ["content-management", "seo"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "whatsapp_v2",
@@ -35632,7 +36158,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation", "customer-support", "marketing"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "wikipedia",
@@ -36511,7 +37037,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zep_v2",
@@ -36743,7 +37269,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zoom",
@@ -36835,7 +37361,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["meeting", "calendar", "scheduling"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "zoominfo_v2",

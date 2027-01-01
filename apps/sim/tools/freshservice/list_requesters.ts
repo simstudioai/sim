@@ -26,7 +26,7 @@ export const freshserviceListRequestersTool: ToolConfig<
   id: 'freshservice_list_requesters',
   name: 'Freshservice List Requesters',
   description:
-    'List requesters, or find them with a query. Queries return 30 per page and stop at page 40; results can lag recent changes by a few minutes.',
+    'List requesters, or find them with a query. A query ignores the other filters and the order, stops at page 40, and can lag recent changes by a few minutes.',
   version: '1.0.0',
   effect: 'read',
   oauth: FRESHSERVICE_OAUTH,
@@ -52,17 +52,50 @@ export const freshserviceListRequestersTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Include agents; needs the Manage Agents permission',
     },
+    active: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only active (true) or deactivated (false) requesters; both when omitted',
+    },
+    externalId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only the requester with this ID from an identity provider',
+    },
+    orderBy: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Field to sort by: name (default), email, phone or location_name',
+    },
+    orderType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sort order: asc (default) or desc',
+    },
     ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
     url: (params) =>
-      freshserviceUrl(params.domain, '/requesters', {
-        email: params.email?.trim(),
-        query: freshserviceFilter(params.query),
-        include_agents: params.includeAgents || undefined,
-        ...freshservicePage(params.query?.trim() ? { page: params.page } : params),
-      }),
+      params.query?.trim()
+        ? freshserviceUrl(params.domain, '/requesters', {
+            query: freshserviceFilter(params.query),
+            include_agents: params.includeAgents || undefined,
+            ...freshservicePage(params),
+          })
+        : freshserviceUrl(params.domain, '/requesters', {
+            email: params.email?.trim(),
+            include_agents: params.includeAgents || undefined,
+            active: params.active,
+            external_id: params.externalId?.trim() || undefined,
+            order_by: params.orderBy?.trim() || undefined,
+            order_type: params.orderType?.trim() || undefined,
+            ...freshservicePage(params),
+          }),
   },
   transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
@@ -77,6 +110,7 @@ export const freshserviceListRequestersTool: ToolConfig<
           ? freshserviceFilteredNextPage(response, {
               count: entries.length,
               page: params.page,
+              perPage: params.perPage,
               lastPage: 40,
             })
           : freshserviceNextPage(response),

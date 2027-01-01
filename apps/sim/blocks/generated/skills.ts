@@ -2565,6 +2565,79 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Audit Requirement Changes\n\n## Steps\n1. Identify the project, branch, and entity IDs.\n2. Read history pages, preserving the same scope and passing each nextCursor.\n3. If a rebase invalidates the cursor, restart from the first page.\n4. Correlate changes with the current entity values.\n\n## Output\nReport actors, timestamps, and field or relationship changes without treating a partial history page as complete.',
     },
   ],
+  freshdesk: [
+    {
+      name: 'triage-ticket',
+      description: 'Read a Freshdesk ticket, set its priority, type and group, and note why.',
+      content:
+        '# Triage Ticket\n\nRoute a new Freshdesk ticket to the right team.\n\n## Steps\n1. Run Get Ticket to read the subject, description and requester.\n2. Run List Groups to find the group that owns this kind of issue.\n3. Run Update Ticket to set the priority (1 low to 4 urgent), the ticket type and the group ID.\n4. Run Add Note with a short private note that explains the choice.\n\n## Output\nThe priority, type and group set, and the reason.',
+    },
+    {
+      name: 'suggest-reply-from-knowledge-base',
+      description:
+        'Find knowledge base articles that answer a Freshdesk ticket and leave a suggested reply for the agent.',
+      content:
+        '# Suggest Reply From Knowledge Base\n\nHelp an agent answer a ticket with existing articles.\n\n## Steps\n1. Run Get Ticket to read the question.\n2. Run Search Articles with the key terms from the question.\n3. Run Get Article on the best matches to read their content.\n4. Run Add Note with a private draft reply that links to the articles.\n\n## Output\nThe draft reply and the articles it is based on.',
+    },
+    {
+      name: 'summarize-ticket-thread',
+      description: 'Summarize the replies and notes on a Freshdesk ticket for a handoff.',
+      content:
+        '# Summarize Ticket Thread\n\nSum up a long Freshdesk ticket so another agent can pick it up.\n\n## Steps\n1. Run Get Ticket for the subject, status and requester.\n2. Run List Conversations, following nextPage until it is null, to read every reply and note.\n3. Write a summary of the problem, what has been tried, and what the customer is waiting for.\n4. Optionally run Add Note to keep the summary on the ticket as a private note.\n\n## Output\nA short summary with the open question and the next step.',
+    },
+    {
+      name: 'find-overdue-tickets',
+      description: 'List open Freshdesk tickets that are past their due time.',
+      content:
+        "# Find Overdue Tickets\n\nFind tickets that missed their resolution target.\n\n## Steps\n1. Run Search Tickets with a query such as status:2 AND due_by:<'YYYY-MM-DD' using today's date.\n2. Follow nextPage until it is null (at most 10 pages of 30).\n3. For each ticket note the priority, group and responder.\n\n## Output\nThe overdue tickets grouped by group, with the oldest first.",
+    },
+    {
+      name: 'merge-duplicate-contacts',
+      description: 'Find and merge duplicate Freshdesk contacts for the same person.',
+      content:
+        "# Merge Duplicate Contacts\n\nClean up contacts that belong to one person.\n\n## Steps\n1. Run Search Contacts with the person's name, or List Contacts with their email.\n2. Run Get Contact on each match and confirm they are the same person.\n3. Run Merge Contacts with the contact to keep and the others, giving the email, phone or mobile to keep when both have one.\n\n## Output\nThe contact kept and the contacts merged into it.",
+    },
+    {
+      name: 'log-billable-time',
+      description: 'Log billable time worked on a Freshdesk ticket.',
+      content:
+        '# Log Billable Time\n\nRecord time spent on a customer ticket.\n\n## Steps\n1. Run Get Current Agent to find your agent ID, or use the agent named.\n2. Run Create Time Entry on the ticket with timeSpent as hh:mm, billable set to true, and a note on the work.\n\n## Output\nThe time entry ID and the time logged.',
+    },
+  ],
+  freshsales: [
+    {
+      name: 'log-sales-call',
+      description:
+        'Log a sales call or meeting in Freshsales as a sales activity on the right contact or deal.',
+      content:
+        '# Log Sales Call\n\nRecord a conversation with a prospect in Freshsales.\n\n## Steps\n1. Run Lookup Contacts on the email, or Search, to find the contact or deal ID.\n2. Run List Fields for sales activities to find the sales activity type ID, such as a call or meeting.\n3. Run Create Sales Activity with a title, start and end time, owner, the related record, and notes summarizing what was discussed.\n4. If next steps were agreed, run Create Task with a due date for the owner.\n\n## Output\nThe activity and any task created, with their IDs.',
+    },
+    {
+      name: 'capture-inbound-lead',
+      description:
+        'Create or update a Freshsales contact from an inbound lead without making duplicates.',
+      content:
+        '# Capture Inbound Lead\n\nAdd a new lead to Freshsales, matching existing contacts by email.\n\n## Steps\n1. Run Upsert Contact matching on emails with the lead email, and set name, phone, job title and source fields.\n2. If the lead names a company, run Search for the account and, if found, link it through Accounts on the contact.\n3. Run Create Task for the contact owner to follow up.\n\n## Output\nThe contact ID, whether it was new, and the follow-up task.',
+    },
+    {
+      name: 'update-deal-stage',
+      description: 'Move a Freshsales deal to a new stage and record why.',
+      content:
+        '# Update Deal Stage\n\nAdvance or close a deal in Freshsales.\n\n## Steps\n1. Run Search for the deal by name, or Get Deal with its ID.\n2. Run List Fields for deals to find the stage ID for the target stage and, for a lost deal, the lost reason ID.\n3. Run Update Deal with the new deal stage ID, and the lost reason when the stage is Lost.\n4. Run Create Note on the deal explaining the change.\n\n## Output\nThe deal with its new stage and the note.',
+    },
+    {
+      name: 'pipeline-review',
+      description: 'Summarize open Freshsales deals for a pipeline review.',
+      content:
+        '# Pipeline Review\n\nPrepare a summary of the open pipeline.\n\n## Steps\n1. Run List Views for deals and pick the Open Deals view.\n2. Run List Deals for that view, following nextPage until it is empty.\n3. Group deals by stage and owner, totalling amounts, and flag deals whose expected close date has passed.\n\n## Output\nPipeline value by stage, deals at risk, and their owners.',
+    },
+    {
+      name: 'schedule-customer-meeting',
+      description: 'Book a Freshsales appointment with a contact and the account owner.',
+      content:
+        '# Schedule Customer Meeting\n\nPut a meeting on the Freshsales calendar.\n\n## Steps\n1. Run Lookup Contacts on the email to find the contact ID and owner.\n2. Run Create Appointment with a title, start and end time, time zone, the contact as the related record, and the owner and contact as attendees.\n\n## Output\nThe appointment ID and time.',
+    },
+  ],
   freshservice: [
     {
       name: 'triage-ticket',
@@ -2583,6 +2656,24 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Find stalled Freshservice approvals and remind the approvers.',
       content:
         '# Chase Approvals\n\nMove stalled approvals forward in Freshservice.\n\n## Steps\n1. Run List Approvals filtered to requested status.\n2. For each approval waiting too long, run Send Approval Reminder.\n3. Only run Cancel Approval when the request is no longer needed.\n\n## Output\nA list of approvals with how long each has waited and the action taken.',
+    },
+    {
+      name: 'reply-with-canned-response',
+      description: 'Answer a Freshservice ticket with the best-matching canned response.',
+      content:
+        '# Reply with Canned Response\n\nAnswer a common request with an approved canned response.\n\n## Steps\n1. Run Get Ticket to read the subject and description.\n2. Run List Canned Responses, in a folder when one is known, and pick the response that fits.\n3. Run Get Canned Response for its HTML content.\n4. Run Reply to Ticket with that content, filling in names or details from the ticket.\n\n## Output\nThe canned response used and the reply sent.',
+    },
+    {
+      name: 'onboard-service-desk-agent',
+      description: 'Add a new Freshservice agent with the right roles and groups.',
+      content:
+        '# Onboard Service Desk Agent\n\nGive a new IT team member agent access in Freshservice.\n\n## Steps\n1. Run List Agents with their email to make sure they are not an agent already; if they are a requester, use Convert Requester to Agent instead.\n2. Run List Roles and List Agent Groups to find the role and group IDs.\n3. Run Create Agent with their name, email, roles and groups, as occasional when they only sign in now and then.\n\n## Output\nThe new agent ID with the roles and groups given.',
+    },
+    {
+      name: 'sync-custom-object-records',
+      description: 'Keep a Freshservice custom object in step with a list from another system.',
+      content:
+        '# Sync Custom Object Records\n\nMirror reference data, such as vendors or approvers, into a Freshservice custom object.\n\n## Steps\n1. Run List Custom Objects to find the object, then Get Custom Object for its field names.\n2. Run List Custom Object Records with a query to find existing records.\n3. Run Create Custom Object Record for new entries and Update Custom Object Record for changed ones, using bo_display_id as the record ID.\n4. Run Delete Custom Object Record only for entries removed at the source.\n\n## Output\nCounts of records created, updated and deleted.',
     },
   ],
   gamma: [

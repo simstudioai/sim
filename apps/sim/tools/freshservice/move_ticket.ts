@@ -54,6 +54,13 @@ export const freshserviceMoveTicketTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'User ID of the agent to assign',
     },
+    requesterId: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Freshservice for MSPs only, and required there: user ID of the contact in the new client to set as requester',
+    },
   },
   request: {
     ...FRESHSERVICE_WRITE,
@@ -68,6 +75,7 @@ export const freshserviceMoveTicketTool: ToolConfig<
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
         group_id: freshserviceNumber(params.groupId, 'groupId'),
         responder_id: freshserviceNumber(params.responderId, 'responderId'),
+        requester_id: freshserviceNumber(params.requesterId, 'requesterId'),
       }),
   },
   transformResponse: async (response) => {

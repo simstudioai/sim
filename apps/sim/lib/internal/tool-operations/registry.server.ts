@@ -1192,6 +1192,11 @@ const ZOOM_TOOL_IDS = ['zoom_get_meeting_recordings'] as const
 const ZOHO_DESK_TOOL_IDS = ['zoho_desk_get_attachment'] as const
 
 const BREVO_TOOL_IDS = ['brevo_send_email'] as const
+const FRESHDESK_TOOL_IDS = [
+  'freshdesk_create_ticket',
+  'freshdesk_reply_to_ticket',
+  'freshdesk_add_note',
+] as const
 
 const FRESHSERVICE_TOOL_IDS = [
   'freshservice_create_ticket',
@@ -1983,6 +1988,9 @@ registerFamily(handlerLoaders, ZOHO_DESK_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, BREVO_TOOL_IDS, async () => {
   return (await import('@/lib/internal/brevo/execute-tool')).executeBrevoTool
+})
+registerFamily(handlerLoaders, FRESHDESK_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/freshdesk/execute-tool')).executeFreshdeskTool
 })
 registerFamily(handlerLoaders, FRESHSERVICE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/freshservice/execute-tool')).executeFreshserviceTool

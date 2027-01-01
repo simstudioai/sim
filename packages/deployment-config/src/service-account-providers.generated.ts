@@ -57,6 +57,8 @@ export const SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID = {
   fireflies: 'fireflies-service-account',
   fivetran: 'fivetran-service-account',
   flint: 'flint-service-account',
+  freshdesk: 'freshdesk-service-account',
+  freshsales: 'freshsales-service-account',
   freshservice: 'freshservice-service-account',
   gamma: 'gamma-service-account',
   'github-token': 'github-service-account',
