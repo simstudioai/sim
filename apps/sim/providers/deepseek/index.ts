@@ -51,8 +51,8 @@ import {
 const logger = createLogger('DeepseekProvider')
 
 /** JSON mode can return only whitespace with a normal stop, which would pass for an answer. */
-function assertJsonAnswer(content: string): void {
-  if (!content.trim()) {
+function assertJsonAnswer(content: string | null | undefined): void {
+  if (!content?.trim()) {
     throw new Error(
       'DeepSeek returned an empty answer for the requested response format. Try again.'
     )
@@ -279,6 +279,7 @@ export const deepseekProvider: ProviderConfig = {
               {
                 providerName: 'Deepseek',
                 request,
+                assertContent: responseFormat ? assertJsonAnswer : undefined,
                 onComplete: ({ content, usage, thinking }) => {
                   output.content = content
                   const streamUsage = createChatCompletionUsageMeter(request.model)
@@ -293,13 +294,25 @@ export const deepseekProvider: ProviderConfig = {
                     }
                   }
                   finalizeTiming()
-                  if (responseFormat) assertJsonAnswer(content)
                 },
               }
             ),
         })
 
         return streamingResult
+      }
+
+      /** Runs before the answer is saved to history, so a retry never replays a rejected one. */
+      const requireJsonAnswer = async (response: OpenAI.Chat.Completions.ChatCompletion) => {
+        try {
+          assertJsonAnswer(response.choices[0]?.message?.content)
+        } catch (error) {
+          await recordProviderConversationUsage(
+            request,
+            getChatCompletionConversationUsage(response.usage)
+          )
+          throw error
+        }
       }
 
       const initialCallTime = Date.now()
@@ -311,6 +324,7 @@ export const deepseekProvider: ProviderConfig = {
         await prepareConversationGeneration(request, 'chat-completions', payload),
         request.abortSignal ? { signal: request.abortSignal } : undefined
       )
+      if (responseFormat && !needsSchemaPass) await requireJsonAnswer(currentResponse)
       if (!currentResponse.choices[0]?.message?.tool_calls?.length) {
         await captureProviderConversationStep(
           request,
@@ -667,6 +681,7 @@ export const deepseekProvider: ProviderConfig = {
             }),
             request.abortSignal ? { signal: request.abortSignal } : undefined
           )
+          await requireJsonAnswer(currentResponse)
           await captureProviderConversationStep(
             request,
             'chat-completions',
@@ -695,8 +710,6 @@ export const deepseekProvider: ProviderConfig = {
         })
         throw error
       }
-
-      if (responseFormat) assertJsonAnswer(content)
 
       const iterations = timeSegments.filter((segment) => segment.type === 'model').length
 

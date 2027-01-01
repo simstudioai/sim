@@ -3,22 +3,16 @@ import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindConversationRequestContext } from '@/providers/conversation-history'
 import type { ProviderConfig, ProviderRequest, ProviderToolConfig } from '@/providers/types'
-
-const { mockSend } = vi.hoisted(() => ({ mockSend: vi.fn() }))
 
 vi.mock('openai', () => openaiMock)
 vi.mock('groq-sdk', () => groqSdkMock)
 vi.mock('@cerebras/cerebras_cloud_sdk', () => cerebrasSdkMock)
-vi.mock('@aws-sdk/client-bedrock-runtime', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@aws-sdk/client-bedrock-runtime')>()),
-  BedrockRuntimeClient: class {
-    send = mockSend
-  },
-}))
 vi.mock('@/tools', () => toolsMock)
 vi.mock('@/providers', () => providersMock)
 
+import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime'
 import { azureOpenAIProvider } from '@/providers/azure-openai'
 import { basetenProvider } from '@/providers/baseten'
 import { bedrockProvider } from '@/providers/bedrock'
@@ -32,6 +26,7 @@ import { xAIProvider } from '@/providers/xai'
 providersMock.MAX_TOOL_ITERATIONS = 6
 
 const mockCreate = openaiMockFns.mockChatCompletionsCreate
+const mockSend = vi.fn()
 const mockExecuteTool = toolsMockFns.mockExecuteTool
 
 interface ChatPayload {
@@ -82,6 +77,11 @@ function chatReply(toolName: string | undefined, text: string) {
   }
 }
 
+async function* chatStream(text: string) {
+  yield { choices: [{ delta: { content: text }, finish_reason: 'stop' }] }
+  yield { choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }
+}
+
 const toolsRun = () => mockExecuteTool.mock.calls.map(([toolId]) => toolId)
 const sentPayloads = (): ChatPayload[] => mockCreate.mock.calls.map(([payload]) => payload)
 
@@ -117,6 +117,7 @@ beforeEach(() => {
       payload.response_format ? '{"value":"formatted"}' : 'prose'
     )
   })
+  vi.spyOn(BedrockRuntimeClient.prototype, 'send').mockImplementation(mockSend)
   mockSend.mockReset()
   mockSend.mockImplementation(
     async ({ input }: { input: { toolConfig?: { toolChoice?: { tool?: { name: string } } } } }) => {
@@ -233,15 +234,44 @@ describe('structured output alongside tools', () => {
 
 describe('DeepSeek blank JSON answers', () => {
   it.each([
-    { label: 'after tools', tools: [tool('lookup')] },
-    { label: 'without tools', tools: [] },
-  ])('fail the request $label instead of passing for an answer', async ({ tools }) => {
-    mockCreate.mockImplementation(async (payload: ChatPayload) =>
-      chatReply(undefined, payload.response_format ? '  ' : 'prose')
-    )
-    await expect(
-      execute(deepseekProvider, 'deepseek-chat', tools, { responseFormat: RESPONSE_FORMAT })
-    ).rejects.toThrow('empty answer')
+    { label: 'after tools', tools: [tool('lookup')], stream: false },
+    { label: 'without tools', tools: [], stream: false },
+    { label: 'while streaming', tools: [], stream: true },
+  ])('fail the request $label and stay out of the saved history', async ({ tools, stream }) => {
+    mockCreate.mockImplementation(async (payload: ChatPayload) => {
+      const text = payload.response_format ? '  ' : 'prose'
+      return payload.stream ? chatStream(text) : chatReply(undefined, text)
+    })
+    const captured: unknown[] = []
+    const recordContextUsage = vi.fn()
+    const request: ProviderRequest = {
+      model: 'deepseek-chat',
+      apiKey: 'test-key',
+      messages: [{ role: 'user', content: 'Go' }],
+      tools,
+      stream,
+      responseFormat: RESPONSE_FORMAT,
+    }
+    bindConversationRequestContext(request, {
+      conversationProvider: { providerId: 'deepseek' },
+      agentConversation: {
+        captureStep: async (step: { assistant: { content: string } }) => {
+          captured.push(step.assistant.content)
+        },
+        recordContextUsage,
+      },
+    } as never)
+
+    const run = async () => {
+      const result = await deepseekProvider.executeRequest(request)
+      if ('stream' in result) {
+        const reader = result.stream.getReader()
+        while (!(await reader.read()).done) {}
+      }
+    }
+    await expect(run()).rejects.toThrow('empty answer')
+    expect(captured).not.toContain('  ')
+    expect(recordContextUsage).toHaveBeenCalledOnce()
   })
 })
 
