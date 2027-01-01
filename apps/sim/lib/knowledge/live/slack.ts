@@ -544,6 +544,7 @@ async function searchSlackPage(
    * person's messages are never a channel.
    */
   const listChannels = Boolean(nativeText(input)) && !cursor && !person
+  const direction = dateSortDirection(input.filters)
   const data = slackResult(
     await client
       .json('/api/assistant.search.context', {
@@ -562,9 +563,7 @@ async function searchSlackPage(
           limit: Math.min(limit, SLACK_PAGE_SIZE),
           ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
           ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),
-          ...(dateSortDirection(input.filters)
-            ? { sort: 'timestamp', sort_dir: dateSortDirection(input.filters) }
-            : {}),
+          ...(direction ? { sort: 'timestamp', sort_dir: direction } : {}),
           ...(cursor ? { cursor } : {}),
           ...(input.native?.termClauses ? { term_clauses: input.native.termClauses } : {}),
           ...(modifiers ? { modifiers } : {}),

@@ -12,7 +12,7 @@ import {
   segment,
   string,
 } from '@/lib/knowledge/live/http'
-import { collectNativePages } from '@/lib/knowledge/live/pages'
+import { collectNativePages, joinMessages } from '@/lib/knowledge/live/pages'
 import {
   type LiveContributionRole,
   liveContributor,
@@ -48,7 +48,7 @@ const gitLabSearchText = (input: NativeSearchInput, kind: string) =>
 const GITLAB_DEFAULT_KINDS = ['issues', 'code', 'merge_requests'] as const
 
 /** Collections whose items have an author, the only ones a person filter can apply to. */
-export const GITLAB_AUTHORED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
+const GITLAB_AUTHORED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
   'issues',
   'merge_requests',
   'commits',
@@ -58,8 +58,30 @@ const GITLAB_NO_AUTHOR =
 
 /** Collections whose items carry no date, so a date-bounded search cannot filter them. */
 export const GITLAB_UNDATED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>(['code', 'wiki'])
-export const GITLAB_NO_DATES =
+const GITLAB_NO_DATES =
   'GitLab code and wiki have no dates and are excluded from date-filtered searches; use kind issues, merge_requests or commits.'
+
+/** Whether a search naming no kind covers `kind`: a person filter needs an author, dates a date. */
+export function coversGitLabKind(
+  kind: string,
+  person: unknown,
+  filters: NativeSearchInput['filters']
+): boolean {
+  return (
+    (!person || GITLAB_AUTHORED_KINDS.has(kind)) &&
+    !(hasDateBounds(filters) && GITLAB_UNDATED_KINDS.has(kind))
+  )
+}
+
+/** Why a search naming no kind and no person left out code and wiki: its date filter. */
+export function undatedKindsNote(
+  search: Pick<NativeSearchInput, 'native' | 'filters'>,
+  person: unknown
+): string | undefined {
+  return !search.native?.kind && !person && hasDateBounds(search.filters)
+    ? GITLAB_NO_DATES
+    : undefined
+}
 
 /** Collections searched only when a search names them, whatever else a source serves. */
 export const GITLAB_OPT_IN_KINDS: readonly GitLabSearchKind[] = ['commits']
@@ -597,7 +619,21 @@ async function searchGroupCode(
   }
 }
 
+/**
+ * Searches GitLab; a date-filtered search naming no kind says once why it left out code and wiki,
+ * however many projects and kinds it fanned out to.
+ */
 export async function searchGitLab(
+  client: NativeClient,
+  input: NativeSearchInput,
+  searchScope: GitLabSearchScope = {}
+): Promise<NativePage> {
+  const page = await searchGitLabScope(client, input, searchScope)
+  const note = undatedKindsNote(input, searchScope.person)
+  return note ? { ...page, message: joinMessages([page.message, note]) } : page
+}
+
+async function searchGitLabScope(
   client: NativeClient,
   input: NativeSearchInput,
   searchScope: GitLabSearchScope = {}
@@ -621,7 +657,7 @@ export async function searchGitLab(
     const pages: Promise<NativePage>[] = []
     for (const project of selected) {
       pages.push(
-        searchGitLab(
+        searchGitLabScope(
           client,
           {
             ...input,
@@ -638,9 +674,7 @@ export async function searchGitLab(
     }
     const result = await collectNativePages(
       pages,
-      `Searched your GitLab projects. Use a project ID or path to narrow the search and paginate.${
-        !input.native?.kind && !person && hasDateBounds(input.filters) ? ` ${GITLAB_NO_DATES}` : ''
-      }`
+      'Searched your GitLab projects. Use a project ID or path to narrow the search and paginate.'
     )
     return {
       ...result,
@@ -651,29 +685,25 @@ export async function searchGitLab(
           : result.message,
     }
   }
-  if (!input.native?.kind) {
-    const dated = hasDateBounds(input.filters)
+  if (!input.native?.kind)
     return collectNativePages(
-      GITLAB_DEFAULT_KINDS.filter(
+      GITLAB_DEFAULT_KINDS.filter((kind) => coversGitLabKind(kind, person, input.filters)).map(
         (kind) =>
-          (!person || GITLAB_AUTHORED_KINDS.has(kind)) && !(dated && GITLAB_UNDATED_KINDS.has(kind))
-      ).map((kind) =>
-        searchGitLab(
-          client,
-          {
-            ...input,
-            native: { provider: 'gitlab', query: input.query, ...input.native, kind },
-          },
-          searchScope
-        )
+          searchGitLabScope(
+            client,
+            {
+              ...input,
+              native: { provider: 'gitlab', query: input.query, ...input.native, kind },
+            },
+            searchScope
+          )
       ),
       person
         ? `Searched GitLab issues and merge requests involving the person. ${GITLAB_NO_AUTHOR}`
-        : dated
-          ? `Searched GitLab issues and merge requests. ${GITLAB_NO_DATES}`
+        : hasDateBounds(input.filters)
+          ? 'Searched GitLab issues and merge requests.'
           : 'Searched GitLab issues, merge requests, and code.'
     )
-  }
   const kind = input.native?.kind ?? 'issues'
   const scope = Object.hasOwn(GITLAB_SCOPES, kind)
     ? GITLAB_SCOPES[kind as GitLabSearchKind]

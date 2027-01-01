@@ -1796,17 +1796,17 @@ describe('authorized live retrieval', () => {
       }))
       mocks.mcpCall.mockReset().mockResolvedValue({ results: [] })
     })
-    it('reports it as not searched, not as unavailable, and searches the rest', async () => {
+    it('skips it without a call, reports it not searched, and keeps the search partial', async () => {
       const result = await searchLiveKnowledge.execute({
         principal,
         input: { ...input, query: '', filters: dated },
       })
       expect(mocks.mcpCall).not.toHaveBeenCalled()
       expect(result.live?.accounts.find((row) => row.accountId === lucid.id)).toMatchObject({
-        status: 'ok',
+        status: 'unavailable',
         message: expect.stringContaining('needs search terms'),
       })
-      expect(result.retrieval.status).toBe('complete')
+      expect(result.retrieval.status).toBe('partial')
     })
   })
   describe('an updated-date filter reaching a source without updated dates', () => {

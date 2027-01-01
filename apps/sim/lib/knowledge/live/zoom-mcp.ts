@@ -231,9 +231,8 @@ export async function searchZoomMcp(
   let dropped = false
   let capped = false
   let interrupted = false
-  let excluded: { error: unknown } | undefined
+  let excluded: unknown
   let failure: string | undefined
-  /** The cursor that fetched the latest page. */
   let cursor = input.native?.cursor
   let nextCursor: string | undefined
   for (let pages = 1; ; pages++) {
@@ -249,7 +248,7 @@ export async function searchZoomMcp(
     }
     documents.push(...page.read.results)
     dropped ||= page.dropped
-    if (page.read.excluded !== undefined) excluded ??= { error: page.read.excluded }
+    if (excluded === undefined) excluded = page.read.excluded
     capped = page.capped
     interrupted = page.read.interrupted
     // A cursor past an interrupted page would skip the meetings it could not read; a page this
@@ -257,19 +256,18 @@ export async function searchZoomMcp(
     nextCursor = capped ? undefined : interrupted ? (pages > 1 ? cursor : undefined) : page.token
     if (
       !nextCursor ||
-      capped ||
       interrupted ||
       pages >= MAX_SEARCH_PAGES ||
       retryUntil === undefined ||
       retryUntil - Date.now() < PAGE_RESERVE_MS ||
-      documents.some((document) => matchesSourceDates(document, 'zoom', filters))
+      page.read.results.some((document) => matchesSourceDates(document, 'zoom', filters))
     )
       break
     recordSearchProviderSignal('zoom.page_followed')
     cursor = nextCursor
   }
   // With no meeting to list, a refused read is the answer, not an empty page.
-  if (!documents.length && excluded) throw excluded.error
+  if (!documents.length && excluded !== undefined) throw excluded
   const localSort = Boolean(dateSortDirection(filters))
   return {
     documents,

@@ -134,7 +134,10 @@ export async function searchDrive(
   const documents = array(data.files).map(driveDocument)
   return {
     documents,
-    ...(direction && inSourceDateOrder(documents, 'google_drive', direction)
+    // Drive keeps relevance order for a fullText query, whatever orderBy asks.
+    ...(direction &&
+    !query.includes('fullText') &&
+    inSourceDateOrder(documents, 'google_drive', direction)
       ? { dateOrdered: true as const }
       : {}),
     nextCursor: string(data.nextPageToken) || undefined,

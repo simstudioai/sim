@@ -88,11 +88,16 @@ describe('Drive date order', () => {
     text: async () => '',
     bytes: async () => Buffer.from(''),
   })
-  const newest = { query: 'launch', limit: 5, scopes: [], filters: { sortBy: 'newest' as const } }
+  const newest = { query: '', limit: 5, scopes: [], filters: { sortBy: 'newest' as const } }
   const inOrder = ['2026-09-03T00:00:00.000Z', '2026-09-02T00:00:00.000Z']
 
-  it('marks a page Drive returned newest first as date-ordered', async () => {
+  it('marks a listing Drive returned newest first as date-ordered', async () => {
     expect((await searchDrive(listing(inOrder), newest)).dateOrdered).toBe(true)
+  })
+
+  it('does not trust the order of a text search, which Drive ranks by relevance', async () => {
+    const page = await searchDrive(listing(inOrder), { ...newest, query: 'launch' })
+    expect(page.dateOrdered).toBeUndefined()
   })
 
   it('does not mark a page whose dates are out of the order asked for', async () => {

@@ -1308,7 +1308,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         'unavailable',
       ],
       [undated, LIVE_NO_MODIFIED_DATE_MESSAGE, 'ok'],
-      [termless, LIVE_NO_TERMS_MESSAGE, 'ok'],
+      [termless, LIVE_NO_TERMS_MESSAGE, 'unavailable'],
     ]
     for (const [skipped, message, status] of unsearched)
       for (const account of skipped)

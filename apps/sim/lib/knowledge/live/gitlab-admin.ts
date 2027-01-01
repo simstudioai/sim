@@ -25,8 +25,7 @@ import {
 } from '@/lib/knowledge/connectors/permission-store'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
 import {
-  GITLAB_AUTHORED_KINDS,
-  GITLAB_NO_DATES,
+  coversGitLabKind,
   GITLAB_OPT_IN_KINDS,
   GITLAB_UNDATED_KINDS,
   type GitLabCodeScope,
@@ -37,6 +36,7 @@ import {
   readGitLab,
   resolveGitLabPerson,
   searchGitLab,
+  undatedKindsNote,
 } from '@/lib/knowledge/live/gitlab'
 import { gitLabActivity } from '@/lib/knowledge/live/gitlab-activity'
 import {
@@ -430,22 +430,17 @@ type KindSearch = Pick<NativeSearchInput, 'native' | 'involving' | 'filters'>
 function defaultKinds(kinds: GitLabSearchKind[], search: KindSearch): GitLabSearchKind[] {
   const requested = search.native?.kind
   if (requested) return kinds.filter((kind) => kind === requested)
-  const dated = hasDateBounds(search.filters)
   return kinds.filter(
     (kind) =>
       !GITLAB_OPT_IN_KINDS.includes(kind) &&
-      (!search.involving || GITLAB_AUTHORED_KINDS.has(kind)) &&
-      !(dated && GITLAB_UNDATED_KINDS.has(kind))
+      coversGitLabKind(kind, search.involving, search.filters)
   )
 }
 
-/** Why a search without a kind left out the undated kinds the source serves, when a date filter did. */
-function undatedKindsNote(kinds: GitLabSearchKind[], search: KindSearch): string | undefined {
-  return !search.native?.kind &&
-    !search.involving &&
-    hasDateBounds(search.filters) &&
-    kinds.some((kind) => GITLAB_UNDATED_KINDS.has(kind))
-    ? GITLAB_NO_DATES
+/** Why a search naming no kind left out the undated kinds the source serves, when dates did. */
+function sourceUndatedNote(kinds: GitLabSearchKind[], search: KindSearch): string | undefined {
+  return kinds.some((kind) => GITLAB_UNDATED_KINDS.has(kind))
+    ? undatedKindsNote(search, search.involving)
     : undefined
 }
 
@@ -845,7 +840,7 @@ async function createProjectSession(
           recordSearchProviderSignal('gitlab.project_normalized')
       }
       const selected = defaultKinds(kinds, search)
-      const undatedNote = undatedKindsNote(kinds, search)
+      const undatedNote = sourceUndatedNote(kinds, search)
       if (!selected.length) return noKindsSearched(search, undatedNote)
       const person = await gitLabPerson(client, own, search.involving)
       const request = (kind: GitLabSearchKind) =>
@@ -2067,7 +2062,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       return alongsideGroupCheck(async () => {
         const sourceKinds = gitLabSourceKinds(source.config)
         const kinds = defaultKinds(sourceKinds, search)
-        const undatedNote = undatedKindsNote(sourceKinds, search)
+        const undatedNote = sourceUndatedNote(sourceKinds, search)
         if (!kinds.length) return noKindsSearched(search, undatedNote)
         const raw = search.native?.cursor
         if (csv && (!raw || raw.startsWith('g1.')))
