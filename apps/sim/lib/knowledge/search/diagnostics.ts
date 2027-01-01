@@ -408,6 +408,8 @@ interface RequestMetadata {
 
 interface RequestOutcome {
   httpStatus?: number
+  /** Time the request waited for the account's rate-limit slot before it was sent; only when paced. */
+  pacedMs?: number
   /** Provider reason codes already filtered through the provider's fixed allowlist. */
   providerReasons?: string[]
 }
