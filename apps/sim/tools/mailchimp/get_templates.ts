@@ -1,10 +1,11 @@
 import type { MailchimpTemplate } from '@/tools/mailchimp/types'
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR, withQuery } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export interface MailchimpGetTemplatesParams {
   apiKey: string
+  templateType?: string
   count?: string
   offset?: string
 }
@@ -28,6 +29,7 @@ export const mailchimpGetTemplatesTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -35,6 +37,12 @@ export const mailchimpGetTemplatesTool: ToolConfig<
       required: true,
       visibility: 'user-only',
       description: 'Mailchimp API key with server prefix',
+    },
+    templateType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only templates of this type (e.g., "user" for your own templates)',
     },
     count: {
       type: 'string',
@@ -51,15 +59,12 @@ export const mailchimpGetTemplatesTool: ToolConfig<
   },
 
   request: {
-    url: (params) => {
-      const queryParams = new URLSearchParams()
-      if (params.count) queryParams.append('count', params.count)
-      if (params.offset) queryParams.append('offset', params.offset)
-
-      const query = queryParams.toString()
-      const url = buildMailchimpUrl(params.apiKey, '/templates')
-      return query ? `${url}?${query}` : url
-    },
+    url: (params) =>
+      withQuery(buildMailchimpUrl(params.apiKey, '/templates'), {
+        type: params.templateType,
+        count: params.count,
+        offset: params.offset,
+      }),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,
@@ -68,11 +73,6 @@ export const mailchimpGetTemplatesTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'get_templates')
-    }
-
     const data = await response.json()
     const templates = data.templates || []
 

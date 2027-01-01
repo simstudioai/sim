@@ -50,6 +50,7 @@ import {
   BitbucketIcon,
   BoxCompanyIcon,
   BrandfetchIcon,
+  BrevoIcon,
   BrexIcon,
   BrightDataIcon,
   BrowserUseIcon,
@@ -163,6 +164,7 @@ import {
   JupyterIcon,
   KalshiIcon,
   KetchIcon,
+  KlaviyoIcon,
   LambdaIcon,
   LangsmithIcon,
   LatexIcon,
@@ -1917,6 +1919,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'sales',
       tags: ['sales', 'legal'],
       alsoIntegrations: ['docusign'],
+    },
+  ],
+  brevo: [
+    {
+      icon: BrevoIcon,
+      title: 'Brevo signup sync',
+      prompt:
+        'Build a workflow that runs when a Typeform response arrives, creates or updates the person as a Brevo contact with their first name, last name and company as attributes, and adds them to the newsletter list.',
+      modules: ['workflows'],
+      category: 'marketing',
+      tags: ['automation', 'sync'],
+      alsoIntegrations: ['typeform'],
+      featured: true,
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo order confirmation',
+      prompt:
+        'Create a workflow that runs on a new Shopify order, sends the customer a Brevo transactional email from our order confirmation template with the order number, items and total as params, and stores the message ID on the order row in a Sim table.',
+      modules: ['tables', 'workflows'],
+      category: 'sales',
+      tags: ['automation', 'communication'],
+      alsoIntegrations: ['shopify'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo campaign report to Slack',
+      prompt:
+        'Build a scheduled workflow that lists Brevo email campaigns sent in the last week with global statistics, has an agent summarize opens, clicks, bounces and unsubscriptions per campaign, and posts the summary to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['reporting', 'analysis'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo bounce cleanup',
+      prompt:
+        'Create a scheduled workflow that lists Brevo hard bounce and spam events from the last day, removes those contacts from every marketing list, blocks email campaigns to them, and logs each address and reason to a Sim table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['automation', 'monitoring'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo newsletter drafting',
+      prompt:
+        'Build a workflow that takes this week’s blog posts, has an agent write a newsletter in HTML with a subject line and preview text, creates a Brevo email campaign for the newsletter list, and sends a test to the marketing team for review.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['content', 'communication'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo SMS appointment reminders',
+      prompt:
+        'Create a scheduled workflow that reads tomorrow’s appointments from a Sim table and sends each customer a Brevo transactional SMS reminder with the time and address, then records the SMS message ID and credits used on the row.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'support',
+      tags: ['automation', 'communication'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo delivery lookup for support',
+      prompt:
+        'Build an agent that answers "did my email arrive?" support questions by finding the transactional emails sent to the customer in Brevo, reading the delivery events of the latest one, and replying with when it was sent, delivered or why it bounced.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['customer-support', 'communication'],
+    },
+    {
+      icon: BrevoIcon,
+      title: 'Brevo CRM list import',
+      prompt:
+        'Create a scheduled workflow that pulls new HubSpot contacts created since the last run, maps them to Brevo attributes, and imports them in one batch into a Brevo list, saving the import process ID for follow-up.',
+      modules: ['scheduled', 'workflows'],
+      category: 'sales',
+      tags: ['sync', 'automation'],
+      alsoIntegrations: ['hubspot'],
     },
   ],
   brex: [
@@ -10220,6 +10301,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['scheduled', 'agent', 'files', 'workflows'],
       category: 'operations',
       tags: ['legal', 'reporting'],
+    },
+  ],
+  klaviyo: [
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo signup sync',
+      prompt:
+        'Build a workflow that takes a new signup from a web form, creates or updates their Klaviyo profile, subscribes them to email marketing with the Newsletter list and the form name as the consent source, and saves the profile ID to a signups table.',
+      modules: ['agent', 'workflows', 'tables'],
+      category: 'marketing',
+      tags: ['marketing', 'automation'],
+      featured: true,
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo order events',
+      prompt:
+        'Create a workflow that receives a Stripe payment webhook, tracks a Placed Order event in Klaviyo for the customer email with the order total as the value and the order ID as the unique ID, so post-purchase flows run.',
+      modules: ['workflows'],
+      category: 'marketing',
+      tags: ['ecommerce', 'automation'],
+      alsoIntegrations: ['stripe'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo weekly revenue digest',
+      prompt:
+        'Build a scheduled weekly workflow that finds the Placed Order metric in Klaviyo, queries the last seven days of summed order value grouped by campaign and flow message, and posts the top performers to a Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['reporting', 'marketing'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo product catalog sync',
+      prompt:
+        'Create a scheduled daily workflow that reads products from a Shopify store, then creates or updates each one as a Klaviyo catalog item with its title, price, URL, and image so product blocks stay current.',
+      modules: ['scheduled', 'workflows'],
+      category: 'marketing',
+      tags: ['ecommerce', 'automation'],
+      alsoIntegrations: ['shopify'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo unsubscribe handler',
+      prompt:
+        'Build a workflow that reads support emails asking to stop marketing messages, finds the sender in Klaviyo, unsubscribes them from email marketing, and replies to confirm.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'compliance'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo CRM profile sync',
+      prompt:
+        'Create a workflow that runs when a HubSpot contact changes, then creates or updates the matching Klaviyo profile with their name, company, and lifecycle stage as a custom property.',
+      modules: ['workflows'],
+      category: 'sales',
+      tags: ['crm', 'automation'],
+      alsoIntegrations: ['hubspot'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo flow audit',
+      prompt:
+        'Build a scheduled monthly workflow that lists every Klaviyo flow, flags flows that are still in draft or manual and have not been updated in 90 days, and writes them to a review table for the marketing team.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['reporting', 'operations'],
+    },
+    {
+      icon: KlaviyoIcon,
+      title: 'Klaviyo campaign send guard',
+      prompt:
+        'Create an agent that takes a Klaviyo campaign ID and the ID of its email template, renders the template with sample data, checks the copy for broken variables and missing links, and only sends the campaign when the check passes.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['marketing', 'quality'],
     },
   ],
   lambda: [

@@ -1,6 +1,6 @@
 import {
   buildMailchimpUrl,
-  handleMailchimpError,
+  MAILCHIMP_ERROR_EXTRACTOR,
   type MailchimpMember,
   mailchimpMemberSegment,
 } from '@/tools/mailchimp/types'
@@ -35,6 +35,7 @@ export const mailchimpUnarchiveMemberTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -89,11 +90,6 @@ export const mailchimpUnarchiveMemberTool: ToolConfig<
   },
 
   transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'unarchive_member')
-    }
-
     const data = await response.json()
 
     return {

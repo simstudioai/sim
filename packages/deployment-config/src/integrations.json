@@ -4126,6 +4126,207 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "brevo",
+      "slug": "brevo",
+      "name": "Brevo",
+      "description": "Manage contacts and send email campaigns, transactional email and SMS with Brevo",
+      "longDescription": "Create, find, update and delete Brevo contacts, import them in bulk, and organize them in lists, folders and segments with custom attributes. Send transactional emails from HTML or templates, look up what was sent and its delivery events, and manage email templates. Create, test and send email campaigns, read their statistics, and send transactional or marketing SMS.",
+      "bgColor": "#0B996E",
+      "iconName": "BrevoIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/brevo",
+      "operations": [
+        {
+          "name": "List Contacts",
+          "description": "List contacts, newest first, one page at a time. Filter by segment, by creation or change date, or by an attribute value."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Get a contact by email, contact ID, SMS number or ext_id, with its attributes, lists and campaign activity (sends, opens, clicks, bounces, unsubscriptions)."
+        },
+        {
+          "name": "Create Contact",
+          "description": "Create a contact from an email address, an SMS number (the SMS attribute) or an ext_id, optionally adding it to lists. With Update If Exists on, an existing contact is updated instead."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Update a contact: change attributes (pass EMAIL or SMS in attributes to change them), add it to or remove it from lists, and block or allow email and SMS campaigns."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Permanently delete a contact by email address, contact ID, ext_id or phone number."
+        },
+        {
+          "name": "Import Contacts",
+          "description": "Import contacts in bulk into lists from a JSON array, CSV text or a file URL. Brevo runs the import in the background and returns its process ID."
+        },
+        {
+          "name": "List Lists",
+          "description": "List contact lists with their folder and number of contacts, one page at a time."
+        },
+        {
+          "name": "Get List",
+          "description": "Get a contact list with its folder, number of contacts, and statistics of the campaigns sent to it."
+        },
+        {
+          "name": "Create List",
+          "description": "Create an empty contact list in a folder."
+        },
+        {
+          "name": "Update List",
+          "description": "Rename a contact list or move it to another folder."
+        },
+        {
+          "name": "Delete List",
+          "description": "Permanently delete a contact list. Its contacts are kept, only removed from the list."
+        },
+        {
+          "name": "List Contacts in List",
+          "description": "List the contacts in a list, newest first, one page at a time."
+        },
+        {
+          "name": "Add Contacts to List",
+          "description": "Add up to 150 existing contacts to a list by email, contact ID or ext_id (one kind per call)."
+        },
+        {
+          "name": "Remove Contacts from List",
+          "description": "Remove up to 150 contacts from a list by email, contact ID or ext_id (one kind per call), or remove every contact. The contacts themselves are kept."
+        },
+        {
+          "name": "List Folders",
+          "description": "List the folders that group contact lists, one page at a time."
+        },
+        {
+          "name": "Create Folder",
+          "description": "Create a folder to group contact lists."
+        },
+        {
+          "name": "Update Folder",
+          "description": "Rename a folder."
+        },
+        {
+          "name": "Delete Folder",
+          "description": "Permanently delete a folder and every contact list in it. This cannot be undone."
+        },
+        {
+          "name": "List Lists in Folder",
+          "description": "List the contact lists in a folder, one page at a time."
+        },
+        {
+          "name": "List Attributes",
+          "description": "List every contact attribute in the account with its category, type, and the values or options it allows."
+        },
+        {
+          "name": "Create Attribute",
+          "description": "Create a contact attribute. Normal, transactional and category attributes take a type; category attributes take their values; calculated and global attributes take a value formula."
+        },
+        {
+          "name": "Update Attribute",
+          "description": "Update a contact attribute: the values of a category attribute, the formula of a calculated or global attribute, or the options of a multiple-choice attribute."
+        },
+        {
+          "name": "Delete Attribute",
+          "description": "Permanently delete a contact attribute."
+        },
+        {
+          "name": "List Segments",
+          "description": "List contact segments, one page at a time."
+        },
+        {
+          "name": "List Senders",
+          "description": "List the email senders (from name and address) set up in the account, for use in campaigns and templates."
+        },
+        {
+          "name": "Send Email",
+          "description": "Send a transactional email now or at a scheduled time, from inline HTML or text or from a template with params. Supports cc, bcc, reply-to, tags, attached files or attachments by URL or base64, and personalized message versions."
+        },
+        {
+          "name": "List Transactional Emails",
+          "description": "Find sent transactional emails by recipient, template or message ID. Covers the last 30 days unless a date range of up to one month is given."
+        },
+        {
+          "name": "Get Transactional Email",
+          "description": "Get the personalized content of a sent transactional email and its delivery events, by the uuid that List Transactional Emails returns."
+        },
+        {
+          "name": "List Email Events",
+          "description": "List transactional email events (delivered, opened, clicked, bounced, blocked, spam, unsubscribed and more), newest first. Covers the last 30 days unless dates or a number of days (up to 90) are given."
+        },
+        {
+          "name": "List Templates",
+          "description": "List transactional email templates with their subject, sender, status and HTML, one page at a time."
+        },
+        {
+          "name": "Get Template",
+          "description": "Get a transactional email template by its numeric ID or custom ID, with its subject, sender, status and HTML."
+        },
+        {
+          "name": "Create Template",
+          "description": "Create a transactional email template from HTML or an HTML URL. New templates are inactive unless Active is set."
+        },
+        {
+          "name": "Update Template",
+          "description": "Update a transactional email template; only the fields given change. Use it to activate or deactivate a template."
+        },
+        {
+          "name": "Delete Template",
+          "description": "Permanently delete an inactive transactional email template. Deactivate an active template with Update Template first."
+        },
+        {
+          "name": "Send Test Template",
+          "description": "Send a test email of a transactional template to the given addresses, or to the whole test list when none are given. Brevo limits test sends per day."
+        },
+        {
+          "name": "List Email Campaigns",
+          "description": "List email campaigns, newest first, one page at a time. Filter by type, status or send date, and ask for global, link or domain statistics."
+        },
+        {
+          "name": "Get Email Campaign",
+          "description": "Get an email campaign report: its settings, recipients, content and statistics (opens, clicks, bounces, unsubscriptions)."
+        },
+        {
+          "name": "Create Email Campaign",
+          "description": "Create an email campaign for lists or segments from HTML, an HTML URL or an active template. It stays a draft unless a send time is given; send it with Send Email Campaign Now."
+        },
+        {
+          "name": "Update Email Campaign",
+          "description": "Update a draft or scheduled email campaign: its name, subject, sender, content, recipients, send time or A/B test. Only the fields given change."
+        },
+        {
+          "name": "Send Email Campaign Now",
+          "description": "Send an email campaign to its recipients now. The campaign needs recipients and content, and the account enough credits."
+        },
+        {
+          "name": "Send Test Email Campaign",
+          "description": "Send a test of an email campaign to up to 50 addresses (100 on Enterprise), or to the whole test list when none are given. Brevo limits test sends per day."
+        },
+        {
+          "name": "Update Email Campaign Status",
+          "description": "Change the status of an email campaign: suspend, cancel, archive or unarchive it, return it to draft, or replicate it."
+        },
+        {
+          "name": "Delete Email Campaign",
+          "description": "Delete an email campaign that has not been scheduled."
+        },
+        {
+          "name": "Send SMS",
+          "description": "Send a transactional or marketing SMS to one mobile number, from text or an SMS template. Uses SMS credits; text over 160 characters is sent as several messages."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get the Brevo account: owner, company, plans and remaining credits, and the SMTP relay settings."
+        }
+      ],
+      "operationCount": 45,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "brevo",
+      "category": "tools",
+      "integrationType": "email",
+      "tags": ["email-marketing", "marketing", "messaging", "automation"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "brex_v2",
       "slug": "brex",
       "name": "Brex",
@@ -17965,6 +18166,223 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "klaviyo",
+      "slug": "klaviyo",
+      "name": "Klaviyo",
+      "description": "Manage Klaviyo profiles, consent, lists, events, campaigns, flows, and templates",
+      "longDescription": "Create, update, and look up Klaviyo profiles, subscribe or unsubscribe them from email and SMS marketing, and suppress or unsuppress email addresses. Manage lists and their members, read segments and who is in them, track events that trigger flows, and query metric totals over time. List, read, send, or cancel campaigns, turn flows on or off, work with email templates, and keep the product catalog in sync. Connects with a Klaviyo private API key.",
+      "bgColor": "#1D1E20",
+      "iconName": "KlaviyoIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/klaviyo",
+      "operations": [
+        {
+          "name": "List Profiles",
+          "description": "List Klaviyo profiles one page at a time, optionally filtered by email, phone number, external ID, or created and updated dates."
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get a Klaviyo profile by ID, optionally with its consent status, predictive analytics, and hashed identifiers."
+        },
+        {
+          "name": "Create Profile",
+          "description": "Create a Klaviyo profile. Include an email, phone number, or external ID to identify the person. Use Create or Update Profile when the person may already exist. This does not subscribe the profile to marketing."
+        },
+        {
+          "name": "Update Profile",
+          "description": "Update a Klaviyo profile by ID. Only the fields you set change."
+        },
+        {
+          "name": "Create or Update Profile",
+          "description": "Create a Klaviyo profile, or update the one matching the given ID, email, phone number, or external ID. Only the fields you set change. This does not subscribe the profile to marketing."
+        },
+        {
+          "name": "Subscribe Profiles",
+          "description": "Subscribe up to 1,000 profiles to email marketing, SMS marketing, or transactional SMS, optionally adding them to a list. A list with double opt-in sends a confirmation message first. Also removes unsubscribe, spam report, and manual suppressions. Runs as an asynchronous job."
+        },
+        {
+          "name": "Unsubscribe Profiles",
+          "description": "Unsubscribe up to 100 profiles from email marketing, SMS marketing, or transactional SMS. Profiles not in the given list are unsubscribed globally, so check list membership first. To take someone off a list without changing consent, use Remove Profiles from List. Runs as an asynchronous job."
+        },
+        {
+          "name": "Suppress Profiles",
+          "description": "Suppress profiles from email marketing by email address (up to 100), or every current member of a list or segment. Suppressed profiles get no email marketing whatever their consent. Runs as an asynchronous job."
+        },
+        {
+          "name": "Unsuppress Profiles",
+          "description": "Remove manual (USER_SUPPRESSED) email suppressions by email address (up to 100), or for every current member of a list or segment. Unsubscribes, hard bounces, and invalid emails stay suppressed. Runs as an asynchronous job."
+        },
+        {
+          "name": "Get Profile Lists",
+          "description": "Get the lists a Klaviyo profile belongs to."
+        },
+        {
+          "name": "Get Profile Segments",
+          "description": "Get the segments a Klaviyo profile belongs to."
+        },
+        {
+          "name": "List Lists",
+          "description": "List Klaviyo lists, up to 10 per page, optionally filtered by name, ID, or date."
+        },
+        {
+          "name": "Get List",
+          "description": "Get a Klaviyo list by ID, optionally with its profile count."
+        },
+        {
+          "name": "Create List",
+          "description": "Create a Klaviyo list. Klaviyo allows 150 list creations per day per account."
+        },
+        {
+          "name": "Update List",
+          "description": "Rename a Klaviyo list or change its opt-in process."
+        },
+        {
+          "name": "Delete List",
+          "description": "Delete a Klaviyo list by ID."
+        },
+        {
+          "name": "Get List Profiles",
+          "description": "List the profiles in a Klaviyo list one page at a time, optionally filtered by email, phone number, or when they joined."
+        },
+        {
+          "name": "Add Profiles to List",
+          "description": "Add up to 1,000 profiles to a Klaviyo list by profile ID. This does not change their consent; use Subscribe Profiles to give marketing consent."
+        },
+        {
+          "name": "Remove Profiles from List",
+          "description": "Remove up to 1,000 profiles from a Klaviyo list by profile ID. They stop getting marketing from this list, but their consent does not change."
+        },
+        {
+          "name": "List Segments",
+          "description": "List Klaviyo segments, up to 10 per page, optionally filtered by name, ID, date, or whether they are active or starred."
+        },
+        {
+          "name": "Get Segment",
+          "description": "Get a Klaviyo segment by ID with its definition, optionally with its profile count."
+        },
+        {
+          "name": "Get Segment Profiles",
+          "description": "List the profiles in a Klaviyo segment one page at a time, optionally filtered by profile ID, email, phone number, or when they joined."
+        },
+        {
+          "name": "Create Event",
+          "description": "Track an event (such as Placed Order or Viewed Product) for a profile, creating the profile if it doesn't exist. Events can trigger flows. Klaviyo processes the event asynchronously."
+        },
+        {
+          "name": "List Events",
+          "description": "List Klaviyo events one page at a time, optionally filtered by metric, profile, event property, or time."
+        },
+        {
+          "name": "Get Event",
+          "description": "Get a Klaviyo event by ID with its properties and the IDs of its profile and metric."
+        },
+        {
+          "name": "List Metrics",
+          "description": "List the metrics (event types such as Placed Order or Opened Email) in a Klaviyo account, up to 200 per page, optionally filtered by integration."
+        },
+        {
+          "name": "Get Metric",
+          "description": "Get a Klaviyo metric by ID."
+        },
+        {
+          "name": "Query Metric Aggregates",
+          "description": "Count, sum, or count unique profiles for a metric over a time range, grouped by interval and optionally by dimensions such as campaign, flow, or message. Returns at most Page Size rows (500 by default). For numbers that match the Klaviyo reporting UI, Klaviyo recommends its Reporting API."
+        },
+        {
+          "name": "List Campaigns",
+          "description": "List Klaviyo campaigns one page at a time, optionally filtered by name, ID, builder, archived state, or date."
+        },
+        {
+          "name": "Get Campaign",
+          "description": "Get a Klaviyo campaign by ID with its send settings and the IDs of its messages, audiences, and tags."
+        },
+        {
+          "name": "Send Campaign",
+          "description": "Send a Klaviyo campaign to its audience now. This delivers real messages to recipients; the send runs asynchronously, so check it with Get Campaign Send Job."
+        },
+        {
+          "name": "Get Campaign Send Job",
+          "description": "Check the status of a Klaviyo campaign send started with Send Campaign."
+        },
+        {
+          "name": "Cancel Campaign Send",
+          "description": "Stop a Klaviyo campaign that is sending: cancel it permanently, or revert it to a draft."
+        },
+        {
+          "name": "List Flows",
+          "description": "List Klaviyo flows, up to 50 per page, optionally filtered by name, status, trigger type, archived state, or date."
+        },
+        {
+          "name": "Get Flow",
+          "description": "Get a Klaviyo flow by ID, optionally with its full definition of triggers and actions."
+        },
+        {
+          "name": "Update Flow Status",
+          "description": "Set a Klaviyo flow and all its actions to draft, manual, or live. A live flow sends its messages to the people who trigger it."
+        },
+        {
+          "name": "List Templates",
+          "description": "List Klaviyo email templates, up to 10 per page with their HTML, optionally filtered by name, ID, or date."
+        },
+        {
+          "name": "Get Template",
+          "description": "Get a Klaviyo email template by ID with its HTML, plain text, and AMP versions, optionally with its drag-and-drop definition."
+        },
+        {
+          "name": "Create Template",
+          "description": "Create a Klaviyo email template from HTML (CODE or USER_DRAGGABLE) or a drag-and-drop definition (SYSTEM_DRAGGABLE). An account can create at most 1,000 templates through the API."
+        },
+        {
+          "name": "Update Template",
+          "description": "Update a Klaviyo email template: its name, HTML, plain text, AMP version, or drag-and-drop definition."
+        },
+        {
+          "name": "Delete Template",
+          "description": "Delete a Klaviyo email template by ID."
+        },
+        {
+          "name": "Render Template",
+          "description": "Render a Klaviyo email template with sample data and get back its HTML, plain text, and AMP versions. Saves nothing."
+        },
+        {
+          "name": "Clone Template",
+          "description": "Copy a Klaviyo email template under a new name. An account can create at most 1,000 templates through the API."
+        },
+        {
+          "name": "List Catalog Items",
+          "description": "List products in the Klaviyo catalog, up to 100 per page, optionally filtered by IDs, category, title, or published state."
+        },
+        {
+          "name": "Get Catalog Item",
+          "description": "Get a product from the Klaviyo catalog by ID."
+        },
+        {
+          "name": "Create Catalog Item",
+          "description": "Add a product to the Klaviyo custom catalog so it can appear in product blocks and recommendations."
+        },
+        {
+          "name": "Update Catalog Item",
+          "description": "Update a product in the Klaviyo catalog, such as its price, title, images, or published state."
+        },
+        {
+          "name": "Delete Catalog Item",
+          "description": "Delete a product from the Klaviyo catalog by ID."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get the Klaviyo account the API key belongs to: organization and sender details, time zone, currency, locale, and public API key."
+        }
+      ],
+      "operationCount": 49,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "klaviyo",
+      "category": "tools",
+      "integrationType": "marketing",
+      "tags": ["email-marketing", "marketing", "automation", "events"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "lambda_v2",
       "slug": "lambda",
       "name": "Lambda",
@@ -19690,7 +20108,7 @@
       "slug": "mailchimp",
       "name": "Mailchimp",
       "description": "Manage audiences, campaigns, and marketing automation in Mailchimp",
-      "longDescription": "Manage audiences (lists), list members, campaigns, automation workflows, templates, reports, segments, tags, merge fields, interest categories, landing pages, signup forms, and batch operations.",
+      "longDescription": "Manage Mailchimp audiences (lists), members, member notes and events, campaigns, campaign reports, classic automations, Customer Journey API triggers, templates, segments, tags, merge fields, interest categories, landing pages, and batch operations.",
       "bgColor": "#FFE01B",
       "iconName": "MailchimpIcon",
       "docsUrl": "https://docs.sim.ai/integrations/mailchimp",
@@ -19752,6 +20170,30 @@
           "description": "Restore an archived member to a Mailchimp audience"
         },
         {
+          "name": "Search Members",
+          "description": "Search for members by email address or name across all audiences, or within one audience"
+        },
+        {
+          "name": "Get Member Activity",
+          "description": "Get a member's recent activity in an audience, such as opens, clicks, bounces, signups, and notes"
+        },
+        {
+          "name": "Get Member Notes",
+          "description": "List the notes on a member of a Mailchimp audience"
+        },
+        {
+          "name": "Add Member Note",
+          "description": "Add a note to a member of a Mailchimp audience"
+        },
+        {
+          "name": "Get Member Events",
+          "description": "List the custom events recorded on a member of a Mailchimp audience"
+        },
+        {
+          "name": "Add Member Event",
+          "description": "Add a custom event to a member of a Mailchimp audience; events can trigger automations unless marked as syncing"
+        },
+        {
           "name": "Get Campaigns",
           "description": "Retrieve a list of campaigns from Mailchimp"
         },
@@ -19788,6 +20230,18 @@
           "description": "Create a copy of an existing Mailchimp campaign"
         },
         {
+          "name": "Send Test Email",
+          "description": "Send a test email of a campaign to a list of addresses"
+        },
+        {
+          "name": "Get Campaign Send Checklist",
+          "description": "Check whether a campaign is ready to send and list the problems to fix first"
+        },
+        {
+          "name": "Cancel Campaign",
+          "description": "Cancel a regular or plain-text campaign after sending starts, before every recipient gets it (requires Mailchimp Pro)"
+        },
+        {
           "name": "Get Campaign Content",
           "description": "Retrieve the HTML and plain-text content for a Mailchimp campaign"
         },
@@ -19816,6 +20270,22 @@
           "description": "Manually add a subscriber to a workflow email queue"
         },
         {
+          "name": "Get Automation Emails",
+          "description": "List the emails in a classic automation, including the IDs needed to queue subscribers"
+        },
+        {
+          "name": "Pause Automation Email",
+          "description": "Pause one email in a classic automation"
+        },
+        {
+          "name": "Start Automation Email",
+          "description": "Start one email in a classic automation"
+        },
+        {
+          "name": "Trigger Customer Journey Step",
+          "description": "Trigger the API step of a Mailchimp automation flow (Customer Journey) for a contact"
+        },
+        {
           "name": "Get Templates",
           "description": "Retrieve a list of templates from Mailchimp"
         },
@@ -19842,6 +20312,18 @@
         {
           "name": "Get Campaign Report",
           "description": "Retrieve the report for a specific campaign from Mailchimp"
+        },
+        {
+          "name": "Get Campaign Email Activity",
+          "description": "List each recipient of a sent campaign with their opens, clicks, and bounces"
+        },
+        {
+          "name": "Get Campaign Click Details",
+          "description": "List the links in a sent campaign with their total and unique clicks"
+        },
+        {
+          "name": "Get Campaign Unsubscribes",
+          "description": "List the members who unsubscribed from a sent campaign, with their reasons"
         },
         {
           "name": "Get Segments",
@@ -19886,6 +20368,10 @@
         {
           "name": "Remove Member Tags",
           "description": "Remove tags from a member in a Mailchimp audience"
+        },
+        {
+          "name": "Search Tags",
+          "description": "Find the tags in a Mailchimp audience, optionally by name"
         },
         {
           "name": "Get Merge Fields",
@@ -19992,7 +20478,7 @@
           "description": "Delete a batch operation from Mailchimp"
         }
       ],
-      "operationCount": 74,
+      "operationCount": 91,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -20000,7 +20486,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "marketing", "automation"],
-      "updatedAt": "2026-11-14"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mailgun_v2",

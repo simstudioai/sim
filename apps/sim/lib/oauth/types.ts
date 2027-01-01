@@ -66,6 +66,7 @@ export const MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID = 'microsoft-app-service-
 export type OAuthProvider =
   | 'todoist'
   | 'figma'
+  | 'klaviyo'
   | 'qdrant'
   | 'iru'
   | 'miro'
@@ -252,6 +253,7 @@ export type OAuthProvider =
   | 'browser_use'
   | 'brightdata'
   | 'brex'
+  | 'brevo'
   | 'apollo'
   | 'apify'
   | 'ahrefs'
@@ -275,6 +277,7 @@ export type OAuthProvider =
 export type OAuthService =
   | 'todoist'
   | 'figma'
+  | 'klaviyo'
   | 'qdrant'
   | 'iru'
   | 'miro'
@@ -466,6 +469,7 @@ export type OAuthService =
   | 'browser_use'
   | 'brightdata'
   | 'brex'
+  | 'brevo'
   | 'apollo'
   | 'apify'
   | 'ahrefs'

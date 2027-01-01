@@ -1,0 +1,90 @@
+import { toNumberOrNull } from '@sim/utils/coerce'
+import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
+import type { BrevoListMembershipParams, BrevoListMembershipResponse } from '@/tools/brevo/types'
+import { brevoIdList, brevoList } from '@/tools/brevo/utils'
+import type { ToolConfig } from '@/tools/types'
+
+/** Brevo takes at most 150 contacts per add or remove call. */
+const MAX_CONTACTS = 150
+
+export const LIST_MEMBERSHIP_PARAMS = {
+  listId: { type: 'string', required: true, visibility: 'user-or-llm', description: 'List ID' },
+  emails: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Email addresses of the contacts, comma-separated (up to 150)',
+  },
+  ids: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Contact IDs, comma-separated (up to 150)',
+  },
+  extIds: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'ext_id values of the contacts, comma-separated (up to 150)',
+  },
+} as const satisfies ToolConfig['params']
+
+/**
+ * The one kind of contact identifier Brevo takes per call: emails, ids or extIds.
+ * @throws when none or more than one kind is given, or more than 150 contacts
+ */
+export function membershipBody(params: BrevoListMembershipParams): Record<string, unknown> {
+  const given = Object.entries({
+    emails: brevoList(params.emails, 'emails'),
+    ids: brevoIdList(params.ids, 'ids'),
+    extIds: brevoList(params.extIds, 'extIds'),
+  }).filter(([, value]) => value !== undefined)
+  if (given.length !== 1) throw new Error('Give exactly one of emails, ids or extIds')
+  const [name, values] = given[0] as [string, unknown[]]
+  if (values.length > MAX_CONTACTS) {
+    throw new Error(`Brevo takes at most ${MAX_CONTACTS} contacts per call; use Import Contacts`)
+  }
+  return { [name]: values }
+}
+
+const isEmailOrId = (value: unknown): value is string | number =>
+  typeof value === 'string' || typeof value === 'number'
+
+/**
+ * Brevo's schema nests the result under `contacts`, while its examples show it at the top
+ * level, so both are read. https://developers.brevo.com/reference/add-contact-to-list
+ */
+export async function membershipResult(
+  response: Response
+): Promise<BrevoListMembershipResponse['output']> {
+  const data = toRecord(await response.json())
+  const contacts = isRecordLike(data.contacts) ? data.contacts : data
+  return {
+    succeeded: toArray(contacts.success).filter(isEmailOrId),
+    failed: toArray(contacts.failure).filter(isEmailOrId),
+    total: toNumberOrNull(contacts.total),
+    processId: toNumberOrNull(contacts.processId),
+  }
+}
+
+export const LIST_MEMBERSHIP_OUTPUTS = {
+  succeeded: {
+    type: 'array',
+    description: 'Emails, contact IDs or ext_ids that were changed',
+  },
+  failed: {
+    type: 'array',
+    description:
+      'Emails, contact IDs or ext_ids that were not changed: not found, or already in or out of the list',
+  },
+  total: {
+    type: 'number',
+    description: 'Number of contacts removed, when all contacts were removed',
+    nullable: true,
+  },
+  processId: {
+    type: 'number',
+    description: 'ID of the background process, when all contacts were removed',
+    nullable: true,
+  },
+} as const satisfies ToolConfig['outputs']

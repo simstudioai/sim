@@ -1,4 +1,6 @@
-import { buildMailchimpUrl, handleMailchimpError } from '@/tools/mailchimp/types'
+import { toBooleanFromInput } from '@sim/utils/coerce'
+import { buildMailchimpUrl, MAILCHIMP_ERROR_EXTRACTOR } from '@/tools/mailchimp/types'
+import { parseIntegerParam } from '@/tools/shared/integer-param'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -7,6 +9,9 @@ export interface MailchimpScheduleCampaignParams {
   apiKey: string
   campaignId: string
   scheduleTime: string
+  timewarp?: boolean | string
+  batchCount?: number | string
+  batchDelay?: number | string
 }
 
 export interface MailchimpScheduleCampaignResponse {
@@ -23,6 +28,7 @@ export const mailchimpScheduleCampaignTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
+  errorExtractor: MAILCHIMP_ERROR_EXTRACTOR,
 
   params: {
     apiKey: {
@@ -41,7 +47,27 @@ export const mailchimpScheduleCampaignTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Schedule time in ISO 8601 format (e.g., "2024-12-25T10:00:00Z")',
+      description:
+        'UTC send time in ISO 8601 format, on the quarter-hour (e.g., "2024-12-25T10:00:00Z")',
+    },
+    timewarp: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        "Send at the schedule time in each recipient's own time zone. Cannot be combined with batch delivery",
+    },
+    batchCount: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Number of batches to split the send into (set together with batch delay)',
+    },
+    batchDelay: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Minutes to wait between batches (set together with batch count)',
     },
   },
 
@@ -56,17 +82,23 @@ export const mailchimpScheduleCampaignTool: ToolConfig<
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => ({
-      schedule_time: params.scheduleTime,
-    }),
+    body: (params) => {
+      const body: Record<string, unknown> = { schedule_time: params.scheduleTime }
+      const timewarp = toBooleanFromInput(params.timewarp)
+      if (timewarp !== undefined) body.timewarp = timewarp
+      const batchCount = parseIntegerParam(params.batchCount, 'Batch count')
+      const batchDelay = parseIntegerParam(params.batchDelay, 'Batch delay')
+      if (batchCount !== undefined || batchDelay !== undefined) {
+        if (batchCount === undefined || batchDelay === undefined) {
+          throw new Error('Batch delivery needs both a batch count and a batch delay')
+        }
+        body.batch_delivery = { batch_count: batchCount, batch_delay: batchDelay }
+      }
+      return body
+    },
   },
 
-  transformResponse: async (response: Response) => {
-    if (!response.ok) {
-      const data = await response.json()
-      handleMailchimpError(data, response.status, 'schedule_campaign')
-    }
-
+  transformResponse: async () => {
     return {
       success: true,
     }
