@@ -494,7 +494,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
       // cap doesn't auto-raise they can edit it themselves or another
       // credit purchase will rebase it.
       logger.error('Failed to update usage limit after credit purchase', {
-        invoiceId: invoice.id,
+        invoiceId,
         entityType,
         entityId,
         error: limitError,
@@ -509,7 +509,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
     }
 
     logger.info('Credit purchase completed via webhook', {
-      invoiceId: invoice.id,
+      invoiceId,
       entityType,
       entityId,
       amount,
@@ -522,7 +522,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
       actorId,
       action: AuditAction.CREDIT_PURCHASED,
       resourceType: AuditResourceType.BILLING,
-      resourceId: invoice.id,
+      resourceId: invoiceId,
       description: `Credit purchase of $${amount.toFixed(2)} fulfilled for ${entityType} ${entityId}`,
       metadata: {
         entityType,
@@ -531,7 +531,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
         amount,
         currency: 'usd',
         purchasedBy: purchasedBy ?? null,
-        invoiceId: invoice.id,
+        invoiceId,
       },
     })
     captureServerEvent(actorId, 'credits_purchased', {
@@ -587,7 +587,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
 
         logger.info('Sent credit purchase confirmation email', {
           email: recipient.email,
-          invoiceId: invoice.id,
+          invoiceId,
         })
       }
     } catch (emailError) {
@@ -595,7 +595,7 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
       // claim (otherwise Stripe retries would re-credit the user).
       logger.error('Failed to send credit purchase emails', {
         emailError,
-        invoiceId: invoice.id,
+        invoiceId,
       })
     }
 

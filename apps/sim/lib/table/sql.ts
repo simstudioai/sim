@@ -135,6 +135,9 @@ export function buildFilterClause(
   return buildFilterClauseInternal(filter, tableName, columnMap)
 }
 
+/** Keys (compared lowercased) that mean a combinator written without its `$`, e.g. `{ "AND": [...] }`. */
+const LOGICAL_KEY_LOOKALIKES = new Set(['and', 'or', 'conditions'])
+
 function buildFilterClauseInternal(
   filter: Filter,
   tableName: string,
@@ -183,6 +186,13 @@ function buildFilterClauseInternal(
     // An array on a regular field (`{ id: ['a', 'b'] }`) has no defined meaning. Skipping it
     // would drop the term from the AND and widen a bulk delete or update; `$in` says it.
     if (Array.isArray(condition)) {
+      if (!columnMap.has(field) && LOGICAL_KEY_LOOKALIKES.has(field.toLowerCase())) {
+        throw new TableQueryValidationError(
+          `Filter key "${field}" is not an operator. Use "$and" or "$or" to combine conditions, ` +
+            'e.g. { "$and": [{ "status": "active" }, { "age": { "$gt": 18 } }] }.',
+          'INVALID_FILTER'
+        )
+      }
       throw new TableQueryValidationError(
         `Filter on column "${columnLabel(field, columnMap.get(field))}" is an array. Use { "$in": [...] } to match any of several values.`,
         'INVALID_FILTER'
