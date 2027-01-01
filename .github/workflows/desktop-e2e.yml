@@ -21,6 +21,8 @@ on:
       - 'apps/sim/lib/browser-agent/transport.ts'
       - 'apps/sim/scripts/fixtures/chat-panel.tsx'
       - 'apps/sim/scripts/fixtures/browser-visual.tsx'
+      - 'apps/sim/scripts/fixtures/desktop-resources-visual.tsx'
+      - 'apps/sim/scripts/fixtures/desktop-settings-visual.tsx'
       - 'apps/sim/app/workspace/**/resource-registry/browser-tab-icon.tsx'
       - 'apps/sim/app/o/**/home/components/most-visited/**'
       - 'apps/sim/hooks/queries/desktop-recent-sites.ts'

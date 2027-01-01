@@ -26,6 +26,7 @@ import {
 } from '@playwright/test'
 import type { BrowserToolName } from '@sim/browser-protocol'
 import type { SimDesktopApi } from '@sim/desktop-bridge'
+import type { TERMINAL_TOOL_NAME } from '@sim/terminal-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { build, type BuildOptions } from 'esbuild'
 import postcss from 'postcss'
@@ -579,8 +580,12 @@ export class ToolAuthorizer {
     return true
   }
 
-  /** Authorizes a new browser tool call and returns its id. */
-  issue(scope: string, toolName: BrowserToolName, args: unknown): string {
+  /** Authorizes a new browser or terminal tool call and returns its id. */
+  issue(
+    scope: string,
+    toolName: BrowserToolName | typeof TERMINAL_TOOL_NAME,
+    args: unknown
+  ): string {
     const callId = `${this.prefix}-${++this.count}`
     this.calls.set(callId, { chatId: scope, toolName, args })
     return callId
