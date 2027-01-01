@@ -222,7 +222,7 @@ export function IntegrationDetail({
         selected && !integration.managed
           ? {
               title: selected.displayName,
-              detail: `${integration.name} · ${accountSummary(selected)}`,
+              detail: `${integration.name} · ${(!integration.ready && integration.availability) || accountSummary(selected)}`,
               leading: <BrandIcon icon={integration.icon} />,
               actions: autoSelected
                 ? [...accountActions(selected), ...(target ? connectActions : [])]
