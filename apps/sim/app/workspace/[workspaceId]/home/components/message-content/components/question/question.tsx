@@ -9,6 +9,7 @@ import {
   checkboxVariants,
   ChevronLeft,
   ChevronRight,
+  chipActiveSurfaceClass,
   cn,
   isImeKeyEvent,
   X,
@@ -326,7 +327,7 @@ export function QuestionDisplay({
                 disabled && 'cursor-not-allowed',
                 i > 0 && 'mt-0.5',
                 isSelected
-                  ? 'bg-[var(--surface-active)]'
+                  ? chipActiveSurfaceClass
                   : !disabled && 'hover-hover:bg-[var(--surface-hover)]'
               )}
             >

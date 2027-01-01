@@ -206,7 +206,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
         /* An open submenu keeps its trigger on the selected surface — including while
            the pointer is on it, so walking into the submenu doesn't drop the trigger
            back to the hover fill. */
-        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:outline-[Highlight] forced-colors:data-[state=open]:outline-solid ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
+        `${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[state=open]:bg-[var(--surface-active)] data-[state=open]:focus:bg-[var(--surface-active)] forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:outline-[Highlight] forced-colors:data-[state=open]:outline-solid ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`,
         className
       )}
       {...props}
@@ -500,7 +500,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer pl-8 whitespace-nowrap text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
       className
     )}
     checked={checked}
@@ -523,7 +523,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-default pl-8 whitespace-nowrap text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
+      `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer pl-8 whitespace-nowrap text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} select-none ${MENU_ROW_TRANSITION_CLASS} ${MENU_ROW_HIGHLIGHT_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40`,
       className
     )}
     {...props}

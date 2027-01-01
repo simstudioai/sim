@@ -130,7 +130,7 @@ const NO_SECTIONS: readonly string[] = []
 type ChromiumNavigation = EventTarget & { canGoBack: boolean; canGoForward: boolean }
 
 const LANE_NAV_BUTTON = cn(
-  'flex size-[var(--desktop-title-bar-control-size)] items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40 hover-hover:bg-[var(--surface-hover)]',
+  'flex size-[var(--desktop-title-bar-control-size)] items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover-hover:bg-[var(--surface-hover)]',
   focusRingClass
 )
 const LANE_NAV_ICON = 'size-[var(--desktop-title-bar-control-icon-size)] text-[var(--text-icon)]'

@@ -26,7 +26,7 @@ export const SUGGESTION_SCROLL_CLASS = 'max-h-80 scroll-py-1 overflow-y-auto ove
 export const SUGGESTION_ITEM_CLASS = cn(
   MENU_STYLES.rowLayout,
   MENU_STYLES.sizes.md.className,
-  'relative w-full cursor-pointer text-left text-[var(--text-primary)] outline-hidden transition-colors select-none [&_img]:pointer-events-none [&_img]:size-4 [&_img]:shrink-0 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)] [&>span]:min-w-0 [&>span]:truncate'
+  'relative w-full cursor-pointer text-left text-[var(--text-primary)] transition-colors outline-none select-none [&_img]:pointer-events-none [&_img]:size-4 [&_img]:shrink-0 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)] [&>span]:min-w-0 [&>span]:truncate'
 )
 
 /** A group heading above a run of rows. */

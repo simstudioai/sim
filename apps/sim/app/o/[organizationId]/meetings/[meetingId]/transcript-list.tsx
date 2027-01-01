@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   Button,
+  chipActiveSurfaceClass,
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -70,7 +71,7 @@ function TranscriptRowContent({
       className={cn(
         'flex gap-3 px-4 pb-1',
         speaker ? 'pt-2' : 'pt-0',
-        selected && 'bg-[var(--surface-active)]'
+        selected && chipActiveSurfaceClass
       )}
     >
       <Button
