@@ -58,6 +58,11 @@ describe('db:push policy and process boundaries', () => {
       undefined,
     ],
     [
+      'a second remote host the override does not name',
+      'postgresql://sim@dev.example.com/sim?host=db.example.com',
+      'dev.example.com',
+    ],
+    [
       'a remote host with a socket host parameter',
       'postgresql://sim@db.example.com/sim?host=/tmp',
       undefined,

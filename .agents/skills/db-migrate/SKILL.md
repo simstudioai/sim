@@ -32,9 +32,10 @@ Never put expand and contract in the same PR. If this PR both removes the code t
 | Rename a column/table | add the new name; code dual-writes / reads new-then-old | drop the old name |
 | Drop a column/table | stop all reads/writes in code; ship it | `DROP` (annotate) |
 | Change a column type | add a new column of the new type; dual-write | backfill, swap reads, drop old |
-| Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID`, then `VALIDATE CONSTRAINT` after a `COMMIT;` breakpoint (same migration, as `0548` does, or a later one). A constraint left NOT VALID is never checked (`constraint-never-validated`) | — |
-| Add UNIQUE / PRIMARY KEY to an existing table | `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` (index pattern below), then `ADD CONSTRAINT ... UNIQUE USING INDEX` | — |
-| Add a column filled per row (`gen_random_uuid()` default, serial, identity, stored generated) | add it nullable or with a constant default; `SET DEFAULT` for new rows separately; batched backfill | `SET NOT NULL` |
+| Add FK / CHECK | `ADD CONSTRAINT ... NOT VALID`, then `VALIDATE CONSTRAINT` after a `COMMIT;` breakpoint (same migration, as `0548` does, or a later one). Until validated, it holds for new writes only: rows from before it are never checked (`constraint-never-validated`) | — |
+| Add UNIQUE / PRIMARY KEY to an existing table | `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS` (index pattern below), then `ADD CONSTRAINT ... UNIQUE USING INDEX` (or `PRIMARY KEY USING INDEX`) | — |
+| Add a column filled per row (`gen_random_uuid()` default, serial, identity) | add it nullable or with a constant default; `SET DEFAULT` for new rows separately; batched backfill | `SET NOT NULL` |
+| Add a stored generated column | none without a rewrite: PostgreSQL computes it for every row. Add a plain column the app (or a trigger) fills, and backfill in batches | — |
 | Add an enum value and use it | `ALTER TYPE ... ADD VALUE IF NOT EXISTS`, then a `COMMIT;` before anything uses the value: PostgreSQL refuses it until the `ADD VALUE` commits, and a release's migrations share one transaction | — |
 | Index an existing table | `COMMIT;` breakpoint → `SET lock_timeout = 0` → `CREATE INDEX CONCURRENTLY IF NOT EXISTS` → `SET lock_timeout = '5s'` (see `packages/db/scripts/migrate.ts`) | — |
 | Drop an index | `COMMIT;` breakpoint → `DROP INDEX CONCURRENTLY IF EXISTS` — plain `DROP INDEX` takes ACCESS EXCLUSIVE on the table | — |

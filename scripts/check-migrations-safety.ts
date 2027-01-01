@@ -299,7 +299,9 @@ const REWRITING_COLUMN =
  */
 function addedColumns(s: string): string[] {
   return s
-    .split(/\bADD COLUMN\b/i)
+    .split(
+      /\bADD(?: COLUMN)?\b(?! (?:CONSTRAINT|PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE|GENERATED|VALUE)\b)/i
+    )
     .slice(1)
     .map(
       (rest) =>
@@ -1006,8 +1008,22 @@ function journalFindings(
   const findings: HistoryFinding[] = []
   const report = (rule: string, message: string) => findings.push({ file: JOURNAL, rule, message })
 
+  const seen = new Set<string>()
   entries.forEach((entry, i) => {
     const previous = entries[i - 1]
+    if (seen.has(entry.tag)) {
+      report(
+        'journal-duplicate-tag',
+        `'${entry.tag}' is journaled twice, so its migration runs twice.`
+      )
+    }
+    seen.add(entry.tag)
+    if (!sqlFiles.includes(`${entry.tag}.sql`)) {
+      report(
+        'journal-missing-file',
+        `Entry '${entry.tag}' has no ${entry.tag}.sql, so drizzle fails reading the journal on deploy.`
+      )
+    }
     const prefix = /^(\d{4})_[\w-]+$/.exec(entry.tag)?.[1]
     if (prefix === undefined || Number(prefix) !== entry.idx) {
       report(

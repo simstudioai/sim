@@ -521,6 +521,7 @@ describe('migration safety audit', () => {
       'ALTER TABLE "jobs" ADD COLUMN "ref" uuid DEFAULT gen_random_uuid() NOT NULL;',
     ],
     ['add-column-rewrites-table', 'ALTER TABLE "jobs" ADD COLUMN "seq" bigserial;'],
+    ['add-column-rewrites-table', 'ALTER TABLE "jobs" ADD "ref" uuid DEFAULT gen_random_uuid();'],
     [
       'add-column-rewrites-table',
       'ALTER TABLE "jobs" ADD COLUMN "n" integer GENERATED ALWAYS AS IDENTITY;',
@@ -546,6 +547,7 @@ describe('migration safety audit', () => {
       'ALTER TABLE "jobs" ADD COLUMN "created_at" timestamp DEFAULT now() NOT NULL',
       'ALTER TABLE "jobs" ADD COLUMN "state" text DEFAULT \'open\' NOT NULL',
       'ALTER TABLE "jobs" ADD COLUMN "serial" text, ALTER COLUMN "ref" SET DEFAULT gen_random_uuid()',
+      'ALTER TABLE "jobs" ALTER COLUMN "n" ADD GENERATED ALWAYS AS IDENTITY',
       'ALTER TABLE "jobs" ADD CONSTRAINT "jobs_key_unique" UNIQUE USING INDEX "jobs_key_idx"',
       'CREATE TABLE "runs" ("id" text)',
       'ALTER TABLE "runs" ADD CONSTRAINT "runs_pk" PRIMARY KEY ("id"), ADD COLUMN "ref" uuid DEFAULT gen_random_uuid()',
@@ -781,6 +783,18 @@ describe('migration history audit', () => {
       'journal-tag-mismatch',
     ],
     ['a migration file no entry names', [], '0002_steps.sql', 'journal-missing-entry'],
+    [
+      'an entry with no migration file',
+      [{ idx: 2, when: 3_000, tag: '0002_steps' }],
+      '0002_other.sql',
+      'journal-missing-file',
+    ],
+    [
+      'an applied migration journaled again',
+      [{ idx: 1, when: 3_000, tag: '0001_runs' }],
+      '0001_runs.sql',
+      'journal-duplicate-tag',
+    ],
   ])(
     'refuses %s',
     async (_case, added, file, rule) => {
