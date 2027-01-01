@@ -11,6 +11,7 @@ import {
   focusRingClass,
   isOverlayOpen,
   Redo,
+  Tooltip,
 } from '@sim/emcn'
 import { ChevronDown, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
@@ -545,29 +546,58 @@ export const LogDetails = memo(function LogDetails({
             isRetryPending={isRetryPending}
             panelControls={
               <>
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  onClick={() => hasPrev && onNavigatePrev?.()}
-                  disabled={!hasPrev}
-                  disabledReason='Already first'
-                  aria-label='Previous log'
-                >
-                  <ChevronUp className='size-3.5' />
-                </Button>
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  onClick={() => hasNext && onNavigateNext?.()}
-                  disabled={!hasNext}
-                  disabledReason='Already last'
-                  aria-label='Next log'
-                >
-                  <ChevronDown className='size-3.5' />
-                </Button>
-                <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
-                  <X className='size-3.5' />
-                </Button>
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      onClick={() => hasPrev && onNavigatePrev?.()}
+                      disabled={!hasPrev}
+                      disabledReason='Already first'
+                      aria-label='Previous log'
+                    >
+                      <ChevronUp className='size-3.5' />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    {hasPrev ? (
+                      <Tooltip.Shortcut keys='↑'>Previous log</Tooltip.Shortcut>
+                    ) : (
+                      'Already first'
+                    )}
+                  </Tooltip.Content>
+                </Tooltip.Root>
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      onClick={() => hasNext && onNavigateNext?.()}
+                      disabled={!hasNext}
+                      disabledReason='Already last'
+                      aria-label='Next log'
+                    >
+                      <ChevronDown className='size-3.5' />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    {hasNext ? (
+                      <Tooltip.Shortcut keys='↓'>Next log</Tooltip.Shortcut>
+                    ) : (
+                      'Already last'
+                    )}
+                  </Tooltip.Content>
+                </Tooltip.Root>
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
+                      <X className='size-3.5' />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    <Tooltip.Shortcut keys='Esc'>Close</Tooltip.Shortcut>
+                  </Tooltip.Content>
+                </Tooltip.Root>
               </>
             }
             onActiveTabChange={onActiveTabChange}

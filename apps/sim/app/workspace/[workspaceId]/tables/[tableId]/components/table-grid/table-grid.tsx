@@ -15,6 +15,7 @@ import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { RunLimit, RunMode, TableFindMatch } from '@/lib/api/contracts/tables'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { attachSelectionContextToClipboard } from '@/lib/mothership/chat/selection-clipboard'
 import type {
   ColumnDefinition,
@@ -32,7 +33,7 @@ import { TABLE_LIMITS } from '@/lib/table/constants'
 import { isEmptyCellValue } from '@/lib/table/deps'
 import { cellValueFilterConditions } from '@/lib/table/query-builder/cell-filter'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
+import { FindBar, useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import type { RemoteTableSelection } from '@/app/workspace/[workspaceId]/tables/[tableId]/hooks/use-table-room'
@@ -2900,13 +2901,14 @@ export function TableGrid({
       const tag = (e.target as HTMLElement).tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'y')) {
+      if (matchesShortcut(e, 'z')) {
         e.preventDefault()
-        if (e.key === 'y' || e.shiftKey) {
-          redoRef.current()
-        } else {
-          undoRef.current()
-        }
+        undoRef.current()
+        return
+      }
+      if (matchesShortcut(e, 'z', { shift: true }) || matchesShortcut(e, 'y')) {
+        e.preventDefault()
+        redoRef.current()
         return
       }
 
@@ -3188,7 +3190,7 @@ export function TableGrid({
         return
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key === 'd') {
+      if (matchesShortcut(e, 'd')) {
         e.preventDefault()
         if (!canEditCellRef.current) {
           // Explain the lock rather than no-op, but only for users who
@@ -3815,7 +3817,7 @@ export function TableGrid({
   useEffect(() => {
     if (embedded) return
     const handleSelectAll = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key !== 'a') return
+      if (!matchesShortcut(e, 'a')) return
       const target = e.target as HTMLElement
       const tag = target.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
@@ -3836,22 +3838,13 @@ export function TableGrid({
     return () => document.removeEventListener('keydown', handleSelectAll)
   }, [embedded, handleSelectAllToggle])
 
-  /** Override the browser's Cmd/Ctrl+F with the in-table find while mounted. */
-  useEffect(() => {
-    if (embedded) return
-    const handleFindShortcut = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key !== 'f') return
-      if (!containerRef.current) return
-      e.preventDefault()
-      setFindOpen(true)
-      requestAnimationFrame(() => {
-        findInputRef.current?.focus()
-        findInputRef.current?.select()
-      })
-    }
-    document.addEventListener('keydown', handleFindShortcut)
-    return () => document.removeEventListener('keydown', handleFindShortcut)
-  }, [embedded])
+  const openFind = useCallback(() => setFindOpen(true), [])
+  useFindShortcut({
+    enabled: true,
+    inputRef: findInputRef,
+    surfaceRef: containerRef,
+    onOpen: openFind,
+  })
 
   const navigateAfterSave = useCallback((reason: SaveReason) => {
     const anchor = selectionAnchorRef.current

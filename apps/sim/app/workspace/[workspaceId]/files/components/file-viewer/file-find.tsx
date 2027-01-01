@@ -1,9 +1,10 @@
 'use client'
 
 import { type RefObject, useCallback, useEffect } from 'react'
-import { Chip } from '@sim/emcn'
+import { Chip, Tooltip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import type { CodeEditorHandle } from '@/components/code-editor/code-editor'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import {
   FindBar,
   type FindBarProps,
@@ -38,9 +39,16 @@ interface FindButtonProps {
 /** Opens the open file's find, as Cmd/Ctrl+F does. */
 export function FindChip({ onOpen }: FindButtonProps) {
   return (
-    <Chip leftIcon={Search} mobileIconOnly onClick={onOpen}>
-      Find
-    </Chip>
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <Chip leftIcon={Search} mobileIconOnly onClick={onOpen}>
+          Find
+        </Chip>
+      </Tooltip.Trigger>
+      <Tooltip.Content>
+        <Tooltip.Shortcut keys={formatShortcut('F')}>Find</Tooltip.Shortcut>
+      </Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 

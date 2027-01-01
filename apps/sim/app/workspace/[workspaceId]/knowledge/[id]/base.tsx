@@ -86,6 +86,7 @@ import type {
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
   copyRecordId,
   deleteAction,
@@ -366,8 +367,6 @@ export function KnowledgeBase({
     [tagFilterEntries]
   )
 
-  const [selectedDocuments, setSelectedDocuments] = useState<Set<string>>(() => new Set())
-  const [isSelectAllMode, setIsSelectAllMode] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showAddDocumentsModal, setShowAddDocumentsModal] = useState(false)
   const [showDeleteDocumentModal, setShowDeleteDocumentModal] = useState(false)
@@ -419,13 +418,6 @@ export function KnowledgeBase({
     sortColumn,
     sortDirection,
   ])
-  const [selectionView, setSelectionView] = useState(listView)
-  if (selectionView !== listView) {
-    setSelectionView(listView)
-    setSelectedDocuments(new Set())
-    setIsSelectAllMode(false)
-    setShowBulkDeleteModal(false)
-  }
   const bulkFilter: BulkDocumentFilter = {
     enabledFilter,
     search: debouncedSearchQuery.trim(),
@@ -530,6 +522,37 @@ export function KnowledgeBase({
       updateDocument(documentId, { filename })
     },
   })
+
+  const visibleRowIds = useMemo(() => documents.map((doc) => doc.id), [documents])
+  const {
+    selectedRowIds: selectedDocuments,
+    selectable: rowSelectable,
+    replaceSelection,
+    clearSelection,
+  } = useResourceRowSelection({
+    visibleRowIds,
+    /** Embedded in a chat pane, the page's keys belong to the chat around it. */
+    isKeyboardBlocked: () =>
+      embedded ||
+      isPlaceholderDocuments ||
+      !userPermissions.hasEditRole ||
+      documentRename.editingId !== null,
+    onDeleteSelected: () => handleBulkDelete(),
+  })
+
+  /**
+   * Select-all extends the current page's selection to every matching document. It belongs to
+   * the selection it was made from, so any change to the selection turns it off.
+   */
+  const [selectAllModeFor, setSelectAllModeFor] = useState<Set<string> | null>(null)
+  const isSelectAllMode = selectAllModeFor !== null && selectAllModeFor === selectedDocuments
+
+  const [selectionView, setSelectionView] = useState(listView)
+  if (selectionView !== listView) {
+    setSelectionView(listView)
+    clearSelection()
+    setShowBulkDeleteModal(false)
+  }
 
   const { tagDefinitions } = useKnowledgeBaseTagDefinitions(id)
 
@@ -650,39 +673,10 @@ export function KnowledgeBase({
   const confirmDeleteDocument = async () => {
     if (!documentToDelete) return
     await deleteDocument({ knowledgeBaseId: id, documentId: documentToDelete })
-    setSelectedDocuments((prev) => {
-      const newSet = new Set(prev)
-      newSet.delete(documentToDelete)
-      return newSet
-    })
+    if (selectedDocuments.has(documentToDelete)) {
+      replaceSelection([...selectedDocuments].filter((docId) => docId !== documentToDelete))
+    }
   }
-
-  /**
-   * Handles selecting/deselecting a document
-   */
-  const handleSelectDocument = (docId: string, checked: boolean) => {
-    setIsSelectAllMode(false)
-    setSelectedDocuments((prev) => {
-      const newSet = new Set(prev)
-      if (checked) {
-        newSet.add(docId)
-      } else {
-        newSet.delete(docId)
-      }
-      return newSet
-    })
-  }
-
-  /**
-   * Handles selecting/deselecting all documents
-   */
-  const handleSelectAll = (checked: boolean) => {
-    setIsSelectAllMode(false)
-    setSelectedDocuments(new Set(checked ? documents.map((doc) => doc.id) : []))
-  }
-
-  const isAllSelected =
-    documents.length > 0 && documents.every((doc) => selectedDocuments.has(doc.id))
 
   /**
    * Handles clicking on a document row to navigate to detail view
@@ -753,8 +747,7 @@ export function KnowledgeBase({
               operation: 'enable',
               successCount: result.successCount,
             })
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
+            clearSelection()
           },
           onError: toastBulkError,
         }
@@ -783,7 +776,7 @@ export function KnowledgeBase({
             operation: 'enable',
             successCount: result.successCount,
           })
-          setSelectedDocuments(new Set())
+          clearSelection()
         },
         onError: toastBulkError,
       }
@@ -807,8 +800,7 @@ export function KnowledgeBase({
               operation: 'disable',
               successCount: result.successCount,
             })
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
+            clearSelection()
           },
           onError: toastBulkError,
         }
@@ -837,7 +829,7 @@ export function KnowledgeBase({
             operation: 'disable',
             successCount: result.successCount,
           })
-          setSelectedDocuments(new Set())
+          clearSelection()
         },
         onError: toastBulkError,
       }
@@ -864,8 +856,7 @@ export function KnowledgeBase({
       operation: 'delete',
       successCount: result.successCount,
     })
-    setSelectedDocuments(new Set())
-    setIsSelectAllMode(false)
+    clearSelection()
   }
 
   const selectedDocumentsList = documents.filter((doc) => selectedDocuments.has(doc.id))
@@ -888,15 +879,12 @@ export function KnowledgeBase({
 
       const isCurrentlySelected = selectedDocuments.has(doc.id)
 
-      if (!isCurrentlySelected) {
-        setIsSelectAllMode(false)
-        setSelectedDocuments(new Set([doc.id]))
-      }
+      if (!isCurrentlySelected) replaceSelection([doc.id])
 
       setContextMenuDocumentId(doc.id)
       baseHandleContextMenu(e)
     },
-    [documents, selectedDocuments, baseHandleContextMenu]
+    [documents, selectedDocuments, replaceSelection, baseHandleContextMenu]
   )
 
   /** Uploading is the only empty-space action, so a viewer who can't upload gets no menu. */
@@ -1176,13 +1164,7 @@ export function KnowledgeBase({
     filterCount: filterTags.length,
   })
 
-  const selectableConfig: SelectableConfig = {
-    selectedIds: selectedDocuments,
-    onSelectRow: handleSelectDocument,
-    onSelectAll: handleSelectAll,
-    isAllSelected,
-    disabled: isPlaceholderDocuments,
-  }
+  const selectableConfig: SelectableConfig = { ...rowSelectable, disabled: isPlaceholderDocuments }
 
   const documentRows: ResourceRow[] = useMemo(
     () =>
@@ -1303,13 +1285,12 @@ export function KnowledgeBase({
               disabledCount={disabledCount}
               isLoading={isBulkOperating}
               totalCount={pagination.total}
-              isAllPageSelected={isAllSelected}
+              isAllPageSelected={rowSelectable.isAllSelected}
               isAllSelected={isSelectAllMode}
-              onSelectAll={isPlaceholderDocuments ? undefined : () => setIsSelectAllMode(true)}
-              onClearSelectAll={() => {
-                setIsSelectAllMode(false)
-                setSelectedDocuments(new Set())
-              }}
+              onSelectAll={
+                isPlaceholderDocuments ? undefined : () => setSelectAllModeFor(selectedDocuments)
+              }
+              onClearSelectAll={clearSelection}
             />
           }
           trailing={embedded ? undefined : exportChip}

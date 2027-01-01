@@ -20,6 +20,7 @@ import type { Editor } from '@tiptap/react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useRouter } from 'next/navigation'
 import { useSession } from '@/lib/auth/client'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import {
   buildFileSelectionLabel,
   truncateSelectionText,
@@ -836,10 +837,8 @@ export function LoadedRichMarkdownEditor({
         'data-paste-handles-images': 'true',
       },
       handleKeyDown: (_view, event) => {
-        if (event.isComposing || event.keyCode === 229 || event.shiftKey || event.altKey)
-          return false
-        const isSaveShortcut = (event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 's'
-        if (!isSaveShortcut) return false
+        if (event.isComposing || event.keyCode === 229) return false
+        if (!matchesShortcut(event, 's')) return false
         event.preventDefault()
         void onSaveShortcutRef.current()
         return true

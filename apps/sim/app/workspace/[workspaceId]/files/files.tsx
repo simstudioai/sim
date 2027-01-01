@@ -35,6 +35,7 @@ import {
   readableData,
 } from '@/lib/api/client/errors'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
 import { captureEvent } from '@/lib/posthog/client'
 import {
   type FileDownloadSource,
@@ -928,12 +929,7 @@ function FilesContent() {
     clearSelection,
   } = useResourceRowSelection({
     visibleRowIds,
-    isKeyboardBlocked: () =>
-      Boolean(fileIdFromRoute) ||
-      listRename.editingId !== null ||
-      showDeleteConfirm ||
-      showExtractConfirm ||
-      Boolean(shareFileId),
+    isKeyboardBlocked: () => Boolean(fileIdFromRoute) || listRename.editingId !== null,
     onDeleteSelected: hasEditRole ? () => handleBulkDelete() : undefined,
   })
 
@@ -1611,7 +1607,7 @@ function FilesContent() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!fileIdFromRouteRef.current) return
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      if (matchesShortcut(e, 's')) {
         e.preventDefault()
         handleSave()
       }

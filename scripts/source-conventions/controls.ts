@@ -49,6 +49,17 @@
  *   is a string literal naming a modifier or Enter (`'Shift+Enter'`, `'⌘K'`, `'Enter'`). Those
  *   read differently on macOS (`⇧↵`, `⌘K`, `↵`) than elsewhere, which `formatShortcut` renders.
  *   A key with one form everywhere (`'Esc'`, `'/'`) is not counted.
+ * - `shortcut-letter` (`sim-styling.md` "One mark per verb"): one condition that reads `metaKey`,
+ *   `ctrlKey` or `hasPrimaryModifier(…)` and compares an event's `key` (or `key.toLowerCase()`) to
+ *   a single letter (`(e.metaKey || e.ctrlKey) && e.key === 'a'`). That misses Shift+Z and Caps
+ *   Lock (`'Z'`), non-Latin layouts and macOS Option, and takes Control on macOS;
+ *   `matchesShortcut` from `@/lib/core/utils/keyboard` handles them. A modifier that is only
+ *   negated (`!e.metaKey`) is not a shortcut test and is not counted.
+ * - `find-shortcut-owner` (`sim-styling.md` "Find in view"): a Cmd/Ctrl+F test outside
+ *   `components/find-bar/use-find-shortcut.ts`: `matchesShortcut(…, 'f')`, a `'Mod+F'` literal
+ *   outside the builder's registered command (`utils/commands.ts`), or an event key compared to
+ *   `'f'` in a function that reads the primary modifier. `useFindShortcut` decides which surface
+ *   owns the press; a second listener opens two finds or takes the key from a field.
  */
 import {
   attributeExpression,
@@ -87,6 +98,10 @@ const FIXES = {
     "Give the action a stable `id` (`id: 'verify'`): lists key an action by `id ?? label`, so a label that flips (`'Verify'` → `'Checking…'`) remounts the row and drops its focus (.claude/rules/sim-settings-pages.md \"Header actions\").",
   'shortcut-literal':
     'Build the hint with `formatShortcut` from `@/lib/core/utils/platform` (`formatShortcut(\'Enter\', { shift: true, primary: false })`), which shows `⇧↵` on macOS and `Shift+Enter` elsewhere; never hard-code a modifier or Enter (.claude/rules/sim-styling.md "One mark per verb").',
+  'shortcut-letter':
+    "Match the key with `matchesShortcut(event, 'a')` (`{ shift: true }` / `{ alt: true }` for a chord) from `@/lib/core/utils/keyboard`: it takes the platform's primary modifier and matches Shift+Z, Caps Lock, non-Latin layouts and macOS Option, which a raw `event.key === 'a'` misses (.claude/rules/sim-styling.md \"One mark per verb\").",
+  'find-shortcut-owner':
+    'Open the find through `useFindShortcut` (`@/app/workspace/[workspaceId]/components/find-bar`; `surfaceRef` for a full-page surface, `containerRef` for a scoped one), which decides which surface owns Cmd/Ctrl+F; never test for the key yourself (.claude/rules/sim-styling.md "Find in view").',
   'disabled-reason':
     "Say why the control is disabled: `disabledReason` on the `Chip`/`ChipLink`/`Button`, or the `disabledReason` key (or `...disabledBy(reason)`) on the menu action. A pending label on the same condition (`saving ? 'Saving…' : 'Save'`) already says why (.claude/rules/sim-styling.md \"Read-only\").",
 }
@@ -502,6 +517,142 @@ function findShortcutLiterals(file: string, program: Node): Violation[] {
   return violations
 }
 
+const SHORTCUT_MODIFIERS = new Set(['metaKey', 'ctrlKey'])
+const SINGLE_LETTER = /^[a-zA-Z]$/
+const EQUALITY_OPERATORS = new Set(['===', '!==', '==', '!='])
+const FIND_SHORTCUT_OWNER = /\/components\/find-bar\/use-find-shortcut\.ts$/
+const REGISTERED_COMMANDS = /\/utils\/commands\.ts$/
+
+/** The event key a comparison reads: `e.key`, `e.key.toLowerCase()`, or a local named `key`. */
+function isEventKey(node: Node | undefined, allowLocal: boolean): boolean {
+  const current = unwrap(node)
+  if (!current) return false
+  if (allowLocal && current.type === 'Identifier') return current.name === 'key'
+  if (isCallExpression(current)) {
+    const callee = unwrap(current.callee as Node)
+    return Boolean(
+      callee &&
+      isMemberExpression(callee) &&
+      ['toLowerCase', 'toUpperCase'].includes((callee.property as Node).name as string) &&
+      isEventKey(callee.object as Node, false)
+    )
+  }
+  return isMemberExpression(current) && (current.property as Node).name === 'key'
+}
+
+/** The letter an equality test compares an event key to, or undefined. */
+function comparedLetter(node: Node, allowLocal: boolean): string | undefined {
+  if (node.type !== 'BinaryExpression' || !EQUALITY_OPERATORS.has(node.operator as string)) {
+    return undefined
+  }
+  for (const [keySide, literalSide] of [
+    [node.left, node.right],
+    [node.right, node.left],
+  ] as Array<[Node, Node]>) {
+    const letter = stringValue(literalSide)
+    if (letter && SINGLE_LETTER.test(letter) && isEventKey(keySide, allowLocal)) return letter
+  }
+  return undefined
+}
+
+/** A read of the primary modifier: `e.metaKey`, `e.ctrlKey`, `hasPrimaryModifier(e)`. */
+function isModifierRead(node: Node): boolean {
+  if (isMemberExpression(node)) {
+    return SHORTCUT_MODIFIERS.has((node.property as Node).name as string)
+  }
+  if (isCallExpression(node)) {
+    const callee = unwrap(node.callee as Node)
+    return callee?.type === 'Identifier' && callee.name === 'hasPrimaryModifier'
+  }
+  return false
+}
+
+/**
+ * Whether a subtree reads the primary modifier other than to rule it out (`!e.metaKey`), and the
+ * letter comparisons it holds. Nested functions are their own conditions and are not entered.
+ */
+function scanCondition(root: Node): { readsModifier: boolean; letters: Node[] } {
+  let readsModifier = false
+  const letters: Node[] = []
+  const visit = (node: unknown, negated: boolean) => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child, false)
+      return
+    }
+    const current = node as Node
+    if (typeof current.type !== 'string') return
+    if (current !== root && FUNCTION_NODES.has(current.type)) return
+    if (!negated && isModifierRead(current)) readsModifier = true
+    if (comparedLetter(current, false)) letters.push(current)
+    const negates = current.type === 'UnaryExpression' && current.operator === '!'
+    for (const [key, value] of Object.entries(current)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
+      visit(value, negates)
+    }
+  }
+  visit(root, false)
+  return { readsModifier, letters }
+}
+
+function findRawLetterShortcuts(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const counted = new Set<Node>()
+  walk(program, (node) => {
+    if (node.type !== 'LogicalExpression') return
+    const { readsModifier, letters } = scanCondition(node)
+    if (!readsModifier) return
+    for (const comparison of letters) {
+      if (counted.has(comparison)) continue
+      counted.add(comparison)
+      violations.push({
+        rule: 'shortcut-letter',
+        file,
+        line: lineOf(comparison),
+        detail: `key === '${comparedLetter(comparison, false)}'`,
+      })
+    }
+  })
+  return violations
+}
+
+function findFindShortcuts(file: string, program: Node): Violation[] {
+  if (FIND_SHORTCUT_OWNER.test(file)) return []
+  const violations: Violation[] = []
+  const counted = new Set<Node>()
+  const report = (node: Node, detail: string) => {
+    if (counted.has(node)) return
+    counted.add(node)
+    violations.push({ rule: 'find-shortcut-owner', file, line: lineOf(node), detail })
+  }
+  walk(program, (node) => {
+    if (isCallExpression(node)) {
+      const callee = unwrap(node.callee as Node)
+      const letter = stringValue((node.arguments as Node[])[1])
+      if (callee?.type === 'Identifier' && callee.name === 'matchesShortcut' && letter) {
+        if (letter.toLowerCase() === 'f') report(node, `matchesShortcut(…, '${letter}')`)
+      }
+    }
+    const text = stringValue(node)
+    if (
+      text !== undefined &&
+      /^mod\+f$/i.test(text.replace(/\s/g, '')) &&
+      !REGISTERED_COMMANDS.test(file)
+    ) {
+      report(node, `'${text}'`)
+    }
+    if (!FUNCTION_NODES.has(node.type)) return
+    let readsModifier = false
+    const keyTests: Node[] = []
+    walk(node.body, (inner) => {
+      if (isModifierRead(inner)) readsModifier = true
+      if (comparedLetter(inner, true)?.toLowerCase() === 'f') keyTests.push(inner)
+    })
+    if (readsModifier) for (const test of keyTests) report(test, "key === 'f'")
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.inSim && !f.test && /\buseDebounce\b/.test(f.source),
@@ -530,6 +681,16 @@ const CHECKS: Array<Check<ControlsRule>> = [
   {
     wants: (f) => f.tsx && !f.test && f.source.includes('Tooltip.Shortcut'),
     find: (f, program) => findShortcutLiterals(f.path, program),
+  },
+  {
+    wants: (f) => f.ui && /\b(?:metaKey|ctrlKey|hasPrimaryModifier)\b/.test(f.source),
+    find: (f, program) => findRawLetterShortcuts(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.ui &&
+      /\b(?:metaKey|ctrlKey|hasPrimaryModifier|matchesShortcut)\b|mod\s*\+\s*f/i.test(f.source),
+    find: (f, program) => findFindShortcuts(f.path, program),
   },
 ]
 

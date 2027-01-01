@@ -39,6 +39,9 @@ interface InlineRenameInputProps {
  * Chromium fires `blur` on a focused element as it leaves the DOM. That blur is
  * not the person leaving the field, so it never commits: the replacement field
  * focuses itself and the rename goes on.
+ *
+ * Enter and Escape end the rename from the keyboard, so focus goes back to the list row the field
+ * sat in once the field is gone, rather than dropping to the page.
  */
 export function InlineRenameInput({
   value,
@@ -50,11 +53,22 @@ export function InlineRenameInput({
 }: InlineRenameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const unmountingRef = useRef(false)
+  /** The `data-row-id` of the list row to refocus after a rename ended from the keyboard. */
+  const returnFocusRowIdRef = useRef<string | null>(null)
 
   useLayoutEffect(() => {
     unmountingRef.current = false
     return () => {
       unmountingRef.current = true
+      const rowId = returnFocusRowIdRef.current
+      if (rowId === null) return
+      requestAnimationFrame(() => {
+        const active = document.activeElement
+        if (active && active !== document.body) return
+        document
+          .querySelector<HTMLElement>(`[data-resource-row][data-row-id="${CSS.escape(rowId)}"]`)
+          ?.focus()
+      })
     }
   }, [])
 
@@ -76,6 +90,10 @@ export function InlineRenameInput({
         if (!unmountingRef.current) onSubmit()
       }}
       onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          returnFocusRowIdRef.current =
+            e.currentTarget.closest('[data-resource-row]')?.getAttribute('data-row-id') ?? null
+        }
         if (e.key === 'Enter') {
           e.preventDefault()
           onSubmit()

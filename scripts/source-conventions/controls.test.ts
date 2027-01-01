@@ -244,3 +244,67 @@ describe('shortcut-literal', () => {
     expect(hits(COMPONENT, source, 'shortcut-literal')).toEqual([])
   })
 })
+
+describe('shortcut-letter', () => {
+  it('flags a letter compared beside the primary modifier, however the test is written', () => {
+    const source = [
+      "const a = (e.metaKey || e.ctrlKey) && e.key === 'a'",
+      "if (!(e.metaKey || e.ctrlKey) || e.key !== 'f') return",
+      "const b = (e.key === 'z' || e.key === 'Z') && (e.metaKey || e.ctrlKey) && !e.shiftKey",
+      "const c = hasPrimaryModifier(e) && !e.altKey && e.key.toLowerCase() === 'g'",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'shortcut-letter')).toEqual([1, 2, 3, 3, 4])
+  })
+
+  it('leaves the shared matcher, a modifier that is only ruled out, non-letters and tests alone', () => {
+    const source = [
+      "const a = matchesShortcut(e, 'z', { shift: true })",
+      "const b = e.shiftKey && e.key === 'L' && !e.ctrlKey && !e.metaKey",
+      "const c = (e.metaKey || e.ctrlKey) && e.key === ' '",
+      "const d = (e.metaKey || e.ctrlKey) && e.key === 'Enter'",
+      "const e2 = e.key === 'a' || e.key === 'b'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'shortcut-letter')).toEqual([])
+    expect(
+      hits('apps/sim/app/row.test.tsx', "const a = e.metaKey && e.key === 'a'", 'shortcut-letter')
+    ).toEqual([])
+  })
+})
+
+describe('find-shortcut-owner', () => {
+  it('flags a Cmd/Ctrl+F test outside useFindShortcut', () => {
+    const source = [
+      "const a = matchesShortcut(e, 'f')",
+      'function onKey(event) {',
+      '  if (!hasPrimaryModifier(event)) return',
+      '  const key = event.key.toLowerCase()',
+      "  if (key === 'f') openFind()",
+      '}',
+      "const b = { id: 'find', shortcut: 'Mod+F' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'find-shortcut-owner')).toEqual([1, 5, 7])
+  })
+
+  it('leaves useFindShortcut itself, the builder command, other letters and unmodified keys alone', () => {
+    const owner = "const a = matchesShortcut(event, 'f')"
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/components/find-bar/use-find-shortcut.ts',
+        owner,
+        'find-shortcut-owner'
+      )
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/utils/commands.ts',
+        "const c = { shortcut: 'Mod+F' }",
+        'find-shortcut-owner'
+      )
+    ).toEqual([])
+    const source = [
+      "const a = matchesShortcut(e, 'e')",
+      "function onKey(event) { if (event.key === 'f') toggleFullscreen() }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'find-shortcut-owner')).toEqual([])
+  })
+})

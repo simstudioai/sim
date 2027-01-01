@@ -28,6 +28,8 @@ import {
   readableData,
 } from '@/lib/api/client/errors'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
@@ -58,6 +60,7 @@ import type {
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
   copyWithToast,
   deleteAction,
@@ -291,8 +294,6 @@ export function Document({
 
   const searchResults = searchData ?? []
 
-  const [selectedChunks, setSelectedChunks] = useState<Set<string>>(() => new Set())
-
   /**
    * Inline editor state. The open chunk is sourced directly from the URL `chunk`
    * param (single source of truth) so back/forward, deep links, and external
@@ -416,6 +417,21 @@ export function Document({
 
   const isInEditorView = selectedChunkId !== null || isCreatingNewChunk
 
+  /** No checkboxes for a reader or a synced document, whose chunks nobody here can change. */
+  const canSelectChunks = showsChunkControls && userPermissions.hasEditRole && !isConnectorDocument
+  const visibleChunkIds = useMemo(() => displayChunks.map((chunk) => chunk.id), [displayChunks])
+  const {
+    selectedRowIds: selectedChunks,
+    selectable: chunkSelectable,
+    replaceSelection,
+    clearSelection,
+  } = useResourceRowSelection({
+    visibleRowIds: visibleChunkIds,
+    isKeyboardBlocked: () =>
+      !canSelectChunks || !documentData || isChunkViewBlocked || isInEditorView,
+    onDeleteSelected: () => handleBulkDelete(),
+  })
+
   const currentChunkIndex = selectedChunkId
     ? displayChunks.findIndex((chunk) => chunk.id === selectedChunkId)
     : -1
@@ -486,7 +502,7 @@ export function Document({
   useEffect(() => {
     if (!isInEditorView) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      if (matchesShortcut(e, 's')) {
         e.preventDefault()
         handleSaveEvent()
       }
@@ -733,7 +749,7 @@ export function Document({
             value={enabledFilter}
             onChange={(values) => {
               setEnabledFilter(values)
-              setSelectedChunks(new Set())
+              clearSelection()
             }}
             displayLabel={enabledDisplayLabel}
             allLabel='All'
@@ -747,7 +763,7 @@ export function Document({
             className='justify-center'
             onClick={() => {
               setEnabledFilter([])
-              setSelectedChunks(new Set())
+              clearSelection()
             }}
           >
             Clear filters
@@ -755,7 +771,7 @@ export function Document({
         )}
       </ResourceFilterPanel>
     ),
-    [enabledFilter, setEnabledFilter]
+    [enabledFilter, setEnabledFilter, clearSelection]
   )
 
   const filterTags: FilterTag[] = useMemo(
@@ -764,10 +780,10 @@ export function Document({
         label: `Status: ${value === 'enabled' ? 'Enabled' : 'Disabled'}`,
         onRemove: () => {
           setEnabledFilter(enabledFilter.filter((v) => v !== value))
-          setSelectedChunks(new Set())
+          clearSelection()
         },
       })),
-    [enabledFilter, setEnabledFilter]
+    [enabledFilter, setEnabledFilter, clearSelection]
   )
 
   const handleChunkClick = useCallback(
@@ -800,34 +816,10 @@ export function Document({
   }
 
   const handleCloseDeleteModal = () => {
-    if (chunkToDelete) {
-      setSelectedChunks((prev) => {
-        const newSet = new Set(prev)
-        newSet.delete(chunkToDelete.id)
-        return newSet
-      })
+    if (chunkToDelete && selectedChunks.has(chunkToDelete.id)) {
+      replaceSelection([...selectedChunks].filter((chunkId) => chunkId !== chunkToDelete.id))
     }
     setChunkToDelete(null)
-  }
-
-  const handleSelectChunk = (chunkId: string, checked: boolean) => {
-    setSelectedChunks((prev) => {
-      const newSet = new Set(prev)
-      if (checked) {
-        newSet.add(chunkId)
-      } else {
-        newSet.delete(chunkId)
-      }
-      return newSet
-    })
-  }
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedChunks(new Set(displayChunks.map((chunk: ChunkData) => chunk.id)))
-    } else {
-      setSelectedChunks(new Set())
-    }
   }
 
   const handleDeleteDocument = async () => {
@@ -861,7 +853,7 @@ export function Document({
     if (result.errorCount > 0) {
       toast.error(`Couldn't ${operation} ${countLabel(result.errorCount, 'chunk')}`)
     }
-    setSelectedChunks(new Set())
+    clearSelection()
   }
 
   const toggleChunks = (operation: 'enable' | 'disable', chunks: ChunkData[]) => {
@@ -900,8 +892,6 @@ export function Document({
     }
   }
 
-  const isAllSelected = displayChunks.length > 0 && selectedChunks.size === displayChunks.length
-
   const handleChunkContextMenu = useCallback(
     (e: React.MouseEvent, rowId: string) => {
       const chunk = displayChunks.find((c) => c.id === rowId)
@@ -910,9 +900,7 @@ export function Document({
       if (userPermissions.hasEditRole && !isConnectorDocument) {
         const isCurrentlySelected = selectedChunks.has(chunk.id)
 
-        if (!isCurrentlySelected) {
-          setSelectedChunks(new Set([chunk.id]))
-        }
+        if (!isCurrentlySelected) replaceSelection([chunk.id])
       }
 
       setContextMenuChunkId(chunk.id)
@@ -921,6 +909,7 @@ export function Document({
     [
       displayChunks,
       selectedChunks,
+      replaceSelection,
       baseHandleContextMenu,
       userPermissions.hasEditRole,
       isConnectorDocument,
@@ -941,17 +930,9 @@ export function Document({
     setContextMenuChunkId(null)
   }
 
-  /** No checkboxes for a reader or a synced document, whose chunks nobody here can change. */
-  const selectableConfig: SelectableConfig | undefined =
-    showsChunkControls && userPermissions.hasEditRole && !isConnectorDocument
-      ? {
-          selectedIds: selectedChunks,
-          onSelectRow: handleSelectChunk,
-          onSelectAll: handleSelectAll,
-          isAllSelected,
-          disabled: !documentData,
-        }
-      : undefined
+  const selectableConfig: SelectableConfig | undefined = canSelectChunks
+    ? { ...chunkSelectable, disabled: !documentData }
+    : undefined
 
   const paginationConfig: PaginationConfig | undefined =
     isCompleted && totalPages > 1
@@ -1129,6 +1110,7 @@ export function Document({
         id: 'save',
         label: saveLabel,
         onSelect: handleSaveClick,
+        shortcut: formatShortcut('S'),
         disabled: !isDirty || saveStatus === 'saving',
         disabledReason: saveStatus === 'saving' ? undefined : NO_CHANGES_REASON,
       },
@@ -1180,6 +1162,7 @@ export function Document({
               id: 'save',
               label: saveLabel,
               onSelect: handleSaveClick,
+              shortcut: formatShortcut('S'),
               disabled: !isDirty || saveStatus === 'saving',
               disabledReason: saveStatus === 'saving' ? undefined : NO_CHANGES_REASON,
             },

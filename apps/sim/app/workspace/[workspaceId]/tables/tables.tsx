@@ -572,14 +572,6 @@ function TablesContent() {
     [listRename.startRename]
   )
 
-  /**
-   * A dialog owns the keyboard while it is open. Without this, Escape closes the dialog AND
-   * clears the selection behind it, so a bulk-delete confirm submits against a selection the
-   * user just emptied; Delete and Cmd/Ctrl+A leak through the same way.
-   */
-  const isAnyDialogOpen = () =>
-    isDeleteDialogOpen || isDeleteFolderDialogOpen || isBulkDeleteDialogOpen || isImportDialogOpen
-
   const visibleRowIds = useMemo(() => rows.map((row) => row.id), [rows])
 
   const {
@@ -589,7 +581,7 @@ function TablesContent() {
     clearSelection,
   } = useResourceRowSelection({
     visibleRowIds,
-    isKeyboardBlocked: () => !hasEditRole || listRename.editingId !== null || isAnyDialogOpen(),
+    isKeyboardBlocked: () => !hasEditRole || listRename.editingId !== null,
     onDeleteSelected: () => handleBulkDelete(),
   })
 
