@@ -229,7 +229,8 @@ describe('Orphan knowledge-base binding sweep', () => {
           'noise.txt', 'text/plain', ${expired}
         FROM generate_series(1, 6000) n`
     })
-    await control`ANALYZE workspace_files`
+    // Rows other suites deleted stay in the indexes until a vacuum, as autovacuum would clear them.
+    await control`VACUUM (ANALYZE) workspace_files, document`
   })
 
   afterAll(async () => {
