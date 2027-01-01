@@ -1801,7 +1801,7 @@ describe('authorized live retrieval', () => {
         principal,
         input: { ...input, query: '', filters: dated },
       })
-      expect(mocks.mcpCall).not.toHaveBeenCalled()
+      expect(mocks.resolveAccount.mock.calls.map((call) => call[2])).not.toContain(lucid.id)
       expect(result.live?.accounts.find((row) => row.accountId === lucid.id)).toMatchObject({
         status: 'unavailable',
         message: expect.stringContaining('needs search terms'),

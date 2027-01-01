@@ -395,7 +395,7 @@ describe('searchZoomMcp date filters', () => {
   })
 
   it.each([
-    ['the search also covers other sources', null],
+    ['no deadline is given', null],
     ['less than a page of time is left', 4000],
   ])('reads one page when %s', async (_, left) => {
     const { client, searches } = pagedClient({ '': { starts: OUTSIDE, next: 'p2' } })
