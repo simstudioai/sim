@@ -22,6 +22,7 @@ import { usePathname } from 'next/navigation'
 import { flushSync } from 'react-dom'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { cn } from '../../lib/cn'
+import { isClearingSearchField, isSearchFieldTarget } from '../search-field/search-field'
 import { focusFirstTextInput, focusFirstTextInputIn } from './auto-focus'
 
 /** Portal geometry follows the visible mobile viewport while the keyboard is open. */
@@ -57,15 +58,6 @@ function attachModalViewport(element: HTMLDivElement | null) {
     mobile.removeEventListener('change', update)
     clear()
   }
-}
-
-/** The first Escape in a filled `SearchField` clears it; only the next one closes the dialog. */
-function isSearchField(target: EventTarget | null): target is HTMLInputElement {
-  return target instanceof HTMLInputElement && target.dataset.clearOnEscape !== undefined
-}
-
-function isClearingSearch(target: EventTarget | null): boolean {
-  return isSearchField(target) && target.value !== ''
 }
 
 /**
@@ -641,9 +633,9 @@ const ModalContent = React.forwardRef<
             }}
             onEscapeKeyDown={(e) => {
               // Radix reads `defaultPrevented`; stopPropagation alone would not block it.
-              const clearingSearch = isClearingSearch(e.target)
+              const clearingSearch = isClearingSearchField(e.target)
               // A held Escape that just cleared the field must not go on to close the dialog.
-              const heldInSearch = e.repeat && isSearchField(e.target)
+              const heldInSearch = e.repeat && isSearchFieldTarget(e.target)
               if (dismissDisabled || clearingSearch || heldInSearch) e.preventDefault()
               // A clearing Escape still has to reach the search field, which empties its query.
               if (!clearingSearch) e.stopPropagation()
