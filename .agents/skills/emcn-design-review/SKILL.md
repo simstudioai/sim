@@ -60,7 +60,7 @@ Write the tokens in `sim-styling.md` (colour, type, spacing, radii, shadows, z-i
 
 ## Buttons and chips
 
-Header and action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `border-shadow`; omit `variant` for the bare chip; `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop. Delete from a record's header is `deleteAction(onSelect)` (destructive, ranked last) behind `ChipConfirmModal` (`.claude/rules/sim-settings-pages.md` → "Header actions"). A bare text chip at the content edge takes `edge='start'`, never a negative margin. `Button` is only for icon-only toolbar controls, sized by `size`, never by `className`.
+Header and action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `border-shadow`; omit `variant` for the bare chip; `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop. Delete from a record's header is `deleteAction(onSelect)` (destructive, ranked last) behind `ChipConfirmModal` (`.claude/rules/sim-settings-pages.md` → "Header actions"). A bare chip at the content edge takes `edge='start'`, and a borderless `Button` leading or ending a row takes `edge='start'`/`'end'`, never a negative margin. `Button` is only for icon-only toolbar controls, sized by `size`, never by `className`.
 
 ## Delete/Remove confirmations
 

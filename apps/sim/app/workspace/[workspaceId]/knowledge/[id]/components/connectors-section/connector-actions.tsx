@@ -74,6 +74,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
         {!removal.requiresDocumentDeletion && (
           <ChipModalField type='custom' title='Documents'>
             <CheckboxRow
+              bleed
               id={deleteDocumentsId}
               checked={removal.deleteDocuments}
               disabled={removal.pending}

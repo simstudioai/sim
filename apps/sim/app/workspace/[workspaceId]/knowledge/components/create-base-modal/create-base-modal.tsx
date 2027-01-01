@@ -482,6 +482,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
 
               <ChipModalField type='custom' title='Chunk boundaries'>
                 <CheckboxRow
+                  bleed
                   id='regexStrictBoundaries'
                   checked={regexStrictBoundariesValue}
                   onCheckedChange={(checked) => setValue('regexStrictBoundaries', checked === true)}

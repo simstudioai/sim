@@ -85,6 +85,7 @@ export function CheckboxList({
 
         return (
           <CheckboxRow
+            bleed
             key={option.id}
             id={`${blockId}-${subBlockId}-${option.id}`}
             checked={Boolean(checked)}

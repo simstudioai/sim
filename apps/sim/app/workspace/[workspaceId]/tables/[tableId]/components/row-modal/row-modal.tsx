@@ -360,6 +360,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
     return (
       <ChipModalField type='custom' title={title} required={column.required}>
         <CheckboxRow
+          bleed
           id={checkboxId}
           checked={Boolean(value)}
           onCheckedChange={(checked) => onChange(checked === true)}
