@@ -16,7 +16,7 @@ import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { withJsonContentType } from '@/tools/shared/freshworks'
 
 /** A Freshdesk or Freshservice write that can carry files: a ticket, a reply or a note. */
-export const freshworksWriteInputSchema = z.object({
+const freshworksWriteInputSchema = z.object({
   domain: z.string().min(1),
   accessToken: z.string().min(1),
   ticketId: z.string().optional(),
