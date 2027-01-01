@@ -59,6 +59,11 @@ contracts, and demonstrated regressions.
   picked up by CI with no workflow change, and the run writes the JSON report configured in
   `vitest.shared.ts`, which CI uploads. Never exclude a failing suite from the run in
   `apps/sim/vitest.config.ts`: fix it or delete it.
+- `explainCaptured` (`@sim/db/testing/explain`) only returns a statement's plan nodes; the test
+  does the rest. Assert rows read per node, put the node types and index names in the failure
+  message, and run `VACUUM (ANALYZE)` on the planned tables after seeding. Rows earlier suites
+  deleted stay in every index until a vacuum and can make the index under test look dearer than a
+  worse one, which production's autovacuum would never do.
 - `bun run test:integration` starts disposable Postgres and Redis containers, provisions the schema,
   and runs both workspaces; pass filenames to narrow the `apps/sim` run.
 

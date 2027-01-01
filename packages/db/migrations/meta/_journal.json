@@ -3886,6 +3886,13 @@
       "when": 1798829538930,
       "tag": "0555_credit_grant_inbox_dedupe",
       "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1798831333815,
+      "tag": "0556_kb_binding_sweep_index",
+      "breakpoints": true
     }
   ]
 }
