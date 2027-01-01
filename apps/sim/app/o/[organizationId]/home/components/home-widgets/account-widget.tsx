@@ -62,13 +62,14 @@ export interface AccountWidgetConnection {
  * What the viewer may connect for each account widget, from the same inventory and Search
  * approvals the Integrations page reads, narrowed to the providers the viewer's permission group
  * lets the assistant use (`assistantProviders`). The server reads an account only under both, so
- * a widget never offers an app whose reads it would refuse. Null while `enabled` is false, while
- * either is unknown, or where the organization cannot offer connected accounts to this viewer;
- * the server still checks every read on its own.
+ * a widget never offers an app whose reads it would refuse. Undefined while either read is
+ * pending; null while `enabled` is false, when the inventory could not be read, or where the
+ * organization cannot offer connected accounts to this viewer. The server still checks every read
+ * on its own.
  */
 export function useAccountWidgetConnections(
   enabled: boolean
-): Record<AccountWidget, AccountWidgetConnection> | null {
+): Record<AccountWidget, AccountWidgetConnection> | null | undefined {
   const { organization, viewer, connectedAccountsAvailable, searchAccess } =
     useOrganizationContext()
   const eligible =
@@ -78,7 +79,9 @@ export function useAccountWidgetConnections(
     searchAccess.memberScoped
   const inventory = useOrganizationAccounts(eligible ? organization.id : undefined)
   const policies = useSearchIntegrations(organization.id, { enabled: eligible })
-  if (!eligible || !inventory.data || policies.isPending) return null
+  if (!eligible) return null
+  if (inventory.isPending || policies.isPending) return undefined
+  if (!inventory.data) return null
   const data = inventory.data
   const optionProviders = new Map(
     (data.credentialGroup?.options ?? []).map((option) => [option.id, option.provider] as const)

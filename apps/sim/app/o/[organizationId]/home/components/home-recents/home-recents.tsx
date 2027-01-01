@@ -165,7 +165,7 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
   if (reads.some((query) => query.isPending)) {
     return (
       <Section label='Recents' empty={null}>
-        <div aria-hidden className='h-7.5' />
+        <div aria-hidden className='h-7.5 max-md:pointer-coarse:h-11' />
       </Section>
     )
   }
@@ -229,7 +229,7 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
           ref={setRow}
           role='group'
           aria-label='Recents'
-          className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
+          className={cn('flex scrollbar-none gap-0.5 overflow-x-auto', scrollFadeXClass)}
           onKeyDown={handleRowKeyDown}
           {...scrollFadeAttributes(edges)}
         >
