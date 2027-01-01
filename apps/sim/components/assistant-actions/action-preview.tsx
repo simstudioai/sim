@@ -55,6 +55,7 @@ export function ActionPreview({ action, account, full = false }: ActionPreviewPr
                 aria-expanded={expanded}
                 aria-controls={detailsId}
                 rightAdornment={<DisclosureChevron expanded={expanded} />}
+                edge='start'
                 onClick={() => setExpanded(!expanded)}
               >
                 Details

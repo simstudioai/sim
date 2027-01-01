@@ -6,6 +6,7 @@ import {
   type ComponentType,
   type ForwardedRef,
   forwardRef,
+  isValidElement,
   type ReactNode,
   useCallback,
   useRef,
@@ -21,6 +22,7 @@ import {
 } from '../mobile-touch-target/mobile-touch-target'
 import { OverflowText, overflowTextClipClass } from '../overflow-text/overflow-text'
 import { useControlTooltip } from '../tooltip/tooltip'
+import { DisclosureChevron } from './chevron'
 import {
   chipActiveSurfaceClass,
   chipBorderShadowRing,
@@ -68,8 +70,12 @@ import {
  *
  * `edge='start'` aligns a bare chip's first mark (its icon, else its label) with the content edge it
  * sits on: it pulls the chip out by exactly its own start padding, so an action under a list or menu
- * lines up with the content above it while its hover pill still extends past it. It is optical
- * alignment, not spacing, and is a no-op on an `iconOnly` chip, which has no inline padding.
+ * lines up with the content above it while its hover pill still extends past it. `edge='end'` is its
+ * mirror for a chip that ends a row, such as a section header's action: its last mark sits on the
+ * rows' end edge. An `iconOnly` chip moves by its glyph's inset instead (7px, 8px on `md`, 5px on
+ * `sm`). It is optical alignment, not spacing.
+ *
+ * A {@link DisclosureChevron} passed as `rightAdornment` counts as a trailing glyph.
  *
  * The chip carries NO outer margin — spacing between chips belongs to the parent, as a `gap`, so a chip's visual
  * box is its layout box and a collapsing container can close fully.
@@ -110,7 +116,7 @@ const chipVariants = cva(
       },
       /** A square, icon-only chip at the chip's height. Requires an `aria-label`, which it shows as its tooltip (as does any chip with no children). */
       iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
-      edge: { none: '', start: '' },
+      edge: { none: '', start: '', end: '' },
       /** A glyph comes before the label: the start padding drops 2px. */
       leading: { true: '', false: '' },
       /** A glyph comes after the label: the end padding drops 2px. */
@@ -140,6 +146,18 @@ const chipVariants = cva(
       { iconOnly: false, leading: true, size: 'default', edge: 'start', className: '-ml-1.5' },
       { iconOnly: false, leading: true, size: 'md', edge: 'start', className: '-ml-2' },
       { iconOnly: false, leading: true, size: 'sm', edge: 'start', className: '-ml-1' },
+      { iconOnly: false, trailing: false, size: 'default', edge: 'end', className: '-mr-2' },
+      { iconOnly: false, trailing: false, size: 'md', edge: 'end', className: '-mr-2.5' },
+      { iconOnly: false, trailing: false, size: 'sm', edge: 'end', className: '-mr-1.5' },
+      { iconOnly: false, trailing: true, size: 'default', edge: 'end', className: '-mr-1.5' },
+      { iconOnly: false, trailing: true, size: 'md', edge: 'end', className: '-mr-2' },
+      { iconOnly: false, trailing: true, size: 'sm', edge: 'end', className: '-mr-1' },
+      { iconOnly: true, size: 'default', edge: 'start', className: '-ml-1.75' },
+      { iconOnly: true, size: 'md', edge: 'start', className: '-ml-2' },
+      { iconOnly: true, size: 'sm', edge: 'start', className: '-ml-1.25' },
+      { iconOnly: true, size: 'default', edge: 'end', className: '-mr-1.75' },
+      { iconOnly: true, size: 'md', edge: 'end', className: '-mr-2' },
+      { iconOnly: true, size: 'sm', edge: 'end', className: '-mr-1.25' },
       {
         variant: 'default',
         active: false,
@@ -389,7 +407,10 @@ function resolveChipChrome({
         iconOnly,
         edge,
         leading: glyphBesideLabel && leftIcon != null,
-        trailing: glyphBesideLabel && rightIcon != null,
+        trailing:
+          glyphBesideLabel &&
+          (rightIcon != null ||
+            (isValidElement(rightAdornment) && rightAdornment.type === DisclosureChevron)),
         destructiveHover,
       }),
       (compactOnMobile || mobileCompact) && mobileTouchTargetClass,

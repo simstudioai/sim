@@ -1261,7 +1261,12 @@ export const Sidebar = memo(function Sidebar({
                         isCollapsed || !hasEditRole ? undefined : (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button aria-label='Add workflows' variant='quiet' size='icon-sm'>
+                              <Button
+                                aria-label='Add workflows'
+                                variant='quiet'
+                                size='icon-sm'
+                                edge='end'
+                              >
                                 {isCreatingWorkflow || isImporting || isCreatingFolder ? (
                                   <Spinner />
                                 ) : (
@@ -1414,6 +1419,7 @@ export const Sidebar = memo(function Sidebar({
                               data-closes-navigation
                               variant='quiet'
                               size='icon-sm'
+                              edge='end'
                               onClick={startNewChat}
                             >
                               <Plus className='size-4' />
