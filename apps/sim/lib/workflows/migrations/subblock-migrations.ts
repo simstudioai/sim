@@ -133,6 +133,7 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
       whenTrigger: ['microsoftteams_chat_subscription'],
     },
   ],
+  image_generator: [{ from: 'style', to: '_removed_style' }],
   microsoft_excel: [{ from: 'valueInputOption', to: '_removed_valueInputOption' }],
   microsoft_excel_v2: [
     { from: 'valueInputOption', to: '_removed_valueInputOption' },

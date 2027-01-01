@@ -54,7 +54,7 @@ describe.each<[string, ProviderConfig, string, Record<string, unknown>, number]>
     groqProvider,
     'groq/openai/gpt-oss-120b',
     { prompt_tokens_details: { cached_tokens: 800_000 } },
-    0.2 * 0.15 + 0.8 * 0.075,
+    0.2 * 0.33 + 0.8 * 0.17,
   ],
   [
     'Meta',
@@ -75,7 +75,7 @@ describe.each<[string, ProviderConfig, string, Record<string, unknown>, number]>
     sakanaProvider,
     'fugu-max',
     { prompt_tokens_details: { cached_tokens: 800_000 } },
-    0.2 * 2 + 0.8 * 0.25,
+    0.2 * 1 + 0.8 * 0.1,
   ],
   [
     'Fireworks (shared Chat Completions path)',

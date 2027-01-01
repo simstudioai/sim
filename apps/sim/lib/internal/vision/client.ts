@@ -19,6 +19,8 @@ import { getModelSuccessor } from '@/providers/models'
 
 const logger = createLogger('VisionClient')
 const MAX_PROVIDER_ERROR_BYTES = 64 * 1024
+/** Thinking counts against this on reasoning models, so it leaves room for the answer after it. */
+const MAX_OUTPUT_TOKENS = 8192
 
 export interface VisionClientInput {
   apiKey: string
@@ -153,7 +155,7 @@ function anthropicRequest(input: VisionClientInput): Record<string, unknown> {
     : { type: 'url', url: input.imageSource }
   return {
     model: input.model,
-    max_tokens: 1024,
+    max_tokens: MAX_OUTPUT_TOKENS,
     messages: [
       {
         role: 'user',
@@ -178,7 +180,7 @@ function openAiRequest(input: VisionClientInput): Record<string, unknown> {
         ],
       },
     ],
-    max_completion_tokens: 1000,
+    max_completion_tokens: MAX_OUTPUT_TOKENS,
   }
 }
 
@@ -219,14 +221,20 @@ async function analyzeWithHttpProvider(
 
   const data = record(await readProviderJson(response, signal))
   const usage = record(data.usage)
-  const content = Array.isArray(data.content) ? record(data.content[0]) : {}
+  const claudeText = Array.isArray(data.content)
+    ? data.content
+        .map(record)
+        .filter((block) => block.type === 'text')
+        .map((block) => string(block.text) ?? '')
+        .join('')
+    : undefined
   const choices = Array.isArray(data.choices) ? record(data.choices[0]) : {}
   const message = record(choices.message)
   const inputTokens = number(usage.input_tokens)
   const outputTokens = number(usage.output_tokens)
   const totalTokens = number(usage.total_tokens)
   return {
-    content: string(content.text) || string(message.content),
+    content: claudeText || string(message.content),
     model: string(data.model),
     tokens: Array.isArray(data.content) ? (inputTokens || 0) + (outputTokens || 0) : totalTokens,
     usage:

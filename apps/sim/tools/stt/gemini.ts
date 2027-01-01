@@ -25,7 +25,7 @@ export const geminiSttTool: InternalToolConfig<SttParams, SttResponse> = {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Gemini model to use (default: gemini-2.5-flash)',
+      description: 'Gemini model to use (default: gemini-3.5-flash-lite)',
     },
     audioFile: {
       type: 'file',

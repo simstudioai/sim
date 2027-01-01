@@ -51,4 +51,12 @@ describe('getModelPricing', () => {
       expect(getModelPricing(model)).toMatchObject({ input: 0.042, output: 0 })
     }
   )
+
+  it('bills fugu at the listed rate until the announced change takes effect', () => {
+    vi.useFakeTimers({ now: new Date('2027-01-05T00:59:59Z') })
+    expect(getModelPricing('fugu')).toMatchObject({ cachedInput: 0.5, output: 30 })
+
+    vi.setSystemTime(new Date('2027-01-05T01:00:00Z'))
+    expect(getModelPricing('fugu')).toMatchObject({ cachedInput: 0.25, output: 25 })
+  })
 })

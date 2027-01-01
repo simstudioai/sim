@@ -33,7 +33,7 @@ export const visionTool: InternalToolConfig<VisionParams, VisionResponse> = {
       type: 'string',
       required: false,
       visibility: 'user-only',
-      description: 'Vision model to use (gpt-4o, claude-3-opus-20240229, etc)',
+      description: 'Vision model to use (gpt-6.2-sol, claude-opus-5-6, etc)',
     },
     prompt: {
       type: 'string',

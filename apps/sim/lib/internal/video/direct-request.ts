@@ -42,7 +42,7 @@ function resolveDirectVideoModel(input: VideoGenerationInput): DirectVideoModel 
   const model = getDirectVideoModel(input.provider, input.model, Boolean(input.visualReference))
   if (model) return model
   if (input.provider === 'veo' && (!input.model || input.model.startsWith('veo-')))
-    throw new Error('Google Veo has retired from the Gemini API. Select Gemini Omni 1.1 Flash.')
+    throw new Error('Google Veo has retired from the Gemini API. Select Gemini Omni 1.2 Flash.')
   const protocol = CUSTOM_MODEL_PROTOCOLS[input.provider]
   if (!protocol || !input.model)
     throw new Error(`Unknown ${input.provider} video model: ${input.model}`)
@@ -164,7 +164,8 @@ export function buildDirectVideoRequest(input: VideoGenerationInput) {
         model: model.id,
         input: input.prompt,
         background: false,
-        store: false,
+        // Google hosts a video behind a URI only for a stored interaction.
+        store: true,
         stream: false,
         response_format: {
           type: 'video',

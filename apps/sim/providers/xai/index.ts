@@ -50,11 +50,15 @@ import {
   prepareToolsWithUsageControl,
   sumToolCosts,
 } from '@/providers/utils'
-import { createResponseFormatPayload, getXaiConversationProtocol } from '@/providers/xai/utils'
+import {
+  createResponseFormatPayload,
+  getXaiConversationProtocol,
+  supportsXaiClientTools,
+} from '@/providers/xai/utils'
 
 const logger = createLogger('XAIProvider')
 
-/** The global endpoint xAI documents for Grok 5; its docs no longer list `api.x.ai`. */
+/** The global endpoint xAI documents for its Responses API models; those docs no longer list `api.x.ai`. */
 const XAI_RESPONSES_ENDPOINT = 'https://api.grok.com/v1/responses'
 
 /** xAI excludes separately reported reasoning tokens from its completion count. */
@@ -97,6 +101,15 @@ export const xAIProvider: ProviderConfig = {
     }
 
     if (getXaiConversationProtocol(request.model) === 'responses') {
+      if (
+        !supportsXaiClientTools(request.model) &&
+        request.tools?.some((tool) => tool.usageControl !== 'none')
+      ) {
+        throw new UserFailure(
+          `${request.model} can't use tools. Remove the tools or choose another Grok model.`
+        )
+      }
+
       return executeResponsesProviderRequest(request, {
         providerId: 'xai',
         providerLabel: 'xAI',

@@ -25,7 +25,7 @@ export const veoVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Google model: gemini-omni-1.1-flash; older Veo endpoints have retired',
+      description: 'Google model: gemini-omni-1.2-flash; older Veo endpoints have retired',
     },
     prompt: {
       type: 'string',
@@ -62,7 +62,7 @@ export const veoVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
     input: (params) => ({
       provider: 'veo',
       apiKey: params.apiKey,
-      model: params.model || 'gemini-omni-1.1-flash',
+      model: params.model || 'gemini-omni-1.2-flash',
       prompt: params.prompt,
       duration: params.duration,
       aspectRatio: params.aspectRatio,
