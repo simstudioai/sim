@@ -336,6 +336,8 @@ const PopoverContent = React.forwardRef<
     }, [context])
 
     const contentRef = React.useRef<HTMLDivElement>(null)
+    /** Where focus sat before ArrowRight opened a row's `⋯`, to take back when that menu closes. */
+    const returnFocusRef = React.useRef<Element | null>(null)
 
     const mergedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
@@ -352,12 +354,27 @@ const PopoverContent = React.forwardRef<
     React.useEffect(() => {
       if (!context || isPanel) return
 
+      let forwarding = false
+
       const handleKeyDown = (e: KeyboardEvent) => {
         const content = contentRef.current
-        if (!content) return
-        // Another open menu, such as a row's `⋯` opened from inside this popover, owns its own keys.
+        if (!content || forwarding) return
+        // Another open menu, such as a row's `⋯` opened from inside this popover, owns its own keys;
+        // ArrowLeft closes a `⋯` opened from here, as it closes a submenu.
         const target = e.target instanceof Element ? e.target : null
-        if (target && !content.contains(target) && target.closest('[role="menu"]')) return
+        const otherMenu =
+          target && !content.contains(target) ? target.closest('[role="menu"]') : null
+        if (otherMenu) {
+          const opener = document.getElementById(otherMenu.getAttribute('aria-labelledby') ?? '')
+          if (e.key === 'ArrowLeft' && opener && content.contains(opener)) {
+            e.preventDefault()
+            e.stopPropagation()
+            target?.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+            )
+          }
+          return
+        }
 
         const activeElement = document.activeElement
         const isInputFocused =
@@ -405,11 +422,45 @@ const PopoverContent = React.forwardRef<
               }
             }
             break
+          case 'ArrowRight': {
+            const highlighted = items[currentIndex]
+            const rowMenuTrigger = highlighted ? findRowActionsTrigger(highlighted) : null
+            if (!rowMenuTrigger) break
+            e.preventDefault()
+            e.stopPropagation()
+            returnFocusRef.current = document.activeElement
+            // The `⋯` trigger opens on Enter; this handler must not take that Enter as a selection.
+            forwarding = true
+            rowMenuTrigger.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+            )
+            forwarding = false
+            break
+          }
         }
       }
 
+      // The closing `⋯` focuses its trigger; hand focus back to where the popover's keys came from.
+      const handleFocusIn = (e: FocusEvent) => {
+        const returnTo = returnFocusRef.current
+        if (
+          !returnTo ||
+          !(e.target instanceof Element) ||
+          !e.target.closest('[data-row-actions]')
+        ) {
+          return
+        }
+        returnFocusRef.current = null
+        if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus()
+      }
+
+      const content = contentRef.current
       window.addEventListener('keydown', handleKeyDown, true)
-      return () => window.removeEventListener('keydown', handleKeyDown, true)
+      content?.addEventListener('focusin', handleFocusIn)
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown, true)
+        content?.removeEventListener('focusin', handleFocusIn)
+      }
     }, [context, isPanel])
 
     // Note: scrollIntoView for keyboard navigation is intentionally disabled here.
@@ -525,6 +576,16 @@ const PopoverContent = React.forwardRef<
 
 PopoverContent.displayName = 'PopoverContent'
 
+/**
+ * The `⋯` trigger in a row that holds this one item alongside its `RowActions` slot, which
+ * ArrowRight opens as WAI-ARIA opens a submenu.
+ */
+function findRowActionsTrigger(item: HTMLElement): HTMLElement | null {
+  const row = item.parentElement
+  if (!row || row.querySelectorAll('[role^="menuitem"]').length !== 1) return null
+  return row.querySelector<HTMLElement>('[data-row-actions] [aria-haspopup="menu"]')
+}
+
 interface PopoverScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {}
 
 /**
@@ -619,6 +680,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
     return (
       <div
         ref={mergedRef}
+        data-keyboard-highlighted={context?.isKeyboardNav && isActive ? '' : undefined}
         className={cn(
           STYLES.itemBase,
           STYLES.colorScheme[colorScheme].text,
