@@ -33,12 +33,12 @@ vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
 vi.mock('@/lib/billing/credits/balance', () => ({
-  addCredits: vi.fn(),
   getCreditBalance: vi.fn(),
   removeCredits: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/credits/purchase', () => ({
+  addPrepaidCredit: vi.fn(),
   setUsageLimitForCredits: vi.fn(),
 }))
 

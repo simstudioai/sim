@@ -9,10 +9,9 @@ import { adminCreditOperations } from '@/lib/admin/credits/operations'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { requireAdminOrganization, requireAdminUser } from '@/lib/admin/records'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
-import { addCredits, getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
-import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
+import { getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
+import { addPrepaidCredit, setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { isPaid } from '@/lib/billing/plan-helpers'
-import { addSponsoredTeamCredit } from '@/lib/billing/sponsorships/team-limit'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getEffectiveSeats,
@@ -100,10 +99,8 @@ export const issueAdminCredits = defineAdminUseCase(
       }
     }
 
-    // A sponsored Team's credit, its pending period's settlement and its limit change together.
     const sponsoredTeam =
-      entityType === 'organization' && (await addSponsoredTeamCredit(entityId, amount))
-    if (!sponsoredTeam) await addCredits(entityType, entityId, amount)
+      (await addPrepaidCredit(entityType, entityId, amount)) === 'added-sponsored'
 
     const newCreditBalance = await getCreditBalanceForEntity(entityType, entityId)
     if (!sponsoredTeam) {

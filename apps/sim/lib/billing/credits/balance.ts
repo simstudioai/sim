@@ -3,7 +3,7 @@ import { organization, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq, sql } from 'drizzle-orm'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
-import type { DbClient } from '@/lib/db/types'
+import type { DbClient, DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('CreditBalance')
 
@@ -36,24 +36,32 @@ export async function getCreditBalanceForEntity(
   return rows.length > 0 ? toNumber(toDecimal(rows[0].creditBalance)) : 0
 }
 
+/**
+ * Adds `amount` dollars of prepaid credit to a user's or organization's balance. Throws when the
+ * entity has no balance row, so a paid grant is never silently lost: a webhook caller fails and is
+ * retried, and inside a transaction the whole grant rolls back.
+ */
 export async function addCredits(
   entityType: 'user' | 'organization',
   entityId: string,
-  amount: number
+  amount: number,
+  executor: DbOrTx = db
 ): Promise<void> {
-  if (entityType === 'organization') {
-    await db
-      .update(organization)
-      .set({ creditBalance: sql`${organization.creditBalance} + ${amount}` })
-      .where(eq(organization.id, entityId))
+  const updated =
+    entityType === 'organization'
+      ? await executor
+          .update(organization)
+          .set({ creditBalance: sql`${organization.creditBalance} + ${amount}` })
+          .where(eq(organization.id, entityId))
+          .returning({ id: organization.id })
+      : await executor
+          .update(userStats)
+          .set({ creditBalance: sql`${userStats.creditBalance} + ${amount}` })
+          .where(eq(userStats.userId, entityId))
+          .returning({ id: userStats.id })
 
-    logger.info('Added credits to organization', { organizationId: entityId, amount })
-  } else {
-    await db
-      .update(userStats)
-      .set({ creditBalance: sql`${userStats.creditBalance} + ${amount}` })
-      .where(eq(userStats.userId, entityId))
-
-    logger.info('Added credits to user', { userId: entityId, amount })
+  if (updated.length === 0) {
+    throw new Error(`No credit balance to add to for ${entityType} ${entityId}`)
   }
+  logger.info('Added credits', { entityType, entityId, amount })
 }
