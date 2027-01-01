@@ -199,6 +199,7 @@ type DetailsCardProps = {
 /**
  * The one bordered card on a details panel. `rows` (the default) stacks {@link DetailsCardRow}s
  * between rules; `block` holds free content (code, files, a message) under an optional caption.
+ * Both put their text 12px in, so a block card's caption lines up with a rows card's labels.
  *
  * @example
  * <DetailsCard>
@@ -222,7 +223,7 @@ export function DetailsCard({ children, className, layout, label, error }: Detai
     )
   }
   return (
-    <div className={cn('flex flex-col gap-1.5 px-2.5 py-2', DETAILS_CARD_CLASS, className)}>
+    <div className={cn('flex flex-col gap-1.5 px-3 py-2', DETAILS_CARD_CLASS, className)}>
       {label !== undefined && (
         <span
           className={cn(
