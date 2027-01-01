@@ -321,6 +321,7 @@ export function UsageMonitoring({
               customValue='custom'
               value={preset}
               variant='ghost'
+              edge='end'
               startDate={startDate ?? undefined}
               endDate={endDate ?? undefined}
               align='end'

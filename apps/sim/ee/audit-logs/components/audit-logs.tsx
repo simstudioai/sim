@@ -510,6 +510,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
             <Button
               variant='quiet'
               size='icon'
+              edge='end'
               onClick={handleRefresh}
               aria-label='Refresh audit logs'
             >
