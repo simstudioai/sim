@@ -50,6 +50,15 @@ import {
 
 const logger = createLogger('DeepseekProvider')
 
+/** JSON mode can return only whitespace with a normal stop, which would pass for an answer. */
+function assertJsonAnswer(content: string): void {
+  if (!content.trim()) {
+    throw new Error(
+      'DeepSeek returned an empty answer for the requested response format. Try again.'
+    )
+  }
+}
+
 export const deepseekProvider: ProviderConfig = {
   id: 'deepseek',
   name: 'Deepseek',
@@ -284,6 +293,7 @@ export const deepseekProvider: ProviderConfig = {
                     }
                   }
                   finalizeTiming()
+                  if (responseFormat) assertJsonAnswer(content)
                 },
               }
             ),
@@ -672,7 +682,7 @@ export const deepseekProvider: ProviderConfig = {
             duration: finalEndTime - finalStartTime,
           })
           modelTime += finalEndTime - finalStartTime
-          content = currentResponse.choices[0]?.message?.content?.trim() || content
+          content = currentResponse.choices[0]?.message?.content ?? ''
           usageMeter.record(currentResponse.usage)
           enrichLastModelSegmentFromChatCompletions(timeSegments, currentResponse, undefined, {
             model: request.model,
@@ -685,6 +695,8 @@ export const deepseekProvider: ProviderConfig = {
         })
         throw error
       }
+
+      if (responseFormat) assertJsonAnswer(content)
 
       const iterations = timeSegments.filter((segment) => segment.type === 'model').length
 

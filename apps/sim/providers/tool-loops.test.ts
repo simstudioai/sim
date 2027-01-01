@@ -1,3 +1,4 @@
+import { cerebrasSdkMock, groqSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
@@ -7,16 +8,8 @@ import type { ProviderConfig, ProviderRequest, ProviderToolConfig } from '@/prov
 const { mockSend } = vi.hoisted(() => ({ mockSend: vi.fn() }))
 
 vi.mock('openai', () => openaiMock)
-vi.mock('groq-sdk', () => ({
-  Groq: class {
-    chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-  },
-}))
-vi.mock('@cerebras/cerebras_cloud_sdk', () => ({
-  Cerebras: class {
-    chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-  },
-}))
+vi.mock('groq-sdk', () => groqSdkMock)
+vi.mock('@cerebras/cerebras_cloud_sdk', () => cerebrasSdkMock)
 vi.mock('@aws-sdk/client-bedrock-runtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@aws-sdk/client-bedrock-runtime')>()),
   BedrockRuntimeClient: class {
@@ -61,7 +54,6 @@ const RESPONSE_FORMAT = {
 function tool(id: string, usageControl: 'auto' | 'force' = 'auto'): ProviderToolConfig {
   return {
     id,
-    name: id,
     description: id,
     params: {},
     parameters: { type: 'object', properties: {}, required: [] },
@@ -93,19 +85,21 @@ function chatReply(toolName: string | undefined, text: string) {
 const toolsRun = () => mockExecuteTool.mock.calls.map(([toolId]) => toolId)
 const sentPayloads = (): ChatPayload[] => mockCreate.mock.calls.map(([payload]) => payload)
 
-function execute(
+async function execute(
   provider: ProviderConfig,
   model: string,
   tools: ProviderToolConfig[],
   overrides: Partial<ProviderRequest> = {}
 ) {
-  return provider.executeRequest({
+  const result = await provider.executeRequest({
     model,
     apiKey: 'test-key',
     messages: [{ role: 'user', content: 'Go' }],
     tools,
     ...overrides,
   })
+  if (result instanceof ReadableStream) throw new Error('Expected a structured result')
+  return result
 }
 
 beforeEach(() => {
@@ -216,7 +210,7 @@ describe('structured output alongside tools', () => {
       expect(withSchema).toEqual([sentPayloads().at(-1)])
       expect(withSchema[0].tools).toBeUndefined()
       expect(withSchema[0].stream).toBeUndefined()
-      const output = 'stream' in result ? result.execution.output : result
+      const output = 'execution' in result ? result.execution.output : result
       expect(output.content).toBe('{"value":"formatted"}')
     }
   )
@@ -234,6 +228,20 @@ describe('structured output alongside tools', () => {
     await execute(deepseekProvider, 'deepseek-chat', [], { responseFormat: RESPONSE_FORMAT })
     expect(sentPayloads()[0].response_format).toEqual({ type: 'json_object' })
     expect(JSON.stringify(sentPayloads()[0].messages)).toContain('JSON Schema')
+  })
+})
+
+describe('DeepSeek blank JSON answers', () => {
+  it.each([
+    { label: 'after tools', tools: [tool('lookup')] },
+    { label: 'without tools', tools: [] },
+  ])('fail the request $label instead of passing for an answer', async ({ tools }) => {
+    mockCreate.mockImplementation(async (payload: ChatPayload) =>
+      chatReply(undefined, payload.response_format ? '  ' : 'prose')
+    )
+    await expect(
+      execute(deepseekProvider, 'deepseek-chat', tools, { responseFormat: RESPONSE_FORMAT })
+    ).rejects.toThrow('empty answer')
   })
 })
 
@@ -262,7 +270,7 @@ describe('Gemini 2 tool runs', () => {
       },
     })
     return {
-      output: 'stream' in result ? result.execution.output : result,
+      output: 'execution' in result ? result.execution.output : result,
       configs: generateContent.mock.calls.map(([payload]) => payload.config),
     }
   }

@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { createLogger } from '@sim/logger'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
@@ -298,7 +299,7 @@ describe('executeAnthropicProviderRequest failed schema enforcement', () => {
             providerId: 'anthropic',
             providerLabel: 'Anthropic',
             createClient: () => ({ messages }) as never,
-            logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+            logger: createLogger('AnthropicTest'),
           }
         )
         if ('stream' in result) await result.stream.getReader().read()

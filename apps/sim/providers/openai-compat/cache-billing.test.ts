@@ -1,4 +1,5 @@
 import { collectStream } from '@sim/testing/helpers/async'
+import { groqSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,11 +8,7 @@ import type { ProviderConfig, ProviderResponse } from '@/providers/types'
 
 vi.mock('openai', () => openaiMock)
 
-vi.mock('groq-sdk', () => ({
-  Groq: class {
-    chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-  },
-}))
+vi.mock('groq-sdk', () => groqSdkMock)
 
 vi.mock('@/providers', () => providersMock)
 

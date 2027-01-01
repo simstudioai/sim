@@ -1,3 +1,4 @@
+import { cerebrasSdkMock, groqSdkMock } from '@sim/testing/mocks/chat-completions-sdks.mock'
 import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import {
@@ -43,19 +44,9 @@ providersUtilsMockFns.mockSumToolCosts.mockReturnValue(4)
 
 vi.mock('openai', () => openaiMock)
 
-vi.mock('@cerebras/cerebras_cloud_sdk', () => ({
-  Cerebras: vi.fn().mockImplementation(
-    class {
-      chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-    }
-  ),
-}))
+vi.mock('@cerebras/cerebras_cloud_sdk', () => cerebrasSdkMock)
 
-vi.mock('groq-sdk', () => ({
-  Groq: class {
-    chat = { completions: { create: openaiMockFns.mockChatCompletionsCreate } }
-  },
-}))
+vi.mock('groq-sdk', () => groqSdkMock)
 
 vi.mock('@/providers', () => providersMock)
 

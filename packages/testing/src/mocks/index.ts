@@ -119,6 +119,11 @@ export {
   toolsUtilsMock,
   toolsUtilsMockFns,
 } from './blocks.mock'
+export {
+  cerebrasSdkMock,
+  chatCompletionsSdksMockFns,
+  groqSdkMock,
+} from './chat-completions-sdks.mock'
 // Copilot HTTP mocks (for @/lib/mothership/request/http)
 export { copilotHttpMock, copilotHttpMockFns } from './copilot-http.mock'
 export {
