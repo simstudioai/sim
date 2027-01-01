@@ -5,6 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_HISTORY_LIMIT } from '@/lib/knowledge/search/history/limits'
 import {
+  clearSearchHistory,
   listSearchHistory,
   recordSearchHistory,
   removeSearchHistorySources,
@@ -205,6 +206,19 @@ describe('private search navigation history', () => {
     })
     const [row] = await db.select().from(organizationSearchHistory).where(scope)
     expect(row.sources).toHaveLength(1)
+    expect(row.queries).toEqual([])
+  })
+
+  it('clears stored queries when an old tab clears Recents that hold no documents', async () => {
+    await db.insert(organizationSearchHistory).values({
+      ...input,
+      userId: principal.userId,
+      sources: [],
+      queries: [{ query: 'private query', searchedAt: new Date().toISOString() }],
+    })
+    await clearSearchHistory.execute({ principal, input })
+    const [row] = await db.select().from(organizationSearchHistory).where(scope)
+    expect(row.sources).toEqual([])
     expect(row.queries).toEqual([])
   })
 })
