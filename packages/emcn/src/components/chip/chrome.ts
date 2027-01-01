@@ -163,6 +163,11 @@ export const chipHoverSurfaceClass = 'hover-hover:bg-[var(--surface-hover)]'
 /** @see {@link chipHoverSurfaceClass} — the selected half of the same pair, `Highlight` in forced colours. */
 export const chipActiveSurfaceClass = `bg-[var(--surface-active)] ${forcedColorsSelectedClass}`
 /**
+ * An open row that is not a selection (an expanded log entry): the active fill, without the
+ * forced-colours `Highlight`, which would mark the whole open row and its details as selected.
+ */
+export const chipOpenSurfaceClass = 'bg-[var(--surface-active)]'
+/**
  * The third row surface: a drag is over this row and releasing would file into it.
  *
  * Neutral by design — hue is not how this app signals "release here"; the workflow sidebar's
