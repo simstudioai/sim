@@ -36,6 +36,7 @@ import { describeJamfError } from '@/tools/jamf/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
+import { describeTableauError } from '@/tools/tableau/errors'
 
 export interface ErrorInfo {
   status?: number
@@ -348,6 +349,15 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     examples: ['Jamf Pro'],
     explicitOnly: true,
     extract: (errorInfo) => describeJamfError(errorInfo?.status, errorInfo?.data),
+    redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
+  },
+  {
+    id: 'tableau-errors',
+    description:
+      'Tableau REST API errors ({ error: { summary, detail, code } }). A Tableau Cloud 429 answers with HTML, which is replaced with what the status means.',
+    examples: ['Tableau'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeTableauError(errorInfo?.status, errorInfo?.data),
     redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
   },
   {
@@ -936,6 +946,7 @@ export const ErrorExtractorId = {
   HELPSCOUT_ERRORS: 'helpscout-errors',
   AUTODESK_ERRORS: 'autodesk-errors',
   JAMF_ERRORS: 'jamf-errors',
+  TABLEAU_ERRORS: 'tableau-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',

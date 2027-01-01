@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2027-01-01",
   "integrations": [
     {
       "type": "onepassword",
@@ -19213,6 +19213,119 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "looker",
+      "slug": "looker",
+      "name": "Looker",
+      "description": "Run Looker queries and Looks, and manage dashboards and schedules",
+      "longDescription": "Run saved Looks and queries, query a model's Explores with your own fields and filters, and read results as JSON rows or CSV and other text. Find dashboards, Looks, and folders, read a dashboard's tiles, list LookML models and the fields each Explore offers, deliver scheduled plans on demand, look up users, and run SQL Runner queries. Connects with a Looker API key (client ID and secret) on your instance's API host; every call runs with the permissions of the user or service account that owns the key.",
+      "bgColor": "#4285F4",
+      "iconName": "LookerIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/looker",
+      "operations": [
+        {
+          "name": "Run Look",
+          "description": "Run a saved Look's query and return its results as JSON rows or text"
+        },
+        {
+          "name": "Run Query",
+          "description": "Run a saved query by ID, such as one from Create Query or a Look's query, and return its results"
+        },
+        {
+          "name": "Run Inline Query",
+          "description": "Query a model's Explore with the given fields, filters, and sorts, and return the results"
+        },
+        {
+          "name": "Create Query",
+          "description": "Save a query on an Explore and get its ID and share URL, to run later or open in Looker. An identical query returns the existing one"
+        },
+        {
+          "name": "Get Query",
+          "description": "Read the definition of a saved query: its model, Explore, fields, filters, and sorts"
+        },
+        {
+          "name": "Search Dashboards",
+          "description": "Find or list user-defined dashboards by title, description, folder, or creator. Text matches ignore case and accept % and _ wildcards"
+        },
+        {
+          "name": "Get Dashboard",
+          "description": "Read a dashboard with its tiles, the Look or query each tile runs, and its filters"
+        },
+        {
+          "name": "Search Looks",
+          "description": "Find or list saved Looks by title, description, folder, creator, or query. Text matches ignore case and accept % and _ wildcards"
+        },
+        {
+          "name": "Get Look",
+          "description": "Read a saved Look and the query it runs: model, Explore, fields, filters, and sorts"
+        },
+        {
+          "name": "Search Folders",
+          "description": "Find or list folders by name, parent folder, or creator"
+        },
+        {
+          "name": "Get Folder",
+          "description": "Read a folder: its name, parent, creator, and number of child folders"
+        },
+        {
+          "name": "List Folder Children",
+          "description": "List the folders directly inside a folder"
+        },
+        {
+          "name": "List LookML Models",
+          "description": "List LookML models and the Explores each one offers for querying"
+        },
+        {
+          "name": "Get LookML Model",
+          "description": "Read a LookML model, its project and connections, and the Explores it offers"
+        },
+        {
+          "name": "Get Explore",
+          "description": "Read an Explore's dimensions, measures, filters, and parameters, to know which field names a query can use"
+        },
+        {
+          "name": "List Scheduled Plans",
+          "description": "List schedules that deliver Looks and dashboards: the API user's own by default, another user's, or everyone's"
+        },
+        {
+          "name": "Get Scheduled Plan",
+          "description": "Read a schedule: what it delivers, when, to whom, and how its last run went"
+        },
+        {
+          "name": "Run Scheduled Plan Once",
+          "description": "Deliver a scheduled plan now, optionally with changes such as other recipients or filters, without changing the saved schedule"
+        },
+        {
+          "name": "Get Current User",
+          "description": "Read the Looker user or service account the API key belongs to"
+        },
+        {
+          "name": "List Users",
+          "description": "List Looker users a page at a time"
+        },
+        {
+          "name": "Search Users",
+          "description": "Find users by name, email, group, or status. Text matches ignore case and accept % and _ wildcards"
+        },
+        {
+          "name": "Create SQL Query",
+          "description": "Save a SQL Runner query on a database connection or a model’s connection, and get the slug to run it with"
+        },
+        {
+          "name": "Run SQL Query",
+          "description": "Run a saved SQL Runner query by slug and return its results. The SQL runs as written on the database"
+        }
+      ],
+      "operationCount": 23,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "looker",
+      "category": "tools",
+      "integrationType": "analytics",
+      "tags": ["data-analytics", "automation", "monitoring"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "loops_v2",
       "slug": "loops",
       "name": "Loops",
@@ -24804,8 +24917,8 @@
       "type": "powerbi",
       "slug": "power-bi",
       "name": "Power BI",
-      "description": "Query semantic models and manage reports and refreshes",
-      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
+      "description": "Query semantic models and manage reports, refreshes, and schedules",
+      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces and their users, inspect reports, report pages, and semantic models, read semantic model data sources and parameters, update parameters, execute DAX queries, request standard or enhanced refreshes, read refresh history and refresh execution details, cancel enhanced refreshes, manage refresh schedules, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter, and workspace users a limit and offset; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. Enhanced refresh options (processing type, tables and partitions, commit mode, parallelism, retries, timeout, incremental refresh policy) need Premium, Premium Per User, or Embedded capacity; cancellation applies only to enhanced refreshes started through the API, not to scheduled or portal refreshes. Updating parameters or a refresh schedule requires owning the semantic model. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, dashboards, dataflows, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
       "bgColor": "#FFFFFF",
       "iconName": "PowerBIIcon",
       "docsUrl": "https://docs.sim.ai/integrations/powerbi",
@@ -24815,12 +24928,20 @@
           "description": "List accessible Power BI workspaces with optional OData filtering and pagination."
         },
         {
+          "name": "List Workspace Users",
+          "description": "List the users, groups, and apps with access to a Power BI workspace and their roles. Permission changes can take time to appear."
+        },
+        {
           "name": "List Reports",
           "description": "List reports in a Power BI workspace, including paginated reports."
         },
         {
           "name": "Get Report",
           "description": "Get report metadata from a Power BI workspace."
+        },
+        {
+          "name": "List Report Pages",
+          "description": "List the pages of a Power BI report with their names, display names, and order. Page names are what Export Report takes to export specific pages."
         },
         {
           "name": "Export Report",
@@ -24835,19 +24956,47 @@
           "description": "Get semantic model metadata from a Power BI workspace."
         },
         {
+          "name": "Get Data Sources",
+          "description": "List the data sources of a semantic model with their type, connection details, and bound gateway. Requires Write permission on the model."
+        },
+        {
+          "name": "Get Parameters",
+          "description": "List the Power Query parameters of a semantic model with their types and current values. Models with SQL, Oracle, Teradata, or SAP HANA DirectQuery connections, and models changed through the XMLA endpoint, are not supported."
+        },
+        {
+          "name": "Update Parameters",
+          "description": "Set new values for Power Query parameters of a semantic model, up to 100 per request. The caller must own the model; names are case-sensitive and must exist, and Any and Binary parameters cannot be updated. Refresh the model afterwards to apply the values (without enhanced metadata, wait 30 minutes first)."
+        },
+        {
           "name": "Execute DAX Query",
           "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. A query error reported by Power BI fails the action, even with HTTP 200, and the run then returns only the standard error output. Results returned to a workflow are limited to 10 MiB; use summaries or TOPN for larger results."
         },
         {
           "name": "Refresh Semantic Model",
-          "description": "Request a standard asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History separately to inspect status. Shared capacity allows eight refresh requests per day, including scheduled refreshes."
+          "description": "Request an asynchronous semantic model refresh and return acceptance immediately. Acceptance does not mean completion; use Get Refresh History or, for an enhanced refresh, Get Refresh Details to inspect status. Setting any enhanced option (type, commit mode, tables, parallelism, retries, timeout, refresh policy, effective date) starts an enhanced refresh, which needs Premium, Premium Per User, or Embedded capacity. Shared capacity allows eight refresh requests per day, including scheduled refreshes, and only one refresh can run at a time per model."
         },
         {
           "name": "Get Refresh History",
           "description": "Get recent semantic model refresh history; requires Write permission on the model. Unknown can mean a refresh is in progress or its completion state is unknown."
+        },
+        {
+          "name": "Get Refresh Details",
+          "description": "Get the status and execution details of one semantic model refresh by its request ID, including attempts and, for an enhanced refresh, per-table status and engine messages. Returns inProgress while the refresh is still running."
+        },
+        {
+          "name": "Cancel Refresh",
+          "description": "Cancel an in-progress enhanced refresh of a semantic model. Refreshes started from the Power BI portal or a schedule cannot be cancelled this way."
+        },
+        {
+          "name": "Get Refresh Schedule",
+          "description": "Get the scheduled refresh settings of an Import-mode semantic model: days, times, time zone, whether it is enabled, and the failure notification."
+        },
+        {
+          "name": "Update Refresh Schedule",
+          "description": "Change the scheduled refresh of an Import-mode semantic model: enable or disable it, or set its days, times, time zone, or failure notification. Only the fields you provide change. The caller must own the semantic model, and a request that disables the schedule must contain no other changes."
         }
       ],
-      "operationCount": 9,
+      "operationCount": 18,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -24855,7 +25004,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "profound_v2",
@@ -32027,6 +32176,111 @@
       "integrationType": "databases",
       "tags": ["cloud", "data-warehouse", "vector-search"],
       "updatedAt": "2026-11-14"
+    },
+    {
+      "type": "tableau",
+      "slug": "tableau",
+      "name": "Tableau",
+      "description": "Read and refresh Tableau workbooks, views, and data sources",
+      "longDescription": "Work with Tableau Cloud or Tableau Server: list and read projects, workbooks, views, and published data sources; export a view as CSV data, a PNG image, or a PDF; start extract refreshes and track or cancel the jobs; list users and groups; and query the Metadata API for lineage. Select a saved Tableau credential created with a personal access token.",
+      "bgColor": "#E97627",
+      "iconName": "TableauIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/tableau",
+      "operations": [
+        {
+          "name": "List Workbooks",
+          "description": "List the workbooks on the Tableau site that the signed-in user can see, one page at a time"
+        },
+        {
+          "name": "Get Workbook",
+          "description": "Get a Tableau workbook with its project, owner, tags, and views"
+        },
+        {
+          "name": "List Workbook Views",
+          "description": "List the views (sheets and dashboards) in a Tableau workbook"
+        },
+        {
+          "name": "Refresh Workbook",
+          "description": "Start a full extract refresh of a Tableau workbook now. Returns the job to track with Get Job"
+        },
+        {
+          "name": "List Views",
+          "description": "List the views (sheets and dashboards) on the Tableau site that the signed-in user can see, one page at a time"
+        },
+        {
+          "name": "Get View",
+          "description": "Get a Tableau view with its workbook, project, owner, and tags"
+        },
+        {
+          "name": "Get View Data",
+          "description": "Get a Tableau view's summary data as CSV, optionally filtered by field values. For a dashboard, Tableau returns the data of its first view"
+        },
+        {
+          "name": "Get View Image",
+          "description": "Render a Tableau view as a PNG image, optionally filtered by field values. Tableau may return a cached render"
+        },
+        {
+          "name": "Get View PDF",
+          "description": "Render a Tableau view as a PDF, optionally filtered by field values. Tableau may return a cached render"
+        },
+        {
+          "name": "List Data Sources",
+          "description": "List the published data sources on the Tableau site that the signed-in user can connect to, one page at a time"
+        },
+        {
+          "name": "Get Data Source",
+          "description": "Get a Tableau published data source with its project, owner, certification, and tags"
+        },
+        {
+          "name": "Refresh Data Source",
+          "description": "Start a full extract refresh of a Tableau published data source now. Returns the job to track with Get Job"
+        },
+        {
+          "name": "Get Job",
+          "description": "Get the status of a Tableau job, such as an extract refresh: progress, finish code, and status notes. Needs a site or server administrator"
+        },
+        {
+          "name": "List Jobs",
+          "description": "List background jobs on the Tableau site, such as extract refreshes and flow runs, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "Cancel Job",
+          "description": "Cancel a queued or running Tableau job, such as an extract refresh, subscription, or flow run. Needs a site or server administrator"
+        },
+        {
+          "name": "List Users",
+          "description": "List the users on the Tableau site with their site roles, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "Get User",
+          "description": "Get a Tableau user on the site: name, email, site role, and last sign-in. Needs a site or server administrator"
+        },
+        {
+          "name": "List Groups",
+          "description": "List the groups on the Tableau site, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "List Group Users",
+          "description": "List the users in a Tableau group, one page at a time. Needs a site or server administrator"
+        },
+        {
+          "name": "List Projects",
+          "description": "List the projects on the Tableau site, one page at a time"
+        },
+        {
+          "name": "Metadata Query",
+          "description": "Run a GraphQL query against the Tableau Metadata API to explore content and lineage: which workbooks use a data source, the tables and columns behind it, and its owners. The Metadata API only reads"
+        }
+      ],
+      "operationCount": 21,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "tableau",
+      "category": "tools",
+      "integrationType": "analytics",
+      "tags": ["data-analytics", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "tailscale_v2",

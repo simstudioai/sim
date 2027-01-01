@@ -4474,6 +4474,44 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Collect Exported Sessions\n\nGather the session export files LogRocket has produced.\n\n## Steps\n1. List exported sessions, optionally starting from a timestamp and choosing a page size of up to 100.\n2. Note that results come back oldest first, and follow the returned cursor to page forward.\n3. Collect the download URL for each export file. Each file is JSON Lines.\n\n## Output\nThe list of export URLs, the range they cover, and the cursor to resume from next run.',
     },
   ],
+  looker: [
+    {
+      name: 'answer-data-question',
+      description: 'Answer a business question with a Looker query on the right Explore.',
+      content:
+        '# Answer Data Question\n\nAnswer a question with live Looker data.\n\n## Steps\n1. Run List LookML Models to find the model and Explore that covers the topic.\n2. Run Get Explore for its dimensions and measures, and pick the field names the question needs.\n3. Call Run Inline Query with those fields, filters such as {"orders.created_date": "last 30 days"}, sorts, and a small row limit.\n4. Explain the result, naming the fields and filters used.\n\n## Output\nThe answer, the numbers behind it, and the query used.',
+    },
+    {
+      name: 'summarize-look',
+      description: 'Run a saved Looker Look and summarize its results.',
+      content:
+        '# Summarize Look\n\nTurn a saved Look into a short summary.\n\n## Steps\n1. If only a name is known, run Search Looks with the title to find the Look ID.\n2. Run Get Look to see its model, Explore, fields, and filters.\n3. Call Run Look with the JSON format.\n4. Summarize the highest and lowest values and any notable change.\n\n## Output\nA few sentences on what the Look shows, with the key numbers.',
+    },
+    {
+      name: 'explain-dashboard',
+      description: 'Explain what a Looker dashboard shows, tile by tile.',
+      content:
+        '# Explain Dashboard\n\nDescribe a Looker dashboard and its current numbers.\n\n## Steps\n1. Run Search Dashboards with the title to find the dashboard ID.\n2. Run Get Dashboard for its tiles and filters.\n3. For each tile with a query, call Run Inline Query with the JSON format, a small row limit, and the tile query model, view, fields, pivots, sorts, filters, filter expression, dynamic fields, and time zone. Run Query on a tile query ID applies only the saved query filters, not the dashboard filters, so for each entry in the tile filterListens whose dashboard filter has a default value, add that value to the filters keyed by the entry field. Apply no other dashboard filter to the tile, even one on the same Explore.\n4. Describe each tile in one or two sentences.\n\n## Output\nThe dashboard title, the dashboard filter values applied, and a short explanation of each tile.',
+    },
+    {
+      name: 'deliver-report-now',
+      description: 'Send a Looker scheduled report now, optionally to someone else.',
+      content:
+        "# Deliver Report Now\n\nDeliver an existing Looker schedule on demand.\n\n## Steps\n1. Run List Scheduled Plans (with All Users' Schedules on if allowed) and find the plan by name or content title.\n2. Run Get Scheduled Plan to confirm what it sends and where.\n3. Call Run Scheduled Plan Once, with Changes for This Run setting scheduled_plan_destination when it should go to a different address.\n\n## Output\nConfirm which plan ran and where it was delivered.",
+    },
+    {
+      name: 'find-stale-content',
+      description: 'Find Looker dashboards and Looks nobody has viewed recently.',
+      content:
+        '# Find Stale Content\n\nList Looker content that may be unused.\n\n## Steps\n1. Run Search Dashboards and Search Looks a page at a time with a limit and offset.\n2. Keep items whose lastViewedAt is older than the cutoff or empty.\n3. Group them by folder and creator.\n\n## Output\nA list of stale dashboards and Looks with folder, owner, and last viewed date.',
+    },
+    {
+      name: 'audit-looker-users',
+      description: 'List disabled Looker accounts and service accounts for an access review.',
+      content:
+        '# Audit Looker Users\n\nReview who has Looker access.\n\n## Steps\n1. Run Search Users with Account Status set to only disabled.\n2. Run Search Users with Account Type set to only service accounts.\n3. List each account with its email, groups, and roles.\n\n## Output\nTwo lists, disabled accounts and service accounts, ready for review.',
+    },
+  ],
   loops: [
     {
       name: 'onboard-new-contact',
@@ -8100,6 +8138,42 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Call a deployed Supabase Edge Function over HTTP and use its JSON response.',
       content:
         '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, secret key, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
+    },
+  ],
+  tableau: [
+    {
+      name: 'summarize-tableau-view',
+      description:
+        'Export a Tableau view as CSV and summarize the key numbers and trends in plain language.',
+      content:
+        '# Summarize Tableau View\n\nTurn a Tableau view into a short written summary.\n\n## Steps\n1. If only a name is given, run List Views with a filter such as name:eq:<name> to find the view ID.\n2. Run Get View Data for the view, adding view filters when the request names a region, period, or other field value.\n3. Read the CSV and pick out totals, the largest changes, and anything unusual.\n\n## Output\nA few sentences with the key figures, plus the view name.',
+    },
+    {
+      name: 'refresh-tableau-extract',
+      description:
+        'Start an extract refresh of a Tableau data source or workbook and report whether it succeeded.',
+      content:
+        '# Refresh Tableau Extract\n\nRefresh a Tableau extract on demand.\n\n## Steps\n1. Find the data source with List Data Sources (or the workbook with List Workbooks) using a name filter.\n2. Run Refresh Data Source or Refresh Workbook and keep the returned job ID.\n3. Run Get Job with that ID until finishCode is set: 0 succeeded, 1 failed, 2 canceled. For a data source refreshed through Tableau Bridge, 0 only means a Bridge client took the job; keep polling until finishCode is 3 (completed). Read statusNotes when it failed.\n\n## Output\nWhat was refreshed, the job ID, and the result.',
+    },
+    {
+      name: 'share-tableau-dashboard-snapshot',
+      description: 'Render a Tableau view as an image or PDF to share with people outside Tableau.',
+      content:
+        '# Share Tableau Dashboard Snapshot\n\nCapture a Tableau view to share.\n\n## Steps\n1. Find the view with List Views or List Workbook Views.\n2. Run Get View Image for a PNG, or Get View PDF for a PDF (choose page size and orientation), with view filters if the request names a subset.\n3. Attach the file where it is needed.\n\n## Output\nThe rendered file and the view it came from.',
+    },
+    {
+      name: 'audit-tableau-licenses',
+      description:
+        'List Tableau users by site role and flag licensed users who have not signed in recently.',
+      content:
+        '# Audit Tableau Licenses\n\nFind unused Tableau licenses. Needs a site administrator token.\n\n## Steps\n1. Run List Users with pageSize 1000, raising pageNumber until every user is read.\n2. Group users by siteRole and find licensed users whose lastLogin is empty or older than the cutoff.\n\n## Output\nCounts by site role and the list of inactive licensed users.',
+    },
+    {
+      name: 'trace-tableau-lineage',
+      description:
+        'Use the Tableau Metadata API to find which workbooks and data sources depend on a database table.',
+      content:
+        '# Trace Tableau Lineage\n\nFind what breaks if a table changes.\n\n## Steps\n1. Run Metadata Query with a query such as { databaseTables(filter: {name: "orders"}) { name downstreamDatasources { name } downstreamWorkbooks { name owner { name } } } }.\n2. Collect the data sources and workbooks, with their owners.\n\n## Output\nThe affected data sources and workbooks, and who owns them.',
     },
   ],
   tailscale: [

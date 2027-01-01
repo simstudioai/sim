@@ -126,6 +126,11 @@ export interface ClientCredentialAccountDescriptor {
    * without an `orgId` field puts its guidance in a field `hint` instead.
    */
   helpText?: string
+  /**
+   * The minter coordinates one token per application itself (the vendor revokes
+   * earlier tokens on each mint), so the credential service never caches it per instance.
+   */
+  sharedToken?: true
 }
 
 export const ZOOM_SERVICE_ACCOUNT_PROVIDER_ID = 'zoom-service-account' as const
@@ -142,6 +147,7 @@ export const ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-p6-service-account'
 export const GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID = 'greenhouse-service-account' as const
 export const JAMA_SERVICE_ACCOUNT_PROVIDER_ID = 'jama-service-account' as const
 export const JAMF_SERVICE_ACCOUNT_PROVIDER_ID = 'jamf-service-account' as const
+export const LOOKER_SERVICE_ACCOUNT_PROVIDER_ID = 'looker-service-account' as const
 export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account' as const
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
@@ -159,6 +165,7 @@ export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' a
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
 export const AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID = 'autodesk-service-account' as const
 export const QUALYS_SERVICE_ACCOUNT_PROVIDER_ID = 'qualys-service-account' as const
+export const TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID = 'tableau-service-account' as const
 
 /** Qualys's two ways to get a token: a user-level API client, or the user's username and password. */
 export const QUALYS_AUTH_METHODS = {
@@ -228,6 +235,7 @@ export type ClientCredentialAccountProviderId =
   | typeof HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JAMA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JAMF_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof LOOKER_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
@@ -237,6 +245,7 @@ export type ClientCredentialAccountProviderId =
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID
 
 /**
  * Exact account-specific SuiteTalk origin accepted by NetSuite's OAuth and
@@ -669,6 +678,35 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     helpText:
       'Assign the client an API role with the privileges your workflows need. Set its access token lifetime above 5 minutes.',
   },
+  [LOOKER_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: LOOKER_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Looker',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'Looker API host URL',
+        placeholder: 'https://your-company.cloud.looker.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        hint: 'Create an API key for a Looker user or an API-only service account. Every call runs with that account’s permissions.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Paste the client secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/looker',
+    helpText:
+      'Use your instance’s API Host URL, including the port when it is not 443 (older instances use :19999).',
+  },
   [ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'ZoomInfo',
@@ -991,6 +1029,46 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,
     docsUrl:
       'https://docs.qualys.com/en/pm/api/mergedProjects/oauth_idp/oauth_ui/generate_authentication_token.htm',
+    sharedToken: true,
+  },
+  [TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: TABLEAU_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Tableau',
+    connectNoun: 'personal access token',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'Tableau URL',
+        placeholder: 'https://prod-useast-a.online.tableau.com',
+        secret: false,
+        hint: 'The address you sign in to Tableau at. For Tableau Cloud, include the pod, such as prod-useast-a.online.tableau.com.',
+      },
+      {
+        id: 'username',
+        label: 'Site',
+        placeholder: 'mysite',
+        secret: false,
+        optional: true,
+        hint: 'The site name after /site/ in the Tableau URL. Required on Tableau Cloud; leave blank for the default site on Tableau Server.',
+      },
+      {
+        id: 'clientId',
+        label: 'Token name',
+        placeholder: 'Paste the personal access token name',
+        secret: false,
+        hint: 'Create a personal access token under My Account Settings in Tableau. Every call runs with that user’s permissions.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Token secret',
+        placeholder: 'Paste the personal access token secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/tableau',
+    helpText:
+      'Use this token only for Sim: signing in anywhere else with the same token ends the session Sim uses.',
+    sharedToken: true,
   },
   [RAMP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -1133,6 +1211,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/vanta',
+    sharedToken: true,
   },
   [FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID,

@@ -1,15 +1,24 @@
 {
   "namespace": "powerbi",
   "methods": {
+    "powerbi_cancel_refresh": "cancelRefresh",
     "powerbi_execute_query": "executeDaxQuery",
     "powerbi_export_report": "exportReport",
     "powerbi_get_dataset": "getSemanticModel",
+    "powerbi_get_datasources": "getDataSources",
+    "powerbi_get_parameters": "getParameters",
+    "powerbi_get_refresh_details": "getRefreshDetails",
     "powerbi_get_refresh_history": "getRefreshHistory",
+    "powerbi_get_refresh_schedule": "getRefreshSchedule",
     "powerbi_get_report": "getReport",
     "powerbi_list_datasets": "listSemanticModels",
+    "powerbi_list_report_pages": "listReportPages",
     "powerbi_list_reports": "listReports",
+    "powerbi_list_workspace_users": "listWorkspaceUsers",
     "powerbi_list_workspaces": "listWorkspaces",
-    "powerbi_refresh_dataset": "refreshSemanticModel"
+    "powerbi_refresh_dataset": "refreshSemanticModel",
+    "powerbi_update_parameters": "updateParameters",
+    "powerbi_update_refresh_schedule": "updateRefreshSchedule"
   },
   "paramAliases": {
     "action": {
