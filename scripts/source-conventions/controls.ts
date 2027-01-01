@@ -49,12 +49,14 @@
  *   is a string literal naming a modifier or Enter (`'Shift+Enter'`, `'⌘K'`, `'Enter'`). Those
  *   read differently on macOS (`⇧↵`, `⌘K`, `↵`) than elsewhere, which `formatShortcut` renders.
  *   A key with one form everywhere (`'Esc'`, `'/'`) is not counted.
- * - `shortcut-letter` (`sim-styling.md` "One mark per verb"): one condition that reads `metaKey`,
+ * - `shortcut-letter` (`sim-styling.md` "One mark per verb"): a function that reads `metaKey`,
  *   `ctrlKey` or `hasPrimaryModifier(…)` and compares an event's `key` (or `key.toLowerCase()`) to
  *   a single letter (`(e.metaKey || e.ctrlKey) && e.key === 'a'`). That misses Shift+Z and Caps
  *   Lock (`'Z'`), non-Latin layouts and macOS Option, and takes Control on macOS;
- *   `matchesShortcut` from `@/lib/core/utils/keyboard` handles them. A modifier that is only
- *   negated (`!e.metaKey`) is not a shortcut test and is not counted.
+ *   `matchesShortcut` from `@/lib/core/utils/keyboard` handles them. The modifier may be read
+ *   into a local earlier in the same function (`const primary = e.metaKey || e.ctrlKey`). A
+ *   modifier that is only ruled out (`!e.metaKey`, or an early return
+ *   `if (e.metaKey || e.ctrlKey) return`) is not a shortcut test and is not counted.
  * - `find-shortcut-owner` (`sim-styling.md` "Find in view"): a Cmd/Ctrl+F test outside
  *   `components/find-bar/use-find-shortcut.ts`: `matchesShortcut(…, 'f')`, a `'Mod+F'` literal
  *   outside the builder's registered command (`utils/commands.ts`), or an event key compared to
@@ -567,8 +569,33 @@ function isModifierRead(node: Node): boolean {
   return false
 }
 
+/** Whether a statement does nothing but return (`return`, `return true`, `{ return }`). */
+function onlyReturns(node: Node | undefined): boolean {
+  if (node?.type === 'ReturnStatement') return true
+  const body = node?.type === 'BlockStatement' ? (node.body as Node[]) : []
+  return body.length === 1 && body[0].type === 'ReturnStatement'
+}
+
+/**
+ * `if (e.metaKey || e.ctrlKey) return`: an early return that rules the modifier out, so the key
+ * tests after it are unmodified. A test that also compares a letter is a shortcut, not a guard.
+ */
+function isModifierGuard(node: Node): boolean {
+  if (node.type !== 'IfStatement' || node.alternate || !onlyReturns(node.consequent as Node)) {
+    return false
+  }
+  let comparesLetter = false
+  walk(node.test, (current) => {
+    if (comparedLetter(current, true)) comparesLetter = true
+  })
+  return !comparesLetter
+}
+
 interface ModifierScope {
-  /** Reads the primary modifier other than to rule it out (`!e.metaKey`). */
+  /**
+   * Reads the primary modifier other than to rule it out (`!e.metaKey`, or an early-return guard
+   * `if (e.metaKey || e.ctrlKey) return`).
+   */
   readsModifier: boolean
   /** Reads it at all, a guard such as `if (!hasPrimaryModifier(e)) return` included. */
   mentionsModifier: boolean
@@ -584,10 +611,10 @@ function scanScope(root: Node): ModifierScope {
   let readsModifier = false
   let mentionsModifier = false
   const letters: Node[] = []
-  const visit = (node: unknown, negated: boolean) => {
+  const visit = (node: unknown, negated: boolean, guarded: boolean) => {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) {
-      for (const child of node) visit(child, false)
+      for (const child of node) visit(child, false, guarded)
       return
     }
     const current = node as Node
@@ -595,16 +622,17 @@ function scanScope(root: Node): ModifierScope {
     if (current !== root && FUNCTION_NODES.has(current.type)) return
     if (isModifierRead(current)) {
       mentionsModifier = true
-      if (!negated) readsModifier = true
+      if (!negated && !guarded) readsModifier = true
     }
     if (comparedLetter(current, true)) letters.push(current)
     const negates = current.type === 'UnaryExpression' && current.operator === '!'
+    const guardTest = isModifierGuard(current) ? current.test : undefined
     for (const [key, value] of Object.entries(current)) {
       if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
-      visit(value, negates)
+      visit(value, negates, guarded || value === guardTest)
     }
   }
-  visit(root, false)
+  visit(root, false, false)
   return { readsModifier, mentionsModifier, letters }
 }
 

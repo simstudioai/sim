@@ -85,7 +85,8 @@ interface FindHighlights {
 
 /**
  * Registers a find's highlights as `name` (every match) and `${name}-active` (the current one),
- * the names its `::highlight()` styles use.
+ * the names its `::highlight()` styles use. Name it `<surface>-find`: the `find-highlight` check
+ * knows a find's highlights by that name.
  */
 export function registerFindHighlights(name: string): FindHighlights {
   if (typeof Highlight === 'undefined') return { all: null, current: null, dispose: () => {} }

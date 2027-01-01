@@ -1,5 +1,6 @@
 import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
 import { useDragResize } from '@/hooks/use-drag-resize'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { CONTENT_WINDOW_GAP, PANEL_WIDTH } from '@/stores/constants'
 import { usePanelStore } from '@/stores/panel'
 
@@ -62,11 +63,14 @@ export function usePanelResize() {
     )
   }
 
+  /** Defaults until hydrated: the server has neither the persisted width nor the viewport. */
+  const hydrated = useHydrated()
+
   return {
     handlePointerDown,
     handleStep,
-    width: panelWidth,
+    width: hydrated ? panelWidth : PANEL_WIDTH.DEFAULT,
     minWidth: PANEL_WIDTH.MIN,
-    maxWidth: typeof window === 'undefined' ? panelWidth : getMaxPanelWidth(),
+    maxWidth: hydrated ? getMaxPanelWidth() : PANEL_WIDTH.DEFAULT,
   }
 }
