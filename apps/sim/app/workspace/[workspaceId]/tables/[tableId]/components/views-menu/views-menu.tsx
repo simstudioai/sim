@@ -200,8 +200,9 @@ interface ViewRowProps {
 }
 
 /**
- * One row: a full-width select target, with the view's `⋯` at its end for an editor. The default
- * view's pin holds that slot at rest and gives way to the `⋯` on hover or focus.
+ * One row: a full-width select target, with the view's `⋯` at its end for an editor (ArrowRight
+ * opens it from the keyboard). The default view's pin holds that slot at rest and gives way to the
+ * `⋯` on hover, focus or the keyboard highlight.
  */
 function ViewRow({ label, isActive, isDefault = false, onSelect, actions }: ViewRowProps) {
   const pin = isDefault ? (
@@ -209,7 +210,12 @@ function ViewRow({ label, isActive, isDefault = false, onSelect, actions }: View
   ) : undefined
   return (
     <div className={cn(rowActionsGroupClass, 'relative flex items-center')}>
-      <PopoverItem active={isActive} onClick={onSelect} className='flex-1 pr-8'>
+      <PopoverItem
+        role='menuitemradio'
+        aria-checked={isActive}
+        onClick={onSelect}
+        className='flex-1 pr-8'
+      >
         <span className='flex size-3.5 shrink-0 items-center justify-center'>
           {isActive && <Check className='size-3.5 text-[var(--text-icon)]' />}
         </span>
