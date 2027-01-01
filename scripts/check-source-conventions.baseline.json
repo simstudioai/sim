@@ -1174,5 +1174,8 @@
   "copy-voice": {},
   "inline-link": {},
   "stock-leading": {},
-  "scrim-colour": {}
+  "scrim-colour": {},
+  "shortcut-letter": {},
+  "find-shortcut-owner": {},
+  "ui-internal-terms": {}
 }

@@ -2,14 +2,13 @@
 
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
-import { formatCount, formatRelativeTime } from '@sim/utils/formatting'
+import { formatRelativeTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { readableData } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
-  ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -110,7 +109,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           </SettingsList>
           {data.truncated && (
             <p className='text-caption text-[var(--text-muted)]'>
-              {`Showing apps from the ${formatCount(ORGANIZATION_SEARCH_APP_CLIENTS_MAX)} most recently used connections. Some apps or members may be missing`}
+              Showing the most recently used apps. Some apps may be missing
             </p>
           )}
         </>
@@ -123,7 +122,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
         }}
         defaultAction='none'
         title={`Revoke ${pending?.label ?? 'app'}`}
-        text="It's signed out for every member, across all of Sim. Members can reconnect unless OAuth App Access in the default permission group blocks it and no grant allows it"
+        text="It's signed out for every member. Members can reconnect"
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,

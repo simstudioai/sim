@@ -826,7 +826,7 @@ export function GroupDetail({
                 <SettingsRow
                   label='Search API'
                   htmlFor='allow-search-api'
-                  description='Members can use Search and the Assistant with their own API keys, even where API keys are restricted. Search also needs Knowledge Base, and the Assistant needs Chat. When off, a General API key can still reach Search through Chat or a workflow'
+                  description='Members can use Search and the Assistant with their own API keys'
                 >
                   <Switch
                     id='allow-search-api'

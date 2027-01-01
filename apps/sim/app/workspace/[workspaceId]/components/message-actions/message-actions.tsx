@@ -42,7 +42,6 @@ interface MessageActionsProps {
   hasCopyContent?: boolean
   prepareContentForCopy?: (content: string) => ClipboardContent
   userQuery: string | undefined
-  requestId?: string
   messageId?: string
 }
 
@@ -59,7 +58,6 @@ export const MessageActions = memo(function MessageActions({
   hasCopyContent,
   prepareContentForCopy,
   userQuery,
-  requestId,
   messageId,
 }: MessageActionsProps) {
   const router = useRouter()
@@ -231,7 +229,6 @@ export const MessageActions = memo(function MessageActions({
             minHeight={140}
             resizable
           />
-          {requestId && <ChipModalField type='copy' title='Request ID' value={requestId} />}
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => handleModalClose(false)}

@@ -40,7 +40,7 @@ const BUSY_REASON = 'Wait for the current change to finish'
 const PERSON_STATUS_BADGES = {
   revoked: { label: 'Revoked', variant: 'gray' },
   delivery_failed: { label: 'Email failed', variant: 'red' },
-  needs_reconnect: { label: 'Needs reconnect', variant: 'amber' },
+  needs_reconnect: { label: 'Reconnect needed', variant: 'amber' },
   connected: { label: 'Connected', variant: 'green' },
   not_connected: { label: 'Not connected', variant: 'gray' },
   expired: { label: 'Expired', variant: 'orange' },
