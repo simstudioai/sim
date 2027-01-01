@@ -774,6 +774,13 @@ export function DeployModal({
 
 type DeploymentAttemptStatus = DeploymentOperationSummary['status']
 
+/** An attempt still in flight or one that failed: the ones {@link StatusBadge} draws. */
+function hasAttemptBadge(attemptStatus?: DeploymentAttemptStatus) {
+  return (
+    attemptStatus === 'preparing' || attemptStatus === 'activating' || attemptStatus === 'failed'
+  )
+}
+
 interface StatusBadgeProps {
   isDeployed: boolean
   attemptStatus?: DeploymentAttemptStatus
@@ -867,22 +874,23 @@ function GeneralFooter({
     deployReadiness.isBlocked && !deployReadiness.isSyncing && !isSubmitting && !isUndeploying
       ? deployReadiness.tooltip
       : null
-  // `empty:hidden`: an empty status would still take the row's gap, pushing Undeploy off the edge.
-  const status = (
-    <div className='flex min-w-0 flex-col gap-1 empty:hidden'>
-      <StatusBadge
-        isDeployed={Boolean(isDeployed)}
-        attemptStatus={attemptStatus}
-        attemptErrorMessage={attemptErrorMessage}
-      />
-      {blockedMessage && (
-        <OverflowText
-          label={blockedMessage}
-          className='max-w-75 text-caption text-[var(--text-muted)]'
+  // Only when there is one, so a bare Undeploy otherwise leads the footer on the dialog's inset.
+  const status =
+    hasAttemptBadge(attemptStatus) || blockedMessage ? (
+      <div className='flex min-w-0 flex-col gap-1'>
+        <StatusBadge
+          isDeployed={Boolean(isDeployed)}
+          attemptStatus={attemptStatus}
+          attemptErrorMessage={attemptErrorMessage}
         />
-      )}
-    </div>
-  )
+        {blockedMessage && (
+          <OverflowText
+            label={blockedMessage}
+            className='max-w-75 text-caption text-[var(--text-muted)]'
+          />
+        )}
+      </div>
+    ) : undefined
   const deployActionLoading = isSubmitting || isDeploymentSettling
   const deployLoader = deployActionLoading ? <Spinner className='text-current' /> : null
 
