@@ -1988,6 +1988,7 @@ registerFamily(handlerLoaders, ZOHO_DESK_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, BREVO_TOOL_IDS, async () => {
   return (await import('@/lib/internal/brevo/execute-tool')).executeBrevoTool
+})
 registerFamily(handlerLoaders, FRESHDESK_TOOL_IDS, async () => {
   return (await import('@/lib/internal/freshdesk/execute-tool')).executeFreshdeskTool
 })
