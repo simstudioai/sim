@@ -7,6 +7,7 @@ import {
   ChipDropdown,
   chipFieldSurfaceClass,
   Code,
+  toast,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { Check, Duplicate } from '@sim/emcn/icons'
@@ -53,10 +54,14 @@ function CopyConfiguration({ code, descriptionId }: CopyConfigurationProps) {
       variant='border-shadow'
       className='self-start'
       leftIcon={copied ? Check : Duplicate}
-      onClick={() => void copy(code)}
+      onClick={() =>
+        void copy(code).then((ok) => {
+          if (!ok) toast.error("Couldn't copy configuration")
+        })
+      }
       aria-describedby={descriptionId}
     >
-      Copy configuration
+      {copied ? 'Copied' : 'Copy configuration'}
     </Chip>
   )
 }

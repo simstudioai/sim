@@ -1,12 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Badge,
   ChipInput,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
@@ -14,7 +13,6 @@ import {
   Label,
 } from '@sim/emcn'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { isInputDefinitionTrigger } from '@/lib/workflows/triggers/input-definition-triggers'
@@ -54,8 +52,8 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
   const [description, setDescription] = useState('')
   const [paramDescriptions, setParamDescriptions] = useState<Record<string, string>>({})
   const [accessMode, setAccessMode] = useState<'api_key' | 'public'>('api_key')
-  const [isSaving, setIsSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  /** Set once a save lands, so the footer's close skips the unsaved-changes prompt. */
+  const savedRef = useRef(false)
   const [showUnsavedChangesAlert, setShowUnsavedChangesAlert] = useState(false)
 
   const [initialDescription, setInitialDescription] = useState('')
@@ -109,7 +107,6 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
       setParamDescriptions(descriptions)
       setInitialParamDescriptions(descriptions)
 
-      setSaveError(null)
       setAccessModeSeeded(false)
     }
   }
@@ -137,11 +134,12 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
   }
 
   const handleCloseAttempt = () => {
-    if (hasChanges && !isSaving) {
+    if (hasChanges && !savedRef.current) {
       setShowUnsavedChangesAlert(true)
-    } else {
-      onOpenChange(false)
+      return
     }
+    savedRef.current = false
+    onOpenChange(false)
   }
 
   const handleDiscardChanges = () => {
@@ -152,46 +150,38 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
     onOpenChange(false)
   }
 
-  const handleSave = async () => {
+  /** Resolves once every change is saved; the footer then closes the modal, or shows the failure. */
+  const saveApiInfo = async () => {
+    if (accessMode !== initialAccessMode) {
+      await updatePublicApiMutation.mutateAsync({
+        workflowId,
+        isPublicApi: accessMode === 'public',
+      })
+    }
+
+    if (description.trim() !== (workflowMetadata?.description || '')) {
+      await updateWorkflowMutation.mutateAsync({
+        workspaceId,
+        workflowId,
+        metadata: { description: description.trim() },
+      })
+    }
+
+    if (starterBlockId) {
+      const updatedValue = inputFormat.map((field) => ({
+        ...field,
+        description: paramDescriptions[field.name]?.trim() || undefined,
+      }))
+      setValue(starterBlockId, 'inputFormat', updatedValue)
+    }
+
+    savedRef.current = true
+  }
+
+  const handleSave = () => {
     if (!workflowId) return
-
-    const activeWorkflowId = useWorkflowRegistry.getState().activeWorkflowId
-    if (activeWorkflowId !== workflowId) {
-      return
-    }
-
-    setIsSaving(true)
-    setSaveError(null)
-    try {
-      if (accessMode !== initialAccessMode) {
-        await updatePublicApiMutation.mutateAsync({
-          workflowId,
-          isPublicApi: accessMode === 'public',
-        })
-      }
-
-      if (description.trim() !== (workflowMetadata?.description || '')) {
-        await updateWorkflowMutation.mutateAsync({
-          workspaceId,
-          workflowId,
-          metadata: { description: description.trim() },
-        })
-      }
-
-      if (starterBlockId) {
-        const updatedValue = inputFormat.map((field) => ({
-          ...field,
-          description: paramDescriptions[field.name]?.trim() || undefined,
-        }))
-        setValue(starterBlockId, 'inputFormat', updatedValue)
-      }
-
-      onOpenChange(false)
-    } catch (err: unknown) {
-      setSaveError(getUserFacingErrorMessage(err, "Couldn't update access settings"))
-    } finally {
-      setIsSaving(false)
-    }
+    if (useWorkflowRegistry.getState().activeWorkflowId !== workflowId) return
+    return saveApiInfo()
   }
 
   return (
@@ -265,16 +255,15 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
               </div>
             </ChipModalField>
           )}
-
-          <ChipModalError>{saveError}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={handleCloseAttempt}
-          cancelDisabled={isSaving}
           primaryAction={{
             label: 'Save',
-            onClick: () => void handleSave(),
-            disabled: !hasChanges || isSaving,
+            pendingLabel: 'Saving…',
+            onClick: handleSave,
+            errorFallback: "Couldn't update access settings",
+            disabled: !hasChanges,
           }}
         />
       </ChipModal>

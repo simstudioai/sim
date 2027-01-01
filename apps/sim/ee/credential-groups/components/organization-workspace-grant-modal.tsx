@@ -58,11 +58,17 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
   const [access, setAccess] = useState<Grant['access']>(
     props.mode === 'edit' ? props.grant.access : { mode: 'selected', credentialTypes: [] }
   )
+  /** Which footer action started the pending save, so only its label turns pending. */
+  const [started, setStarted] = useState<'save' | 'remove' | null>(null)
   const title = props.mode === 'create' ? 'Add workspace' : `Edit ${props.workspaceName} access`
+  const saving = disabled && started === 'save'
+  const [saveLabel, savingLabel] =
+    props.mode === 'create' ? ['Add workspace', 'Adding…'] : ['Save access', 'Saving…']
   const save = () => {
     if (!workspaceId) throw new Error('Select a workspace before granting access')
     if (access.mode === 'selected' && !access.credentialTypes.length)
       throw new Error('Select at least one integration')
+    setStarted('save')
     onSave({ workspaceId, access })
   }
 
@@ -136,7 +142,7 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
         onCancel={onClose}
         cancelDisabled={disabled}
         primaryAction={{
-          label: props.mode === 'create' ? 'Add workspace' : 'Save access',
+          label: saving ? savingLabel : saveLabel,
           disabled:
             disabled ||
             !workspaceId ||
@@ -147,10 +153,13 @@ export function OrganizationWorkspaceGrantModal(props: OrganizationWorkspaceGran
           props.mode === 'edit'
             ? [
                 {
-                  label: 'Remove access',
+                  label: disabled && started === 'remove' ? 'Removing…' : 'Remove access',
                   variant: 'destructive',
                   disabled,
-                  onClick: props.onRemove,
+                  onClick: () => {
+                    setStarted('remove')
+                    props.onRemove()
+                  },
                 },
               ]
             : undefined

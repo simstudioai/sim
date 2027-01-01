@@ -195,7 +195,14 @@ export function ShareModal({
             ? [
                 {
                   custom: (
-                    <Chip leftIcon={copied ? Check : Link} onClick={() => copy(saved.url)}>
+                    <Chip
+                      leftIcon={copied ? Check : Link}
+                      onClick={() =>
+                        void copy(saved.url).then((ok) => {
+                          if (!ok) toast.error("Couldn't copy link")
+                        })
+                      }
+                    >
                       {copied ? 'Copied' : 'Copy link'}
                     </Chip>
                   ),

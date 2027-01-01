@@ -389,6 +389,8 @@ export function WorkflowGroupMetaCell({
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false)
   const [optionsMenuPosition, setOptionsMenuPosition] = useState({ x: 0, y: 0 })
   const [runMenuOpen, setRunMenuOpen] = useState(false)
+  /** A picked run keeps focus where it is; Escape or an outside click returns it to the run button. */
+  const runPickedRef = useRef(false)
   const didDragRef = useRef(false)
 
   const selectedCount = selectedRowIds?.length ?? 0
@@ -409,6 +411,13 @@ export function WorkflowGroupMetaCell({
 
   function handleRunLimited(max: number) {
     if (groupId) onRunColumn?.(groupId, 'incomplete', undefined, { type: 'rows', max })
+  }
+
+  function picked<A extends unknown[]>(run: (...args: A) => void) {
+    return (...args: A) => {
+      runPickedRef.current = true
+      run(...args)
+    }
   }
 
   function handleContextMenu(e: React.MouseEvent) {
@@ -546,16 +555,20 @@ export function WorkflowGroupMetaCell({
               side='bottom'
               sideOffset={4}
               width='menu'
-              onCloseAutoFocus={(e) => e.preventDefault()}
+              onCloseAutoFocus={(e) => {
+                if (!runPickedRef.current) return
+                runPickedRef.current = false
+                e.preventDefault()
+              }}
             >
               <MenuActionItems
                 actions={() =>
                   runMenuActions(hasActiveFilter, {
                     selectedCount,
-                    onRunSelected: handleRunSelected,
-                    onRunIncomplete: handleRunIncomplete,
-                    onRunLimited: handleRunLimited,
-                    onRunAll: handleRunAll,
+                    onRunSelected: picked(handleRunSelected),
+                    onRunIncomplete: picked(handleRunIncomplete),
+                    onRunLimited: picked(handleRunLimited),
+                    onRunAll: picked(handleRunAll),
                   })
                 }
               />

@@ -524,6 +524,8 @@ export function AddResourceDropdown({
     excludeTypes,
   })
   const contentRef = useRef<HTMLDivElement>(null)
+  /** Set when the menu closes onto something new (a pick, a native surface), which takes focus itself. */
+  const keepFocusOnCloseRef = useRef(false)
   const { groups } = useAvailableResources('', {
     enabled: open && !suppliedWorkspaceId,
     excludeTypes,
@@ -545,7 +547,9 @@ export function AddResourceDropdown({
     if (!hasNativeResourceSurface) return
     const handlePrepare = () => {
       if (open || contentRef.current) hideMountedMenuSurfaces()
-      if (open) void closeMenu()
+      if (!open) return
+      keepFocusOnCloseRef.current = true
+      void closeMenu()
     }
     window.addEventListener(NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, handlePrepare)
     return () => window.removeEventListener(NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, handlePrepare)
@@ -553,6 +557,7 @@ export function AddResourceDropdown({
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
+      keepFocusOnCloseRef.current = false
       if (onRequestOpen) {
         onRequestOpen(() => setOpen(true))
       } else {
@@ -564,6 +569,7 @@ export function AddResourceDropdown({
   }
 
   const select = (resource: MothershipResource) => {
+    keepFocusOnCloseRef.current = true
     void closeMenu().then(() => onAdd(resource))
   }
 
@@ -580,7 +586,11 @@ export function AddResourceDropdown({
         sideOffset={8}
         width='menu'
         className='flex flex-col overflow-hidden'
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          if (!keepFocusOnCloseRef.current) return
+          keepFocusOnCloseRef.current = false
+          e.preventDefault()
+        }}
       >
         {suppliedWorkspaceId ? (
           <WorkspaceResourceMenuContent
