@@ -7,7 +7,7 @@ export default function OrganizationHomeError({ error, reset }: ErrorBoundaryPro
     <ErrorState
       error={error}
       reset={reset}
-      title="Couldn't load Home"
+      title="Couldn't load home"
       loggerName='OrganizationHomeError'
     />
   )
