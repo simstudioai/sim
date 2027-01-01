@@ -91,8 +91,6 @@ const loadHomeSections = () => import('@/app/o/[organizationId]/home/components/
 const HomeSections = dynamic(() => loadHomeSections().then((m) => m.HomeSections), {
   loading: () => null,
 })
-// The landing renders only after hydration, so Next never preloads this chunk: start it now.
-if (typeof window !== 'undefined') loadHomeSections().catch(() => {})
 /** The cited-sources view, which only the extension's modal opens, after a reply cites sources. */
 const SourcesResourceContent = dynamic(
   () =>
@@ -256,6 +254,9 @@ function OrganizationConversationContent({
   }, []) // intentional mount-only migration
   const composerRef = useRef<UserInputHandle>(null)
   const hasChat = Boolean(chatId || chat.messages.length)
+  // The landing renders only after hydration, so Next never preloads its sections: start the
+  // download now, and only where the landing will show (not a chat, not the side panel).
+  if (typeof window !== 'undefined' && !hasChat && !compact) loadHomeSections().catch(() => {})
   const chatHeader =
     hasChat && !embedded ? (
       <ChatHeader
