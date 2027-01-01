@@ -3,19 +3,39 @@
  * stashes its text, and the stream that persists the run stores it as a user message of that turn
  * only when the run reports applying it (`steering_applied`), ahead of the reply the turn ends
  * with. A steer the run never applied leaves no row, so a turn later sent under its id is stored
- * and answered like any other.
+ * and answered like any other. A stored steer stays inside its turn for the chat's readers:
+ * reloading the running chat and forking it.
  */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+/** What the model worker is asked to copy when a chat is forked; the worker itself is stood in. */
+const workerCopies = vi.hoisted(() => [] as Array<{ newChatId: string; upToMessageId: string }>)
+vi.mock('@/lib/mothership/chat/fork-worker', () => ({
+  copyWorkerConversation: async (copy: { newChatId: string; upToMessageId: string }) => {
+    workerCopies.push(copy)
+  },
+  discardWorkerConversation: async () => undefined,
+}))
+
 import { db } from '@sim/db'
-import { copilotChats, copilotMessages, user, workspace } from '@sim/db/schema'
+import { copilotChats, copilotMessages, permissions, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, isNull } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { forkChat } from '@/lib/mothership/chat/application/fork'
+import { buildEffectiveChatTranscript } from '@/lib/mothership/chat/effective-transcript'
+import { getAccessibleCopilotChatWithMessages } from '@/lib/mothership/chat/lifecycle'
+import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { appendCopilotChatMessages, isAppliedSteer } from '@/lib/mothership/chat/messages-store'
-import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
+import { normalizeMessage, type PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import { stashSteer } from '@/lib/mothership/chat/steered-messages'
 import { finalizeAssistantTurn } from '@/lib/mothership/chat/terminal-state'
+import {
+  MothershipStreamV1EventType,
+  MothershipStreamV1TextChannel,
+} from '@/lib/mothership/generated/mothership-stream-v1'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { applyStreamEvent } from '@/lib/mothership/request/handlers'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
@@ -87,6 +107,13 @@ beforeAll(async () => {
     name: 'Steer transcript fixture',
     ownerId,
     billedAccountUserId: ownerId,
+  })
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId: ownerId,
+    entityType: 'workspace',
+    entityId: workspaceId,
+    permissionType: 'admin',
   })
 })
 
@@ -334,6 +361,78 @@ describe('steered messages in the stored transcript', () => {
     expect(await ids(chatId)).toEqual([
       { id: streamId, streamId },
       { id: steeringId, streamId },
+    ])
+  })
+})
+
+describe('a steered turn to the readers of its transcript', () => {
+  /** A run still streaming after it applied a steer: its question, then the steer. */
+  async function steeredTurn() {
+    const streamId = generateId()
+    const steeringId = generateId()
+    const chatId = await chatRunning(streamId)
+    await stashSteer({ chatId, streamId, steeringId, content: 'Use staging' })
+    await runApplies(chatId, streamId, steeringId)
+    return { chatId, streamId, steeringId }
+  }
+
+  it('shows the live reply of a run reloaded after it applied a steer', async () => {
+    const { chatId, streamId } = await steeredTurn()
+    const chat = await getAccessibleCopilotChatWithMessages(chatId, ownerId, {
+      window: { kind: 'latest' },
+    })
+    if (!chat) throw new Error('chat not readable')
+
+    const shown = buildEffectiveChatTranscript({
+      messages: chat.messages.map((m) => normalizeMessage(m as Record<string, unknown>)),
+      activeStreamId: streamId,
+      streamSnapshot: {
+        events: [
+          {
+            eventId: 1,
+            streamId,
+            event: {
+              v: 1,
+              seq: 1,
+              ts: new Date().toISOString(),
+              type: MothershipStreamV1EventType.text,
+              stream: { streamId },
+              payload: { channel: MothershipStreamV1TextChannel.assistant, text: 'Working on it' },
+            },
+          },
+        ],
+        previewSessions: [],
+        status: 'active',
+      },
+    })
+
+    expect(shown.at(-1)).toMatchObject({
+      id: getLiveAssistantMessageId(streamId),
+      role: 'assistant',
+      content: 'Working on it',
+    })
+  })
+
+  it('forks a steered reply from the turn it answers, and the copy keeps the steer in that turn', async () => {
+    const { chatId, streamId, steeringId } = await steeredTurn()
+    const answer = reply('Done, from staging')
+    await finalizeAssistantTurn({
+      chatId,
+      userMessageId: streamId,
+      userId: ownerId,
+      assistantMessage: answer,
+    })
+
+    const forked = await forkChat.execute({
+      principal: createSessionPrincipal({ userId: ownerId }),
+      input: { chatId, upToMessageId: answer.id },
+    })
+
+    expect(workerCopies.at(-1)).toMatchObject({ newChatId: forked.id, upToMessageId: streamId })
+    expect(await ids(forked.id)).toEqual([
+      { id: streamId, streamId },
+      { id: steeringId, streamId },
+      { id: answer.id, streamId },
     ])
   })
 })

@@ -23,6 +23,7 @@ import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-ope
 import { readableAnswerText } from '@/lib/mothership/chat/answer-text'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { listedChats } from '@/lib/mothership/chat/listing'
+import { startsTurnSql } from '@/lib/mothership/chat/messages-store'
 import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -237,7 +238,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
             AND a.seq > copilot_messages.seq
             AND a.seq < coalesce((
               SELECT min(u.seq) FROM ${copilotMessages} u
-              WHERE u.chat_id = copilot_messages.chat_id AND u.role = 'user'
+              WHERE u.chat_id = copilot_messages.chat_id AND ${startsTurnSql(sql`u`)}
                 AND u.seq > copilot_messages.seq), ${LAST_SEQ})
             AND a.role = 'assistant'
           ORDER BY a.seq
@@ -251,7 +252,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
               > (${LAST_SEQ}, copilot_messages.created_at, copilot_messages.id)
             AND NOT EXISTS (
               SELECT 1 FROM ${copilotMessages} u
-              WHERE u.chat_id = a.chat_id AND u.role = 'user'
+              WHERE u.chat_id = a.chat_id AND ${startsTurnSql(sql`u`)}
                 AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
                   > (${LAST_SEQ}, copilot_messages.created_at, copilot_messages.id)
                 AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
@@ -265,7 +266,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     /** The caller's own questions in the window: the page and, on the first page, its total. */
     const questionFilter = [
       inArray(copilotMessages.chatId, [...chatById.keys()]),
-      eq(copilotMessages.role, 'user'),
+      startsTurnSql(sql`copilot_messages`),
       isNull(copilotMessages.deletedAt),
       sql`${copilotMessages.content}->>'origin' IS NULL`,
       /**
