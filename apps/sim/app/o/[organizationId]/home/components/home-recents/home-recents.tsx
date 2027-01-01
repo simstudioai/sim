@@ -227,6 +227,8 @@ export function HomeRecents({ workspaceId, newTab }: HomeRecentsProps) {
       {recents.length > 0 && (
         <div
           ref={setRow}
+          role='group'
+          aria-label='Recents'
           className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
           onKeyDown={handleRowKeyDown}
           {...scrollFadeAttributes(edges)}
