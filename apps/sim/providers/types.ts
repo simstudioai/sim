@@ -289,6 +289,11 @@ export interface ProviderRequest {
    * `sanitizeRequest` clears it otherwise.
    */
   promptCaching?: boolean
+  /**
+   * Whether a later request will resend this prompt, when the caller knows. Providers that charge for
+   * automatic cache writes skip them when it will not; left unset, they judge by the request's shape.
+   */
+  reusesPrompt?: boolean
   /** Stable identity of the block issuing the request, used for cache routing. */
   blockId?: string
   isDeployedContext?: boolean

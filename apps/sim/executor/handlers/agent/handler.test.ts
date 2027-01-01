@@ -524,6 +524,18 @@ describe('AgentBlockHandler', () => {
       userPrompt: 'Keep the answer brief.',
     }
 
+    it.each([
+      ['with memory as resending its prompt', 'conversation', true],
+      ['without memory as not saying', 'none', undefined],
+    ] as const)('marks an agent %s', async (_label, memoryType, reusesPrompt) => {
+      vi.spyOn(agentMemory.memoryService, 'fetchMemoryMessages').mockResolvedValue([])
+      vi.spyOn(agentMemory.memoryService, 'appendToMemory').mockResolvedValue()
+
+      await handler.execute(mockContext, mockBlock, { ...inputs, memoryType })
+
+      expect(mockExecuteProviderRequest.mock.calls[0][1].reusesPrompt).toBe(reusesPrompt)
+    })
+
     it('shares one turn across fallback and preserves private history metadata', async () => {
       const session = {
         turnId: 'turn-1',

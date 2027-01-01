@@ -20,7 +20,7 @@ import {
   recordProviderConversationToolError,
 } from '@/providers/conversation-history'
 import { isCurrentDateLine } from '@/providers/current-date'
-import { applyGeminiResponseFormat } from '@/providers/gemini/config'
+import { applyGeminiResponseFormat, disableUnusedCacheWrites } from '@/providers/gemini/config'
 import { createGeminiStreamingToolLoopStream } from '@/providers/gemini/streaming-tool-loop'
 import { priceGeminiTokens, splitGeminiUsage } from '@/providers/gemini/usage'
 import {
@@ -565,6 +565,13 @@ export async function executeGeminiRequest(
     }
 
     applyGeminiResponseFormat(geminiConfig, request.responseFormat, model)
+    disableUnusedCacheWrites(
+      geminiConfig,
+      contents,
+      converted.systemInstruction?.parts?.[0]?.text ?? '',
+      request,
+      providerType
+    )
 
     const initialCallTime = Date.now()
     /**
