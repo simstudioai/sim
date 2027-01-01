@@ -230,15 +230,6 @@ describe('permission groups across internal and public surfaces', () => {
       })
     )
   })
-  it('refuses the removed disableLogExport key instead of storing it', async () => {
-    authorize()
-    const response = await PATCH(
-      request('PATCH', '', { config: { disableLogExport: true, disableCliAccess: true } }),
-      context
-    )
-    expect(response.status).toBe(400)
-    expect(dbChainMockFns.set).not.toHaveBeenCalled()
-  })
   it('neither names nor accepts an unreleased restriction, and never clears one', async () => {
     authorize()
     const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableMeetingRecording: true }

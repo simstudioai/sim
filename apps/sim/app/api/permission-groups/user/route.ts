@@ -30,5 +30,4 @@ export const GET = defineInternalJsonRoute({
   ),
   mapInput: ({ query }) => query,
   useCase: readUserPermissionConfig,
-  present: (result) => result,
 })
