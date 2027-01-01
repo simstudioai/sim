@@ -19,6 +19,7 @@ import {
   MoreHorizontal,
   PanelResizer,
   toast,
+  Tooltip,
   Trash,
 } from '@sim/emcn'
 import {
@@ -673,7 +674,7 @@ export const Panel = memo(function Panel() {
    * Register global keyboard shortcuts using the central commands registry.
    *
    * - Mod+Enter: Run / cancel workflow (matches the Run button, so a reader gets neither)
-   * - Mod+F: Focus Toolbar tab and search input
+   * - Mod+Alt+F: Focus Toolbar tab and search input
    */
   useRegisterGlobalCommands(() =>
     createCommands([
@@ -846,21 +847,32 @@ export const Panel = memo(function Panel() {
                 <DeployStatus activeWorkflowId={activeWorkflowId} />
               )}
               {canRun && (
-                <Chip
-                  mobileCompact
-                  variant='border-shadow'
-                  onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
-                  disabled={!isExecuting && isUsageGateLoading}
-                  aria-label={isExecuting ? 'Stop' : 'Run'}
-                  leftIcon={isExecuting ? Square : PlayOutline}
-                >
-                  <span className='inline-grid'>
-                    <span aria-hidden='true' className='invisible col-start-1 row-start-1'>
-                      Stop
-                    </span>
-                    <span className='col-start-1 row-start-1'>{isExecuting ? 'Stop' : 'Run'}</span>
-                  </span>
-                </Chip>
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <Chip
+                      mobileCompact
+                      variant='border-shadow'
+                      onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
+                      disabled={!isExecuting && isUsageGateLoading}
+                      aria-label={isExecuting ? 'Stop' : 'Run'}
+                      leftIcon={isExecuting ? Square : PlayOutline}
+                    >
+                      <span className='inline-grid'>
+                        <span aria-hidden='true' className='invisible col-start-1 row-start-1'>
+                          Stop
+                        </span>
+                        <span className='col-start-1 row-start-1'>
+                          {isExecuting ? 'Stop' : 'Run'}
+                        </span>
+                      </span>
+                    </Chip>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    <Tooltip.Shortcut keys={formatShortcut('Enter')}>
+                      {isExecuting ? 'Stop' : 'Run'}
+                    </Tooltip.Shortcut>
+                  </Tooltip.Content>
+                </Tooltip.Root>
               )}
             </div>
           </div>

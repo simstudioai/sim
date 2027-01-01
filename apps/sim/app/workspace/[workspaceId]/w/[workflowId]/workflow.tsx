@@ -46,6 +46,7 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { useSession } from '@/lib/auth/client'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { matchesKey, matchesShortcut } from '@/lib/core/utils/keyboard'
 import { consumeOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import type { OAuthConnectEventDetail } from '@/lib/mothership/tools/client/base-tool'
 import type { OAuthProvider } from '@/lib/oauth'
@@ -105,8 +106,8 @@ import {
   getNodeSelectionContextId,
   getRunFromBlockDependencyState,
   getWorkflowLockToggleIds,
+  isCanvasKeyTarget,
   isEdgeProtected,
-  isInEditableElement,
   isPositionalTriggerBlock,
   reconcileCanvasEdges,
   reconcileCanvasNodes,
@@ -1573,25 +1574,25 @@ const WorkflowContent = React.memo(
       let cleanup: (() => void) | null = null
 
       const handleKeyDown = (event: KeyboardEvent) => {
-        if (isInEditableElement()) {
-          event.stopPropagation()
-          return
-        }
+        if (!isCanvasKeyTarget(event)) return
 
-        if (event.shiftKey && event.key === 'L' && !event.ctrlKey && !event.metaKey) {
+        if (
+          event.shiftKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          matchesKey(event, 'l')
+        ) {
           event.preventDefault()
           if (cleanup) cleanup()
           cleanup = debouncedAutoLayout()
-        } else if ((event.ctrlKey || event.metaKey) && event.key === 'z' && !event.shiftKey) {
+        } else if (matchesShortcut(event, 'z')) {
           event.preventDefault()
           undo()
-        } else if (
-          (event.ctrlKey || event.metaKey) &&
-          (event.key === 'Z' || (event.key === 'z' && event.shiftKey))
-        ) {
+        } else if (matchesShortcut(event, 'z', { shift: true }) || matchesShortcut(event, 'y')) {
           event.preventDefault()
           redo()
-        } else if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
+        } else if (matchesShortcut(event, 'c')) {
           const selection = window.getSelection()
           const hasTextSelection = selection && selection.toString().length > 0
 
@@ -1610,7 +1611,7 @@ const WorkflowContent = React.memo(
               copyBlocks([currentBlockId])
             }
           }
-        } else if ((event.ctrlKey || event.metaKey) && event.key === 'x') {
+        } else if (matchesShortcut(event, 'x')) {
           const selection = window.getSelection()
           const hasTextSelection = selection && selection.toString().length > 0
 
@@ -1623,7 +1624,7 @@ const WorkflowContent = React.memo(
             event.preventDefault()
             cutBlocksWithProtection(selectedNodes.map((node) => node.id))
           }
-        } else if ((event.ctrlKey || event.metaKey) && event.key === 'v') {
+        } else if (matchesShortcut(event, 'v')) {
           if (effectivePermissions.canEdit && hasClipboard()) {
             event.preventDefault()
             executePasteOperation('paste', calculatePasteOffset(clipboard, getViewportCenter()))
@@ -4525,8 +4526,8 @@ const WorkflowContent = React.memo(
      * Arrow-key navigation: with a single block selected, Right/Down moves to
      * the next block in canvas reading order (left-to-right, top-to-bottom)
      * and Left/Up to the previous, wrapping at the ends. Selection, the
-     * editor panel, and the camera focus all follow. Skipped while typing in
-     * inputs/editors or interacting with menus, and in embedded mode.
+     * editor panel, and the camera focus all follow. Only with focus on the
+     * canvas ({@link isCanvasKeyTarget}), and never in embedded mode.
      */
     useEffect(() => {
       if (embedded) return
@@ -4535,19 +4536,7 @@ const WorkflowContent = React.memo(
         const direction = getArrowNavigationDirection(event)
         if (direction === null) return
 
-        const target = event.target as HTMLElement | null
-        if (
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable ||
-            target.closest(
-              '[contenteditable="true"], [role="listbox"], [role="menu"], [role="combobox"], .cm-editor'
-            ))
-        ) {
-          return
-        }
+        if (!isCanvasKeyTarget(event)) return
 
         const workflowNodes = getNodes().filter((n) => n.type === 'workflowBlock')
         const selected = workflowNodes.filter((n) => n.selected)
@@ -4950,10 +4939,7 @@ const WorkflowContent = React.memo(
           return
         }
 
-        // Ignore when typing/navigating inside editable inputs or editors
-        if (isInEditableElement()) {
-          return
-        }
+        if (!isCanvasKeyTarget(event)) return
 
         if (!effectivePermissions.canEdit) {
           return
@@ -5056,6 +5042,7 @@ const WorkflowContent = React.memo(
           <div className='relative flex min-w-0 flex-1 flex-col'>
             <div
               ref={setCanvasContainer}
+              data-workflow-canvas
               onPointerDownCapture={handleCanvasPointerDownCapture}
               /* The in-flight line reads `--text-secondary`, not the `--workflow-edge`
                grey a resting edge uses: it has to stay legible over a subflow body

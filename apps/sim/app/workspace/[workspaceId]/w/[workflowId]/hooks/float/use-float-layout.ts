@@ -1,4 +1,4 @@
-import { type RefObject, useCallback } from 'react'
+import { type KeyboardEvent, type RefObject, useCallback } from 'react'
 
 interface UseFloatLayoutProps {
   ref: RefObject<HTMLDivElement | null>
@@ -17,6 +17,18 @@ export const FLOATING_PANEL_CLASS =
 /** Below the desktop breakpoint, presents a floating panel as a full-screen sheet. */
 export const FLOATING_PANEL_SHEET_CLASS =
   'max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+
+/**
+ * A floating panel's `onKeyDown`: Escape closes it. Skips an Escape that something inside
+ * already handled (a menu, a dropdown, a field reverting its edit), and one that reaches the
+ * panel through React from a portaled menu, which only closes that menu.
+ */
+export function closeFloatingPanelOnEscape(event: KeyboardEvent<HTMLElement>, close: () => void) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (!event.currentTarget.contains(event.target as Node)) return
+  event.preventDefault()
+  close()
+}
 
 /** Preserves desktop geometry while CSS presents the panel as a compact overlay. */
 export function useFloatLayout({ ref, onPositionChange, onDimensionsChange }: UseFloatLayoutProps) {

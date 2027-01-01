@@ -18,6 +18,7 @@ import {
   type MenuIcon,
   pageHeadingClassName,
   SearchField,
+  Tooltip,
 } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
@@ -25,6 +26,8 @@ import {
   SETTINGS_COLUMN_CLASS,
   SETTINGS_FRAME_ATTRIBUTE,
 } from '@/components/settings/settings-frame'
+import { matchesShortcut } from '@/lib/core/utils/keyboard'
+import { formatShortcut } from '@/lib/core/utils/platform'
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
@@ -210,6 +213,8 @@ interface SettingsActionChipProps {
   /** Overrides `action.onPrefetch`, same reason. */
   onPrefetch?: () => void
   mobileIconOnly?: boolean
+  /** The key that runs this action, shown in its tooltip (`formatShortcut` output). */
+  shortcut?: string
 }
 
 /**
@@ -223,8 +228,9 @@ export function SettingsActionChip({
   onSelect = action.onSelect,
   onPrefetch = action.onPrefetch,
   mobileIconOnly,
+  shortcut,
 }: SettingsActionChipProps) {
-  return (
+  const chip = (
     <Chip
       leftIcon={action.icon}
       mobileIconOnly={mobileIconOnly}
@@ -237,6 +243,19 @@ export function SettingsActionChip({
     >
       {action.label}
     </Chip>
+  )
+  if (!shortcut) return chip
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{chip}</Tooltip.Trigger>
+      <Tooltip.Content>
+        {action.disabled && action.disabledReason ? (
+          action.disabledReason
+        ) : (
+          <Tooltip.Shortcut keys={shortcut}>{action.label}</Tooltip.Shortcut>
+        )}
+      </Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 
@@ -312,6 +331,21 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
   const [searchTrailingSlot, setSearchTrailingSlot] = useState<HTMLDivElement | null>(null)
   const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null)
 
+  /** Mod+S runs the page's Save, and stops the browser's "Save page as" wherever the page has one. */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!matchesShortcut(event, 's')) return
+      const save = configRef?.current?.actions?.find((action) => action.id === 'save')
+      if (!save || document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')) {
+        return
+      }
+      event.preventDefault()
+      if (!save.disabled) save.onSelect()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [configRef])
+
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <div
@@ -384,6 +418,7 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
                   <SettingsActionChip
                     key={action.id ?? action.label}
                     action={action}
+                    shortcut={action.id === 'save' ? formatShortcut('S') : undefined}
                     onSelect={() => configRef?.current?.actions?.[index]?.onSelect()}
                     onPrefetch={
                       action.onPrefetch

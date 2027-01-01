@@ -128,14 +128,6 @@ function attachWebglRenderer(terminal: Terminal): (() => void) | null {
   }
 }
 
-/**
- * One terminal's xterm instance.
- *
- * Every open terminal stays mounted, including the ones behind other tabs, so
- * switching is instant and scrollback is never rebuilt. Only the active one is
- * visible, and only it is measured — `fit()` against a hidden element reads a
- * zero-sized box and would resize the PTY to nonsense.
- */
 /** Handles terminal-local shortcuts not owned by the application menu. */
 function handleTerminalLocalShortcut(event: KeyboardEvent, clear: () => void): boolean {
   const mac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform)
@@ -203,6 +195,14 @@ function zoomActionForTerminalCommand(command: TerminalShortcutCommand): Desktop
   }
 }
 
+/**
+ * One terminal's xterm instance.
+ *
+ * Every open terminal stays mounted, including the ones behind other tabs, so
+ * switching is instant and scrollback is never rebuilt. Only the active one is
+ * visible, and only it is measured — `fit()` against a hidden element reads a
+ * zero-sized box and would resize the PTY to nonsense.
+ */
 const TerminalView = memo(function TerminalView({
   terminalId,
   active,
@@ -590,6 +590,7 @@ const TerminalView = memo(function TerminalView({
       {confirmationDialog}
       <div
         ref={hostRef}
+        data-owned-shortcuts='Mod+K'
         data-paste-max-bytes={PASTE_LIMITS.TERMINAL_BYTES}
         onPointerDown={() => terminalRef.current?.focus()}
         onContextMenu={openMenu}

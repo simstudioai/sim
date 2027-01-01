@@ -1,4 +1,5 @@
 export {
+  closeFloatingPanelOnEscape,
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_SHEET_CLASS,
   useFloatBoundarySync,

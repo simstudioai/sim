@@ -106,6 +106,16 @@ function isEditableElement(element: Element | null): boolean {
 }
 
 /**
+ * Whether focus is somewhere a command with `allowInEditable: false` must not fire: an editable
+ * region, or anywhere inside an open dialog, where a key would otherwise act on the page behind it.
+ */
+function isEditableOrInDialog(element: Element | null): boolean {
+  return (
+    isEditableElement(element) || element?.closest('[role="dialog"], [role="alertdialog"]') != null
+  )
+}
+
+/**
  * Whether the focused element (or an ancestor) declares it owns `parsed` via a comma-separated
  * `data-owned-shortcuts` attribute (e.g. a rich-text editor that binds `Mod+K` to links). Such a
  * shortcut is left for that element to handle instead of firing the global command.
@@ -155,7 +165,7 @@ export function GlobalCommandsProvider({ children }: { children: ReactNode }) {
 
       for (const [, cmd] of registry) {
         if (!cmd.parsed) continue
-        if (!cmd.allowInEditable && isEditableElement(document.activeElement)) continue
+        if (!cmd.allowInEditable && isEditableOrInDialog(document.activeElement)) continue
 
         if (matchesShortcut(e, cmd.parsed)) {
           if (focusedElementOwnsShortcut(cmd.parsed, isMac)) continue
