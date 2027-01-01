@@ -176,7 +176,8 @@ export function createFreshworksToolHandler({
     } catch (error) {
       request.signal?.throwIfAborted()
       const message = getErrorMessage(error, `${label} request failed`)
-      logger.error(`${label} operation failed`, {
+      logger.error('Freshworks attachment operation failed', {
+        label,
         error: message,
         requestId: request.requestId,
         toolId: request.toolId,

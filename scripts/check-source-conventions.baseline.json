@@ -1144,7 +1144,6 @@
     "apps/sim/tools/index.ts": 30,
     "apps/sim/tools/intercom/types.ts": 1,
     "apps/sim/tools/jira/utils.ts": 3,
-    "apps/sim/tools/mailchimp/types.ts": 1,
     "apps/sim/tools/microsoft_planner/update_task_details.ts": 1,
     "apps/sim/tools/microsoft_teams/read_channel.ts": 1,
     "apps/sim/tools/openai/image.ts": 1,
@@ -1177,5 +1176,7 @@
   "scrim-colour": {},
   "shortcut-letter": {},
   "find-shortcut-owner": {},
-  "ui-internal-terms": {}
+  "ui-internal-terms": {},
+  "eager-mothership-chat": {},
+  "find-highlight": {}
 }
