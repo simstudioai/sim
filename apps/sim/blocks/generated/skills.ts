@@ -2311,6 +2311,45 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Log Sales Call to CRM\n\nUse Fathom to capture a sales call and prepare it for the CRM.\n\n## Steps\n1. Get the summary for the meeting recording ID, including CRM matches so the linked contact or deal is known.\n2. Extract the customer pain points, objections, commitments, and agreed next steps.\n3. Format a concise call note suitable for logging against the matched CRM record.\n\n## Output\nReturn the matched CRM contact or deal identifier, a formatted call note, and a list of follow-up next steps with owners and dates so they can be written into the CRM.',
     },
   ],
+  figma: [
+    {
+      name: 'export-figma-frames',
+      description: 'Export frames or layers from a Figma file as images and share the links.',
+      content:
+        '# Export Figma Frames\n\nTurn Figma frames into shareable image links.\n\n## Steps\n1. Take the file key from the file URL (figma.com/design/{fileKey}/...).\n2. Take the node IDs from the node-id parameter of the frame links, writing 1-2 as 1:2.\n3. Use Render Images with the node IDs, choosing png or jpg for previews and svg or pdf for vector output; raise scale for sharper images.\n4. Treat a null URL as a node that could not be rendered and report it.\n5. Share the URLs soon: they expire after 30 days.\n\n## Output\nThe image URL for each node, plus any node that failed to render.\n\nReference: https://developers.figma.com/docs/rest-api/file-endpoints/',
+    },
+    {
+      name: 'triage-figma-comments',
+      description: 'Collect open comments on a Figma file and route them to the right people.',
+      content:
+        '# Triage Figma Comments\n\nFind design feedback that still needs an answer.\n\n## Steps\n1. Use List Comments on the file.\n2. Keep comments whose resolvedAt is null; group replies under their parent by parentId.\n3. Summarize each open thread with its author, message and the node it is pinned to (clientMeta.node_id).\n4. Reply with Add Comment, passing the top-level comment ID, when an answer is clear.\n\n## Output\nA list of open threads with a suggested owner and next step.\n\nReference: https://developers.figma.com/docs/rest-api/comments-endpoints/',
+    },
+    {
+      name: 'audit-figma-design-system',
+      description:
+        'List the published components and styles of a Figma team library and flag gaps.',
+      content:
+        '# Audit a Figma Design System\n\nCheck a team library for missing documentation and stale assets.\n\n## Steps\n1. Use List Team Components, List Team Component Sets and List Team Styles, paging with cursor.after until it is null.\n2. Flag assets with an empty description.\n3. Flag assets whose updatedAt is older than the review window.\n4. Group findings by file and by the page in containingFrame.\n\n## Output\nA table of assets with name, type, file, last update and the issues found.\n\nReference: https://developers.figma.com/docs/rest-api/component-endpoints/',
+    },
+    {
+      name: 'summarize-figma-changes',
+      description: 'Summarize what changed in a Figma file from its version history.',
+      content:
+        '# Summarize Figma Changes\n\nWrite a short changelog for a design file.\n\n## Steps\n1. Use Get File Versions on the file; page back with before set to the last version ID while versions are newer than the start date.\n2. Keep versions with a label or description, which designers save on purpose.\n3. Summarize them newest first with who saved each one.\n4. Use Get File Metadata for the file name and link.\n\n## Output\nA dated changelog with the file name and link.\n\nReference: https://developers.figma.com/docs/rest-api/version-history-endpoints/',
+    },
+    {
+      name: 'sync-figma-variables',
+      description: 'Read Figma variables as design tokens for code (Enterprise plans).',
+      content:
+        '# Sync Figma Variables\n\nExport Figma variables as design tokens.\n\n## Steps\n1. Use Get Local Variables on the design system file.\n2. Map each variable to its collection and read its value in every mode from valuesByMode, using the collection modes for mode names.\n3. Resolve aliases (type VARIABLE_ALIAS) to the variable they point to.\n4. Convert colors from 0-1 RGBA to hex for code.\n\n## Output\nA token list with name, collection, type and value per mode.\n\nReference: https://developers.figma.com/docs/rest-api/variables/',
+    },
+    {
+      name: 'link-code-to-figma',
+      description: 'Attach links to code, docs or tickets to Figma nodes as Dev Mode resources.',
+      content:
+        '# Link Code to Figma\n\nGive developers a link from a design to its code.\n\n## Steps\n1. Find the file key and node ID of the component or frame.\n2. Use List Dev Resources on the node to avoid adding a duplicate URL.\n3. Use Create Dev Resources with a clear name, the URL, the file key and the node ID. A node holds at most 10.\n4. Check the errors list for entries Figma refused.\n\n## Output\nThe dev resources created and any that failed.\n\nReference: https://developers.figma.com/docs/rest-api/dev-resources/',
+    },
+  ],
   findymail: [
     {
       name: 'find-verified-email',
@@ -5152,6 +5191,44 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Report Docs Traffic\n\nSummarize how a documentation site is being read.\n\n## Steps\n1. Export page views and unique visitors for the date range, paginating while `hasMore` is true.\n2. Export the top search queries for the same range.\n3. Compare human and AI traffic per page and flag pages where AI traffic dominates.\n4. Flag search queries with a low click-through rate — they point at missing or poorly titled pages.\n\n## Output\nSite-wide totals, the top pages by traffic, and the search terms that are not finding a good result.',
     },
   ],
+  miro: [
+    {
+      name: 'add-ideas-as-sticky-notes',
+      description: 'Add a list of ideas to a Miro board as sticky notes laid out in a grid.',
+      content:
+        '# Add Ideas as Sticky Notes\n\nPut a list of ideas on a Miro board.\n\n## Steps\n1. Split the input into one short idea per sticky note.\n2. For each idea, run Create Sticky Note on the board with the idea as its text, stepping X and Y so the notes form a grid (for example 250 pixels apart).\n3. Pick one sticky note color per theme when the ideas have themes.\n\n## Output\nThe IDs of the sticky notes created.',
+    },
+    {
+      name: 'create-board-from-template',
+      description: 'Copy a Miro template board for a new project and share it with the team.',
+      content:
+        '# Create Board From Template\n\nStart a project board from a template.\n\n## Steps\n1. Run Copy Board with the template board ID and the new board name.\n2. Run Share Board with the team emails and the editor role.\n3. Report the new board’s view link.\n\n## Output\nThe new board ID, its link, and any invitations that failed.',
+    },
+    {
+      name: 'summarize-board',
+      description: 'Read the sticky notes and cards on a Miro board and summarize them.',
+      content:
+        '# Summarize Board\n\nSummarize what is on a Miro board.\n\n## Steps\n1. Run List Items with type sticky_note, passing the cursor until it is empty, then again with type card.\n2. Read each item’s data for its text, title, and description.\n3. Group the items into themes and count how many fall in each.\n\n## Output\nA summary of the themes, with the most common ideas and any cards with due dates.',
+    },
+    {
+      name: 'cluster-sticky-notes-into-frames',
+      description: 'Group a board’s sticky notes into themed frames and tag them.',
+      content:
+        '# Cluster Sticky Notes Into Frames\n\nAffinity-map the sticky notes on a board.\n\n## Steps\n1. Run List Items with type sticky_note to read every note.\n2. Decide the themes, then run Create Frame for each theme and Create Tag for each theme name.\n3. For each note, run Move Item with the theme frame as its frame ID, then Attach Tag with the theme tag.\n\n## Output\nThe frames created and how many notes went into each.',
+    },
+    {
+      name: 'draw-process-flowchart',
+      description: 'Draw a flowchart of a process on a Miro board with shapes and connectors.',
+      content:
+        '# Draw Process Flowchart\n\nTurn a process description into a Miro flowchart.\n\n## Steps\n1. List the steps and decisions in order.\n2. Run Create Shape for each one: flow_chart_terminator for start and end, flow_chart_process for steps, and flow_chart_decision for decisions, placing them top to bottom.\n3. Run Create Connector between consecutive shapes, with Yes or No captions on decision branches.\n\n## Output\nThe shape and connector IDs, and the board link.',
+    },
+    {
+      name: 'tag-board-items',
+      description: 'Find the sticky notes and cards that carry a Miro tag, or tag new ones.',
+      content:
+        '# Tag Board Items\n\nUse Miro tags to sort board items.\n\n## Steps\n1. Run List Tags to find the tag, or Create Tag when it does not exist.\n2. Run Attach Tag on each sticky note or card that matches; an item holds up to 8 tags.\n3. Run List Items by Tag to confirm which items now carry it.\n\n## Output\nThe tag ID and the items that carry it.',
+    },
+  ],
   mistral_parse: [
     {
       name: 'pdf-to-markdown',
@@ -5357,6 +5434,54 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Traverse the Neo4j graph from a starting node to find related entities.',
       content:
         '# Find Connected Nodes\n\nExplore the neighborhood of a node to find connected entities.\n\n## Steps\n1. Introspect Schema to know the relationship types available.\n2. Build a Cypher MATCH that starts at the given node and traverses the relevant relationships to the desired depth.\n3. Run the Query operation and collect the connected nodes.\n\n## Output\nA list of connected nodes grouped by relationship type, with the traversal path described in one line.',
+    },
+  ],
+  netlify: [
+    {
+      name: 'start-netlify-build',
+      description:
+        'Start a Netlify build for a site after content or code changes and report when it finishes.',
+      content:
+        '# Start Netlify Build\n\nRebuild a site when its content or code changes.\n\n## Steps\n1. Identify the site by ID or domain, such as mysite.netlify.app.\n2. Start a build. Leave the branch empty for production, set a branch for a branch deploy, or a pull request number for a deploy preview. Add a title that says what changed.\n3. Use the returned build ID with Get Build until done is true, or read the deploy with Get Deploy.\n4. Report the deploy state, and the error message if it failed.\n\n## Output\nThe build ID, its deploy ID, and whether it succeeded.\n\nReference: https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/',
+    },
+    {
+      name: 'check-netlify-deploys',
+      description: 'Check recent Netlify deploys for a site and explain any that failed.',
+      content:
+        '# Check Netlify Deploys\n\nFind out whether a site’s recent deploys succeeded.\n\n## Steps\n1. List the site’s deploys, optionally only production ones or one branch.\n2. Group them by state: ready, building, error and others.\n3. For each failed deploy, read it to get the branch, commit, and error message.\n4. Follow nextPage only when older deploys are needed.\n\n## Output\nA short summary of recent deploys with the failures and their causes.\n\nReference: https://open-api.netlify.com/#tag/deploy/operation/listSiteDeploys',
+    },
+    {
+      name: 'roll-back-netlify-site',
+      description:
+        'Put a previous Netlify deploy back live when the current one is broken, and stop new deploys from publishing.',
+      content:
+        '# Roll Back Netlify Site\n\nRecover quickly from a bad release.\n\n## Steps\n1. List the site’s production deploys and pick the last ready one before the bad deploy.\n2. Restore that deploy so it becomes the live version, or roll back to the deploy the current one replaced.\n3. Lock the restored deploy if new deploys should not publish until the problem is fixed.\n4. Unlock it once a fixed deploy is ready.\n\n## Output\nThe restored deploy ID, its URL, and whether publishing is locked.\n\nReference: https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/',
+    },
+    {
+      name: 'export-netlify-form-submissions',
+      description: 'Collect Netlify form submissions and save or forward them, page by page.',
+      content:
+        '# Export Netlify Form Submissions\n\nMove form submissions into a table, CRM, or inbox.\n\n## Steps\n1. List the site’s forms to find the form ID and its fields.\n2. List the form’s submissions, up to 100 per page, following nextPage until you reach submissions you already have.\n3. Save each submission’s data, email, name, and created time.\n4. Delete submissions only when asked, for example spam or an erasure request.\n\n## Output\nThe number of submissions exported and any skipped.\n\nReference: https://docs.netlify.com/manage/forms/submissions/',
+    },
+    {
+      name: 'manage-netlify-environment-variables',
+      description:
+        'Read, create, and update Netlify environment variables for a team or site by deploy context.',
+      content:
+        '# Manage Netlify Environment Variables\n\nKeep build and runtime configuration correct across deploy contexts.\n\n## Steps\n1. List the team’s variables, or a site’s, to see what exists.\n2. Create a missing variable with a value for each context, such as production and deploy-preview.\n3. Use Set Value to change one context without touching the others, or Update to replace all of a variable’s values.\n4. Mark keys and tokens as secret. Only the local development values of a secret variable can be read back.\n5. Start a build afterwards so the new values take effect.\n\n## Output\nThe variables created or changed, by context.\n\nReference: https://docs.netlify.com/build/environment-variables/get-started/',
+    },
+    {
+      name: 'purge-netlify-cache',
+      description:
+        'Clear a Netlify site’s CDN cache, or only the responses with given cache tags, after content changes.',
+      content:
+        '# Purge Netlify Cache\n\nMake content changes visible without a new deploy.\n\n## Steps\n1. Identify the site ID.\n2. Purge by cache tags when only some content changed; purge the whole site otherwise.\n3. The purge is queued and spreads across the CDN over a short time; there is nothing to poll.\n\n## Output\nConfirmation that the purge was queued and which tags it covered.\n\nReference: https://docs.netlify.com/build/caching/caching-overview/',
+    },
+    {
+      name: 'audit-netlify-dns',
+      description: 'Review the records in Netlify DNS zones for mistakes and stale entries.',
+      content:
+        '# Audit Netlify DNS\n\nFind DNS records that need attention.\n\n## Steps\n1. List the team’s DNS zones and note any zone errors.\n2. List each zone’s records.\n3. Flag duplicate records, records pointing at unexpected addresses, and unmanaged records that may be stale.\n4. Add or delete records only when asked.\n\n## Output\nA list of findings by zone and record.\n\nReference: https://docs.netlify.com/manage/domains/set-up-netlify-dns/',
     },
   ],
   netsuite: [
@@ -8479,6 +8604,57 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Queue And Track Long Runs\n\nUse Start Agent Run, then Get Run, Cancel Run, and List Runs to manage work asynchronously.\n\n## Steps\n1. Start Agent Run with the URL and Goal. It returns a `runId` immediately. Set a Webhook URL if something should be notified on completion.\n2. Store the `runId`, then call Get Run to read `status`, `result`, and the step history. `numOfSteps` stays null while the run is in progress.\n3. Call Cancel Run to stop a queued or running automation. It is idempotent — a run that already finished comes back with its terminal status and a message saying so.\n4. Use List Runs with a status or goal filter to find runs you did not record the ID for.\n\n## Output\nReport the run status and, once COMPLETED, the extracted `result`. Note that these operations always need your own TinyFish API key — they are not covered by Sim’s hosted key.',
     },
   ],
+  todoist: [
+    {
+      name: 'capture-task-from-message',
+      description:
+        'Turn an email, chat message or note into a Todoist task with a due date, project and labels. Use when someone asks to remember or follow up on something.',
+      content:
+        '# Capture Task from Message\n\nTurn a request into one well-formed Todoist task.\n\n## Steps\n1. Work out the action needed, written as a short task name that starts with a verb.\n2. Pull out any due date or time in plain words (such as "Friday at 3pm"), a project, and labels.\n3. Build one Quick Add line: the task name, then the due words, then #Project and @label (escape spaces in project names as #My\\ Project).\n4. Run Quick Add Task with that line, and put the source link or key details in the note.\n\n## Output\nThe task name, its ID, project and due date as Todoist parsed them.',
+    },
+    {
+      name: 'plan-my-day',
+      description:
+        'List what is due today or overdue in Todoist and turn it into a prioritized plan. Use for morning check-ins and daily standups.',
+      content:
+        '# Plan My Day\n\n## Steps\n1. Run Filter Tasks with the query "today | overdue".\n2. Page through with the cursor until nextCursor is null.\n3. Sort by priority (4 is p1, the most urgent), then by due time; flag overdue tasks.\n4. Suggest at most three focus tasks and note anything that should move to another day.\n\n## Output\nA short plan: focus tasks, the rest by project, and overdue items with their original due date.',
+    },
+    {
+      name: 'weekly-review',
+      description:
+        'Summarize the Todoist tasks completed this week and what is still open. Use for weekly reviews, status updates and retros.',
+      content:
+        '# Weekly Review\n\n## Steps\n1. Run List Completed Tasks with since at the start of the week and until now (by completion date).\n2. Run Filter Tasks with "overdue | 7 days" for what is still open.\n3. Group completed work by project and call out what slipped or is overdue.\n\n## Output\nCompleted work by project, open and overdue items, and two or three priorities for next week.',
+    },
+    {
+      name: 'reschedule-overdue-tasks',
+      description:
+        'Move overdue Todoist tasks to today or another day. Use when a backlog of overdue tasks needs clearing.',
+      content:
+        '# Reschedule Overdue Tasks\n\n## Steps\n1. Run Filter Tasks with the query "overdue".\n2. Skip tasks whose due.isRecurring is true, so their repeat pattern is kept.\n3. For each remaining task, run Update Task with dueString "today" (or the day the user asked for).\n\n## Output\nHow many tasks moved, and any task that was skipped and why.',
+    },
+    {
+      name: 'action-items-to-tasks',
+      description:
+        'Turn meeting notes into Todoist tasks, one per action item, assigned to the right person. Use after meetings.',
+      content:
+        '# Action Items to Tasks\n\n## Steps\n1. Extract each action item with its owner and due date from the notes.\n2. If the project is named, run Search Projects to find its ID.\n3. Run List Project Collaborators to match owners to user IDs.\n4. Run Create Task for each item with the project, dueString and assigneeId.\n\n## Output\nA list of created tasks with owner and due date, plus any item whose owner could not be matched.',
+    },
+    {
+      name: 'set-up-project-from-outline',
+      description:
+        'Create a Todoist project with sections and starter tasks from an outline. Use to kick off a new project or event plan.',
+      content:
+        '# Set Up Project from Outline\n\n## Steps\n1. Run Create Project with the project name (and a parent project if given).\n2. Run Create Section for each phase in the outline.\n3. Run Create Task for each item with its projectId and sectionId, in outline order.\n\n## Output\nThe project ID, its sections, and the number of tasks created in each.',
+    },
+    {
+      name: 'archive-finished-projects',
+      description:
+        'Find Todoist projects with no open tasks and archive them. Use for periodic cleanup.',
+      content:
+        '# Archive Finished Projects\n\n## Steps\n1. Run List Projects and page through all of them.\n2. For each project that is not the Inbox, run List Tasks with its projectId and limit 1.\n3. Confirm with the user, then run Archive Project for each project with no open tasks.\n\n## Output\nThe projects archived and the ones kept.',
+    },
+  ],
   trello: [
     {
       name: 'create-card',
@@ -8744,9 +8920,9 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
     {
       name: 'rollback-deployment',
       description:
-        'Promote the last known good Vercel deployment to instantly roll back a bad release.',
+        'Instantly roll production back to the last known good Vercel deployment after a bad release.',
       content:
-        '# Roll Back a Vercel Deployment\n\nRecover production by instantly promoting a previous good deployment back to production.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment.\n2. Use the Promote Deployment operation with the Project ID and that good deployment ID to restore it to production instantly, with no rebuild.\n3. Optionally use Cancel Deployment on the broken build that is still running.\n\n## Output\nReturn the promoted deployment ID and confirmation so the rollback can be announced.',
+        '# Roll Back a Vercel Deployment\n\nRecover production by pointing traffic back to a previous production deployment, with no rebuild.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment (its isRollbackCandidate is true).\n2. Use Roll Back Deployment with the Project ID, that deployment ID, and a short Reason.\n3. Optionally use Cancel Deployment on a broken build that is still running.\n4. Once a fix ships, use Promote Deployment on the new production deployment to move traffic forward again.\n\n## Output\nReturn the deployment production now serves and the rollback reason so the incident can be announced.',
     },
     {
       name: 'manage-env-vars',
@@ -8759,6 +8935,24 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Inventory Vercel domains and DNS records and manage records for a domain.',
       content:
         '# Audit Vercel Domains and DNS\n\nTrack domains and DNS so changes never go unnoticed.\n\n## Steps\n1. Use List Domains for the account inventory, and List DNS Records with a Domain to see its records.\n2. To add a record, use Create DNS Record with the Domain, Record Name, Record Type (A, CNAME, TXT, etc.), and Value.\n3. To remove one, use Delete DNS Record with the Domain and Record ID.\n4. Use Get Domain Config to verify a domain is correctly configured.\n\n## Output\nReturn the domain and DNS record inventory, or confirmation of any record change, for the tracking log.',
+    },
+    {
+      name: 'manage-team-access',
+      description: 'Invite, re-role, or remove members of a Vercel team.',
+      content:
+        '# Manage Vercel Team Access\n\nKeep team membership in line with who should have access. The access token must belong to a team owner.\n\n## Steps\n1. Use List Team Members with the Team ID to see current members, roles, and pending access requests.\n2. To add someone, use Invite Team Member with the Team ID, Email, and Role (for example DEVELOPER or VIEWER).\n3. To change a role or approve a pending request, use Update Team Member with the Member User ID and the new Role, or turn on Approve Access Request.\n4. To offboard someone, use Remove Team Member with the Member User ID.\n\n## Output\nReturn each membership change with the user, old role, and new role so it can be logged.',
+    },
+    {
+      name: 'read-edge-config-flags',
+      description: 'Read and flip feature flags stored in a Vercel Edge Config.',
+      content:
+        '# Read and Update Edge Config Flags\n\nEdge Config stores low-latency settings such as feature flags that deployed apps read at the edge.\n\n## Steps\n1. Use List Edge Configs to find the store, then Get Edge Config Item with its ID and the flag key to read the current value.\n2. To change flags, use Update Edge Config Items with items like [{"operation":"upsert","key":"new-checkout","value":true}].\n3. Read the item again to confirm the new value.\n\n## Output\nReturn each flag key with its previous and new value.',
+    },
+    {
+      name: 'audit-account-activity',
+      description: 'Review recent Vercel account or team activity for an audit trail.',
+      content:
+        '# Audit Vercel Activity\n\nSee who changed what across projects, domains, and members.\n\n## Steps\n1. Use List Activity Events, setting the Team ID scope for team activity, and optionally Event Types, Project IDs, or a User ID.\n2. Page back with Until set to the oldest createdAt returned.\n3. Group events by user and type and flag unexpected changes, such as deletions or role changes.\n\n## Output\nReturn a dated summary of notable events with who made each change.',
     },
   ],
   wealthbox: [

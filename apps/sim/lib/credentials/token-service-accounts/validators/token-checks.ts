@@ -33,6 +33,7 @@ import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { figmaHeaders, figmaUrl } from '@/tools/figma/utils'
 import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
 import {
   freshserviceHeaders,
@@ -60,7 +61,9 @@ import {
 } from '@/tools/logfire/utils'
 import type { MailgunRegion } from '@/tools/mailgun/types'
 import { getMailgunApiBaseUrl } from '@/tools/mailgun/utils'
+import { miroHeaders, miroUrl } from '@/tools/miro/utils'
 import { MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
+import { netlifyHeaders, netlifyUrl } from '@/tools/netlify/utils'
 import { getNerdGraphEndpoint, NEW_RELIC_REGIONS, newRelicHeaders } from '@/tools/new_relic/utils'
 import { oktaHeaders } from '@/tools/okta/utils'
 import { planeApiUrl, planeHeaders } from '@/tools/plane/utils'
@@ -78,6 +81,7 @@ import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
+import { todoistHeaders, todoistUrl } from '@/tools/todoist/utils'
 import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
 import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
 
@@ -737,6 +741,28 @@ export const validateBambooHRServiceAccount = tokenCheckValidator({
   request: ({ apiToken, domain = '' }) => ({
     url: bambooHRUrl({ domain }, '/api/v1/company_information'),
     headers: bambooHRHeaders({ accessToken: apiToken, credentialType: 'service_account' }),
+  }),
+})
+
+/**
+ * Figma documents a 403 both for a token that is "invalid or expired"
+ * (https://developers.figma.com/docs/rest-api/webhooks-endpoints/) and for a caller without the
+ * needed permissions (https://developers.figma.com/docs/rest-api/errors/), and a 401 for a missing
+ * or incorrect token. So a 401, or a 403 whose `err` names the token, is a rejection; any other
+ * JSON 403 from `/v1/me`, such as the documented `Invalid scope`
+ * (https://developers.figma.com/docs/rest-api/variables-endpoints/), is a personal access token
+ * without the current_user:read scope, which still proves it signed in.
+ */
+export const validateFigmaServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Figma',
+  forbiddenMeansScoped: true,
+  rejectsKey: (errorBody) => {
+    const { err, message } = toRecord(errorBody)
+    return /invalid token|expired/i.test(String(err ?? message ?? ''))
+  },
+  request: ({ apiToken }) => ({
+    url: figmaUrl('/v1/me'),
+    headers: figmaHeaders({ accessToken: apiToken }),
   }),
 })
 
@@ -1431,6 +1457,18 @@ export const validateMem0ServiceAccount = tokenCheckValidator({
 })
 
 /**
+ * Miro's token-info endpoint, on the tools' host with their bearer header, answers 200 with the
+ * token's team and scopes for a live access token and 401 for an unknown, revoked, or expired one.
+ */
+export const validateMiroServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Miro',
+  request: ({ apiToken }) => ({
+    url: miroUrl('/v1/oauth-token'),
+    headers: miroHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
  * Monaco's get-authenticated-user endpoint answers 200 with the key's organization for a valid
  * `mks_` key, 401 for a malformed bearer token, and 403 for an unknown or deactivated key.
  */
@@ -1458,6 +1496,16 @@ const NERDGRAPH_RETRYABLE_ERROR_CLASSES: ReadonlySet<unknown> = new Set([
   'INTERNAL_SERVER_ERROR',
   'SERVER_ERROR',
 ])
+
+/**
+ * Netlify's current-user endpoint answers 200 for a valid personal access token and 401
+ * `{"code":401,"message":"Access Denied"}` for any token it does not accept. Sent with the
+ * Netlify tools' own URL builder and headers. https://open-api.netlify.com/#tag/user/operation/getCurrentUser
+ */
+export const validateNetlifyServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Netlify',
+  request: ({ apiToken }) => ({ url: netlifyUrl('/user'), headers: netlifyHeaders(apiToken) }),
+})
 
 /**
  * A New Relic User API key is bound to its data center, so it is checked against the
@@ -1975,6 +2023,16 @@ export const validateTinybirdServiceAccount = tokenCheckValidator({
     url: `${domain}/v0/sql?q=${encodeURIComponent('SELECT 1 FORMAT JSON')}`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/**
+ * Todoist's user endpoint answers 200 for a valid personal API token and 401 for any other. Sent
+ * with the Todoist tools' own URL builder and headers.
+ * https://developer.todoist.com/api/v1/#tag/User/operation/user_info_api_v1_user_get
+ */
+export const validateTodoistServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Todoist',
+  request: ({ apiToken }) => ({ url: todoistUrl('/user'), headers: todoistHeaders(apiToken) }),
 })
 
 /** Listing one run needs a valid environment secret key; Trigger.dev answers 401 for any other. */

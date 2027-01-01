@@ -28,7 +28,8 @@ export const vercelGetEnvVarsTool: ToolConfig<VercelGetEnvVarsParams, VercelGetE
       type: 'boolean',
       required: false,
       visibility: 'user-or-llm',
-      description: 'If true, decrypted variable values are returned instead of ciphertext',
+      description:
+        'Deprecated by Vercel: use Get Environment Variable to read one decrypted value. If true, decrypted values are returned where Vercel still allows it',
     },
     gitBranch: {
       type: 'string',
@@ -70,7 +71,7 @@ export const vercelGetEnvVarsTool: ToolConfig<VercelGetEnvVarsParams, VercelGetE
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const envs = (data.envs ?? []).map((e: any) => ({
+    const envs = (Array.isArray(data) ? data : (data.envs ?? [])).map((e: any) => ({
       id: e.id,
       key: e.key,
       value: e.value ?? '',

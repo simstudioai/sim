@@ -1,5 +1,10 @@
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import {
+  nextTimestampOutput,
+  setTimestampPage,
+  vercelTimestampPageParams,
+} from '@/tools/vercel/pagination'
 import type { VercelListDomainsParams, VercelListDomainsResponse } from '@/tools/vercel/types'
 
 export const vercelListDomainsTool: ToolConfig<VercelListDomainsParams, VercelListDomainsResponse> =
@@ -24,6 +29,7 @@ export const vercelListDomainsTool: ToolConfig<VercelListDomainsParams, VercelLi
         visibility: 'user-or-llm',
         description: 'Maximum number of domains to return (default 20)',
       },
+      ...vercelTimestampPageParams('domains'),
       teamId: {
         type: 'string',
         required: false,
@@ -42,6 +48,7 @@ export const vercelListDomainsTool: ToolConfig<VercelListDomainsParams, VercelLi
       url: (params: VercelListDomainsParams) => {
         const query = new URLSearchParams()
         if (params.limit) query.set('limit', String(params.limit))
+        setTimestampPage(query, params)
         if (params.teamId) query.set('teamId', params.teamId.trim())
         if (params.slug) query.set('slug', params.slug.trim())
         const qs = query.toString()
@@ -87,6 +94,7 @@ export const vercelListDomainsTool: ToolConfig<VercelListDomainsParams, VercelLi
           domains,
           count: domains.length,
           hasMore: data.pagination?.next != null,
+          nextTimestamp: data.pagination?.next ?? null,
         },
       }
     },
@@ -154,5 +162,6 @@ export const vercelListDomainsTool: ToolConfig<VercelListDomainsParams, VercelLi
         type: 'boolean',
         description: 'Whether more domains are available',
       },
+      nextTimestamp: nextTimestampOutput('domains'),
     },
   }

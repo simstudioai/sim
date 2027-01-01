@@ -111,6 +111,7 @@ import { EvaluatorBlock } from '@/blocks/blocks/evaluator'
 import { ExaBlock, ExaBlockMeta } from '@/blocks/blocks/exa'
 import { ExtendBlock, ExtendBlockMeta, ExtendV2Block, ExtendV3Block } from '@/blocks/blocks/extend'
 import { FathomBlock, FathomBlockMeta, FathomV2Block } from '@/blocks/blocks/fathom'
+import { FigmaBlock, FigmaBlockMeta } from '@/blocks/blocks/figma'
 import { FileBlock, FileV2Block, FileV3Block, FileV4Block, FileV5Block } from '@/blocks/blocks/file'
 import { FindymailBlock, FindymailBlockMeta } from '@/blocks/blocks/findymail'
 import { FirecrawlBlock, FirecrawlBlockMeta } from '@/blocks/blocks/firecrawl'
@@ -295,6 +296,7 @@ import { MicrosoftTeamsBlock, MicrosoftTeamsBlockMeta } from '@/blocks/blocks/mi
 import { MicrosoftWordBlock, MicrosoftWordBlockMeta } from '@/blocks/blocks/microsoft_word'
 import { MillionVerifierBlock, MillionVerifierBlockMeta } from '@/blocks/blocks/millionverifier'
 import { MintlifyBlock, MintlifyBlockMeta } from '@/blocks/blocks/mintlify'
+import { MiroBlock, MiroBlockMeta } from '@/blocks/blocks/miro'
 import {
   MistralParseBlock,
   MistralParseBlockMeta,
@@ -309,6 +311,7 @@ import { MothershipBlock } from '@/blocks/blocks/mothership'
 import { MSSQLBlock, MSSQLBlockMeta, MSSQLV2Block } from '@/blocks/blocks/mssql'
 import { MySQLBlock, MySQLBlockMeta, MySQLV2Block } from '@/blocks/blocks/mysql'
 import { Neo4jBlock, Neo4jBlockMeta } from '@/blocks/blocks/neo4j'
+import { NetlifyBlock, NetlifyBlockMeta } from '@/blocks/blocks/netlify'
 import { NetSuiteBlock, NetSuiteBlockMeta } from '@/blocks/blocks/netsuite'
 import { NeverBounceBlock, NeverBounceBlockMeta } from '@/blocks/blocks/neverbounce'
 import { NewRelicBlock, NewRelicBlockMeta, NewRelicV2Block } from '@/blocks/blocks/new_relic'
@@ -448,6 +451,7 @@ import { ThriveBlock, ThriveBlockMeta, ThriveV2Block } from '@/blocks/blocks/thr
 import { TikTokBlock, TikTokBlockMeta } from '@/blocks/blocks/tiktok'
 import { TinybirdBlock, TinybirdBlockMeta, TinybirdV2Block } from '@/blocks/blocks/tinybird'
 import { TinyFishBlock, TinyFishBlockMeta } from '@/blocks/blocks/tinyfish'
+import { TodoistBlock, TodoistBlockMeta } from '@/blocks/blocks/todoist'
 import { TranslateBlock } from '@/blocks/blocks/translate'
 import { TrelloBlock, TrelloBlockMeta } from '@/blocks/blocks/trello'
 import {
@@ -643,6 +647,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   extend_v3: ExtendV3Block,
   fathom: FathomBlock,
   fathom_v2: FathomV2Block,
+  figma: FigmaBlock,
   file: FileBlock,
   file_v2: FileV2Block,
   file_v3: FileV3Block,
@@ -803,6 +808,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   microsoft_word: MicrosoftWordBlock,
   millionverifier: MillionVerifierBlock,
   mintlify: MintlifyBlock,
+  miro: MiroBlock,
   mistral_parse: MistralParseBlock,
   mistral_parse_v2: MistralParseV2Block,
   mistral_parse_v3: MistralParseV3Block,
@@ -816,6 +822,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   mysql: MySQLBlock,
   mysql_v2: MySQLV2Block,
   neo4j: Neo4jBlock,
+  netlify: NetlifyBlock,
   netsuite: NetSuiteBlock,
   neverbounce: NeverBounceBlock,
   new_relic: NewRelicBlock,
@@ -981,6 +988,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   tinybird: TinybirdBlock,
   tinybird_v2: TinybirdV2Block,
   tinyfish: TinyFishBlock,
+  todoist: TodoistBlock,
   translate: TranslateBlock,
   trello: TrelloBlock,
   trigger_dev: TriggerDevBlock,
@@ -1123,6 +1131,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   exa: ExaBlockMeta,
   extend: ExtendBlockMeta,
   fathom: FathomBlockMeta,
+  figma: FigmaBlockMeta,
   findymail: FindymailBlockMeta,
   firecrawl: FirecrawlBlockMeta,
   fireflies: FirefliesBlockMeta,
@@ -1231,6 +1240,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   microsoft_word: MicrosoftWordBlockMeta,
   millionverifier: MillionVerifierBlockMeta,
   mintlify: MintlifyBlockMeta,
+  miro: MiroBlockMeta,
   mistral_parse: MistralParseBlockMeta,
   modal: ModalBlockMeta,
   monaco: MonacoBlockMeta,
@@ -1239,6 +1249,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   mssql: MSSQLBlockMeta,
   mysql: MySQLBlockMeta,
   neo4j: Neo4jBlockMeta,
+  netlify: NetlifyBlockMeta,
   netsuite: NetSuiteBlockMeta,
   neverbounce: NeverBounceBlockMeta,
   new_relic: NewRelicBlockMeta,
@@ -1337,6 +1348,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   tiktok: TikTokBlockMeta,
   tinybird: TinybirdBlockMeta,
   tinyfish: TinyFishBlockMeta,
+  todoist: TodoistBlockMeta,
   trello: TrelloBlockMeta,
   trigger_dev: TriggerDevBlockMeta,
   twilio_sms: TwilioSMSBlockMeta,

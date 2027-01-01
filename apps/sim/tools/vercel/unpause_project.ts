@@ -56,21 +56,24 @@ export const vercelUnpauseProjectTool: ToolConfig<
     }),
   },
 
-  transformResponse: async (response: Response) => {
-    const data = await response.json().catch(() => ({}))
+  transformResponse: async (_response: Response, params?: VercelUnpauseProjectParams) => {
     return {
       success: true,
       output: {
-        id: data.id ?? null,
-        name: data.name ?? null,
-        paused: data.paused ?? false,
+        id: params?.projectId?.trim() ?? null,
+        name: null,
+        paused: false,
       },
     }
   },
 
   outputs: {
-    id: { type: 'string', description: 'Project ID' },
-    name: { type: 'string', description: 'Project name' },
+    id: { type: 'string', description: 'The project ID the request was made for' },
+    name: {
+      type: 'string',
+      description: 'Always null: this endpoint returns no body. Use Get Project for the name',
+      optional: true,
+    },
     paused: { type: 'boolean', description: 'Whether the project is paused' },
   },
 }

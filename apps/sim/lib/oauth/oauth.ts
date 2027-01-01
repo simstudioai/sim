@@ -52,6 +52,7 @@ import {
   EnrichSoIcon,
   ExtendIcon,
   FathomIcon,
+  FigmaIcon,
   FirefliesIcon,
   FivetranIcon,
   FlintIcon,
@@ -127,9 +128,11 @@ import {
   MicrosoftSqlIcon,
   MicrosoftTeamsIcon,
   MicrosoftWordIcon,
+  MiroIcon,
   MonacoIcon,
   MondayIcon,
   MySQLIcon,
+  NetlifyIcon,
   NetSuiteIcon,
   NewRelicIcon,
   NotionIcon,
@@ -185,6 +188,7 @@ import {
   ThriveIcon,
   TikTokIcon,
   TinybirdIcon,
+  TodoistIcon,
   TrelloIcon,
   TriggerDevIcon,
   TwilioIcon,
@@ -2268,6 +2272,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'flow',
   },
+  figma: {
+    name: 'Figma',
+    icon: FigmaIcon,
+    services: {
+      figma: {
+        name: 'Figma',
+        description: 'Read files, export images, and manage comments and webhooks in Figma.',
+        providerId: 'figma',
+        serviceAccountProviderId: 'figma-service-account',
+        icon: FigmaIcon,
+        baseProviderIcon: FigmaIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'figma',
+  },
   freshservice: {
     name: 'Freshservice',
     icon: FreshserviceIcon,
@@ -2301,6 +2322,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'iru',
+  },
+  miro: {
+    name: 'Miro',
+    icon: MiroIcon,
+    services: {
+      miro: {
+        name: 'Miro',
+        description:
+          'Create and organize boards, sticky notes, cards, shapes, frames, connectors, and tags in Miro.',
+        providerId: 'miro',
+        serviceAccountProviderId: 'miro-service-account',
+        icon: MiroIcon,
+        baseProviderIcon: MiroIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'miro',
   },
   coda: {
     name: 'Coda',
@@ -3756,6 +3795,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'typeform',
   },
+  netlify: {
+    name: 'Netlify',
+    icon: NetlifyIcon,
+    services: {
+      netlify: {
+        name: 'Netlify',
+        description:
+          'Manage Netlify sites, deploys, builds, build hooks, environment variables, forms, and DNS.',
+        providerId: 'netlify',
+        serviceAccountProviderId: 'netlify-service-account',
+        icon: NetlifyIcon,
+        baseProviderIcon: NetlifyIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'netlify',
+  },
   vercel: {
     name: 'Vercel',
     icon: VercelIcon,
@@ -3897,6 +3954,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'tinybird',
+  },
+  todoist: {
+    name: 'Todoist',
+    icon: TodoistIcon,
+    services: {
+      todoist: {
+        name: 'Todoist',
+        description: 'Manage tasks, projects, sections, labels and comments in Todoist.',
+        providerId: 'todoist',
+        serviceAccountProviderId: 'todoist-service-account',
+        icon: TodoistIcon,
+        baseProviderIcon: TodoistIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'todoist',
   },
   dynatrace: {
     name: 'Dynatrace',

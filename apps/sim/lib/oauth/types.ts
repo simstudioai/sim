@@ -64,8 +64,11 @@ export const DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID = 'databricks-service-accoun
 export const MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID = 'microsoft-app-service-account' as const
 
 export type OAuthProvider =
+  | 'todoist'
+  | 'figma'
   | 'qdrant'
   | 'iru'
+  | 'miro'
   | 'railway'
   | 'cbinsights'
   | 'splunk'
@@ -179,6 +182,7 @@ export type OAuthProvider =
   | 'grafana'
   | 'gitlab'
   | 'whatsapp'
+  | 'netlify'
   | 'vercel'
   | 'typeform'
   | 'telegram'
@@ -269,8 +273,11 @@ export type OAuthProvider =
   | 'zoho-desk'
 
 export type OAuthService =
+  | 'todoist'
+  | 'figma'
   | 'qdrant'
   | 'iru'
+  | 'miro'
   | 'railway'
   | 'cbinsights'
   | 'splunk'
@@ -389,6 +396,7 @@ export type OAuthService =
   | 'github-token'
   | 'gitlab'
   | 'whatsapp'
+  | 'netlify'
   | 'vercel'
   | 'typeform'
   | 'telegram'

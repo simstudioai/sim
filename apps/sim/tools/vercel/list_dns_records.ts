@@ -1,6 +1,11 @@
 import { VERCEL_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
+import {
+  nextTimestampOutput,
+  setTimestampPage,
+  vercelTimestampPageParams,
+} from '@/tools/vercel/pagination'
 import type { VercelListDnsRecordsParams, VercelListDnsRecordsResponse } from '@/tools/vercel/types'
 
 export const vercelListDnsRecordsTool: ToolConfig<
@@ -33,6 +38,7 @@ export const vercelListDnsRecordsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Maximum number of records to return',
     },
+    ...vercelTimestampPageParams('records'),
     teamId: {
       type: 'string',
       required: false,
@@ -51,6 +57,7 @@ export const vercelListDnsRecordsTool: ToolConfig<
     url: (params: VercelListDnsRecordsParams) => {
       const query = new URLSearchParams()
       if (params.limit) query.set('limit', String(params.limit))
+      setTimestampPage(query, params)
       if (params.teamId) query.set('teamId', params.teamId.trim())
       if (params.slug) query.set('slug', params.slug.trim())
       const qs = query.toString()
@@ -86,6 +93,7 @@ export const vercelListDnsRecordsTool: ToolConfig<
         records,
         count: records.length,
         hasMore: data.pagination?.next != null,
+        nextTimestamp: data.pagination?.next ?? null,
       },
     }
   },
@@ -123,5 +131,6 @@ export const vercelListDnsRecordsTool: ToolConfig<
       type: 'boolean',
       description: 'Whether more records are available',
     },
+    nextTimestamp: nextTimestampOutput('records'),
   },
 }

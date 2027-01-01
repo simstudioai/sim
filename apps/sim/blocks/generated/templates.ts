@@ -101,6 +101,7 @@ import {
   ExaAIIcon,
   ExtendIcon,
   FathomIcon,
+  FigmaIcon,
   FindymailIcon,
   FirecrawlIcon,
   FirefliesIcon,
@@ -192,12 +193,14 @@ import {
   MicrosoftTeamsIcon,
   MicrosoftWordIcon,
   MintlifyIcon,
+  MiroIcon,
   MistralIcon,
   ModalIcon,
   MonacoIcon,
   MondayIcon,
   MongoDBIcon,
   Neo4jIcon,
+  NetlifyIcon,
   NetSuiteIcon,
   NewRelicIcon,
   NotionIcon,
@@ -286,6 +289,7 @@ import {
   TikTokIcon,
   TinybirdIcon,
   TinyFishIcon,
+  TodoistIcon,
   TrelloIcon,
   TriggerDevIcon,
   TwilioIcon,
@@ -5700,6 +5704,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'sales',
       tags: ['sales', 'meeting', 'automation'],
       alsoIntegrations: ['gmail'],
+    },
+  ],
+  figma: [
+    {
+      icon: FigmaIcon,
+      title: 'Figma comments to tickets',
+      prompt:
+        'Build a scheduled workflow that lists the comments on a Figma file every hour, skips resolved comments and ones already logged in a Sim table, has an agent turn each new comment into a Linear issue with the commenter, message and a link to the file, and records the comment ID in the table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['design', 'automation'],
+      alsoIntegrations: ['linear'],
+      featured: true,
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma frame export to Slack',
+      prompt:
+        'Create a workflow that takes a Figma file key and a list of frame node IDs, renders each frame as a PNG at 2x, and posts the image links to a Slack channel with the file name so the team can review the latest designs.',
+      modules: ['workflows'],
+      category: 'productivity',
+      tags: ['design', 'notifications'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma version changelog',
+      prompt:
+        'Build a scheduled workflow that reads the version history of a Figma file each morning, keeps only named versions created since the last run, has an agent summarize the labels and descriptions into a short changelog, and emails it to the product team.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['design', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design system inventory',
+      prompt:
+        'Create a workflow that lists every component, component set and style published to a Figma team library and writes each one, with its name, description, file and last update, into a Sim table to keep an up-to-date inventory of the design system.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['design-system', 'documentation'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design review assistant',
+      prompt:
+        'Build an agent workflow that reads a Figma frame with Get File Nodes, checks the text layers against our writing guidelines in a knowledge base, and posts one comment on the frame listing any wording that breaks the guidelines.',
+      modules: ['agent', 'knowledge-base', 'workflows'],
+      category: 'productivity',
+      tags: ['design', 'review'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design token sync',
+      prompt:
+        'Create a workflow that reads the local variables of a Figma design system file, turns each color and number variable into a design token with its value in every mode, and saves the tokens as a JSON file in workspace files for the engineering team.',
+      modules: ['files', 'workflows'],
+      category: 'engineering',
+      tags: ['design-system', 'tokens'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma dev resource linker',
+      prompt:
+        'Build a workflow that takes a merged GitHub pull request, finds the Figma file key and node ID named in its description, and adds a dev resource on that node linking to the pull request so developers can jump from the design to the code.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['design', 'developer-handoff'],
+      alsoIntegrations: ['github'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma library publish webhook',
+      prompt:
+        'Create a workflow that registers a Figma LIBRARY_PUBLISH webhook for our team pointing at a Sim workflow URL, and checks its recent deliveries every day, posting to Slack when a delivery failed.',
+      modules: ['scheduled', 'workflows'],
+      category: 'engineering',
+      tags: ['webhooks', 'monitoring'],
+      alsoIntegrations: ['slack'],
     },
   ],
   findymail: [
@@ -12258,6 +12342,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       tags: ['sync', 'knowledge-base'],
     },
   ],
+  miro: [
+    {
+      icon: MiroIcon,
+      title: 'Miro retro board from template',
+      prompt:
+        'Build a scheduled workflow that runs at the end of each sprint, copies our Miro retrospective template board with the sprint name, invites the team by email as editors, and posts the board link to the team Slack channel.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation', 'collaboration'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: MiroIcon,
+      title: 'Form responses to sticky notes',
+      prompt:
+        'Create a workflow triggered by each new Typeform response that turns the answer into a Miro sticky note on our research board, colored by the respondent’s segment and placed in that segment’s frame.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['research', 'automation'],
+      alsoIntegrations: ['typeform'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Jira issues as Miro cards',
+      prompt:
+        'Build a workflow that lists the Jira issues in the current sprint and adds each one to a Miro planning board as a card with its title, description, due date, and a tag for its status, laid out in a grid.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['planning', 'sync'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Cluster brainstorm sticky notes',
+      prompt:
+        'Create an agent that reads every sticky note on a Miro brainstorming board, groups the ideas into themes, creates a frame for each theme, moves each sticky note into its frame, and tags it with the theme.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['analysis', 'collaboration'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Meeting notes to a Miro board',
+      prompt:
+        'Build a workflow that takes the action items from a meeting transcript, creates a Miro card for each with an owner and due date, and connects each card to the decision it came from.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meetings', 'automation'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Flowchart from a process description',
+      prompt:
+        'Create an agent that reads a written process description, adds a Miro flowchart shape for each step and decision, and draws connectors with Yes and No captions between them on a new board.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['diagrams', 'documentation'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Board inventory to a table',
+      prompt:
+        'Build a scheduled weekly workflow that lists the Miro boards in our team, records each board’s name, owner, last modified and last opened dates, and link in a table, and flags boards nobody has opened in 90 days.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'governance'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Customer feedback wall',
+      prompt:
+        'Create a workflow triggered by new Zendesk tickets tagged as feedback that summarizes each ticket into a Miro sticky note on the product feedback board and tags it with the product area.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['feedback', 'automation'],
+      alsoIntegrations: ['zendesk'],
+    },
+  ],
   mistral_parse: [
     {
       icon: MistralIcon,
@@ -12837,6 +13000,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['analysis', 'research', 'automation'],
+    },
+  ],
+  netlify: [
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify failed deploy alerts',
+      prompt:
+        'Build a scheduled workflow that runs every 15 minutes, lists the latest Netlify deploys for each production site, and posts any deploy in the error state to Slack with the branch, commit, error message, and a link to the deploy. Skip deploys already reported by keeping their IDs in a Sim table.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'engineering',
+      tags: ['monitoring', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Rebuild on CMS publish',
+      prompt:
+        'Build a workflow triggered by a webhook from my headless CMS that starts a Netlify production build with a title naming the content that changed, waits by checking the build until it is done, and posts the result and deploy URL to Slack.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['automation', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Form submissions to a table',
+      prompt:
+        'Create a scheduled workflow that lists new Netlify form submissions for my site page by page, stops at the last submission already saved, and adds each new one to a Sim table with the form fields, email, and submission time.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['forms', 'sync'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify spam cleanup',
+      prompt:
+        'Build a daily workflow where an agent reads the latest Netlify form submissions, classifies each as a real inquiry or spam from its fields, deletes the spam submissions, and emails a summary of what it removed and what it kept.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['forms', 'automation'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Roll back a bad release',
+      prompt:
+        'Build a workflow that, when my uptime check reports the production site is down right after a deploy, rolls the Netlify site back to the previous production deploy, locks it so the next deploy does not publish automatically, and opens an incident message in Slack with the deploy IDs involved.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['incident-management', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Environment variable sync',
+      prompt:
+        'Create a workflow that reads environment variables from a Sim table with a name, value, and deploy context on each row, and creates or updates each one on my Netlify team so every site gets the same configuration. Report which variables changed.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['automation', 'sync'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Weekly Netlify site report',
+      prompt:
+        'Build a weekly workflow that lists every Netlify site in my team, reads each site’s recent deploys and the team’s build minutes, and has an agent write a short report of failed deploys, sites that have not deployed in a month, and build minutes used. Post it to Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['reporting', 'ci-cd'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: NetlifyIcon,
+      title: 'Netlify DNS audit',
+      prompt:
+        'Create a monthly workflow that lists my Netlify DNS zones and their records, and has an agent flag records that point at IP addresses outside an approved list from a Sim table, duplicate records, and zones with errors. Save the findings to a table.',
+      modules: ['scheduled', 'agent', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['cloud', 'monitoring'],
     },
   ],
   netsuite: [
@@ -19587,6 +19830,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['gmail'],
     },
   ],
+  todoist: [
+    {
+      icon: TodoistIcon,
+      title: 'Starred email to Todoist',
+      prompt:
+        'Build a workflow that when I star an email in Gmail, summarizes it with an agent and creates a Todoist task named after the action needed, with the email link in the description and a due date taken from the email.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['email', 'automation'],
+      alsoIntegrations: ['gmail'],
+      featured: true,
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Slack message to task',
+      prompt:
+        'Create a workflow that when I react to a Slack message with a :memo: emoji, turns it into a Todoist task with Quick Add, keeping any date, #project and @label the agent can infer, and replies in the thread with the task name and due date.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['messaging', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Todoist morning agenda',
+      prompt:
+        'Build a scheduled workflow that every weekday at 8am filters Todoist for today | overdue, groups the tasks by project and priority, and sends me a short plan for the day in Slack.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Overdue task rescheduler',
+      prompt:
+        'Create a scheduled workflow that runs at midnight, finds overdue Todoist tasks that are not recurring, and moves their due date to today, then posts a count of what moved.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Weekly Todoist review',
+      prompt:
+        'Build a scheduled workflow that every Friday lists the Todoist tasks I completed this week and the ones still open, summarizes wins and slipped work with an agent, and emails me the weekly review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Meeting action items to Todoist',
+      prompt:
+        'Create a workflow that reads meeting notes, extracts each action item with its owner and due date, and creates a Todoist task for each in the team project, assigned to the matching collaborator.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['meeting', 'team'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'Completed tasks to a table',
+      prompt:
+        'Build a scheduled workflow that each night lists the Todoist tasks completed that day and appends them to a table with project, labels and completion time, for monthly productivity reports.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'automation'],
+    },
+    {
+      icon: TodoistIcon,
+      title: 'GitHub issues to Todoist',
+      prompt:
+        'Create a workflow that when a GitHub issue is opened with me as an assignee, adds a Todoist task in my Engineering project with the issue link, a p2 priority and a github label, and completes that task when the issue is closed.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['engineering', 'automation'],
+      alsoIntegrations: ['github'],
+    },
+  ],
   trello: [
     {
       icon: TrelloIcon,
@@ -20231,7 +20554,7 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       icon: VercelIcon,
       title: 'Vercel failed deploy recovery',
       prompt:
-        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, promotes it back to production for an instant rollback, and posts a Slack incident summary with the failure cause and rollback confirmation.',
+        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, rolls production back to it instantly without a rebuild, and posts a Slack incident summary with the failure cause and rollback confirmation.',
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['devops', 'monitoring', 'automation'],
