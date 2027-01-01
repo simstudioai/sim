@@ -7,8 +7,9 @@ const RENDERS = 'export default function Page() { return <Thing /> }'
 const REDIRECTS = "export default async function Page() { redirect('/x') }"
 
 const errorFile = (title: string, back = '') =>
-  `export default function E() { return <ErrorState title=${title}>${back}</ErrorState> }`
+  `export default function E() { return <ErrorState title=${title}${back} /> }`
 const BACK = '<ChipLink href={href} leftIcon={ArrowLeft}>Back</ChipLink>'
+const ERROR_BACK = ' backHref={href}'
 
 const run = (files: Record<string, string>) =>
   findRouteBoundaryViolations(new Map(Object.entries(files))).map(
@@ -70,17 +71,23 @@ describe('error-title and error-back', () => {
     ])
   })
 
-  it('wants a Back link in a record segment, except where there is no list', () => {
+  it('wants ErrorState backHref in a record segment, except where there is no list', () => {
     expect(
       run({
         [`${W}/files/[fileId]/error.tsx`]: errorFile('"Couldn\'t load file"'),
         [`${W}/files/[fileId]/page.tsx`]: RENDERS,
-        [`${W}/tables/[tableId]/error.tsx`]: errorFile('"Couldn\'t load table"', BACK),
+        // A Back chip passed as a child is the hand-built form `backHref` replaced.
+        [`${W}/skills/[skillId]/error.tsx`]: `export default function E() { return <ErrorState title="Couldn't load skill">${BACK}</ErrorState> }`,
+        [`${W}/skills/[skillId]/page.tsx`]: RENDERS,
+        [`${W}/tables/[tableId]/error.tsx`]: errorFile('"Couldn\'t load table"', ERROR_BACK),
         [`${W}/tables/[tableId]/page.tsx`]: RENDERS,
         [`${W}/chat/[chatId]/error.tsx`]: errorFile('"Couldn\'t load chat"'),
         [`${W}/chat/[chatId]/page.tsx`]: RENDERS,
       })
-    ).toEqual([`error-back ${W}/files/[fileId]/error.tsx`])
+    ).toEqual([
+      `error-back ${W}/files/[fileId]/error.tsx`,
+      `error-back ${W}/skills/[skillId]/error.tsx`,
+    ])
   })
 })
 
@@ -142,7 +149,7 @@ describe('loading-back', () => {
         [`${W}/settings/page.tsx`]: RENDERS,
         [`${W}/settings/usage/page.tsx`]: RENDERS,
         [`${W}/settings/usage/loading.tsx`]: LOADER_BACK,
-        [`${W}/settings/usage/error.tsx`]: errorFile('"Couldn\'t load usage"', BACK),
+        [`${W}/settings/usage/error.tsx`]: errorFile('"Couldn\'t load usage"', ERROR_BACK),
         [`${W}/settings/keys/page.tsx`]: RENDERS,
         [`${W}/settings/keys/loading.tsx`]:
           'export default function L() { return <LoadingStatus>Loading</LoadingStatus> }',

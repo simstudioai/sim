@@ -11,6 +11,7 @@ import {
   describeAttachment,
 } from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { saveBlob } from '@/lib/uploads/client/download'
 import { tryInferContextFromKey } from '@/lib/uploads/utils/file'
@@ -258,8 +259,7 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
       </Button>
       {failedCount > 0 && (
         <FieldError>
-          Couldn't download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
-          them individually.
+          Couldn't download {countLabel(failedCount, 'file')}. Try downloading them individually.
         </FieldError>
       )}
     </div>

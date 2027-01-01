@@ -29,8 +29,8 @@ function changedLocks(overrides: Partial<TableLocks>, locks: TableLocks): Partia
 }
 
 interface LockSettingsModalProps {
-  isOpen: boolean
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
   workspaceId: string
   tableId: string
   locks: TableLocks
@@ -52,8 +52,8 @@ interface LockSettingsModalProps {
  * Gated at the call site on `hasAdminRole`.
  */
 export function LockSettingsModal({
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
   workspaceId,
   tableId,
   locks,
@@ -62,18 +62,20 @@ export function LockSettingsModal({
 
   // Stage only the rows this admin moved; clear them each time the modal opens.
   const [overrides, setOverrides] = useState<Partial<TableLocks>>({})
-  const [prevOpen, setPrevOpen] = useState(isOpen)
-  if (prevOpen !== isOpen) {
-    setPrevOpen(isOpen)
-    if (isOpen) setOverrides({})
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
+    if (open) setOverrides({})
   }
 
   const changed = changedLocks(overrides, locks)
   const dirty = Object.keys(changed).length > 0
 
+  const close = () => onOpenChange(false)
+
   const handleSave = async () => {
     if (!dirty) {
-      onClose()
+      close()
       return
     }
     try {
@@ -81,12 +83,12 @@ export function LockSettingsModal({
     } catch {
       return
     }
-    onClose()
+    close()
   }
 
   return (
-    <ChipModal open={isOpen} onOpenChange={(open) => !open && onClose()} srTitle='Table security'>
-      <ChipModalHeader icon={Lock} onClose={onClose}>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Table security'>
+      <ChipModalHeader icon={Lock} onClose={close}>
         Table security
       </ChipModalHeader>
       <ChipModalBody>
@@ -119,7 +121,7 @@ export function LockSettingsModal({
         ))}
       </ChipModalBody>
       <ChipModalFooter
-        onCancel={onClose}
+        onCancel={close}
         cancelDisabled={updateLocks.isPending}
         primaryAction={{
           label: updateLocks.isPending ? 'Saving…' : 'Save',

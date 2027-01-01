@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from 'react'
 import {
-  Checkbox,
+  CheckboxRow,
   Chip,
   ChipConfirmModal,
   ChipDatePicker,
@@ -12,7 +12,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { resolveCurrencyCode } from '@sim/table-cells/currency'
@@ -48,8 +47,8 @@ const logger = createLogger('RowModal')
 
 interface RowModalProps {
   mode: 'add' | 'edit' | 'delete'
-  isOpen: boolean
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
   table: TableInfo
   row?: TableRow
   rowIds?: string[]
@@ -122,8 +121,8 @@ function cleanRowData(
  */
 export function RowModal({
   mode,
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
   table,
   row,
   rowIds,
@@ -214,7 +213,7 @@ export function RowModal({
 
   const handleClose = () => {
     setError(null)
-    onClose()
+    onOpenChange(false)
   }
 
   if (mode === 'delete') {
@@ -223,7 +222,7 @@ export function RowModal({
 
     return (
       <ChipConfirmModal
-        open={isOpen}
+        open={open}
         onOpenChange={handleClose}
         title={`Delete ${isSingleRow ? 'row' : `${formatCount(deleteCount)} rows`}`}
         text={`Undo with ${formatShortcut('Z')}`}
@@ -238,7 +237,7 @@ export function RowModal({
 
   return (
     <ChipModal
-      open={isOpen}
+      open={open}
       onOpenChange={handleClose}
       srTitle={isAddMode ? 'Create row' : 'Edit row'}
       size='lg'
@@ -360,16 +359,13 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
   if (definition.editor === 'toggle') {
     return (
       <ChipModalField type='custom' title={title} required={column.required}>
-        <div className='flex items-center gap-2'>
-          <Checkbox
-            id={checkboxId}
-            checked={Boolean(value)}
-            onCheckedChange={(checked) => onChange(checked === true)}
-          />
-          <Label htmlFor={checkboxId} className='text-sm font-normal text-[var(--text-muted)]'>
-            {value ? 'True' : 'False'}
-          </Label>
-        </div>
+        <CheckboxRow
+          id={checkboxId}
+          checked={Boolean(value)}
+          onCheckedChange={(checked) => onChange(checked === true)}
+        >
+          <span className='text-sm text-[var(--text-muted)]'>{value ? 'True' : 'False'}</span>
+        </CheckboxRow>
       </ChipModalField>
     )
   }

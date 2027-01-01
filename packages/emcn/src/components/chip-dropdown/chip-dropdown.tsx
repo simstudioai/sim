@@ -26,6 +26,7 @@ import {
   DropdownMenuSearchInput,
   DropdownMenuTrigger,
 } from '../dropdown-menu/dropdown-menu'
+import { DropdownMenuEmpty } from '../dropdown-menu/menu-status'
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
@@ -496,9 +497,9 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
             </Fragment>
           ))
         ) : (
-          <div className={MENU_STYLES.empty}>
+          <DropdownMenuEmpty>
             {searchable && search.trim() ? 'No matching options' : 'No options'}
-          </div>
+          </DropdownMenuEmpty>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

@@ -510,8 +510,8 @@ export const WorkflowItem = memo(function WorkflowItem({
       />
 
       <DeleteModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
+        open={isDeleteModalOpen}
+        onOpenChange={setIsDeleteModalOpen}
         onConfirm={handleConfirmDelete}
         isDeleting={isDeleting}
         itemType={deleteItemType}

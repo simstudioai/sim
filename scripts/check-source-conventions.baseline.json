@@ -1185,5 +1185,7 @@
   "static-external-store": {},
   "tooltip-repeats-label": {},
   "curly-apostrophe": {},
-  "pending-label": {}
+  "pending-label": {},
+  "row-arrow": {},
+  "modal-open-props": {}
 }

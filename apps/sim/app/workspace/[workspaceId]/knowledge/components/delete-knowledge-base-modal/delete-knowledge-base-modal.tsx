@@ -4,14 +4,8 @@ import { memo } from 'react'
 import { ChipConfirmModal } from '@sim/emcn'
 
 interface DeleteKnowledgeBaseModalProps {
-  /**
-   * Whether the modal is open
-   */
-  isOpen: boolean
-  /**
-   * Callback when modal should close
-   */
-  onClose: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
   /**
    * Callback when delete is confirmed. Return the delete's promise and the
    * modal tracks pending, closes on success, and shows a failure inline.
@@ -28,15 +22,15 @@ interface DeleteKnowledgeBaseModalProps {
  * Displays a warning message and confirmation buttons.
  */
 export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
   onConfirm,
   knowledgeBaseName,
 }: DeleteKnowledgeBaseModalProps) {
   return (
     <ChipConfirmModal
-      open={isOpen}
-      onOpenChange={onClose}
+      open={open}
+      onOpenChange={onOpenChange}
       title={`Delete ${knowledgeBaseName ?? 'knowledge base'}`}
       text='Its documents are deleted too. You can restore it from Recently deleted in Settings'
       confirm={{

@@ -99,7 +99,7 @@ export {
   RowActionsMenu,
   RowActionsTrigger,
 } from './dropdown-menu/actions'
-export { DropdownMenuStatus, MenuLoadingRow } from './dropdown-menu/menu-status'
+export { DropdownMenuEmpty, DropdownMenuStatus, MenuLoadingRow } from './dropdown-menu/menu-status'
 export { type MenuPosition, PositionedMenu } from './dropdown-menu/positioned-menu'
 export { MENU_STYLES } from './dropdown-menu/styles'
 export { EmptyLine } from './empty-line/empty-line'

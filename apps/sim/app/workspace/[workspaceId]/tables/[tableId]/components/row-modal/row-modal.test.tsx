@@ -40,7 +40,7 @@ vi.mock('@/hooks/queries/tables', () => ({
 vi.mock('@sim/emcn', () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null
   return {
-    Checkbox: () => null,
+    CheckboxRow: () => null,
     Chip: ({ children, ...props }: { children?: ReactNode }) =>
       createElement('button', { type: 'button', ...props }, children),
     ChipConfirmModal: passthrough,
@@ -91,7 +91,6 @@ vi.mock('@sim/emcn', () => {
         'Update Row'
       ),
     ChipModalHeader: passthrough,
-    Label: passthrough,
     toast: { error: mockToastError },
   }
 })
@@ -129,8 +128,8 @@ describe('RowModal add mode', () => {
     const root = createRoot(container)
     const props = {
       mode: 'add' as const,
-      isOpen: true,
-      onClose: vi.fn(),
+      open: true,
+      onOpenChange: vi.fn(),
       table: {
         id: 'table-3',
         name: 'People',
@@ -169,8 +168,8 @@ describe('RowModal expiration editing', () => {
     const root = createRoot(container)
     const props = {
       mode: 'edit' as const,
-      isOpen: true,
-      onClose: vi.fn(),
+      open: true,
+      onOpenChange: vi.fn(),
       table,
       row,
       onSuccess: vi.fn(),
@@ -244,8 +243,8 @@ describe('RowModal expiration editing', () => {
     }
     const props = {
       mode: 'edit' as const,
-      isOpen: true,
-      onClose: vi.fn(),
+      open: true,
+      onOpenChange: vi.fn(),
       table: mixedTable,
       row: mixedRow,
       onSuccess: vi.fn(),

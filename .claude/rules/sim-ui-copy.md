@@ -33,7 +33,7 @@ This file covers product surfaces. Marketing copy (docs, metadata, emails) follo
 | Auth subtitle | Only flow instructions, password rules and the legal line, written as sentences that end in a period (Paper's auth pages) | `We sent a verification code to you@example.com.` |
 | Error or public page | Only the line needed to act; its description ends in a period, like an auth subtitle | |
 | "Learn more" or docs link | Only when it is the sole route to required information | |
-| Empty line | `No X yet` for a list people add to (API keys, meetings, tables); a search or filter that matched nothing is `No matching X`; a view of what is not there now (a picker's options, a fixed view such as deleted items, today's meetings or someone's direct reports, a catalog of what is available) names it plainly: `No deleted meetings`, `No direct reports`, `No models available`. It is an `EmptyLine` (`MENU_STYLES.empty` in a menu), never a muted `<p>` or `<div>` (`hand-rolled-state`) | `No API keys yet` |
+| Empty line | `No X yet` for a list people add to (API keys, meetings, tables); a search or filter that matched nothing is `No matching X`; a view of what is not there now (a picker's options, a fixed view such as deleted items, today's meetings or someone's direct reports, a catalog of what is available) names it plainly: `No deleted meetings`, `No direct reports`, `No models available`. It is an `EmptyLine` (`DropdownMenuEmpty` in a menu or picker), never a muted `<p>` or `<div>` or a disabled `DropdownMenuItem` (`hand-rolled-state`) | `No API keys yet` |
 
 A shared component's description or hint slot is optional and reserves no space when empty.
 

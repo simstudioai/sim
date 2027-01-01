@@ -1347,8 +1347,8 @@ export function KnowledgeBase({
       <BaseTagsModal open={showTagsModal} onOpenChange={setShowTagsModal} knowledgeBaseId={id} />
 
       <DeleteKnowledgeBaseModal
-        isOpen={showDeleteDialog}
-        onClose={() => setShowDeleteDialog(false)}
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
         onConfirm={handleDeleteKnowledgeBase}
         knowledgeBaseName={knowledgeBaseName}
       />

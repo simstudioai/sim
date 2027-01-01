@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import Link from 'next/link'
 import type { ChangelogReleaseWorkflow } from '@/lib/api/contracts/changelog'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 interface ReleaseWorkflowsProps {
   workspaceId: string
@@ -23,7 +24,7 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
   const [open, setOpen] = useState(false)
   if (workflows.length === 0) return null
   const allDeployed = workflows.every((workflow) => workflow.deploymentVersion !== null)
-  const label = `${workflows.length} ${workflows.length === 1 ? 'workflow' : 'workflows'} ${allDeployed ? 'deployed' : 'changed'}`
+  const label = `${countLabel(workflows.length, 'workflow')} ${allDeployed ? 'deployed' : 'changed'}`
 
   return (
     <>

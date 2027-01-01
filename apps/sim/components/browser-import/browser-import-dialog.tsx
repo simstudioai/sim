@@ -8,6 +8,7 @@ import type {
 } from '@sim/desktop-bridge'
 import { toast } from '@sim/emcn'
 import { ImportModal } from '@/components/browser-import/import-modal'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
@@ -35,10 +36,8 @@ export function importErrorMessage(error: BrowserImportError): string {
 function importSummary({ cookies, passwords }: BrowserChromeImportResult): string | null {
   const parts: string[] = []
   const saved = passwords.passwordsAdded + passwords.passwordsUpdated
-  if (cookies.cookiesImported > 0) {
-    parts.push(`${cookies.cookiesImported} ${cookies.cookiesImported === 1 ? 'cookie' : 'cookies'}`)
-  }
-  if (saved > 0) parts.push(`${saved} ${saved === 1 ? 'password' : 'passwords'}`)
+  if (cookies.cookiesImported > 0) parts.push(countLabel(cookies.cookiesImported, 'cookie'))
+  if (saved > 0) parts.push(countLabel(saved, 'password'))
   return parts.length > 0 ? `Imported ${parts.join(' and ')}` : null
 }
 

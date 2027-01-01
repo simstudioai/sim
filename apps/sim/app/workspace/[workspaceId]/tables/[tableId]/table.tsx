@@ -1837,8 +1837,8 @@ export function Table({
       {addRowTarget && tableData && (
         <RowModal
           mode='add'
-          isOpen={true}
-          onClose={() => setAddRowTarget(null)}
+          open
+          onOpenChange={(open) => !open && setAddRowTarget(null)}
           table={tableData}
           insertAt={addRowTarget}
           onSuccess={() => setAddRowTarget(null)}
@@ -1847,8 +1847,8 @@ export function Table({
       {editingRow && tableData && (
         <RowModal
           mode='edit'
-          isOpen={true}
-          onClose={() => setEditingRow(null)}
+          open
+          onOpenChange={(open) => !open && setEditingRow(null)}
           table={tableData}
           row={editingRow}
           onSuccess={() => setEditingRow(null)}
@@ -1857,8 +1857,8 @@ export function Table({
       {deletingRows.length > 0 && tableData && (
         <RowModal
           mode='delete'
-          isOpen={true}
-          onClose={() => setDeletingRows([])}
+          open
+          onOpenChange={(open) => !open && setDeletingRows([])}
           table={tableData}
           rowIds={deletingRows.map((r) => r.rowId)}
           onSuccess={() => {
@@ -1947,8 +1947,8 @@ export function Table({
       {tableData && hasAdminRole && (
         <LockSettingsModal
           key={tableData.id}
-          isOpen={showLockSettings}
-          onClose={() => setShowLockSettings(false)}
+          open={showLockSettings}
+          onOpenChange={setShowLockSettings}
           workspaceId={workspaceId}
           tableId={tableData.id}
           locks={tableData.locks}

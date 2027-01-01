@@ -974,6 +974,31 @@ describe('count-label', () => {
     expect(hits('apps/sim/lib/x/summary.ts', copy, 'count-label')).toEqual([])
     expect(hits('apps/sim/components/emails/invite.tsx', copy, 'count-label')).toEqual([])
   })
+
+  it('flags a count followed by a noun chosen on that same count, in a template or JSX', () => {
+    const source = [
+      "const a = `${files.length} ${files.length === 1 ? 'file' : 'files'} changed`",
+      "const b = <p>Couldn't download {failed} {failed === 1 ? 'file' : 'files'}</p>",
+      "const c = <p>{n}{' '}{n === 1 ? 'entry' : 'entries'}</p>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'count-label')).toEqual([
+      "{files.length} {… ? 'file' : 'files'}",
+      "{failed} {… ? 'file' : 'files'}",
+      "{n} {… ? 'entry' : 'entries'}",
+    ])
+  })
+
+  it('leaves a verb, a phrase, an irregular noun, another count or no space between alone', () => {
+    const source = [
+      "const a = <p>{n} {n === 1 ? 'needs' : 'need'} reconnect</p>",
+      "const b = <p>{n} {n === 1 ? 'workflow still uses' : 'workflows still use'} it</p>",
+      "const c = `${n} ${n === 1 ? 'person' : 'people'}`",
+      "const d = `${a} ${b === 1 ? 'file' : 'files'}`",
+      "const e = `${n}${n === 1 ? 'file' : 'files'}`",
+      "const f = `${n} inline ${n === 1 ? 'file' : 'files'}`",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'count-label')).toEqual([])
+  })
 })
 
 describe('toast-shape', () => {
@@ -1028,6 +1053,27 @@ describe('hand-rolled-state', () => {
     expect(
       hits('apps/sim/components/resource-states/query-load-error.tsx', own, 'hand-rolled-state')
     ).toEqual([])
+  })
+
+  it('flags a disabled DropdownMenuItem that only holds text: a menu empty line', () => {
+    const source = [
+      'const a = <DropdownMenuItem disabled>No workspaces available</DropdownMenuItem>',
+      'const b = <DropdownMenuItem disabled={true}>{emptyLabel}</DropdownMenuItem>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'hand-rolled-state')).toEqual([1, 2])
+  })
+
+  it('leaves a disabled command, a row with a mark, DropdownMenuEmpty and a computed disabled alone', () => {
+    const source = [
+      "const a = <DropdownMenuItem disabled onSelect={run} disabledReason='Read only'>Run</DropdownMenuItem>",
+      'const b = <DropdownMenuItem disabled><OverflowText label={name} /></DropdownMenuItem>',
+      'const c = <DropdownMenuItem disabled>{pinned && <PinnedGlyph />}</DropdownMenuItem>',
+      'const d = <DropdownMenuEmpty>No workspaces available</DropdownMenuEmpty>',
+      'const e = <DropdownMenuItem disabled={busy}>Saving</DropdownMenuItem>',
+      'const f = <DropdownMenuItem disabled asChild><a href={url}>Open</a></DropdownMenuItem>',
+      'const g = <DropdownMenuItem disabled {...item}>Rename</DropdownMenuItem>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hand-rolled-state')).toEqual([])
   })
 })
 
