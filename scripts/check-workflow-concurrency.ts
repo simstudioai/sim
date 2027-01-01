@@ -6,9 +6,11 @@
  * has the base branch's `github.ref`. Grouped by ref, such a run joined the `main` push run's group
  * and cancelled it: that run was the production deploy. So in every workflow a pull request can
  * trigger, each `concurrency` group reads `github.event.pull_request.number` in an expression,
- * falling back (`||`) to another value when the workflow has other events too. And in every
- * workflow, `cancel-in-progress` is off or true only for pull request runs: a push, schedule or
- * manual run is never cut off, and a newer one waits for it instead.
+ * and when the workflow has other events too, falls back (`||`) to another value after it: a
+ * fallback written first, such as `github.ref`, is always set and would win. And in every
+ * workflow, `cancel-in-progress` is off or true only for pull request runs, so a push, schedule
+ * or manual run is never cut off mid-run. (GitHub still replaces a group's pending run with a
+ * newer one; that newer run covers a later commit.)
  *
  * Reusable workflows (`on: workflow_call`) take their caller's event, so a job-level group there
  * is checked only for the cancel rule.
@@ -48,14 +50,15 @@ function isPullRequestTriggered(workflow: Workflow): boolean {
 }
 
 /**
- * Whether a `${{ }}` expression in the group reads the PR number, with a `||` fallback to another
- * value when the workflow also runs for other events (without one, those runs all share a group).
+ * Whether a `${{ }}` expression in the group reads the PR number, with a `||` fallback after it
+ * when the workflow also runs for other events (without one, those runs all share a group).
  */
 function groupSeparatesPullRequests(group: string, needsFallback: boolean): boolean {
-  return [...group.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].some(
-    ([, expression]) =>
-      expression.includes(PR_NUMBER) && (!needsFallback || expression.includes('||'))
-  )
+  return [...group.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].some(([, expression]) => {
+    const at = expression.indexOf(PR_NUMBER)
+    if (at === -1 || expression.slice(0, at).includes('||')) return false
+    return !needsFallback || expression.includes('||', at)
+  })
 }
 
 /** Lists what is wrong with each `concurrency` block of one workflow; empty when it is sound. */
@@ -73,7 +76,7 @@ export function concurrencyProblems(file: string, workflow: Workflow): string[] 
       typeof concurrency === 'string' ? { group: concurrency } : concurrency
     if (prTriggered && !groupSeparatesPullRequests(group, otherTriggers)) {
       problems.push(
-        `${file} (${where}): the group must use ${PR_NUMBER} in an expression${otherTriggers ? ', with a || fallback for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
+        `${file} (${where}): the group must use ${PR_NUMBER} in an expression${otherTriggers ? ', with a || fallback after it for other events,' : ''} so a pull request run never shares a group with a push, schedule or manual run`
       )
     }
     if (cancel !== false && cancel !== PR_ONLY_CANCEL) {

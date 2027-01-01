@@ -26,10 +26,12 @@ describe('concurrencyProblems', () => {
     expect(problems[0]).toContain('cancel-in-progress')
   })
 
-  it('refuses a group that names the PR number as literal text or has no fallback for pushes', () => {
+  it('refuses a group that names the PR number as literal text, or lacks a fallback after it', () => {
     for (const group of [
       'ci-github.event.pull_request.number',
       `ci-${expr('github.event.pull_request.number')}`,
+      `ci-${expr('github.ref || github.event.pull_request.number')}`,
+      `ci-${expr('github.ref || github.event.pull_request.number || github.run_id')}`,
     ]) {
       expect(
         concurrencyProblems('ci.yml', {
