@@ -4,6 +4,7 @@ import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id
 import { normalizeMessage, type PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import { resolveStreamToolOutcome } from '@/lib/mothership/chat/stream-tool-outcome'
 import { reduceTaskState } from '@/lib/mothership/chat/task-state'
+import { turnOf } from '@/lib/mothership/chat/turn-start'
 import {
   MothershipStreamV1CompletionStatus,
   type MothershipStreamV1ErrorPayload,
@@ -549,7 +550,7 @@ export function buildEffectiveChatTranscript({
   if (
     !trailingMessage ||
     trailingMessage.role !== 'user' ||
-    trailingMessage.id !== activeStreamId
+    turnOf(trailingMessage) !== activeStreamId
   ) {
     return messages
   }

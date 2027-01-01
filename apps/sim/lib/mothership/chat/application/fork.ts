@@ -33,6 +33,7 @@ import {
   rewriteMessageFileRefs,
   rewriteResourceFileRefs,
 } from '@/lib/mothership/chat/rewrite-file-references'
+import { startsTurn } from '@/lib/mothership/chat/turn-start'
 import { type MothershipResource, sanitizeChatResources } from '@/lib/mothership/resources/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { deleteFile } from '@/lib/uploads/core/storage-service'
@@ -142,7 +143,7 @@ export const forkChat = defineAuthorizedChatUseCase({
       }
       /** A chat-owned file whose copy failed is a ghost here too: no published copy stands in for it. */
       const newChatResources = rewriteResourceFileRefs(parentResources, maps, chatOwnedFileIds)
-      const cutUser = [...forkedMessages].reverse().find((message) => message.role === 'user')
+      const cutUser = [...forkedMessages].reverse().find(startsTurn)
       if (!cutUser) throw new Error('The fork has no user message')
       workerCopyRequested = true
       await copyWorkerConversation({

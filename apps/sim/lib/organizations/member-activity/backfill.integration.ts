@@ -1,9 +1,9 @@
 /**
  * The adoption backfill against real PostgreSQL: it counts what the live recorder counts (a
  * person's own questions under the mode they were asked in, Search MCP calls that were not rate
- * limited), each forked copy of a question once, never inbox email (forked or not) or automated
- * turns, only the
- * day asked for, and the same rows when run again.
+ * limited), each forked copy of a question once, never a steer sent into a running turn, inbox
+ * email (forked or not) or automated turns, only the day asked for, and the same rows when run
+ * again.
  */
 import { db } from '@sim/db'
 import {
@@ -46,11 +46,12 @@ async function question(
   chatId: string,
   content: Record<string, unknown>,
   at = `${DAY}T10:00:00Z`,
-  messageId = generateId()
+  messageId = generateId(),
+  streamId: string | null = null
 ) {
   await db
     .insert(copilotMessages)
-    .values({ chatId, messageId, role: 'user', content, createdAt: new Date(at) })
+    .values({ chatId, messageId, role: 'user', content, streamId, createdAt: new Date(at) })
 }
 
 async function counts() {
@@ -97,7 +98,20 @@ describe('member activity backfill', () => {
       undefined,
       asked
     )
-    await question(assistantChat, { content: 'asked in agent mode', requestMode: 'agent' })
+    const steered = generateId()
+    await question(
+      assistantChat,
+      { content: 'asked in agent mode', requestMode: 'agent' },
+      undefined,
+      steered
+    )
+    await question(
+      assistantChat,
+      { content: 'a steer sent into that turn' },
+      `${DAY}T10:00:05Z`,
+      generateId(),
+      steered
+    )
     await question(assistantChat, { content: 'Job: brief', origin: 'job' })
     await question(
       assistantChat,

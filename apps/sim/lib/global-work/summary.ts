@@ -2,6 +2,7 @@ import { dbReplica } from '@sim/db'
 import { copilotMessages, workflowExecutionLogs } from '@sim/db/schema'
 import { zonedWallClock, zonedWallClockToUtc } from '@sim/utils/timezone'
 import { sql } from 'drizzle-orm'
+import { startsTurnSql } from '@/lib/mothership/chat/messages-store'
 
 const REPORTING_TIME_ZONE = 'America/Los_Angeles'
 
@@ -223,7 +224,7 @@ async function queryEstimatedGlobalWorkUnits(
       JOIN copilot_chats cc ON cc.id = cm.chat_id
       JOIN workspace_billing wb ON wb.workspace_id = cc.workspace_id
       WHERE cc.type = 'mothership'
-        AND cm.role = 'user'
+        AND ${startsTurnSql(sql`cm`)}
         AND cm.deleted_at IS NULL
         AND cm.created_at >= ${mothershipPeriodStart}
         AND cm.created_at < ${mothershipPeriodEnd}
