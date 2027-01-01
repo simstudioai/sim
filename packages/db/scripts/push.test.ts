@@ -95,6 +95,11 @@ describe('db:push policy and process boundaries', () => {
       'postgresql://sim@dev.example.invalid/sim',
       'dev.example.invalid',
     ],
+    [
+      'an IPv6 DATABASE_URL host the override names with brackets, as URL.hostname gives it',
+      'postgresql://sim@[2001:db8::1]:5432/sim',
+      '[2001:db8::1]',
+    ],
   ])('refuses a remote MIGRATION_DATABASE_URL beside %s', async (_case, databaseUrl, allowHost) => {
     vi.stubEnv('DATABASE_URL', databaseUrl)
     vi.stubEnv('MIGRATION_DATABASE_URL', 'postgresql://sim@db.example.invalid:5432/sim')

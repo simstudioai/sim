@@ -23,6 +23,14 @@ const RECONCILIATION_COMMANDS = [
 /** Names the one non-local host a push may target. */
 const ALLOW_HOST_ENV = 'SIM_DB_PUSH_ALLOW_HOST'
 
+/** A host as {@link remotePushHosts} compares it: lowercase, an IPv6 address without its brackets. */
+function normalizeHost(host: string): string {
+  return host
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+}
+
 /**
  * Every host a push could reach that is not a loopback address or a Unix socket. Push reconciles
  * the database straight to `schema.ts`, and `--force` drops whatever the schema no longer declares,
@@ -34,7 +42,7 @@ const ALLOW_HOST_ENV = 'SIM_DB_PUSH_ALLOW_HOST'
 function remotePushHosts(url: URL): string[] {
   const candidates = [url.hostname || process.env.PGHOST || '', ...url.searchParams.getAll('host')]
   return candidates
-    .map((candidate) => candidate.replace(/^\[|\]$/g, '').toLowerCase())
+    .map(normalizeHost)
     .filter(
       (host) =>
         !(
@@ -64,7 +72,7 @@ async function withMigrationFence(
   let sql: Sql | undefined
   try {
     const url = new URL(rawUrl)
-    const allowHost = process.env[ALLOW_HOST_ENV]?.trim().toLowerCase()
+    const allowHost = normalizeHost(process.env[ALLOW_HOST_ENV] ?? '')
     // Project reconciliation and the script migrations connect to MIGRATION_DATABASE_URL when set.
     const migrationUrl = process.env.MIGRATION_DATABASE_URL
     const remoteHost = [url, ...(migrationUrl ? [new URL(migrationUrl)] : [])]
