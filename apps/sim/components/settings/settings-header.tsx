@@ -213,6 +213,8 @@ interface SettingsActionChipProps {
   /** Overrides `action.onPrefetch`, same reason. */
   onPrefetch?: () => void
   mobileIconOnly?: boolean
+  /** `end` on the cluster's last chip, so its label ends on the column's edge (see `Chip`). */
+  edge?: 'end'
 }
 
 /**
@@ -226,10 +228,12 @@ export function SettingsActionChip({
   onSelect = action.onSelect,
   onPrefetch = action.onPrefetch,
   mobileIconOnly,
+  edge,
 }: SettingsActionChipProps) {
   const chip = (
     <Chip
       leftIcon={action.icon}
+      edge={edge}
       mobileIconOnly={mobileIconOnly}
       onClick={onSelect}
       onMouseEnter={onPrefetch}
@@ -411,9 +415,10 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
                 )}
               </div>
               <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto gap-0.5 empty:hidden')}>
-                {orderHeaderActions(actions).map(({ action, index }) => (
+                {orderHeaderActions(actions).map(({ action, index }, position, ordered) => (
                   <SettingsActionChip
                     key={action.id ?? action.label}
+                    edge={position === ordered.length - 1 ? 'end' : undefined}
                     // Save answers Mod+S here (the listener above), so its tooltip says so.
                     action={
                       action.id === 'save' && !action.shortcut
