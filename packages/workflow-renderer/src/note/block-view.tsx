@@ -1064,7 +1064,7 @@ export function NoteBlockView({
                     <span className='relative size-3.5'>
                       <Expand
                         className={cn(
-                          'absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+                          'absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 ease-in-out motion-reduce:transition-none',
                           isExpanded
                             ? 'scale-[0.25] opacity-0 blur-[4px]'
                             : 'scale-100 opacity-100 blur-none'
@@ -1072,7 +1072,7 @@ export function NoteBlockView({
                       />
                       <ChevronsDownUp
                         className={cn(
-                          'absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+                          'absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 ease-in-out motion-reduce:transition-none',
                           isExpanded
                             ? 'scale-100 opacity-100 blur-none'
                             : 'scale-[0.25] opacity-0 blur-[4px]'

@@ -195,13 +195,18 @@
    * Tailwind's gentle default. The same curve is `EASE_OUT` in `@sim/emcn` for framer-motion.
    */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /**
+   * The ease-in-out for something already on screen that moves or resizes (`ease-in-out`): a
+   * tab's indicator, a section opening in place. The same curve is `EASE_IN_OUT` in `@sim/emcn`.
+   */
+  --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
 
   --animate-running-hatch-scroll: running-hatch-scroll 900ms linear infinite;
   --animate-stream-fade-in: stream-fade-in 300ms ease-out forwards;
-  --animate-slide-in-bottom: slide-in-bottom 400ms cubic-bezier(0.16, 1, 0.3, 1);
-  /* Deliberately slower than tw-animate-css's own 200ms ease-out default. */
-  --animate-collapsible-down: collapsible-down 300ms cubic-bezier(0.4, 0, 0.2, 1);
-  --animate-collapsible-up: collapsible-up 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-slide-in-bottom: slide-in-bottom 400ms var(--ease-out);
+  /* Opening is deliberately slower than tw-animate-css's own 200ms; closing is shorter. */
+  --animate-collapsible-down: collapsible-down 300ms var(--ease-in-out);
+  --animate-collapsible-up: collapsible-up 200ms var(--ease-in-out);
 }
 
 /**

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from 'react'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
+import { EASE_IN_OUT } from '../../lib/motion'
 
 interface AnimatedNumberProps {
   value: number
@@ -26,7 +27,7 @@ export function AnimatedNumber({ value, maximumFractionDigits = 2 }: AnimatedNum
     }
     const animation = animate(displayed, value, {
       duration: 0.28,
-      ease: 'easeInOut',
+      ease: EASE_IN_OUT,
     })
     return () => animation.stop()
   }, [displayed, value, reducedMotion])

@@ -40,6 +40,13 @@
  *   emcn. Press feedback is emcn's `pressScaleClass` (97%, never while disabled, none under reduced
  *   motion), so every pressable control sinks the same way. Read in UI modules, the shells and the
  *   canvas renderer.
+ * - `raw-easing` (`sim-styling.md` "Tailwind" 5): the `ease-in` class, a class token whose
+ *   arbitrary value holds a `cubic-bezier(` (`ease-[…]`, `[transition-timing-function:…]`), or a
+ *   framer-motion `ease:` written as an array or a named curve. Motion takes one of two curves,
+ *   `--ease-out`/`EASE_OUT` and `--ease-in-out`/`EASE_IN_OUT`, so every surface moves alike;
+ *   `ease-in` starts slow and makes a response feel late. A constant-speed `ease: 'linear'` (a
+ *   loop) and plain CSS text in a string are not counted. Read in UI modules, the shells, emcn's
+ *   own source and the canvas renderer.
  * - `arbitrary-radius-shadow` (`sim-styling.md` "Never"): a `rounded-[…]`
  *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
  *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`). It owns the retired
@@ -112,6 +119,8 @@ const FIXES = {
     'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale, translate or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
   'transition-all':
     'Name the properties that change: `transition-colors`, `transition-opacity`, `transition-[opacity,scale]` (Tailwind v4 `scale-*`/`translate-*` write `scale`/`translate`, not `transform`). `transition-all` also animates a border width or a layout size that should jump (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'raw-easing':
+    'Use `ease-out` / `EASE_OUT` for a surface entering or leaving, `ease-in-out` / `EASE_IN_OUT` for something moving on screen; never a literal curve or `ease-in` (.claude/rules/sim-styling.md "Tailwind" 5).',
   'press-scale':
     'Use `pressScaleClass` from `@sim/emcn` (with `scale` in the transition list), or a `Chip`/`Button` variant that already takes it; a bare or full-width control answers a press with its tint (.claude/rules/sim-styling.md "Tailwind" 4).',
   'selection-colour':
@@ -490,6 +499,28 @@ const SCALE_UTILITY = /^-?scale-/
 /** A variant chain that applies while pressed: `active:`, `motion-safe:active:not-disabled:`. */
 const PRESS_VARIANT = /(?:^|:)active:/
 
+/** An arbitrary value holding a literal curve: `ease-[cubic-bezier(…)]`, `[transition-timing-function:cubic-bezier(…)]`. */
+const ARBITRARY_CURVE = /\[[^\]]*cubic-bezier\(/
+
+const isRawEasingClass = (token: string) => {
+  const utility = utilityOf(token)
+  return utility === 'ease-in' || ARBITRARY_CURVE.test(utility)
+}
+
+/** A framer-motion `ease:` written as a curve array or a named curve instead of a shared constant. */
+function findRawFramerEases(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'ObjectProperty' || propertyKeyName(node) !== 'ease') return
+    const value = unwrap(node.value as Node)
+    const name = stringValue(value)
+    if (value?.type !== 'ArrayExpression' && (name === undefined || name === 'linear')) return
+    const detail = name === undefined ? 'ease: […]' : `ease: '${name}'`
+    violations.push({ rule: 'raw-easing', file, line: lineOf(node), detail })
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) => (f.inSim || f.shell) && !f.test && /text-\[\d/.test(f.source),
@@ -566,6 +597,15 @@ const CHECKS: Array<Check<StylingRule>> = [
         'transition-all',
         (token) => utilityOf(token) === 'transition-all'
       ),
+  },
+  {
+    wants: (f) =>
+      (f.styled || f.chrome || (RENDERER_MODULE.test(f.path) && !f.test)) &&
+      /\bease-in\b|cubic-bezier\(|\bease\s*:/.test(f.source),
+    find: (f, program) => [
+      ...findTokens(f.path, program, 'raw-easing', isRawEasingClass),
+      ...findRawFramerEases(f.path, program),
+    ],
   },
   {
     wants: (f) =>

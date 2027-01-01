@@ -20,6 +20,8 @@
   --text-md: 16px;
   /* The platform's strong ease-out, as in apps/sim's globals.css, for the emcn and workflow-renderer classes. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Its ease-in-out, as in apps/sim's globals.css. */
+  --ease-in-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @theme inline {

@@ -24,6 +24,7 @@ import {
 import { Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { horizontalWheelPosition } from '../../lib/horizontal-wheel'
+import { EASE_IN_OUT } from '../../lib/motion'
 import { Button } from '../button/button'
 import { forcedColorsSelectedClass } from '../chip/chrome'
 import { OverflowText } from '../overflow-text/overflow-text'
@@ -38,7 +39,7 @@ import { TabStripAction } from './action'
 
 const DRAG_EDGE_ZONE = 40
 const DRAG_SCROLL_SPEED = 8
-const TAB_TRANSITION = { duration: 0.1, ease: [0.2, 0, 0, 1] as const }
+const TAB_TRANSITION = { duration: 0.1, ease: EASE_IN_OUT }
 /**
  * Fixed duration for bringing the active tab into view. Native smooth scrolling
  * takes longer the further it travels, so a crowded strip crawled across dozens

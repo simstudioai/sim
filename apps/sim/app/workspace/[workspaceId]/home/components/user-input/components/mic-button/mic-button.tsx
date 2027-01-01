@@ -100,7 +100,7 @@ export const MicButton = memo(function MicButton({
         >
           <span
             className={cn(
-              'absolute inset-0 flex items-center justify-center transition-[opacity,filter,scale] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+              'absolute inset-0 flex items-center justify-center transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
               isListening ? 'scale-100 opacity-100 blur-none' : 'scale-[0.25] opacity-0 blur-[4px]'
             )}
           >
@@ -109,7 +109,7 @@ export const MicButton = memo(function MicButton({
           <Mic
             strokeWidth='1.25'
             className={cn(
-              'size-4 transition-[opacity,filter,scale] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+              'size-4 transition-[opacity,filter,scale] duration-300 ease-in-out motion-reduce:transition-none',
               isListening ? 'scale-[0.25] opacity-0 blur-[4px]' : 'scale-100 opacity-100 blur-none'
             )}
           />

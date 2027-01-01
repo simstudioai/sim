@@ -5,6 +5,15 @@
  */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const
 
+/**
+ * The platform's ease-in-out, for something already on screen that moves or resizes (a tab's
+ * indicator, a toast settling into its stack, a number rolling), as a framer-motion cubic-bezier.
+ * The same curve is the `--ease-in-out` theme token in `globals.css` (the `ease-in-out` utility).
+ *
+ * @public The `raw-easing` audit names it as the replacement for a literal curve in `apps/*`.
+ */
+export const EASE_IN_OUT = [0.2, 0, 0, 1] as const
+
 let reducedMotionQuery: MediaQueryList | null = null
 
 /**
