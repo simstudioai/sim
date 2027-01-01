@@ -175,3 +175,31 @@ describe('render-browser-global', () => {
     expect(hits('apps/sim/scripts/fixtures/page.tsx', flagged, 'render-browser-global')).toEqual([])
   })
 })
+
+describe('static-external-store', () => {
+  const HOOK = 'apps/sim/hooks/use-can-go-back.ts'
+
+  it('flags useSyncExternalStore with a subscribe that subscribes to nothing', () => {
+    const source = [
+      'const subscribe = () => () => {}',
+      'function subscribeToNothing() { return () => {} }',
+      'export function useA() { return useSyncExternalStore(subscribe, read, () => false) }',
+      'export function useB() { return React.useSyncExternalStore(subscribeToNothing, read, () => false) }',
+      'export function useC() { return useSyncExternalStore(() => () => {}, read, () => false) }',
+    ].join('\n')
+    expect(lines(HOOK, source, 'static-external-store')).toEqual([3, 4, 5])
+  })
+
+  it('leaves real subscriptions, useHydrated itself and tests alone', () => {
+    const source = [
+      'const subscribe = (onChange) => { window.addEventListener("online", onChange); return () => window.removeEventListener("online", onChange) }',
+      'export function useOnline() { return useSyncExternalStore(subscribe, () => navigator.onLine, () => true) }',
+      'export function useStore() { return useSyncExternalStore(store.subscribe, store.get, store.get) }',
+    ].join('\n')
+    expect(hits(HOOK, source, 'static-external-store')).toEqual([])
+    const empty =
+      'const subscribeToNothing = () => () => {}\nexport function useHydrated() { return useSyncExternalStore(subscribeToNothing, () => true, () => false) }'
+    expect(hits('apps/sim/hooks/use-hydrated.ts', empty, 'static-external-store')).toEqual([])
+    expect(hits('apps/sim/hooks/use-x.test.ts', empty, 'static-external-store')).toEqual([])
+  })
+})

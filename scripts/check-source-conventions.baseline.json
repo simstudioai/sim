@@ -1181,5 +1181,6 @@
   "find-highlight": {},
   "render-browser-global": {},
   "icon-button-resize": {},
-  "empty-line-action": {}
+  "empty-line-action": {},
+  "static-external-store": {}
 }

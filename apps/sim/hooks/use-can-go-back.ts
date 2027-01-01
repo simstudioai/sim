@@ -1,11 +1,9 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { useHydrated } from '@/hooks/use-hydrated'
 
 /** Chromium's Navigation API slice (absent from TS lib.dom). */
 type NavigationHistory = { canGoBack: boolean }
-
-const subscribe = () => () => {}
 
 function readCanGoBack() {
   const navigation = (window as { navigation?: NavigationHistory }).navigation
@@ -19,5 +17,5 @@ function readCanGoBack() {
  * origin. False on the server, so a Back button never shows on a page opened directly.
  */
 export function useCanGoBack(): boolean {
-  return useSyncExternalStore(subscribe, readCanGoBack, () => false)
+  return useHydrated() && readCanGoBack()
 }
