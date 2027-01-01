@@ -196,6 +196,7 @@ export function ShareModal({
                 {
                   custom: (
                     <Chip
+                      edge='start'
                       leftIcon={copied ? Check : Link}
                       onClick={() =>
                         void copy(saved.url).then((ok) => {

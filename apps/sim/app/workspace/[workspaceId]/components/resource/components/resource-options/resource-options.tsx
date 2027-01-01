@@ -206,11 +206,14 @@ export const ResourceOptions = memo(function ResourceOptions({
             {sortChip && <SortChip {...sortChip} />}
           </div>
         )}
+        {/* With a search, a narrow bar puts the selection on its own row, pulled out by the count's
+            padding so the count starts on the search's edge, as the aside does below. */}
         {selection && (
           <div
             className={cn(
               'flex min-w-0 items-center empty:hidden @4xl/toolbar:shrink-0',
-              search && '@max-lg/toolbar:order-last @max-lg/toolbar:basis-full'
+              search &&
+                '@max-lg/toolbar:order-last @max-lg/toolbar:-ml-2 @max-lg/toolbar:basis-full'
             )}
           >
             {selection}

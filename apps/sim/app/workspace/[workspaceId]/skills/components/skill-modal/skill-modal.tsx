@@ -96,7 +96,13 @@ export function SkillModal({
           secondaryActions={
             isEditing
               ? undefined
-              : [{ custom: <SkillImportButton onImport={skill.seed} disabled={saving} /> }]
+              : [
+                  {
+                    custom: (
+                      <SkillImportButton edge='start' onImport={skill.seed} disabled={saving} />
+                    ),
+                  },
+                ]
           }
           onCancel={() => onOpenChange(false)}
           primaryAction={{
