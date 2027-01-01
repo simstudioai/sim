@@ -144,14 +144,6 @@ function operationFields(
   }
 }
 
-const TIMESTAMP_WAND = {
-  enabled: true,
-  prompt:
-    'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-  placeholder: 'Describe the date and time',
-  generationType: 'timestamp',
-} as const
-
 const BOOLEAN_OPTIONS = (defaultLabel: string) => [
   { label: defaultLabel, id: '' },
   { label: 'Yes', id: 'true' },
@@ -383,15 +375,6 @@ export const FreshdeskBlock: BlockConfig = {
       canvasNoun: 'a query',
       condition: { field: 'operation', value: 'search_tickets' },
       required: { field: 'operation', value: 'search_tickets' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a Freshdesk ticket filter query of at most 512 characters.
-Fields: status (2 open, 3 pending, 4 resolved, 5 closed), priority (1 low, 2 medium, 3 high, 4 urgent), agent_id, group_id, tag, type, due_by, fr_due_by, created_at, updated_at, closed_at, and custom fields by name.
-Join conditions with AND, OR and parentheses. Text and dates go in single quotes, numbers and booleans do not. Use :> for at least and :< for at most, with dates and numbers only. Use null for an empty field.
-Example: "urgent open tickets since January 2026" -> priority:4 AND status:2 AND created_at:>'2026-01-01'
-Return ONLY the query.`,
-        placeholder: 'Describe the tickets to find',
-      },
     },
     {
       id: 'contactQuery',
@@ -401,15 +384,6 @@ Return ONLY the query.`,
       canvasNoun: 'a query',
       condition: { field: 'operation', value: 'filter_contacts' },
       required: { field: 'operation', value: 'filter_contacts' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a Freshdesk contact filter query of at most 512 characters.
-Fields: active, company_id, twitter_id, email, phone, mobile, tag, language, time_zone, created_at, updated_at, and custom fields by name.
-Join conditions with AND, OR and parentheses. Text and dates go in single quotes, numbers and booleans do not. Use :> for at least and :< for at most, with dates and numbers only.
-Example: "verified contacts of company 2331" -> active:true AND company_id:2331
-Return ONLY the query.`,
-        placeholder: 'Describe the contacts to find',
-      },
     },
     {
       id: 'companyQuery',
@@ -419,15 +393,6 @@ Return ONLY the query.`,
       canvasNoun: 'a query',
       condition: { field: 'operation', value: 'filter_companies' },
       required: { field: 'operation', value: 'filter_companies' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a Freshdesk company filter query of at most 512 characters.
-Fields: domain, created_at, updated_at, and custom fields by name.
-Join conditions with AND, OR and parentheses. Text and dates go in single quotes, numbers and booleans do not. Use :> for at least and :< for at most, with dates and numbers only.
-Example: "companies created in October 2026" -> created_at:>'2026-10-01' AND created_at:<'2026-10-31'
-Return ONLY the query.`,
-        placeholder: 'Describe the companies to find',
-      },
     },
     {
       id: 'term',
@@ -626,7 +591,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T17:00:00Z',
       condition: { field: 'operation', value: TICKET_FIELD_OPERATIONS },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'firstResponseDueBy',
@@ -635,7 +599,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-30T17:00:00Z',
       condition: { field: 'operation', value: TICKET_FIELD_OPERATIONS },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'internalAgentId',
@@ -957,7 +920,6 @@ Return ONLY the query.`,
         value: ['list_tickets', 'list_contacts', 'list_companies'],
       },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'orderBy',
@@ -1229,7 +1191,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: TIME_ENTRY_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'executedAt',
@@ -1238,7 +1199,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: TIME_ENTRY_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'agentFilter',
@@ -1255,7 +1215,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_time_entries' },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'executedBefore',
@@ -1264,7 +1223,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T23:59:59Z',
       condition: { field: 'operation', value: 'list_time_entries' },
       mode: 'advanced',
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'billableFilter',

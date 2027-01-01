@@ -64,19 +64,6 @@ const OPERATION_FIELD_IDS = Object.values(OPERATION_FIELDS).flatMap((fields) =>
   Object.values(fields)
 )
 
-const ISO_TIMESTAMP_WAND = {
-  enabled: true,
-  prompt: `Generate an ISO 8601 timestamp in UTC based on the user's description, in the format YYYY-MM-DDTHH:MM:SSZ.
-Examples:
-- "yesterday" -> Yesterday's date at 00:00:00Z
-- "last Monday at 9am" -> Last Monday at 09:00:00Z
-- "30 days ago" -> The date 30 days ago at 00:00:00Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-  placeholder: 'Describe the time (e.g., "7 days ago")...',
-  generationType: 'timestamp',
-} as const
-
 export const MailchimpBlock: BlockConfig = {
   type: 'mailchimp',
   hideFromToolbar: true,
@@ -1511,7 +1498,6 @@ export const MailchimpBlock: BlockConfig = {
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_members'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'beforeLastChanged',
@@ -1520,7 +1506,6 @@ export const MailchimpBlock: BlockConfig = {
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_members'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'sinceTimestampOpt',
@@ -1529,7 +1514,6 @@ export const MailchimpBlock: BlockConfig = {
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_members'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'vipOnly',
@@ -1553,19 +1537,6 @@ export const MailchimpBlock: BlockConfig = {
       placeholder: 'Comma-separated (e.g., open,click,bounce)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_member_activity'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Mailchimp member activity types based on the user's description.
-
-Allowed values: bounce, click, conversation, ecommerce_signup, event, web_engagement, generic_signup, landing_page_signup, marketing_permission, note, open, order, postcard_sent, sent, signup, squatter_signup, unsub, website_signup, survey_response, sms_bulk_sent, inbox_thread, qbo_payment_link, video_call_transcripts, whatsapp_bulk_sent, whatsapp_delivered
-
-### EXAMPLES
-"opens and clicks" -> open,click
-"signups from any source" -> signup,generic_signup,landing_page_signup,website_signup
-
-Return ONLY the comma-separated list - no explanations.`,
-        placeholder: 'Describe the activity to include...',
-      },
     },
     {
       id: 'note',
@@ -1589,17 +1560,6 @@ Return ONLY the comma-separated list - no explanations.`,
       type: 'long-input',
       placeholder: 'JSON object of string values (e.g., {"plan": "pro"})',
       condition: { field: 'operation', value: ['add_member_event'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of event properties for a Mailchimp member event based on the user's description. Every value must be a string.
-
-### EXAMPLE OUTPUT
-{"plan": "pro", "seats": "5"}
-
-Return ONLY the JSON object - no explanations or markdown.`,
-        placeholder: 'Describe the event details...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'occurredAt',
@@ -1608,7 +1568,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'ISO 8601 date-time (default: now)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['add_member_event'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'isSyncing',
@@ -1640,23 +1599,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'JSON object (required for variate campaigns)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_campaign', 'update_campaign'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of A/B test (variate) settings for a Mailchimp campaign based on the user's description.
-
-### FIELDS
-- winner_criteria (required): "opens", "clicks", "manual", or "total_revenue"
-- wait_time: minutes to wait before picking a winner, in whole hours (e.g., 240)
-- test_size: percentage of recipients in the test, 10-100
-- subject_lines, from_names, reply_to_addresses, send_times: arrays of values to test
-
-### EXAMPLE OUTPUT
-{"winner_criteria": "opens", "wait_time": 240, "test_size": 20, "subject_lines": ["Big news", "You will want to see this"]}
-
-Return ONLY the JSON object - no explanations or markdown.`,
-        placeholder: 'Describe the A/B test...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'rssOptions',
@@ -1665,23 +1607,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'JSON object with feed_url and frequency (required for RSS campaigns)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_campaign', 'update_campaign'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of RSS options for a Mailchimp RSS campaign based on the user's description.
-
-### FIELDS
-- feed_url (required): the RSS feed URL
-- frequency (required): "daily", "weekly", or "monthly"
-- schedule: optional object with hour (0-23) and daily_send / weekly_send_day / monthly_send_date
-- constrain_rss_img: whether to constrain image width
-
-### EXAMPLE OUTPUT
-{"feed_url": "https://example.com/feed.xml", "frequency": "weekly", "schedule": {"hour": 9, "weekly_send_day": "monday"}}
-
-Return ONLY the JSON object - no explanations or markdown.`,
-        placeholder: 'Describe the RSS feed and schedule...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'tracking',
@@ -1722,7 +1647,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_campaigns', 'get_campaign_reports'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'beforeSendTime',
@@ -1731,7 +1655,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_campaigns', 'get_campaign_reports'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'sinceCreateTime',
@@ -1740,7 +1663,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_campaigns', 'get_automations'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'beforeCreateTime',
@@ -1749,7 +1671,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_campaigns', 'get_automations'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'timewarp',
@@ -1800,7 +1721,6 @@ Return ONLY the JSON object - no explanations or markdown.`,
       placeholder: 'ISO 8601 date-time (e.g., 2024-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_campaign_email_activity'] },
-      wandConfig: ISO_TIMESTAMP_WAND,
     },
     {
       id: 'filterBots',

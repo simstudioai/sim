@@ -70,21 +70,6 @@ const SCOPED_FIELDS: Record<string, readonly string[]> = {
   perPage: ['freshsales_list_sales_activities', 'freshsales_search'],
 }
 
-const TIMESTAMP_WAND = {
-  enabled: true,
-  prompt:
-    'Generate an ISO 8601 timestamp, such as 2026-03-31T15:00:00Z, from the description. Return ONLY the timestamp.',
-  placeholder: 'Describe the time, such as tomorrow at 3pm UTC',
-  generationType: 'timestamp',
-} as const
-
-const DATE_WAND = {
-  enabled: true,
-  prompt: 'Generate a date in YYYY-MM-DD format from the description. Return ONLY the date.',
-  placeholder: 'Describe the date, such as end of next month',
-  generationType: 'timestamp',
-} as const
-
 export const FreshsalesBlock: BlockConfig = {
   type: 'freshsales',
   name: 'Freshsales',
@@ -608,7 +593,6 @@ export const FreshsalesBlock: BlockConfig = {
       placeholder: '2026-03-31',
       condition: { field: 'operation', value: DEAL_WRITE },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'closedDate',
@@ -617,7 +601,6 @@ export const FreshsalesBlock: BlockConfig = {
       placeholder: '2026-03-31',
       condition: { field: 'operation', value: DEAL_WRITE },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'probability',
@@ -754,7 +737,6 @@ export const FreshsalesBlock: BlockConfig = {
       placeholder: '2026-03-31T15:00:00Z',
       condition: { field: 'operation', value: TASK_WRITE },
       required: { field: 'operation', value: 'freshsales_create_task' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'status',
@@ -775,7 +757,6 @@ export const FreshsalesBlock: BlockConfig = {
       placeholder: '2026-03-31T15:00:00Z',
       condition: { field: 'operation', value: APPOINTMENT_WRITE },
       required: { field: 'operation', value: 'freshsales_create_appointment' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'startDate',
@@ -784,7 +765,6 @@ export const FreshsalesBlock: BlockConfig = {
       placeholder: '2026-03-31T15:00:00Z',
       condition: { field: 'operation', value: SALES_ACTIVITY_WRITE },
       required: { field: 'operation', value: 'freshsales_create_sales_activity' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'endDate',
@@ -796,7 +776,6 @@ export const FreshsalesBlock: BlockConfig = {
         field: 'operation',
         value: ['freshsales_create_appointment', 'freshsales_create_sales_activity'],
       },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'isAllday',
@@ -1050,13 +1029,6 @@ export const FreshsalesBlock: BlockConfig = {
         value: [...CONTACT_WRITE, ...ACCOUNT_WRITE, ...DEAL_WRITE, ...SALES_ACTIVITY_WRITE],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Freshsales custom field values keyed by internal name (cf_...). Return ONLY the JSON object.',
-        placeholder: 'Describe the custom field values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deleteAssociatedContactsDeals',
