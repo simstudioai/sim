@@ -1,0 +1,1298 @@
+---
+title: Figma
+description: Read files, export images, and manage comments and webhooks in Figma
+integration:
+  type: "figma"
+  color: "#1E1E1E"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Figma](https://www.figma.com/) is a collaborative design tool where teams design interfaces, build design systems, and hand work off to developers.
+
+With the Figma block, you can:
+
+- **Read designs**: get a file or specific frames and layers as JSON, check file details and version history, and list the folders and files in a team
+- **Export images**: render frames and layers as PNG, JPG, SVG or PDF and get the images placed in a file
+- **Work with comments**: list, post, reply to and delete comments, and add or remove emoji reactions
+- **Use the design system**: read published components, component sets and styles, read and change variables, and see how a library is used (variables and library analytics need an Enterprise plan)
+- **Hand off to developers**: list, add, update and remove Dev Mode links to code, docs and tickets
+- **Manage webhooks**: create, update, pause, delete and debug webhooks for file, comment and library events
+
+To connect, create a personal access token in Figma under Settings → Security, give it the scopes your workflows need, and add it as a Figma credential in Sim.
+
+In Sim, the Figma block lets your agents turn design feedback into tickets, export frames for reviews, keep design tokens and component inventories in sync, and link designs to the code that implements them.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Read Figma files and specific nodes, check file metadata and version history, export frames and layers as PNG, JPG, SVG or PDF, and get the images placed in a file. Read, post, delete and react to comments; browse team folders and files; read published components, component sets and styles; manage Dev Mode resources; read and change variables; read library analytics; and create and manage webhooks. Variables and library analytics need a Figma Enterprise plan.
+
+## Actions
+
+### Figma Get File
+
+Read a Figma file as JSON: its document tree, components, component sets and styles. Large files can be very big, so limit the result with depth or node IDs.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `version` | string | No | Version ID to read, from Get File Versions. Defaults to the current version |
+| `ids` | string | No | Comma-separated node IDs, such as 1:2,1:3. Only those nodes, their children and their ancestors are returned |
+| `depth` | number | No | How deep into the document tree to go: 1 returns only pages, 2 pages and their top-level objects. Defaults to the whole tree |
+| `geometry` | string | No | Set to paths to include vector data |
+| `pluginData` | string | No | Comma-separated plugin IDs and/or "shared", to include data those plugins wrote to the document |
+| `branchData` | boolean | No | Include the file's branches, or its main file key when it is a branch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | File name |
+| `role` | string | Your role on the file: owner, editor or viewer |
+| `lastModified` | string | When the file was last modified \(ISO 8601\) |
+| `editorType` | string | Editor the file belongs to: figma or figjam |
+| `thumbnailUrl` | string | URL of a thumbnail |
+| `version` | string | Current version number of the file |
+| `linkAccess` | string | Share permission of the file link |
+| `schemaVersion` | number | File schema version |
+| `mainFileKey` | string | Key of the main file, when this file is a branch |
+| `document` | json | Root DOCUMENT node. Each node has id, name, type and children; other fields depend on the node type |
+| `components` | json | Components used in the file, keyed by node ID \(key, name, description, ...\) |
+| `componentSets` | json | Component sets used in the file, keyed by node ID \(key, name, description\) |
+| `styles` | json | Styles used in the file, keyed by style ID \(key, name, styleType, description\) |
+| `branches` | array | Branches of the file, when branch data was requested and the file has any |
+|   ↳ `key` | string | File key of the branch |
+|   ↳ `name` | string | Name of the branch |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `lastModified` | string | When the branch was last modified \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Figma Get File Nodes
+
+Read specific nodes of a Figma file, such as frames or layers, with their subtrees. A node ID is the node-id in a Figma URL, written with a colon (1:2).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `ids` | string | Yes | Comma-separated node IDs to read, such as 1:2,1:3 |
+| `version` | string | No | Version ID to read, from Get File Versions. Defaults to the current version |
+| `depth` | number | No | How deep below each node to go: 1 returns only its direct children. Defaults to the whole subtree |
+| `geometry` | string | No | Set to paths to include vector data |
+| `pluginData` | string | No | Comma-separated plugin IDs and/or "shared", to include data those plugins wrote to the nodes |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | File name |
+| `role` | string | Your role on the file: owner, editor or viewer |
+| `lastModified` | string | When the file was last modified \(ISO 8601\) |
+| `editorType` | string | Editor the file belongs to: figma or figjam |
+| `thumbnailUrl` | string | URL of a thumbnail |
+| `version` | string | Current version number of the file |
+| `nodes` | json | Requested nodes keyed by node ID. Each holds document \(the node tree\), components, componentSets, styles and schemaVersion; a node that does not exist is null |
+
+</ReferenceDetails>
+
+### Figma Get File Metadata
+
+Read the name, folder, creator, last editor, link access and version of a Figma file without loading its contents.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | File name |
+| `folderName` | string | Name of the folder \(project\) holding the file |
+| `lastTouchedAt` | string | When the file contents were last modified \(ISO 8601\) |
+| `creator` | object | Who created the file |
+|   ↳ `id` | string | Unique, stable user ID |
+|   ↳ `handle` | string | Name of the user |
+|   ↳ `imgUrl` | string | URL of the user's profile image |
+| `lastTouchedBy` | object | Who last modified the file contents |
+|   ↳ `id` | string | Unique, stable user ID |
+|   ↳ `handle` | string | Name of the user |
+|   ↳ `imgUrl` | string | URL of the user's profile image |
+| `thumbnailUrl` | string | URL of a thumbnail |
+| `editorType` | string | Editor the file belongs to: figma, figjam, slides, buzz, sites or make |
+| `role` | string | Your role on the file: owner, editor or viewer |
+| `linkAccess` | string | Who can open the file link: view, edit, org_view, org_edit or inherit |
+| `url` | string | URL of the file |
+| `version` | string | Current version number of the file |
+
+</ReferenceDetails>
+
+### Figma Get File Versions
+
+List the version history of a Figma file, newest first, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `pageSize` | number | No | Versions per page, up to 50 \(default 30\) |
+| `before` | number | No | Version ID; returns versions older than it. Pass the last version ID of a page to get the next page |
+| `after` | number | No | Version ID; returns versions newer than it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `versions` | array | Versions of the file |
+|   ↳ `id` | string | Version ID |
+|   ↳ `createdAt` | string | When the version was created \(ISO 8601\) |
+|   ↳ `label` | string | Label given to the version |
+|   ↳ `description` | string | Description of the version |
+|   ↳ `user` | object | The user who created the version |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail of the version |
+| `nextPage` | string | URL of the next page; null when there is none |
+| `prevPage` | string | URL of the previous page; null when there is none |
+
+</ReferenceDetails>
+
+### Figma Render Images
+
+Export nodes of a Figma file as PNG, JPG, SVG or PDF and get a download URL for each. The URLs expire after 30 days; a node that could not be rendered has a null URL.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `ids` | string | Yes | Comma-separated node IDs to render, such as 1:2,1:3 |
+| `format` | string | No | Image format: png \(default\), jpg, svg or pdf |
+| `scale` | number | No | Scale factor from 0.01 to 4 \(default 1\) |
+| `version` | string | No | Version ID to render, from Get File Versions. Defaults to the current version |
+| `svgOutlineText` | boolean | No | SVG only: draw text as outlines \(true, the default\) or keep it as selectable &lt;text&gt; elements \(false\) |
+| `svgIncludeId` | boolean | No | SVG only: add each layer name as an id attribute \(default false\) |
+| `svgIncludeNodeId` | boolean | No | SVG only: add each node ID as a data-node-id attribute \(default false\) |
+| `svgSimplifyStroke` | boolean | No | SVG only: simplify inside and outside strokes to stroke attributes where possible \(default true\) |
+| `contentsOnly` | boolean | No | Leave out content that overlaps the node \(default true\) |
+| `useAbsoluteBounds` | boolean | No | Use the full size of the node even when it is cropped or surrounded by empty space \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `images` | array | One entry per requested node |
+|   ↳ `nodeId` | string | Node ID |
+|   ↳ `url` | string | Download URL of the rendered image; null when rendering failed |
+
+</ReferenceDetails>
+
+### Figma Get Image Fills
+
+Get download URLs for every image placed in a Figma file (its image fills), keyed by the imageRef that nodes use. The URLs expire within 14 days.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `images` | array | Image fills in the file |
+|   ↳ `imageRef` | string | Image reference, matching imageRef in a node paint |
+|   ↳ `url` | string | Download URL of the image |
+
+</ReferenceDetails>
+
+### Figma List Comments
+
+List the comments and replies on a Figma file, with their reactions.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `asMarkdown` | boolean | No | Return comment text as Markdown where it applies |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comments` | array | Comments and replies on the file |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `fileKey` | string | Key of the file the comment is on |
+|   ↳ `parentId` | string | ID of the comment this one replies to; null for a top-level comment |
+|   ↳ `user` | object | The user who left the comment |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `createdAt` | string | When the comment was left \(ISO 8601\) |
+|   ↳ `resolvedAt` | string | When the comment was resolved \(ISO 8601\); null while it is open |
+|   ↳ `message` | string | Text of the comment |
+|   ↳ `orderId` | string | Number shown with a top-level comment in Figma; null for replies |
+|   ↳ `clientMeta` | json | Where the comment is pinned: canvas coordinates \{x, y\}, a frame offset \{node_id, node_offset\}, or a region with region_height, region_width and comment_pin_corner |
+|   ↳ `reactions` | array | Reactions to the comment |
+|     ↳ `user` | object | The user who reacted |
+|       ↳ `id` | string | Unique, stable user ID |
+|       ↳ `handle` | string | Name of the user |
+|       ↳ `imgUrl` | string | URL of the user's profile image |
+|     ↳ `emoji` | string | Emoji shortcode, such as :heart: |
+|     ↳ `createdAt` | string | When the reaction was left \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Figma Add Comment
+
+Post a comment on a Figma file, or reply to a top-level comment. The comment is posted as the person whose token is connected.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `message` | string | Yes | Text of the comment |
+| `commentId` | string | No | ID of the top-level comment to reply to. Replies to replies are not allowed |
+| `clientMeta` | json | No | Where to pin the comment: canvas coordinates \{"x": 100, "y": 200\}, a frame offset \{"node_id": "1:2", "node_offset": \{"x": 10, "y": 20\}\}, or either with region_height, region_width and comment_pin_corner for a region. Defaults to the canvas |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The comment that was posted |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `fileKey` | string | Key of the file the comment is on |
+|   ↳ `parentId` | string | ID of the comment this one replies to; null for a top-level comment |
+|   ↳ `user` | object | The user who left the comment |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `createdAt` | string | When the comment was left \(ISO 8601\) |
+|   ↳ `resolvedAt` | string | When the comment was resolved \(ISO 8601\); null while it is open |
+|   ↳ `message` | string | Text of the comment |
+|   ↳ `orderId` | string | Number shown with a top-level comment in Figma; null for replies |
+|   ↳ `clientMeta` | json | Where the comment is pinned: canvas coordinates \{x, y\}, a frame offset \{node_id, node_offset\}, or a region with region_height, region_width and comment_pin_corner |
+|   ↳ `reactions` | array | Reactions to the comment |
+|     ↳ `user` | object | The user who reacted |
+|       ↳ `id` | string | Unique, stable user ID |
+|       ↳ `handle` | string | Name of the user |
+|       ↳ `imgUrl` | string | URL of the user's profile image |
+|     ↳ `emoji` | string | Emoji shortcode, such as :heart: |
+|     ↳ `createdAt` | string | When the reaction was left \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Figma Delete Comment
+
+Delete a comment from a Figma file. Only the person who wrote the comment can delete it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `commentId` | string | Yes | ID of the comment to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentId` | string | ID of the deleted comment |
+| `deleted` | boolean | Whether the comment was deleted |
+
+</ReferenceDetails>
+
+### Figma List Comment Reactions
+
+List the emoji reactions on a comment in a Figma file, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `commentId` | string | Yes | ID of the comment |
+| `cursor` | string | No | Paging cursor from the previous response; the nextPage or prevPage URL also works |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reactions` | array | Reactions on the comment |
+|   ↳ `user` | object | The user who reacted |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `emoji` | string | Emoji shortcode, such as :heart: |
+|   ↳ `createdAt` | string | When the reaction was left \(ISO 8601\) |
+| `nextPage` | string | URL of the next page; null when there is none |
+| `prevPage` | string | URL of the previous page; null when there is none |
+
+</ReferenceDetails>
+
+### Figma Add Comment Reaction
+
+React to a comment in a Figma file with an emoji.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `commentId` | string | Yes | ID of the comment to react to |
+| `emoji` | string | Yes | Emoji shortcode, such as :heart: or :+1::skin-tone-2: |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentId` | string | ID of the comment |
+| `emoji` | string | Emoji that was added |
+
+</ReferenceDetails>
+
+### Figma Delete Comment Reaction
+
+Remove an emoji reaction from a comment in a Figma file. Only the person who reacted can remove it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `commentId` | string | Yes | ID of the comment |
+| `emoji` | string | Yes | Emoji shortcode of the reaction to remove, such as :heart: |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentId` | string | ID of the comment |
+| `emoji` | string | Emoji that was removed |
+
+</ReferenceDetails>
+
+### Figma Get Current User
+
+Read the Figma user the connected personal access token belongs to. Plan access tokens cannot use this.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | User ID |
+| `handle` | string | Name of the user |
+| `imgUrl` | string | URL of the user's profile image |
+| `email` | string | The user's email address |
+
+</ReferenceDetails>
+
+### Figma List Team Folders
+
+List the top-level folders (formerly projects) in a Figma team that the token can see.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | Team ID, the number after /team/ in the URL of the team page in Figma \(figma.com/files/.../team/\{teamId\}\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | Team name |
+| `folders` | array | Top-level folders in the team |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `parentFolderId` | string | ID of the parent folder; null for a top-level folder in a team |
+|   ↳ `sharingAudienceControl` | string | Who can open the folder: plan_view, plan_edit, invite_only, workspace_view or workspace_edit |
+|   ↳ `createdAt` | string | When the folder was created \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Figma List Subfolders
+
+List the folders directly inside a Figma folder that the token can see.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID, from List Team Folders or List Subfolders |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | Name of the parent folder |
+| `folders` | array | Folders directly inside it |
+|   ↳ `id` | string | Folder ID |
+|   ↳ `name` | string | Folder name |
+|   ↳ `parentFolderId` | string | ID of the parent folder; null for a top-level folder in a team |
+|   ↳ `sharingAudienceControl` | string | Who can open the folder: plan_view, plan_edit, invite_only, workspace_view or workspace_edit |
+|   ↳ `createdAt` | string | When the folder was created \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Figma List Folder Files
+
+List the files directly inside a Figma folder (formerly project).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `folderId` | string | Yes | Folder ID, from List Team Folders or List Subfolders |
+| `branchData` | boolean | No | Include the branches of each file |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | Folder name |
+| `files` | array | Files in the folder |
+|   ↳ `key` | string | File key |
+|   ↳ `name` | string | File name |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `lastModified` | string | When the file was last modified \(ISO 8601\) |
+|   ↳ `branches` | array | Branches of the file, when branch data was requested and the file has any |
+|     ↳ `key` | string | File key of the branch |
+|     ↳ `name` | string | Name of the branch |
+|     ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|     ↳ `lastModified` | string | When the branch was last modified \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Figma List Team Components
+
+List the components published to a Figma team library, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | Team ID, the number after /team/ in the URL of the team page in Figma \(figma.com/files/.../team/\{teamId\}\) |
+| `pageSize` | number | No | Results per page, up to 1000 \(default 30\) |
+| `after` | number | No | Cursor from the previous page \(cursor.after\) to get the next page |
+| `before` | number | No | Cursor \(cursor.before\) to get the previous page. Cannot be combined with after |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `components` | array | Published components |
+|   ↳ `key` | string | Unique key of the published asset |
+|   ↳ `fileKey` | string | Key of the file that holds it |
+|   ↳ `nodeId` | string | ID of its node in that file |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When it was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When it was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated it |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `containingFrame` | object | The frame it sits in |
+|     ↳ `nodeId` | string | ID of the frame node |
+|     ↳ `name` | string | Name of the frame node |
+|     ↳ `backgroundColor` | string | Background color of the frame node |
+|     ↳ `pageId` | string | ID of the page holding the frame |
+|     ↳ `pageName` | string | Name of the page holding the frame |
+|     ↳ `containingComponentSet` | object | Component set holding the frame, if any |
+|       ↳ `nodeId` | string | ID of the component set node |
+|       ↳ `name` | string | Name of the component set node |
+| `cursor` | object | Paging cursor: pass after to get the next page or before to get the previous one; null when there is nothing more |
+|   ↳ `before` | number | Cursor of the previous page |
+|   ↳ `after` | number | Cursor of the next page |
+
+</ReferenceDetails>
+
+### Figma List File Components
+
+List the components published from a Figma library file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the library file, the part after /file/ or /design/ in its URL. Must be a main file, not a branch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `components` | array | Published components |
+|   ↳ `key` | string | Unique key of the published asset |
+|   ↳ `fileKey` | string | Key of the file that holds it |
+|   ↳ `nodeId` | string | ID of its node in that file |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When it was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When it was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated it |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `containingFrame` | object | The frame it sits in |
+|     ↳ `nodeId` | string | ID of the frame node |
+|     ↳ `name` | string | Name of the frame node |
+|     ↳ `backgroundColor` | string | Background color of the frame node |
+|     ↳ `pageId` | string | ID of the page holding the frame |
+|     ↳ `pageName` | string | Name of the page holding the frame |
+|     ↳ `containingComponentSet` | object | Component set holding the frame, if any |
+|       ↳ `nodeId` | string | ID of the component set node |
+|       ↳ `name` | string | Name of the component set node |
+
+</ReferenceDetails>
+
+### Figma Get Component
+
+Read a published component by its key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `key` | string | Yes | Component key, from a component list or the key field of a component in a file |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `component` | object | The component |
+|   ↳ `key` | string | Unique key of the published asset |
+|   ↳ `fileKey` | string | Key of the file that holds it |
+|   ↳ `nodeId` | string | ID of its node in that file |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When it was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When it was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated it |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `containingFrame` | object | The frame it sits in |
+|     ↳ `nodeId` | string | ID of the frame node |
+|     ↳ `name` | string | Name of the frame node |
+|     ↳ `backgroundColor` | string | Background color of the frame node |
+|     ↳ `pageId` | string | ID of the page holding the frame |
+|     ↳ `pageName` | string | Name of the page holding the frame |
+|     ↳ `containingComponentSet` | object | Component set holding the frame, if any |
+|       ↳ `nodeId` | string | ID of the component set node |
+|       ↳ `name` | string | Name of the component set node |
+
+</ReferenceDetails>
+
+### Figma List Team Component Sets
+
+List the component sets (components with variants) published to a Figma team library, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | Team ID, the number after /team/ in the URL of the team page in Figma \(figma.com/files/.../team/\{teamId\}\) |
+| `pageSize` | number | No | Results per page \(default 30\) |
+| `after` | number | No | Cursor from the previous page \(cursor.after\) to get the next page |
+| `before` | number | No | Cursor \(cursor.before\) to get the previous page. Cannot be combined with after |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `componentSets` | array | Published component sets |
+|   ↳ `key` | string | Unique key of the published asset |
+|   ↳ `fileKey` | string | Key of the file that holds it |
+|   ↳ `nodeId` | string | ID of its node in that file |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When it was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When it was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated it |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `containingFrame` | object | The frame it sits in |
+|     ↳ `nodeId` | string | ID of the frame node |
+|     ↳ `name` | string | Name of the frame node |
+|     ↳ `backgroundColor` | string | Background color of the frame node |
+|     ↳ `pageId` | string | ID of the page holding the frame |
+|     ↳ `pageName` | string | Name of the page holding the frame |
+|     ↳ `containingComponentSet` | object | Component set holding the frame, if any |
+|       ↳ `nodeId` | string | ID of the component set node |
+|       ↳ `name` | string | Name of the component set node |
+| `cursor` | object | Paging cursor: pass after to get the next page or before to get the previous one; null when there is nothing more |
+|   ↳ `before` | number | Cursor of the previous page |
+|   ↳ `after` | number | Cursor of the next page |
+
+</ReferenceDetails>
+
+### Figma List File Component Sets
+
+List the component sets published from a Figma library file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the library file, the part after /file/ or /design/ in its URL. Must be a main file, not a branch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `componentSets` | array | Published component sets |
+|   ↳ `key` | string | Unique key of the published asset |
+|   ↳ `fileKey` | string | Key of the file that holds it |
+|   ↳ `nodeId` | string | ID of its node in that file |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When it was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When it was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated it |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `containingFrame` | object | The frame it sits in |
+|     ↳ `nodeId` | string | ID of the frame node |
+|     ↳ `name` | string | Name of the frame node |
+|     ↳ `backgroundColor` | string | Background color of the frame node |
+|     ↳ `pageId` | string | ID of the page holding the frame |
+|     ↳ `pageName` | string | Name of the page holding the frame |
+|     ↳ `containingComponentSet` | object | Component set holding the frame, if any |
+|       ↳ `nodeId` | string | ID of the component set node |
+|       ↳ `name` | string | Name of the component set node |
+
+</ReferenceDetails>
+
+### Figma Get Component Set
+
+Read a published component set by its key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `key` | string | Yes | Component set key, from a component set list |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `componentSet` | object | The component set |
+|   ↳ `key` | string | Unique key of the published asset |
+|   ↳ `fileKey` | string | Key of the file that holds it |
+|   ↳ `nodeId` | string | ID of its node in that file |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When it was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When it was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated it |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `containingFrame` | object | The frame it sits in |
+|     ↳ `nodeId` | string | ID of the frame node |
+|     ↳ `name` | string | Name of the frame node |
+|     ↳ `backgroundColor` | string | Background color of the frame node |
+|     ↳ `pageId` | string | ID of the page holding the frame |
+|     ↳ `pageName` | string | Name of the page holding the frame |
+|     ↳ `containingComponentSet` | object | Component set holding the frame, if any |
+|       ↳ `nodeId` | string | ID of the component set node |
+|       ↳ `name` | string | Name of the component set node |
+
+</ReferenceDetails>
+
+### Figma List Team Styles
+
+List the styles published to a Figma team library, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | Team ID, the number after /team/ in the URL of the team page in Figma \(figma.com/files/.../team/\{teamId\}\) |
+| `pageSize` | number | No | Results per page \(default 30\) |
+| `after` | number | No | Cursor from the previous page \(cursor.after\) to get the next page |
+| `before` | number | No | Cursor \(cursor.before\) to get the previous page. Cannot be combined with after |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `styles` | array | Published styles |
+|   ↳ `key` | string | Unique key of the style |
+|   ↳ `fileKey` | string | Key of the file that holds the style |
+|   ↳ `nodeId` | string | ID of the style node in that file |
+|   ↳ `styleType` | string | Style type: FILL, TEXT, EFFECT or GRID |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name of the style |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When the style was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When the style was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated the style |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `sortPosition` | string | User-set sort order of the style |
+| `cursor` | object | Paging cursor: pass after to get the next page or before to get the previous one; null when there is nothing more |
+|   ↳ `before` | number | Cursor of the previous page |
+|   ↳ `after` | number | Cursor of the next page |
+
+</ReferenceDetails>
+
+### Figma List File Styles
+
+List the styles published from a Figma library file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the library file, the part after /file/ or /design/ in its URL. Must be a main file, not a branch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `styles` | array | Published styles |
+|   ↳ `key` | string | Unique key of the style |
+|   ↳ `fileKey` | string | Key of the file that holds the style |
+|   ↳ `nodeId` | string | ID of the style node in that file |
+|   ↳ `styleType` | string | Style type: FILL, TEXT, EFFECT or GRID |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name of the style |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When the style was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When the style was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated the style |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `sortPosition` | string | User-set sort order of the style |
+
+</ReferenceDetails>
+
+### Figma Get Style
+
+Read a published style by its key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `key` | string | Yes | Style key, from a style list or the key field of a style in a file |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `style` | object | The style |
+|   ↳ `key` | string | Unique key of the style |
+|   ↳ `fileKey` | string | Key of the file that holds the style |
+|   ↳ `nodeId` | string | ID of the style node in that file |
+|   ↳ `styleType` | string | Style type: FILL, TEXT, EFFECT or GRID |
+|   ↳ `thumbnailUrl` | string | URL of a thumbnail |
+|   ↳ `name` | string | Name of the style |
+|   ↳ `description` | string | Description entered by the publisher |
+|   ↳ `createdAt` | string | When the style was created \(ISO 8601\) |
+|   ↳ `updatedAt` | string | When the style was last updated \(ISO 8601\) |
+|   ↳ `user` | object | The user who last updated the style |
+|     ↳ `id` | string | Unique, stable user ID |
+|     ↳ `handle` | string | Name of the user |
+|     ↳ `imgUrl` | string | URL of the user's profile image |
+|   ↳ `sortPosition` | string | User-set sort order of the style |
+
+</ReferenceDetails>
+
+### Figma List Dev Resources
+
+List the dev resources (links to code, docs or tickets shown in Dev Mode) in a Figma file, optionally only those on some nodes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the file, the part after /file/ or /design/ in its URL. Must be a main file, not a branch |
+| `nodeIds` | string | No | Comma-separated node IDs, such as 1:2,1:3. Defaults to every node in the file |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `devResources` | array | Dev resources in the file |
+|   ↳ `id` | string | Dev resource ID |
+|   ↳ `name` | string | Name of the dev resource |
+|   ↳ `url` | string | URL the dev resource links to |
+|   ↳ `fileKey` | string | Key of the file it belongs to |
+|   ↳ `nodeId` | string | ID of the node it is attached to |
+
+</ReferenceDetails>
+
+### Figma Create Dev Resources
+
+Attach dev resources (links to code, docs or tickets shown in Dev Mode) to nodes in one or more Figma files. A node holds at most 10, and links that fail are listed in errors.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `devResources` | json | Yes | Dev resources to create, as a JSON array of \{"name", "url", "fileKey", "nodeId"\}, such as \[\{"name": "Button.tsx", "url": "https://github.com/acme/app/blob/main/Button.tsx", "fileKey": "abc123", "nodeId": "1:2"\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `devResources` | array | Dev resources that were created |
+|   ↳ `id` | string | Dev resource ID |
+|   ↳ `name` | string | Name of the dev resource |
+|   ↳ `url` | string | URL the dev resource links to |
+|   ↳ `fileKey` | string | Key of the file it belongs to |
+|   ↳ `nodeId` | string | ID of the node it is attached to |
+| `errors` | array | Dev resources that could not be created, and why |
+|   ↳ `fileKey` | string | File key of the failed entry |
+|   ↳ `nodeId` | string | Node ID of the failed entry |
+|   ↳ `error` | string | Why it failed |
+
+</ReferenceDetails>
+
+### Figma Update Dev Resources
+
+Rename dev resources or change their links, across one or more Figma files. Entries that fail are listed in errors.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `devResources` | json | Yes | Dev resources to change, as a JSON array of \{"id", "name"?, "url"?\}, such as \[\{"id": "123", "url": "https://github.com/acme/app/pull/42"\}] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `updatedIds` | array | IDs of the dev resources that were updated |
+| `errors` | array | Dev resources that could not be updated, and why |
+|   ↳ `id` | string | ID of the failed entry |
+|   ↳ `error` | string | Why it failed |
+
+</ReferenceDetails>
+
+### Figma Delete Dev Resource
+
+Remove a dev resource from a Figma file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the file, the part after /file/ or /design/ in its URL. Must be a main file, not a branch |
+| `devResourceId` | string | Yes | ID of the dev resource, from List Dev Resources |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `devResourceId` | string | ID of the deleted dev resource |
+| `deleted` | boolean | Whether the dev resource was deleted |
+
+</ReferenceDetails>
+
+### Figma Get Local Variables
+
+List the variables and variable collections created in a Figma file, with their values in every mode, plus remote variables the file uses. Enterprise plans only (full members of an Enterprise org).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `variables` | array | Variables \(id, name, key, variableCollectionId, resolvedType, valuesByMode, remote, description, hiddenFromPublishing, scopes, codeSyntax, deletedButReferenced\) |
+| `variableCollections` | array | Variable collections \(id, name, key, modes, defaultModeId, remote, hiddenFromPublishing, variableIds, and isExtension, parentVariableCollectionId, rootVariableCollectionId, variableOverrides for extended collections\) |
+
+</ReferenceDetails>
+
+### Figma Get Published Variables
+
+List the variables and variable collections a Figma library file publishes. Modes and values are left out; use Get Local Variables for those. Enterprise plans only.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the library file, the part after /file/ or /design/ in its URL. Must be a main file, not a branch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `variables` | array | Published variables \(id, subscribed_id, name, key, variableCollectionId, resolvedDataType, updatedAt\) |
+| `variableCollections` | array | Published variable collections \(id, subscribed_id, name, key, updatedAt\) |
+
+</ReferenceDetails>
+
+### Figma Update Variables
+
+Create, update and delete variable collections, modes and variables in a Figma file, and set variable values per mode, all in one atomic change. Enterprise plans only: needs a full member of an Enterprise org with edit access to the file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | File key, the part after /file/ or /design/ in a Figma file URL \(figma.com/design/\{fileKey\}/...\). A branch key also works |
+| `variableCollections` | json | No | JSON array of collection changes. Each has action \(CREATE, UPDATE or DELETE\) and id; creating takes name and may take a temporary id and initialModeId, such as \[\{"action": "CREATE", "id": "tmp_collection", "name": "Colors", "initialModeId": "tmp_light"\}\] |
+| `variableModes` | json | No | JSON array of mode changes. Each has action and id; creating takes name and variableCollectionId, updating takes variableCollectionId, such as \[\{"action": "CREATE", "id": "tmp_dark", "name": "Dark", "variableCollectionId": "tmp_collection"\}\]. A collection holds at most 40 modes |
+| `variables` | json | No | JSON array of variable changes. Each has action and id; creating takes name, variableCollectionId and resolvedType \(BOOLEAN, FLOAT, STRING or COLOR\), and may take description, hiddenFromPublishing, scopes and codeSyntax |
+| `variableModeValues` | json | No | JSON array of values to set, each \{"variableId", "modeId", "value"\}. A color value is \{"r", "g", "b", "a"\} from 0 to 1; an alias is \{"type": "VARIABLE_ALIAS", "id": "&lt;variable id&gt;"\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tempIdToRealId` | json | The real ID of each object created, keyed by the temporary ID it was given |
+
+</ReferenceDetails>
+
+### Figma Get Library Actions
+
+Weekly counts of how often the components, styles or variables of a Figma library were inserted and detached, by asset or by team. Enterprise plans only.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the library file, the part after /file/ or /design/ in its URL |
+| `assetType` | string | Yes | Which assets to report on: component, style or variable |
+| `groupBy` | string | Yes | Break the data down by asset or by team |
+| `startDate` | string | No | Earliest week to include, as YYYY-MM-DD, rounded back to the start of its week. Defaults to a year ago |
+| `endDate` | string | No | Latest week to include, as YYYY-MM-DD, rounded forward to the end of its week. Defaults to the latest computed week |
+| `cursor` | string | No | Cursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rows` | array | One row per week and asset or team: week, insertions and detachments, plus component_key, component_name, component_set_key, component_set_name \(components\), style_key, style_name, style_type \(styles\), variable_key, variable_name, variable_type, collection_key, collection_name \(variables\), or team_name and workspace_name when grouped by team |
+| `hasNextPage` | boolean | Whether there is another page |
+| `nextCursor` | string | Pass as cursor to get the next page; null when there is none |
+
+</ReferenceDetails>
+
+### Figma Get Library Usages
+
+How widely the components, styles or variables of a Figma library are used across your organization, by asset or by file. Enterprise plans only.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileKey` | string | Yes | Key of the library file, the part after /file/ or /design/ in its URL |
+| `assetType` | string | Yes | Which assets to report on: component, style or variable |
+| `groupBy` | string | Yes | Break the data down by asset or by file |
+| `cursor` | string | No | Cursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rows` | array | One row per asset or file. By asset: usages, teams_using and files_using, plus component_key, component_name, component_set_key, component_set_name \(components\), style_key, style_name, style_type \(styles\), or variable_key, variable_name, variable_type, collection_key, collection_name \(variables\). By file: file_name, team_name, workspace_name and usages |
+| `hasNextPage` | boolean | Whether there is another page |
+| `nextCursor` | string | Pass as cursor to get the next page; null when there is none |
+
+</ReferenceDetails>
+
+### Figma List Webhooks
+
+List the webhooks on a Figma team, project or file, or every webhook in a plan you can access (paged).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `context` | string | No | What the webhooks are attached to: team, project or file. Use with contextId |
+| `contextId` | string | No | ID of the team, project or file |
+| `planApiId` | string | No | ID of your plan, to list webhooks across every context you can access. Cannot be combined with context |
+| `cursor` | string | No | With planApiId: the nextPage or prevPage value from the previous response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `webhooks` | array | Webhooks |
+|   ↳ `id` | string | Webhook ID |
+|   ↳ `eventType` | string | Event it fires on: PING, FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+|   ↳ `teamId` | string | Team the webhook is subscribed to \(deprecated by Figma; use context and contextId\) |
+|   ↳ `context` | string | What it is attached to: TEAM, PROJECT or FILE |
+|   ↳ `contextId` | string | ID of the team, project or file it is attached to |
+|   ↳ `planApiId` | string | Plan API ID of the team or organization it was created in |
+|   ↳ `status` | string | ACTIVE or PAUSED |
+|   ↳ `clientId` | string | Client ID of the OAuth app that registered it, if any |
+|   ↳ `endpoint` | string | URL that receives the events |
+|   ↳ `description` | string | Description of the webhook |
+| `nextPage` | string | URL of the next page; null when there is none |
+| `prevPage` | string | URL of the previous page; null when there is none |
+
+</ReferenceDetails>
+
+### Figma Get Webhook
+
+Read a Figma webhook by ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `webhookId` | string | Yes | Webhook ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `webhook` | object | The webhook |
+|   ↳ `id` | string | Webhook ID |
+|   ↳ `eventType` | string | Event it fires on: PING, FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+|   ↳ `teamId` | string | Team the webhook is subscribed to \(deprecated by Figma; use context and contextId\) |
+|   ↳ `context` | string | What it is attached to: TEAM, PROJECT or FILE |
+|   ↳ `contextId` | string | ID of the team, project or file it is attached to |
+|   ↳ `planApiId` | string | Plan API ID of the team or organization it was created in |
+|   ↳ `status` | string | ACTIVE or PAUSED |
+|   ↳ `clientId` | string | Client ID of the OAuth app that registered it, if any |
+|   ↳ `endpoint` | string | URL that receives the events |
+|   ↳ `description` | string | Description of the webhook |
+
+</ReferenceDetails>
+
+### Figma Create Webhook
+
+Create a webhook that POSTs to your endpoint when a Figma event happens on a team, project or file. Figma sends a PING right away unless the webhook is created PAUSED.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `eventType` | string | Yes | Event to send: FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+| `context` | string | Yes | What to watch: team, project or file |
+| `contextId` | string | Yes | ID of the team, project or file to watch |
+| `endpoint` | string | Yes | URL that receives the events, up to 2048 characters |
+| `passcode` | string | Yes | Secret Figma sends back with every event so your endpoint can check it came from Figma, up to 100 characters |
+| `status` | string | No | ACTIVE \(default\) or PAUSED |
+| `description` | string | No | Name or description of the webhook, up to 150 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `webhook` | object | The webhook |
+|   ↳ `id` | string | Webhook ID |
+|   ↳ `eventType` | string | Event it fires on: PING, FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+|   ↳ `teamId` | string | Team the webhook is subscribed to \(deprecated by Figma; use context and contextId\) |
+|   ↳ `context` | string | What it is attached to: TEAM, PROJECT or FILE |
+|   ↳ `contextId` | string | ID of the team, project or file it is attached to |
+|   ↳ `planApiId` | string | Plan API ID of the team or organization it was created in |
+|   ↳ `status` | string | ACTIVE or PAUSED |
+|   ↳ `clientId` | string | Client ID of the OAuth app that registered it, if any |
+|   ↳ `endpoint` | string | URL that receives the events |
+|   ↳ `description` | string | Description of the webhook |
+
+</ReferenceDetails>
+
+### Figma Update Webhook
+
+Change the event, endpoint, passcode, status or description of a Figma webhook. Set status to PAUSED to stop events or ACTIVE to resume them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `webhookId` | string | Yes | Webhook ID |
+| `eventType` | string | No | New event: FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+| `endpoint` | string | No | New URL that receives the events, up to 2048 characters |
+| `passcode` | string | No | New passcode Figma sends back with every event, up to 100 characters |
+| `status` | string | No | ACTIVE or PAUSED |
+| `description` | string | No | New name or description, up to 140 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `webhook` | object | The webhook |
+|   ↳ `id` | string | Webhook ID |
+|   ↳ `eventType` | string | Event it fires on: PING, FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+|   ↳ `teamId` | string | Team the webhook is subscribed to \(deprecated by Figma; use context and contextId\) |
+|   ↳ `context` | string | What it is attached to: TEAM, PROJECT or FILE |
+|   ↳ `contextId` | string | ID of the team, project or file it is attached to |
+|   ↳ `planApiId` | string | Plan API ID of the team or organization it was created in |
+|   ↳ `status` | string | ACTIVE or PAUSED |
+|   ↳ `clientId` | string | Client ID of the OAuth app that registered it, if any |
+|   ↳ `endpoint` | string | URL that receives the events |
+|   ↳ `description` | string | Description of the webhook |
+
+</ReferenceDetails>
+
+### Figma Delete Webhook
+
+Delete a Figma webhook. This cannot be undone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `webhookId` | string | Yes | Webhook ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `webhook` | object | The webhook that was deleted |
+|   ↳ `id` | string | Webhook ID |
+|   ↳ `eventType` | string | Event it fires on: PING, FILE_UPDATE, FILE_VERSION_UPDATE, FILE_DELETE, LIBRARY_PUBLISH, FILE_COMMENT or DEV_MODE_STATUS_UPDATE |
+|   ↳ `teamId` | string | Team the webhook is subscribed to \(deprecated by Figma; use context and contextId\) |
+|   ↳ `context` | string | What it is attached to: TEAM, PROJECT or FILE |
+|   ↳ `contextId` | string | ID of the team, project or file it is attached to |
+|   ↳ `planApiId` | string | Plan API ID of the team or organization it was created in |
+|   ↳ `status` | string | ACTIVE or PAUSED |
+|   ↳ `clientId` | string | Client ID of the OAuth app that registered it, if any |
+|   ↳ `endpoint` | string | URL that receives the events |
+|   ↳ `description` | string | Description of the webhook |
+
+</ReferenceDetails>
+
+### Figma List Webhook Requests
+
+List the events a Figma webhook sent in the last week, with what your endpoint replied. Useful for debugging deliveries.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `webhookId` | string | Yes | Webhook ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requests` | array | Requests sent in the last week |
+|   ↳ `webhookId` | string | Webhook the request was sent for |
+|   ↳ `requestInfo` | object | The request Figma sent |
+|     ↳ `id` | string | ID of the webhook |
+|     ↳ `endpoint` | string | URL the request was sent to |
+|     ↳ `payload` | json | Body that was sent |
+|     ↳ `sentAt` | string | When it was sent \(ISO 8601\) |
+|   ↳ `responseInfo` | object | What your endpoint replied; null when it did not reply |
+|     ↳ `status` | string | HTTP status code of the reply |
+|     ↳ `receivedAt` | string | When the reply arrived \(ISO 8601\) |
+|   ↳ `errorMsg` | string | Error for the request; null when there was none |
+
+</ReferenceDetails>
+
+

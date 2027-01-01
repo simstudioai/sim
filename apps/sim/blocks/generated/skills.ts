@@ -2279,6 +2279,45 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Log Sales Call to CRM\n\nUse Fathom to capture a sales call and prepare it for the CRM.\n\n## Steps\n1. Get the summary for the meeting recording ID, including CRM matches so the linked contact or deal is known.\n2. Extract the customer pain points, objections, commitments, and agreed next steps.\n3. Format a concise call note suitable for logging against the matched CRM record.\n\n## Output\nReturn the matched CRM contact or deal identifier, a formatted call note, and a list of follow-up next steps with owners and dates so they can be written into the CRM.',
     },
   ],
+  figma: [
+    {
+      name: 'export-figma-frames',
+      description: 'Export frames or layers from a Figma file as images and share the links.',
+      content:
+        '# Export Figma Frames\n\nTurn Figma frames into shareable image links.\n\n## Steps\n1. Take the file key from the file URL (figma.com/design/{fileKey}/...).\n2. Take the node IDs from the node-id parameter of the frame links, writing 1-2 as 1:2.\n3. Use Render Images with the node IDs, choosing png or jpg for previews and svg or pdf for vector output; raise scale for sharper images.\n4. Treat a null URL as a node that could not be rendered and report it.\n5. Share the URLs soon: they expire after 30 days.\n\n## Output\nThe image URL for each node, plus any node that failed to render.\n\nReference: https://developers.figma.com/docs/rest-api/file-endpoints/',
+    },
+    {
+      name: 'triage-figma-comments',
+      description: 'Collect open comments on a Figma file and route them to the right people.',
+      content:
+        '# Triage Figma Comments\n\nFind design feedback that still needs an answer.\n\n## Steps\n1. Use List Comments on the file.\n2. Keep comments whose resolvedAt is null; group replies under their parent by parentId.\n3. Summarize each open thread with its author, message and the node it is pinned to (clientMeta.node_id).\n4. Reply with Add Comment, passing the top-level comment ID, when an answer is clear.\n\n## Output\nA list of open threads with a suggested owner and next step.\n\nReference: https://developers.figma.com/docs/rest-api/comments-endpoints/',
+    },
+    {
+      name: 'audit-figma-design-system',
+      description:
+        'List the published components and styles of a Figma team library and flag gaps.',
+      content:
+        '# Audit a Figma Design System\n\nCheck a team library for missing documentation and stale assets.\n\n## Steps\n1. Use List Team Components, List Team Component Sets and List Team Styles, paging with cursor.after until it is null.\n2. Flag assets with an empty description.\n3. Flag assets whose updatedAt is older than the review window.\n4. Group findings by file and by the page in containingFrame.\n\n## Output\nA table of assets with name, type, file, last update and the issues found.\n\nReference: https://developers.figma.com/docs/rest-api/component-endpoints/',
+    },
+    {
+      name: 'summarize-figma-changes',
+      description: 'Summarize what changed in a Figma file from its version history.',
+      content:
+        '# Summarize Figma Changes\n\nWrite a short changelog for a design file.\n\n## Steps\n1. Use Get File Versions on the file; page back with before set to the last version ID while versions are newer than the start date.\n2. Keep versions with a label or description, which designers save on purpose.\n3. Summarize them newest first with who saved each one.\n4. Use Get File Metadata for the file name and link.\n\n## Output\nA dated changelog with the file name and link.\n\nReference: https://developers.figma.com/docs/rest-api/version-history-endpoints/',
+    },
+    {
+      name: 'sync-figma-variables',
+      description: 'Read Figma variables as design tokens for code (Enterprise plans).',
+      content:
+        '# Sync Figma Variables\n\nExport Figma variables as design tokens.\n\n## Steps\n1. Use Get Local Variables on the design system file.\n2. Map each variable to its collection and read its value in every mode from valuesByMode, using the collection modes for mode names.\n3. Resolve aliases (type VARIABLE_ALIAS) to the variable they point to.\n4. Convert colors from 0-1 RGBA to hex for code.\n\n## Output\nA token list with name, collection, type and value per mode.\n\nReference: https://developers.figma.com/docs/rest-api/variables/',
+    },
+    {
+      name: 'link-code-to-figma',
+      description: 'Attach links to code, docs or tickets to Figma nodes as Dev Mode resources.',
+      content:
+        '# Link Code to Figma\n\nGive developers a link from a design to its code.\n\n## Steps\n1. Find the file key and node ID of the component or frame.\n2. Use List Dev Resources on the node to avoid adding a duplicate URL.\n3. Use Create Dev Resources with a clear name, the URL, the file key and the node ID. A node holds at most 10.\n4. Check the errors list for entries Figma refused.\n\n## Output\nThe dev resources created and any that failed.\n\nReference: https://developers.figma.com/docs/rest-api/dev-resources/',
+    },
+  ],
   findymail: [
     {
       name: 'find-verified-email',
@@ -5118,6 +5157,44 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Export Mintlify views, visitors, and search analytics into a single traffic summary.',
       content:
         '# Report Docs Traffic\n\nSummarize how a documentation site is being read.\n\n## Steps\n1. Export page views and unique visitors for the date range, paginating while `hasMore` is true.\n2. Export the top search queries for the same range.\n3. Compare human and AI traffic per page and flag pages where AI traffic dominates.\n4. Flag search queries with a low click-through rate — they point at missing or poorly titled pages.\n\n## Output\nSite-wide totals, the top pages by traffic, and the search terms that are not finding a good result.',
+    },
+  ],
+  miro: [
+    {
+      name: 'add-ideas-as-sticky-notes',
+      description: 'Add a list of ideas to a Miro board as sticky notes laid out in a grid.',
+      content:
+        '# Add Ideas as Sticky Notes\n\nPut a list of ideas on a Miro board.\n\n## Steps\n1. Split the input into one short idea per sticky note.\n2. For each idea, run Create Sticky Note on the board with the idea as its text, stepping X and Y so the notes form a grid (for example 250 pixels apart).\n3. Pick one sticky note color per theme when the ideas have themes.\n\n## Output\nThe IDs of the sticky notes created.',
+    },
+    {
+      name: 'create-board-from-template',
+      description: 'Copy a Miro template board for a new project and share it with the team.',
+      content:
+        '# Create Board From Template\n\nStart a project board from a template.\n\n## Steps\n1. Run Copy Board with the template board ID and the new board name.\n2. Run Share Board with the team emails and the editor role.\n3. Report the new board’s view link.\n\n## Output\nThe new board ID, its link, and any invitations that failed.',
+    },
+    {
+      name: 'summarize-board',
+      description: 'Read the sticky notes and cards on a Miro board and summarize them.',
+      content:
+        '# Summarize Board\n\nSummarize what is on a Miro board.\n\n## Steps\n1. Run List Items with type sticky_note, passing the cursor until it is empty, then again with type card.\n2. Read each item’s data for its text, title, and description.\n3. Group the items into themes and count how many fall in each.\n\n## Output\nA summary of the themes, with the most common ideas and any cards with due dates.',
+    },
+    {
+      name: 'cluster-sticky-notes-into-frames',
+      description: 'Group a board’s sticky notes into themed frames and tag them.',
+      content:
+        '# Cluster Sticky Notes Into Frames\n\nAffinity-map the sticky notes on a board.\n\n## Steps\n1. Run List Items with type sticky_note to read every note.\n2. Decide the themes, then run Create Frame for each theme and Create Tag for each theme name.\n3. For each note, run Move Item with the theme frame as its frame ID, then Attach Tag with the theme tag.\n\n## Output\nThe frames created and how many notes went into each.',
+    },
+    {
+      name: 'draw-process-flowchart',
+      description: 'Draw a flowchart of a process on a Miro board with shapes and connectors.',
+      content:
+        '# Draw Process Flowchart\n\nTurn a process description into a Miro flowchart.\n\n## Steps\n1. List the steps and decisions in order.\n2. Run Create Shape for each one: flow_chart_terminator for start and end, flow_chart_process for steps, and flow_chart_decision for decisions, placing them top to bottom.\n3. Run Create Connector between consecutive shapes, with Yes or No captions on decision branches.\n\n## Output\nThe shape and connector IDs, and the board link.',
+    },
+    {
+      name: 'tag-board-items',
+      description: 'Find the sticky notes and cards that carry a Miro tag, or tag new ones.',
+      content:
+        '# Tag Board Items\n\nUse Miro tags to sort board items.\n\n## Steps\n1. Run List Tags to find the tag, or Create Tag when it does not exist.\n2. Run Attach Tag on each sticky note or card that matches; an item holds up to 8 tags.\n3. Run List Items by Tag to confirm which items now carry it.\n\n## Output\nThe tag ID and the items that carry it.',
     },
   ],
   mistral_parse: [

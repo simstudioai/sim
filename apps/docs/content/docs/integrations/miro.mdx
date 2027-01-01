@@ -1,0 +1,2309 @@
+---
+title: Miro
+description: Create and organize Miro boards, sticky notes, cards, shapes, and connectors
+integration:
+  type: "miro"
+  color: "#FDE050"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Miro](https://miro.com/) is an online whiteboard where teams brainstorm, plan, and diagram together.
+
+With the Miro block, you can:
+
+- **Manage boards**: list, create, copy, update, and delete boards, and invite, update, or remove board members
+- **Add and edit content**: create and update sticky notes, cards, shapes, text, and frames, add images, documents, and embeds from a URL, and read, move, or delete any item
+- **Connect and organize**: draw connectors between items, and create tags, attach them to sticky notes and cards, and find items by tag
+
+To connect, create an app in your Miro Developer team under Settings > Your apps with Expire user authorization token left unticked, give it the boards:read and boards:write scopes, click Install app and get OAuth token for the team you want, and paste the access token into Sim.
+
+In Sim, the Miro block lets your agents turn meeting notes, form responses, or tickets into sticky notes and cards, start boards from templates, and lay out flowcharts and themed clusters automatically.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+List, create, copy, update, and delete Miro boards, and invite, update, or remove board members. Add sticky notes, cards, shapes, text, and frames, add images, documents, and embeds from a URL, and read, move, update, or delete any item. Draw and restyle connectors between items, and create tags, attach them to sticky notes and cards, and find items by tag. Connects with an access token from a Miro app you install in your own team.
+
+## Actions
+
+### Miro Get Token Info
+
+Read the team, organization, user, and scopes of the connected Miro access token. Use the team ID to list that team’s boards.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `type` | string | Token type |
+| `scopes` | array | Scopes granted to the token, such as boards:read and boards:write |
+| `team` | json | Team the app is installed in |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+| `organization` | json | Organization of the team |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+| `user` | json | User the token acts as |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+| `createdBy` | json | User who installed the app and created the token |
+|   ↳ `id` | string | ID |
+|   ↳ `name` | string | Name |
+
+</ReferenceDetails>
+
+### Miro List Boards
+
+List boards the token can access, filtered by team, space, owner, or a search query. Returns one page; use offset for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | No | Only boards in this team. When set, Search and Owner are ignored. |
+| `projectId` | string | No | Only boards in this space \(formerly project\). When set, Search and Owner are ignored. |
+| `query` | string | No | Only boards whose name or description contains this text \(up to 500 characters\) |
+| `owner` | string | No | Only boards owned by this user ID \(a numeric ID, not a name\) |
+| `sort` | string | No | Sort order when listing by team or space: default, last_modified, last_opened, last_created, or alphabetically |
+| `limit` | number | No | Boards per page, 1 to 50 \(Miro default: 20\) |
+| `offset` | number | No | Zero-based index of the first board to return |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `boards` | array | Boards in this page |
+|   ↳ `id` | string | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `description` | string | Board description |
+|   ↳ `viewLink` | string | URL to open the board |
+|   ↳ `team` | json | Team the board belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `projectId` | string | ID of the space \(formerly project\) the board is in |
+|   ↳ `owner` | json | Board owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `createdBy` | json | User who created the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `modifiedBy` | json | User who last modified the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `currentUserRole` | string | Role of the token user on the board \(viewer, commenter, editor, coowner, owner\) |
+|   ↳ `policy` | json | Sharing and permissions policies of the board |
+|     ↳ `sharingPolicy` | json | Who can open the board, and with what access |
+|       ↳ `access` | string | Access for anyone with the link: private, view, comment, or edit |
+|       ↳ `teamAccess` | string | Access for team members: private, view, comment, or edit |
+|       ↳ `organizationAccess` | string | Access for organization members: private, view, comment, or edit |
+|       ↳ `inviteToAccountAndBoardLinkAccess` | string | Role given through the team and board invite link, or no_access |
+|       ↳ `accessPasswordRequired` | boolean | Whether a password is required to open the board |
+|     ↳ `permissionsPolicy` | json | Who can copy, share, and run collaboration tools on the board |
+|       ↳ `copyAccess` | string | Who can copy the board: anyone, team_members, team_editors, or board_owner |
+|       ↳ `sharingAccess` | string | Who can change access and invite: team_members_with_editing_rights or owner_and_coowners |
+|       ↳ `collaborationToolsStartAccess` | string | Who can start timers, voting, and video: all_editors or board_owners_and_coowners |
+|   ↳ `createdAt` | string | When the board was created \(ISO 8601\) |
+|   ↳ `modifiedAt` | string | When the board was last modified \(ISO 8601\) |
+|   ↳ `lastOpenedAt` | string | When the board was last opened by anyone \(ISO 8601\) |
+| `total` | number | Total number of results |
+| `size` | number | Number of results in this page |
+| `offset` | number | Offset of the first result |
+| `limit` | number | Page size used |
+
+</ReferenceDetails>
+
+### Miro Get Board
+
+Read a board’s name, description, owner, team, sharing policy, and link.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `board` | json | The board |
+|   ↳ `id` | string | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `description` | string | Board description |
+|   ↳ `viewLink` | string | URL to open the board |
+|   ↳ `team` | json | Team the board belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `projectId` | string | ID of the space \(formerly project\) the board is in |
+|   ↳ `owner` | json | Board owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `createdBy` | json | User who created the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `modifiedBy` | json | User who last modified the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `currentUserRole` | string | Role of the token user on the board \(viewer, commenter, editor, coowner, owner\) |
+|   ↳ `policy` | json | Sharing and permissions policies of the board |
+|     ↳ `sharingPolicy` | json | Who can open the board, and with what access |
+|       ↳ `access` | string | Access for anyone with the link: private, view, comment, or edit |
+|       ↳ `teamAccess` | string | Access for team members: private, view, comment, or edit |
+|       ↳ `organizationAccess` | string | Access for organization members: private, view, comment, or edit |
+|       ↳ `inviteToAccountAndBoardLinkAccess` | string | Role given through the team and board invite link, or no_access |
+|       ↳ `accessPasswordRequired` | boolean | Whether a password is required to open the board |
+|     ↳ `permissionsPolicy` | json | Who can copy, share, and run collaboration tools on the board |
+|       ↳ `copyAccess` | string | Who can copy the board: anyone, team_members, team_editors, or board_owner |
+|       ↳ `sharingAccess` | string | Who can change access and invite: team_members_with_editing_rights or owner_and_coowners |
+|       ↳ `collaborationToolsStartAccess` | string | Who can start timers, voting, and video: all_editors or board_owners_and_coowners |
+|   ↳ `createdAt` | string | When the board was created \(ISO 8601\) |
+|   ↳ `modifiedAt` | string | When the board was last modified \(ISO 8601\) |
+|   ↳ `lastOpenedAt` | string | When the board was last opened by anyone \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Miro Create Board
+
+Create a board with a name, description, team or space, and sharing policy.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | No | Board name \(Miro default: Untitled\) |
+| `description` | string | No | Board description |
+| `teamId` | string | No | Team to create the board in |
+| `projectId` | string | No | Space \(formerly project\) to add the board to |
+| `access` | string | No | Access for anyone with the link: private, view, comment, or edit |
+| `teamAccess` | string | No | Access for team members: private, view, comment, or edit |
+| `organizationAccess` | string | No | Access for organization members: private, view, comment, or edit |
+| `copyAccess` | string | No | Who can copy the board and its content: anyone, team_members, team_editors, or board_owner |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `board` | json | The created board |
+|   ↳ `id` | string | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `description` | string | Board description |
+|   ↳ `viewLink` | string | URL to open the board |
+|   ↳ `team` | json | Team the board belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `projectId` | string | ID of the space \(formerly project\) the board is in |
+|   ↳ `owner` | json | Board owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `createdBy` | json | User who created the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `modifiedBy` | json | User who last modified the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `currentUserRole` | string | Role of the token user on the board \(viewer, commenter, editor, coowner, owner\) |
+|   ↳ `policy` | json | Sharing and permissions policies of the board |
+|     ↳ `sharingPolicy` | json | Who can open the board, and with what access |
+|       ↳ `access` | string | Access for anyone with the link: private, view, comment, or edit |
+|       ↳ `teamAccess` | string | Access for team members: private, view, comment, or edit |
+|       ↳ `organizationAccess` | string | Access for organization members: private, view, comment, or edit |
+|       ↳ `inviteToAccountAndBoardLinkAccess` | string | Role given through the team and board invite link, or no_access |
+|       ↳ `accessPasswordRequired` | boolean | Whether a password is required to open the board |
+|     ↳ `permissionsPolicy` | json | Who can copy, share, and run collaboration tools on the board |
+|       ↳ `copyAccess` | string | Who can copy the board: anyone, team_members, team_editors, or board_owner |
+|       ↳ `sharingAccess` | string | Who can change access and invite: team_members_with_editing_rights or owner_and_coowners |
+|       ↳ `collaborationToolsStartAccess` | string | Who can start timers, voting, and video: all_editors or board_owners_and_coowners |
+|   ↳ `createdAt` | string | When the board was created \(ISO 8601\) |
+|   ↳ `modifiedAt` | string | When the board was last modified \(ISO 8601\) |
+|   ↳ `lastOpenedAt` | string | When the board was last opened by anyone \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Miro Update Board
+
+Rename a board, change its description or sharing policy, or move it to another team or space.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `name` | string | No | New board name |
+| `description` | string | No | New board description |
+| `teamId` | string | No | Team to move the board to |
+| `projectId` | string | No | Space \(formerly project\) to move the board to |
+| `access` | string | No | Access for anyone with the link: private, view, comment, or edit |
+| `teamAccess` | string | No | Access for team members: private, view, comment, or edit |
+| `organizationAccess` | string | No | Access for organization members: private, view, comment, or edit |
+| `copyAccess` | string | No | Who can copy the board and its content: anyone, team_members, team_editors, or board_owner |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `board` | json | The updated board |
+|   ↳ `id` | string | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `description` | string | Board description |
+|   ↳ `viewLink` | string | URL to open the board |
+|   ↳ `team` | json | Team the board belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `projectId` | string | ID of the space \(formerly project\) the board is in |
+|   ↳ `owner` | json | Board owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `createdBy` | json | User who created the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `modifiedBy` | json | User who last modified the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `currentUserRole` | string | Role of the token user on the board \(viewer, commenter, editor, coowner, owner\) |
+|   ↳ `policy` | json | Sharing and permissions policies of the board |
+|     ↳ `sharingPolicy` | json | Who can open the board, and with what access |
+|       ↳ `access` | string | Access for anyone with the link: private, view, comment, or edit |
+|       ↳ `teamAccess` | string | Access for team members: private, view, comment, or edit |
+|       ↳ `organizationAccess` | string | Access for organization members: private, view, comment, or edit |
+|       ↳ `inviteToAccountAndBoardLinkAccess` | string | Role given through the team and board invite link, or no_access |
+|       ↳ `accessPasswordRequired` | boolean | Whether a password is required to open the board |
+|     ↳ `permissionsPolicy` | json | Who can copy, share, and run collaboration tools on the board |
+|       ↳ `copyAccess` | string | Who can copy the board: anyone, team_members, team_editors, or board_owner |
+|       ↳ `sharingAccess` | string | Who can change access and invite: team_members_with_editing_rights or owner_and_coowners |
+|       ↳ `collaborationToolsStartAccess` | string | Who can start timers, voting, and video: all_editors or board_owners_and_coowners |
+|   ↳ `createdAt` | string | When the board was created \(ISO 8601\) |
+|   ↳ `modifiedAt` | string | When the board was last modified \(ISO 8601\) |
+|   ↳ `lastOpenedAt` | string | When the board was last opened by anyone \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Miro Copy Board
+
+Copy a board, such as a template, into a new board, optionally with a new name, description, team, and sharing policy.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `copyFrom` | string | Yes | ID of the board to copy |
+| `name` | string | No | Name of the new board |
+| `description` | string | No | Description of the new board |
+| `teamId` | string | No | Team to create the copy in |
+| `access` | string | No | Access for anyone with the link: private, view, comment, or edit |
+| `teamAccess` | string | No | Access for team members: private, view, comment, or edit |
+| `organizationAccess` | string | No | Access for organization members: private, view, comment, or edit |
+| `copyAccess` | string | No | Who can copy the board and its content: anyone, team_members, team_editors, or board_owner |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `board` | json | The new board |
+|   ↳ `id` | string | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `description` | string | Board description |
+|   ↳ `viewLink` | string | URL to open the board |
+|   ↳ `team` | json | Team the board belongs to |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `projectId` | string | ID of the space \(formerly project\) the board is in |
+|   ↳ `owner` | json | Board owner |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `createdBy` | json | User who created the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `modifiedBy` | json | User who last modified the board |
+|     ↳ `id` | string | ID |
+|     ↳ `name` | string | Name |
+|   ↳ `currentUserRole` | string | Role of the token user on the board \(viewer, commenter, editor, coowner, owner\) |
+|   ↳ `policy` | json | Sharing and permissions policies of the board |
+|     ↳ `sharingPolicy` | json | Who can open the board, and with what access |
+|       ↳ `access` | string | Access for anyone with the link: private, view, comment, or edit |
+|       ↳ `teamAccess` | string | Access for team members: private, view, comment, or edit |
+|       ↳ `organizationAccess` | string | Access for organization members: private, view, comment, or edit |
+|       ↳ `inviteToAccountAndBoardLinkAccess` | string | Role given through the team and board invite link, or no_access |
+|       ↳ `accessPasswordRequired` | boolean | Whether a password is required to open the board |
+|     ↳ `permissionsPolicy` | json | Who can copy, share, and run collaboration tools on the board |
+|       ↳ `copyAccess` | string | Who can copy the board: anyone, team_members, team_editors, or board_owner |
+|       ↳ `sharingAccess` | string | Who can change access and invite: team_members_with_editing_rights or owner_and_coowners |
+|       ↳ `collaborationToolsStartAccess` | string | Who can start timers, voting, and video: all_editors or board_owners_and_coowners |
+|   ↳ `createdAt` | string | When the board was created \(ISO 8601\) |
+|   ↳ `modifiedAt` | string | When the board was last modified \(ISO 8601\) |
+|   ↳ `lastOpenedAt` | string | When the board was last opened by anyone \(ISO 8601\) |
+
+</ReferenceDetails>
+
+### Miro Delete Board
+
+Delete a board. On paid plans it moves to Trash and can be restored in Miro within 90 days.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True when the board was deleted |
+
+</ReferenceDetails>
+
+### Miro List Board Members
+
+List the members of a board and their roles. Returns one page; use offset for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `limit` | number | No | Members per page, 1 to 50 \(Miro default: 20\) |
+| `offset` | number | No | Zero-based index of the first member to return |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `members` | array | Board members in this page |
+|   ↳ `id` | string | User ID of the board member |
+|   ↳ `name` | string | Name of the board member |
+|   ↳ `role` | string | Role on the board \(viewer, commenter, editor, coowner, owner\) |
+| `total` | number | Total number of results |
+| `size` | number | Number of results in this page |
+| `offset` | number | Offset of the first result |
+| `limit` | number | Page size used |
+
+</ReferenceDetails>
+
+### Miro Get Board Member
+
+Read one board member’s name and role.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `memberId` | string | Yes | Board member ID, as returned by List Board Members |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `member` | json | The board member |
+|   ↳ `id` | string | User ID of the board member |
+|   ↳ `name` | string | Name of the board member |
+|   ↳ `role` | string | Role on the board \(viewer, commenter, editor, coowner, owner\) |
+
+</ReferenceDetails>
+
+### Miro Share Board
+
+Invite up to 20 people to a board by email with a role. Miro emails each invitation; the board’s sharing policy may require invitees to join the team.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `emails` | string | Yes | Email addresses to invite, comma separated \(up to 20\) |
+| `role` | string | No | Role to grant: viewer, commenter, editor, or coowner \(Miro default: commenter\) |
+| `message` | string | No | Message to include in the invitation email |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `successful` | array | IDs Miro returned for the invitations it sent |
+| `failed` | array | Invitations that failed |
+|   ↳ `email` | string | Email that could not be invited |
+|   ↳ `reason` | string | Why the invitation failed |
+
+</ReferenceDetails>
+
+### Miro Update Board Member
+
+Change a board member’s role.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `memberId` | string | Yes | Board member ID, as returned by List Board Members |
+| `role` | string | Yes | New role: viewer, commenter, editor, coowner, or owner |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `member` | json | The updated board member |
+|   ↳ `id` | string | User ID of the board member |
+|   ↳ `name` | string | Name of the board member |
+|   ↳ `role` | string | Role on the board \(viewer, commenter, editor, coowner, owner\) |
+
+</ReferenceDetails>
+
+### Miro Remove Board Member
+
+Remove a member from a board.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `memberId` | string | Yes | Board member ID, as returned by List Board Members |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True when the member was removed |
+
+</ReferenceDetails>
+
+### Miro List Items
+
+List items on a board, optionally only one type or only the items inside a frame. Returns one page; pass the returned cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `type` | string | No | Only items of this type: text, shape, sticky_note, image, document, card, app_card, preview, frame, embed, doc_format, or data_table_format |
+| `parentItemId` | string | No | Only items inside this frame |
+| `limit` | number | No | Items per page, 10 to 50 \(Miro default: 10\) |
+| `cursor` | string | No | Cursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Items in this page |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+| `total` | number | Total number of results |
+| `size` | number | Number of results in this page |
+| `limit` | number | Page size used |
+| `cursor` | string | Cursor for the next page; empty when there are no more results |
+
+</ReferenceDetails>
+
+### Miro Get Item
+
+Read any item on a board: its type, content, position, size, and parent frame.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The item |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Move Item
+
+Move any item on a board to new coordinates, or into a frame.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The moved item |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Delete Item
+
+Delete any item from a board, such as a sticky note, card, shape, frame, or image.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True when the item was deleted |
+
+</ReferenceDetails>
+
+### Miro Create Sticky Note
+
+Add a sticky note to a board with text, a color, and a position.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `content` | string | No | Text on the sticky note |
+| `shape` | string | No | square or rectangle \(Miro default: square\) |
+| `fillColor` | string | No | Color name: gray, light_yellow, yellow, orange, light_green, green, dark_green, cyan, light_pink, pink, violet, red, light_blue, blue, dark_blue, or black \(Miro default: light_yellow\) |
+| `textAlign` | string | No | Horizontal text alignment: left, right, or center |
+| `textAlignVertical` | string | No | Vertical text alignment: top, middle, or bottom |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels. Set a width or a height, not both. |
+| `height` | number | No | Height in pixels. Set a width or a height, not both. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created sticky note |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Update Sticky Note
+
+Change a sticky note’s text, shape, color, alignment, position, size, or frame.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `content` | string | No | Text on the sticky note |
+| `shape` | string | No | square or rectangle \(Miro default: square\) |
+| `fillColor` | string | No | Color name: gray, light_yellow, yellow, orange, light_green, green, dark_green, cyan, light_pink, pink, violet, red, light_blue, blue, dark_blue, or black \(Miro default: light_yellow\) |
+| `textAlign` | string | No | Horizontal text alignment: left, right, or center |
+| `textAlignVertical` | string | No | Vertical text alignment: top, middle, or bottom |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels. Set a width or a height, not both. |
+| `height` | number | No | Height in pixels. Set a width or a height, not both. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The updated sticky note |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Card
+
+Add a card to a board with a title, description, due date, and assignee.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `title` | string | No | Card title |
+| `description` | string | No | Card description |
+| `dueDate` | string | No | Due date in UTC ISO 8601, such as 2026-03-30T12:00:00Z |
+| `assigneeId` | string | No | Miro user ID of the assignee, such as a board member ID |
+| `cardTheme` | string | No | Border color as a hex value \(Miro default: #2d9bf0\) |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels |
+| `height` | number | No | Height in pixels |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created card |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Update Card
+
+Change a card’s title, description, due date, assignee, color, position, size, or frame.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `title` | string | No | Card title |
+| `description` | string | No | Card description |
+| `dueDate` | string | No | Due date in UTC ISO 8601, such as 2026-03-30T12:00:00Z |
+| `assigneeId` | string | No | Miro user ID of the assignee, such as a board member ID |
+| `cardTheme` | string | No | Border color as a hex value \(Miro default: #2d9bf0\) |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels |
+| `height` | number | No | Height in pixels |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The updated card |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Shape
+
+Add a shape, such as a rectangle, circle, or flowchart shape, to a board with text and styling.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `shape` | string | No | Shape type, such as rectangle, round_rectangle, circle, triangle, rhombus, star, cloud, right_arrow, flow_chart_process, flow_chart_decision, or flow_chart_terminator \(Miro default: rectangle\) |
+| `content` | string | No | Text inside the shape |
+| `fillColor` | string | No | Fill color as a hex value, such as #fff9b1 |
+| `fillOpacity` | string | No | Fill opacity from 0.0 \(transparent\) to 1.0 \(solid\) |
+| `borderColor` | string | No | Border color as a hex value |
+| `borderOpacity` | string | No | Border opacity from 0.0 \(transparent\) to 1.0 \(solid\) |
+| `borderWidth` | string | No | Border thickness from 1 to 24 |
+| `borderStyle` | string | No | Border pattern: normal, dotted, or dashed |
+| `textColor` | string | No | Text color as a hex value |
+| `fontSize` | string | No | Font size from 10 to 288 |
+| `fontFamily` | string | No | Font, such as arial, open_sans, roboto, or times_new_roman |
+| `textAlign` | string | No | Horizontal text alignment: left, right, or center |
+| `textAlignVertical` | string | No | Vertical text alignment: top, middle, or bottom |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels |
+| `height` | number | No | Height in pixels |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created shape |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Update Shape
+
+Change a shape’s type, text, colors, border, font, position, size, or frame.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `shape` | string | No | Shape type, such as rectangle, round_rectangle, circle, triangle, rhombus, star, cloud, right_arrow, flow_chart_process, flow_chart_decision, or flow_chart_terminator \(Miro default: rectangle\) |
+| `content` | string | No | Text inside the shape |
+| `fillColor` | string | No | Fill color as a hex value, such as #fff9b1 |
+| `fillOpacity` | string | No | Fill opacity from 0.0 \(transparent\) to 1.0 \(solid\) |
+| `borderColor` | string | No | Border color as a hex value |
+| `borderOpacity` | string | No | Border opacity from 0.0 \(transparent\) to 1.0 \(solid\) |
+| `borderWidth` | string | No | Border thickness from 1 to 24 |
+| `borderStyle` | string | No | Border pattern: normal, dotted, or dashed |
+| `textColor` | string | No | Text color as a hex value |
+| `fontSize` | string | No | Font size from 10 to 288 |
+| `fontFamily` | string | No | Font, such as arial, open_sans, roboto, or times_new_roman |
+| `textAlign` | string | No | Horizontal text alignment: left, right, or center |
+| `textAlignVertical` | string | No | Vertical text alignment: top, middle, or bottom |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels |
+| `height` | number | No | Height in pixels |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The updated shape |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Text
+
+Add free text to a board with a font, color, and position.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `content` | string | Yes | The text |
+| `textColor` | string | No | Text color as a hex value \(Miro default: #1a1a1a\) |
+| `fillColor` | string | No | Background color as a hex value |
+| `fillOpacity` | string | No | Background opacity from 0.0 \(transparent\) to 1.0 \(solid\) |
+| `fontSize` | string | No | Font size, 1 or more \(Miro default: 14\) |
+| `fontFamily` | string | No | Font, such as arial, open_sans, roboto, or times_new_roman |
+| `textAlign` | string | No | Horizontal alignment: left, right, or center |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created text item |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Update Text
+
+Change a text item’s content, font, colors, alignment, position, width, or frame.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `content` | string | No | The text |
+| `textColor` | string | No | Text color as a hex value \(Miro default: #1a1a1a\) |
+| `fillColor` | string | No | Background color as a hex value |
+| `fillOpacity` | string | No | Background opacity from 0.0 \(transparent\) to 1.0 \(solid\) |
+| `fontSize` | string | No | Font size, 1 or more \(Miro default: 14\) |
+| `fontFamily` | string | No | Font, such as arial, open_sans, roboto, or times_new_roman |
+| `textAlign` | string | No | Horizontal alignment: left, right, or center |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The updated text item |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Frame
+
+Add a frame to a board to group items, with a title, color, position, and size.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `title` | string | No | Frame title shown above the frame |
+| `fillColor` | string | No | Fill color as a hex value, such as #f5f6f8 |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `width` | number | No | Width in pixels |
+| `height` | number | No | Height in pixels |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created frame |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Update Frame
+
+Change a frame’s title, color, position, or size.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `title` | string | No | Frame title shown above the frame |
+| `fillColor` | string | No | Fill color as a hex value, such as #f5f6f8 |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `width` | number | No | Width in pixels |
+| `height` | number | No | Height in pixels |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The updated frame |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Image
+
+Add an image to a board from a public image URL.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `url` | string | Yes | Public URL of the image |
+| `title` | string | No | Title of the image |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels. Set a width or a height, not both. |
+| `height` | number | No | Height in pixels. Set a width or a height, not both. |
+| `rotation` | number | No | Rotation in degrees; positive turns clockwise |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created image |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Document
+
+Add a document, such as a PDF, to a board from a public URL.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `url` | string | Yes | Public URL of the document |
+| `title` | string | No | Title of the document |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created document |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro Create Embed
+
+Embed web content, such as a YouTube video or another oEmbed-supported page, on a board from its URL.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `url` | string | Yes | HTTP or HTTPS URL of the content to embed |
+| `mode` | string | No | inline to show the content on the board, or modal to open it in a popup |
+| `previewUrl` | string | No | URL of an image to use as the embed’s preview |
+| `x` | number | No | X coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with Y. |
+| `y` | number | No | Y coordinate in pixels, from the board center \(or the parent frame’s top left\). Set together with X. |
+| `parentId` | string | No | ID of the frame to place the item in |
+| `width` | number | No | Width in pixels. Set a width or a height, not both. |
+| `height` | number | No | Height in pixels. Set a width or a height, not both. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The created embed |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+
+</ReferenceDetails>
+
+### Miro List Connectors
+
+List the connector lines on a board and the items they join. Returns one page; pass the returned cursor for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `limit` | number | No | Connectors per page, 10 to 50 \(Miro default: 10\) |
+| `cursor` | string | No | Cursor from the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connectors` | array | Connectors in this page |
+|   ↳ `id` | string | Connector ID |
+|   ↳ `shape` | string | Line path: straight, elbowed, or curved |
+|   ↳ `startItem` | json | Start of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `endItem` | json | End of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `captions` | array | Text shown on the connector |
+|     ↳ `content` | string | Caption text |
+|     ↳ `position` | string | Position along the line |
+|     ↳ `textAlignVertical` | string | top, middle, or bottom |
+|   ↳ `style` | json | Line and caption style |
+|     ↳ `strokeColor` | string | Line color as a hex value |
+|     ↳ `strokeWidth` | string | Line thickness from 1 to 24 |
+|     ↳ `strokeStyle` | string | Line pattern: normal, dotted, or dashed |
+|     ↳ `startStrokeCap` | string | Start decoration, such as arrow or none |
+|     ↳ `endStrokeCap` | string | End decoration, such as arrow or none |
+|     ↳ `color` | string | Caption text color as a hex value |
+|     ↳ `fontSize` | string | Caption font size |
+|     ↳ `textOrientation` | string | Caption orientation: horizontal or aligned |
+|   ↳ `isSupported` | boolean | False when the API cannot update or delete this connector |
+|   ↳ `createdAt` | string | When the connector was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the connector |
+|   ↳ `modifiedAt` | string | When the connector was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the connector |
+| `total` | number | Total number of results |
+| `size` | number | Number of results in this page |
+| `limit` | number | Page size used |
+| `cursor` | string | Cursor for the next page; empty when there are no more results |
+
+</ReferenceDetails>
+
+### Miro Get Connector
+
+Read a connector line: the items it joins, its captions, and its style.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `connectorId` | string | Yes | Connector ID, as returned by List Connectors or Create Connector |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connector` | json | The connector |
+|   ↳ `id` | string | Connector ID |
+|   ↳ `shape` | string | Line path: straight, elbowed, or curved |
+|   ↳ `startItem` | json | Start of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `endItem` | json | End of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `captions` | array | Text shown on the connector |
+|     ↳ `content` | string | Caption text |
+|     ↳ `position` | string | Position along the line |
+|     ↳ `textAlignVertical` | string | top, middle, or bottom |
+|   ↳ `style` | json | Line and caption style |
+|     ↳ `strokeColor` | string | Line color as a hex value |
+|     ↳ `strokeWidth` | string | Line thickness from 1 to 24 |
+|     ↳ `strokeStyle` | string | Line pattern: normal, dotted, or dashed |
+|     ↳ `startStrokeCap` | string | Start decoration, such as arrow or none |
+|     ↳ `endStrokeCap` | string | End decoration, such as arrow or none |
+|     ↳ `color` | string | Caption text color as a hex value |
+|     ↳ `fontSize` | string | Caption font size |
+|     ↳ `textOrientation` | string | Caption orientation: horizontal or aligned |
+|   ↳ `isSupported` | boolean | False when the API cannot update or delete this connector |
+|   ↳ `createdAt` | string | When the connector was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the connector |
+|   ↳ `modifiedAt` | string | When the connector was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the connector |
+
+</ReferenceDetails>
+
+### Miro Create Connector
+
+Draw a connector line between two items on a board, with optional captions and arrowheads. Frames cannot be connected.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `startItemId` | string | Yes | ID of the item the connector starts at |
+| `endItemId` | string | Yes | ID of the item the connector ends at; must differ from the start item |
+| `shape` | string | No | Line path: straight, elbowed, or curved \(Miro default: curved\) |
+| `captions` | json | No | Text on the connector, as an array like \[\{"content": "Yes", "position": "50%", "textAlignVertical": "top"\}\] |
+| `strokeColor` | string | No | Line color as a hex value, such as #000000 |
+| `strokeWidth` | string | No | Line thickness from 1 to 24 |
+| `strokeStyle` | string | No | Line pattern: normal, dotted, or dashed |
+| `startStrokeCap` | string | No | Start decoration, such as none, stealth, arrow, filled_triangle, diamond, oval, or an ERD cap like erd_one_or_many |
+| `endStrokeCap` | string | No | End decoration, such as none, stealth, arrow, filled_triangle, diamond, oval, or an ERD cap like erd_one_or_many |
+| `textColor` | string | No | Caption text color as a hex value \(Miro default: #1a1a1a\) |
+| `fontSize` | string | No | Caption font size from 10 to 288 \(Miro default: 14\) |
+| `textOrientation` | string | No | Caption orientation: horizontal, or aligned with the line \(Miro default: aligned\) |
+| `startSnapTo` | string | No | Side of the start item to attach to: auto, top, right, bottom, or left |
+| `endSnapTo` | string | No | Side of the end item to attach to: auto, top, right, bottom, or left |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connector` | json | The created connector |
+|   ↳ `id` | string | Connector ID |
+|   ↳ `shape` | string | Line path: straight, elbowed, or curved |
+|   ↳ `startItem` | json | Start of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `endItem` | json | End of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `captions` | array | Text shown on the connector |
+|     ↳ `content` | string | Caption text |
+|     ↳ `position` | string | Position along the line |
+|     ↳ `textAlignVertical` | string | top, middle, or bottom |
+|   ↳ `style` | json | Line and caption style |
+|     ↳ `strokeColor` | string | Line color as a hex value |
+|     ↳ `strokeWidth` | string | Line thickness from 1 to 24 |
+|     ↳ `strokeStyle` | string | Line pattern: normal, dotted, or dashed |
+|     ↳ `startStrokeCap` | string | Start decoration, such as arrow or none |
+|     ↳ `endStrokeCap` | string | End decoration, such as arrow or none |
+|     ↳ `color` | string | Caption text color as a hex value |
+|     ↳ `fontSize` | string | Caption font size |
+|     ↳ `textOrientation` | string | Caption orientation: horizontal or aligned |
+|   ↳ `isSupported` | boolean | False when the API cannot update or delete this connector |
+|   ↳ `createdAt` | string | When the connector was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the connector |
+|   ↳ `modifiedAt` | string | When the connector was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the connector |
+
+</ReferenceDetails>
+
+### Miro Update Connector
+
+Reattach a connector to other items, or change its line path, captions, color, or arrowheads.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `connectorId` | string | Yes | Connector ID, as returned by List Connectors or Create Connector |
+| `startItemId` | string | No | ID of the new start item |
+| `endItemId` | string | No | ID of the new end item; must differ from the start item |
+| `shape` | string | No | Line path: straight, elbowed, or curved \(Miro default: curved\) |
+| `captions` | json | No | Text on the connector, as an array like \[\{"content": "Yes", "position": "50%", "textAlignVertical": "top"\}\] |
+| `strokeColor` | string | No | Line color as a hex value, such as #000000 |
+| `strokeWidth` | string | No | Line thickness from 1 to 24 |
+| `strokeStyle` | string | No | Line pattern: normal, dotted, or dashed |
+| `startStrokeCap` | string | No | Start decoration, such as none, stealth, arrow, filled_triangle, diamond, oval, or an ERD cap like erd_one_or_many |
+| `endStrokeCap` | string | No | End decoration, such as none, stealth, arrow, filled_triangle, diamond, oval, or an ERD cap like erd_one_or_many |
+| `textColor` | string | No | Caption text color as a hex value \(Miro default: #1a1a1a\) |
+| `fontSize` | string | No | Caption font size from 10 to 288 \(Miro default: 14\) |
+| `textOrientation` | string | No | Caption orientation: horizontal, or aligned with the line \(Miro default: aligned\) |
+| `startSnapTo` | string | No | Side of the start item to attach to: auto, top, right, bottom, or left |
+| `endSnapTo` | string | No | Side of the end item to attach to: auto, top, right, bottom, or left |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connector` | json | The updated connector |
+|   ↳ `id` | string | Connector ID |
+|   ↳ `shape` | string | Line path: straight, elbowed, or curved |
+|   ↳ `startItem` | json | Start of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `endItem` | json | End of the connector |
+|     ↳ `itemId` | string | ID of the connected item |
+|     ↳ `position` | json | Attachment point on the item, as percentages |
+|       ↳ `x` | string | Relative X, such as 50% |
+|       ↳ `y` | string | Relative Y, such as 0% |
+|   ↳ `captions` | array | Text shown on the connector |
+|     ↳ `content` | string | Caption text |
+|     ↳ `position` | string | Position along the line |
+|     ↳ `textAlignVertical` | string | top, middle, or bottom |
+|   ↳ `style` | json | Line and caption style |
+|     ↳ `strokeColor` | string | Line color as a hex value |
+|     ↳ `strokeWidth` | string | Line thickness from 1 to 24 |
+|     ↳ `strokeStyle` | string | Line pattern: normal, dotted, or dashed |
+|     ↳ `startStrokeCap` | string | Start decoration, such as arrow or none |
+|     ↳ `endStrokeCap` | string | End decoration, such as arrow or none |
+|     ↳ `color` | string | Caption text color as a hex value |
+|     ↳ `fontSize` | string | Caption font size |
+|     ↳ `textOrientation` | string | Caption orientation: horizontal or aligned |
+|   ↳ `isSupported` | boolean | False when the API cannot update or delete this connector |
+|   ↳ `createdAt` | string | When the connector was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the connector |
+|   ↳ `modifiedAt` | string | When the connector was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the connector |
+
+</ReferenceDetails>
+
+### Miro Delete Connector
+
+Delete a connector line from a board.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `connectorId` | string | Yes | Connector ID, as returned by List Connectors or Create Connector |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True when the connector was deleted |
+
+</ReferenceDetails>
+
+### Miro List Tags
+
+List the tags defined on a board. Returns one page; use offset for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `limit` | number | No | Tags per page, 1 to 50 \(Miro default: 20\) |
+| `offset` | number | No | Zero-based index of the first tag to return |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tags` | array | Tags in this page |
+|   ↳ `id` | string | Tag ID |
+|   ↳ `title` | string | Tag text |
+|   ↳ `fillColor` | string | Tag color |
+| `total` | number | Total number of results |
+| `size` | number | Number of results in this page |
+| `offset` | number | Offset of the first result |
+| `limit` | number | Page size used |
+
+</ReferenceDetails>
+
+### Miro Get Tag
+
+Read a tag’s text and color.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `tagId` | string | Yes | Tag ID, as returned by List Tags or Create Tag |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tag` | json | The tag |
+|   ↳ `id` | string | Tag ID |
+|   ↳ `title` | string | Tag text |
+|   ↳ `fillColor` | string | Tag color |
+
+</ReferenceDetails>
+
+### Miro Create Tag
+
+Create a tag on a board. Tag text is case-sensitive and must be unique on the board.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `title` | string | Yes | Tag text, unique on the board |
+| `fillColor` | string | No | Tag color: red, light_green, cyan, yellow, magenta, green, blue, gray, violet, dark_green, dark_blue, or black \(Miro default on create: red\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tag` | json | The created tag |
+|   ↳ `id` | string | Tag ID |
+|   ↳ `title` | string | Tag text |
+|   ↳ `fillColor` | string | Tag color |
+
+</ReferenceDetails>
+
+### Miro Update Tag
+
+Rename a tag or change its color. Miro does not show the change on open boards until they are refreshed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `tagId` | string | Yes | Tag ID, as returned by List Tags or Create Tag |
+| `title` | string | No | New tag text, unique on the board |
+| `fillColor` | string | No | Tag color: red, light_green, cyan, yellow, magenta, green, blue, gray, violet, dark_green, dark_blue, or black \(Miro default on create: red\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tag` | json | The updated tag |
+|   ↳ `id` | string | Tag ID |
+|   ↳ `title` | string | Tag text |
+|   ↳ `fillColor` | string | Tag color |
+
+</ReferenceDetails>
+
+### Miro Delete Tag
+
+Delete a tag from a board and from every item it is attached to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `tagId` | string | Yes | Tag ID, as returned by List Tags or Create Tag |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | True when the tag was deleted |
+
+</ReferenceDetails>
+
+### Miro List Item Tags
+
+List the tags attached to an item.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tags` | array | Tags on the item |
+|   ↳ `id` | string | Tag ID |
+|   ↳ `title` | string | Tag text |
+|   ↳ `fillColor` | string | Tag color |
+
+</ReferenceDetails>
+
+### Miro Attach Tag
+
+Attach a tag to a sticky note or card. An item holds up to 8 tags; open boards show the change after a refresh.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `tagId` | string | Yes | Tag ID, as returned by List Tags or Create Tag |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `itemId` | string | ID of the tagged item |
+| `tagId` | string | ID of the attached tag |
+
+</ReferenceDetails>
+
+### Miro Remove Tag
+
+Remove a tag from an item. The tag stays on the board; open boards show the change after a refresh.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `itemId` | string | Yes | Item ID, as returned by List Items or a create operation |
+| `tagId` | string | Yes | Tag ID, as returned by List Tags or Create Tag |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `itemId` | string | ID of the item |
+| `tagId` | string | ID of the removed tag |
+
+</ReferenceDetails>
+
+### Miro List Items by Tag
+
+List the items on a board that carry a tag. Returns one page; use offset for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `boardId` | string | Yes | Miro board ID, as in the board URL \(miro.com/app/board/&lt;boardId&gt;/\) |
+| `tagId` | string | Yes | Tag ID, as returned by List Tags or Create Tag |
+| `limit` | number | No | Items per page, 1 to 50 \(Miro default: 20\) |
+| `offset` | number | No | Zero-based index of the first item to return |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Tagged items in this page |
+|   ↳ `id` | string | Item ID |
+|   ↳ `type` | string | Item type, such as sticky_note, card, shape, text, frame, image, document, embed |
+|   ↳ `data` | json | Type-specific content; each item type returns only its own fields |
+|     ↳ `content` | string | Text of a sticky note, shape, or text item |
+|     ↳ `shape` | string | Shape of a sticky note \(square, rectangle\) or a shape item |
+|     ↳ `title` | string | Title of a card, frame, image, document, embed, or app card |
+|     ↳ `description` | string | Description of a card, app card, or embed |
+|     ↳ `dueDate` | string | Card due date \(ISO 8601\) |
+|     ↳ `assigneeId` | string | User ID of the card assignee |
+|     ↳ `imageUrl` | string | Image download URL; requires the access token |
+|     ↳ `documentUrl` | string | Document download URL; requires the access token |
+|     ↳ `url` | string | URL of the embedded content |
+|     ↳ `mode` | string | Embed display mode: inline or modal |
+|     ↳ `previewUrl` | string | Embed preview image URL |
+|     ↳ `html` | string | HTML of the embedded content |
+|     ↳ `contentType` | string | Type of the embedded content |
+|     ↳ `providerName` | string | Name of the embedded content provider |
+|     ↳ `providerUrl` | string | URL of the embedded content provider |
+|     ↳ `format` | string | Frame format, such as custom |
+|     ↳ `type` | string | Frame type, such as freeform |
+|     ↳ `status` | string | App card sync status: connected, disconnected, or disabled |
+|     ↳ `owned` | boolean | Whether the app card belongs to the calling app |
+|   ↳ `style` | json | Type-specific style, returned by the create, update, and get endpoints of each item type; each type returns only its own fields |
+|     ↳ `fillColor` | string | Fill color: a color name for sticky notes, a hex value otherwise |
+|     ↳ `fillOpacity` | string | Fill opacity from 0.0 to 1.0 |
+|     ↳ `color` | string | Text color as a hex value |
+|     ↳ `fontFamily` | string | Font |
+|     ↳ `fontSize` | string | Font size |
+|     ↳ `textAlign` | string | Horizontal text alignment |
+|     ↳ `textAlignVertical` | string | Vertical text alignment |
+|     ↳ `borderColor` | string | Shape border color as a hex value |
+|     ↳ `borderOpacity` | string | Shape border opacity from 0.0 to 1.0 |
+|     ↳ `borderStyle` | string | Shape border style: normal, dotted, or dashed |
+|     ↳ `borderWidth` | string | Shape border width |
+|     ↳ `cardTheme` | string | Card border color as a hex value |
+|   ↳ `position` | json | Position of the item on the board |
+|     ↳ `x` | number | X coordinate |
+|     ↳ `y` | number | Y coordinate |
+|     ↳ `origin` | string | Point the coordinates refer to |
+|     ↳ `relativeTo` | string | canvas_center, or parent_top_left inside a frame |
+|   ↳ `geometry` | json | Size and rotation of the item |
+|     ↳ `width` | number | Width in pixels |
+|     ↳ `height` | number | Height in pixels |
+|     ↳ `rotation` | number | Rotation in degrees |
+|   ↳ `parentId` | string | ID of the parent frame |
+|   ↳ `createdAt` | string | When the item was created \(ISO 8601\) |
+|   ↳ `createdById` | string | ID of the user who created the item |
+|   ↳ `modifiedAt` | string | When the item was last modified \(ISO 8601\) |
+|   ↳ `modifiedById` | string | ID of the user who last modified the item |
+| `total` | number | Total number of results |
+| `size` | number | Number of results in this page |
+| `offset` | number | Offset of the first result |
+| `limit` | number | Page size used |
+
+</ReferenceDetails>
+
+

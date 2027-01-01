@@ -10069,6 +10069,187 @@
       "updatedAt": "2026-11-10"
     },
     {
+      "type": "figma",
+      "slug": "figma",
+      "name": "Figma",
+      "description": "Read files, export images, and manage comments and webhooks in Figma",
+      "longDescription": "Read Figma files and specific nodes, check file metadata and version history, export frames and layers as PNG, JPG, SVG or PDF, and get the images placed in a file. Read, post, delete and react to comments; browse team folders and files; read published components, component sets and styles; manage Dev Mode resources; read and change variables; read library analytics; and create and manage webhooks. Variables and library analytics need a Figma Enterprise plan.",
+      "bgColor": "#1E1E1E",
+      "iconName": "FigmaIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/figma",
+      "operations": [
+        {
+          "name": "Get File",
+          "description": "Read a Figma file as JSON: its document tree, components, component sets and styles. Large files can be very big, so limit the result with depth or node IDs."
+        },
+        {
+          "name": "Get File Nodes",
+          "description": "Read specific nodes of a Figma file, such as frames or layers, with their subtrees. A node ID is the node-id in a Figma URL, written with a colon (1:2)."
+        },
+        {
+          "name": "Get File Metadata",
+          "description": "Read the name, folder, creator, last editor, link access and version of a Figma file without loading its contents."
+        },
+        {
+          "name": "Get File Versions",
+          "description": "List the version history of a Figma file, newest first, one page at a time."
+        },
+        {
+          "name": "Render Images",
+          "description": "Export nodes of a Figma file as PNG, JPG, SVG or PDF and get a download URL for each. The URLs expire after 30 days; a node that could not be rendered has a null URL."
+        },
+        {
+          "name": "Get Image Fills",
+          "description": "Get download URLs for every image placed in a Figma file (its image fills), keyed by the imageRef that nodes use. The URLs expire within 14 days."
+        },
+        {
+          "name": "List Comments",
+          "description": "List the comments and replies on a Figma file, with their reactions."
+        },
+        {
+          "name": "Add Comment",
+          "description": "Post a comment on a Figma file, or reply to a top-level comment. The comment is posted as the person whose token is connected."
+        },
+        {
+          "name": "Delete Comment",
+          "description": "Delete a comment from a Figma file. Only the person who wrote the comment can delete it."
+        },
+        {
+          "name": "List Comment Reactions",
+          "description": "List the emoji reactions on a comment in a Figma file, one page at a time."
+        },
+        {
+          "name": "Add Comment Reaction",
+          "description": "React to a comment in a Figma file with an emoji."
+        },
+        {
+          "name": "Delete Comment Reaction",
+          "description": "Remove an emoji reaction from a comment in a Figma file. Only the person who reacted can remove it."
+        },
+        {
+          "name": "Get Current User",
+          "description": "Read the Figma user the connected personal access token belongs to. Plan access tokens cannot use this."
+        },
+        {
+          "name": "List Team Folders",
+          "description": "List the top-level folders (formerly projects) in a Figma team that the token can see."
+        },
+        {
+          "name": "List Subfolders",
+          "description": "List the folders directly inside a Figma folder that the token can see."
+        },
+        {
+          "name": "List Folder Files",
+          "description": "List the files directly inside a Figma folder (formerly project)."
+        },
+        {
+          "name": "List Team Components",
+          "description": "List the components published to a Figma team library, one page at a time."
+        },
+        {
+          "name": "List File Components",
+          "description": "List the components published from a Figma library file."
+        },
+        {
+          "name": "Get Component",
+          "description": "Read a published component by its key."
+        },
+        {
+          "name": "List Team Component Sets",
+          "description": "List the component sets (components with variants) published to a Figma team library, one page at a time."
+        },
+        {
+          "name": "List File Component Sets",
+          "description": "List the component sets published from a Figma library file."
+        },
+        {
+          "name": "Get Component Set",
+          "description": "Read a published component set by its key."
+        },
+        {
+          "name": "List Team Styles",
+          "description": "List the styles published to a Figma team library, one page at a time."
+        },
+        {
+          "name": "List File Styles",
+          "description": "List the styles published from a Figma library file."
+        },
+        {
+          "name": "Get Style",
+          "description": "Read a published style by its key."
+        },
+        {
+          "name": "List Dev Resources",
+          "description": "List the dev resources (links to code, docs or tickets shown in Dev Mode) in a Figma file, optionally only those on some nodes."
+        },
+        {
+          "name": "Create Dev Resources",
+          "description": "Attach dev resources (links to code, docs or tickets shown in Dev Mode) to nodes in one or more Figma files. A node holds at most 10, and links that fail are listed in errors."
+        },
+        {
+          "name": "Update Dev Resources",
+          "description": "Rename dev resources or change their links, across one or more Figma files. Entries that fail are listed in errors."
+        },
+        {
+          "name": "Delete Dev Resource",
+          "description": "Remove a dev resource from a Figma file."
+        },
+        {
+          "name": "Get Local Variables (Enterprise)",
+          "description": "List the variables and variable collections created in a Figma file, with their values in every mode, plus remote variables the file uses. Enterprise plans only (full members of an Enterprise org)."
+        },
+        {
+          "name": "Get Published Variables (Enterprise)",
+          "description": "List the variables and variable collections a Figma library file publishes. Modes and values are left out; use Get Local Variables for those. Enterprise plans only."
+        },
+        {
+          "name": "Update Variables (Enterprise)",
+          "description": "Create, update and delete variable collections, modes and variables in a Figma file, and set variable values per mode, all in one atomic change. Enterprise plans only: needs a full member of an Enterprise org with edit access to the file."
+        },
+        {
+          "name": "Get Library Actions (Enterprise)",
+          "description": "Weekly counts of how often the components, styles or variables of a Figma library were inserted and detached, by asset or by team. Enterprise plans only."
+        },
+        {
+          "name": "Get Library Usages (Enterprise)",
+          "description": "How widely the components, styles or variables of a Figma library are used across your organization, by asset or by file. Enterprise plans only."
+        },
+        {
+          "name": "List Webhooks",
+          "description": "List the webhooks on a Figma team, project or file, or every webhook in a plan you can access (paged)."
+        },
+        {
+          "name": "Get Webhook",
+          "description": "Read a Figma webhook by ID."
+        },
+        {
+          "name": "Create Webhook",
+          "description": "Create a webhook that POSTs to your endpoint when a Figma event happens on a team, project or file. Figma sends a PING right away unless the webhook is created PAUSED."
+        },
+        {
+          "name": "Update Webhook",
+          "description": "Change the event, endpoint, passcode, status or description of a Figma webhook. Set status to PAUSED to stop events or ACTIVE to resume them."
+        },
+        {
+          "name": "Delete Webhook",
+          "description": "Delete a Figma webhook. This cannot be undone."
+        },
+        {
+          "name": "List Webhook Requests",
+          "description": "List the events a Figma webhook sent in the last week, with what your endpoint replied. Useful for debugging deliveries."
+        }
+      ],
+      "operationCount": 40,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "figma",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["automation", "webhooks", "content-management"],
+      "updatedAt": "2027-01-01"
+    },
+    {
       "type": "findymail",
       "slug": "findymail",
       "name": "Findymail",
@@ -20947,6 +21128,199 @@
       "integrationType": "documents",
       "tags": ["content-management", "knowledge-base", "automation"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "miro",
+      "slug": "miro",
+      "name": "Miro",
+      "description": "Create and organize Miro boards, sticky notes, cards, shapes, and connectors",
+      "longDescription": "List, create, copy, update, and delete Miro boards, and invite, update, or remove board members. Add sticky notes, cards, shapes, text, and frames, add images, documents, and embeds from a URL, and read, move, update, or delete any item. Draw and restyle connectors between items, and create tags, attach them to sticky notes and cards, and find items by tag. Connects with an access token from a Miro app you install in your own team.",
+      "bgColor": "#FDE050",
+      "iconName": "MiroIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/miro",
+      "operations": [
+        {
+          "name": "List Boards",
+          "description": "List boards the token can access, filtered by team, space, owner, or a search query. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Board",
+          "description": "Read a board’s name, description, owner, team, sharing policy, and link."
+        },
+        {
+          "name": "Create Board",
+          "description": "Create a board with a name, description, team or space, and sharing policy."
+        },
+        {
+          "name": "Update Board",
+          "description": "Rename a board, change its description or sharing policy, or move it to another team or space."
+        },
+        {
+          "name": "Copy Board",
+          "description": "Copy a board, such as a template, into a new board, optionally with a new name, description, team, and sharing policy."
+        },
+        {
+          "name": "Delete Board",
+          "description": "Delete a board. On paid plans it moves to Trash and can be restored in Miro within 90 days."
+        },
+        {
+          "name": "List Board Members",
+          "description": "List the members of a board and their roles. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Board Member",
+          "description": "Read one board member’s name and role."
+        },
+        {
+          "name": "Share Board",
+          "description": "Invite up to 20 people to a board by email with a role. Miro emails each invitation; the board’s sharing policy may require invitees to join the team."
+        },
+        {
+          "name": "Update Board Member",
+          "description": "Change a board member’s role."
+        },
+        {
+          "name": "Remove Board Member",
+          "description": "Remove a member from a board."
+        },
+        {
+          "name": "List Items",
+          "description": "List items on a board, optionally only one type or only the items inside a frame. Returns one page; pass the returned cursor for the next."
+        },
+        {
+          "name": "Get Item",
+          "description": "Read any item on a board: its type, content, position, size, and parent frame."
+        },
+        {
+          "name": "Move Item",
+          "description": "Move any item on a board to new coordinates, or into a frame."
+        },
+        {
+          "name": "Delete Item",
+          "description": "Delete any item from a board, such as a sticky note, card, shape, frame, or image."
+        },
+        {
+          "name": "Create Sticky Note",
+          "description": "Add a sticky note to a board with text, a color, and a position."
+        },
+        {
+          "name": "Update Sticky Note",
+          "description": "Change a sticky note’s text, shape, color, alignment, position, size, or frame."
+        },
+        {
+          "name": "Create Card",
+          "description": "Add a card to a board with a title, description, due date, and assignee."
+        },
+        {
+          "name": "Update Card",
+          "description": "Change a card’s title, description, due date, assignee, color, position, size, or frame."
+        },
+        {
+          "name": "Create Shape",
+          "description": "Add a shape, such as a rectangle, circle, or flowchart shape, to a board with text and styling."
+        },
+        {
+          "name": "Update Shape",
+          "description": "Change a shape’s type, text, colors, border, font, position, size, or frame."
+        },
+        {
+          "name": "Create Text",
+          "description": "Add free text to a board with a font, color, and position."
+        },
+        {
+          "name": "Update Text",
+          "description": "Change a text item’s content, font, colors, alignment, position, width, or frame."
+        },
+        {
+          "name": "Create Frame",
+          "description": "Add a frame to a board to group items, with a title, color, position, and size."
+        },
+        {
+          "name": "Update Frame",
+          "description": "Change a frame’s title, color, position, or size."
+        },
+        {
+          "name": "Create Image",
+          "description": "Add an image to a board from a public image URL."
+        },
+        {
+          "name": "Create Document",
+          "description": "Add a document, such as a PDF, to a board from a public URL."
+        },
+        {
+          "name": "Create Embed",
+          "description": "Embed web content, such as a YouTube video or another oEmbed-supported page, on a board from its URL."
+        },
+        {
+          "name": "List Connectors",
+          "description": "List the connector lines on a board and the items they join. Returns one page; pass the returned cursor for the next."
+        },
+        {
+          "name": "Get Connector",
+          "description": "Read a connector line: the items it joins, its captions, and its style."
+        },
+        {
+          "name": "Create Connector",
+          "description": "Draw a connector line between two items on a board, with optional captions and arrowheads. Frames cannot be connected."
+        },
+        {
+          "name": "Update Connector",
+          "description": "Reattach a connector to other items, or change its line path, captions, color, or arrowheads."
+        },
+        {
+          "name": "Delete Connector",
+          "description": "Delete a connector line from a board."
+        },
+        {
+          "name": "List Tags",
+          "description": "List the tags defined on a board. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Tag",
+          "description": "Read a tag’s text and color."
+        },
+        {
+          "name": "Create Tag",
+          "description": "Create a tag on a board. Tag text is case-sensitive and must be unique on the board."
+        },
+        {
+          "name": "Update Tag",
+          "description": "Rename a tag or change its color. Miro does not show the change on open boards until they are refreshed."
+        },
+        {
+          "name": "Delete Tag",
+          "description": "Delete a tag from a board and from every item it is attached to."
+        },
+        {
+          "name": "List Item Tags",
+          "description": "List the tags attached to an item."
+        },
+        {
+          "name": "Attach Tag",
+          "description": "Attach a tag to a sticky note or card. An item holds up to 8 tags; open boards show the change after a refresh."
+        },
+        {
+          "name": "Remove Tag",
+          "description": "Remove a tag from an item. The tag stays on the board; open boards show the change after a refresh."
+        },
+        {
+          "name": "List Items by Tag",
+          "description": "List the items on a board that carry a tag. Returns one page; use offset for the next."
+        },
+        {
+          "name": "Get Token Info",
+          "description": "Read the team, organization, user, and scopes of the connected Miro access token. Use the team ID to list that team’s boards."
+        }
+      ],
+      "operationCount": 43,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "miro",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["project-management", "automation"],
+      "updatedAt": "2027-01-01"
     },
     {
       "type": "mistral_parse_v3",

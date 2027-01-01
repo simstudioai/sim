@@ -827,6 +827,19 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     extract: (errorInfo) => describeFreshserviceError(errorInfo?.data) ?? errorInfo?.statusText,
   },
   {
+    id: 'figma-errors',
+    description:
+      'Figma errors: { status, err } on most endpoints, { error: true, status, message } on newer ones',
+    examples: ['Figma'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const { err, message } = toRecord(errorInfo?.data)
+      if (typeof err === 'string' && err) return err
+      if (typeof message === 'string' && message) return message
+      return errorInfo?.statusText
+    },
+  },
+  {
     id: 'iru-errors',
     description:
       'Iru (Kandji) errors: a bare JSON string, a list of strings, or { detail }. An unknown path answers with an HTML page, which is replaced with the status text.',
@@ -966,6 +979,7 @@ export const ErrorExtractorId = {
   DUO_ERRORS: 'duo-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
   FRESHSERVICE_ERRORS: 'freshservice-errors',
+  FIGMA_ERRORS: 'figma-errors',
   IRU_ERRORS: 'iru-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',

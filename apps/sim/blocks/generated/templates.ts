@@ -100,6 +100,7 @@ import {
   ExaAIIcon,
   ExtendIcon,
   FathomIcon,
+  FigmaIcon,
   FindymailIcon,
   FirecrawlIcon,
   FirefliesIcon,
@@ -191,6 +192,7 @@ import {
   MicrosoftTeamsIcon,
   MicrosoftWordIcon,
   MintlifyIcon,
+  MiroIcon,
   MistralIcon,
   ModalIcon,
   MonacoIcon,
@@ -5636,6 +5638,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'sales',
       tags: ['sales', 'meeting', 'automation'],
       alsoIntegrations: ['gmail'],
+    },
+  ],
+  figma: [
+    {
+      icon: FigmaIcon,
+      title: 'Figma comments to tickets',
+      prompt:
+        'Build a scheduled workflow that lists the comments on a Figma file every hour, skips resolved comments and ones already logged in a Sim table, has an agent turn each new comment into a Linear issue with the commenter, message and a link to the file, and records the comment ID in the table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['design', 'automation'],
+      alsoIntegrations: ['linear'],
+      featured: true,
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma frame export to Slack',
+      prompt:
+        'Create a workflow that takes a Figma file key and a list of frame node IDs, renders each frame as a PNG at 2x, and posts the image links to a Slack channel with the file name so the team can review the latest designs.',
+      modules: ['workflows'],
+      category: 'productivity',
+      tags: ['design', 'notifications'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma version changelog',
+      prompt:
+        'Build a scheduled workflow that reads the version history of a Figma file each morning, keeps only named versions created since the last run, has an agent summarize the labels and descriptions into a short changelog, and emails it to the product team.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['design', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design system inventory',
+      prompt:
+        'Create a workflow that lists every component, component set and style published to a Figma team library and writes each one, with its name, description, file and last update, into a Sim table to keep an up-to-date inventory of the design system.',
+      modules: ['tables', 'workflows'],
+      category: 'engineering',
+      tags: ['design-system', 'documentation'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design review assistant',
+      prompt:
+        'Build an agent workflow that reads a Figma frame with Get File Nodes, checks the text layers against our writing guidelines in a knowledge base, and posts one comment on the frame listing any wording that breaks the guidelines.',
+      modules: ['agent', 'knowledge-base', 'workflows'],
+      category: 'productivity',
+      tags: ['design', 'review'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma design token sync',
+      prompt:
+        'Create a workflow that reads the local variables of a Figma design system file, turns each color and number variable into a design token with its value in every mode, and saves the tokens as a JSON file in workspace files for the engineering team.',
+      modules: ['files', 'workflows'],
+      category: 'engineering',
+      tags: ['design-system', 'tokens'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma dev resource linker',
+      prompt:
+        'Build a workflow that takes a merged GitHub pull request, finds the Figma file key and node ID named in its description, and adds a dev resource on that node linking to the pull request so developers can jump from the design to the code.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['design', 'developer-handoff'],
+      alsoIntegrations: ['github'],
+    },
+    {
+      icon: FigmaIcon,
+      title: 'Figma library publish webhook',
+      prompt:
+        'Create a workflow that registers a Figma LIBRARY_PUBLISH webhook for our team pointing at a Sim workflow URL, and checks its recent deliveries every day, posting to Slack when a delivery failed.',
+      modules: ['scheduled', 'workflows'],
+      category: 'engineering',
+      tags: ['webhooks', 'monitoring'],
+      alsoIntegrations: ['slack'],
     },
   ],
   findymail: [
@@ -12192,6 +12274,85 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['knowledge-base', 'agent', 'workflows'],
       category: 'engineering',
       tags: ['sync', 'knowledge-base'],
+    },
+  ],
+  miro: [
+    {
+      icon: MiroIcon,
+      title: 'Miro retro board from template',
+      prompt:
+        'Build a scheduled workflow that runs at the end of each sprint, copies our Miro retrospective template board with the sprint name, invites the team by email as editors, and posts the board link to the team Slack channel.',
+      modules: ['scheduled', 'workflows'],
+      category: 'productivity',
+      tags: ['automation', 'collaboration'],
+      alsoIntegrations: ['slack'],
+      featured: true,
+    },
+    {
+      icon: MiroIcon,
+      title: 'Form responses to sticky notes',
+      prompt:
+        'Create a workflow triggered by each new Typeform response that turns the answer into a Miro sticky note on our research board, colored by the respondent’s segment and placed in that segment’s frame.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['research', 'automation'],
+      alsoIntegrations: ['typeform'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Jira issues as Miro cards',
+      prompt:
+        'Build a workflow that lists the Jira issues in the current sprint and adds each one to a Miro planning board as a card with its title, description, due date, and a tag for its status, laid out in a grid.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['planning', 'sync'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Cluster brainstorm sticky notes',
+      prompt:
+        'Create an agent that reads every sticky note on a Miro brainstorming board, groups the ideas into themes, creates a frame for each theme, moves each sticky note into its frame, and tags it with the theme.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['analysis', 'collaboration'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Meeting notes to a Miro board',
+      prompt:
+        'Build a workflow that takes the action items from a meeting transcript, creates a Miro card for each with an owner and due date, and connects each card to the decision it came from.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meetings', 'automation'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Flowchart from a process description',
+      prompt:
+        'Create an agent that reads a written process description, adds a Miro flowchart shape for each step and decision, and draws connectors with Yes and No captions between them on a new board.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['diagrams', 'documentation'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Board inventory to a table',
+      prompt:
+        'Build a scheduled weekly workflow that lists the Miro boards in our team, records each board’s name, owner, last modified and last opened dates, and link in a table, and flags boards nobody has opened in 90 days.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'governance'],
+    },
+    {
+      icon: MiroIcon,
+      title: 'Customer feedback wall',
+      prompt:
+        'Create a workflow triggered by new Zendesk tickets tagged as feedback that summarizes each ticket into a Miro sticky note on the product feedback board and tags it with the product area.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['feedback', 'automation'],
+      alsoIntegrations: ['zendesk'],
     },
   ],
   mistral_parse: [
