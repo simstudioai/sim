@@ -175,12 +175,34 @@ vi.mock('@/hooks/use-credential-refresh-triggers', () => ({
   useCredentialRefreshTriggers: () => undefined,
 }))
 
+import { ChipModal } from '@sim/emcn'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { AddConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal'
-import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal'
+import { ConnectorDetails } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-details'
 import { useConnectorSetupStore } from '@/stores/connector-setup/store'
 
 const mockPush = nextNavigationMockFns.router.push
+
+/** A connection's Settings view in its modal, as Connected sources opens it from Settings. */
+function ConnectorSettings(props: {
+  knowledgeBaseId: string
+  isSearchIndex?: boolean
+  connector: ConnectorData
+}) {
+  return (
+    <ChipModal open onOpenChange={vi.fn()}>
+      <ConnectorDetails
+        {...props}
+        scope={{ kind: 'workspace', workspaceId: 'workspace-1' }}
+        canEdit
+        initialTab='settings'
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+        onSavingChange={vi.fn()}
+      />
+    </ChipModal>
+  )
+}
 nextNavigationMockFns.mockUseParams.mockReturnValue({ workspaceId: 'workspace-1' })
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/o/org-1/settings/integrations')
 authClientMockFns.mockUseSession.mockImplementation(() => ({
@@ -498,14 +520,7 @@ describe('member content credentials in real add and edit dialogs', () => {
   })
 
   it('changes indexing authority without warning that the existing member group will lose access', async () => {
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={connector()}
-      />
-    )
+    await render(<ConnectorSettings knowledgeBaseId='kb-search' connector={connector()} />)
     await chooseCombo('Connected members', 'Indexing account')
     expect(document.body.textContent).not.toContain('Members of the previous group lose access')
     expect(button('Save')).toBeDisabled()
@@ -525,9 +540,7 @@ describe('member content credentials in real add and edit dialogs', () => {
 
   it('saves source settings without changing a dedicated indexing account', async () => {
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
+      <ConnectorSettings
         knowledgeBaseId='kb-search'
         connector={connector({ credentialId: 'cred-source' })}
       />
@@ -546,26 +559,13 @@ describe('member content credentials in real add and edit dialogs', () => {
 
   it('sends explicit null when returning to connected members and locks access controls for readers', async () => {
     const existing = connector({ credentialId: 'cred-source' })
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={existing}
-      />
-    )
+    await render(<ConnectorSettings knowledgeBaseId='kb-search' connector={existing} />)
     await chooseCombo('Indexing account', 'Connected members')
     await click(button('Change sync account'))
     expect(mocks.applyAccess.mock.calls[0][0].access.credentialId).toBeNull()
     mocks.canAdmin = false
     await render(
-      <EditConnectorModal
-        key='reader'
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-search'
-        connector={existing}
-      />
+      <ConnectorSettings key='reader' knowledgeBaseId='kb-search' connector={existing} />
     )
     const combo = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
       node.textContent?.includes('Indexing account')
@@ -800,9 +800,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     const replacement = { ...driveCredential, id: 'drive-new', name: 'Replacement service account' }
     mocks.credentials = [oauthCredential, driveCredential, replacement]
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
+      <ConnectorSettings
         knowledgeBaseId='kb-search'
         isSearchIndex
         connector={connector({
@@ -843,14 +841,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       connectorType: 'google_drive',
       sourceConfig: { folderId: 'original-folder', _canonicalModes: { folderId: 'advanced' } },
     })
-    await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-general'
-        connector={existing}
-      />
-    )
+    await render(<ConnectorSettings knowledgeBaseId='kb-general' connector={existing} />)
     await fill(folderPlaceholder, 'draft-folder')
     await click(button('Service account'))
     expect(document.body.textContent).toContain(
@@ -884,10 +875,8 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(mocks.applyAccess).not.toHaveBeenCalled()
 
     await render(
-      <EditConnectorModal
+      <ConnectorSettings
         key='saved-settings'
-        open
-        onOpenChange={vi.fn()}
         knowledgeBaseId='kb-general'
         connector={connector({
           ...existing,
@@ -913,9 +902,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
   it('does not offer Confluence administrator access while its member identity feature is unavailable', async () => {
     mocks.features.knowledgeMemberAccess = false
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
+      <ConnectorSettings
         knowledgeBaseId='kb-search'
         isSearchIndex
         connector={connector({
@@ -946,14 +933,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       connectorType: 'confluence',
       sourceConfig: { domain: 'team.atlassian.net', spaceKey: 'ENG' },
     })
-    const modal = (
-      <EditConnectorModal
-        open
-        onOpenChange={vi.fn()}
-        knowledgeBaseId='kb-general'
-        connector={existing}
-      />
-    )
+    const modal = <ConnectorSettings knowledgeBaseId='kb-general' connector={existing} />
     await render(modal)
     await click(button('Service account'))
     await chooseCombo('Select Confluence account', 'Confluence indexing account')
@@ -982,9 +962,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
             initialAccessMode='admin'
           />
         ) : (
-          <EditConnectorModal
-            open
-            onOpenChange={vi.fn()}
+          <ConnectorSettings
             knowledgeBaseId='kb-search'
             isSearchIndex
             connector={connector({
@@ -1039,13 +1017,7 @@ describe('canonical Search connector safety', () => {
 
   it('keeps an existing Search member source out of workspace-wide mode', async () => {
     await render(
-      <EditConnectorModal
-        open
-        onOpenChange={() => {}}
-        knowledgeBaseId='kb-search'
-        isSearchIndex
-        connector={connector()}
-      />
+      <ConnectorSettings knowledgeBaseId='kb-search' isSearchIndex connector={connector()} />
     )
     expect(document.body.textContent).toContain('Member accounts')
     expect(

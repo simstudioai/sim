@@ -8,9 +8,6 @@ import {
   ChipDropdown,
   type ChipDropdownOption,
   ChipInput,
-  ChipModal,
-  ChipModalBody,
-  ChipModalHeader,
   FloatingTooltip,
   isTextClipped,
   Spinner,
@@ -75,7 +72,6 @@ import {
 import {
   type StatusIcon,
   StatusText,
-  type StatusTone,
 } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
@@ -99,7 +95,7 @@ import {
   AddConnectorModal,
   AddDocumentsModal,
   BaseTagsModal,
-  ConnectorsSection,
+  ConnectorsModal,
   DocumentContextMenu,
   KnowledgeSelectionActions,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components'
@@ -209,13 +205,6 @@ const DOCUMENT_STATUSES: Partial<Record<string, { label: string; icon: StatusIco
 }
 
 const UNKNOWN_DOCUMENT_STATUS = { label: 'Unknown', icon: HelpCircle }
-
-/** A source chip's state in words, for the states that need the reader's attention. */
-const SOURCE_CHIP_STATE: Partial<Record<string, { label: string; tone: StatusTone }>> = {
-  error: { label: 'Sync failed', tone: 'failed' },
-  paused: { label: 'Paused', tone: 'settled' },
-  disabled: { label: 'Disabled', tone: 'settled' },
-}
 
 interface TagValue {
   slot: AllTagSlot
@@ -372,7 +361,8 @@ export function KnowledgeBase({
   const [showDeleteDocumentModal, setShowDeleteDocumentModal] = useState(false)
   const [documentToDelete, setDocumentToDelete] = useState<string | null>(null)
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
-  const [showConnectorsModal, setShowConnectorsModal] = useState(false)
+  /** The Connected sources modal while open, and the connection it opened straight into. */
+  const [openConnectors, setOpenConnectors] = useState<{ openId: string | null } | null>(null)
   useLegacySearchParam({ enabled: !embedded })
   const [{ search: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
     useQueryStates(documentFiltersParsers, documentFiltersUrlKeys)
@@ -1075,12 +1065,14 @@ export function KnowledgeBase({
         {connectors.map((connector) => {
           const def = CONNECTOR_META_REGISTRY[connector.connectorType]
           const ConnectorIcon = def?.icon
-          const { syncInFlight, effectiveStatus, lastSyncError } = getConnectorSyncState(connector)
-          const state = syncInFlight ? undefined : SOURCE_CHIP_STATE[effectiveStatus]
+          const { syncInFlight, effectiveStatus, status, lastSyncError } =
+            getConnectorSyncState(connector)
+          // A healthy source is its name alone; only a state that needs a look is spelled out.
+          const state = syncInFlight || effectiveStatus === 'active' ? undefined : status
           const chip = (
             <Chip
               key={connector.id}
-              onClick={() => setShowConnectorsModal(true)}
+              onClick={() => setOpenConnectors({ openId: connector.id })}
               className='max-w-60'
               leftAdornment={
                 <span className='flex size-3.5 shrink-0 items-center justify-center'>
@@ -1112,7 +1104,7 @@ export function KnowledgeBase({
           )
         })}
         {restorableConnectors.length > 0 && (
-          <Chip onClick={() => setShowConnectorsModal(true)}>Removed</Chip>
+          <Chip onClick={() => setOpenConnectors({ openId: null })}>Removed sources</Chip>
         )}
       </>
     ) : null
@@ -1440,28 +1432,20 @@ export function KnowledgeBase({
         />
       )}
 
-      <ChipModal
-        open={showConnectorsModal}
-        onOpenChange={setShowConnectorsModal}
-        srTitle='Connected sources'
-      >
-        <ChipModalHeader onClose={() => setShowConnectorsModal(false)}>
-          Connected sources
-        </ChipModalHeader>
-        <ChipModalBody>
-          <ConnectorsSection
-            workspaceId={workspaceId}
-            knowledgeBaseId={id}
-            connectors={connectors}
-            restorableConnectors={restorableConnectors}
-            isSearchIndex={knowledgeBase?.isSearchIndex}
-            isLoading={isLoadingConnectors || isSettlingConnectors}
-            loadFailed={Boolean(connectorsError)}
-            canEdit={userPermissions.hasEditRole}
-            className='mt-0'
-          />
-        </ChipModalBody>
-      </ChipModal>
+      {openConnectors && (
+        <ConnectorsModal
+          onClose={() => setOpenConnectors(null)}
+          openId={openConnectors.openId}
+          workspaceId={workspaceId}
+          knowledgeBaseId={id}
+          connectors={connectors}
+          restorableConnectors={restorableConnectors}
+          isSearchIndex={knowledgeBase?.isSearchIndex}
+          isLoading={isLoadingConnectors || isSettlingConnectors}
+          loadFailed={Boolean(connectorsError)}
+          canEdit={userPermissions.hasEditRole}
+        />
+      )}
 
       <DocumentContextMenu
         isOpen={isContextMenuOpen}

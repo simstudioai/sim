@@ -206,6 +206,25 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
 ]
 
 /**
+ * Runs a command from the Insert menu rather than from a typed `/`: on the empty line holding the
+ * caret, else on a new line after the caret's block, so nothing already written changes.
+ */
+export function insertBlock(editor: Editor, command: SlashCommandItem): void {
+  const { $to } = editor.state.selection
+  const onEmptyLine =
+    $to.depth === 1 && $to.parent.type.name === 'paragraph' && $to.parent.content.size === 0
+  let at = $to.pos
+  if (!onEmptyLine) {
+    const after = $to.depth > 0 ? $to.after(1) : $to.pos
+    editor.commands.insertContentAt(after, { type: 'paragraph' })
+    at = after + 1
+  }
+  // A command acts on the whole selection, so collapse it to the new line first.
+  editor.commands.setTextSelection(at)
+  command.run({ editor, range: { from: at, to: at } })
+}
+
+/**
  * Filters commands by a case-insensitive match against title or aliases. Order is preserved so the
  * menu stays stable as the query narrows. The Image command is dropped when image insertion isn't
  * available (`allowImages: false`) — e.g. the modal field editors, which have no upload affordance —
