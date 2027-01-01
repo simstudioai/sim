@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react'
 import { type ClipboardContent, useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
 import { Check, Duplicate } from '../../icons'
 import { Button } from '../button/button'
+import { toast } from '../toast/toast'
 
 interface CopyButtonProps {
   /** What a click copies, or a function read at click time; nothing is copied when it returns null. */
@@ -27,9 +28,15 @@ interface CopyButtonProps {
   className?: string
 }
 
+/** `Copy API key` fails as `Couldn't copy API key`; a label that names nothing as `Couldn't copy`. */
+function copyFailureTitle(label: string): string {
+  return label.startsWith('Copy ') ? `Couldn't copy ${label.slice(5)}` : "Couldn't copy"
+}
+
 /**
  * The one icon copy button: the round 24px (28px `md`) icon button showing the copy mark, then a
- * check once the value is on the clipboard, with a `label` / `Copied` tooltip. A field's trailing copy
+ * check once the value is on the clipboard, with a `label` / `Copied` tooltip; a refused copy
+ * toasts `Couldn't copy …`. A field's trailing copy
  * (`ChipCopyInput`, `SecretReveal`, a password field) is this button. A button that says what it
  * copies in words (`Copy link`) is a labelled `Chip` with the same marks.
  *
@@ -60,7 +67,10 @@ export function CopyButton({
       onClick={(event: MouseEvent) => {
         event.stopPropagation()
         const content = typeof value === 'function' ? value() : value
-        if (content) void copy(content)
+        if (!content) return
+        void copy(content).then((ok) => {
+          if (!ok) toast.error(copyFailureTitle(label))
+        })
       }}
     >
       {copied ? <Check className={iconClass} /> : <Duplicate className={iconClass} />}

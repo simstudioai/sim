@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  toast,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { Check, ChevronDown, Code, Duplicate, Eye, Wrap } from '@sim/emcn/icons'
@@ -201,7 +202,11 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
     <ToolbarButton
       icon={copied ? Check : Duplicate}
       label={copied ? 'Copied' : isDiff ? 'Copy diff' : 'Copy code'}
-      onClick={() => copy(text)}
+      onClick={() =>
+        void copy(text).then((ok) => {
+          if (!ok) toast.error(isDiff ? "Couldn't copy diff" : "Couldn't copy code")
+        })
+      }
     />
   )
 

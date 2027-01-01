@@ -55,7 +55,7 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
           disabledReason={MANIFEST_NOT_READY_REASON}
           onClick={() => void copyManifest()}
         >
-          Copy manifest
+          {showCopied ? 'Copied' : 'Copy manifest'}
         </Chip>
         {showCopied && (
           <span role='status' className='sr-only'>

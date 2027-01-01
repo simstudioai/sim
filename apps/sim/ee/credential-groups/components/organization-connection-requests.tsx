@@ -342,7 +342,7 @@ function ConnectionRequestPolicyModal({
         onCancel={onClose}
         cancelDisabled={disabled}
         primaryAction={{
-          label: 'Save',
+          label: disabled ? 'Saving…' : 'Save',
           disabled: disabled || invalidReason !== undefined,
           disabledReason: invalidReason,
           onClick: () => onSave(draft),
