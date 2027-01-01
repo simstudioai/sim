@@ -374,7 +374,7 @@ export async function performCreateWorkflowMcpServer(
     if (workflowIds.length > MAX_MCP_TOOLS_PER_SERVER) {
       return {
         success: false,
-        error: `Workflow MCP servers can include at most ${MAX_MCP_TOOLS_PER_SERVER} tools`,
+        error: `A published MCP server can include at most ${MAX_MCP_TOOLS_PER_SERVER} tools`,
         errorCode: 'validation',
       }
     }
@@ -826,7 +826,7 @@ export async function performCreateWorkflowMcpTool(
 
       if (existingTools.length >= MAX_MCP_TOOLS_PER_SERVER) {
         throw new WorkflowMcpExpectedError(
-          `Workflow MCP servers can include at most ${MAX_MCP_TOOLS_PER_SERVER} tools`,
+          `A published MCP server can include at most ${MAX_MCP_TOOLS_PER_SERVER} tools`,
           'validation'
         )
       }

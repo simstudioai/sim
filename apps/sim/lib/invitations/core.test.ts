@@ -773,7 +773,7 @@ describe('acceptInvitation', () => {
     expect(result).toEqual({
       success: false,
       kind: 'server-error',
-      message: 'Your workspaces changed while accepting — please try again.',
+      message: 'Your workspaces changed while accepting. Try again.',
     })
     expect(mockAttachOwnedWorkspacesToOrganizationTx).not.toHaveBeenCalled()
     expect(auditMock.recordAudit).not.toHaveBeenCalled()
