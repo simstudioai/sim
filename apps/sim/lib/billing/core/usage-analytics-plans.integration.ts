@@ -99,6 +99,10 @@ async function awaitSnapshotsAfter(xid: string) {
 const coveringScan = (nodes: PlanNode[]) =>
   nodes.find((node) => node['Index Name'] === COVERING_INDEX)
 
+/** The plan PostgreSQL chose, shown when a read does not use the index expected of it. */
+const describePlan = (nodes: PlanNode[]) =>
+  JSON.stringify(nodes.map((node) => [node['Node Type'], node['Index Name']]))
+
 describe('Workspaces drill-down plans in PostgreSQL', () => {
   beforeAll(async () => {
     assertDisposableTestDatabaseUrl(process.env.DATABASE_URL ?? '')
@@ -160,8 +164,9 @@ describe('Workspaces drill-down plans in PostgreSQL', () => {
     'reads the $label of the $share workspace index-only from its rows in the window',
     async ({ share, read }) => {
       const scope = buildUsageAnalyticsScope(organization, window, workspaces[share])
-      const scan = coveringScan(await explainCaptured(db, () => read(scope)))
-      expect(scan?.['Node Type']).toBe('Index Only Scan')
+      const nodes = await explainCaptured(db, () => read(scope))
+      const scan = coveringScan(nodes)
+      expect(scan?.['Node Type'], describePlan(nodes)).toBe('Index Only Scan')
       expect(scan?.['Index Cond']).toMatch(/^\(\(workspace_id = .+\) AND \(created_at >= .+\)/)
     }
   )
@@ -172,7 +177,7 @@ describe('Workspaces drill-down plans in PostgreSQL', () => {
     const scan = nodes.find(
       (node) => node['Index Name'] === 'usage_log_billing_entity_workflow_created_at_idx'
     )
-    expect(scan?.['Node Type']).toBe('Index Only Scan')
+    expect(scan?.['Node Type'], describePlan(nodes)).toBe('Index Only Scan')
     expect(scan?.['Index Cond']).toMatch(/billing_entity_id = .+\) AND \(created_at >= /)
   })
 })
