@@ -6,7 +6,8 @@ import type { VercelCheckResponse, VercelUpdateCheckParams } from '@/tools/verce
 export const vercelUpdateCheckTool: ToolConfig<VercelUpdateCheckParams, VercelCheckResponse> = {
   id: 'vercel_update_check',
   name: 'Vercel Update Check',
-  description: 'Update an existing deployment check',
+  description:
+    'Update an existing deployment check. Vercel accepts this only from an integration (OAuth2) token; a personal access token gets a 400',
   version: '1.0.0',
   effect: 'write',
   oauth: VERCEL_CREDENTIAL_OAUTH,

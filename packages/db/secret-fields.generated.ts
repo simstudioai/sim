@@ -333,6 +333,7 @@ export const BLOCK_SECRET_FIELDS: Readonly<Record<string, BlockSecretFields>> = 
   mssql: { secretIds: ['password'], toolInputIds: [], fallbackListIds: [] },
   mysql: { secretIds: ['password'], toolInputIds: [], fallbackListIds: [] },
   neo4j: { secretIds: ['host', 'password'], toolInputIds: [], fallbackListIds: [] },
+  netlify: { secretIds: ['password'], toolInputIds: [], fallbackListIds: [] },
   neverbounce: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   new_relic: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   notion_v2: { secretIds: ['webhookSecret'], toolInputIds: [], fallbackListIds: [] },

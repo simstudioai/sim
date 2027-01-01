@@ -308,6 +308,7 @@ import { MothershipBlock } from '@/blocks/blocks/mothership'
 import { MSSQLBlock, MSSQLBlockMeta, MSSQLV2Block } from '@/blocks/blocks/mssql'
 import { MySQLBlock, MySQLBlockMeta, MySQLV2Block } from '@/blocks/blocks/mysql'
 import { Neo4jBlock, Neo4jBlockMeta } from '@/blocks/blocks/neo4j'
+import { NetlifyBlock, NetlifyBlockMeta } from '@/blocks/blocks/netlify'
 import { NetSuiteBlock, NetSuiteBlockMeta } from '@/blocks/blocks/netsuite'
 import { NeverBounceBlock, NeverBounceBlockMeta } from '@/blocks/blocks/neverbounce'
 import { NewRelicBlock, NewRelicBlockMeta, NewRelicV2Block } from '@/blocks/blocks/new_relic'
@@ -447,6 +448,7 @@ import { ThriveBlock, ThriveBlockMeta, ThriveV2Block } from '@/blocks/blocks/thr
 import { TikTokBlock, TikTokBlockMeta } from '@/blocks/blocks/tiktok'
 import { TinybirdBlock, TinybirdBlockMeta, TinybirdV2Block } from '@/blocks/blocks/tinybird'
 import { TinyFishBlock, TinyFishBlockMeta } from '@/blocks/blocks/tinyfish'
+import { TodoistBlock, TodoistBlockMeta } from '@/blocks/blocks/todoist'
 import { TranslateBlock } from '@/blocks/blocks/translate'
 import { TrelloBlock, TrelloBlockMeta } from '@/blocks/blocks/trello'
 import {
@@ -814,6 +816,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   mysql: MySQLBlock,
   mysql_v2: MySQLV2Block,
   neo4j: Neo4jBlock,
+  netlify: NetlifyBlock,
   netsuite: NetSuiteBlock,
   neverbounce: NeverBounceBlock,
   new_relic: NewRelicBlock,
@@ -979,6 +982,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   tinybird: TinybirdBlock,
   tinybird_v2: TinybirdV2Block,
   tinyfish: TinyFishBlock,
+  todoist: TodoistBlock,
   translate: TranslateBlock,
   trello: TrelloBlock,
   trigger_dev: TriggerDevBlock,
@@ -1236,6 +1240,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   mssql: MSSQLBlockMeta,
   mysql: MySQLBlockMeta,
   neo4j: Neo4jBlockMeta,
+  netlify: NetlifyBlockMeta,
   netsuite: NetSuiteBlockMeta,
   neverbounce: NeverBounceBlockMeta,
   new_relic: NewRelicBlockMeta,
@@ -1334,6 +1339,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   tiktok: TikTokBlockMeta,
   tinybird: TinybirdBlockMeta,
   tinyfish: TinyFishBlockMeta,
+  todoist: TodoistBlockMeta,
   trello: TrelloBlockMeta,
   trigger_dev: TriggerDevBlockMeta,
   twilio_sms: TwilioSMSBlockMeta,

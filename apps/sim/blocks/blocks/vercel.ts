@@ -2,6 +2,7 @@ import { VercelIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   isToolCall,
   mapperOperation,
   NO_CHANGE_OPTION,
@@ -17,6 +18,15 @@ import { getTrigger } from '@/triggers'
  */
 const DEPLOY_TARGET_PROJECT_FIELD = ['name', 'project'] as const
 
+/** Vercel's since/until filters are Unix timestamps in milliseconds. */
+const EPOCH_MS_WAND = {
+  enabled: true,
+  prompt:
+    'Convert the described date or time to a Unix timestamp in milliseconds (UTC), e.g. "yesterday" -> epoch ms for yesterday at 00:00 UTC. Return ONLY the number.',
+  placeholder: 'Describe the time (e.g., "yesterday", "7 days ago")...',
+  generationType: 'timestamp',
+} as const
+
 export const VercelBlock: BlockConfig = {
   type: 'vercel',
   hideFromToolbar: true,
@@ -24,7 +34,7 @@ export const VercelBlock: BlockConfig = {
   name: 'Vercel',
   description: 'Manage Vercel deployments, projects, and infrastructure',
   longDescription:
-    'Integrate with Vercel to manage deployments, projects, domains, DNS records, environment variables, aliases, edge configs, teams, and more.',
+    'Integrate with Vercel to manage deployments and instant rollbacks, projects, domains, DNS records, environment variables, aliases, Edge Configs, webhooks, deployment checks, team members, and the activity log.',
   docsLink: 'https://docs.sim.ai/integrations/vercel',
   category: 'tools',
   integrationType: IntegrationType.DevOps,
@@ -76,6 +86,13 @@ export const VercelBlock: BlockConfig = {
           },
           { text: 'for project', field: 'projectId' },
         ],
+        rollback_deployment: [
+          { text: 'Roll back production to deployment', field: 'deploymentId', core: true },
+          { text: 'for project', field: 'projectId' },
+        ],
+        list_deployment_aliases: [
+          { text: 'List aliases of deployment', field: 'deploymentId', core: true },
+        ],
         list_projects: ['List projects', { text: ', matching', field: 'search' }],
         get_project: [{ text: 'Read project', field: 'projectId', core: true }],
         create_project: [
@@ -94,6 +111,10 @@ export const VercelBlock: BlockConfig = {
         list_project_domains: [
           { text: 'List domains on project', field: 'projectId', core: true },
           { text: ', up to', field: 'projectDomainsLimit', after: 'domains' },
+        ],
+        get_project_domain: [
+          { text: 'Read domain', field: 'domainName', core: true },
+          { text: 'on project', field: 'projectId', core: true },
         ],
         add_project_domain: [
           { text: 'Add domain', field: 'domainName', core: true },
@@ -120,6 +141,10 @@ export const VercelBlock: BlockConfig = {
             core: true,
           },
           { text: ', on branch', field: 'envVarsGitBranch' },
+        ],
+        get_env_var: [
+          { text: 'Read environment variable', field: 'envId', core: true },
+          { text: 'in project', field: 'projectId' },
         ],
         create_env_var: [
           { text: 'Create environment variable', field: 'envKey', core: true },
@@ -185,6 +210,10 @@ export const VercelBlock: BlockConfig = {
         get_edge_config_items: [
           { text: 'Read every item in Edge Config', field: 'edgeConfigId', core: true },
         ],
+        get_edge_config_item: [
+          { text: 'Read item', field: 'edgeConfigItemKey', core: true },
+          { text: 'from Edge Config', field: 'edgeConfigId' },
+        ],
         update_edge_config_items: [
           { text: 'Write items to Edge Config', field: 'edgeConfigId', core: true },
         ],
@@ -226,7 +255,22 @@ export const VercelBlock: BlockConfig = {
           { text: ', with role', field: 'memberRole' },
           { text: ', matching', field: 'teamMembersSearch' },
         ],
+        invite_team_member: [
+          { text: 'Invite', field: 'memberEmail', core: true },
+          { text: 'to team', field: 'teamIdParam' },
+          { text: 'as', field: 'teamMemberRole' },
+        ],
+        update_team_member: [
+          { text: 'Update team member', field: 'memberUid', core: true },
+          { text: 'in team', field: 'teamIdParam' },
+          { text: ', setting role to', field: 'teamMemberRole' },
+        ],
+        remove_team_member: [
+          { text: 'Remove member', field: 'memberUid', core: true },
+          { text: 'from team', field: 'teamIdParam' },
+        ],
         get_user: ['Read the authenticated user'],
+        list_events: ['List activity events', { text: ', of types', field: 'activityTypes' }],
       },
     },
   },
@@ -258,6 +302,8 @@ export const VercelBlock: BlockConfig = {
         { label: 'Get Deployment Logs', id: 'get_deployment_events' },
         { label: 'List Deployment Files', id: 'list_deployment_files' },
         { label: 'Promote Deployment', id: 'promote_deployment' },
+        { label: 'Roll Back Deployment', id: 'rollback_deployment' },
+        { label: 'List Deployment Aliases', id: 'list_deployment_aliases' },
         { label: 'List Projects', id: 'list_projects' },
         { label: 'Get Project', id: 'get_project' },
         { label: 'Create Project', id: 'create_project' },
@@ -266,11 +312,13 @@ export const VercelBlock: BlockConfig = {
         { label: 'Pause Project', id: 'pause_project' },
         { label: 'Unpause Project', id: 'unpause_project' },
         { label: 'List Project Domains', id: 'list_project_domains' },
+        { label: 'Get Project Domain', id: 'get_project_domain' },
         { label: 'Add Project Domain', id: 'add_project_domain' },
         { label: 'Update Project Domain', id: 'update_project_domain' },
         { label: 'Verify Project Domain', id: 'verify_project_domain' },
         { label: 'Remove Project Domain', id: 'remove_project_domain' },
         { label: 'Get Environment Variables', id: 'get_env_vars' },
+        { label: 'Get Environment Variable', id: 'get_env_var' },
         { label: 'Create Environment Variable', id: 'create_env_var' },
         { label: 'Update Environment Variable', id: 'update_env_var' },
         { label: 'Delete Environment Variable', id: 'delete_env_var' },
@@ -291,6 +339,7 @@ export const VercelBlock: BlockConfig = {
         { label: 'Get Edge Config', id: 'get_edge_config' },
         { label: 'Create Edge Config', id: 'create_edge_config' },
         { label: 'Get Edge Config Items', id: 'get_edge_config_items' },
+        { label: 'Get Edge Config Item', id: 'get_edge_config_item' },
         { label: 'Update Edge Config Items', id: 'update_edge_config_items' },
         { label: 'Delete Edge Config', id: 'delete_edge_config' },
         { label: 'List Webhooks', id: 'list_webhooks' },
@@ -305,7 +354,11 @@ export const VercelBlock: BlockConfig = {
         { label: 'List Teams', id: 'list_teams' },
         { label: 'Get Team', id: 'get_team' },
         { label: 'List Team Members', id: 'list_team_members' },
+        { label: 'Invite Team Member', id: 'invite_team_member' },
+        { label: 'Update Team Member', id: 'update_team_member' },
+        { label: 'Remove Team Member', id: 'remove_team_member' },
         { label: 'Get User', id: 'get_user' },
+        { label: 'List Activity Events', id: 'list_events' },
       ],
       value: () => 'list_deployments',
     },
@@ -348,7 +401,9 @@ export const VercelBlock: BlockConfig = {
         { label: 'Building', id: 'BUILDING' },
         { label: 'Error', id: 'ERROR' },
         { label: 'Queued', id: 'QUEUED' },
+        { label: 'Initializing', id: 'INITIALIZING' },
         { label: 'Canceled', id: 'CANCELED' },
+        { label: 'Blocked', id: 'BLOCKED' },
       ],
       condition: { field: 'operation', value: 'list_deployments' },
       mode: 'advanced',
@@ -368,20 +423,50 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only deployments created after this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_deployments' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'deploymentsUntil',
       title: 'Until',
       type: 'short-input',
-      placeholder: 'Only deployments created before this timestamp, in ms (optional)',
+      placeholder: "Timestamp in ms; pass the previous page's nextTimestamp (optional)",
       condition: { field: 'operation', value: 'list_deployments' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'deploymentsLimit',
       title: 'Limit',
       type: 'short-input',
       placeholder: 'Maximum number of deployments to return (optional)',
+      condition: { field: 'operation', value: 'list_deployments' },
+      mode: 'advanced',
+    },
+    {
+      id: 'deploymentsBranch',
+      title: 'Branch',
+      type: 'short-input',
+      placeholder: 'Filter by Git branch, e.g. main (optional)',
+      condition: { field: 'operation', value: 'list_deployments' },
+      mode: 'advanced',
+    },
+    {
+      id: 'deploymentsSha',
+      title: 'Commit SHA',
+      type: 'short-input',
+      placeholder: 'Filter by Git commit SHA (optional)',
+      condition: { field: 'operation', value: 'list_deployments' },
+      mode: 'advanced',
+    },
+    {
+      id: 'deploymentsRollbackCandidate',
+      title: 'Rollback Candidates',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: '' },
+        { label: 'Rollback candidates only', id: 'true' },
+        { label: 'Exclude rollback candidates', id: 'false' },
+      ],
       condition: { field: 'operation', value: 'list_deployments' },
       mode: 'advanced',
     },
@@ -399,6 +484,8 @@ export const VercelBlock: BlockConfig = {
           'get_deployment_events',
           'list_deployment_files',
           'promote_deployment',
+          'rollback_deployment',
+          'list_deployment_aliases',
         ],
       },
       required: {
@@ -410,8 +497,18 @@ export const VercelBlock: BlockConfig = {
           'get_deployment_events',
           'list_deployment_files',
           'promote_deployment',
+          'rollback_deployment',
+          'list_deployment_aliases',
         ],
       },
+    },
+    {
+      id: 'rollbackDescription',
+      title: 'Reason',
+      type: 'short-input',
+      placeholder: 'Why production is being rolled back (optional)',
+      condition: { field: 'operation', value: 'rollback_deployment' },
+      mode: 'advanced',
     },
     {
       id: 'withGitRepoInfo',
@@ -436,17 +533,6 @@ export const VercelBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
-      id: 'eventsFollow',
-      title: 'Follow Live Events',
-      type: 'dropdown',
-      options: [
-        { label: 'No', id: '' },
-        { label: 'Yes', id: '1' },
-      ],
-      condition: { field: 'operation', value: 'get_deployment_events' },
-      mode: 'advanced',
-    },
-    {
       id: 'eventsLimit',
       title: 'Limit',
       type: 'short-input',
@@ -461,6 +547,7 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Timestamp to start pulling build logs from (optional)',
       condition: { field: 'operation', value: 'get_deployment_events' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'eventsUntil',
@@ -469,6 +556,7 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Timestamp to stop pulling build logs at (optional)',
       condition: { field: 'operation', value: 'get_deployment_events' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'name',
@@ -510,9 +598,16 @@ export const VercelBlock: BlockConfig = {
       id: 'deploymentGitSource',
       title: 'Git Source',
       type: 'code',
-      placeholder: '{"type":"github","repo":"owner/repo","ref":"main"}',
+      placeholder: '{"type":"github","org":"owner","repo":"repo","ref":"main"}',
       condition: { field: 'operation', value: 'create_deployment' },
       mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a Vercel deployment gitSource JSON object from the user\'s description. Shapes: {"type":"github","org":"<owner>","repo":"<repo>","ref":"<branch>"}, {"type":"gitlab","projectId":<id>,"ref":"<branch>"}, {"type":"bitbucket","owner":"<workspace>","slug":"<repo>","ref":"<branch>"}. Add "sha" only to pin a commit. Return ONLY the JSON object.',
+        placeholder: 'Describe the repository and branch to deploy...',
+        generationType: 'json-object',
+      },
     },
     {
       id: 'deploymentForceNew',
@@ -524,6 +619,51 @@ export const VercelBlock: BlockConfig = {
       ],
       condition: { field: 'operation', value: 'create_deployment' },
       mode: 'advanced',
+    },
+    {
+      id: 'deploymentCustomEnvironment',
+      title: 'Custom Environment',
+      type: 'short-input',
+      placeholder: 'Custom environment slug or ID, overrides Target (optional)',
+      condition: { field: 'operation', value: 'create_deployment' },
+      mode: 'advanced',
+    },
+    {
+      id: 'deploymentWithLatestCommit',
+      title: 'Redeploy Latest Commit',
+      type: 'switch',
+      condition: { field: 'operation', value: 'create_deployment' },
+      mode: 'advanced',
+    },
+    {
+      id: 'deploymentMeta',
+      title: 'Metadata',
+      type: 'code',
+      placeholder: '{"source":"sim","ticket":"123"}',
+      condition: { field: 'operation', value: 'create_deployment' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON object of deployment metadata from the user\'s description. Keys and values must both be strings, at most 100 keys, e.g. {"source":"sim","ticket":"123"}. Return ONLY the JSON object.',
+        placeholder: 'Describe the metadata to attach...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'deploymentProjectSettings',
+      title: 'Project Settings',
+      type: 'code',
+      placeholder: '{"framework":"nextjs","buildCommand":"npm run build"}',
+      condition: { field: 'operation', value: 'create_deployment' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a Vercel projectSettings JSON object from the user\'s description. Allowed keys: framework, buildCommand, installCommand, devCommand, outputDirectory, rootDirectory, nodeVersion, commandForIgnoringBuildStep, serverlessFunctionRegion, sourceFilesOutsideRootDirectory, skipGitConnectDuringLink. Example: {"framework":"nextjs","buildCommand":"npm run build"}. Return ONLY the JSON object.',
+        placeholder: 'Describe the build settings...',
+        generationType: 'json-object',
+      },
     },
 
     {
@@ -539,6 +679,14 @@ export const VercelBlock: BlockConfig = {
       title: 'From',
       type: 'short-input',
       placeholder: "Continuation token from the previous response's nextFrom output (optional)",
+      condition: { field: 'operation', value: 'list_projects' },
+      mode: 'advanced',
+    },
+    {
+      id: 'projectsRepo',
+      title: 'Repository',
+      type: 'short-input',
+      placeholder: 'Only projects connected to this repo, e.g. owner/repo (optional)',
       condition: { field: 'operation', value: 'list_projects' },
       mode: 'advanced',
     },
@@ -561,7 +709,10 @@ export const VercelBlock: BlockConfig = {
           'update_project_domain',
           'verify_project_domain',
           'promote_deployment',
+          'rollback_deployment',
+          'get_project_domain',
           'get_env_vars',
+          'get_env_var',
           'create_env_var',
           'update_env_var',
           'delete_env_var',
@@ -581,7 +732,10 @@ export const VercelBlock: BlockConfig = {
           'update_project_domain',
           'verify_project_domain',
           'promote_deployment',
+          'rollback_deployment',
+          'get_project_domain',
           'get_env_vars',
+          'get_env_var',
           'create_env_var',
           'update_env_var',
           'delete_env_var',
@@ -670,12 +824,83 @@ export const VercelBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_project', 'update_project'] },
       mode: 'advanced',
     },
+    {
+      id: 'commandForIgnoringBuildStep',
+      title: 'Ignored Build Step',
+      type: 'short-input',
+      placeholder: 'Command that skips the build on exit code 0 (optional)',
+      condition: { field: 'operation', value: ['create_project', 'update_project'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'serverlessFunctionRegion',
+      title: 'Functions Region',
+      type: 'short-input',
+      placeholder: 'Region for Vercel Functions, e.g. iad1 (optional)',
+      condition: { field: 'operation', value: ['create_project', 'update_project'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'gitRepository',
+      title: 'Git Repository',
+      type: 'code',
+      placeholder: '{"type":"github","repo":"owner/repo"}',
+      condition: { field: 'operation', value: 'create_project' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a Vercel gitRepository JSON object from the user\'s description: {"type":"<github|gitlab|bitbucket>","repo":"<owner>/<repo>"}. Return ONLY the JSON object.',
+        placeholder: 'Describe the repository to connect...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'environmentVariables',
+      title: 'Environment Variables',
+      type: 'code',
+      placeholder:
+        '[{"key":"API_URL","value":"https://example.com","target":["production","preview"],"type":"plain"}]',
+      condition: { field: 'operation', value: 'create_project' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON array of Vercel environment variables from the user\'s description. Each item: {"key":"NAME","value":"value","target":["production","preview","development"],"type":"plain|encrypted|sensitive"}; gitBranch is allowed only with target preview. Return ONLY the JSON array.',
+        placeholder: 'Describe the variables to create...',
+        generationType: 'json-array',
+      },
+    },
 
     {
       id: 'projectDomainsLimit',
       title: 'Limit',
       type: 'short-input',
-      placeholder: 'Maximum number of domains to return (optional)',
+      placeholder: 'Maximum number of domains to return, up to 100 (optional)',
+      condition: { field: 'operation', value: 'list_project_domains' },
+      mode: 'advanced',
+    },
+    {
+      id: 'projectDomainsTarget',
+      title: 'Target',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: '' },
+        { label: 'Production', id: 'production' },
+        { label: 'Preview', id: 'preview' },
+      ],
+      condition: { field: 'operation', value: 'list_project_domains' },
+      mode: 'advanced',
+    },
+    {
+      id: 'projectDomainsVerified',
+      title: 'Verification',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: '' },
+        { label: 'Verified', id: 'true' },
+        { label: 'Unverified', id: 'false' },
+      ],
       condition: { field: 'operation', value: 'list_project_domains' },
       mode: 'advanced',
     },
@@ -688,6 +913,7 @@ export const VercelBlock: BlockConfig = {
         field: 'operation',
         value: [
           'add_project_domain',
+          'get_project_domain',
           'remove_project_domain',
           'update_project_domain',
           'verify_project_domain',
@@ -704,6 +930,7 @@ export const VercelBlock: BlockConfig = {
         field: 'operation',
         value: [
           'add_project_domain',
+          'get_project_domain',
           'remove_project_domain',
           'update_project_domain',
           'verify_project_domain',
@@ -749,6 +976,29 @@ export const VercelBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'projectDomainCustomEnvironmentId',
+      title: 'Custom Environment ID',
+      type: 'short-input',
+      placeholder: 'Custom environment to link the domain to (optional)',
+      condition: { field: 'operation', value: 'add_project_domain' },
+      mode: 'advanced',
+    },
+    {
+      id: 'removeRedirects',
+      title: 'Remove Redirecting Domains',
+      type: 'switch',
+      condition: { field: 'operation', value: 'remove_project_domain' },
+      mode: 'advanced',
+    },
+    {
+      id: 'domainConfigProjectId',
+      title: 'Project ID',
+      type: 'short-input',
+      placeholder: 'Project the domain will be added to, for tailored records (optional)',
+      condition: { field: 'operation', value: 'get_domain_config' },
+      mode: 'advanced',
+    },
+    {
       id: 'dnsRecordsLimit',
       title: 'Limit',
       type: 'short-input',
@@ -756,14 +1006,32 @@ export const VercelBlock: BlockConfig = {
       condition: { field: 'operation', value: 'list_dns_records' },
       mode: 'advanced',
     },
+    {
+      id: 'pageUntil',
+      title: 'Until',
+      type: 'short-input',
+      placeholder: "Timestamp in ms; pass the previous page's nextTimestamp (optional)",
+      condition: {
+        field: 'operation',
+        value: [
+          'list_domains',
+          'list_dns_records',
+          'list_aliases',
+          'list_project_domains',
+          'list_events',
+        ],
+      },
+      mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
+    },
 
     {
       id: 'envId',
       title: 'Env Variable ID',
       type: 'short-input',
       placeholder: 'Environment variable ID',
-      condition: { field: 'operation', value: ['update_env_var', 'delete_env_var'] },
-      required: { field: 'operation', value: ['update_env_var', 'delete_env_var'] },
+      condition: { field: 'operation', value: ['get_env_var', 'update_env_var', 'delete_env_var'] },
+      required: { field: 'operation', value: ['get_env_var', 'update_env_var', 'delete_env_var'] },
     },
     {
       id: 'envKey',
@@ -820,6 +1088,13 @@ export const VercelBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Context for this variable (max 500 chars)',
       condition: { field: 'operation', value: ['create_env_var', 'update_env_var'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'envUpsert',
+      title: 'Update If Exists',
+      type: 'switch',
+      condition: { field: 'operation', value: 'create_env_var' },
       mode: 'advanced',
     },
     {
@@ -1239,6 +1514,7 @@ export const VercelBlock: BlockConfig = {
         value: [
           'get_edge_config',
           'get_edge_config_items',
+          'get_edge_config_item',
           'update_edge_config_items',
           'delete_edge_config',
         ],
@@ -1248,10 +1524,19 @@ export const VercelBlock: BlockConfig = {
         value: [
           'get_edge_config',
           'get_edge_config_items',
+          'get_edge_config_item',
           'update_edge_config_items',
           'delete_edge_config',
         ],
       },
+    },
+    {
+      id: 'edgeConfigItemKey',
+      title: 'Item Key',
+      type: 'short-input',
+      placeholder: 'Key of the item to read',
+      condition: { field: 'operation', value: 'get_edge_config_item' },
+      required: { field: 'operation', value: 'get_edge_config_item' },
     },
     {
       id: 'edgeConfigSlug',
@@ -1268,6 +1553,13 @@ export const VercelBlock: BlockConfig = {
       placeholder: '[{"operation":"upsert","key":"my-key","value":"my-value"}]',
       condition: { field: 'operation', value: 'update_edge_config_items' },
       required: { field: 'operation', value: 'update_edge_config_items' },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON array of Vercel Edge Config item operations from the user\'s description. Each item: {"operation":"create|update|upsert|delete","key":"<key>","value":<any JSON>}; delete needs only operation and key; keys use letters, digits, _ and -. Return ONLY the JSON array.',
+        placeholder: 'Describe the items to change...',
+        generationType: 'json-array',
+      },
     },
 
     {
@@ -1417,6 +1709,13 @@ export const VercelBlock: BlockConfig = {
       placeholder: '{"metrics":{"FCP":{"value":1200,"source":"web-vitals"}}}',
       condition: { field: 'operation', value: 'update_check' },
       mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a Vercel check output JSON object from the user\'s description, with a "metrics" object that must include FCP, LCP, CLS, and TBT and may include virtualExperienceScore, each as {"value":<number>,"previousValue":<number, optional>,"source":"web-vitals"}. Return ONLY the JSON object.',
+        placeholder: 'Describe the check results...',
+        generationType: 'json-object',
+      },
     },
     {
       id: 'checkAutoUpdate',
@@ -1435,8 +1734,83 @@ export const VercelBlock: BlockConfig = {
       title: 'Team ID',
       type: 'short-input',
       placeholder: 'Team ID',
-      condition: { field: 'operation', value: ['get_team', 'list_team_members'] },
-      required: { field: 'operation', value: ['get_team', 'list_team_members'] },
+      condition: {
+        field: 'operation',
+        value: [
+          'get_team',
+          'list_team_members',
+          'invite_team_member',
+          'update_team_member',
+          'remove_team_member',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: [
+          'get_team',
+          'list_team_members',
+          'invite_team_member',
+          'update_team_member',
+          'remove_team_member',
+        ],
+      },
+    },
+    {
+      id: 'memberEmail',
+      title: 'Email',
+      type: 'short-input',
+      placeholder: 'Email address to invite',
+      condition: { field: 'operation', value: 'invite_team_member' },
+      required: { field: 'operation', value: 'invite_team_member' },
+    },
+    {
+      id: 'memberUid',
+      title: 'Member User ID',
+      type: 'short-input',
+      placeholder: 'User ID of the team member',
+      condition: { field: 'operation', value: ['update_team_member', 'remove_team_member'] },
+      required: { field: 'operation', value: ['update_team_member', 'remove_team_member'] },
+    },
+    {
+      id: 'teamMemberRole',
+      title: 'Role',
+      type: 'dropdown',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['invite_team_member'],
+        [
+          { label: 'Viewer', id: 'VIEWER' },
+          { label: 'Member', id: 'MEMBER' },
+          { label: 'Developer', id: 'DEVELOPER' },
+          { label: 'Contributor', id: 'CONTRIBUTOR' },
+          { label: 'Billing', id: 'BILLING' },
+          { label: 'Security', id: 'SECURITY' },
+          { label: 'Owner', id: 'OWNER' },
+        ]
+      ),
+      condition: { field: 'operation', value: ['invite_team_member', 'update_team_member'] },
+    },
+    {
+      id: 'memberProjects',
+      title: 'Project Roles',
+      type: 'code',
+      placeholder: '[{"projectId":"prj_123","role":"PROJECT_DEVELOPER"}]',
+      condition: { field: 'operation', value: ['invite_team_member', 'update_team_member'] },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON array of Vercel project roles from the user\'s description. Each item: {"projectId":"<project ID>","role":"ADMIN|PROJECT_VIEWER|PROJECT_DEVELOPER"}; PROJECT_GUEST is allowed only when inviting. Return ONLY the JSON array.',
+        placeholder: 'Describe the project access to grant...',
+        generationType: 'json-array',
+      },
+    },
+    {
+      id: 'memberConfirmed',
+      title: 'Approve Access Request',
+      type: 'switch',
+      condition: { field: 'operation', value: 'update_team_member' },
+      mode: 'advanced',
     },
     {
       id: 'memberRole',
@@ -1449,6 +1823,8 @@ export const VercelBlock: BlockConfig = {
         { label: 'Developer', id: 'DEVELOPER' },
         { label: 'Viewer', id: 'VIEWER' },
         { label: 'Billing', id: 'BILLING' },
+        { label: 'Security', id: 'SECURITY' },
+        { label: 'Contributor', id: 'CONTRIBUTOR' },
       ],
       condition: { field: 'operation', value: 'list_team_members' },
       mode: 'advanced',
@@ -1468,6 +1844,7 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only members added since this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_team_members' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'teamMembersUntil',
@@ -1476,6 +1853,7 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only members added until this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_team_members' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'teamMembersSearch',
@@ -1500,6 +1878,7 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only teams created since this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_teams' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
     {
       id: 'teamsUntil',
@@ -1508,6 +1887,48 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Only teams created until this timestamp, in ms (optional)',
       condition: { field: 'operation', value: 'list_teams' },
       mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
+    },
+    {
+      id: 'activityTypes',
+      title: 'Event Types',
+      type: 'short-input',
+      placeholder: 'Comma-separated types, e.g. deployment,project-created (optional)',
+      condition: { field: 'operation', value: 'list_events' },
+      mode: 'advanced',
+    },
+    {
+      id: 'activityProjectIds',
+      title: 'Project IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated project IDs (optional)',
+      condition: { field: 'operation', value: 'list_events' },
+      mode: 'advanced',
+    },
+    {
+      id: 'activityPrincipalId',
+      title: 'User ID',
+      type: 'short-input',
+      placeholder: 'Only events by this user in the team (optional)',
+      condition: { field: 'operation', value: 'list_events' },
+      mode: 'advanced',
+    },
+    {
+      id: 'activityLimit',
+      title: 'Limit',
+      type: 'short-input',
+      placeholder: 'Maximum number of events to return (optional)',
+      condition: { field: 'operation', value: 'list_events' },
+      mode: 'advanced',
+    },
+    {
+      id: 'activitySince',
+      title: 'Since',
+      type: 'short-input',
+      placeholder: 'Only events after this timestamp, in ms (optional)',
+      condition: { field: 'operation', value: 'list_events' },
+      mode: 'advanced',
+      wandConfig: EPOCH_MS_WAND,
     },
 
     {
@@ -1517,7 +1938,15 @@ export const VercelBlock: BlockConfig = {
       placeholder: 'Team ID to scope request (optional)',
       condition: {
         field: 'operation',
-        value: ['get_team', 'list_team_members', 'get_user', 'list_teams'],
+        value: [
+          'get_team',
+          'list_team_members',
+          'invite_team_member',
+          'update_team_member',
+          'remove_team_member',
+          'get_user',
+          'list_teams',
+        ],
         not: true,
       },
       mode: 'advanced',
@@ -1554,6 +1983,11 @@ export const VercelBlock: BlockConfig = {
           'promote_deployment',
           'get_deployment_events',
           'list_deployment_files',
+          'rollback_deployment',
+          'list_deployment_aliases',
+          'get_project_domain',
+          'get_env_var',
+          'list_events',
           'create_check',
           'get_check',
           'list_checks',
@@ -1596,6 +2030,8 @@ export const VercelBlock: BlockConfig = {
       'vercel_get_deployment_events',
       'vercel_list_deployment_files',
       'vercel_promote_deployment',
+      'vercel_rollback_deployment',
+      'vercel_list_deployment_aliases',
       'vercel_list_projects',
       'vercel_get_project',
       'vercel_create_project',
@@ -1604,11 +2040,13 @@ export const VercelBlock: BlockConfig = {
       'vercel_pause_project',
       'vercel_unpause_project',
       'vercel_list_project_domains',
+      'vercel_get_project_domain',
       'vercel_add_project_domain',
       'vercel_remove_project_domain',
       'vercel_update_project_domain',
       'vercel_verify_project_domain',
       'vercel_get_env_vars',
+      'vercel_get_env_var',
       'vercel_create_env_var',
       'vercel_update_env_var',
       'vercel_delete_env_var',
@@ -1629,6 +2067,7 @@ export const VercelBlock: BlockConfig = {
       'vercel_get_edge_config',
       'vercel_create_edge_config',
       'vercel_get_edge_config_items',
+      'vercel_get_edge_config_item',
       'vercel_update_edge_config_items',
       'vercel_delete_edge_config',
       'vercel_list_webhooks',
@@ -1643,7 +2082,11 @@ export const VercelBlock: BlockConfig = {
       'vercel_list_teams',
       'vercel_get_team',
       'vercel_list_team_members',
+      'vercel_invite_team_member',
+      'vercel_update_team_member',
+      'vercel_remove_team_member',
       'vercel_get_user',
+      'vercel_list_events',
     ],
     config: {
       tool: (params) => `vercel_${params.operation}`,
@@ -1655,13 +2098,39 @@ export const VercelBlock: BlockConfig = {
           deploymentsSince,
           deploymentsUntil,
           deploymentsLimit,
+          deploymentsBranch,
+          deploymentsSha,
+          deploymentsRollbackCandidate,
+          rollbackDescription,
+          deploymentCustomEnvironment,
+          deploymentWithLatestCommit,
+          deploymentMeta,
+          deploymentProjectSettings,
+          projectsRepo,
+          projectDomainsTarget,
+          projectDomainsVerified,
+          projectDomainCustomEnvironmentId,
+          removeRedirects,
+          domainConfigProjectId,
+          pageUntil,
+          envUpsert,
+          edgeConfigItemKey,
+          memberEmail,
+          memberUid,
+          teamMemberRole,
+          memberProjects,
+          memberConfirmed,
+          activityTypes,
+          activityProjectIds,
+          activityPrincipalId,
+          activityLimit,
+          activitySince,
           redeployId,
           deployTarget,
           deploymentGitSource,
           deploymentForceNew,
           withGitRepoInfo,
           eventsDirection,
-          eventsFollow,
           eventsLimit,
           eventsSince,
           eventsUntil,
@@ -1746,24 +2215,33 @@ export const VercelBlock: BlockConfig = {
 
         const base = { ...rest, apiKey, ...(teamSlug ? { slug: teamSlug } : {}) }
 
-        /**
-         * On a tool call the model sends the tool's own param name, so it fills a blank dedicated
-         * field. The canvas keeps the dedicated field as is.
-         */
-        const orModelArg = (dedicated: unknown, modelArg: unknown) =>
-          isToolCall(context) && (dedicated === undefined || dedicated === null || dedicated === '')
-            ? modelArg
-            : dedicated
+        /** An opt-in flag: sent only when on, since off is the API default. */
+        const switchedOn = (dedicated: unknown, modelArg: unknown) =>
+          parseOptionalBooleanInput(blockFieldOrToolArg(context, dedicated, modelArg)) === true
+            ? true
+            : undefined
 
         switch (mapperOperation(params, context)) {
           case 'list_deployments':
             return {
               ...base,
-              projectId: orModelArg(deploymentsProjectId, rest.projectId) || undefined,
+              projectId:
+                blockFieldOrToolArg(context, deploymentsProjectId, rest.projectId) || undefined,
               ...(deploymentsApp ? { app: deploymentsApp } : {}),
               ...(deploymentsSince ? { since: Number(deploymentsSince) } : {}),
               ...(deploymentsUntil ? { until: Number(deploymentsUntil) } : {}),
               ...(deploymentsLimit ? { limit: Number(deploymentsLimit) } : {}),
+              ...(deploymentsBranch ? { branch: deploymentsBranch } : {}),
+              ...(deploymentsSha ? { sha: deploymentsSha } : {}),
+              rollbackCandidate: parseOptionalBooleanInput(
+                blockFieldOrToolArg(context, deploymentsRollbackCandidate, rest.rollbackCandidate)
+              ),
+            }
+          case 'rollback_deployment':
+            return {
+              ...base,
+              description:
+                blockFieldOrToolArg(context, rollbackDescription, rest.description) || undefined,
             }
           case 'get_deployment':
             return { ...base, ...(withGitRepoInfo ? { withGitRepoInfo } : {}) }
@@ -1771,7 +2249,6 @@ export const VercelBlock: BlockConfig = {
             return {
               ...base,
               ...(eventsDirection ? { direction: eventsDirection } : {}),
-              ...(eventsFollow ? { follow: Number(eventsFollow) } : {}),
               ...(eventsLimit ? { limit: Number(eventsLimit) } : {}),
               ...(eventsSince ? { since: Number(eventsSince) } : {}),
               ...(eventsUntil ? { until: Number(eventsUntil) } : {}),
@@ -1779,34 +2256,65 @@ export const VercelBlock: BlockConfig = {
           case 'create_deployment':
             return {
               ...base,
-              deploymentId: orModelArg(redeployId, rest.deploymentId) || undefined,
-              target: orModelArg(deployTarget, rest.target) || undefined,
+              deploymentId:
+                blockFieldOrToolArg(context, redeployId, rest.deploymentId) || undefined,
+              target: blockFieldOrToolArg(context, deployTarget, rest.target) || undefined,
               ...(deploymentGitSource ? { gitSource: deploymentGitSource } : {}),
               ...(deploymentForceNew ? { forceNew: deploymentForceNew } : {}),
+              customEnvironmentSlugOrId:
+                blockFieldOrToolArg(
+                  context,
+                  deploymentCustomEnvironment,
+                  rest.customEnvironmentSlugOrId
+                ) || undefined,
+              withLatestCommit: switchedOn(deploymentWithLatestCommit, rest.withLatestCommit),
+              meta: blockFieldOrToolArg(context, deploymentMeta, rest.meta) || undefined,
+              projectSettings:
+                blockFieldOrToolArg(context, deploymentProjectSettings, rest.projectSettings) ||
+                undefined,
             }
           case 'create_project':
-            return { ...base, name: orModelArg(projectName, rest.name) }
+            return { ...base, name: blockFieldOrToolArg(context, projectName, rest.name) }
           case 'update_project':
-            return { ...base, name: orModelArg(updateProjectName, rest.name) || undefined }
+            return {
+              ...base,
+              name: blockFieldOrToolArg(context, updateProjectName, rest.name) || undefined,
+            }
           case 'list_projects':
-            return { ...base, ...(projectsFrom ? { from: projectsFrom } : {}) }
+            return {
+              ...base,
+              ...(projectsFrom ? { from: projectsFrom } : {}),
+              repo: blockFieldOrToolArg(context, projectsRepo, rest.repo) || undefined,
+            }
           case 'add_project_domain':
             return {
               ...base,
-              domain: orModelArg(domainName, rest.domain),
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
               ...(updateDomainRedirect ? { redirect: updateDomainRedirect } : {}),
               ...(updateDomainRedirectStatusCode
                 ? { redirectStatusCode: Number(updateDomainRedirectStatusCode) }
                 : {}),
               ...(updateDomainGitBranch ? { gitBranch: updateDomainGitBranch } : {}),
+              customEnvironmentId:
+                blockFieldOrToolArg(
+                  context,
+                  projectDomainCustomEnvironmentId,
+                  rest.customEnvironmentId
+                ) || undefined,
             }
           case 'remove_project_domain':
+            return {
+              ...base,
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
+              removeRedirects: switchedOn(removeRedirects, rest.removeRedirects),
+            }
+          case 'get_project_domain':
           case 'verify_project_domain':
-            return { ...base, domain: orModelArg(domainName, rest.domain) }
+            return { ...base, domain: blockFieldOrToolArg(context, domainName, rest.domain) }
           case 'update_project_domain':
             return {
               ...base,
-              domain: orModelArg(domainName, rest.domain),
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
               ...(updateDomainRedirect ? { redirect: updateDomainRedirect } : {}),
               ...(updateDomainRedirectStatusCode
                 ? { redirectStatusCode: Number(updateDomainRedirectStatusCode) }
@@ -1815,25 +2323,41 @@ export const VercelBlock: BlockConfig = {
             }
           case 'get_domain':
           case 'delete_domain':
+            return { ...base, domain: blockFieldOrToolArg(context, domainName, rest.domain) }
           case 'get_domain_config':
-            return { ...base, domain: orModelArg(domainName, rest.domain) }
+            return {
+              ...base,
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
+              projectIdOrName:
+                blockFieldOrToolArg(context, domainConfigProjectId, rest.projectIdOrName) ||
+                undefined,
+            }
+          case 'list_domains':
+          case 'list_aliases':
+            return { ...base, ...(pageUntil ? { until: Number(pageUntil) } : {}) }
           case 'add_domain':
-            return { ...base, name: orModelArg(domainName, rest.name) }
+            return { ...base, name: blockFieldOrToolArg(context, domainName, rest.name) }
           case 'list_dns_records':
             return {
               ...base,
-              domain: orModelArg(domainName, rest.domain),
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
               ...(dnsRecordsLimit ? { limit: Number(dnsRecordsLimit) } : {}),
+              ...(pageUntil ? { until: Number(pageUntil) } : {}),
             }
           case 'list_project_domains':
             return {
               ...base,
               ...(projectDomainsLimit ? { limit: Number(projectDomainsLimit) } : {}),
+              target: blockFieldOrToolArg(context, projectDomainsTarget, rest.target) || undefined,
+              verified: parseOptionalBooleanInput(
+                blockFieldOrToolArg(context, projectDomainsVerified, rest.verified)
+              ),
+              ...(pageUntil ? { until: Number(pageUntil) } : {}),
             }
           case 'create_dns_record':
             return {
               ...base,
-              domain: orModelArg(domainName, rest.domain),
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
               recordName,
               recordType,
               ...(recordValue ? { value: recordValue } : {}),
@@ -1854,12 +2378,16 @@ export const VercelBlock: BlockConfig = {
               ...(recordComment ? { comment: recordComment } : {}),
             }
           case 'delete_dns_record':
-            return { ...base, domain: orModelArg(domainName, rest.domain), recordId }
+            return {
+              ...base,
+              domain: blockFieldOrToolArg(context, domainName, rest.domain),
+              recordId,
+            }
           case 'update_dns_record':
             return {
               ...base,
               recordId,
-              name: orModelArg(updateRecordName, rest.name) || undefined,
+              name: blockFieldOrToolArg(context, updateRecordName, rest.name) || undefined,
               ...(updateRecordType ? { type: updateRecordType } : {}),
               ...(updateRecordValue ? { value: updateRecordValue } : {}),
               ...(updateRecordTtl ? { ttl: updateRecordTtl } : {}),
@@ -1892,19 +2420,20 @@ export const VercelBlock: BlockConfig = {
           case 'create_env_var':
             return {
               ...base,
-              key: orModelArg(envKey, rest.key),
-              value: orModelArg(envValue, rest.value),
-              target: orModelArg(envTarget, rest.target),
-              type: orModelArg(envType, rest.type),
+              key: blockFieldOrToolArg(context, envKey, rest.key),
+              value: blockFieldOrToolArg(context, envValue, rest.value),
+              target: blockFieldOrToolArg(context, envTarget, rest.target),
+              type: blockFieldOrToolArg(context, envType, rest.type),
               ...(envGitBranch ? { gitBranch: envGitBranch } : {}),
               ...(envComment ? { comment: envComment } : {}),
+              upsert: switchedOn(envUpsert, rest.upsert),
             }
           case 'update_env_var':
             return {
               ...base,
               ...(envKey ? { key: envKey } : {}),
               ...(envValue ? { value: envValue } : {}),
-              target: orModelArg(envTarget, rest.target) || undefined,
+              target: blockFieldOrToolArg(context, envTarget, rest.target) || undefined,
               ...(envType ? { type: envType } : {}),
               ...(envGitBranch ? { gitBranch: envGitBranch } : {}),
               ...(envComment ? { comment: envComment } : {}),
@@ -1915,23 +2444,33 @@ export const VercelBlock: BlockConfig = {
           case 'create_alias':
             return {
               ...base,
-              deploymentId: orModelArg(aliasDeploymentId, rest.deploymentId),
-              alias: orModelArg(aliasName, rest.alias),
+              deploymentId: blockFieldOrToolArg(context, aliasDeploymentId, rest.deploymentId),
+              alias: blockFieldOrToolArg(context, aliasName, rest.alias),
               ...(aliasRedirect ? { redirect: aliasRedirect } : {}),
             }
           case 'get_edge_config':
           case 'get_edge_config_items':
           case 'delete_edge_config':
             return { ...base, edgeConfigId }
+          case 'get_edge_config_item':
+            return {
+              ...base,
+              edgeConfigId,
+              itemKey: blockFieldOrToolArg(context, edgeConfigItemKey, rest.itemKey),
+            }
           case 'create_edge_config':
-            return { ...base, slug: orModelArg(edgeConfigSlug, rest.slug) }
+            return { ...base, slug: blockFieldOrToolArg(context, edgeConfigSlug, rest.slug) }
           case 'update_edge_config_items':
-            return { ...base, edgeConfigId, items: orModelArg(edgeConfigItems, rest.items) }
+            return {
+              ...base,
+              edgeConfigId,
+              items: blockFieldOrToolArg(context, edgeConfigItems, rest.items),
+            }
           case 'create_webhook':
             return {
               ...base,
-              url: orModelArg(webhookUrl, rest.url),
-              events: orModelArg(webhookEvents, rest.events),
+              url: blockFieldOrToolArg(context, webhookUrl, rest.url),
+              events: blockFieldOrToolArg(context, webhookEvents, rest.events),
               ...(webhookProjectIds ? { projectIds: webhookProjectIds } : {}),
             }
           case 'delete_webhook':
@@ -1940,8 +2479,8 @@ export const VercelBlock: BlockConfig = {
           case 'create_check':
             return {
               ...base,
-              deploymentId: orModelArg(checkDeploymentId, rest.deploymentId),
-              name: orModelArg(checkName, rest.name),
+              deploymentId: blockFieldOrToolArg(context, checkDeploymentId, rest.deploymentId),
+              name: blockFieldOrToolArg(context, checkName, rest.name),
               blocking:
                 isToolCall(context) && !checkBlocking
                   ? (parseOptionalBooleanInput(rest.blocking) ?? false)
@@ -1954,24 +2493,27 @@ export const VercelBlock: BlockConfig = {
           case 'get_check':
             return {
               ...base,
-              deploymentId: orModelArg(checkDeploymentId, rest.deploymentId),
+              deploymentId: blockFieldOrToolArg(context, checkDeploymentId, rest.deploymentId),
               checkId,
             }
           case 'rerequest_check':
             return {
               ...base,
-              deploymentId: orModelArg(checkDeploymentId, rest.deploymentId),
+              deploymentId: blockFieldOrToolArg(context, checkDeploymentId, rest.deploymentId),
               checkId,
               ...(checkAutoUpdate ? { autoUpdate: checkAutoUpdate === 'true' } : {}),
             }
           case 'list_checks':
-            return { ...base, deploymentId: orModelArg(checkDeploymentId, rest.deploymentId) }
+            return {
+              ...base,
+              deploymentId: blockFieldOrToolArg(context, checkDeploymentId, rest.deploymentId),
+            }
           case 'update_check':
             return {
               ...base,
-              deploymentId: orModelArg(checkDeploymentId, rest.deploymentId),
+              deploymentId: blockFieldOrToolArg(context, checkDeploymentId, rest.deploymentId),
               checkId,
-              name: orModelArg(checkName, rest.name) || undefined,
+              name: blockFieldOrToolArg(context, checkName, rest.name) || undefined,
               ...(checkStatus ? { status: checkStatus } : {}),
               ...(checkConclusion ? { conclusion: checkConclusion } : {}),
               ...(checkPath ? { path: checkPath } : {}),
@@ -1980,16 +2522,51 @@ export const VercelBlock: BlockConfig = {
               ...(checkOutput ? { output: checkOutput } : {}),
             }
           case 'get_team':
-            return { ...base, teamId: orModelArg(teamIdParam, rest.teamId) }
+            return { ...base, teamId: blockFieldOrToolArg(context, teamIdParam, rest.teamId) }
           case 'list_team_members':
             return {
               ...base,
-              teamId: orModelArg(teamIdParam, rest.teamId),
+              teamId: blockFieldOrToolArg(context, teamIdParam, rest.teamId),
               ...(memberRole ? { role: memberRole } : {}),
               ...(teamMembersLimit ? { limit: Number(teamMembersLimit) } : {}),
               ...(teamMembersSince ? { since: Number(teamMembersSince) } : {}),
               ...(teamMembersUntil ? { until: Number(teamMembersUntil) } : {}),
-              search: orModelArg(teamMembersSearch, rest.search) || undefined,
+              search: blockFieldOrToolArg(context, teamMembersSearch, rest.search) || undefined,
+            }
+          case 'invite_team_member':
+            return {
+              ...base,
+              teamId: blockFieldOrToolArg(context, teamIdParam, rest.teamId),
+              email: blockFieldOrToolArg(context, memberEmail, rest.email),
+              role: blockFieldOrToolArg(context, teamMemberRole, rest.role) || undefined,
+              projects: blockFieldOrToolArg(context, memberProjects, rest.projects) || undefined,
+            }
+          case 'update_team_member':
+            return {
+              ...base,
+              teamId: blockFieldOrToolArg(context, teamIdParam, rest.teamId),
+              uid: blockFieldOrToolArg(context, memberUid, rest.uid),
+              role: blockFieldOrToolArg(context, teamMemberRole, rest.role) || undefined,
+              projects: blockFieldOrToolArg(context, memberProjects, rest.projects) || undefined,
+              confirmed: switchedOn(memberConfirmed, rest.confirmed),
+            }
+          case 'remove_team_member':
+            return {
+              ...base,
+              teamId: blockFieldOrToolArg(context, teamIdParam, rest.teamId),
+              uid: blockFieldOrToolArg(context, memberUid, rest.uid),
+            }
+          case 'list_events':
+            return {
+              ...base,
+              types: blockFieldOrToolArg(context, activityTypes, rest.types) || undefined,
+              projectIds:
+                blockFieldOrToolArg(context, activityProjectIds, rest.projectIds) || undefined,
+              principalId:
+                blockFieldOrToolArg(context, activityPrincipalId, rest.principalId) || undefined,
+              ...(activityLimit ? { limit: Number(activityLimit) } : {}),
+              ...(activitySince ? { since: Number(activitySince) } : {}),
+              ...(pageUntil ? { until: Number(pageUntil) } : {}),
             }
           case 'list_teams':
             return {
@@ -2024,7 +2601,6 @@ export const VercelBlock: BlockConfig = {
     deploymentForceNew: { type: 'string', description: 'Whether to force a new deployment' },
     withGitRepoInfo: { type: 'string', description: 'Whether to include git repo info' },
     eventsDirection: { type: 'string', description: 'Order of deployment events' },
-    eventsFollow: { type: 'string', description: 'Whether to follow live deployment events' },
     eventsLimit: { type: 'string', description: 'Maximum number of deployment events to return' },
     eventsSince: { type: 'string', description: 'Only events after this timestamp' },
     eventsUntil: { type: 'string', description: 'Only events before this timestamp' },
@@ -2035,6 +2611,70 @@ export const VercelBlock: BlockConfig = {
     deploymentsSince: { type: 'string', description: 'Only deployments after this timestamp' },
     deploymentsUntil: { type: 'string', description: 'Only deployments before this timestamp' },
     deploymentsLimit: { type: 'string', description: 'Maximum number of deployments to return' },
+    deploymentsBranch: { type: 'string', description: 'Filter deployments by Git branch' },
+    deploymentsSha: { type: 'string', description: 'Filter deployments by Git commit SHA' },
+    deploymentsRollbackCandidate: {
+      type: 'string',
+      description: 'Filter deployments by instant-rollback candidacy',
+    },
+    rollbackDescription: { type: 'string', description: 'Reason for the rollback' },
+    deploymentCustomEnvironment: {
+      type: 'string',
+      description: 'Custom environment slug or ID to deploy to',
+    },
+    deploymentWithLatestCommit: {
+      type: 'boolean',
+      description: 'Redeploy the latest commit of the branch instead of the original commit',
+    },
+    deploymentMeta: { type: 'json', description: 'Metadata key-value pairs for the deployment' },
+    deploymentProjectSettings: {
+      type: 'json',
+      description: 'Project settings to apply to the deployment',
+    },
+    projectsRepo: { type: 'string', description: 'Filter projects by connected repository' },
+    commandForIgnoringBuildStep: {
+      type: 'string',
+      description: 'Command that decides whether to skip a build',
+    },
+    serverlessFunctionRegion: { type: 'string', description: 'Region for Vercel Functions' },
+    gitRepository: { type: 'json', description: 'Git repository to connect to a new project' },
+    environmentVariables: {
+      type: 'json',
+      description: 'Environment variables to create with a new project',
+    },
+    projectDomainsTarget: { type: 'string', description: 'Filter project domains by target' },
+    projectDomainsVerified: {
+      type: 'string',
+      description: 'Filter project domains by verification status',
+    },
+    projectDomainCustomEnvironmentId: {
+      type: 'string',
+      description: 'Custom environment to link a project domain to',
+    },
+    removeRedirects: {
+      type: 'boolean',
+      description: 'Also remove project domains that redirect to the removed domain',
+    },
+    domainConfigProjectId: {
+      type: 'string',
+      description: 'Project the domain will be added to, for domain config recommendations',
+    },
+    pageUntil: { type: 'string', description: 'Timestamp to page back from (nextTimestamp)' },
+    envUpsert: { type: 'boolean', description: 'Update the variable if it already exists' },
+    edgeConfigItemKey: { type: 'string', description: 'Edge Config item key' },
+    memberEmail: { type: 'string', description: 'Email address to invite to the team' },
+    memberUid: { type: 'string', description: 'User ID of the team member' },
+    teamMemberRole: { type: 'string', description: 'Team role to assign' },
+    memberProjects: {
+      type: 'json',
+      description: 'Project roles for the invited or updated member',
+    },
+    memberConfirmed: { type: 'boolean', description: 'Approve a pending access request' },
+    activityTypes: { type: 'string', description: 'Comma-separated activity event types' },
+    activityProjectIds: { type: 'string', description: 'Comma-separated project IDs' },
+    activityPrincipalId: { type: 'string', description: 'Only events by this user' },
+    activityLimit: { type: 'string', description: 'Maximum number of activity events' },
+    activitySince: { type: 'string', description: 'Only activity events after this timestamp' },
     framework: { type: 'string', description: 'Project framework' },
     buildCommand: { type: 'string', description: 'Build command' },
     outputDirectory: { type: 'string', description: 'Output directory' },
@@ -2165,7 +2805,7 @@ export const VercelBlock: BlockConfig = {
     aliases: {
       type: 'array',
       description: 'List of aliases',
-      condition: { field: 'operation', value: 'list_aliases' },
+      condition: { field: 'operation', value: ['list_aliases', 'list_deployment_aliases'] },
     },
     edgeConfigs: {
       type: 'array',
@@ -2189,10 +2829,11 @@ export const VercelBlock: BlockConfig = {
     },
     events: {
       type: 'array',
-      description: 'Deployment build log events, or the events a webhook subscribes to',
+      description:
+        'Deployment build log events, activity events, or the events a webhook subscribes to',
       condition: {
         field: 'operation',
-        value: ['get_deployment_events', 'create_webhook', 'get_webhook'],
+        value: ['get_deployment_events', 'list_events', 'create_webhook', 'get_webhook'],
       },
     },
     files: {
@@ -2237,8 +2878,90 @@ export const VercelBlock: BlockConfig = {
       description: 'Deployment state',
       condition: {
         field: 'operation',
-        value: ['get_deployment', 'create_deployment', 'cancel_deployment', 'delete_deployment'],
+        value: ['cancel_deployment', 'delete_deployment'],
       },
+    },
+    readyState: {
+      type: 'string',
+      description: 'Deployment ready state (QUEUED, BUILDING, READY, ERROR, CANCELED, ...)',
+      condition: { field: 'operation', value: ['get_deployment', 'create_deployment'] },
+    },
+    rolledBack: {
+      type: 'boolean',
+      description: 'Whether Vercel accepted the rollback',
+      condition: { field: 'operation', value: 'rollback_deployment' },
+    },
+    deploymentId: {
+      type: 'string',
+      description:
+        'Deployment ID: the one production traffic now points to (rollback), or the deployment an alias or check belongs to',
+      condition: {
+        field: 'operation',
+        value: ['rollback_deployment', 'get_alias', 'get_check', 'create_check', 'update_check'],
+      },
+    },
+    key: {
+      type: 'string',
+      description: 'Environment variable or Edge Config item key',
+      condition: {
+        field: 'operation',
+        value: ['get_env_var', 'create_env_var', 'update_env_var', 'get_edge_config_item'],
+      },
+    },
+    value: {
+      type: 'json',
+      description: 'Environment variable, DNS record or Edge Config item value',
+      condition: {
+        field: 'operation',
+        value: [
+          'get_env_var',
+          'create_env_var',
+          'update_env_var',
+          'update_dns_record',
+          'get_edge_config_item',
+        ],
+      },
+    },
+    exists: {
+      type: 'boolean',
+      description: 'Whether the Edge Config item key exists',
+      condition: { field: 'operation', value: 'get_edge_config_item' },
+    },
+    uid: {
+      type: 'string',
+      description: 'Deployment, domain, alias, DNS record or invited user ID',
+      condition: {
+        field: 'operation',
+        value: [
+          'delete_deployment',
+          'delete_domain',
+          'invite_team_member',
+          'get_alias',
+          'create_alias',
+          'create_dns_record',
+        ],
+      },
+    },
+    status: {
+      type: 'string',
+      description: 'Deployment, check, alias deletion or Edge Config update status',
+      condition: {
+        field: 'operation',
+        value: [
+          'get_deployment',
+          'cancel_deployment',
+          'get_check',
+          'create_check',
+          'update_check',
+          'delete_alias',
+          'update_edge_config_items',
+        ],
+      },
+    },
+    removed: {
+      type: 'boolean',
+      description: 'Whether the team member was removed',
+      condition: { field: 'operation', value: 'remove_team_member' },
     },
     deleted: {
       type: 'boolean',
@@ -2246,12 +2969,10 @@ export const VercelBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: [
-          'delete_deployment',
           'delete_project',
           'remove_project_domain',
           'delete_domain',
           'delete_dns_record',
-          'delete_alias',
           'delete_env_var',
           'delete_webhook',
           'delete_edge_config',
@@ -2267,6 +2988,7 @@ export const VercelBlock: BlockConfig = {
           'add_domain',
           'get_domain',
           'add_project_domain',
+          'get_project_domain',
           'update_project_domain',
           'verify_project_domain',
         ],
@@ -2289,6 +3011,20 @@ export const VercelBlock: BlockConfig = {
       type: 'string',
       description: 'Continuation token to pass as From to fetch the next page of projects',
       condition: { field: 'operation', value: 'list_projects' },
+    },
+    nextTimestamp: {
+      type: 'number',
+      description: 'Timestamp to pass as Until to fetch the next page',
+      condition: {
+        field: 'operation',
+        value: [
+          'list_deployments',
+          'list_domains',
+          'list_dns_records',
+          'list_aliases',
+          'list_project_domains',
+        ],
+      },
     },
   },
 }
@@ -2360,7 +3096,7 @@ export const VercelBlockMeta = {
       icon: VercelIcon,
       title: 'Vercel failed deploy recovery',
       prompt:
-        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, promotes it back to production for an instant rollback, and posts a Slack incident summary with the failure cause and rollback confirmation.',
+        'Build a workflow that watches Vercel for failed production deployments, identifies the last known good production deployment, rolls production back to it instantly without a rebuild, and posts a Slack incident summary with the failure cause and rollback confirmation.',
       modules: ['agent', 'workflows'],
       category: 'engineering',
       tags: ['devops', 'monitoring', 'automation'],
@@ -2377,9 +3113,9 @@ export const VercelBlockMeta = {
     {
       name: 'rollback-deployment',
       description:
-        'Promote the last known good Vercel deployment to instantly roll back a bad release.',
+        'Instantly roll production back to the last known good Vercel deployment after a bad release.',
       content:
-        '# Roll Back a Vercel Deployment\n\nRecover production by instantly promoting a previous good deployment back to production.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment.\n2. Use the Promote Deployment operation with the Project ID and that good deployment ID to restore it to production instantly, with no rebuild.\n3. Optionally use Cancel Deployment on the broken build that is still running.\n\n## Output\nReturn the promoted deployment ID and confirmation so the rollback can be announced.',
+        '# Roll Back a Vercel Deployment\n\nRecover production by pointing traffic back to a previous production deployment, with no rebuild.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment (its isRollbackCandidate is true).\n2. Use Roll Back Deployment with the Project ID, that deployment ID, and a short Reason.\n3. Optionally use Cancel Deployment on a broken build that is still running.\n4. Once a fix ships, use Promote Deployment on the new production deployment to move traffic forward again.\n\n## Output\nReturn the deployment production now serves and the rollback reason so the incident can be announced.',
     },
     {
       name: 'manage-env-vars',
@@ -2392,6 +3128,24 @@ export const VercelBlockMeta = {
       description: 'Inventory Vercel domains and DNS records and manage records for a domain.',
       content:
         '# Audit Vercel Domains and DNS\n\nTrack domains and DNS so changes never go unnoticed.\n\n## Steps\n1. Use List Domains for the account inventory, and List DNS Records with a Domain to see its records.\n2. To add a record, use Create DNS Record with the Domain, Record Name, Record Type (A, CNAME, TXT, etc.), and Value.\n3. To remove one, use Delete DNS Record with the Domain and Record ID.\n4. Use Get Domain Config to verify a domain is correctly configured.\n\n## Output\nReturn the domain and DNS record inventory, or confirmation of any record change, for the tracking log.',
+    },
+    {
+      name: 'manage-team-access',
+      description: 'Invite, re-role, or remove members of a Vercel team.',
+      content:
+        '# Manage Vercel Team Access\n\nKeep team membership in line with who should have access. The access token must belong to a team owner.\n\n## Steps\n1. Use List Team Members with the Team ID to see current members, roles, and pending access requests.\n2. To add someone, use Invite Team Member with the Team ID, Email, and Role (for example DEVELOPER or VIEWER).\n3. To change a role or approve a pending request, use Update Team Member with the Member User ID and the new Role, or turn on Approve Access Request.\n4. To offboard someone, use Remove Team Member with the Member User ID.\n\n## Output\nReturn each membership change with the user, old role, and new role so it can be logged.',
+    },
+    {
+      name: 'read-edge-config-flags',
+      description: 'Read and flip feature flags stored in a Vercel Edge Config.',
+      content:
+        '# Read and Update Edge Config Flags\n\nEdge Config stores low-latency settings such as feature flags that deployed apps read at the edge.\n\n## Steps\n1. Use List Edge Configs to find the store, then Get Edge Config Item with its ID and the flag key to read the current value.\n2. To change flags, use Update Edge Config Items with items like [{"operation":"upsert","key":"new-checkout","value":true}].\n3. Read the item again to confirm the new value.\n\n## Output\nReturn each flag key with its previous and new value.',
+    },
+    {
+      name: 'audit-account-activity',
+      description: 'Review recent Vercel account or team activity for an audit trail.',
+      content:
+        '# Audit Vercel Activity\n\nSee who changed what across projects, domains, and members.\n\n## Steps\n1. Use List Activity Events, setting the Team ID scope for team activity, and optionally Event Types, Project IDs, or a User ID.\n2. Page back with Until set to the oldest createdAt returned.\n3. Group events by user and type and flag unexpected changes, such as deletions or role changes.\n\n## Output\nReturn a dated summary of notable events with who made each change.',
     },
   ],
 } as const satisfies BlockMeta

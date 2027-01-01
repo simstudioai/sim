@@ -227,6 +227,7 @@ export const LOGFIRE_SERVICE_ACCOUNT_PROVIDER_ID = 'logfire-service-account' as 
 export const NEW_RELIC_SERVICE_ACCOUNT_PROVIDER_ID = 'new-relic-service-account' as const
 export const DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID = 'dynatrace-service-account' as const
 export const TINYBIRD_SERVICE_ACCOUNT_PROVIDER_ID = 'tinybird-service-account' as const
+export const TODOIST_SERVICE_ACCOUNT_PROVIDER_ID = 'todoist-service-account' as const
 export const CONVEX_SERVICE_ACCOUNT_PROVIDER_ID = 'convex-service-account' as const
 export const JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID = 'jupyter-service-account' as const
 export const GRAFANA_SERVICE_ACCOUNT_PROVIDER_ID = 'grafana-service-account' as const
@@ -234,6 +235,7 @@ export const GITLAB_SERVICE_ACCOUNT_PROVIDER_ID = 'gitlab-service-account' as co
 export const GITHUB_SERVICE_ACCOUNT_PROVIDER_ID = 'github-service-account' as const
 export const BITBUCKET_SERVICE_ACCOUNT_PROVIDER_ID = 'bitbucket-service-account' as const
 export const WHATSAPP_SERVICE_ACCOUNT_PROVIDER_ID = 'whatsapp-service-account' as const
+export const NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'netlify-service-account' as const
 export const VERCEL_SERVICE_ACCOUNT_PROVIDER_ID = 'vercel-service-account' as const
 export const TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID = 'typeform-service-account' as const
 export const TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID = 'telegram-service-account' as const
@@ -369,6 +371,7 @@ export type TokenServiceAccountProviderId =
   | typeof NEW_RELIC_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TINYBIRD_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof TODOIST_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CONVEX_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRAFANA_SERVICE_ACCOUNT_PROVIDER_ID
@@ -376,6 +379,7 @@ export type TokenServiceAccountProviderId =
   | typeof GITHUB_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof BITBUCKET_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof WHATSAPP_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof VERCEL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID
@@ -2103,6 +2107,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     invalidCredentialsHelp:
       'Typeform rejected this token. Check that it has not been revoked and that it includes the forms:read scope.',
   },
+  [NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: NETLIFY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Netlify',
+    tokenNoun: 'personal access token',
+    connectNoun: 'personal access token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Personal access token',
+        placeholder: 'Paste your Netlify personal access token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/netlify',
+    helpText:
+      'In Netlify, open User settings > Applications > Personal access tokens and create a token. It acts as you in every team you belong to; for a team that requires SSO, grant the token access to that team when you create it. Resetting your Netlify password revokes it.',
+    invalidCredentialsHelp:
+      'Netlify rejected this token. Check that it was copied in full, has not expired, and was created after your last password reset.',
+  },
   [VERCEL_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: VERCEL_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Vercel',
@@ -2289,6 +2312,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       "Copy a token from Tokens in your Tinybird workspace. Enter the API base URL for your workspace's region (for example https://api.us-east.aws.tinybird.co), or your self-managed URL. Give the token the scopes your workflows need, such as DATASOURCES:APPEND or PIPES:READ.",
     invalidCredentialsHelp:
       'Tinybird rejected this token. Check that it was copied in full and that the base URL is the region your workspace lives in; a token only works in its own region.',
+  },
+  [TODOIST_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: TODOIST_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Todoist',
+    tokenNoun: 'API token',
+    connectNoun: 'API token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API token',
+        placeholder: 'Paste your Todoist API token',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/todoist',
+    helpText:
+      'In the Todoist web app, open Settings > Integrations > Developer and click Copy API token. The token acts as you, so workflows see and change what you can.',
+    invalidCredentialsHelp:
+      'Todoist rejected this token. Copy it again from Settings > Integrations > Developer in the Todoist web app.',
   },
   [DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID,

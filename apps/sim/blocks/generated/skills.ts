@@ -5327,6 +5327,54 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Find Connected Nodes\n\nExplore the neighborhood of a node to find connected entities.\n\n## Steps\n1. Introspect Schema to know the relationship types available.\n2. Build a Cypher MATCH that starts at the given node and traverses the relevant relationships to the desired depth.\n3. Run the Query operation and collect the connected nodes.\n\n## Output\nA list of connected nodes grouped by relationship type, with the traversal path described in one line.',
     },
   ],
+  netlify: [
+    {
+      name: 'start-netlify-build',
+      description:
+        'Start a Netlify build for a site after content or code changes and report when it finishes.',
+      content:
+        '# Start Netlify Build\n\nRebuild a site when its content or code changes.\n\n## Steps\n1. Identify the site by ID or domain, such as mysite.netlify.app.\n2. Start a build. Leave the branch empty for production, set a branch for a branch deploy, or a pull request number for a deploy preview. Add a title that says what changed.\n3. Use the returned build ID with Get Build until done is true, or read the deploy with Get Deploy.\n4. Report the deploy state, and the error message if it failed.\n\n## Output\nThe build ID, its deploy ID, and whether it succeeded.\n\nReference: https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/',
+    },
+    {
+      name: 'check-netlify-deploys',
+      description: 'Check recent Netlify deploys for a site and explain any that failed.',
+      content:
+        '# Check Netlify Deploys\n\nFind out whether a site’s recent deploys succeeded.\n\n## Steps\n1. List the site’s deploys, optionally only production ones or one branch.\n2. Group them by state: ready, building, error and others.\n3. For each failed deploy, read it to get the branch, commit, and error message.\n4. Follow nextPage only when older deploys are needed.\n\n## Output\nA short summary of recent deploys with the failures and their causes.\n\nReference: https://open-api.netlify.com/#tag/deploy/operation/listSiteDeploys',
+    },
+    {
+      name: 'roll-back-netlify-site',
+      description:
+        'Put a previous Netlify deploy back live when the current one is broken, and stop new deploys from publishing.',
+      content:
+        '# Roll Back Netlify Site\n\nRecover quickly from a bad release.\n\n## Steps\n1. List the site’s production deploys and pick the last ready one before the bad deploy.\n2. Restore that deploy so it becomes the live version, or roll back to the deploy the current one replaced.\n3. Lock the restored deploy if new deploys should not publish until the problem is fixed.\n4. Unlock it once a fixed deploy is ready.\n\n## Output\nThe restored deploy ID, its URL, and whether publishing is locked.\n\nReference: https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/',
+    },
+    {
+      name: 'export-netlify-form-submissions',
+      description: 'Collect Netlify form submissions and save or forward them, page by page.',
+      content:
+        '# Export Netlify Form Submissions\n\nMove form submissions into a table, CRM, or inbox.\n\n## Steps\n1. List the site’s forms to find the form ID and its fields.\n2. List the form’s submissions, up to 100 per page, following nextPage until you reach submissions you already have.\n3. Save each submission’s data, email, name, and created time.\n4. Delete submissions only when asked, for example spam or an erasure request.\n\n## Output\nThe number of submissions exported and any skipped.\n\nReference: https://docs.netlify.com/manage/forms/submissions/',
+    },
+    {
+      name: 'manage-netlify-environment-variables',
+      description:
+        'Read, create, and update Netlify environment variables for a team or site by deploy context.',
+      content:
+        '# Manage Netlify Environment Variables\n\nKeep build and runtime configuration correct across deploy contexts.\n\n## Steps\n1. List the team’s variables, or a site’s, to see what exists.\n2. Create a missing variable with a value for each context, such as production and deploy-preview.\n3. Use Set Value to change one context without touching the others, or Update to replace all of a variable’s values.\n4. Mark keys and tokens as secret. Only the local development values of a secret variable can be read back.\n5. Start a build afterwards so the new values take effect.\n\n## Output\nThe variables created or changed, by context.\n\nReference: https://docs.netlify.com/build/environment-variables/get-started/',
+    },
+    {
+      name: 'purge-netlify-cache',
+      description:
+        'Clear a Netlify site’s CDN cache, or only the responses with given cache tags, after content changes.',
+      content:
+        '# Purge Netlify Cache\n\nMake content changes visible without a new deploy.\n\n## Steps\n1. Identify the site ID.\n2. Purge by cache tags when only some content changed; purge the whole site otherwise.\n3. The purge is queued and spreads across the CDN over a short time; there is nothing to poll.\n\n## Output\nConfirmation that the purge was queued and which tags it covered.\n\nReference: https://docs.netlify.com/build/caching/caching-overview/',
+    },
+    {
+      name: 'audit-netlify-dns',
+      description: 'Review the records in Netlify DNS zones for mistakes and stale entries.',
+      content:
+        '# Audit Netlify DNS\n\nFind DNS records that need attention.\n\n## Steps\n1. List the team’s DNS zones and note any zone errors.\n2. List each zone’s records.\n3. Flag duplicate records, records pointing at unexpected addresses, and unmanaged records that may be stale.\n4. Add or delete records only when asked.\n\n## Output\nA list of findings by zone and record.\n\nReference: https://docs.netlify.com/manage/domains/set-up-netlify-dns/',
+    },
+  ],
   netsuite: [
     {
       name: 'lookup-netsuite-records',
@@ -8447,6 +8495,57 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Queue And Track Long Runs\n\nUse Start Agent Run, then Get Run, Cancel Run, and List Runs to manage work asynchronously.\n\n## Steps\n1. Start Agent Run with the URL and Goal. It returns a `runId` immediately. Set a Webhook URL if something should be notified on completion.\n2. Store the `runId`, then call Get Run to read `status`, `result`, and the step history. `numOfSteps` stays null while the run is in progress.\n3. Call Cancel Run to stop a queued or running automation. It is idempotent — a run that already finished comes back with its terminal status and a message saying so.\n4. Use List Runs with a status or goal filter to find runs you did not record the ID for.\n\n## Output\nReport the run status and, once COMPLETED, the extracted `result`. Note that these operations always need your own TinyFish API key — they are not covered by Sim’s hosted key.',
     },
   ],
+  todoist: [
+    {
+      name: 'capture-task-from-message',
+      description:
+        'Turn an email, chat message or note into a Todoist task with a due date, project and labels. Use when someone asks to remember or follow up on something.',
+      content:
+        '# Capture Task from Message\n\nTurn a request into one well-formed Todoist task.\n\n## Steps\n1. Work out the action needed, written as a short task name that starts with a verb.\n2. Pull out any due date or time in plain words (such as "Friday at 3pm"), a project, and labels.\n3. Build one Quick Add line: the task name, then the due words, then #Project and @label (escape spaces in project names as #My\\ Project).\n4. Run Quick Add Task with that line, and put the source link or key details in the note.\n\n## Output\nThe task name, its ID, project and due date as Todoist parsed them.',
+    },
+    {
+      name: 'plan-my-day',
+      description:
+        'List what is due today or overdue in Todoist and turn it into a prioritized plan. Use for morning check-ins and daily standups.',
+      content:
+        '# Plan My Day\n\n## Steps\n1. Run Filter Tasks with the query "today | overdue".\n2. Page through with the cursor until nextCursor is null.\n3. Sort by priority (4 is p1, the most urgent), then by due time; flag overdue tasks.\n4. Suggest at most three focus tasks and note anything that should move to another day.\n\n## Output\nA short plan: focus tasks, the rest by project, and overdue items with their original due date.',
+    },
+    {
+      name: 'weekly-review',
+      description:
+        'Summarize the Todoist tasks completed this week and what is still open. Use for weekly reviews, status updates and retros.',
+      content:
+        '# Weekly Review\n\n## Steps\n1. Run List Completed Tasks with since at the start of the week and until now (by completion date).\n2. Run Filter Tasks with "overdue | 7 days" for what is still open.\n3. Group completed work by project and call out what slipped or is overdue.\n\n## Output\nCompleted work by project, open and overdue items, and two or three priorities for next week.',
+    },
+    {
+      name: 'reschedule-overdue-tasks',
+      description:
+        'Move overdue Todoist tasks to today or another day. Use when a backlog of overdue tasks needs clearing.',
+      content:
+        '# Reschedule Overdue Tasks\n\n## Steps\n1. Run Filter Tasks with the query "overdue".\n2. Skip tasks whose due.isRecurring is true, so their repeat pattern is kept.\n3. For each remaining task, run Update Task with dueString "today" (or the day the user asked for).\n\n## Output\nHow many tasks moved, and any task that was skipped and why.',
+    },
+    {
+      name: 'action-items-to-tasks',
+      description:
+        'Turn meeting notes into Todoist tasks, one per action item, assigned to the right person. Use after meetings.',
+      content:
+        '# Action Items to Tasks\n\n## Steps\n1. Extract each action item with its owner and due date from the notes.\n2. If the project is named, run Search Projects to find its ID.\n3. Run List Project Collaborators to match owners to user IDs.\n4. Run Create Task for each item with the project, dueString and assigneeId.\n\n## Output\nA list of created tasks with owner and due date, plus any item whose owner could not be matched.',
+    },
+    {
+      name: 'set-up-project-from-outline',
+      description:
+        'Create a Todoist project with sections and starter tasks from an outline. Use to kick off a new project or event plan.',
+      content:
+        '# Set Up Project from Outline\n\n## Steps\n1. Run Create Project with the project name (and a parent project if given).\n2. Run Create Section for each phase in the outline.\n3. Run Create Task for each item with its projectId and sectionId, in outline order.\n\n## Output\nThe project ID, its sections, and the number of tasks created in each.',
+    },
+    {
+      name: 'archive-finished-projects',
+      description:
+        'Find Todoist projects with no open tasks and archive them. Use for periodic cleanup.',
+      content:
+        '# Archive Finished Projects\n\n## Steps\n1. Run List Projects and page through all of them.\n2. For each project that is not the Inbox, run List Tasks with its projectId and limit 1.\n3. Confirm with the user, then run Archive Project for each project with no open tasks.\n\n## Output\nThe projects archived and the ones kept.',
+    },
+  ],
   trello: [
     {
       name: 'create-card',
@@ -8712,9 +8811,9 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
     {
       name: 'rollback-deployment',
       description:
-        'Promote the last known good Vercel deployment to instantly roll back a bad release.',
+        'Instantly roll production back to the last known good Vercel deployment after a bad release.',
       content:
-        '# Roll Back a Vercel Deployment\n\nRecover production by instantly promoting a previous good deployment back to production.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment.\n2. Use the Promote Deployment operation with the Project ID and that good deployment ID to restore it to production instantly, with no rebuild.\n3. Optionally use Cancel Deployment on the broken build that is still running.\n\n## Output\nReturn the promoted deployment ID and confirmation so the rollback can be announced.',
+        '# Roll Back a Vercel Deployment\n\nRecover production by pointing traffic back to a previous production deployment, with no rebuild.\n\n## Steps\n1. Use List Deployments filtered to the project, Target production, and State READY to find the last good deployment (its isRollbackCandidate is true).\n2. Use Roll Back Deployment with the Project ID, that deployment ID, and a short Reason.\n3. Optionally use Cancel Deployment on a broken build that is still running.\n4. Once a fix ships, use Promote Deployment on the new production deployment to move traffic forward again.\n\n## Output\nReturn the deployment production now serves and the rollback reason so the incident can be announced.',
     },
     {
       name: 'manage-env-vars',
@@ -8727,6 +8826,24 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description: 'Inventory Vercel domains and DNS records and manage records for a domain.',
       content:
         '# Audit Vercel Domains and DNS\n\nTrack domains and DNS so changes never go unnoticed.\n\n## Steps\n1. Use List Domains for the account inventory, and List DNS Records with a Domain to see its records.\n2. To add a record, use Create DNS Record with the Domain, Record Name, Record Type (A, CNAME, TXT, etc.), and Value.\n3. To remove one, use Delete DNS Record with the Domain and Record ID.\n4. Use Get Domain Config to verify a domain is correctly configured.\n\n## Output\nReturn the domain and DNS record inventory, or confirmation of any record change, for the tracking log.',
+    },
+    {
+      name: 'manage-team-access',
+      description: 'Invite, re-role, or remove members of a Vercel team.',
+      content:
+        '# Manage Vercel Team Access\n\nKeep team membership in line with who should have access. The access token must belong to a team owner.\n\n## Steps\n1. Use List Team Members with the Team ID to see current members, roles, and pending access requests.\n2. To add someone, use Invite Team Member with the Team ID, Email, and Role (for example DEVELOPER or VIEWER).\n3. To change a role or approve a pending request, use Update Team Member with the Member User ID and the new Role, or turn on Approve Access Request.\n4. To offboard someone, use Remove Team Member with the Member User ID.\n\n## Output\nReturn each membership change with the user, old role, and new role so it can be logged.',
+    },
+    {
+      name: 'read-edge-config-flags',
+      description: 'Read and flip feature flags stored in a Vercel Edge Config.',
+      content:
+        '# Read and Update Edge Config Flags\n\nEdge Config stores low-latency settings such as feature flags that deployed apps read at the edge.\n\n## Steps\n1. Use List Edge Configs to find the store, then Get Edge Config Item with its ID and the flag key to read the current value.\n2. To change flags, use Update Edge Config Items with items like [{"operation":"upsert","key":"new-checkout","value":true}].\n3. Read the item again to confirm the new value.\n\n## Output\nReturn each flag key with its previous and new value.',
+    },
+    {
+      name: 'audit-account-activity',
+      description: 'Review recent Vercel account or team activity for an audit trail.',
+      content:
+        '# Audit Vercel Activity\n\nSee who changed what across projects, domains, and members.\n\n## Steps\n1. Use List Activity Events, setting the Team ID scope for team activity, and optionally Event Types, Project IDs, or a User ID.\n2. Page back with Until set to the oldest createdAt returned.\n3. Group events by user and type and flag unexpected changes, such as deletions or role changes.\n\n## Output\nReturn a dated summary of notable events with who made each change.',
     },
   ],
   wealthbox: [
