@@ -45,6 +45,10 @@ import { WorkspaceHostProvider } from '@/app/workspace/[workspaceId]/providers/w
 import { WorkspacePermissionsProvider } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { WorkspaceScopeSync } from '@/app/workspace/[workspaceId]/providers/workspace-scope-sync'
 import { Sidebar } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
+import {
+  parseSidebarSectionsCookie,
+  SIDEBAR_SECTIONS_COOKIE,
+} from '@/stores/sidebar-sections/cookie'
 
 interface WorkspaceLayoutProps {
   children: React.ReactNode
@@ -133,6 +137,9 @@ async function WorkspaceContent({
     prefetchWorkspaceForkAvailability(queryClient, workspaceId, principal, hostContext),
   ])
   const initialSidebarCollapsed = cookieStore.get('sidebar_collapsed')?.value === '1'
+  const initialSidebarSections = parseSidebarSectionsCookie(
+    cookieStore.get(SIDEBAR_SECTIONS_COOKIE)?.value
+  )
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -170,6 +177,7 @@ async function WorkspaceContent({
                           />
                         }
                         initialSidebarCollapsed={initialSidebarCollapsed}
+                        initialSidebarSections={initialSidebarSections}
                       >
                         {children}
                       </WorkspaceChrome>

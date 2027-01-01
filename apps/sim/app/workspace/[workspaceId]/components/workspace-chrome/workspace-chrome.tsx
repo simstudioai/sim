@@ -23,6 +23,7 @@ import { ChatPlanModal } from '@/app/workspace/[workspaceId]/home/components/cha
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import { SIDEBAR_NO_MOTION_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { isMobileViewport, isTabletViewport, useIsMobile, useIsTablet } from '@/hooks/use-is-mobile'
+import { SidebarSectionsContext } from '@/hooks/use-sidebar-section-collapse'
 import { useSidebarWidth } from '@/hooks/use-sidebar-width'
 import { useFullscreenOriginStore } from '@/stores/fullscreen-origin/store'
 import { useSearchModalStore } from '@/stores/modals/search/store'
@@ -119,7 +120,11 @@ interface WorkspaceChromeProps {
   sidebar: ReactNode
   /** Cookie-derived collapse state from the server layout; seeds the sidebar's first render. */
   initialSidebarCollapsed?: boolean
+  /** The closed sidebar sections from the `sidebar_sections` cookie, for the same first render. */
+  initialSidebarSections?: readonly string[]
 }
+
+const NO_SECTIONS: readonly string[] = []
 
 /** Chromium Navigation API slice (absent from TS lib.dom). */
 type ChromiumNavigation = EventTarget & { canGoBack: boolean; canGoForward: boolean }
@@ -215,6 +220,7 @@ export function WorkspaceChrome({
   children,
   sidebar,
   initialSidebarCollapsed = false,
+  initialSidebarSections = NO_SECTIONS,
 }: WorkspaceChromeProps) {
   const pathname = usePathname()
   const isFullscreen = isFullscreenPath(pathname)
@@ -500,7 +506,9 @@ export function WorkspaceChrome({
             isPeeking={isPeekActive}
             onToggle={handleSidebarToggle}
           >
-            {sidebar}
+            <SidebarSectionsContext.Provider value={initialSidebarSections}>
+              {sidebar}
+            </SidebarSectionsContext.Provider>
           </SidebarChromeProvider>
         </div>
       </div>
