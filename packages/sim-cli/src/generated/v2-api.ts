@@ -4547,7 +4547,6 @@ export type CreatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
-    disableLogExport?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4638,7 +4637,6 @@ type CreatePermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
-    disableLogExport: false
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -9477,7 +9475,6 @@ type GetPermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
-    disableLogExport: false
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -12075,7 +12072,6 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
-    disableLogExport: false
   } | null
   entitled: boolean
   organizationId: string | null
@@ -14575,7 +14571,6 @@ type ListPermissionGroupsResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
-    disableLogExport: false
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -22055,7 +22050,6 @@ export type UpdatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
-    disableLogExport?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -22146,7 +22140,6 @@ type UpdatePermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
-    disableLogExport: false
   }
   isDefault: boolean
   workspaceIds: Array<string>

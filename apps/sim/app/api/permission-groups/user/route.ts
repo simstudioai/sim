@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { getUserPermissionConfigContract } from '@/lib/api/contracts/permission-groups'
-import { presentUserPermissionConfig } from '@/lib/api/server/permission-group-presenters'
 import {
   defineInternalJsonRoute,
   extendInternalErrorPolicy,
@@ -31,5 +30,5 @@ export const GET = defineInternalJsonRoute({
   ),
   mapInput: ({ query }) => query,
   useCase: readUserPermissionConfig,
-  present: presentUserPermissionConfig,
+  present: (result) => result,
 })

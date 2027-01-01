@@ -52,7 +52,7 @@ const group: PermissionGroup = {
   id: 'group-1',
   name: 'Engineering',
   description: null,
-  config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableLogExport: false },
+  config: DEFAULT_PERMISSION_GROUP_CONFIG,
   createdBy: 'user-1',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
