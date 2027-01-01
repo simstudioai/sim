@@ -194,8 +194,11 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
           {
             q: null,
             mode,
-            // Only New search starts its filters over; a new chat leaves Search as it was.
-            ...(mode === 'search' ? { source: null, updated: null, from: null, to: null } : {}),
+            // Search shows its filters only beside a query, so none may outlive the query they narrowed.
+            source: null,
+            updated: null,
+            from: null,
+            to: null,
           },
           { history: 'push', scroll: false }
         )
