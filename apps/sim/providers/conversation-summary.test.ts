@@ -44,6 +44,7 @@ function fixture() {
     messages: [system, ...history, current],
     tools: [],
     stream: true,
+    reusesPrompt: true,
   }
   const recordContextUsage = vi.fn()
   const runtime = {
@@ -135,6 +136,7 @@ describe('bounded derived conversation summaries', () => {
       tools: [],
       maxTokens: 1024,
       thinkingLevel: 'none',
+      reusesPrompt: false,
     })
     const source = summaryRequest.messages[0].content
     expect(source).not.toContain('CURRENT_REQUEST')
